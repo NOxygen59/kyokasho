@@ -56,6 +56,53 @@ extension PageShiftRecoveryTests {
         }
     }
 
+    /// AV-DIAG-002 (R-1) : un fichier de brouillons qui **existe mais ne se lit pas** n'est jamais pris pour un
+    /// fichier absent. Suppression et restauration s'arrêtent avant toute modification ; l'ajout continue sans
+    /// réécrire le fichier. Avant le correctif, la restauration écrasait les brouillons vivants.
+    func testUnreadableExistingDraftFileStopsRemovalAndRestorationAndIsNeverOverwritten() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            let file = NoteDraftStore.shared.url(documentId: doc.id)
+            let failRead: (String) throws -> Void = { site in
+                if site == "brouillons.lecture" { throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError) }
+            }
+            defer { PageShift.fault = nil }
+
+            // Suppression : refusée, rien ne change, aucun journal.
+            let before = try pageState(model, doc, card)
+            let bytes = try Data(contentsOf: file)
+            PageShift.fault = failRead
+            await assertThrowsAsync({ try await PageShift.removePages(model, document: doc, pages: [0]) })
+            PageShift.fault = nil
+            XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("page-shift.json").path))
+            XCTAssertEqual(try pageState(model, doc, card), before)
+            XCTAssertEqual(try Data(contentsOf: file), bytes)
+
+            // Restauration : une suppression normale, un brouillon vivant ajouté, puis lecture en panne → refusée,
+            // le fichier vivant reste octet pour octet (avant : réécrit avec les seuls brouillons archivés).
+            try await PageShift.removePages(model, document: doc, pages: [0])
+            try NoteDraftStore.shared.setDraft("brouillon vivant", documentId: doc.id, page: 0)
+            let removed = try XCTUnwrap(model.database.document(id: doc.id))
+            let afterRemoval = try pageState(model, doc, card)
+            let liveBytes = try Data(contentsOf: file)
+            PageShift.fault = failRead
+            await assertThrowsAsync({ try await PageShift.restorePages(model, document: removed, archiveId: try self.archiveId(model, doc)) })
+            PageShift.fault = nil
+            XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("page-shift.json").path))
+            XCTAssertEqual(try pageState(model, doc, card), afterRemoval)
+            XCTAssertEqual(try Data(contentsOf: file), liveBytes, "brouillons vivants jamais écrasés")
+
+            // Ajout : continue, le fichier n'est pas réécrit.
+            let merged = root.appendingPathComponent("input.pdf")
+            try writePDF(merged, pages: 3)
+            PageShift.fault = failRead
+            _ = try await PageShift.apply(model, document: removed, merged: merged, offset: 2, newCount: 3)
+            PageShift.fault = nil
+            XCTAssertEqual(try model.database.document(id: doc.id)?.pageCount, 3)
+            XCTAssertEqual(try Data(contentsOf: file), liveBytes, "ajout : fichier non réécrit")
+        }
+    }
+
     func testRemovalAndRestorationSurviveAPowerCutAtEveryStep() async throws {
         for point in Self.boundaries {
             try await withFixture { model, doc, root in

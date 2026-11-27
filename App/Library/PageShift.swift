@@ -482,10 +482,22 @@ enum PageShift {
             // Brouillons de notes : même schéma que le rapport, valeur finale préparée puis installée.
             // Un fichier illisible n'est pas un brouillon lisible : il reste en place sans bloquer un ajout ; pour une
             // suppression ou une restauration, il arrête l'opération (il serait faux après renumérotation).
+            // AV-DIAG-002 (R-1) : un fichier qui existe mais ne se lit pas est illisible, jamais absent (sinon une
+            // restauration réécrivait le fichier vivant avec les seuls brouillons archivés).
             let draftsFile = NoteDraftStore.shared.url(documentId: document.id)
-            let draftBytes = try? Data(contentsOf: draftsFile)
+            var draftBytes: Data?
+            var draftsUnreadable = false
+            if fm.fileExists(atPath: draftsFile.path) {
+                do {
+                    try fault?("brouillons.lecture")
+                    draftBytes = try Data(contentsOf: draftsFile)
+                } catch {
+                    draftsUnreadable = true
+                }
+            }
             let drafts = draftBytes.flatMap { try? NoteDraftStore.decode($0) }
-            if draftBytes != nil, drafts == nil, kind != .insertion {
+            if draftBytes != nil, drafts == nil { draftsUnreadable = true }
+            if draftsUnreadable, kind != .insertion {
                 throw fail(String(localized: "Le fichier des brouillons de notes est illisible : rien n'est modifié."))
             }
             var restoredDrafts: [Int: String] = [:]
