@@ -440,6 +440,27 @@ enum PageShift {
                         cardTargets: targets, cardSources: originalCardPages, kind: kind.rawValue,
                         detachedCards: originalCardPages.filter { targets[$0.key] == .some(nil) },
                         restoration: plan)
+        // Brouillons de notes, lus **avant** l'espace de travail (AV-DIAG-002, R-1) : un fichier qui existe mais ne se
+        // lit pas est illisible, jamais absent (sinon une restauration réécrivait le fichier vivant avec les seuls
+        // brouillons archivés). Seul « fichier introuvable » vaut absence ; un dossier parent inaccessible ou une
+        // erreur d'E/S donnent « illisible ». Illisible : il reste en place sans bloquer un ajout ; une suppression
+        // ou une restauration s'arrêtent sans rien écrire (il serait faux après renumérotation).
+        let draftsFile = NoteDraftStore.shared.url(documentId: document.id)
+        var draftBytes: Data?
+        var draftsUnreadable = false
+        do {
+            try fault?("brouillons.lecture")
+            draftBytes = try Data(contentsOf: draftsFile)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            draftBytes = nil
+        } catch {
+            draftsUnreadable = true
+        }
+        let drafts = draftBytes.flatMap { try? NoteDraftStore.decode($0) }
+        if draftBytes != nil, drafts == nil { draftsUnreadable = true }
+        if draftsUnreadable, kind != .insertion {
+            throw fail(String(localized: "Le fichier des brouillons de notes est illisible : rien n'est modifié."))
+        }
         let work = try workspace(p)
         let archive = plan.map { support.appendingPathComponent("PageShift/\($0.archiveId)", isDirectory: true) }
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
@@ -479,27 +500,8 @@ enum PageShift {
                 try JSONEncoder().encode(value).write(to: work.appendingPathComponent("report.json"), options: .atomic)
                 p.hasReport = true
             }
-            // Brouillons de notes : même schéma que le rapport, valeur finale préparée puis installée.
-            // Un fichier illisible n'est pas un brouillon lisible : il reste en place sans bloquer un ajout ; pour une
-            // suppression ou une restauration, il arrête l'opération (il serait faux après renumérotation).
-            // AV-DIAG-002 (R-1) : un fichier qui existe mais ne se lit pas est illisible, jamais absent (sinon une
-            // restauration réécrivait le fichier vivant avec les seuls brouillons archivés).
-            let draftsFile = NoteDraftStore.shared.url(documentId: document.id)
-            var draftBytes: Data?
-            var draftsUnreadable = false
-            if fm.fileExists(atPath: draftsFile.path) {
-                do {
-                    try fault?("brouillons.lecture")
-                    draftBytes = try Data(contentsOf: draftsFile)
-                } catch {
-                    draftsUnreadable = true
-                }
-            }
-            let drafts = draftBytes.flatMap { try? NoteDraftStore.decode($0) }
-            if draftBytes != nil, drafts == nil { draftsUnreadable = true }
-            if draftsUnreadable, kind != .insertion {
-                throw fail(String(localized: "Le fichier des brouillons de notes est illisible : rien n'est modifié."))
-            }
+            // Brouillons de notes : même schéma que le rapport, valeur finale préparée puis installée. Fichier lu et
+            // refus décidé plus haut, avant l'espace de travail (AV-DIAG-002, R-1).
             var restoredDrafts: [Int: String] = [:]
             if let plan, let archive, fm.fileExists(atPath: archive.appendingPathComponent("original-drafts.json").path) {
                 let saved = try NoteDraftStore.decode(Data(contentsOf: archive.appendingPathComponent("original-drafts.json")))
