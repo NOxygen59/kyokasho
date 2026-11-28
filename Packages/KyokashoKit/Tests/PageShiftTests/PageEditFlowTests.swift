@@ -130,6 +130,35 @@ extension PageShiftRecoveryTests {
         }
     }
 
+    /// R-1, vraie panne sans injection : un dossier à la place du fichier rend la lecture impossible (erreur autre
+    /// que « introuvable »). Exercé tel quel sur la base `f007026`, où `try? Data` avalait l'erreur.
+    func testR1RealReadFailureStopsRemovalWithoutInjection() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            let file = NoteDraftStore.shared.url(documentId: doc.id)
+            try FileManager.default.removeItem(at: file)
+            try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+            let before = try pageState(model, doc, card), folders = operationFolders(root)
+            await assertThrowsAsync({ try await PageShift.removePages(model, document: doc, pages: [0]) })
+            XCTAssertEqual(try pageState(model, doc, card), before)
+            XCTAssertEqual(operationFolders(root), folders, "aucun dossier d'opération créé")
+            XCTAssertFalse(journalExists(root))
+        }
+    }
+
+    /// R-1, vraie absence sans injection : fichier de brouillons retiré du disque, la suppression se fait normalement.
+    func testR1TrulyMissingDraftsFileAllowsRemoval() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            let file = NoteDraftStore.shared.url(documentId: doc.id)
+            try FileManager.default.removeItem(at: file)
+            try await PageShift.removePages(model, document: doc, pages: [0])
+            XCTAssertNil(model.storageRecoveryError)
+            XCTAssertEqual(try pageState(model, doc, card)[0], "pdf 1")
+            XCTAssertFalse(journalExists(root))
+        }
+    }
+
     func testRemovalAndRestorationSurviveAPowerCutAtEveryStep() async throws {
         for point in Self.boundaries {
             try await withFixture { model, doc, root in
