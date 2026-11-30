@@ -70,4 +70,24 @@ final class ImportJourneyTallyTests: XCTestCase {
         XCTAssertFalse(sink.events.contains { $0.op == tuChild.op }, "enfant tu : aucune ligne")
         XCTAssertEqual(ImportJourneyTally.file(for: CancellationError()), .cancelled)
     }
+
+    /// Enfant écrit (sous le plafond) : son issue suit la même décision que le bilan (panne, annulation, doublon).
+    func testWrittenChildOutcomeMatchesTheDecision() {
+        let sink = Sink()
+        let parent = DiagnosticJourney(.importation, "import", report: sink.report, wants: { _ in true }, memory: { nil })
+        var t = ImportJourneyTally()
+        let io = NSError(domain: NSCocoaErrorDomain, code: 260)
+        let cases: [(ImportJourneyTally.File, DiagnosticOutcome)] = [
+            (ImportJourneyTally.file(for: io), .erreur), (ImportJourneyTally.file(for: CancellationError()), .annule),
+            (.duplicate, .refus), (.reused, .succes), (.imported, .succes)]
+        var kids: [DiagnosticJourney] = []
+        for (file, _) in cases { let c = parent.child("import_fichier"); kids.append(c); t.record(file, child: c) }
+        t.close(parent)
+        (kids + [parent]).forEach { $0.flush() }
+        for (kid, (_, expected)) in zip(kids, cases) {
+            XCTAssertEqual(sink.events.first { $0.op == kid.op && $0.outcome != .debut }?.outcome, expected)
+        }
+        XCTAssertEqual(sink.events.first { $0.op == kids[0].op && $0.outcome == .erreur }?.cause, .systeme(domain: NSCocoaErrorDomain, code: 260))
+        XCTAssertEqual(sink.events.first { $0.op == kids[2].op && $0.outcome == .refus }?.cause, .doublon)
+    }
 }
