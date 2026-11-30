@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 NOxygen59
 
-"""PLAN-DIAG-001 E3 tranche 2 (AV-DIAG-004) : la sauvegarde et son assistant ReaderCore sont **figés octet pour octet**.
+"""PLAN-DIAG-001 E3 tranche 2 (AV-DIAG-004) : `LibraryBackupService.swift` (service **et** écran) et son assistant
+ReaderCore sont **figés octet pour octet**.
 
 Décision de NOxygen59 (30/11/2026, « Figer le fichier ») après huit passages de revue où une garde par lecture du code
 Swift restait contournable (analyse de dérive `REVUES/DIAG/E3-T2-ANALYSE-DERIVE-REVUE.md`, pont local). Toute
@@ -23,32 +24,20 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "App/Library/LibraryBackupService.swift"
 HOUSEKEEPING = ROOT / "Packages/KyokashoKit/Sources/ReaderCore/LibraryBackupHousekeeping.swift"
 RESTORE = ROOT / "Packages/KyokashoKit/Sources/ReaderCore/LibraryRestore.swift"
-VIEW_MARKER = "/// Réglages → Fichiers et comptes → Sauvegarde.".encode()
 
 # Empreintes SHA-256 du contenu relu (revue `REVUES/DIAG/R2-CODEX-E3T2-*.md`).
-SERVICE_SHA256 = "9ea8b3596b19673d81b0f1903875f29699c31248578c274ab602db9309b61d01"
+APP_SHA256 = "cc41d20e7c1c72272c02e88d6f633d28c2d2f064814487241278b2a8bc3e47f0"
 HOUSEKEEPING_SHA256 = "b472e9e0ec7c99bdd682f49ee2fa888e944caa1a75c55c52125e547c9248603b"
 
 
-def service_part():
-    data = APP.read_bytes()
-    assert data.count(VIEW_MARKER) == 1, "repère de l'écran introuvable ou en double"
-    return data[: data.index(VIEW_MARKER)]
-
-
 class DiagnosticBackupFrozenTests(unittest.TestCase):
-    def test_service_part_is_frozen(self):
-        digest = hashlib.sha256(service_part()).hexdigest()
-        self.assertEqual(digest, SERVICE_SHA256, "LibraryBackupService (partie service) a changé : relecture puis mise à jour")
+    def test_app_file_is_frozen(self):
+        digest = hashlib.sha256(APP.read_bytes()).hexdigest()
+        self.assertEqual(digest, APP_SHA256, "LibraryBackupService.swift a changé : relecture puis mise à jour")
 
     def test_housekeeping_is_frozen(self):
         digest = hashlib.sha256(HOUSEKEEPING.read_bytes()).hexdigest()
         self.assertEqual(digest, HOUSEKEEPING_SHA256, "LibraryBackupHousekeeping a changé : relecture puis mise à jour")
-
-    def test_screen_part_does_not_write_the_log(self):
-        screen = APP.read_bytes()[len(service_part()):].decode("utf-8")
-        for name in ("Diagnostics", "DiagnosticCenter", "LibraryBackupHousekeeping"):
-            self.assertNotIn(name, screen)
 
     def test_staging_and_marker_are_distinct_children_of_support(self):
         restore = RESTORE.read_text(encoding="utf-8")
