@@ -16,6 +16,108 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = "App/Library/LibraryBackupService.swift"
 HOUSEKEEPING = "Packages/KyokashoKit/Sources/ReaderCore/LibraryBackupHousekeeping.swift"
 
+# Lignes de code exactes de `LibraryBackupHousekeeping.swift` (commentaires exclus) : toute dérive — erreur fabriquée,
+# nouvelle émission, branche ajoutée à la rotation — fait échouer la garde ; une évolution voulue met cette liste à jour.
+HOUSEKEEPING_CODE = [
+    "import DiagnosticKit",
+    "import Foundation",
+    "import GRDB",
+    "public enum LibraryBackupHousekeeping {",
+    "public typealias Report = (DiagnosticEvent) -> Void",
+    "public static let emitToCenter: Report = { DiagnosticCenter.shared.emit(.erreur, $0) }",
+    "static func fallback(_ step: StaticString, _ error: Error, filter: DiagnosticOnceFilter?, report: Report) {",
+    "let event = DiagnosticEvent.fallback(step, zone: .sauvegarde, error: error, ref: nil)",
+    "if let filter, !filter.admit(step, event.cause) { return }",
+    "report(event)",
+    "}",
+    "public static func resolveFolder(bookmark data: Data,",
+    "resolve: (Data, inout Bool) throws -> URL = { data, stale in",
+    "try URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale)",
+    "},",
+    "makeBookmark: (URL) throws -> Data = { try $0.bookmarkData() },",
+    "store: (Data) -> Void,",
+    "filter: DiagnosticOnceFilter = .shared,",
+    "report: Report = emitToCenter) -> URL? {",
+    "var stale = false",
+    "let url: URL",
+    "do { url = try resolve(data, &stale) } catch {",
+    "fallback(\"sauvegarde_signet_illisible\", error, filter: filter, report: report)",
+    "return nil",
+    "}",
+    "if stale {",
+    "do { store(try makeBookmark(url)) } catch {",
+    "fallback(\"sauvegarde_signet_non_rafraichi\", error, filter: filter, report: report)",
+    "}",
+    "}",
+    "return url",
+    "}",
+    "public static func count(_ writer: any DatabaseWriter, table: String, report: Report = emitToCenter) -> Int {",
+    "do { return try writer.read { try Int.fetchOne($0, sql: \"SELECT COUNT(*) FROM \\(table)\") } ?? 0 } catch {",
+    "fallback(\"sauvegarde_comptage\", error, filter: nil, report: report)",
+    "return 0",
+    "}",
+    "}",
+    "public static func modelNames(in folder: URL,",
+    "list: (String) throws -> [String] = { try FileManager.default.contentsOfDirectory(atPath: $0) },",
+    "report: Report = emitToCenter) -> [String] {",
+    "let names: [String]",
+    "do { names = try list(folder.path) } catch {",
+    "if !DiagnosticFileError.isMissing(error) { fallback(\"sauvegarde_liste_modeles\", error, filter: nil, report: report) }",
+    "names = []",
+    "}",
+    "return names.filter { !$0.hasPrefix(\".\") }.sorted()",
+    "}",
+    "public static func removeTemporary(_ url: URL, step: StaticString,",
+    "remove: (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) },",
+    "report: Report = emitToCenter) {",
+    "do { try remove(url) } catch {",
+    "if !DiagnosticFileError.isMissing(error) { fallback(step, error, filter: nil, report: report) }",
+    "}",
+    "}",
+    "public static func rotate(in folder: URL, keep: Int, report: Report = emitToCenter) -> Int {",
+    "do { return try LibraryBackup.rotate(in: folder, keep: keep).count } catch {",
+    "fallback(\"sauvegarde_rotation\", error, filter: nil, report: report)",
+    "return 0",
+    "}",
+    "}",
+    "}"
+]
+
+CONFIRM_CODE = [
+    "_ model: AppModel, _ prepared: Prepared) async throws -> Result {",
+    "let staging = LibraryRestore.stagingURL(support: support, id: prepared.id)",
+    "do {",
+    "guard folder != nil else { throw fail(String(localized: \"Choisis d'abord un dossier de sauvegarde : la copie de sécurité y sera écrite.\")) }",
+    "let safety = try await backup(model)",
+    "_ = try LibraryRestore.writeMarker(support: support, id: prepared.id, backupName: prepared.name)",
+    "Diagnostics.log(\"sauvegarde : restauration prête, copie de sécurité faite\", \"sauvegarde\")",
+    "return safety",
+    "} catch {",
+    "LibraryBackupHousekeeping.removeTemporary(staging, step: \"restauration_preparation_non_effacee_confirmation\")",
+    "throw error",
+    "}"
+]
+
+SOURCE_CODE = [
+    "_ model: AppModel, work: URL) throws -> LibraryBackup.Source {",
+    "var databases: [(path: String, writer: any DatabaseWriter)] = [(\"kyokasho/kyokasho.sqlite\", model.database.writer),",
+    "(\"kyokasho/Review/review.sqlite\", model.review.store.writer)]",
+    "if let dictionaries = model.dictionary.database {",
+    "databases.append((\"kyokasho/Dictionaries/dictionaries.sqlite\", dictionaries.writer))",
+    "}",
+    "func count(_ writer: any DatabaseWriter, _ table: String) -> Int { LibraryBackupHousekeeping.count(writer, table: table) }",
+    "let models = LibraryBackupHousekeeping.modelNames(in: kyokasho.appendingPathComponent(\"Models\"))",
+    "return LibraryBackup.Source(",
+    "databases: databases,",
+    "folders: [(\"kyokasho\", kyokasho), (\"analysis\", DocumentAnalysisService.folder)],",
+    "files: [(\"support/definition-translations.json\", support.appendingPathComponent(\"definition-translations.json\")),",
+    "(\"preferences.plist\", try preferencesFile(in: work))],",
+    "counts: [\"documents\": count(model.database.writer, \"document\"), \"notes\": count(model.database.writer, \"pageComment\"),",
+    "\"cartes\": count(model.review.store.writer, \"card\")],",
+    "models: models,",
+    "excluded: [\"kyokasho/Models\", \"kyokasho/page-shift.json\"])"
+]
+
 
 def source(path):
     return (ROOT / path).read_text(encoding="utf-8")
@@ -167,6 +269,27 @@ class DiagnosticBackupWiringTests(unittest.TestCase):
         for name in ("count", "modelNames", "removeTemporary", "rotate"):
             body = between(self.kit, f"public static func {name}(", "\n    }\n")
             self.assertNotIn("filter: filter", body, name)
+
+    def test_housekeeping_file_is_frozen_line_by_line(self):
+        self.assertEqual(code(self.kit), HOUSEKEEPING_CODE)
+
+    def test_confirm_block_and_manifest_reads_are_exact(self):
+        self.assertEqual(code(between(self.app, "static func confirmRestore(", "\n    }\n")), CONFIRM_CODE)
+        self.assertEqual(code(between(self.app, "static func source(", "\n    }\n")), SOURCE_CODE)
+
+    def test_staging_and_marker_urls_are_distinct_children_of_support(self):
+        restore = source("Packages/KyokashoKit/Sources/ReaderCore/LibraryRestore.swift")
+        self.assertIn('public static func markerURL(support: URL) -> URL { support.appendingPathComponent("restore-pending.json") }', restore)
+        self.assertIn('public static func stagingURL(support: URL, id: String) -> URL {\n'
+                      '        support.appendingPathComponent("RestoreStaging", isDirectory: true).appendingPathComponent(id, isDirectory: true)\n'
+                      '    }', restore)
+
+    def test_no_indirect_reference_to_the_log(self):
+        tokens = re.findall(r"\bDiagnostics\.\w+", self.app)
+        direct = re.findall(r"\bDiagnostics\.\w+\(", self.app)
+        self.assertEqual(len(tokens), len(direct), "toute mention de Diagnostics.* est un appel direct")
+        self.assertNotRegex(self.app, r"=\s*Diagnostics\.")
+        self.assertNotIn("DiagnosticCenter", self.app)
 
 
 if __name__ == "__main__":
