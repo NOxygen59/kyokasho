@@ -30,6 +30,10 @@ extension PageShiftRecoveryTests {
     /// `seed` enregistre un résultat OCR non décodable : tout remplacement émet donc le site 7, légitimement.
     var stepsBesidesSeedOCR: [String] { steps.filter { $0 != "corrections_resultat_illisible" } }
     var markerURL: URL { PageShift.support.appendingPathComponent("page-shift.json") }
+    /// Erreur rendue par le même décodeur que PageShift pour ces octets de brouillons (nil s'ils décodent).
+    func decodeError(_ bytes: Data) -> Error? {
+        do { _ = try NoteDraftStore.decode(bytes); return nil } catch { return error }
+    }
 
     func assertFallback(_ step: String, cause: DiagnosticCause, documentId: String?, besidesSeedOCR: Bool = false,
                         file: StaticString = #filePath, line: UInt = #line) {
@@ -66,25 +70,35 @@ extension PageShiftRecoveryTests {
         let inside = locked.appendingPathComponent("f")
         try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
         try Data("x".utf8).write(to: inside)
-        chmod(locked.path, 0)
+        let folder = root.appendingPathComponent("dossier")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        XCTAssertEqual(chmod(locked.path, 0), 0, "droits retirés")
         defer { chmod(locked.path, 0o755); try? FileManager.default.removeItem(at: root) }
         let missing = root.appendingPathComponent("absent")
-        func classify(_ body: () throws -> Any?) -> Bool? {
-            do { _ = try body(); return nil } catch { return PageShift.isMissingFile(error) }
+        /// Domaine, code et classement réellement obtenus (nil si l'appel réussit).
+        func observe(_ body: () throws -> Any?) -> String? {
+            do { _ = try body(); return nil } catch {
+                let ns = error as NSError
+                return "\(ns.domain == NSCocoaErrorDomain ? "Cocoa" : ns.domain) \(ns.code) \(PageShift.isMissingFile(error) ? "absent" : "panne")"
+            }
         }
         let fm = FileManager.default
-        XCTAssertEqual(classify { try Data(contentsOf: missing) }, true)
-        XCTAssertEqual(classify { try Data(contentsOf: inside) }, false)
-        XCTAssertEqual(classify { try DocumentImporter.sha256(of: missing) }, true)
-        XCTAssertEqual(classify { try DocumentImporter.sha256(of: inside) }, false)
-        XCTAssertEqual(classify { try fm.contentsOfDirectory(at: missing, includingPropertiesForKeys: nil) }, true)
-        XCTAssertEqual(classify { try fm.contentsOfDirectory(at: locked, includingPropertiesForKeys: nil) }, false)
-        XCTAssertEqual(classify { try URL(fileURLWithPath: missing.path).resourceValues(forKeys: [.creationDateKey]).creationDate }, true)
-        XCTAssertEqual(classify { try URL(fileURLWithPath: inside.path).resourceValues(forKeys: [.creationDateKey]).creationDate }, false)
-        XCTAssertEqual(classify { try fm.attributesOfItem(atPath: missing.path) }, true)
-        XCTAssertEqual(classify { try fm.attributesOfItem(atPath: inside.path) }, false)
-        XCTAssertEqual(classify { try fm.removeItem(at: missing) }, true)
-        XCTAssertEqual(classify { try fm.removeItem(at: inside) }, false)
+        func date(_ url: URL) throws -> Date? { try URL(fileURLWithPath: url.path).resourceValues(forKeys: [.creationDateKey]).creationDate }
+        XCTAssertEqual(observe { try Data(contentsOf: missing) }, "Cocoa 260 absent")
+        XCTAssertEqual(observe { try Data(contentsOf: inside) }, "Cocoa 257 panne")
+        XCTAssertEqual(observe { try Data(contentsOf: folder) }, "Cocoa 256 panne")
+        XCTAssertEqual(observe { try DocumentImporter.sha256(of: missing) }, "Cocoa 4 absent")
+        XCTAssertEqual(observe { try DocumentImporter.sha256(of: inside) }, "Cocoa 513 panne")
+        XCTAssertEqual(observe { try DocumentImporter.sha256(of: folder) }, "Cocoa 513 panne")
+        XCTAssertEqual(observe { try fm.contentsOfDirectory(at: missing, includingPropertiesForKeys: nil) }, "Cocoa 260 absent")
+        XCTAssertEqual(observe { try fm.contentsOfDirectory(at: locked, includingPropertiesForKeys: nil) }, "Cocoa 257 panne")
+        XCTAssertEqual(observe { try date(missing) }, "Cocoa 260 absent")
+        XCTAssertEqual(observe { try date(inside) }, "Cocoa 257 panne")
+        XCTAssertNil(observe { try date(folder) })
+        XCTAssertEqual(observe { try fm.attributesOfItem(atPath: missing.path) }, "Cocoa 260 absent")
+        XCTAssertEqual(observe { try fm.attributesOfItem(atPath: inside.path) }, "Cocoa 257 panne")
+        XCTAssertEqual(observe { try fm.removeItem(at: missing) }, "Cocoa 4 absent")
+        XCTAssertEqual(observe { try fm.removeItem(at: inside) }, "Cocoa 513 panne")
     }
 
     func testCopyDeadlineReadsTheFallbackDateOnlyWithoutManifest() {
@@ -107,9 +121,18 @@ extension PageShiftRecoveryTests {
 
     // MARK: - Sites 2 et 3 : échec d'un remplacement direct
 
+    /// L'OCR du document est rouvert : une lecture servie par le cache réussit (sinon `CancellationError`).
+    func storeVisionPage(_ model: AppModel, _ id: String) async throws {
+        try await model.ocr.store(ocrPage(lines: ["手順"]), documentId: id, pageIndex: 0)
+    }
+    func ocrIsFree(_ model: AppModel, _ id: String) async -> Bool {
+        (try? await model.ocr.page(documentId: id, url: model.storage.url(for: id), pageIndex: 0, engine: "vision")) != nil
+    }
+
     func testSites2And3NominalFailureRemovesTheJournalSilently() async throws {
         try await withFixture { model, doc, root in
             _ = try seed(model, doc)
+            try await storeVisionPage(model, doc.id)
             let (plan, _) = try replacementPlan(root, pages: 3)
             await assertThrowsAsync({ try await PageShift.withDriveReplacement(model, documentId: doc.id, replacement: plan) {
                 throw self.cocoa(NSFileWriteUnknownError)
@@ -117,12 +140,15 @@ extension PageShiftRecoveryTests {
             XCTAssertFalse(journalExists(root))
             XCTAssertNil(model.storageRecoveryError)
             XCTAssertTrue(steps.isEmpty)
+            let freed = await ocrIsFree(model, doc.id)
+            XCTAssertTrue(freed, "OCR libéré")
         }
     }
 
     func testSite2DatabaseReadFailureKeepsTheJournalAndBlocksWithTheInitialError() async throws {
         try await withFixture { model, doc, root in
             _ = try seed(model, doc)
+            try await storeVisionPage(model, doc.id)
             let (plan, _) = try replacementPlan(root, pages: 3)
             let hook = SiteHook.install("remplacement.lecture_base") { throw self.cocoa(NSFileReadUnknownError) }
             var thrown: NSError?
@@ -134,6 +160,8 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(hook.count("remplacement.retrait_journal"), 0)
             XCTAssertTrue(journalExists(root), "journal gardé")
             XCTAssertNotNil(model.storageRecoveryError, "block reçoit l'erreur initiale")
+            let freed = await ocrIsFree(model, doc.id)
+            XCTAssertTrue(freed, "OCR libéré")
             XCTAssertTrue(DiagnosticRecorder.shared.errors.contains { $0.contains("\(NSFileWriteUnknownError)") })
             assertFallback("remplacement_lecture_base", cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError),
                            documentId: doc.id)
@@ -159,6 +187,7 @@ extension PageShiftRecoveryTests {
     func testSite3JournalRemovalFailureKeepsItWithoutBlocking() async throws {
         try await withFixture { model, doc, root in
             _ = try seed(model, doc)
+            try await storeVisionPage(model, doc.id)
             let (plan, _) = try replacementPlan(root, pages: 3)
             let hook = SiteHook.install("remplacement.retrait_journal") { throw self.cocoa(NSFileWriteNoPermissionError) }
             var thrown: NSError?
@@ -169,6 +198,8 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(hook.count("remplacement.retrait_journal"), 1)
             XCTAssertTrue(journalExists(root))
             XCTAssertNil(model.storageRecoveryError, "pas de nouveau block")
+            let freed = await ocrIsFree(model, doc.id)
+            XCTAssertTrue(freed, "OCR libéré")
             assertFallback("remplacement_journal_non_retire",
                            cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError), documentId: doc.id)
         }
@@ -207,7 +238,7 @@ extension PageShiftRecoveryTests {
             let residual = pageEditFolders().subtracting(before)
             XCTAssertEqual(residual.count, 1, "dossier résiduel")
             for name in residual { try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent(name)) }
-            XCTAssertEqual(try pageState(model, doc, card)[0], "pdf 1", "même résultat que sans panne de nettoyage")
+            XCTAssertEqual(try pageState(model, doc, card), Self.stateAfterRemovingPage0, "même résultat que sans panne de nettoyage")
             XCTAssertFalse(journalExists(root))
             assertFallback("pdf_temporaire_non_efface", cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError),
                            documentId: doc.id)
@@ -254,8 +285,8 @@ extension PageShiftRecoveryTests {
             try FileManager.default.removeItem(at: file)
             try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
             await assertThrowsAsync({ try await PageShift.removePages(model, document: doc, pages: [0]) })
-            XCTAssertEqual(steps, ["brouillons_lecture"])
-            XCTAssertEqual(DiagnosticRecorder.shared.events.first?.ref, DiagnosticCenter.shared.ref(doc.id))
+            assertFallback("brouillons_lecture", cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError),
+                           documentId: doc.id)
         }
     }
 
@@ -279,7 +310,7 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(try Data(contentsOf: file), Data("illisible".utf8))
             XCTAssertEqual(operationFolders(root), folders)
             XCTAssertFalse(journalExists(root))
-            XCTAssertEqual(steps, ["brouillons_illisibles"])
+            assertFallback("brouillons_illisibles", cause: .from(try XCTUnwrap(decodeError(Data("illisible".utf8)))), documentId: doc.id)
         }
     }
 
@@ -293,7 +324,7 @@ extension PageShiftRecoveryTests {
             _ = try await PageShift.apply(model, document: doc, merged: merged, offset: 2, newCount: 4)
             XCTAssertEqual(try model.database.document(id: doc.id)?.pageCount, 4)
             XCTAssertEqual(try Data(contentsOf: file), Data("illisible".utf8))
-            XCTAssertEqual(steps, ["brouillons_illisibles"])
+            assertFallback("brouillons_illisibles", cause: .from(try XCTUnwrap(decodeError(Data("illisible".utf8)))), documentId: doc.id)
         }
     }
 
@@ -533,9 +564,8 @@ extension PageShiftRecoveryTests {
             XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent(doc.id + ".json").path), "source gardée")
             let target = try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent(plan.newDocumentId + ".json"))) as? [String: Any]
             XCTAssertEqual(target?["documentId"] as? String, plan.newDocumentId, "cible réécrite")
-            let events = DiagnosticRecorder.shared.events.filter { $0.step.description == "rapport_source_non_effacee" }
-            XCTAssertEqual(events.count, 1)
-            XCTAssertEqual(events.first?.ref, DiagnosticCenter.shared.ref(plan.newDocumentId))
+            assertFallback("rapport_source_non_effacee", cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError),
+                           documentId: plan.newDocumentId, besidesSeedOCR: true)
         }
     }
 
@@ -580,8 +610,11 @@ extension PageShiftRecoveryTests {
     func testSite14ListFailureIsCappedAndRepairReadsNormally() async throws {
         try await withFixture { model, doc, root in
             _ = try seed(model, doc)
+            let rootHook = SiteHook.install("copies.liste")
             XCTAssertTrue(PageShift.copies().isEmpty)
+            XCTAssertEqual(rootHook.count("copies.liste"), 1)
             XCTAssertTrue(steps.isEmpty, "racine absente : silence (filtre vierge)")
+            PageShift.fault = nil
             _ = try await makeCopies(model, doc)
             var code = NSFileReadNoPermissionError
             let hook = SiteHook.install("copies.liste") { throw self.cocoa(code) }
@@ -595,6 +628,7 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(steps, ["copies_liste", "copies_liste"], "cause distincte : émission")
             PageShift.fault = nil
             XCTAssertEqual(PageShift.copies().count, 1, "réparé : relu normalement, copie intacte, sans remise à zéro")
+            XCTAssertEqual(steps.count, 2)
             DiagnosticOnceFilter.shared.reset()
             PageShift.fault = { if $0 == "copies.liste" { throw self.cocoa(NSFileReadUnknownError) } }
             _ = PageShift.copies()
@@ -718,8 +752,9 @@ extension PageShiftRecoveryTests {
             PageShift.setAsideRejectedJournal(model)
             XCTAssertNotNil(model.storageRecoveryError)
             XCTAssertEqual(try Data(contentsOf: markerURL), Data("journal corrompu".utf8))
-            XCTAssertEqual(steps, ["journal_illisible"])
-            XCTAssertNil(DiagnosticRecorder.shared.events.first?.ref)
+            let expected = try XCTUnwrap(Result { try JSONDecoder().decode(PageShift.Pending.self, from: Data("journal corrompu".utf8)) }
+                .failureValue)
+            assertFallback("journal_illisible", cause: .from(expected), documentId: nil)
         }
     }
 
@@ -809,6 +844,358 @@ extension PageShiftRecoveryTests {
             XCTAssertTrue(steps.isEmpty, "aucun nouveau repli")
         }
     }
+
+    // MARK: - Compléments de la revue R2 (R2-CODEX-E3T1-c8ae538.md, point 5)
+
+    /// État après la suppression nominale de la page 0 (même liste que `testRemoveThenRestoreGivesEverythingBack`).
+    static let stateAfterRemovingPage0 = [
+        "pdf 1", "base 1", "surlignages []", "notes [\"0:Note\"]", "encre [0]", "repères []", "rotations [0]",
+        "ocr []", "fichiers [\"ovisocr2-0.md\"]", "rapport [\"0=0\"]", "brouillons [\"0:brouillon 1\"]",
+        "carte nil", "fsrs 9/1", "autre [0]"]
+
+    /// Suppression qui échoue **après** l'écriture du journal (point `pdf.before`), avec ou sans panne de nettoyage.
+    func failedRemovalAfterJournal(cleanupFails: Bool) async throws -> (state: [String], journal: Bool, code: Int?, blocked: Bool,
+                                                                         cleanupHits: Int, events: [String]) {
+        var outcome: ([String], Bool, Int?, Bool, Int, [String])?
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            PageShift.checkpoint = { if $0 == "pdf.before" { throw self.cocoa(NSFileWriteUnknownError) } }
+            let hook = SiteHook.install("pdf_temporaire.retrait") {
+                if cleanupFails { throw self.cocoa(NSFileWriteNoPermissionError) }
+            }
+            let before = pageEditFolders()
+            var code: Int?
+            do { try await PageShift.removePages(model, document: doc, pages: [0]) } catch { code = (error as NSError).code }
+            PageShift.checkpoint = nil
+            PageShift.fault = nil
+            for name in pageEditFolders().subtracting(before) {
+                try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent(name))
+            }
+            outcome = (try pageState(model, doc, card), journalExists(root), code, model.storageRecoveryError != nil,
+                       hook.count("pdf_temporaire.retrait"), steps)
+        }
+        let o = try XCTUnwrap(outcome)
+        return (o.0, o.1, o.2, o.3, o.4, o.5)
+    }
+
+    func testSite4CleanupFailureAfterADurableJournalMatchesTheNominalFailure() async throws {
+        let nominal = try await failedRemovalAfterJournal(cleanupFails: false)
+        let faulty = try await failedRemovalAfterJournal(cleanupFails: true)
+        XCTAssertTrue(nominal.journal, "témoin : journal durable")
+        XCTAssertEqual(nominal.cleanupHits, 1)
+        XCTAssertEqual(faulty.cleanupHits, 1)
+        XCTAssertEqual(faulty.state, nominal.state)
+        XCTAssertEqual(faulty.journal, nominal.journal)
+        XCTAssertEqual(faulty.code, nominal.code)
+        XCTAssertEqual(faulty.blocked, nominal.blocked)
+        XCTAssertTrue(nominal.events.isEmpty)
+        XCTAssertEqual(faulty.events, ["pdf_temporaire_non_efface"])
+    }
+
+    func testSite4BuildFailureWithoutPDFNeverReachesTheCleanup() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            try writePDF(model.storage.url(for: doc.id), pages: 3) // ne correspond plus au nombre de pages : buildPDF lève
+            let before = try pageState(model, doc, card)
+            let hook = SiteHook.install("pdf_temporaire.retrait") { throw self.cocoa(NSFileWriteNoPermissionError) }
+            await assertThrowsAsync({ try await PageShift.removePages(model, document: doc, pages: [0]) })
+            XCTAssertEqual(hook.count("pdf_temporaire.retrait"), 0)
+            XCTAssertEqual(try pageState(model, doc, card), before)
+            XCTAssertTrue(steps.isEmpty)
+        }
+    }
+
+    func testSite4RestorationCleanupFailureKeepsTheRestoredResult() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            let original = try pageState(model, doc, card)
+            try await PageShift.removePages(model, document: doc, pages: [0])
+            let removed = try XCTUnwrap(model.database.document(id: doc.id))
+            let archive = try archiveId(model, doc)
+            let before = pageEditFolders()
+            let hook = SiteHook.install("pdf_temporaire.retrait") { throw self.cocoa(NSFileWriteNoPermissionError) }
+            try await PageShift.restorePages(model, document: removed, archiveId: archive)
+            PageShift.fault = nil
+            XCTAssertEqual(hook.count("pdf_temporaire.retrait"), 1)
+            let residual = pageEditFolders().subtracting(before)
+            XCTAssertEqual(residual.count, 1)
+            for name in residual { try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent(name)) }
+            XCTAssertEqual(try pageState(model, doc, card), original, "même résultat qu'une restauration nominale")
+            assertFallback("pdf_temporaire_non_efface", cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError),
+                           documentId: doc.id)
+        }
+    }
+
+    // Site 6 : restauration refusée, archive intacte.
+    func testSite6CorruptDraftsRefuseRestorationAndKeepTheArchive() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            try await PageShift.removePages(model, document: doc, pages: [0])
+            let removed = try XCTUnwrap(model.database.document(id: doc.id))
+            let archive = try archiveId(model, doc)
+            let archiveFolder = root.appendingPathComponent("PageShift").appendingPathComponent(archive)
+            let archived = try FileManager.default.contentsOfDirectory(atPath: archiveFolder.path).sorted()
+            let file = NoteDraftStore.shared.url(documentId: doc.id)
+            try Data("illisible".utf8).write(to: file)
+            let before = try pageState(model, doc, card), folders = operationFolders(root)
+            DiagnosticRecorder.shared.reset()
+            await assertThrowsAsync({ try await PageShift.restorePages(model, document: removed, archiveId: archive) })
+            XCTAssertEqual(try pageState(model, doc, card), before)
+            XCTAssertEqual(try Data(contentsOf: file), Data("illisible".utf8))
+            XCTAssertEqual(operationFolders(root), folders)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: archiveFolder.path).sorted(), archived, "archive intacte")
+            XCTAssertFalse(journalExists(root))
+            XCTAssertEqual(DiagnosticRecorder.shared.events.count, 1)
+            XCTAssertEqual(DiagnosticRecorder.shared.events.first?.step.description, "brouillons_illisibles")
+            XCTAssertEqual(DiagnosticRecorder.shared.events.first?.ref, DiagnosticCenter.shared.ref(doc.id))
+        }
+    }
+
+    // Site 7 : second remplacement réel de même cause, et fusion (cache du survivant).
+    func testSite7SecondRealReplacementWithTheSameCauseIsSilent() async throws {
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc) // un résultat OCR non décodable
+            let (plan, newPDF) = try replacementPlan(root, pages: 3)
+            let modesDone = trackModeKeys(doc.id, plan.newDocumentId)
+            defer { modesDone() }
+            let importer = DocumentImporter(storage: model.storage, database: model.database)
+            try await PageShift.withDriveReplacement(model, documentId: doc.id, replacement: plan) {
+                try importer.replace(documentId: doc.id, withFileAt: newPDF, driveRevision: "rév. 2",
+                                     replacingInto: plan.newDocumentId, asideCorrections: PageShift.asideCorrections)
+            }
+            XCTAssertEqual(steps.filter { $0 == "corrections_resultat_illisible" }.count, 1)
+            try model.database.save(OCRResultRecord(documentId: plan.newDocumentId, pageIndex: 0, engine: "vision",
+                                                    json: Data("non décodable".utf8), durationMs: 1))
+            let (second, secondPDF) = try replacementPlan(root, pages: 2, revision: "rév. 3")
+            let calls = LockedCounter()
+            PageShift.offActorFault.set { _ in calls.add() }
+            try await PageShift.withDriveReplacement(model, documentId: plan.newDocumentId, replacement: second) {
+                try importer.replace(documentId: plan.newDocumentId, withFileAt: secondPDF, driveRevision: "rév. 3",
+                                     replacingInto: second.newDocumentId, asideCorrections: PageShift.asideCorrections)
+            }
+            PageShift.offActorFault.set(nil)
+            XCTAssertGreaterThanOrEqual(calls.value, 1, "le second remplacement passe bien au site")
+            XCTAssertEqual(steps.filter { $0 == "corrections_resultat_illisible" }.count, 1, "même cause, même lancement : silence")
+        }
+    }
+
+    func testSite7FusionKeepsTheSurvivorCacheAndEmits() async throws {
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc) // un résultat OCR non décodable sur le document remplacé
+            let (plan, newPDF) = try replacementPlan(root, pages: 3)
+            let modesDone = trackModeKeys(doc.id, plan.newDocumentId)
+            defer { modesDone() }
+            try model.database.save(LibraryDocument(id: plan.newDocumentId, title: doc.title,
+                                                    originalFileName: doc.originalFileName, pageCount: 3, fileSize: 2))
+            let survivor = try JSONEncoder().encode(ocrPage(lines: ["survivant"]))
+            try model.database.save(OCRResultRecord(documentId: plan.newDocumentId, pageIndex: 2, engine: "vision",
+                                                    json: survivor, durationMs: 1))
+            let importer = DocumentImporter(storage: model.storage, database: model.database)
+            try await PageShift.withDriveReplacement(model, documentId: doc.id, replacement: plan) {
+                try importer.replace(documentId: doc.id, withFileAt: newPDF, driveRevision: "rév. 2",
+                                     replacingInto: plan.newDocumentId, asideCorrections: PageShift.asideCorrections,
+                                     asideInk: PageShift.asideInkDrawing)
+            }
+            XCTAssertEqual(try model.database.ocrResult(documentId: plan.newDocumentId, pageIndex: 2, engine: "vision")?.json, survivor,
+                           "cache du survivant conservé")
+            let events = DiagnosticRecorder.shared.events.filter { $0.step.description == "corrections_resultat_illisible" }
+            XCTAssertEqual(events.count, 1)
+            XCTAssertEqual(events.first?.ref, DiagnosticCenter.shared.ref(doc.id))
+        }
+    }
+
+    // Site 10 : panne par la reprise.
+    func testSite10DatabaseReadFailureOnResumeSkipsTheRelaunch() async throws {
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc)
+            let (plan, _) = try replacementPlan(root, pages: 3)
+            let modesDone = trackModeKeys(doc.id, plan.newDocumentId)
+            defer { modesDone() }
+            try writeReplacementJournal(root, oldId: doc.id, oldCount: doc.pageCount, oldSize: doc.fileSize, plan: plan)
+            let restarted = try AppModel(root: root)
+            DocumentScan.started = []
+            let hook = SiteHook.install("relance_ia.lecture_base") { throw self.cocoa(NSFileReadUnknownError) }
+            PageShift.reconcile(restarted)
+            PageShift.fault = nil
+            XCTAssertEqual(hook.count("relance_ia.lecture_base"), 1)
+            XCTAssertTrue(DocumentScan.started.isEmpty)
+            XCTAssertFalse(journalExists(root))
+            assertFallback("relance_ia_lecture_base", cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError),
+                           documentId: plan.newDocumentId, besidesSeedOCR: true)
+        }
+    }
+
+    // Site 11 : rapport illisible avec une cible déjà présente (mis de côté, rien d'écrasé).
+    func testSite11UnreadableReportWithAnExistingTargetIsKeptAside() async throws {
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc)
+            let (plan, newPDF) = try replacementPlan(root, pages: 3)
+            let modesDone = trackModeKeys(doc.id, plan.newDocumentId)
+            defer { modesDone() }
+            let folder = DocumentAnalysisService.folder
+            let sourceBytes = Data("rapport illisible".utf8), targetBytes = Data("rapport cible".utf8)
+            try sourceBytes.write(to: folder.appendingPathComponent(doc.id + ".json"))
+            try targetBytes.write(to: folder.appendingPathComponent(plan.newDocumentId + ".json"))
+            let importer = DocumentImporter(storage: model.storage, database: model.database)
+            try await PageShift.withDriveReplacement(model, documentId: doc.id, replacement: plan) {
+                try importer.replace(documentId: doc.id, withFileAt: newPDF, driveRevision: "rév. 2",
+                                     replacingInto: plan.newDocumentId, asideCorrections: PageShift.asideCorrections)
+            }
+            XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent(plan.newDocumentId + ".json")), targetBytes, "cible jamais écrasée")
+            let aside = FileManager.default.enumerator(at: root.appendingPathComponent("Conflits-remplacement"), includingPropertiesForKeys: nil)?
+                .compactMap { $0 as? URL }.filter { $0.lastPathComponent == doc.id + ".json" } ?? []
+            XCTAssertEqual(aside.count, 1)
+            XCTAssertEqual(try aside.first.map { try Data(contentsOf: $0) }, sourceBytes, "source mise de côté telle quelle")
+            XCTAssertTrue(stepsBesidesSeedOCR.isEmpty)
+        }
+    }
+
+    // Site 15 : causes rendues indépendantes, réparation, date répétée, distincte, réémise, réparée ; effets en aval.
+    func testSite15CorruptManifestCausesMatchTheDecoderAndRepairIsRead() async throws {
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc)
+            let folders = try await makeCopies(model, doc, extra: 1)
+            let valid = try Data(contentsOf: folders[0].appendingPathComponent("manifest.json"))
+            let validSecond = try Data(contentsOf: folders[1].appendingPathComponent("manifest.json"))
+            let fixtures = [Data("pas du JSON".utf8), Data("{\"editId\":\"x\"}".utf8)]
+            for (folder, bytes) in zip(folders, fixtures) { try bytes.write(to: folder.appendingPathComponent("manifest.json")) }
+            let expected = Set(fixtures.map { bytes -> String in
+                do { _ = try JSONDecoder().decode(PageShift.Manifest.self, from: bytes); return "décodé" }
+                catch { return DiagnosticCause.from(error).text }
+            })
+            let listed = PageShift.copies()
+            _ = PageShift.copies()
+            XCTAssertEqual(Set(listed.map { $0.folder.lastPathComponent }), Set(folders.map { $0.lastPathComponent }))
+            XCTAssertTrue(listed.allSatisfy { $0.manifest == nil })
+            let emitted = DiagnosticRecorder.shared.events.filter { $0.step.description == "copie_fiche_illisible" }
+            XCTAssertEqual(Set(emitted.map { $0.cause.text }), expected, "une émission par cause rendue, aucune perdue")
+            XCTAssertEqual(emitted.count, expected.count)
+            try valid.write(to: folders[0].appendingPathComponent("manifest.json"))
+            try validSecond.write(to: folders[1].appendingPathComponent("manifest.json"))
+            let repaired = PageShift.copies()
+            XCTAssertEqual(repaired.count, 2)
+            XCTAssertTrue(repaired.allSatisfy { $0.manifest != nil }, "réparé : relu sans remise à zéro")
+            XCTAssertEqual(DiagnosticRecorder.shared.events.count, expected.count)
+        }
+    }
+
+    func testSite15ManifestReadFailureReemitsAfterReset() async throws {
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc)
+            _ = try await makeCopies(model, doc, extra: 1)
+            let hook = SiteHook.install("copie.fiche_lecture") { throw self.cocoa(NSFileReadNoPermissionError) }
+            XCTAssertEqual(PageShift.copies().count, 2)
+            XCTAssertEqual(hook.count("copie.fiche_lecture"), 2)
+            XCTAssertEqual(steps, ["copie_fiche_lecture"])
+            DiagnosticOnceFilter.shared.reset()
+            _ = PageShift.copies()
+            XCTAssertEqual(hook.count("copie.fiche_lecture"), 4)
+            XCTAssertEqual(steps, ["copie_fiche_lecture", "copie_fiche_lecture"], "lancement neuf : réémission")
+        }
+    }
+
+    func testSite15DateFailureIsCappedDistinctReemittedAndRepaired() async throws {
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc)
+            let folders = try await makeCopies(model, doc, extra: 1)
+            for folder in folders { try FileManager.default.removeItem(at: folder.appendingPathComponent("manifest.json")) }
+            var code = NSFileReadNoPermissionError
+            let hook = SiteHook.install("copie.date_lecture") { throw self.cocoa(code) }
+            XCTAssertEqual(PageShift.copies().count, 2)
+            _ = PageShift.copies()
+            XCTAssertEqual(hook.count("copie.date_lecture"), 4)
+            XCTAssertEqual(steps, ["copie_date_lecture"], "copies et appels répétés : une émission")
+            code = NSFileReadUnknownError
+            _ = PageShift.copies()
+            XCTAssertEqual(steps.count, 2, "cause distincte")
+            DiagnosticOnceFilter.shared.reset()
+            _ = PageShift.copies()
+            XCTAssertEqual(steps.count, 3, "lancement neuf : réémission")
+            PageShift.fault = nil
+            let repaired = PageShift.copies()
+            XCTAssertEqual(repaired.count, 2)
+            XCTAssertTrue(repaired.allSatisfy { $0.created != .distantPast }, "réparé : date relue")
+        }
+    }
+
+    /// Effet en aval : une copie sans fiche dont la date ne se lit pas est purgeable tout de suite (`.distantPast`).
+    func testSite15DistantPastCopyWithoutManifestIsPurgedAsBefore() async throws {
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc)
+            let folders = try await makeCopies(model, doc)
+            try FileManager.default.removeItem(at: folders[0].appendingPathComponent("manifest.json"))
+            let hook = SiteHook.install("copie.date_lecture") { throw self.cocoa(NSFileReadNoPermissionError) }
+            PageShift.purgeExpired(model, now: Date())
+            XCTAssertGreaterThanOrEqual(hook.count("copie.date_lecture"), 1)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: folders[0].path), "échéance de secours : purgée")
+            XCTAssertEqual(steps.filter { $0 == "copie_date_lecture" }.count, 1)
+        }
+    }
+
+    /// Effet en aval : une fiche perdue retrouve son propriétaire, jamais un inventaire prétendument intact.
+    func testSite15LostManifestIsReassignedWithoutInventory() async throws {
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc)
+            let folders = try await makeCopies(model, doc)
+            let manifestFile = folders[0].appendingPathComponent("manifest.json")
+            try FileManager.default.removeItem(at: manifestFile)
+            let hook = SiteHook.install("copie.fiche_lecture")
+            try PageShift.synchronizeCopyOwners(model.database)
+            XCTAssertEqual(hook.count("copie.fiche_lecture"), 1)
+            let rebuilt = try JSONDecoder().decode(PageShift.Manifest.self, from: Data(contentsOf: manifestFile))
+            XCTAssertEqual(rebuilt.documentId, doc.id)
+            XCTAssertNil(rebuilt.originalHashes, "aucun inventaire inventé")
+            XCTAssertTrue(steps.isEmpty, "fiche absente : silence")
+        }
+    }
+
+    // Site 17 : copies d'un autre document intactes, corrections retirées avant les copies.
+    func testSite17OtherDocumentsCopiesStayAndCorrectionsGoFirst() async throws {
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc)
+            let folders = try await makeCopies(model, doc)
+            let other = folders[0].deletingLastPathComponent().appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+            var manifest = try JSONDecoder().decode(PageShift.Manifest.self, from: Data(contentsOf: folders[0].appendingPathComponent("manifest.json")))
+            manifest.editId = other.lastPathComponent
+            manifest.documentId = "autre-document"
+            try JSONEncoder().encode(manifest).write(to: other.appendingPathComponent("manifest.json"))
+            try CorrectionAsideStore.shared.keep(pageIndex: 0, engine: "vision", entries: [KeptCorrection(original: "a", corrected: "b")],
+                                                 documentId: doc.id, sourceDocumentId: doc.id)
+            var correctionsAtRemoval: Int?
+            let hook = SiteHook.install("copie.retrait") {
+                correctionsAtRemoval = CorrectionAsideStore.shared.pendingCorrections(documentId: doc.id, pageIndex: 0, engine: "vision").count
+                throw self.cocoa(NSFileWriteNoPermissionError)
+            }
+            PageShift.removeCopies(documentId: doc.id)
+            XCTAssertEqual(hook.count("copie.retrait"), 1, "seule la copie du document visé")
+            XCTAssertEqual(correctionsAtRemoval, 0, "corrections retirées avant les copies")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: other.path), "copie d'un autre document intacte")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: folders[0].path), "copie en panne gardée")
+            assertFallback("copie_document_supprime_non_effacee",
+                           cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError), documentId: doc.id)
+        }
+    }
+
+    // Site 18 : vrai refus de lecture constaté par l'API, après la garde.
+    func testSite18RealPermissionDeniedAfterTheGuardRefusesAndEmits() async throws {
+        try await withFixture { model, doc, root in
+            try writePagesJournal(model, doc)
+            let bytes = try Data(contentsOf: markerURL)
+            let folder = root.path
+            var chmodResult: Int32?
+            let hook = SiteHook.install("journal.lecture") { chmodResult = chmod(folder, 0) }
+            PageShift.setAsideRejectedJournal(model)
+            PageShift.fault = nil
+            XCTAssertEqual(chmod(folder, 0o755), 0, "droits rétablis")
+            XCTAssertEqual(chmodResult, 0, "droits retirés au crochet")
+            XCTAssertEqual(hook.count("journal.lecture"), 1)
+            XCTAssertNotNil(model.storageRecoveryError, "refus constaté")
+            XCTAssertEqual(try Data(contentsOf: markerURL), bytes)
+            assertFallback("journal_lecture", cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError),
+                           documentId: nil)
+        }
+    }
 }
 
 /// Compteur sûr hors acteur pour le crochet du site 7.
@@ -817,4 +1204,8 @@ final class LockedCounter: @unchecked Sendable {
     private var count = 0
     func add() { lock.withLock { count += 1 } }
     var value: Int { lock.withLock { count } }
+}
+
+extension Result {
+    var failureValue: Failure? { if case .failure(let error) = self { return error } else { return nil } }
 }
