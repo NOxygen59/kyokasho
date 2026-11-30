@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import GLMOCRKit
 import OCRKit
 import PDFKit
@@ -9,6 +10,19 @@ import ReaderCore
 import ReviewKit
 import SwiftUI
 import UIKit
+
+/// Événements E3 captés pendant une lecture de l'export (E4 lot L2) : celui qui arrête l'export devient l'issue du
+/// parcours ; les autres sont transmis au centre tels quels. Utilisé sur le fil principal seulement.
+final class CapturedEvents: @unchecked Sendable {
+    private var events: [DiagnosticEvent] = []
+    func add(_ event: DiagnosticEvent) { events.append(event) }
+    /// Retire et rend le dernier événement (celui qui a arrêté la lecture).
+    func takeLast() -> DiagnosticEvent? { events.popLast() }
+    func forwardAll() {
+        for event in events { DiagnosticCenter.shared.emit(.erreur, event) }
+        events = []
+    }
+}
 
 /// Exporter un document depuis la bibliothèque (appui long → « Exporter… »), dans le format choisi et pour les pages
 /// choisies. Tout est fait hors du fil principal ; le fichier part dans `tmp/Export` puis dans la feuille de partage.
@@ -139,7 +153,7 @@ enum DocumentExport {
         let stored = ExportReads.equalizationReference(database, documentId: documentId).map { CGFloat($0) }
         if let common = stored ?? PageEqualization.commonHeight(heights),
            heights.contains(where: { PageEqualization.factor(height: $0, common: common) != nil }) {
-            Diagnostics.error("export : pages égalisées indisponibles pour doc \(Diagnostics.ref(documentId))", "export")
+            // E4 lot L2 : cet échec est l'issue du parcours d'export (étape `export_egalisation`), écrite une seule fois.
             throw ExportPreparationFailed()
         }
         return original
@@ -387,6 +401,8 @@ struct DocumentExportSheet: View {
         task?.cancel()
         run = UUID()
         let runId = run, doc = document, source = model.storage.url(for: document.id)
+        // PLAN-DIAG-001 E4 lot L2 (`E4-CONTRAT-v2.md` § 4) : un parcours par « Préparer le fichier », fermé une seule fois.
+        let journey = DiagnosticJourney(.export, "export", ref: DiagnosticCenter.shared.ref(doc.id))
         let pages = (first - 1)...(max(first, last) - 1)
         let name = DocumentExport.baseName(doc.title)
         let labels = Dictionary(uniqueKeysWithValues: pages.map { ($0, doc.pageLabel($0)) })
@@ -397,9 +413,20 @@ struct DocumentExportSheet: View {
         // sinon le fichier sortirait sans surlignages, notes, encre ou texte, sans rien dire.
         let annotations: DocumentExport.Annotations
         if format == .annotated || format == .images || format == .markdown {
-            do { annotations = try ExportReads.annotations(model.database, documentId: doc.id, pages: pages) } catch is CancellationError {
+            // Lecture illisible : l'événement E3 qui arrête l'export devient l'issue du parcours (une seule ligne) ; les
+            // replis qui n'arrêtent rien (OCR indécodable) sont écrits comme avant.
+            let captured = CapturedEvents()
+            do {
+                annotations = try ExportReads.annotations(model.database, documentId: doc.id, pages: pages,
+                                                          report: { captured.add($0) })
+                captured.forwardAll()
+            } catch is CancellationError {
+                captured.forwardAll()
+                journey.cancel("export")
                 return
             } catch {
+                if let stop = captured.takeLast() { journey.transfer(stop) } else { journey.fail("export", error) }
+                captured.forwardAll()
                 self.error = String(localized: "Les annotations de ce document n'ont pas pu être lues : l'export est arrêté pour ne pas produire un fichier incomplet. Partage le journal de diagnostic.")
                 return
             }
@@ -409,17 +436,27 @@ struct DocumentExportSheet: View {
         var cards: (cards: [StudyCard], template: NoteTemplate, mediaRoot: URL)?
         if format == .cards {
             guard let template = review.defaultTemplate, let templateId = template.id else {
+                journey.refuse("export_refus_modele")
                 error = String(localized: "Aucun modèle de carte."); return
             }
             let read: [StudyCard]?
-            do { read = try ReviewStoreReads.exportCards(review.store, documentId: doc.id, templateId: templateId) } catch {
+            let captured = CapturedEvents()
+            do {
+                read = try ReviewStoreReads.exportCards(review.store, documentId: doc.id, templateId: templateId,
+                                                        report: { captured.add($0) })
+            } catch {
+                journey.cancel("export")
                 return // annulation seulement
             }
             guard let list = read else {
+                if let stop = captured.takeLast() { journey.transfer(stop) } else { journey.fail("export_cartes_lecture", cause: .lecture) }
                 error = String(localized: "Les cartes de ce document n'ont pas pu être lues. Partage le journal de diagnostic.")
                 return
             }
-            guard !list.isEmpty else { error = String(localized: "Aucune carte créée depuis ce document."); return }
+            guard !list.isEmpty else {
+                journey.refuse("export_refus_aucune_carte")
+                error = String(localized: "Aucune carte créée depuis ce document."); return
+            }
             cards = (list, template, review.store.mediaRoot)
         }
         // Paquet complet : valeurs de l'app lues ici, fichier écrit hors du fil principal.
@@ -478,7 +515,13 @@ struct DocumentExportSheet: View {
                 }
             }
             await MainActor.run {
-                guard run == runId else { return }
+                // L'ancien parcours finit toujours ; un export remplacé ne ferme pas le nouveau (son propre `op`).
+                guard run == runId else { journey.cancel("export_remplace"); return }
+                switch outcome {
+                case .success: journey.succeed("export")
+                case .failure(let e as DocumentExport.ExportPreparationFailed): journey.fail("export_egalisation", e)
+                case .failure(let e): journey.fail("export", e)
+                }
                 working = nil
                 switch outcome {
                 case .success(let url): result = url

@@ -225,6 +225,8 @@ enum Diagnostics {
         // la restauration de la bibliothèque appelée juste après par `KyokashoApp`).
         _ = migrateOldFiles()
         DiagnosticCenter.shared.install(sink: { receive($0) }, salt: referenceSalt())
+        // PLAN-DIAG-001 E4 (socle) : mémoire de l'issue d'un parcours ; une mesure en échec (0) donne un champ absent.
+        DiagnosticJourney.installMemoryProvider { Int(footprintMB()) }
         updateDetail()
         let info = Bundle.main.infoDictionary
         let version = "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"

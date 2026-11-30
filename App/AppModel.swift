@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import Combine
+import DiagnosticKit
 import Foundation
 import GLMOCRKit
 import OCRKit
@@ -289,12 +290,15 @@ final class AppModel: ObservableObject {
     /// Chaque document importé est ensuite lu par l'IA (`DocumentScan`, pages pas encore lues).
     func importFiles(_ urls: [URL], cleanUp: Bool = true, openWhenSingle: Bool = true,
                      language: OCRTargetLanguage = .japanese) {
-        guard storageRecoveryError == nil else { return }
+        // PLAN-DIAG-001 E4 lot L1 (`E4-CONTRAT-v2.md` § 3) : un parcours par action admise ; liste vide hors périmètre.
+        let journey = urls.isEmpty ? nil : DiagnosticJourney(.importation, "import")
+        guard storageRecoveryError == nil else { journey?.refuse("import_refus_stockage"); return }
         guard !LibraryBackupService.inProgress else {
+            journey?.refuse("import_refus_sauvegarde")
             lastError = String(localized: "Sauvegarde en cours : réessaie après sa fin.")
             return
         }
-        guard !urls.isEmpty else { return }
+        guard !urls.isEmpty, let journey else { return }
         importProgress = ImportProgress(done: 0, total: urls.count, currentName: urls[0].lastPathComponent)
         let importer = importer
         Task.detached(priority: .userInitiated) {
@@ -302,6 +306,7 @@ final class AppModel: ObservableObject {
             var imported: [LibraryDocument] = []
             var newDocuments: [LibraryDocument] = []
             var errors: [String] = []
+            var tally = ImportJourneyTally()
             for (index, url) in urls.enumerated() {
                 await MainActor.run {
                     self.importProgress = ImportProgress(done: index, total: urls.count, currentName: url.lastPathComponent)
@@ -310,6 +315,7 @@ final class AppModel: ObservableObject {
                 let isComic = url.pathExtension.lowercased() == ComicBookArchive.fileExtension
                 let activity = ActivityCenter.shared.begin(isComic ? .comicImport : .importing, detail: url.lastPathComponent)
                 defer { ActivityCenter.shared.end(activity) }
+                let file = journey.child("import_fichier")
                 do {
                     let result = isComic ? try importer.importComicArchive(at: url, displayName: url.lastPathComponent)
                         : try importer.importFile(at: url, displayName: url.lastPathComponent)
@@ -321,22 +327,32 @@ final class AppModel: ObservableObject {
                         }
                     }
                     if isComic, !result.isNew {
+                        file.refuse("import_fichier", cause: .doublon)
+                        tally.add(.duplicate)
                         // Déjà là : import annulé, sans ouvrir le document par surprise.
                         let title = result.document.title
                         await MainActor.run {
                             self.showNotice(String(localized: "« \(title) » est déjà dans la bibliothèque : import annulé."))
                         }
                     } else {
+                        file.succeed("import_fichier", counts: result.isNew
+                            ? (result.skippedPages > 0 ? [DiagnosticCount("pages_ignorees", result.skippedPages)] : [])
+                            : [DiagnosticCount("reutilise", 1)])
+                        tally.add(result.isNew ? .imported : .reused)
                         lastImported = result.document.id
                     }
                     imported.append(result.document)
                 } catch {
+                    file.fail("import_fichier", error)
+                    tally.add(DiagnosticJourney.isCancellation(error) ? .cancelled : .failed(.from(error)))
                     errors.append("\(url.lastPathComponent) : \(error.localizedDescription)")
                 }
                 if scoped { url.stopAccessingSecurityScopedResource() }
                 if cleanUp { AppModelOperations.removeImportedCopy(url) }
             }
+            let summary = tally
             await MainActor.run {
+                summary.close(journey)   // issue du parcours, au retour principal (lecture IA lancée ensuite : hors parcours)
                 self.importProgress = nil
                 for document in imported where document.capabilities.study {
                     DocumentScan.start(document, url: self.storage.url(for: document.id), ocr: self.ocr)
