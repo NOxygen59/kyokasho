@@ -73,16 +73,29 @@ final class AppModelOperationsTests: XCTestCase {
         XCTAssertEqual(text.contains("doc="), ref != nil, "doc= seulement avec une référence", file: file, line: line)
     }
 
-    /// Valeurs stockées, par clé, telles qu'en base.
-    func storedBytes() throws -> [String: String] {
+    /// Octets stockés de chaque valeur (`CAST(value AS BLOB)`), par clé : comparaison binaire, pas de chaînes Swift.
+    func storedBytes() throws -> [String: Data] {
         try db.writer.read { db in
-            Dictionary(uniqueKeysWithValues: try Row.fetchAll(db, sql: "SELECT key, value FROM setting").map { ($0["key"] as String, $0["value"] as String) })
+            Dictionary(uniqueKeysWithValues: try Row.fetchAll(db, sql: "SELECT key, CAST(value AS BLOB) AS bytes FROM setting")
+                .map { ($0["key"] as String, $0["bytes"] as Data) })
         }
     }
 
     /// Erreur injectée portant des sentinelles (description, chemin) : jamais rendues dans la ligne.
     let sentinel = NSError(domain: NSCocoaErrorDomain, code: 513,
-                           userInfo: [NSLocalizedDescriptionKey: "DescriptionSentinelle", NSFilePathErrorKey: "/private/var/NomSentinelle"])
+                           userInfo: [NSLocalizedDescriptionKey: "DescriptionSentinelle « TitreSentinelle »",
+                                      NSFilePathErrorKey: "/private/var/NomSentinelle.pdf",
+                                      NSLocalizedFailureReasonErrorKey: "TitreSentinelle"])
+
+    func assertNoSettingValues(in events: [DiagnosticEvent], file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertFalse(events.isEmpty, file: file, line: line)
+        for event in events {
+            let text = DiagnosticLine.event(event, at: Date(timeIntervalSince1970: 0))
+            for leak in ["pas du json", "[1, 2]", "app.settings", "reader.defaults", "autoCrop", "ocrAutoCurrentPage"] {
+                XCTAssertFalse(text.contains(leak), text, file: file, line: line)
+            }
+        }
+    }
 
     // MARK: - Site 2 (dossier Bench)
 
@@ -169,6 +182,7 @@ final class AppModelOperationsTests: XCTestCase {
         XCTAssertEqual(try storedBytes(), before, "valeurs laissées telles quelles")
         XCTAssertEqual(events.count, 2, "non plafonné : lu une fois par lancement")
         for event in events { assertFallback(event, "reglages_app_illisibles", zone: .app, cause: appCause) }
+        assertNoSettingValues(in: events)
         // Lecteur illisible, app valide distinctive.
         events = []
         try db.setAppSettings(settings)
@@ -183,10 +197,7 @@ final class AppModelOperationsTests: XCTestCase {
         XCTAssertEqual(try storedBytes(), before)
         XCTAssertEqual(events.count, 2)
         for event in events { assertFallback(event, "reglages_lecteur_illisibles", zone: .app, cause: readerCause) }
-        for event in events {
-            let line = DiagnosticLine.event(event, at: Date(timeIntervalSince1970: 0))
-            for leak in ["pas du json", "[1, 2]", "app.settings", "reader.defaults"] { XCTAssertFalse(line.contains(leak), line) }
-        }
+        assertNoSettingValues(in: events)
     }
 
     func testSQLFailureGivesDefaultFailedAndEvent() throws {
@@ -221,7 +232,8 @@ final class AppModelOperationsTests: XCTestCase {
         try db.save(LibraryDocument(id: docId, title: "TitreSentinelle", originalFileName: "NomSentinelle.pdf", pageCount: 3, fileSize: 1))
         _ = try db.createFolder(name: "Zèbre", space: LibrarySpace.study.rawValue)
         let created = try db.createFolder(name: "Abeille", space: LibrarySpace.study.rawValue, moving: [docId])
-        let read = AppModelOperations.folders(db, report: report)
+        let read = AppModelOperations.folders(db, report: report, read: { silentReads += 1; return try $0.libraryFolders() })
+        XCTAssertEqual(silentReads, 2, "lecture réelle faite aussi sur la base peuplée")
         XCTAssertEqual(read, try db.libraryFolders(), "dossiers ordonnés et appartenance identiques à la lecture directe")
         XCTAssertEqual(read.folders.map(\.name), ["Abeille", "Zèbre"])
         XCTAssertEqual(read.membership, [docId: created.id])
@@ -393,6 +405,9 @@ final class AppModelOperationsTests: XCTestCase {
         AppModelOperations.removeImportedCopy(folder, filter: filter, report: report, remove: { _ in throw self.sentinel })
         XCTAssertEqual(AppModelOperations.printedNumbers(db, filter: filter, report: report, read: { _ in throw self.sentinel }), [:])
         XCTAssertEqual(events.count, 2)
+        let cause = DiagnosticCause.systeme(domain: NSCocoaErrorDomain, code: 513)
+        assertFallback(events[0], "import_copie_non_effacee", zone: .importation, cause: cause)
+        assertFallback(events[1], "pages_numeros_imprimes_lecture", zone: .pages, cause: cause)
         XCTAssertEqual(filter.saturated, 0)
     }
 
@@ -419,15 +434,17 @@ final class AppModelOperationsTests: XCTestCase {
         _ = AppModelOperations.readerDefaults(db, report: report, read: { _ in throw self.sentinel })
         _ = AppModelOperations.folders(db, report: report, read: { _ in throw self.sentinel })
         AppModelOperations.removeImportedCopy(folder, filter: DiagnosticOnceFilter(), report: report, remove: { _ in throw self.sentinel })
-        _ = AppModelOperations.documents(db, step: "corbeille_restauration_relecture", current: current, report: report,
-                                         read: { _ in throw self.sentinel })
+        for step: StaticString in ["corbeille_restauration_relecture", "suppression_echec_relecture"] {
+            _ = AppModelOperations.documents(db, step: step, current: current, report: report, read: { _ in throw self.sentinel })
+        }
         _ = AppModelOperations.printedNumbers(db, filter: DiagnosticOnceFilter(), report: report, read: { _ in throw self.sentinel })
         AppModelOperations.removeDrafts(documentId: docId, report: report, remove: { _ in throw self.sentinel })
         let cause = DiagnosticCause.systeme(domain: NSCocoaErrorDomain, code: 513)
         let expected: [(String, DiagnosticZone, String?)] = [
             ("app_dossier_bench", .app, nil), ("reglages_app_illisibles", .app, nil), ("reglages_lecteur_illisibles", .app, nil),
             ("bibliotheque_dossiers_lecture", .bibliotheque, nil), ("import_copie_non_effacee", .importation, nil),
-            ("corbeille_restauration_relecture", .bibliotheque, nil), ("pages_numeros_imprimes_lecture", .pages, nil),
+            ("corbeille_restauration_relecture", .bibliotheque, nil), ("suppression_echec_relecture", .bibliotheque, nil),
+            ("pages_numeros_imprimes_lecture", .pages, nil),
             ("suppression_brouillons_non_effaces", .bibliotheque, docId),
         ]
         XCTAssertEqual(events.count, expected.count)
