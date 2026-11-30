@@ -85,7 +85,10 @@ public enum ReviewCardWriter {
     /// champs pour une carte qui ne sera pas créée).
     public static func write(store: ReviewStore, key: String, makeFields: () -> [String: String], deckId: Int64?,
                              templateId: Int64?, image: Data?, audio: (Data, String)?, tags: [String],
-                             documentId: String?, page: Int?, report: ReviewStoreReads.Report = ReviewStoreReads.center) -> Outcome {
+                             documentId: String?, page: Int?, report: ReviewStoreReads.Report = ReviewStoreReads.center,
+                             insert: ((StudyCard) throws -> StudyCard)? = nil) -> Outcome {
+        // `insert` : nil dans l'app (écriture réelle `store.add`) ; un test passe une fermeture qui compte puis l'appelle.
+        let insert = insert ?? { try store.add($0) }
         if ReviewStoreReads.cardExists(store, key: key, step: "cartes_doublon_lecture_ajout", report: report) { return .duplicate }
         guard let deckId, let templateId else { return .noDeckOrTemplate }
         var fields = makeFields()
@@ -99,7 +102,7 @@ public enum ReviewCardWriter {
         }
         let card = StudyCard(deckId: deckId, templateId: templateId, key: key, fields: fields,
                              tags: tags, sourceDocumentId: documentId, sourcePage: page)
-        do { return .added(try store.add(card)) } catch {
+        do { return .added(try insert(card)) } catch {
             ReviewStoreReads.fallback("cartes_ajout_echec", error, filter: nil, report: report)
             return .writeFailed
         }

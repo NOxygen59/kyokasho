@@ -13,6 +13,7 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
     var store: ReviewStore!
     var events: [DiagnosticEvent] = []
     var fieldsBuilt = 0
+    var inserts = 0
     var report: ReviewStoreReads.Report { { [unowned self] in self.events.append($0) } }
 
     override func setUpWithError() throws {
@@ -153,7 +154,8 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
                audio: (Data, String)? = nil) throws -> ReviewCardWriter.Outcome {
         ReviewCardWriter.write(store: store, key: key, makeFields: { [unowned self] in self.fieldsBuilt += 1; return ["Mot": "図"] },
                                deckId: try deck ?? deckId, templateId: try template ?? templateId,
-                               image: image, audio: audio, tags: ["kyokasho"], documentId: "doc", page: 2, report: report)
+                               image: image, audio: audio, tags: ["kyokasho"], documentId: "doc", page: 2, report: report,
+                               insert: { [unowned self] card in self.inserts += 1; return try self.store.add(card) })
     }
 
     func mediaFiles() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: store.mediaRoot.path).sorted() }
@@ -166,6 +168,7 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
         XCTAssertEqual(try store.cards().count, before, "aucune écriture de carte")
         XCTAssertEqual(try mediaFiles(), [], "aucun média écrit")
         XCTAssertEqual(fieldsBuilt, 0, "aucun champ calculé pour un doublon")
+        XCTAssertEqual(inserts, 0, "aucune tentative d'écriture de carte")
         XCTAssertTrue(events.isEmpty)
     }
 
@@ -175,6 +178,7 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
         XCTAssertEqual(try mediaFiles(), [])
         XCTAssertEqual(try store.cards().count, 0)
         XCTAssertEqual(fieldsBuilt, 0, "aucun champ calculé sans paquet ni modèle")
+        XCTAssertEqual(inserts, 0, "aucune tentative d'écriture de carte")
         XCTAssertTrue(events.isEmpty)
     }
 
@@ -236,6 +240,7 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
         assertFallback(events.first, "cartes_doublon_lecture_ajout", cause: lookup)
         assertFallback(events.last, "cartes_ajout_echec", cause: insert)
         XCTAssertEqual(fieldsBuilt, 1)
+        XCTAssertEqual(inserts, 1, "l'écriture a bien été tentée")
     }
 
     /// Lecture de doublon en erreur **et** configuration absente : garde atteinte, seul le site 8 émet, rien n'est écrit.
@@ -246,7 +251,8 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
         XCTAssertEqual(events.count, 1)
         assertFallback(events.first, "cartes_doublon_lecture_ajout", cause: lookup)
         XCTAssertEqual(try mediaFiles(), [], "aucun média")
-        XCTAssertEqual(fieldsBuilt, 0, "aucune tentative d'insertion")
+        XCTAssertEqual(fieldsBuilt, 0, "aucun champ calculé")
+        XCTAssertEqual(inserts, 0, "aucune tentative d'écriture de carte")
     }
 
     // MARK: - Confidentialité
