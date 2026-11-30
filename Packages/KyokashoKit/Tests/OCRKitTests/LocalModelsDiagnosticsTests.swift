@@ -886,8 +886,11 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
             guard key == "retour_tokenizer", let p = try? prepared() else { return }
             observed = true
             XCTAssertFalse(FileManager.default.fileExists(atPath: p.appendingPathComponent("local.json").path), "fiche déjà retirée")
-            XCTAssertNotEqual(try? Data(contentsOf: p.appendingPathComponent("tokenizer_config.json")), tokenizer,
-                              "tokenizer encore normalisé juste avant sa remise")
+            let current = try? Data(contentsOf: p.appendingPathComponent("tokenizer_config.json"))
+            let json = current.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            XCTAssertEqual(json?["tokenizer_class"] as? String, "TokenizersBackend", "tokenizer présent et encore normalisé juste avant sa remise")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: p.appendingPathComponent("tokenizer_config.original.json").path),
+                          "sauvegarde d'origine encore là")
         }
         XCTAssertThrowsError(try LocalModels.install(folder, into: models, filter: DiagnosticOnceFilter(), report: report)) {
             XCTAssertEqual($0 as NSError, initial)
@@ -996,22 +999,28 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
     func testCleanupContinuesAfterRefusalDeterministic() throws {
         let (_, first) = try movedStaging("local-un")
         let (_, second) = try movedStaging("local-deux")
+        // La fiche est retirée juste avant chaque déplacement : au crochet, le dossier en cours est celui qui n'en a plus.
+        for folder in [first, second] { try Data("{}".utf8).write(to: folder.appendingPathComponent("local.json")) }
         let recovery = root.appendingPathComponent("R", isDirectory: true)
-        var refused: URL?
-        var recoveredAtRefusal = -1
+        var refused: [URL] = []
+        var recoveredAtRefusal: Int?
         LocalModels.fault = { key in
-            guard key == "recuperation_deplacement", refused == nil else { return }
+            guard key == "recuperation_deplacement", refused.isEmpty else { return }
             recoveredAtRefusal = (try? FileManager.default.contentsOfDirectory(atPath: recovery.path))?.count ?? 0
-            refused = [first, second].first { FileManager.default.fileExists(atPath: $0.path) && !FileManager.default.fileExists(atPath: $0.appendingPathComponent("local.json").path) }
+            refused = [first, second].filter { !FileManager.default.fileExists(atPath: $0.appendingPathComponent("local.json").path) }
             throw NSError(domain: NSCocoaErrorDomain, code: 513)
         }
         let result = LocalModels.removeLeftoversReport(in: models, recoverTo: recovery, report: report)
         XCTAssertEqual(recoveredAtRefusal, 0, "au moment du refus, rien n'est encore rendu")
-        XCTAssertEqual(result.recovered.count, 1, "l'autre préparation, traitée après le refus, est rendue")
+        guard refused.count == 1 else { return XCTFail("un seul dossier en cours au refus : \(refused)") }
+        let other = refused[0] == first ? second : first
+        XCTAssertTrue(FileManager.default.fileExists(atPath: refused[0].path), "le dossier refusé reste à sa place")
+        XCTAssertEqual(try Data(contentsOf: refused[0].appendingPathComponent("model.safetensors")), Data("poids".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: other.path), "l'autre, traité après le refus, est parti")
+        XCTAssertEqual(result.recovered.map(\.lastPathComponent), ["Modèle-récupéré-" + other.lastPathComponent])
+        XCTAssertEqual(try Data(contentsOf: recovery.appendingPathComponent("Modèle-récupéré-" + other.lastPathComponent + "/model.safetensors")),
+                       Data("poids".utf8))
         XCTAssertTrue(result.incomplete)
-        let kept = [first, second].filter { FileManager.default.fileExists(atPath: $0.path) }
-        XCTAssertEqual(kept.count, 1, "le dossier refusé reste à sa place")
-        XCTAssertEqual(try Data(contentsOf: kept[0].appendingPathComponent("model.safetensors")), Data("poids".utf8))
         XCTAssertEqual(events.map(\.step.description), ["modele_recuperation_deplacement"])
         guard events.count == 1 else { return XCTFail("une ligne attendue") }
         assertFallback(events[0], "modele_recuperation_deplacement", cause: .systeme(domain: NSCocoaErrorDomain, code: 513))
