@@ -109,7 +109,7 @@ struct LocalModelsSection: View {
         let root = root
         let (cleanup, listed) = await Task.detached(priority: .utility) {
             // Nettoyage d'abord (une préparation récupérée n'est pas un modèle), puis la liste.
-            (cleaning ? LocalModels.removeLeftoversReport(in: root, recoverTo: Self.recoveryFolder) : ([], false),
+            (cleaning ? LocalModels.removeLeftoversReport(in: root, recoverTo: Self.recoveryFolder) : (recovered: [], incomplete: false),
              LocalModels.installedReport(in: root))
         }.value
         models = listed.infos
