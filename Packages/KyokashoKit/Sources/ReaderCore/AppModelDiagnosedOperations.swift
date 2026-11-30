@@ -108,11 +108,14 @@ public enum AppModelOperations {
         }
     }
 
-    /// Site 9 : brouillons de notes d'un document effacé. `NoteDraftStore.removeAll` ne lève pas si le fichier manque ;
-    /// une vraie panne laisse le fichier comme avant, avec un événement (référence du document), et l'effacement continue.
+    /// Site 9 : brouillons de notes d'un document effacé. `NoteDraftStore.removeAll` ne lève pas si le fichier manque au
+    /// prétest ; s'il disparaît entre ce prétest et le retrait, l'« introuvable » de premier niveau reste silencieux
+    /// (`DiagnosticFileError.isMissing`). Une vraie panne laisse le fichier comme avant, avec un événement (référence du
+    /// document), et l'effacement continue.
     public static func removeDrafts(documentId: String, report: Report = center,
                                     remove: (String) throws -> Void = { try NoteDraftStore.shared.removeAll(documentId: $0) }) {
         do { try remove(documentId) } catch {
+            if DiagnosticFileError.isMissing(error) { return }
             fallback("suppression_brouillons_non_effaces", .bibliotheque, error, documentId: documentId, filter: nil, report: report)
         }
     }

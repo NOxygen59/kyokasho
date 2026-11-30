@@ -66,8 +66,23 @@ final class AppModelOperationsTests: XCTestCase {
         XCTAssertNil(event.memoryMB, file: file, line: line)
         XCTAssertTrue(event.counts.isEmpty, file: file, line: line)
         let text = DiagnosticLine.event(event, at: Date(timeIntervalSince1970: 0))
-        for leak in [docId, "secret", "kyokasho-appmodel", "/"] { XCTAssertFalse(text.contains(leak), text, file: file, line: line) }
+        for leak in [docId, "TitreSentinelle", "NomSentinelle", "kyokasho-appmodel", "DescriptionSentinelle", "/private", "/var"] {
+            XCTAssertFalse(text.contains(leak), text, file: file, line: line)
+        }
+        XCTAssertTrue(text.contains("[erreur] [\(zone.rawValue)] étape=\(step) issue=repli"), text, file: file, line: line)
+        XCTAssertEqual(text.contains("doc="), ref != nil, "doc= seulement avec une référence", file: file, line: line)
     }
+
+    /// Valeurs stockées, par clé, telles qu'en base.
+    func storedBytes() throws -> [String: String] {
+        try db.writer.read { db in
+            Dictionary(uniqueKeysWithValues: try Row.fetchAll(db, sql: "SELECT key, value FROM setting").map { ($0["key"] as String, $0["value"] as String) })
+        }
+    }
+
+    /// Erreur injectée portant des sentinelles (description, chemin) : jamais rendues dans la ligne.
+    let sentinel = NSError(domain: NSCocoaErrorDomain, code: 513,
+                           userInfo: [NSLocalizedDescriptionKey: "DescriptionSentinelle", NSFilePathErrorKey: "/private/var/NomSentinelle"])
 
     // MARK: - Site 2 (dossier Bench)
 
@@ -116,54 +131,74 @@ final class AppModelOperationsTests: XCTestCase {
         var reader = ReaderSettings.default
         reader.autoCrop = !reader.autoCrop
         try db.setReaderDefaults(reader)
+        let before = try storedBytes()
         let a2 = AppModelOperations.appSettings(db, report: report), r2 = AppModelOperations.readerDefaults(db, report: report)
         XCTAssertEqual(a2.value, settings, "valeur distincte du défaut relue"); XCTAssertFalse(a2.failed)
         XCTAssertEqual(r2.value, reader); XCTAssertFalse(r2.failed)
         XCTAssertEqual(a2.value, try db.appSettings(), "même résultat que la lecture partagée")
         XCTAssertEqual(r2.value, try db.readerDefaults())
-        // Ancien JSON valide mais incomplet : lu comme avant (décodeurs tolérants inchangés), sans réécriture.
+        XCTAssertEqual(try storedBytes(), before, "aucune réécriture après lecture complète")
+        // Ancien JSON valide mais incomplet, chacun avec un champ distinctif : lu comme avant (décodeurs tolérants), sans réécriture.
         try raw("{\"autoCrop\": true}", key: AppDatabase.readerDefaultsKey)
-        try raw("{}", key: AppDatabase.appSettingsKey)
+        try raw("{\"ocrAutoCurrentPage\": true}", key: AppDatabase.appSettingsKey)
+        let partial = try storedBytes()
         let r3 = AppModelOperations.readerDefaults(db, report: report), a3 = AppModelOperations.appSettings(db, report: report)
         XCTAssertFalse(r3.failed); XCTAssertFalse(a3.failed)
         XCTAssertEqual(r3.value, try db.readerDefaults()); XCTAssertTrue(r3.value.autoCrop)
-        XCTAssertEqual(a3.value, try db.appSettings())
-        XCTAssertEqual(try db.writer.read { try String.fetchOne($0, sql: "SELECT value FROM setting WHERE key = 'reader.defaults'") },
-                       "{\"autoCrop\": true}", "aucune réécriture")
+        XCTAssertEqual(a3.value, try db.appSettings()); XCTAssertTrue(a3.value.ocrAutoCurrentPage)
+        XCTAssertEqual(try storedBytes(), partial, "aucune réécriture après lecture partielle")
         XCTAssertTrue(events.isEmpty)
     }
 
-    func testInvalidJSONGivesDefaultFailedAndEvent() throws {
+    func testEachInvalidJSONAloneOtherStillReadSilently() throws {
+        var reader = ReaderSettings.default
+        reader.autoCrop = !reader.autoCrop
+        var settings = AppSettings()
+        settings.ocrAutoCurrentPage = !settings.ocrAutoCurrentPage
+        // App illisible, lecteur valide distinctif.
+        try db.setReaderDefaults(reader)
         try raw("pas du json", key: AppDatabase.appSettingsKey)
-        try raw("[1, 2]", key: AppDatabase.readerDefaultsKey)
         XCTAssertEqual(try db.appSettings(), AppSettings(), "la lecture partagée reste tolérante (inchangée)")
         let appCause = try measured { try JSONDecoder().decode(AppSettings.self, from: Data("pas du json".utf8)) }
-        let readerCause = try measured { try JSONDecoder().decode(ReaderSettings.self, from: Data("[1, 2]".utf8)) }
+        var before = try storedBytes()
         for _ in 0..<2 {
             let a = AppModelOperations.appSettings(db, report: report), r = AppModelOperations.readerDefaults(db, report: report)
             XCTAssertEqual(a.value, AppSettings()); XCTAssertTrue(a.failed)
+            XCTAssertEqual(r.value, reader); XCTAssertFalse(r.failed, "l'autre réglage reste lu")
+        }
+        XCTAssertEqual(try storedBytes(), before, "valeurs laissées telles quelles")
+        XCTAssertEqual(events.count, 2, "non plafonné : lu une fois par lancement")
+        for event in events { assertFallback(event, "reglages_app_illisibles", zone: .app, cause: appCause) }
+        // Lecteur illisible, app valide distinctive.
+        events = []
+        try db.setAppSettings(settings)
+        try raw("[1, 2]", key: AppDatabase.readerDefaultsKey)
+        let readerCause = try measured { try JSONDecoder().decode(ReaderSettings.self, from: Data("[1, 2]".utf8)) }
+        before = try storedBytes()
+        for _ in 0..<2 {
+            let a = AppModelOperations.appSettings(db, report: report), r = AppModelOperations.readerDefaults(db, report: report)
+            XCTAssertEqual(a.value, settings); XCTAssertFalse(a.failed, "l'autre réglage reste lu")
             XCTAssertEqual(r.value, .default); XCTAssertTrue(r.failed)
         }
-        XCTAssertEqual(events.count, 4, "non plafonné : lu une fois par lancement")
-        let stored = try db.writer.read { try String.fetchAll($0, sql: "SELECT value FROM setting ORDER BY key") }
-        XCTAssertEqual(stored, ["pas du json", "[1, 2]"], "valeurs illisibles laissées telles quelles, autre clé intacte")
+        XCTAssertEqual(try storedBytes(), before)
+        XCTAssertEqual(events.count, 2)
+        for event in events { assertFallback(event, "reglages_lecteur_illisibles", zone: .app, cause: readerCause) }
         for event in events {
             let line = DiagnosticLine.event(event, at: Date(timeIntervalSince1970: 0))
             for leak in ["pas du json", "[1, 2]", "app.settings", "reader.defaults"] { XCTAssertFalse(line.contains(leak), line) }
         }
-        assertFallback(events[0], "reglages_app_illisibles", zone: .app, cause: appCause)
-        assertFallback(events[1], "reglages_lecteur_illisibles", zone: .app, cause: readerCause)
     }
 
     func testSQLFailureGivesDefaultFailedAndEvent() throws {
         try execute("ALTER TABLE setting RENAME TO setting_cache")
-        let expected = try measured { try self.db.storedValueStrictly(AppSettings.self, forKey: AppDatabase.appSettingsKey) }
+        let appCause = try measured { try self.db.storedValueStrictly(AppSettings.self, forKey: AppDatabase.appSettingsKey) }
+        let readerCause = try measured { try self.db.storedValueStrictly(ReaderSettings.self, forKey: AppDatabase.readerDefaultsKey) }
         let a = AppModelOperations.appSettings(db, report: report), r = AppModelOperations.readerDefaults(db, report: report)
         XCTAssertTrue(a.failed); XCTAssertTrue(r.failed)
         XCTAssertEqual(a.value, AppSettings()); XCTAssertEqual(r.value, .default)
         XCTAssertEqual(events.count, 2)
-        assertFallback(events[0], "reglages_app_illisibles", zone: .app, cause: expected)
-        assertFallback(events[1], "reglages_lecteur_illisibles", zone: .app, cause: expected)
+        assertFallback(events[0], "reglages_app_illisibles", zone: .app, cause: appCause)
+        assertFallback(events[1], "reglages_lecteur_illisibles", zone: .app, cause: readerCause)
     }
 
     func testSettingsCancellationIsSilentDefaultAndNotFailed() {
@@ -179,8 +214,11 @@ final class AppModelOperationsTests: XCTestCase {
     // MARK: - Site 5 (dossiers)
 
     func testFoldersNominalAndFailure() throws {
-        XCTAssertEqual(AppModelOperations.folders(db, report: report), LibraryFolders(), "base vide")
-        try db.save(LibraryDocument(id: docId, title: "Titre secret", originalFileName: "livre-secret.pdf", pageCount: 3, fileSize: 1))
+        var silentReads = 0
+        XCTAssertEqual(AppModelOperations.folders(db, report: report, read: { silentReads += 1; return try $0.libraryFolders() }),
+                       LibraryFolders(), "base vide")
+        XCTAssertEqual(silentReads, 1)
+        try db.save(LibraryDocument(id: docId, title: "TitreSentinelle", originalFileName: "NomSentinelle.pdf", pageCount: 3, fileSize: 1))
         _ = try db.createFolder(name: "Zèbre", space: LibrarySpace.study.rawValue)
         let created = try db.createFolder(name: "Abeille", space: LibrarySpace.study.rawValue, moving: [docId])
         let read = AppModelOperations.folders(db, report: report)
@@ -191,7 +229,8 @@ final class AppModelOperationsTests: XCTestCase {
         try execute("ALTER TABLE folder RENAME TO folder_cache")
         let expected = try measured { try self.db.libraryFolders() }
         var reads = 0
-        XCTAssertTrue(AppModelOperations.folders(db, report: report, read: { reads += 1; return try $0.libraryFolders() }).folders.isEmpty)
+        XCTAssertEqual(AppModelOperations.folders(db, report: report, read: { reads += 1; return try $0.libraryFolders() }), LibraryFolders(),
+                       "repli complet : ni dossier ni appartenance")
         XCTAssertEqual(reads, 1)
         XCTAssertEqual(events.count, 1)
         assertFallback(events.first, "bibliotheque_dossiers_lecture", zone: .bibliotheque, cause: expected)
@@ -223,23 +262,28 @@ final class AppModelOperationsTests: XCTestCase {
         assertFallback(events.first, "import_copie_non_effacee", zone: .importation, cause: expected)
         AppModelOperations.removeImportedCopy(kept, filter: DiagnosticOnceFilter(), report: report)
         XCTAssertEqual(events.count, 2, "filtre vierge : réémet")
+        assertFallback(events[1], "import_copie_non_effacee", zone: .importation, cause: expected)
     }
 
     // MARK: - Sites 7 et 10 (relecture des documents)
 
     func testDocumentsNominalAndFailureKeepCurrentList() throws {
         let current = [LibraryDocument(id: "en-memoire", title: "Mémoire", originalFileName: "m.pdf", pageCount: 1, fileSize: 1)]
+        var silentReads = 0
+        let countingRead: (AppDatabase) throws -> [LibraryDocument] = { silentReads += 1; return try $0.allDocuments() }
         for step: StaticString in ["corbeille_restauration_relecture", "suppression_echec_relecture"] {
-            XCTAssertEqual(AppModelOperations.documents(db, step: step, current: current, report: report), [], "vide lu : pas de repli")
+            XCTAssertEqual(AppModelOperations.documents(db, step: step, current: current, report: report, read: countingRead), [],
+                           "vide lu : pas de repli")
         }
         try db.save(LibraryDocument(id: "ancien", title: "Ancien", originalFileName: "a.pdf", pageCount: 1, fileSize: 1,
                                     importedAt: Date(timeIntervalSince1970: 100)))
-        try db.save(LibraryDocument(id: docId, title: "Titre secret", originalFileName: "livre-secret.pdf", pageCount: 3, fileSize: 1,
+        try db.save(LibraryDocument(id: docId, title: "TitreSentinelle", originalFileName: "NomSentinelle.pdf", pageCount: 3, fileSize: 1,
                                     importedAt: Date(timeIntervalSince1970: 200)))
         for step: StaticString in ["corbeille_restauration_relecture", "suppression_echec_relecture"] {
-            XCTAssertEqual(AppModelOperations.documents(db, step: step, current: current, report: report).map(\.id), [docId, "ancien"],
-                           "même ordre que la lecture directe")
+            XCTAssertEqual(AppModelOperations.documents(db, step: step, current: current, report: report, read: countingRead),
+                           try db.allDocuments(), "liste complète et ordre identiques à la lecture directe")
         }
+        XCTAssertEqual(silentReads, 4)
         XCTAssertEqual(try db.allDocuments().map(\.id), [docId, "ancien"])
         XCTAssertTrue(events.isEmpty)
         try execute("ALTER TABLE document RENAME TO document_cache")
@@ -248,7 +292,7 @@ final class AppModelOperationsTests: XCTestCase {
         for step: StaticString in ["corbeille_restauration_relecture", "suppression_echec_relecture"] {
             let list = AppModelOperations.documents(db, step: step, current: current, report: report,
                                                     read: { reads += 1; return try $0.allDocuments() })
-            XCTAssertEqual(list.map(\.id), ["en-memoire"], "liste en mémoire gardée")
+            XCTAssertEqual(list, current, "liste en mémoire gardée telle quelle")
         }
         XCTAssertEqual(reads, 2)
         XCTAssertEqual(events.count, 2)
@@ -259,13 +303,17 @@ final class AppModelOperationsTests: XCTestCase {
     // MARK: - Site 8 (numéros imprimés)
 
     func testPrintedNumbersFailureIsCapped() throws {
-        XCTAssertEqual(AppModelOperations.printedNumbers(db, filter: DiagnosticOnceFilter(), report: report).count, 0)
+        var silentReads = 0
+        let countingRead: (AppDatabase) throws -> [String: [Int?]] = { silentReads += 1; return try $0.printedNumbers() }
+        XCTAssertEqual(AppModelOperations.printedNumbers(db, filter: DiagnosticOnceFilter(), report: report, read: countingRead).count, 0)
         XCTAssertTrue(events.isEmpty, "table vide : silence")
-        try db.save(LibraryDocument(id: docId, title: "Titre secret", originalFileName: "livre-secret.pdf", pageCount: 3, fileSize: 1))
+        try db.save(LibraryDocument(id: docId, title: "TitreSentinelle", originalFileName: "NomSentinelle.pdf", pageCount: 3, fileSize: 1))
         for (position, number) in [(1, "NULL"), (0, "12"), (2, "14")] {
             try execute("INSERT INTO pageIdentity (documentId, position, pageId, printedNumber) VALUES ('\(docId)', \(position), 'p\(position)', \(number))")
         }
-        XCTAssertEqual(AppModelOperations.printedNumbers(db, filter: DiagnosticOnceFilter(), report: report), [docId: [12, nil, 14]])
+        XCTAssertEqual(AppModelOperations.printedNumbers(db, filter: DiagnosticOnceFilter(), report: report, read: countingRead),
+                       [docId: [12, nil, 14]])
+        XCTAssertEqual(silentReads, 2)
         XCTAssertEqual(try db.printedNumbers(), [docId: [12, nil, 14]])
         XCTAssertTrue(events.isEmpty)
         try execute("ALTER TABLE pageIdentity RENAME TO pageIdentity_cache")
@@ -296,14 +344,93 @@ final class AppModelOperationsTests: XCTestCase {
         XCTAssertEqual(calls, 2)
         XCTAssertTrue(events.isEmpty, "effacé puis absent : silence")
         try store.write([2: "autre"], documentId: docId)
+        let bytes = try Data(contentsOf: store.url(documentId: docId))
         chmod(store.folder.path, 0o555)
         XCTAssertTrue(FileManager.default.fileExists(atPath: store.url(documentId: docId).path), "fichier visible au prétest")
-        XCTAssertThrowsError(try store.removeAll(documentId: docId), "le vrai removeAll lève")
-        let expected = try measured { try FileManager.default.removeItem(at: store.url(documentId: self.docId)) }
+        let expected = try measured { try store.removeAll(documentId: self.docId) }
         AppModelOperations.removeDrafts(documentId: docId, report: report, remove: counting)
         XCTAssertEqual(calls, 3)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: store.url(documentId: docId).path), "brouillons laissés comme avant")
+        XCTAssertEqual(try Data(contentsOf: store.url(documentId: docId)), bytes, "brouillons laissés comme avant, octet pour octet")
         XCTAssertEqual(events.count, 1)
         assertFallback(events.first, "suppression_brouillons_non_effaces", zone: .bibliotheque, cause: expected, ref: docId)
+    }
+
+    /// Fichier disparu entre le prétest de `removeAll` et son retrait : l'« introuvable » de premier niveau, injecté à la
+    /// frontière du retrait (la course réelle n'est pas reproduite), reste silencieux ; une permission ne l'est pas.
+    func testDraftsVanishedAfterPretestIsSilentPermissionIsNot() {
+        var calls = 0
+        AppModelOperations.removeDrafts(documentId: docId, report: report, remove: { _ in
+            calls += 1; throw NSError(domain: NSCocoaErrorDomain, code: NSFileNoSuchFileError)
+        })
+        XCTAssertEqual(calls, 1)
+        XCTAssertTrue(events.isEmpty)
+        AppModelOperations.removeDrafts(documentId: docId, report: report, remove: { _ in calls += 1; throw self.sentinel })
+        XCTAssertEqual(calls, 2)
+        XCTAssertEqual(events.count, 1, "permission : vraie panne")
+        assertFallback(events.first, "suppression_brouillons_non_effaces", zone: .bibliotheque,
+                       cause: .systeme(domain: NSCocoaErrorDomain, code: 513), ref: docId)
+    }
+
+    // MARK: - Annulation, plafond partagé, sentinelles
+
+    func testCancellationEverywhereIsSilentSameFallbackAndLeavesFilterUnused() throws {
+        let filter = DiagnosticOnceFilter(capacity: 2)
+        var calls = 0
+        let current = [LibraryDocument(id: "en-memoire", title: "Mémoire", originalFileName: "m.pdf", pageCount: 1, fileSize: 1)]
+        AppModelOperations.createFolder(folder, report: report, create: { _ in calls += 1; throw CancellationError() })
+        XCTAssertEqual(AppModelOperations.folders(db, report: report, read: { _ in calls += 1; throw CancellationError() }), LibraryFolders())
+        AppModelOperations.removeImportedCopy(folder, filter: filter, report: report, remove: { _ in calls += 1; throw CancellationError() })
+        for step: StaticString in ["corbeille_restauration_relecture", "suppression_echec_relecture"] {
+            XCTAssertEqual(AppModelOperations.documents(db, step: step, current: current, report: report,
+                                                        read: { _ in calls += 1; throw CancellationError() }), current)
+        }
+        XCTAssertEqual(AppModelOperations.printedNumbers(db, filter: filter, report: report,
+                                                         read: { _ in calls += 1; throw CancellationError() }), [:])
+        AppModelOperations.removeDrafts(documentId: docId, report: report, remove: { _ in calls += 1; throw CancellationError() })
+        XCTAssertEqual(calls, 7, "chaque opération tentée")
+        XCTAssertTrue(events.isEmpty, "annulation : jamais un repli")
+        // Le filtre (capacité 2) n'a rien consommé : deux vraies pannes suivantes sont encore admises.
+        AppModelOperations.removeImportedCopy(folder, filter: filter, report: report, remove: { _ in throw self.sentinel })
+        XCTAssertEqual(AppModelOperations.printedNumbers(db, filter: filter, report: report, read: { _ in throw self.sentinel }), [:])
+        XCTAssertEqual(events.count, 2)
+        XCTAssertEqual(filter.saturated, 0)
+    }
+
+    func testSharedFilterKeysByStepAndCause() throws {
+        let filter = DiagnosticOnceFilter()
+        let other = NSError(domain: NSCocoaErrorDomain, code: 640)
+        for _ in 0..<2 {
+            AppModelOperations.removeImportedCopy(folder, filter: filter, report: report, remove: { _ in throw self.sentinel })
+            XCTAssertEqual(AppModelOperations.printedNumbers(db, filter: filter, report: report, read: { _ in throw self.sentinel }), [:])
+        }
+        AppModelOperations.removeImportedCopy(folder, filter: filter, report: report, remove: { _ in throw other })
+        XCTAssertEqual(events.count, 3, "même étape et même cause : une fois ; autre étape ou autre cause : nouvelle clé")
+        let cause = DiagnosticCause.systeme(domain: NSCocoaErrorDomain, code: 513)
+        assertFallback(events[0], "import_copie_non_effacee", zone: .importation, cause: cause)
+        assertFallback(events[1], "pages_numeros_imprimes_lecture", zone: .pages, cause: cause)
+        assertFallback(events[2], "import_copie_non_effacee", zone: .importation, cause: .systeme(domain: NSCocoaErrorDomain, code: 640))
+        XCTAssertTrue(DiagnosticLine.event(events[0], at: Date(timeIntervalSince1970: 0)).contains("[erreur] [import]"))
+    }
+
+    func testSentinelErrorNeverRenderedOnEveryPath() {
+        let current: [LibraryDocument] = []
+        AppModelOperations.createFolder(folder, report: report, create: { _ in throw self.sentinel })
+        _ = AppModelOperations.appSettings(db, report: report, read: { _ in throw self.sentinel })
+        _ = AppModelOperations.readerDefaults(db, report: report, read: { _ in throw self.sentinel })
+        _ = AppModelOperations.folders(db, report: report, read: { _ in throw self.sentinel })
+        AppModelOperations.removeImportedCopy(folder, filter: DiagnosticOnceFilter(), report: report, remove: { _ in throw self.sentinel })
+        _ = AppModelOperations.documents(db, step: "corbeille_restauration_relecture", current: current, report: report,
+                                         read: { _ in throw self.sentinel })
+        _ = AppModelOperations.printedNumbers(db, filter: DiagnosticOnceFilter(), report: report, read: { _ in throw self.sentinel })
+        AppModelOperations.removeDrafts(documentId: docId, report: report, remove: { _ in throw self.sentinel })
+        let cause = DiagnosticCause.systeme(domain: NSCocoaErrorDomain, code: 513)
+        let expected: [(String, DiagnosticZone, String?)] = [
+            ("app_dossier_bench", .app, nil), ("reglages_app_illisibles", .app, nil), ("reglages_lecteur_illisibles", .app, nil),
+            ("bibliotheque_dossiers_lecture", .bibliotheque, nil), ("import_copie_non_effacee", .importation, nil),
+            ("corbeille_restauration_relecture", .bibliotheque, nil), ("pages_numeros_imprimes_lecture", .pages, nil),
+            ("suppression_brouillons_non_effaces", .bibliotheque, docId),
+        ]
+        XCTAssertEqual(events.count, expected.count)
+        for (event, item) in zip(events, expected) { assertFallback(event, item.0, zone: item.1, cause: cause, ref: item.2) }
     }
 }
