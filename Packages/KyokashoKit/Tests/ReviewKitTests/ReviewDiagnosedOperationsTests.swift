@@ -191,6 +191,7 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
         XCTAssertEqual(stored.sourceDocumentId, "doc")
         XCTAssertEqual(stored.sourcePage, 2)
         XCTAssertEqual(try mediaFiles().count, 2)
+        XCTAssertEqual(inserts, 1, "ajout réussi en une seule tentative")
         XCTAssertTrue(events.isEmpty)
     }
 
