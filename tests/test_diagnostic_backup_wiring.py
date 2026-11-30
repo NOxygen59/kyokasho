@@ -218,6 +218,44 @@ def log_guard_failures(text):
     return unsupported_forms(text) + indirect_diagnostics_uses(text)
 
 
+def strip_comments(text):
+    """Source sans commentaires `//` ni `/* */`, chaînes intactes (les formes non lisibles sont refusées à part)."""
+    out, i, n, in_string = [], 0, len(text), False
+    while i < n:
+        ch = text[i]
+        if in_string:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_string = False
+            i += 1
+        elif text.startswith("//", i):
+            end = text.find("\n", i)
+            i = n if end == -1 else end
+        elif text.startswith("/*", i):
+            end = text.find("*/", i)
+            i = n if end == -1 else end + 2
+            out.append(" ")
+        else:
+            if ch == '"':
+                in_string = True
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def log_inventory(text):
+    """Une seule lecture du code : appels au journal hors commentaires (y compris entre parenthèses), sans les
+    `describe` imbriqués ; plus le nombre total de mentions du symbole `Diagnostics` dans le code."""
+    code_text = strip_comments(text)
+    every = calls(code_text, r"\bDiagnostics\.\w+\(")
+    mentions = len(re.findall(r"\bDiagnostics\b", strip_comments_and_strings(text)))
+    return [c for c in every if not c.startswith("Diagnostics.describe(")], len(every), mentions
+
+
 class DiagnosticBackupWiringTests(unittest.TestCase):
     def setUp(self):
         self.app = source(APP)
@@ -304,8 +342,9 @@ class DiagnosticBackupWiringTests(unittest.TestCase):
             'Diagnostics.log("sauvegarde : écrite, \\(removed) ancienne(s) effacée(s)", "sauvegarde")',
             'Diagnostics.log("sauvegarde : restauration prête, copie de sécurité faite", "sauvegarde")',
         ]
-        found = [c for c in calls(self.app, r"(?<![\w.(])Diagnostics\.\w+\(") if not c.startswith("Diagnostics.describe(")]
+        found, every, mentions = log_inventory(self.app)
         self.assertEqual(sorted(found), sorted(allowed))
+        self.assertEqual(every, mentions, "chaque mention de Diagnostics dans le code est un appel inventorié")
         self.assertNotIn("DiagnosticCenter", self.app)
 
     def test_housekeeping_emits_only_through_the_factory_and_the_filter(self):
@@ -372,7 +411,24 @@ class DiagnosticBackupWiringTests(unittest.TestCase):
                         "Diagnostics .error(url.path)"):
             self.assertNotEqual(log_guard_failures(snippet), [], snippet)
             # Et la liste fermée ne l'aurait pas vu : c'est bien le refus explicite qui le bloque.
-        self.assertEqual(calls("Diagnostics.error/**/(url.path)", r"(?<![\w.(])Diagnostics\.\w+\("), [])
+
+
+    def test_inventory_sees_parenthesised_calls_and_ignores_commented_ones(self):
+        """Témoins synthétiques sur une copie du fichier : appel supplémentaire entre parenthèses, appel obligatoire mis
+        en commentaire ; les deux changent l'inventaire, donc la comparaison à la liste fermée échoue."""
+        reference, _, _ = log_inventory(self.app)
+        extra = self.app.replace("    static func setFolder(_ url: URL) throws {\n",
+                                 '    static func setFolder(_ url: URL) throws {\n        (Diagnostics.error("hors liste"))\n', 1)
+        found, every, mentions = log_inventory(extra)
+        self.assertIn('Diagnostics.error("hors liste")', found)
+        self.assertNotEqual(sorted(found), sorted(reference))
+        self.assertEqual(every, mentions)
+        target = 'Diagnostics.write("restauration terminée", level: .info, area: "sauvegarde", sync: true)'
+        self.assertIn(target, self.app)
+        commented = self.app.replace(target, "// " + target, 1)
+        found, every, mentions = log_inventory(commented)
+        self.assertNotIn(target, found, "un appel mis en commentaire ne compte pas")
+        self.assertNotEqual(sorted(found), sorted(reference))
 
 
 if __name__ == "__main__":
