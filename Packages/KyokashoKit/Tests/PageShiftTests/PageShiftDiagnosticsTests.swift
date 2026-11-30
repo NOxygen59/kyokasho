@@ -889,6 +889,9 @@ extension PageShiftRecoveryTests {
         var cleanupHits: Int
         var residual: Int
         var events: [String]
+        /// Octets du journal relevés au crochet de nettoyage (avant la panne éventuelle), puis au retour.
+        var journalAtCleanup: Data?
+        var journalAfter: Data?
     }
 
     func failedRemovalAfterJournal(cleanupFails: Bool) async throws -> DurableFailure {
@@ -896,7 +899,10 @@ extension PageShiftRecoveryTests {
         try await withFixture { model, doc, root in
             let card = try seed(model, doc)
             PageShift.checkpoint = { if $0 == "pdf.before" { throw self.cocoa(NSFileWriteUnknownError) } }
+            let marker = markerURL
+            var atCleanup: Data?
             let hook = SiteHook.install("pdf_temporaire.retrait") {
+                atCleanup = try? Data(contentsOf: marker)
                 if cleanupFails { throw self.cocoa(NSFileWriteNoPermissionError) }
             }
             let before = pageEditFolders()
@@ -908,6 +914,11 @@ extension PageShiftRecoveryTests {
             PageShift.checkpoint = nil
             PageShift.fault = nil
             let residual = pageEditFolders().subtracting(before)
+            defer { // résidus hors de la racine du montage : retirés sur toute sortie
+                for name in residual {
+                    try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent(name))
+                }
+            }
             var journal: String?
             if let data = try? Data(contentsOf: markerURL), let p = try? JSONDecoder().decode(PageShift.Pending.self, from: data) {
                 let sorted = JSONEncoder()
@@ -917,10 +928,8 @@ extension PageShiftRecoveryTests {
             }
             outcome = DurableFailure(state: try pageState(model, doc, card), journal: journal, error: thrown,
                                      blocked: model.storageRecoveryError != nil, cleanupHits: hook.count("pdf_temporaire.retrait"),
-                                     residual: residual.count, events: DiagnosticRecorder.shared.events.map(signature))
-            for name in residual {
-                try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent(name))
-            }
+                                     residual: residual.count, events: DiagnosticRecorder.shared.events.map(signature),
+                                     journalAtCleanup: atCleanup, journalAfter: try? Data(contentsOf: marker))
         }
         return try XCTUnwrap(outcome)
     }
@@ -936,7 +945,12 @@ extension PageShiftRecoveryTests {
         XCTAssertEqual(faulty.cleanupHits, 1)
         XCTAssertEqual(faulty.residual, 1, "nettoyage en panne : un résidu")
         XCTAssertEqual(faulty.state, nominal.state)
-        XCTAssertEqual(faulty.journal, nominal.journal, "même journal, ni réécrit ni abîmé")
+        for run in [nominal, faulty] {
+            let bytes = try XCTUnwrap(run.journalAtCleanup, "journal déjà écrit à la frontière du nettoyage")
+            XCTAssertEqual(run.journalAfter, bytes, "mêmes octets au retour : ni réécrit ni abîmé")
+            XCTAssertNoThrow(try JSONDecoder().decode(PageShift.Pending.self, from: bytes))
+        }
+        XCTAssertEqual(faulty.journal, nominal.journal, "mêmes champs utiles d'un montage à l'autre")
         XCTAssertEqual(faulty.error, nominal.error, "même erreur initiale (domaine et code)")
         XCTAssertEqual(faulty.blocked, nominal.blocked)
         XCTAssertEqual(faulty.events, ["pdf_temporaire_non_efface|erreur|pages|repli|\(NSCocoaErrorDomain)#\(NSFileWriteNoPermissionError)|"
@@ -997,6 +1011,7 @@ extension PageShiftRecoveryTests {
             }
             let archived = try archiveContent()
             XCTAssertFalse(archived.isEmpty)
+            let archivedNames = try FileManager.default.contentsOfDirectory(atPath: archiveFolder.path).sorted()
             let file = NoteDraftStore.shared.url(documentId: doc.id)
             try Data("illisible".utf8).write(to: file)
             let before = try pageState(model, doc, card), folders = operationFolders(root)
@@ -1006,6 +1021,7 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(try Data(contentsOf: file), Data("illisible".utf8))
             XCTAssertEqual(operationFolders(root), folders)
             XCTAssertEqual(try archiveContent(), archived, "archive intacte, octet pour octet")
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: archiveFolder.path).sorted(), archivedNames)
             XCTAssertFalse(journalExists(root))
             assertFallback("brouillons_illisibles", cause: .from(try XCTUnwrap(decodeError(Data("illisible".utf8)))), documentId: doc.id)
         }
@@ -1171,6 +1187,10 @@ extension PageShiftRecoveryTests {
             code = NSFileReadUnknownError
             _ = PageShift.copies()
             XCTAssertEqual(hook.count("copie.date_lecture"), 6)
+            XCTAssertEqual(DiagnosticRecorder.shared.events.map(signature), [
+                "copie_date_lecture|erreur|pages|repli|\(NSCocoaErrorDomain)#\(NSFileReadNoPermissionError)|nil",
+                "copie_date_lecture|erreur|pages|repli|\(NSCocoaErrorDomain)#\(NSFileReadUnknownError)|nil",
+            ], "avant remise à zéro : une émission par cause")
             DiagnosticOnceFilter.shared.reset()
             _ = PageShift.copies()
             XCTAssertEqual(hook.count("copie.date_lecture"), 8)
