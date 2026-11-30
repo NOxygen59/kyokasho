@@ -290,7 +290,7 @@ final class AppModel: ObservableObject {
     /// Chaque document importé est ensuite lu par l'IA (`DocumentScan`, pages pas encore lues).
     func importFiles(_ urls: [URL], cleanUp: Bool = true, openWhenSingle: Bool = true,
                      language: OCRTargetLanguage = .japanese) {
-        // PLAN-DIAG-001 E4 lot L1 (`E4-CONTRAT-v2.md` § 3) : un parcours par action admise ; liste vide hors périmètre.
+        // PLAN-DIAG-001 E4 lot L1 (`E4-CONTRAT-v4.md` § 3) : un parcours par action admise ; liste vide hors périmètre.
         let journey = urls.isEmpty ? nil : DiagnosticJourney(.importation, "import")
         guard storageRecoveryError == nil else { journey?.refuse("import_refus_stockage"); return }
         guard !LibraryBackupService.inProgress else {

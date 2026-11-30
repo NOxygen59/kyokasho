@@ -4,7 +4,7 @@
 import DiagnosticKit
 import Foundation
 
-/// Issue du parcours d'export à la fin de sa tâche (PLAN-DIAG-001 E4, `E4-CONTRAT-v3.md` § 4, lot L2), décidée sans
+/// Issue du parcours d'export à la fin de sa tâche (PLAN-DIAG-001 E4, `E4-CONTRAT-v4.md` § 4, lot L2), décidée sans
 /// toucher aux effets fichiers ni aux messages de l'écran.
 ///
 /// Priorité : export **remplacé** par un nouveau (« Préparer » touché à nouveau) → `annule` `export_remplace` ; sinon

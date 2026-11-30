@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// Parcours critique (PLAN-DIAG-001 E4, contrat `E4-CONTRAT-v3.md` § 2, avenant AV-DIAG-010) : une action admise dit
+/// Parcours critique (PLAN-DIAG-001 E4, contrat `E4-CONTRAT-v4.md` § 2, avenant AV-DIAG-010) : une action admise dit
 /// dans le journal son début, ses étapes et **exactement une** issue terminale (`succes`, `erreur`, `annule`, `refus`),
 /// avec un même `op`, la durée sur horloge monotone et, pour l'issue seulement, la mémoire de l'app.
 ///
@@ -17,7 +17,10 @@ import Foundation
 /// - `repli` n'est jamais une issue E4 (API fermée) ; `transfer` n'accepte qu'un repli E3 en erreur ;
 /// - aucune chaîne venue des données : étapes littérales, issue et cause fermées, nombres, `op`, `parent`, `ref`.
 ///
-/// Remise asynchrone : la ligne peut être écrite un peu après l'appel ; `flush()` attend la remise (tests, fin d'app).
+/// Remise asynchrone : la ligne peut suivre l'appel de peu. L'ordre est garanti **par parcours** (par `op`), pas entre un
+/// parent et ses enfants (chacun sa file) ni avec les lignes E3. Trois états : issue **réservée** (sous verrou), événement
+/// **remis** au récepteur, ligne **écrite** par l'app (peut manquer : pas de récepteur, journal à l'écart, file pleine,
+/// écriture en échec). Le plafond porte sur les enfants **admis** au budget, pas sur les lignes écrites.
 /// L'objet se passe **explicitement** aux `Task.detached` et fermetures : pas de « parcours courant » global.
 public final class DiagnosticJourney: @unchecked Sendable {
     public typealias Report = @Sendable (DiagnosticEvent, DiagnosticLevel) -> Void
@@ -141,10 +144,12 @@ public final class DiagnosticJourney: @unchecked Sendable {
         return close(.erreur, step, cause: .from(error), counts: counts)
     }
 
-    /// Échec **sans exception** (ex. une API qui rend `nil`) : cause fermée obligatoire, jamais `.aucune` ni `.annulee`.
+    /// Échec **sans exception** (ex. une API qui rend `nil`) : cause fermée obligatoire (jamais `.aucune`). Une cause
+    /// d'annulation (Swift, Cocoa, URL) donne `annule`, comme pour une erreur levée ou un repli capté.
     @discardableResult
     public func fail(_ step: StaticString, cause: DiagnosticCause, counts: [DiagnosticCount] = []) -> Bool {
-        precondition(cause != .aucune && cause != .annulee, "échec sans exception : cause fermée requise")
+        precondition(cause != .aucune, "échec sans exception : cause fermée requise")
+        if Self.isCancellationCause(cause) { return close(.annule, step, cause: .aucune, counts: counts) }
         return close(.erreur, step, cause: cause, counts: counts)
     }
 
@@ -170,8 +175,9 @@ public final class DiagnosticJourney: @unchecked Sendable {
         close(.refus, step, cause: cause, counts: counts)
     }
 
-    /// Attend que tout ce qui a été accepté soit remis au récepteur.
-    public func flush() { delivery.sync {} }
+    /// **Tests seulement** (interne) : attend la remise de ce qui a été accepté. Jamais depuis un récepteur (attente de sa
+    /// propre file) ; n'attend pas l'écriture du journal par l'app.
+    func flush() { delivery.sync {} }
 
     /// Vrai si l'issue a été **réservée** (elle peut ne pas être encore remise : voir `flush`).
     public var isClosed: Bool { lock.withLock { closed } }
@@ -205,8 +211,9 @@ public final class DiagnosticJourney: @unchecked Sendable {
             if !silent {
                 delivery.async {
                     let elapsed: Int? = end >= started ? Int((end - started) / 1_000_000) : nil   // horloge qui recule : absente
-                    // Mémoire mesurée seulement si le centre admet ce niveau à cet instant (filtre instantané ; la ligne
-                    // peut encore manquer : récepteur absent, file pleine, journal mis à l'écart).
+                    // Mémoire mesurée seulement si le centre admet ce niveau **à la remise** (photographie : le centre refiltre
+                    // ensuite ; la ligne peut encore manquer). Exception E4 assumée à la politique E2b (mémoire détaillée en
+                    // mode manuel) : une `erreur` hors mode, ou une `info` en fenêtre automatique, peut porter `mem`.
                     let mb = wants(level) ? memory().flatMap { $0 > 0 ? $0 : nil } : nil
                     report(DiagnosticEvent(level, zone, step, outcome: outcome, cause: cause, op: op, parent: parent,
                                            durationMs: elapsed, memoryMB: mb, counts: allCounts, ref: ref), level)

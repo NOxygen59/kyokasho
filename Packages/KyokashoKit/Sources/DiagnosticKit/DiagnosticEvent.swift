@@ -56,9 +56,11 @@ public enum DiagnosticCause: Sendable, Equatable {
         if error is CancellationError { return .annulee }
         let ns = error as NSError
         if ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError { return .annulee }
-        let isFreeNSError = Swift.type(of: error) is NSError.Type
-        if isFreeNSError, !systemDomains.contains(ns.domain) { return .systeme(domain: "autre", code: ns.code) }
-        return .systeme(domain: ns.domain, code: ns.code)
+        if systemDomains.contains(ns.domain) { return .systeme(domain: ns.domain, code: ns.code) }
+        // `NSError` libre : domaine non attesté. Erreur Swift (y compris `CustomNSError`, dont le domaine est choisi par le
+        // code) : l'identité vient du **type**, jamais du domaine fourni.
+        if Swift.type(of: error) is NSError.Type { return .systeme(domain: "autre", code: ns.code) }
+        return .systeme(domain: String(reflecting: Swift.type(of: error)), code: ns.code)
     }
 
     /// Texte de la ligne : un mot fixe, ou `domaine#numéro`. Le domaine est nettoyé (lettres, chiffres, `._-`)
@@ -89,8 +91,22 @@ extension DiagnosticCause {
     static let systemDomains: Set<String> = [NSCocoaErrorDomain, NSPOSIXErrorDomain, NSOSStatusErrorDomain, NSURLErrorDomain,
                                             NSMachErrorDomain, "kCFErrorDomainCFNetwork", "GRDB.DatabaseError"]
 
+    /// Modules dont un nom de type peut apparaître comme domaine (le code de l'app, ses paquets et dépendances, la
+    /// bibliothèque Swift, et les cibles de tests nommées). Un domaine d'une autre provenance, même de forme `Module.Type`,
+    /// devient `autre` au rendu : un `systeme(domain:)` construit à la main ne peut pas faire passer un texte (E4, revue R2
+    /// du contrat v3, point 3).
+    static let approvedModules: Set<String> = ["Kyokasho", "ReaderCore", "OCRKit", "ReviewKit", "DictionaryKit", "DiagnosticKit",
+                                               "GLMOCRKit", "ONNXOCRKit", "MorphologyKit", "YomitanKit", "GRDB", "ZIPFoundation",
+                                               "Swift", "Foundation", "_Concurrency", "MLX", "MLXNN", "MLXLMCommon", "MLXVLM",
+                                               "MLXLLM", "Tokenizers", "Hub",
+                                               "ReaderCoreTests", "DiagnosticKitTests", "PageShiftTests", "YomitanKitTests",
+                                               "DictionaryKitTests", "OCRKitTests", "ReviewKitTests", "ONNXOCRKitTests",
+                                               "MorphologyKitTests", "BackupIntegrationTests", "GLMOCRKitTests"]
+
     static func safeDomain(_ domain: String) -> String {
         if systemDomains.contains(domain) { return domain }
+        guard let module = domain.split(separator: ".").first.map(String.init),
+              approvedModules.contains(module) else { return "autre" }
         let parts = domain.split(separator: ".", omittingEmptySubsequences: false)
         let identifier = { (part: Substring) -> Bool in
             guard let first = part.unicodeScalars.first, CharacterSet.letters.contains(first) || first == "_" else { return false }

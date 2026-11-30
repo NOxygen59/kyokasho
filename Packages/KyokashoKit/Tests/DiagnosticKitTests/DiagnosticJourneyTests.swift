@@ -4,7 +4,7 @@
 import XCTest
 @testable import DiagnosticKit
 
-/// PLAN-DIAG-001 E4, socle (`E4-CONTRAT-v3.md` § 2, AV-DIAG-010) : début, étapes ordonnées, une seule issue terminale.
+/// PLAN-DIAG-001 E4, socle (`E4-CONTRAT-v4.md` § 2, AV-DIAG-010) : début, étapes ordonnées, une seule issue terminale.
 final class DiagnosticJourneyTests: XCTestCase {
     /// Collecteur isolé (verrou), partageable entre fils.
     final class Sink: @unchecked Sendable {
@@ -117,23 +117,31 @@ final class DiagnosticJourneyTests: XCTestCase {
         }
     }
 
-    /// Deux récepteurs qui ferment chacun l'**autre** parcours pendant une étape : pas d'attente cyclique.
+    /// Deux récepteurs qui ferment chacun l'**autre** parcours pendant une étape, après un rendez-vous (les deux étapes sont
+    /// en cours de remise en même temps) : pas d'attente cyclique ; attentes toutes bornées.
     func testReportersClosingEachOtherDoNotDeadlock() {
         let sink = Sink()
+        let aReady = DispatchSemaphore(value: 0), bReady = DispatchSemaphore(value: 0)
+        let ends = expectation(description: "deux issues remises"); ends.expectedFulfillmentCount = 2
+        let rendezvous = Box(true)
         let a = Box<DiagnosticJourney?>(nil), b = Box<DiagnosticJourney?>(nil)
-        let reportA: DiagnosticJourney.Report = { e, l in sink.report(e, l); if e.outcome == .etape { b.get?.succeed("b") } }
-        let reportB: DiagnosticJourney.Report = { e, l in sink.report(e, l); if e.outcome == .etape { a.get?.succeed("a") } }
-        a.set { $0 = DiagnosticJourney(.ocr, "a", report: reportA, wants: always, memory: { nil }) }
-        b.set { $0 = DiagnosticJourney(.ocr, "b", report: reportB, wants: always, memory: { nil }) }
-        let done = expectation(description: "fini")
-        DispatchQueue.global().async {
-            DispatchQueue.concurrentPerform(iterations: 2) { i in (i == 0 ? a.get : b.get)?.step("x") }
-            a.get?.flush(); b.get?.flush()
-            done.fulfill()
+        func reporter(_ me: DispatchSemaphore, _ other: DispatchSemaphore, closes target: Box<DiagnosticJourney?>) -> DiagnosticJourney.Report {
+            { e, l in
+                sink.report(e, l)
+                if e.outcome == .succes { ends.fulfill() }
+                guard e.outcome == .etape else { return }
+                me.signal()
+                rendezvous.set { ok in ok = ok && other.wait(timeout: .now() + 2) == .success }
+                target.get?.succeed("autre")
+            }
         }
-        wait(for: [done], timeout: 5)
-        XCTAssertTrue(a.get?.isClosed == true && b.get?.isClosed == true)
+        a.set { $0 = DiagnosticJourney(.ocr, "a", report: reporter(aReady, bReady, closes: b), wants: always, memory: { nil }) }
+        b.set { $0 = DiagnosticJourney(.ocr, "b", report: reporter(bReady, aReady, closes: a), wants: always, memory: { nil }) }
+        a.get?.step("x"); b.get?.step("x")
+        wait(for: [ends], timeout: 5)
+        XCTAssertTrue(rendezvous.get, "les deux étapes se sont rencontrées pendant leur remise")
         XCTAssertEqual(sink.events.filter { $0.outcome == .succes }.count, 2)
+        a.set { $0 = nil }; b.set { $0 = nil }   // rompt les références croisées
     }
 
     func testChildrenBudgetSnapshotAtReservationAndLateChildren() {
@@ -250,5 +258,86 @@ final class DiagnosticJourneyTests: XCTestCase {
             for leak in ["Sentinelle", "/private", ".pdf"] { XCTAssertFalse(line.contains(leak), line) }
         }
         XCTAssertTrue(sink.events.contains { $0.cause == .systeme(domain: "autre", code: 9) })
+    }
+
+    /// Mémoire avec un vrai centre : sans récepteur ou hors mode pour une `info`, aucune mesure ; une erreur hors mode,
+    /// une mesure.
+    func testMemoryMeasuredOnlyWhenCenterAdmits() {
+        let center = DiagnosticCenter()
+        let calls = Box(0)
+        let measure: @Sendable () -> Int? = { calls.set { $0 += 1 }; return 12 }
+        let report: DiagnosticJourney.Report = { e, l in center.emit(l, e) }
+        let wants: DiagnosticJourney.Wants = { center.wants($0) }
+        let noReceiver = DiagnosticJourney(.export, "e", report: report, wants: wants, memory: measure)
+        noReceiver.fail("e", NSError(domain: NSCocoaErrorDomain, code: 1)); noReceiver.flush()
+        XCTAssertEqual(calls.get, 0, "sans récepteur : pas de mesure")
+        let received = Sink()
+        _ = center.install(sink: { e in received.report(e, e.level) }, salt: 1)
+        let info = DiagnosticJourney(.export, "e", report: report, wants: wants, memory: measure)
+        info.succeed("e"); info.flush()
+        XCTAssertEqual(calls.get, 0, "hors mode : info non admise, pas de mesure")
+        let error = DiagnosticJourney(.export, "e", report: report, wants: wants, memory: measure)
+        error.fail("e", NSError(domain: NSCocoaErrorDomain, code: 1)); error.flush()
+        XCTAssertEqual(calls.get, 1); XCTAssertEqual(received.events.last?.memoryMB, 12)
+        center.setDetailed(true)
+        let manual = DiagnosticJourney(.export, "e", report: report, wants: wants, memory: measure)
+        manual.succeed("e"); manual.flush()
+        XCTAssertEqual(calls.get, 2, "mode manuel : info admise, mesurée")
+    }
+
+    /// Bascule du mode **entre la réservation et la remise** : l'admission est photographiée à la remise.
+    func testModeSwitchBetweenReservationAndDelivery() {
+        let center = DiagnosticCenter()
+        let received = Sink()
+        _ = center.install(sink: { e in received.report(e, e.level) }, salt: 1)
+        center.setDetailed(true)
+        let calls = Box(0)
+        let hold = DispatchSemaphore(value: 0)
+        let report: DiagnosticJourney.Report = { e, l in
+            if e.outcome == .etape { _ = hold.wait(timeout: .now() + 2) }   // retient la file de remise
+            center.emit(l, e)
+        }
+        let j = DiagnosticJourney(.export, "e", report: report, wants: { center.wants($0) }, memory: { calls.set { $0 += 1 }; return 5 })
+        j.step("ecriture")
+        XCTAssertTrue(j.succeed("e"), "issue réservée pendant que l'étape est retenue")
+        center.setDetailed(false)
+        hold.signal()
+        j.flush()
+        XCTAssertEqual(calls.get, 0, "à la remise, l'info n'est plus admise : pas de mesure")
+        XCTAssertFalse(received.events.contains { $0.outcome == .succes }, "et le centre ne l'écrit pas")
+    }
+
+    /// Provenance jusqu'au rendu : cause explicite, transfert, refus, `CustomNSError`.
+    func testExplicitCausesCannotCarryAFreeDomain() {
+        struct Custom: Error, CustomNSError { static var errorDomain: String { "Livre.Sentinelle" }; var errorCode: Int { 4 } }
+        let sink = Sink()
+        let explicit = DiagnosticCause.systeme(domain: "Livre.Sentinelle", code: 7)
+        var js: [DiagnosticJourney] = []
+        func make() -> DiagnosticJourney { let j = DiagnosticJourney(.export, "e", report: sink.report, wants: always, memory: { nil }); js.append(j); return j }
+        make().fail("e", cause: explicit)
+        make().refuse("e", cause: explicit)
+        make().transfer(DiagnosticEvent(.erreur, .export, "export_notes_lecture", outcome: .repli, cause: explicit))
+        make().fail("e", Custom())
+        let parent = make(); let child = parent.child("f"); js.append(child)
+        child.fail("f", cause: explicit); parent.fail("e", cause: explicit)
+        js.forEach { $0.flush() }
+        XCTAssertGreaterThan(sink.events.filter { $0.outcome != .debut }.count, 5)
+        for e in sink.events {
+            let line = DiagnosticLine.event(e, at: Date(timeIntervalSince1970: 0))
+            XCTAssertFalse(line.contains("Sentinelle"), line)
+        }
+        guard case .systeme(let domain, let code) = DiagnosticCause.from(Custom()) else { return XCTFail() }
+        XCTAssertTrue(domain.hasSuffix("Custom"), "identité tirée du type, pas du domaine fourni : \(domain)"); XCTAssertEqual(code, 4)
+    }
+
+    func testCancellationCauseIsUnifiedAcrossEntries() {
+        let sink = Sink()
+        let urlCancel = DiagnosticCause.from(URLError(.cancelled))
+        let j1 = DiagnosticJourney(.export, "e", report: sink.report, wants: always, memory: { nil })
+        j1.fail("e", cause: urlCancel)
+        let j2 = DiagnosticJourney(.export, "e", report: sink.report, wants: always, memory: { nil })
+        j2.fail("e", URLError(.cancelled))
+        j1.flush(); j2.flush()
+        XCTAssertEqual(sink.events.filter { $0.outcome == .annule }.count, 2)
     }
 }

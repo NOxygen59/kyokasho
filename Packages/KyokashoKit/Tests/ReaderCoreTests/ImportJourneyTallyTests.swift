@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-import DiagnosticKit
+@testable import DiagnosticKit
 @testable import ReaderCore
 import XCTest
 
-/// PLAN-DIAG-001 E4 lot L1 (`E4-CONTRAT-v2.md` § 3) : issue du parcours d'import décidée par les issues des fichiers.
+/// PLAN-DIAG-001 E4 lot L1 (`E4-CONTRAT-v4.md` § 3) : issue du parcours d'import décidée par les issues des fichiers.
 final class ImportJourneyTallyTests: XCTestCase {
     final class Sink: @unchecked Sendable {
         private let lock = NSLock()
@@ -42,10 +42,10 @@ final class ImportJourneyTallyTests: XCTestCase {
             tally(files).close(j)
             j.flush()
             XCTAssertTrue(j.isClosed)
-            XCTAssertEqual(sink.events.last?.outcome, outcome)
-            XCTAssertEqual(sink.events.last?.op, j.op)
+            let terminal = sink.events.filter { $0.op == j.op && $0.outcome != .debut }
+            XCTAssertEqual(terminal.map(\.outcome), [outcome], "une seule issue pour cet op")
         }
-        XCTAssertEqual(sink.events.last?.cause, e1)
+        XCTAssertEqual(sink.events.last { $0.outcome == .erreur }?.cause, e1)
         XCTAssertEqual(sink.events.filter { $0.outcome == .refus }.first?.cause, .doublon)
     }
 
@@ -67,7 +67,10 @@ final class ImportJourneyTallyTests: XCTestCase {
         let summary = sink.events.first { $0.op == parent.op && $0.outcome == .succes }
         XCTAssertEqual(summary?.counts.last?.name.description, "enfants_tus")
         XCTAssertEqual(summary?.counts.last?.value, 2)
-        XCTAssertFalse(sink.events.contains { $0.op == tuChild.op }, "enfant tu : aucune ligne")
+        XCTAssertFalse(sink.events.contains { $0.op == tuChild.op || $0.op == cancelChild.op }, "enfants tus : aucune ligne")
+        for kid in kids.prefix(DiagnosticJourney.childBudget) {
+            XCTAssertEqual(sink.events.filter { $0.op == kid.op && $0.outcome != .debut }.count, 1, "une issue par enfant écrit")
+        }
         XCTAssertEqual(ImportJourneyTally.file(for: CancellationError()), .cancelled)
     }
 

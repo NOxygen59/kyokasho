@@ -4,7 +4,7 @@
 import DiagnosticKit
 import Foundation
 
-/// Bilan d'un import de plusieurs fichiers pour son parcours E4 (PLAN-DIAG-001 E4, `E4-CONTRAT-v2.md` § 3, lot L1).
+/// Bilan d'un import de plusieurs fichiers pour son parcours E4 (PLAN-DIAG-001 E4, `E4-CONTRAT-v4.md` § 3, lot L1).
 /// Décide l'issue du parcours **à partir des issues des fichiers**, jamais des tableaux affichés à l'utilisateur.
 ///
 /// Priorité : un document importé ou réutilisé → `succes` ; sinon une panne → `erreur` (cause du **premier** fichier en

@@ -16,8 +16,15 @@ import UIKit
 final class CapturedEvents {
     private var events: [DiagnosticEvent] = []
     func add(_ event: DiagnosticEvent) { events.append(event) }
-    /// Retire et rend le dernier événement (celui qui a arrêté la lecture).
-    func takeLast() -> DiagnosticEvent? { events.popLast() }
+    /// Conclut un arrêt de lecture : le dernier événement (celui qui a arrêté la lecture) devient l'issue s'il est
+    /// transférable (repli E3 en erreur) ; sinon il reste écrit tel quel et le parcours se ferme quand même sur `step`,
+    /// avec la cause de l'erreur levée si elle existe (sinon `lecture`). Les autres replis sont transmis tels quels.
+    func conclude(_ journey: DiagnosticJourney, step: StaticString, error: Error?) {
+        if let last = events.last, journey.transfer(last) { events.removeLast() }
+        else if let error { journey.fail(step, error) }
+        else { journey.fail(step, cause: .lecture) }
+        forwardAll()
+    }
     func forwardAll() {
         for event in events { DiagnosticCenter.shared.emit(.erreur, event) }
         events = []
@@ -389,7 +396,7 @@ struct DocumentExportSheet: View {
             }
             .navigationTitle("Exporter « \(document.title) »")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { closedRun = run; dismiss() } } }
             .onAppear { last = max(1, document.pageCount) }
             .onDisappear { closedRun = run; task?.cancel() }
             .onChange(of: first) { _ in result = nil }
@@ -403,7 +410,7 @@ struct DocumentExportSheet: View {
         task?.cancel()
         run = UUID()
         let runId = run, doc = document, source = model.storage.url(for: document.id)
-        // PLAN-DIAG-001 E4 lot L2 (`E4-CONTRAT-v2.md` § 4) : un parcours par « Préparer le fichier », fermé une seule fois.
+        // PLAN-DIAG-001 E4 lot L2 (`E4-CONTRAT-v4.md` § 4) : un parcours par « Préparer le fichier », fermé une seule fois.
         let journey = DiagnosticJourney(.export, "export", ref: DiagnosticCenter.shared.ref(doc.id))
         let pages = (first - 1)...(max(first, last) - 1)
         let name = DocumentExport.baseName(doc.title)
@@ -427,8 +434,7 @@ struct DocumentExportSheet: View {
                 journey.cancel("export")
                 return
             } catch {
-                if let stop = captured.takeLast() { journey.transfer(stop) } else { journey.fail("export", error) }
-                captured.forwardAll()
+                captured.conclude(journey, step: "export_annotations_lecture", error: error)
                 self.error = String(localized: "Les annotations de ce document n'ont pas pu être lues : l'export est arrêté pour ne pas produire un fichier incomplet. Partage le journal de diagnostic.")
                 return
             }
@@ -451,7 +457,7 @@ struct DocumentExportSheet: View {
                 return // annulation seulement
             }
             guard let list = read else {
-                if let stop = captured.takeLast() { journey.transfer(stop) } else { journey.fail("export_cartes_lecture", cause: .lecture) }
+                captured.conclude(journey, step: "export_cartes_lecture", error: nil)
                 error = String(localized: "Les cartes de ce document n'ont pas pu être lues. Partage le journal de diagnostic.")
                 return
             }

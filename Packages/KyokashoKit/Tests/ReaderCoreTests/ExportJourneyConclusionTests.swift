@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-import DiagnosticKit
+@testable import DiagnosticKit
 @testable import ReaderCore
 import XCTest
 
-/// PLAN-DIAG-001 E4 lot L2 (`E4-CONTRAT-v3.md` § 4) : issue de l'export à la fin de sa tâche.
+/// PLAN-DIAG-001 E4 lot L2 (`E4-CONTRAT-v4.md` § 4) : issue de l'export à la fin de sa tâche.
 final class ExportJourneyConclusionTests: XCTestCase {
     final class Sink: @unchecked Sendable {
         private let lock = NSLock()
