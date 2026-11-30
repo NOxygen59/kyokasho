@@ -303,7 +303,7 @@ final class DictionaryCatalogService: ObservableObject {
         // JSON illisible → entrée sautée ; `reached` seulement après un index décodé.
         await DictionaryOperations.publishedUpdates(DictionaryCatalog.entries.map { entry in
             DictionaryOperations.UpdateCandidate(id: entry.id, indexURL: entry.indexURL,
-                                                 installed: installed(entry, in: model).map { ($0.title, $0.revision) })
+                                                 installed: { [weak self] in self?.installed(entry, in: model).map { ($0.title, $0.revision) } })
         })
     }
 
@@ -329,8 +329,7 @@ final class DictionaryCatalogService: ObservableObject {
         defer { session.finishTasksAndInvalidate() }
         let (temp, response) = try await session.download(from: url)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
-        try DictionaryOperations.checkDownloadedSize(temp, expected: expected) // E3 site 27 : même décision qu'avant
-        try FileManager.default.moveItem(at: temp, to: target)
+        try DictionaryOperations.acceptDownload(temp, to: target, expected: expected) // E3 site 27 : même décision, puis déplacement
     }
 
     private final class ProgressDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {

@@ -106,7 +106,9 @@ final class DiagnosedSettingsTests: XCTestCase {
 /// compatible : `Notebook` est un type de l'app, `DictionaryProfiles` est éprouvé avec son vrai type dans
 /// `BackupIntegrationTests/DictionaryProfilesLoadTests`.
 final class DictionarySettingsDiagnosticsTests: XCTestCase {
-    struct NotebookLike: Codable, Equatable { var saved: [String] = []; var recent: [String] = [] }
+    /// Même forme JSON que `DictionaryModel.Notebook` (app) : listes d'objets `kind`, `expression`, `reading`.
+    struct SavedEntryLike: Codable, Equatable { var kind: String; var expression: String; var reading: String }
+    struct NotebookLike: Codable, Equatable { var saved: [SavedEntryLike] = []; var recent: [SavedEntryLike] = [] }
 
     func testEachDictionaryKey() throws {
         for (key, loadStep, saveStep) in [("dictionary.notebook", "dictionnaire_carnet_illisible", "dictionnaire_carnet_non_enregistre"),
@@ -125,8 +127,11 @@ final class DictionarySettingsDiagnosticsTests: XCTestCase {
                                zone: .dictionnaire, report: { events.append($0) })
             }
             XCTAssertEqual(load(), NotebookLike(), "\(key) absent : défaut")
-            let value = NotebookLike(saved: ["照明"], recent: ["部屋"])
+            let value = NotebookLike(saved: [.init(kind: "word", expression: "照明", reading: "しょうめい")],
+                                     recent: [.init(kind: "kanji", expression: "部", reading: "")])
+            try db.writer.write { try $0.execute(sql: "CREATE TABLE ecritures (n INTEGER); CREATE TRIGGER compte AFTER INSERT ON setting BEGIN INSERT INTO ecritures VALUES (1); END; CREATE TRIGGER compte_maj AFTER UPDATE ON setting BEGIN INSERT INTO ecritures VALUES (1); END") }
             save(value)
+            XCTAssertEqual(try db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM ecritures") }, 1, "\(key) : une seule écriture")
             XCTAssertEqual(load(), value, "\(key) : valeur discriminante relue")
             XCTAssertTrue(events.isEmpty)
             try db.writer.write { try $0.execute(sql: "UPDATE setting SET value = 'pas du json' WHERE key = ?", arguments: [key]) }
@@ -139,7 +144,7 @@ final class DictionarySettingsDiagnosticsTests: XCTestCase {
             try db.writer.write { try $0.execute(sql: "CREATE TRIGGER refus BEFORE UPDATE ON setting BEGIN SELECT RAISE(ABORT, 'refus'); END") }
             var writeCause = DiagnosticCause.aucune
             do { try db.setStoredValue(NotebookLike(), forKey: key) } catch { writeCause = .systeme(domain: (error as NSError).domain, code: (error as NSError).code) }
-            save(NotebookLike(saved: ["autre"]))
+            save(NotebookLike(saved: [.init(kind: "word", expression: "他", reading: "た")]))
             XCTAssertEqual(load(), value, "\(key) : ancienne valeur encore lisible")
             try db.writer.write { try $0.execute(sql: "DROP TRIGGER refus; ALTER TABLE setting RENAME TO setting_cache") }
             var sqlCause = DiagnosticCause.aucune

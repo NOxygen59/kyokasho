@@ -104,6 +104,7 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
         try DictionaryImporter(database: db).importDictionary(at: try FakeDictionary.make(title: "Nouvelle version", revision: "2"))
         let newId = try XCTUnwrap(db.dictionaries().first { $0.title == "Nouvelle version" }?.id)
         let newTerms = try count(db, "term", id: newId)
+        let newMedia = try mediaWitness(db, id: newId)
         try db.writer.write { try $0.execute(sql: "CREATE TRIGGER refus BEFORE DELETE ON dictionary BEGIN SELECT RAISE(ABORT, 'refus'); END") }
         let expected = try cause { try db.writer.write { try $0.execute(sql: "DELETE FROM dictionary WHERE id = ?", arguments: [oldId]) } }
         var calls = 0
@@ -114,6 +115,9 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
         XCTAssertNotNil(try db.dictionaries().first { $0.id == oldId }, "ligne de l'ancienne visible")
         XCTAssertTrue(FileManager.default.fileExists(atPath: oldMedia.path), "médias de l'ancienne non retirés (après la ligne)")
         XCTAssertEqual(try count(db, "term", id: newId), newTerms, "nouvelle version intacte")
+        XCTAssertEqual(try db.dictionaries().first { $0.id == newId }?.title, "Nouvelle version", "ligne de la nouvelle")
+        XCTAssertEqual(try Data(contentsOf: newMedia), Data("png".utf8), "média de la nouvelle")
+        XCTAssertEqual(try Translator(database: db).findTerms("食べる").first?.expression, "食べる", "contenu de la nouvelle consultable")
         assertAll(["catalogue_ancienne_version_non_retiree"], causes: [expected])
         // La suite : l'ordre applicable est encore tenté.
         try db.writer.write { try $0.execute(sql: "DROP TRIGGER refus") }
@@ -154,7 +158,9 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
         XCTAssertEqual(try db.dictionaries().map(\.priority), [0, 1])
         XCTAssertTrue(events.isEmpty)
         let before = try db.dictionaries()
-        let second = ids[0] // deuxième mis à jour dans `ids` (ordre actuel inversé)
+        // `setOrder(ids)` met à jour `ids[0]` (qui change réellement : il est en 2e position) puis `ids[1]`, refusé.
+        let second = ids[1]
+        XCTAssertNotEqual(before.firstIndex { $0.id == ids[0] }, 0, "le premier UPDATE modifie bien une valeur")
         try db.writer.write { try $0.execute(sql: "CREATE TRIGGER refus BEFORE UPDATE ON dictionary WHEN NEW.id = \(second) BEGIN SELECT RAISE(ABORT, 'refus'); END") }
         let expected = try cause { try db.setOrder(ids) }
         XCTAssertEqual(try db.dictionaries(), before, "l'appel direct de mesure n'a rien laissé")
@@ -192,6 +198,29 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
         assertAll(steps + steps, causes: Array(repeating: ca, count: 4) + Array(repeating: cb, count: 4))
     }
 
+    func testRealSQLFailuresRepeatedForWordsKanjiAndSegment() throws {
+        let db = try database()
+        let ids = Set(try db.dictionaries().compactMap(\.id))
+        try db.writer.write { try $0.execute(sql: "ALTER TABLE term RENAME TO term_cache; ALTER TABLE kanji RENAME TO kanji_cache") }
+        let translator = Translator(database: db)
+        let wordsCause = try cause { try db.words(startingWith: "食", dictionaryIds: ids) }
+        let kanjiCause = try cause { try translator.findKanji("照") }
+        translator.invalidate()
+        let segCause = try cause { try translator.segment("部屋") }
+        translator.invalidate()
+        let filter = DiagnosticOnceFilter()
+        var w = 0, k = 0, s = 0
+        for _ in 0..<2 {
+            XCTAssertEqual(DictionaryOperations.words(db, startingWith: "食", dictionaryIds: ids, filter: filter, report: report,
+                                                      read: { w += 1; return try $0.words(startingWith: $1, dictionaryIds: $2) }), [])
+            XCTAssertNil(DictionaryOperations.findKanji(translator, "照", filter: filter, report: report, find: { k += 1; return try $0.findKanji($1) }))
+            XCTAssertEqual(DictionaryOperations.segment(translator, "部屋", options: LookupOptions(), filter: filter, report: report,
+                                                        cut: { s += 1; translator.invalidate(); return try $0.segment($1, options: $2) }), [])
+        }
+        XCTAssertEqual([w, k, s], [2, 2, 2], "chaque appel atteint la vraie lecture")
+        assertAll(["dictionnaire_mots_lecture", "dictionnaire_kanji_lecture", "dictionnaire_decoupage"], causes: [wordsCause, kanjiCause, segCause])
+    }
+
     /// Annulation native après un premier mot : `Translator` rend le préfixe calculé, sans exception ni ligne.
     func testNativeCancellationReturnsTheComputedPrefixSilently() async throws {
         let db = try database()
@@ -220,6 +249,7 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
                                                     read: { _ in throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError) })
         }.value
         XCTAssertEqual(events.count, 1, "tâche annulée, mais l'erreur n'est pas une annulation")
+        assertAll(["dictionnaire_audio_local_lecture"], causes: [.systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)])
     }
 
     // MARK: - Point 7 : fichiers et lexique
@@ -254,23 +284,41 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
         assertAll(["catalogue_revision_lexique_illisible", "catalogue_revision_lexique_illisible"], causes: [c1, c2])
     }
 
-    func testSite27DecisionPath() throws {
-        let file = root.appendingPathComponent("t.zip")
-        try Data(repeating: 1, count: 2000).write(to: file)
-        XCTAssertNoThrow(try DictionaryOperations.checkDownloadedSize(file, expected: 2000, report: report))
-        XCTAssertThrowsError(try DictionaryOperations.checkDownloadedSize(file, expected: 2000, report: report, attributes: { _ in [:] })) {
-            XCTAssertEqual(($0 as? URLError)?.code, .cannotDecodeContentData, "taille absente : refus sans ligne")
-        }
-        XCTAssertThrowsError(try DictionaryOperations.checkDownloadedSize(file, expected: 2000, report: report, attributes: { _ in [.size: Int64(9_000_000)] })) {
-            XCTAssertEqual(($0 as? URLError)?.code, .cannotDecodeContentData, "trop gros : refus sans ligne")
-        }
-        XCTAssertTrue(events.isEmpty)
-        let missing = root.appendingPathComponent("absent.zip")
-        let expected = try cause { try FileManager.default.attributesOfItem(atPath: missing.path) }
-        XCTAssertThrowsError(try DictionaryOperations.checkDownloadedSize(missing, expected: 2000, report: report)) {
+    func testSite27DecisionThenMove() throws {
+        let target = root.appendingPathComponent("dest.zip")
+        var reads = 0, moves = 0
+        let attributes: (String) throws -> [FileAttributeKey: Any] = { reads += 1; return try FileManager.default.attributesOfItem(atPath: $0) }
+        let move: (URL, URL) throws -> Void = { moves += 1; try FileManager.default.moveItem(at: $0, to: $1) }
+        // Nominal : déplacé.
+        let ok = root.appendingPathComponent("ok.zip")
+        try Data(repeating: 1, count: 2000).write(to: ok)
+        try DictionaryOperations.acceptDownload(ok, to: target, expected: 2000, report: report, attributes: attributes, move: move)
+        XCTAssertEqual([reads, moves], [1, 1])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: target.path))
+        // Source présente mais refusée (trop grosse) : aucune tentative de déplacement, source et destination intactes.
+        let big = root.appendingPathComponent("gros.zip")
+        try Data(repeating: 2, count: 3000).write(to: big)
+        let other = root.appendingPathComponent("dest2.zip")
+        XCTAssertThrowsError(try DictionaryOperations.acceptDownload(big, to: other, expected: 10, report: report,
+                                                                     attributes: { reads += 1; _ = $0; return [.size: Int64(9_000_000)] }, move: move)) {
             XCTAssertEqual(($0 as? URLError)?.code, .cannotDecodeContentData)
         }
-        XCTAssertFalse(FileManager.default.fileExists(atPath: missing.path))
+        XCTAssertEqual([reads, moves], [2, 1])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: big.path), "source gardée")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: other.path), "aucun déplacement")
+        // Taille absente sans exception : refus, aucune ligne.
+        XCTAssertThrowsError(try DictionaryOperations.acceptDownload(big, to: other, expected: 10, report: report,
+                                                                     attributes: { reads += 1; _ = $0; return [:] }, move: move))
+        XCTAssertEqual([reads, moves], [3, 1])
+        XCTAssertTrue(events.isEmpty)
+        // Attributs en exception (absence comprise) : ligne et refus, aucun déplacement.
+        let missing = root.appendingPathComponent("absent.zip")
+        let expected = try cause { try FileManager.default.attributesOfItem(atPath: missing.path) }
+        XCTAssertThrowsError(try DictionaryOperations.acceptDownload(missing, to: other, expected: 2000, report: report,
+                                                                     attributes: attributes, move: move)) {
+            XCTAssertEqual(($0 as? URLError)?.code, .cannotDecodeContentData)
+        }
+        XCTAssertEqual([reads, moves], [4, 1])
         assertAll(["catalogue_taille_telechargement"], causes: [expected])
     }
 
@@ -288,25 +336,72 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
         StubProtocol.errors[cancelled.absoluteString] = URLError(.cancelled)
         let filter = DiagnosticOnceFilter()
         let only = await DictionaryOperations.publishedUpdates([
-            .init(id: "panne", indexURL: down, installed: ("P", "1")),
-            .init(id: "casse", indexURL: bad, installed: ("C", "1")),
-            .init(id: "annule", indexURL: cancelled, installed: ("X", "1")),
-            .init(id: "non", indexURL: skipped, installed: nil),
+            .init(id: "panne", indexURL: down, installed: { ("P", "1") }),
+            .init(id: "casse", indexURL: bad, installed: { ("C", "1") }),
+            .init(id: "annule", indexURL: cancelled, installed: { ("X", "1") }),
+            .init(id: "non", indexURL: skipped, installed: { nil }),
         ], session: StubProtocol.session, filter: filter, report: report)
         XCTAssertFalse(only.reached, "aucune entrée décodée : pas atteint")
         XCTAssertTrue(only.found.isEmpty)
         XCTAssertFalse(StubProtocol.requests.contains { $0.url == skipped }, "non installée : aucune requête")
+        XCTAssertTrue(StubProtocol.requests.contains { $0.url == cancelled }, "annulée : requête atteinte, silence")
         let expectedDecode = try cause { try YomitanIndex.decode(Data("pas du json".utf8)) }
         assertAll(["catalogue_index_telechargement", "catalogue_index_illisible"],
                   causes: [.systeme(domain: NSURLErrorDomain, code: URLError.timedOut.rawValue), expectedDecode])
         let mixed = await DictionaryOperations.publishedUpdates([
-            .init(id: "a", indexURL: ok, installed: ("A", "1")),
-            .init(id: "b", indexURL: newer, installed: ("B", "4")),
-            .init(id: "panne", indexURL: down, installed: ("P", "1")),
+            .init(id: "a", indexURL: ok, installed: { ("A", "1") }),
+            .init(id: "b", indexURL: newer, installed: { ("B", "4") }),
+            .init(id: "panne", indexURL: down, installed: { ("P", "1") }),
         ], session: StubProtocol.session, filter: filter, report: report)
         XCTAssertTrue(mixed.reached)
         XCTAssertEqual(Set(mixed.found.keys), ["b"], "seule la version plus récente")
         XCTAssertEqual(events.count, 2, "même cause déjà émise : plafond")
+    }
+
+    /// L'état installé est relu à chaque entrée, après l'attente réseau de la précédente (comme la boucle d'origine) :
+    /// un dictionnaire installé pendant la première requête est vérifié ; un dictionnaire retiré entre-temps ne l'est pas.
+    @MainActor
+    func testInstalledStateIsReadAfterEachSuspension() async throws {
+        let first = URL(string: "https://catalogue.test/premier.json")!, later = URL(string: "https://catalogue.test/ensuite.json")!
+        let removed = URL(string: "https://catalogue.test/retire.json")!
+        StubProtocol.responses[first.absoluteString] = (200, Data(#"{"title":"P","revision":"1","format":3}"#.utf8))
+        StubProtocol.responses[later.absoluteString] = (200, Data(#"{"title":"E","revision":"9","format":3}"#.utf8))
+        StubProtocol.responses[removed.absoluteString] = (200, Data(#"{"title":"R","revision":"9","format":3}"#.utf8))
+        var laterInstalled = false, removedInstalled = true, reads = 0
+        let result = await DictionaryOperations.publishedUpdates([
+            .init(id: "premier", indexURL: first, installed: { reads += 1; laterInstalled = true; removedInstalled = false; return ("P", "1") }),
+            .init(id: "ensuite", indexURL: later, installed: { reads += 1; return laterInstalled ? ("E", "1") : nil }),
+            .init(id: "retire", indexURL: removed, installed: { reads += 1; return removedInstalled ? ("R", "1") : nil }),
+        ], session: StubProtocol.session, filter: DiagnosticOnceFilter(), report: report)
+        XCTAssertEqual(reads, 3, "relu une fois par entrée, dans l'ordre")
+        XCTAssertEqual(Set(result.found.keys), ["ensuite"], "installé pendant la boucle : vérifié")
+        XCTAssertFalse(StubProtocol.requests.contains { $0.url == removed }, "retiré entre-temps : aucune requête")
+    }
+
+    func testNetworkCancellationIsSilentAndOtherErrorInACancelledTaskEmits() async throws {
+        let cancelled = URL(string: "https://audio.test/annule.mp3")!, refused = URL(string: "https://audio.test/refuse.mp3")!
+        StubProtocol.errors[cancelled.absoluteString] = URLError(.cancelled)
+        StubProtocol.errors[refused.absoluteString] = URLError(.cannotConnectToHost)
+        let filter = DiagnosticOnceFilter()
+        let rec = recorder
+        let none = await DictionaryOperations.downloadAudio(cancelled, session: StubProtocol.session, filter: filter, report: { rec.add($0) })
+        XCTAssertNil(none)
+        XCTAssertTrue(StubProtocol.requests.contains { $0.url == cancelled }, "requête atteinte")
+        XCTAssertTrue(events.isEmpty, "annulation réseau : silence")
+        // Dans une tâche déjà annulée, `URLSession` lève une annulation avant toute requête : silence (constaté, pas une
+        // autre erreur). Le témoin « autre erreur dans une tâche annulée » est fait sur la lecture locale
+        // (`testOtherErrorInACancelledTaskStillEmits`).
+        let session = StubProtocol.session
+        await Task.detached {
+            withUnsafeCurrentTask { $0?.cancel() }
+            _ = await DictionaryOperations.downloadAudio(refused, session: session, filter: filter, report: { rec.add($0) })
+        }.value
+        XCTAssertFalse(StubProtocol.requests.contains { $0.url == refused }, "tâche annulée : aucune requête")
+        XCTAssertTrue(events.isEmpty)
+        // Hors tâche annulée, la même erreur réseau est bien émise (événement complet).
+        _ = await DictionaryOperations.downloadAudio(refused, session: session, filter: filter, report: { rec.add($0) })
+        XCTAssertTrue(StubProtocol.requests.contains { $0.url == refused })
+        assertAll(["dictionnaire_audio_telechargement"], causes: [.systeme(domain: NSURLErrorDomain, code: URLError.cannotConnectToHost.rawValue)])
     }
 
     // MARK: - Point 9 : audio

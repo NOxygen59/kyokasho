@@ -95,7 +95,8 @@ final class DiagnosticAttemptTests: XCTestCase {
         let e = events[0]
         XCTAssertEqual([e.step.description, e.zone.rawValue, e.outcome.rawValue, e.level.rawValue], ["essai", "dictionnaire", "repli", "erreur"])
         XCTAssertEqual(e.cause, .systeme(domain: NSCocoaErrorDomain, code: 1))
-        XCTAssertNil(e.ref)
+        XCTAssertNil(e.ref); XCTAssertNil(e.op); XCTAssertNil(e.parent); XCTAssertNil(e.durationMs); XCTAssertNil(e.memoryMB)
+        XCTAssertTrue(e.counts.isEmpty)
         events = []
         XCTAssertFalse(DiagnosticAttempt.run("essai", zone: .dictionnaire, report: { events.append($0) }) { throw CancellationError() })
         XCTAssertFalse(DiagnosticAttempt.run("essai", zone: .dictionnaire, report: { events.append($0) }) { throw URLError(.cancelled) })

@@ -183,12 +183,13 @@ public enum DictionaryOperations {
         }
     }
 
-    /// Dictionnaire du catalogue à vérifier : `installed` nil = non installé (aucune requête, comme avant).
-    public struct UpdateCandidate: Sendable {
+    /// Dictionnaire du catalogue à vérifier. `installed` est relu **à chaque tour de boucle**, après les attentes réseau
+    /// précédentes, comme la boucle d'origine (`installed(entry, in: model)`) ; nil = non installé, aucune requête.
+    public struct UpdateCandidate {
         public let id: String
         public let indexURL: URL
-        public let installed: (title: String, revision: String)?
-        public init(id: String, indexURL: URL, installed: (title: String, revision: String)?) {
+        public let installed: @MainActor () -> (title: String, revision: String)?
+        public init(id: String, indexURL: URL, installed: @escaping @MainActor () -> (title: String, revision: String)?) {
             self.id = id; self.indexURL = indexURL; self.installed = installed
         }
     }
@@ -203,7 +204,7 @@ public enum DictionaryOperations {
         var found: [String: YomitanIndex] = [:]
         var reached = false
         for candidate in candidates {
-            guard let installed = candidate.installed,
+            guard let installed = candidate.installed(),
                   let index = await publishedIndex(candidate.indexURL, session: session, filter: filter, report: report) else { continue }
             reached = true
             if index.isNewer(thanInstalledTitle: installed.title, revision: installed.revision) { found[candidate.id] = index }
@@ -228,14 +229,17 @@ public enum DictionaryOperations {
         }
     }
 
-    /// Décision d'origine sur le fichier téléchargé (`DictionaryCatalogService.download`), **déplacée telle quelle** :
-    /// vide ou plus de 4 fois la taille attendue → `URLError(.cannotDecodeContentData)`, avant tout déplacement.
-    public static func checkDownloadedSize(_ temp: URL, expected: Int64, report: Report = center,
-                                           attributes: (String) throws -> [FileAttributeKey: Any] = {
-                                               try FileManager.default.attributesOfItem(atPath: $0)
-                                           }) throws {
+    /// Décision d'origine sur le fichier téléchargé (`DictionaryCatalogService.download`), **déplacée telle quelle** avec
+    /// son déplacement : vide ou plus de 4 fois la taille attendue → `URLError(.cannotDecodeContentData)` **avant** tout
+    /// déplacement ; sinon le fichier rejoint `target`.
+    public static func acceptDownload(_ temp: URL, to target: URL, expected: Int64, report: Report = center,
+                                      attributes: (String) throws -> [FileAttributeKey: Any] = {
+                                          try FileManager.default.attributesOfItem(atPath: $0)
+                                      },
+                                      move: (URL, URL) throws -> Void = { try FileManager.default.moveItem(at: $0, to: $1) }) throws {
         let size = downloadedSize(temp, report: report, attributes: attributes) // site 27
         guard size > 0, size < max(expected, 1_000_000) * 4 else { throw URLError(.cannotDecodeContentData) }
+        try move(temp, target)
     }
 
     /// Site 27 : taille du fichier téléchargé, `0` si les attributs ne se lisent pas (l'appelant refuse alors, inchangé).
