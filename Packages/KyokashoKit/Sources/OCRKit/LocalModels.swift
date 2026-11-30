@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import CryptoKit
+import DiagnosticKit
 import Foundation
 
 /// Modèles MLX importés à la main par NOxygen59 (PLAN-MODLOC-001, E2 ; DEC-05 = A et avenant AV-MODLOC-01, décidés le
@@ -26,6 +27,35 @@ public enum LocalModels {
     static let infoFile = "local.json"
     static let stagingPrefix = ".import-"
     static let copyMarker = ".copie"
+
+    // MARK: Diagnostics (PLAN-DIAG-001 E3 tranche 8, AV-DIAG-009)
+
+    /// Reçoit l'événement `repli` après le filtre (par défaut : le centre de diagnostic).
+    public typealias Report = (DiagnosticEvent) -> Void
+    public static let center: Report = { DiagnosticCenter.shared.emit(.erreur, $0) }
+
+    /// Vraie erreur rattrapée : même repli qu'avant, une ligne (zone `modeles`, ni nom ni chemin). L'annulation n'est jamais
+    /// un repli ; `skipMissing` laisse silencieuse l'absence normale d'un fichier (premier niveau seulement).
+    static func fallback(_ step: StaticString, _ error: Error, skipMissing: Bool = false, filter: DiagnosticOnceFilter?,
+                         report: Report) {
+        if error is CancellationError { return }
+        if skipMissing, DiagnosticFileError.isMissing(error) { return }
+        let event = DiagnosticEvent.fallback(step, zone: .modeles, error: error, ref: nil)
+        if let filter, !filter.admit(step, event.cause) { return }
+        report(event)
+    }
+
+    /// Lit puis décode un petit fichier JSON ; `nil` comme avant pour toute raison (absent, illisible, JSON abîmé, racine
+    /// non objet). Seule une vraie erreur levée émet ; l'absence normale reste silencieuse.
+    static func jsonObject(_ url: URL, step: StaticString, filter: DiagnosticOnceFilter?, report: Report) -> [String: Any]? {
+        do {
+            let data = try Data(contentsOf: url)
+            return try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        } catch {
+            fallback(step, error, skipMissing: true, filter: filter, report: report)
+            return nil
+        }
+    }
 
     public struct Info: Codable, Equatable, Sendable, Identifiable {
         public let id: String
@@ -88,32 +118,44 @@ public enum LocalModels {
 
     /// Vérifie le dossier en place : `config.json` lisible, architecture prise en charge, fichiers obligatoires et poids
     /// complets (fichier unique, ou toutes les parties citées par `model.safetensors.index.json`).
-    public static func validate(_ folder: URL) throws -> Candidate {
+    public static func validate(_ folder: URL, filter: DiagnosticOnceFilter = .shared, report: Report = center) throws -> Candidate {
         let fm = FileManager.default
         func file(_ name: String) -> URL { folder.appendingPathComponent(name) }
         func size(_ name: String) -> Int64? {
-            let values = try? file(name).resourceValues(forKeys: [.fileSizeKey, .isSymbolicLinkKey, .isRegularFileKey])
+            let values: URLResourceValues?
+            do { values = try file(name).resourceValues(forKeys: [.fileSizeKey, .isSymbolicLinkKey, .isRegularFileKey]) } catch {
+                fallback("modele_taille_illisible", error, skipMissing: true, filter: filter, report: report)
+                values = nil
+            }
             guard values?.isRegularFile == true else { return nil }
             return Int64(values?.fileSize ?? 0)
         }
-        guard let data = try? Data(contentsOf: file("config.json")),
-              let config = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw ImportError.unreadableConfig }
+        guard let config = jsonObject(file("config.json"), step: "modele_config_illisible", filter: nil, report: report)
+        else { throw ImportError.unreadableConfig }
         // Revue R2 E2 (C9) : certains convertisseurs ne mettent le type que dans `text_config`.
         let type = (config["model_type"] as? String) ?? ((config["text_config"] as? [String: Any])?["model_type"] as? String) ?? ""
         guard supportedTypes.contains(type) else { throw ImportError.unsupported(type.isEmpty ? "?" : type) }
         // C7 : un `local.json` déjà présent serait écrasé ; C14 : un lien arriverait cassé après une copie.
         guard !fm.fileExists(atPath: file(infoFile).path) else { throw ImportError.alreadyHasInfo }
-        for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] where !name.hasPrefix(".") {
-            if (try? file(name).resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
-                throw ImportError.symbolicLink(name)
+        let names: [String]
+        do { names = try fm.contentsOfDirectory(atPath: folder.path) } catch {
+            fallback("modele_dossier_liste", error, filter: nil, report: report)
+            names = []
+        }
+        for name in names where !name.hasPrefix(".") {
+            let link: Bool
+            do { link = try file(name).resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true } catch {
+                fallback("modele_lien_verification", error, skipMissing: true, filter: filter, report: report)
+                link = false
             }
+            if link { throw ImportError.symbolicLink(name) }
         }
         var missing = requiredFiles.filter { size($0) == nil }
         // Revue R2 MODLOC E3 (n°6) : lu une fois, ici ; illisible = refusé avant tout déplacement.
         var template = false
         if size("tokenizer_config.json") != nil {
-            guard let tokenizerData = try? Data(contentsOf: file("tokenizer_config.json")),
-                  let tokenizer = try? JSONSerialization.jsonObject(with: tokenizerData) as? [String: Any] else {
+            guard let tokenizer = jsonObject(file("tokenizer_config.json"), step: "modele_tokenizer_illisible", filter: nil,
+                                             report: report) else {
                 throw ImportError.unreadableTokenizer
             }
             template = tokenizer["chat_template"] != nil
@@ -122,8 +164,8 @@ public enum LocalModels {
         // C3 : poids entiers = chaque fichier présent et non vide, et, avec un index, toutes ses parties au moins aussi
         // grosses que la taille annoncée (`metadata.total_size`, en-têtes en plus).
         if fm.fileExists(atPath: file("model.safetensors.index.json").path) {
-            guard let indexData = try? Data(contentsOf: file("model.safetensors.index.json")),
-                  let json = try? JSONSerialization.jsonObject(with: indexData) as? [String: Any],
+            guard let json = jsonObject(file("model.safetensors.index.json"), step: "modele_index_illisible", filter: nil,
+                                        report: report),
                   let map = json["weight_map"] as? [String: String], !map.isEmpty else {
                 throw ImportError.badWeights(String(localized: "index des poids illisible ou vide", bundle: .main))
             }
@@ -172,8 +214,9 @@ public enum LocalModels {
     /// ce retour échoue, le dossier de préparation est gardé (pas effacé) et l'erreur le dit.
     @discardableResult
     public static func install(_ folder: URL, into root: URL, available: () -> Int64? = { nil },
-                               now: Date = Date()) throws -> (Info, Method) {
-        let candidate = try validate(folder)
+                               now: Date = Date(), filter: DiagnosticOnceFilter = .shared,
+                               report: Report = center) throws -> (Info, Method) {
+        let candidate = try validate(folder, filter: filter, report: report)
         let fm = FileManager.default
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         let final = root.appendingPathComponent(candidate.id, isDirectory: true)
@@ -189,7 +232,7 @@ public enum LocalModels {
             } catch {
                 // Déplacement refusé (autre fournisseur, iCloud, droits) : copie, seulement si la place suffit.
                 let needed = candidate.size + candidate.size / 10
-                guard let free = available() ?? freeSpace(at: root) else { throw ImportError.unknownFreeSpace }
+                guard let free = available() ?? freeSpace(at: root, report: report) else { throw ImportError.unknownFreeSpace }
                 if free < needed { throw ImportError.notEnoughSpace(needed: needed, free: free) }
                 // Marque « copie » : seul ce genre de préparation peut être effacé au lancement (`removeLeftovers`).
                 try Data().write(to: staging.appendingPathComponent(copyMarker))
@@ -202,19 +245,26 @@ public enum LocalModels {
             encoder.dateEncodingStrategy = .iso8601
             try encoder.encode(info).write(to: prepared.appendingPathComponent(infoFile), options: .atomic)
             try fm.moveItem(at: prepared, to: final)
-            try? fm.removeItem(at: staging)
+            do { try fm.removeItem(at: staging) } catch {
+                fallback("modele_preparation_non_effacee", error, skipMissing: true, filter: nil, report: report)
+            }
             invalidate(root)
             return (info, method)
         } catch {
             if method == .moved {
-                try? fm.removeItem(at: prepared.appendingPathComponent(infoFile))
+                do { try fm.removeItem(at: prepared.appendingPathComponent(infoFile)) } catch {
+                    fallback("modele_retour_fiche_non_effacee", error, skipMissing: true, filter: nil, report: report)
+                }
                 // Revue R2 MODLOC E3 (n°7) : le dossier rendu est exactement celui de départ (tokenizer d'origine remis).
-                restoreTokenizer(in: prepared)
-                guard (try? fm.moveItem(at: prepared, to: folder)) != nil else {
+                restoreTokenizer(in: prepared, report: report)
+                do { try fm.moveItem(at: prepared, to: folder) } catch let back {
+                    fallback("modele_retour_dossier", back, filter: nil, report: report)
                     throw ImportError.keptAside(staging.path)   // dossier gardé tel quel, jamais effacé
                 }
             }
-            try? fm.removeItem(at: staging)
+            do { try fm.removeItem(at: staging) } catch let cleanup {
+                fallback("modele_preparation_echec_non_effacee", cleanup, skipMissing: true, filter: nil, report: report)
+            }
             throw error
         }
     }
@@ -240,43 +290,81 @@ public enum LocalModels {
     }
 
     /// Remet `tokenizer_config.json` d'origine (s'il avait été corrigé) et retire la copie de sauvegarde.
-    static func restoreTokenizer(in folder: URL) {
+    static func restoreTokenizer(in folder: URL, report: Report = center) {
         let fm = FileManager.default
         let backup = folder.appendingPathComponent("tokenizer_config.original.json")
         let config = folder.appendingPathComponent("tokenizer_config.json")
         guard fm.fileExists(atPath: backup.path) else { return }
-        if (try? fm.removeItem(at: config)) != nil || !fm.fileExists(atPath: config.path) {
-            try? fm.moveItem(at: backup, to: config)
+        let removed: Bool
+        do { try fm.removeItem(at: config); removed = true } catch {
+            fallback("modele_tokenizer_retour_retrait", error, skipMissing: true, filter: nil, report: report)
+            removed = false
+        }
+        if removed || !fm.fileExists(atPath: config.path) {
+            do { try fm.moveItem(at: backup, to: config) } catch {
+                fallback("modele_tokenizer_retour_remise", error, filter: nil, report: report)
+            }
         }
     }
 
     /// Place libre du disque de `url` (nil si inconnue).
-    public static func freeSpace(at url: URL?) -> Int64? {
+    public static func freeSpace(at url: URL?, report: Report = center) -> Int64? {
         let target = url ?? FileManager.default.temporaryDirectory
-        let values = try? target.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        return values?.volumeAvailableCapacityForImportantUsage
+        do {
+            return try target.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
+        } catch {
+            fallback("modele_place_libre", error, filter: nil, report: report)
+            return nil
+        }
     }
 
     // MARK: Liste, spécification, suppression
 
     /// Modèles importés complets (dossier `local-*` avec `local.json`), par nom.
-    public static func installed(in root: URL) -> [Info] {
+    public static func installed(in root: URL, filter: DiagnosticOnceFilter = .shared, report: Report = center) -> [Info] {
+        installedReport(in: root, filter: filter, report: report).infos
+    }
+
+    /// Comme `installed`, avec `unreadable` vrai si le dossier des modèles ou la fiche d'un modèle n'a pas pu être lu pour
+    /// une vraie erreur (AV-DIAG-009 AV9-02, classe c) : le modèle reste masqué comme avant, l'app affiche un message.
+    /// Dossier ou fiche absents : cas normaux, silencieux et sans signal. Fiche d'un autre identifiant : masquée sans signal.
+    public static func installedReport(in root: URL, filter: DiagnosticOnceFilter = .shared,
+                                       report: Report = center) -> (infos: [Info], unreadable: Bool) {
         let fm = FileManager.default
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let folders = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        return folders.filter { $0.lastPathComponent.hasPrefix(prefix) }.compactMap { folder in
-            guard let data = try? Data(contentsOf: folder.appendingPathComponent(infoFile)),
-                  let info = try? decoder.decode(Info.self, from: data), info.id == folder.lastPathComponent else { return nil }
-            return info
+        var unreadable = false
+        let folders: [URL]
+        do { folders = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) } catch {
+            if !DiagnosticFileError.isMissing(error), !(error is CancellationError) { unreadable = true }
+            fallback("modeles_liste_lecture", error, skipMissing: true, filter: filter, report: report)
+            folders = []
+        }
+        let infos = folders.filter { $0.lastPathComponent.hasPrefix(prefix) }.compactMap { folder -> Info? in
+            let info: Info
+            do {
+                let data = try Data(contentsOf: folder.appendingPathComponent(infoFile))
+                info = try decoder.decode(Info.self, from: data)
+            } catch {
+                if !DiagnosticFileError.isMissing(error), !(error is CancellationError) { unreadable = true }
+                fallback("modele_fiche_illisible", error, skipMissing: true, filter: filter, report: report)
+                return nil
+            }
+            return info.id == folder.lastPathComponent ? info : nil
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return (infos, unreadable)
     }
 
     /// Fiche du modèle importé, lue par le reste de l'app comme un modèle officiel (`ModelStore.directory`,
     /// `isInstalled`, `installedSize`). Aucune adresse de téléchargement : `url` reste vide, jamais utilisée.
-    public static func spec(_ info: Info, in root: URL) -> ModelSpec {
+    public static func spec(_ info: Info, in root: URL, filter: DiagnosticOnceFilter = .shared, report: Report = center) -> ModelSpec {
         let folder = root.appendingPathComponent(info.id, isDirectory: true)
-        let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
+        let listed: [String]
+        do { listed = try FileManager.default.contentsOfDirectory(atPath: folder.path) } catch {
+            fallback("modele_fichiers_liste", error, filter: filter, report: report)
+            listed = []
+        }
+        let names = listed.filter { !$0.hasPrefix(".") }.sorted()
         return ModelSpec(id: info.id, title: info.name,
                          summary: String(localized: "Modèle importé à la main (\(info.modelType)).", bundle: .main),
                          license: String(localized: "Licence du modèle importé : à vérifier par son propriétaire.", bundle: .main),
@@ -323,20 +411,45 @@ public enum LocalModels {
     /// `recoverTo` : dossier où rendre un dossier déplacé (l'app y met `Documents/Modèles récupérés`, visible dans Fichiers,
     /// revue R2 E2 C4) ; par défaut `root`.
     @discardableResult
-    public static func removeLeftovers(in root: URL, recoverTo: URL? = nil) -> [URL] {
+    public static func removeLeftovers(in root: URL, recoverTo: URL? = nil, report: Report = center) -> [URL] {
+        removeLeftoversReport(in: root, recoverTo: recoverTo, report: report).recovered
+    }
+
+    /// Comme `removeLeftovers`, avec `keptHidden` : nombre de dossiers **déplacés** qui n'ont pas pu être rendus (liste de
+    /// la préparation ou déplacement en échec) et restent gardés dans leur préparation, jamais effacés (AV-DIAG-009 AV9-02,
+    /// classe c : l'app affiche un message). Une copie inachevée non effacée n'en fait pas partie (l'original est resté).
+    public static func removeLeftoversReport(in root: URL, recoverTo: URL? = nil,
+                                             report: Report = center) -> (recovered: [URL], keptHidden: Int) {
         let fm = FileManager.default
         var recovered: [URL] = []
+        var keptHidden = 0
         defer { invalidate(root) }
-        for staging in (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: [])) ?? []
-        where staging.lastPathComponent.hasPrefix(stagingPrefix) {
+        let stagings: [URL]
+        do { stagings = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: []) } catch {
+            fallback("modeles_nettoyage_liste", error, skipMissing: true, filter: nil, report: report)
+            stagings = []
+        }
+        for staging in stagings where staging.lastPathComponent.hasPrefix(stagingPrefix) {
             if fm.fileExists(atPath: staging.appendingPathComponent(copyMarker).path) {
-                try? fm.removeItem(at: staging)
+                do { try fm.removeItem(at: staging) } catch {
+                    fallback("modele_copie_inachevee_non_effacee", error, skipMissing: true, filter: nil, report: report)
+                }
                 continue
             }
-            for moved in (try? fm.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil)) ?? [] {
-                try? fm.removeItem(at: moved.appendingPathComponent(infoFile))
+            let movedItems: [URL]
+            do { movedItems = try fm.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil) } catch {
+                fallback("modele_recuperation_liste", error, filter: nil, report: report)
+                if !(error is CancellationError) { keptHidden += 1 }
+                movedItems = []
+            }
+            for moved in movedItems {
+                do { try fm.removeItem(at: moved.appendingPathComponent(infoFile)) } catch {
+                    fallback("modele_recuperation_fiche_non_effacee", error, skipMissing: true, filter: nil, report: report)
+                }
                 let destination = recoverTo ?? root
-                try? fm.createDirectory(at: destination, withIntermediateDirectories: true)
+                do { try fm.createDirectory(at: destination, withIntermediateDirectories: true) } catch {
+                    fallback("modele_recuperation_dossier", error, filter: nil, report: report)
+                }
                 // Revue R2 MODLOC E3 (n°10) : nom libre garanti (« -2 », « -3 »…), jamais d'échec silencieux sur un nom pris.
                 var target = destination.appendingPathComponent("Modèle-récupéré-" + moved.lastPathComponent, isDirectory: true)
                 var rank = 2
@@ -344,12 +457,24 @@ public enum LocalModels {
                     target = destination.appendingPathComponent("Modèle-récupéré-\(moved.lastPathComponent)-\(rank)", isDirectory: true)
                     rank += 1
                 }
-                if (try? fm.moveItem(at: moved, to: target)) != nil { recovered.append(target) }
+                do { try fm.moveItem(at: moved, to: target); recovered.append(target) } catch {
+                    fallback("modele_recuperation_deplacement", error, filter: nil, report: report)
+                    if !(error is CancellationError) { keptHidden += 1 }
+                }
             }
             // Effacé seulement s'il est vide : ce qui n'a pas pu être rendu reste tel quel.
-            if ((try? fm.contentsOfDirectory(atPath: staging.path)) ?? ["?"]).isEmpty { try? fm.removeItem(at: staging) }
+            let rest: [String]
+            do { rest = try fm.contentsOfDirectory(atPath: staging.path) } catch {
+                fallback("modele_preparation_vide_non_effacee", error, skipMissing: true, filter: nil, report: report)
+                rest = ["?"]
+            }
+            if rest.isEmpty {
+                do { try fm.removeItem(at: staging) } catch {
+                    fallback("modele_preparation_vide_non_effacee", error, skipMissing: true, filter: nil, report: report)
+                }
+            }
         }
-        return recovered
+        return (recovered, keptHidden)
     }
 
     static func size(of folder: URL) throws -> Int64 {

@@ -18635,6 +18635,50 @@
         }
       }
     },
+    "Un import interrompu n'a pas pu être rendu : ton dossier reste gardé dans l'app, rien n'est effacé. Partage le journal de diagnostic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An interrupted import could not be returned: your folder is kept inside the app, nothing is deleted. Share the diagnostic log."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un import interrompu n'a pas pu être rendu : ton dossier reste gardé dans l'app, rien n'est effacé. Partage le journal de diagnostic."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法归还一次中断的导入：你的文件夹仍保存在应用中，没有删除任何内容。请分享诊断日志。"
+          }
+        }
+      }
+    },
+    "Un modèle importé n'a pas pu être lu : ses fichiers restent sur l'iPad. Partage le journal de diagnostic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An imported model could not be read: its files remain on the iPad. Share the diagnostic log."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un modèle importé n'a pas pu être lu : ses fichiers restent sur l'iPad. Partage le journal de diagnostic."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取一个导入的模型：它的文件仍保存在 iPad 上。请分享诊断日志。"
+          }
+        }
+      }
+    },
     "Choisis le modèle dans le chat. Il se charge à l'ouverture et se décharge en quittant la conversation.": {
       "localizations": {
         "en": {

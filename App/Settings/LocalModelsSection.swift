@@ -107,16 +107,28 @@ struct LocalModelsSection: View {
 
     private func reload(cleaning: Bool) async {
         let root = root
-        let (recovered, list) = await Task.detached(priority: .utility) {
+        let (cleanup, listed) = await Task.detached(priority: .utility) {
             // Nettoyage d'abord (une préparation récupérée n'est pas un modèle), puis la liste.
-            (cleaning ? LocalModels.removeLeftovers(in: root, recoverTo: Self.recoveryFolder) : [], LocalModels.installed(in: root))
+            (cleaning ? LocalModels.removeLeftoversReport(in: root, recoverTo: Self.recoveryFolder) : ([], 0),
+             LocalModels.installedReport(in: root))
         }.value
-        models = list
+        models = listed.infos
         // Le chat et les réglages lisent la liste des modèles installés : elle suit l'import et la suppression (E3).
         ModelDownloads.shared.refresh()
-        if !recovered.isEmpty {
-            message = String(localized: "Import interrompu retrouvé : ton dossier est dans Fichiers › Sur mon iPad › Kyōkasho › Modèles récupérés.")
+        // PLAN-DIAG-001 E3 tranche 8 (AV-DIAG-009 AV9-02) : deux échecs dits, à la suite du message déjà posé (jamais écrasé).
+        var notes: [String] = []
+        if !cleanup.recovered.isEmpty {
+            notes.append(String(localized: "Import interrompu retrouvé : ton dossier est dans Fichiers › Sur mon iPad › Kyōkasho › Modèles récupérés."))
         }
+        if cleanup.keptHidden > 0 {
+            notes.append(String(localized: "Un import interrompu n'a pas pu être rendu : ton dossier reste gardé dans l'app, rien n'est effacé. Partage le journal de diagnostic."))
+        }
+        if listed.unreadable {
+            notes.append(String(localized: "Un modèle importé n'a pas pu être lu : ses fichiers restent sur l'iPad. Partage le journal de diagnostic."))
+        }
+        // Une phrase déjà affichée n'est pas répétée (la liste est relue après chaque import ou suppression).
+        let fresh = notes.filter { !(message ?? "").contains($0) }
+        if !fresh.isEmpty { message = ([message].compactMap { $0 } + fresh).joined(separator: "\n") }
     }
 }
 
