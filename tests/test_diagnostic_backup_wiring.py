@@ -210,7 +210,29 @@ def unsupported_forms(text):
         bad.append("chaîne brute")
     if re.search(r"\bDiagnostics\s*\.\s*\w+\s+\(|\bDiagnostics\s+\.", text):
         bad.append("espace dans un appel au journal")
+    if '"""' in text:
+        bad.append("chaîne multiligne")
+    # Liste blanche des interpolations : une expression simple sur une ligne, sans commentaire ni chaîne imbriquée
+    # autre qu'un littéral court (ex. `\(removed)`, `\(Diagnostics.describe(error))`, `\(folder.lastPathComponent)`).
+    for inner in interpolations(text):
+        if "\n" in inner or "//" in inner or "/*" in inner or not re.fullmatch(r'[\w.(), :"\-\[\]?]*', inner):
+            bad.append("interpolation non simple : " + inner[:40])
     return bad
+
+
+def interpolations(text):
+    """Contenu de chaque interpolation `\\( … )` du source (parenthèses équilibrées)."""
+    found, i = [], 0
+    while (i := text.find("\\(", i)) != -1:
+        depth, j = 0, i + 1
+        while j < len(text):
+            depth += {"(": 1, ")": -1}.get(text[j], 0)
+            j += 1
+            if depth == 0:
+                break
+        found.append(text[i + 2:j - 1])
+        i = j
+    return found
 
 
 def log_guard_failures(text):
@@ -412,6 +434,14 @@ class DiagnosticBackupWiringTests(unittest.TestCase):
             self.assertNotEqual(log_guard_failures(snippet), [], snippet)
             # Et la liste fermée ne l'aurait pas vu : c'est bien le refus explicite qui le bloque.
 
+
+    def test_comment_inside_an_interpolation_cannot_stand_for_a_required_call(self):
+        target = 'Diagnostics.write("restauration terminée", level: .info, area: "sauvegarde", sync: true)'
+        hidden = self.app.replace(target, 'let _ = """\n\\(// ' + target + '\n0)\n"""', 1)
+        self.assertNotEqual(log_guard_failures(hidden), [], "forme refusée")
+        one_line = self.app.replace(target, 'let _ = "\\(/* ' + target + ' */ 0)"', 1)
+        self.assertNotEqual(log_guard_failures(one_line), [])
+        self.assertEqual(log_guard_failures(self.app), [], "les interpolations actuelles restent acceptées")
 
     def test_inventory_sees_parenthesised_calls_and_ignores_commented_ones(self):
         """Témoins synthétiques sur une copie du fichier : appel supplémentaire entre parenthèses, appel obligatoire mis
