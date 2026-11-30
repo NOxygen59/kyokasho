@@ -70,7 +70,9 @@ enum LibraryBackupService {
 
     // MARK: Sauvegarder
 
-    struct Result { let url: URL; let inChosenFolder: Bool; let removed: Int }
+    /// `verifiedSHA256` (R-3) : empreinte de l'archive **déjà vérifiée en entier** (`LibraryBackup.write`), relevée avant la
+    /// copie quand l'appelant la demande (`fingerprint`) ; sert à reconnaître la copie relue dans le dossier choisi.
+    struct Result { let url: URL; let inChosenFolder: Bool; let removed: Int; var verifiedSHA256: String? = nil }
 
     /// Sauvegarde en cours : refuse de lancer une IA, une analyse, une modification de pages ou l'import d'un paquet
     /// pendant la copie (revue Codex de e777c68 : un seul contrôle avant la copie ne suffisait pas).
@@ -81,8 +83,14 @@ enum LibraryBackupService {
     @MainActor
     /// `step` (recette 1.5.6, 4.2) : avancement affiché, sur le fil principal — fraction des fichiers écrits, puis
     /// `nil` avec un libellé pour la vérification et la copie, qui ne se mesurent pas.
-    static func backup(_ model: AppModel, step: @escaping @MainActor (Double?, String) -> Void = { _, _ in }) async throws -> Result {
+    static func backup(_ model: AppModel, fingerprint: Bool = false,
+                       step: @escaping @MainActor (Double?, String) -> Void = { _, _ in }) async throws -> Result {
         guard !inProgress else { throw fail(String(localized: "Une sauvegarde est déjà en cours.")) }
+        // R-3 : une restauration est programmée. Une nouvelle sauvegarde pourrait retirer, par la rotation, la copie de
+        // sécurité sur laquelle elle s'appuie : refus jusqu'au redémarrage (qui applique la restauration).
+        guard !FileManager.default.fileExists(atPath: LibraryRestore.markerURL(support: support).path) else {
+            throw fail(String(localized: "Une restauration est prête : ferme puis rouvre l'app avant une nouvelle sauvegarde."))
+        }
         guard PageShift.pendingDocumentId == nil, model.storageRecoveryError == nil else {
             throw fail(String(localized: "Une modification des pages doit être reprise avant de sauvegarder."))
         }
@@ -138,12 +146,13 @@ enum LibraryBackupService {
         let access = folder.startAccessingSecurityScopedResource()
         defer { if access { folder.stopAccessingSecurityScopedResource() } }
         let target = folder.appendingPathComponent(name)
+        let verified = fingerprint ? try DocumentImporter.sha256(of: zip) : nil // R-3 : archive déjà vérifiée en entier
         step(nil, String(localized: "Copie dans « \(folder.lastPathComponent) »…"))
         try fm.copyItem(at: zip, to: target)
         LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface") // E3 site 6
         let removed = LibraryBackupHousekeeping.rotate(in: folder, keep: keep) // E3 site 7
         Diagnostics.log("sauvegarde : écrite, \(removed) ancienne(s) effacée(s)", "sauvegarde") // AV4-04 : sans nom
-        return Result(url: target, inChosenFolder: true, removed: removed)
+        return Result(url: target, inChosenFolder: true, removed: removed, verifiedSHA256: verified)
     }
 
     // MARK: Restaurer
@@ -237,13 +246,14 @@ enum LibraryBackupService {
         let staging = LibraryRestore.stagingURL(support: support, id: prepared.id)
         do {
             guard folder != nil else { throw fail(String(localized: "Choisis d'abord un dossier de sauvegarde : la copie de sécurité y sera écrite.")) }
-            let safety = try await backup(model)
-            // R-3 : aucun marqueur sans copie de sécurité **réellement** dans le dossier choisi, vérifiée après la
-            // rotation (signet relu, fichier présent et reconnu comme sauvegarde). Sinon refus : rien n'est remplacé.
+            let safety = try await backup(model, fingerprint: true)
+            // R-3 : aucun marqueur sans copie de sécurité **réellement** dans le dossier choisi, relue après la rotation
+            // (signet relu, fichier présent, même empreinte que l'archive vérifiée). Sinon refus : rien n'est remplacé.
             let refused = fail(String(localized: "La copie de sécurité n'a pas pu être vérifiée dans ton dossier de sauvegarde : rien n'a été remplacé."))
             guard safety.inChosenFolder, let chosen = folder else { throw refused }
             let access = chosen.startAccessingSecurityScopedResource()
-            let ready = LibraryRestore.safetyCopyIsReady(at: safety.url, inChosenFolder: safety.inChosenFolder)
+            let ready = LibraryRestore.safetyCopyIsReady(at: safety.url, inChosenFolder: safety.inChosenFolder,
+                                                         expectedSHA256: safety.verifiedSHA256)
             if access { chosen.stopAccessingSecurityScopedResource() }
             guard ready else { throw refused }
             _ = try LibraryRestore.writeMarker(support: support, id: prepared.id, backupName: prepared.name)

@@ -26,7 +26,7 @@ HOUSEKEEPING = ROOT / "Packages/KyokashoKit/Sources/ReaderCore/LibraryBackupHous
 RESTORE = ROOT / "Packages/KyokashoKit/Sources/ReaderCore/LibraryRestore.swift"
 
 # Empreintes SHA-256 du contenu relu (revue `REVUES/DIAG/R2-CODEX-E3T2-*.md` ; R-3 : `REVUES/DIAG/R2-CODEX-R3-*.md`).
-APP_SHA256 = "94a5dd4cd48f7e665cfbb32c37a8e47e13945fc79078f48ac290eb0ec8453f0a"
+APP_SHA256 = "053a171d670da15e2dac01c455bdf36c3b8d97df8bfe63de9dc68e4903328a4c"
 HOUSEKEEPING_SHA256 = "b472e9e0ec7c99bdd682f49ee2fa888e944caa1a75c55c52125e547c9248603b"
 
 

@@ -18481,6 +18481,28 @@
         }
       }
     },
+    "Une restauration est prête : ferme puis rouvre l'app avant une nouvelle sauvegarde.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A restore is ready: close and reopen the app before a new backup."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une restauration est prête : ferme puis rouvre l'app avant une nouvelle sauvegarde."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复已就绪：请先关闭并重新打开应用，再进行新的备份。"
+          }
+        }
+      }
+    },
     "Choisis le modèle dans le chat. Il se charge à l'ouverture et se décharge en quittant la conversation.": {
       "localizations": {
         "en": {
