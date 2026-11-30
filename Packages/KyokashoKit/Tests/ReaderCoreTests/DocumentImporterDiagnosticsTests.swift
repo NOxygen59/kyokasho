@@ -536,8 +536,9 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
             .removeAbandonedTemporaries()
         XCTAssertEqual(probe.events.map { $0.cause.text }, ["autre#5", "autre#6"])
         XCTAssertEqual(probe.events.count, 2)
-        assertFallback(probe.events.first, "import_temporaire_attributs", zone: .importation, cause: .systeme(domain: "/a domaine", code: 5), ref: nil)
-        assertFallback(probe.events.last, "import_temporaire_attributs", zone: .importation, cause: .systeme(domain: "/a domaine", code: 6), ref: nil)
+        // E4 (provenance du domaine, contrat v3 § 2) : un `NSError` libre est réduit à `autre` dès la cause, plus seulement au rendu.
+        assertFallback(probe.events.first, "import_temporaire_attributs", zone: .importation, cause: .systeme(domain: "autre", code: 5), ref: nil)
+        assertFallback(probe.events.last, "import_temporaire_attributs", zone: .importation, cause: .systeme(domain: "autre", code: 6), ref: nil)
     }
 
     func testSite4SamePassSuccessAndFailureKeepBytesAndReemitAfterReset() throws {
