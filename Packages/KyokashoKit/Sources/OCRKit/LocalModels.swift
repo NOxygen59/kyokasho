@@ -38,7 +38,7 @@ public enum LocalModels {
     /// posé hors des tests. Appelé juste avant une opération dont la panne n'est pas provocable de façon déterministe sur
     /// un dossier de test (même parent à l'aller et au retour, retrait d'un dossier vide…) ; une erreur levée y prend le
     /// chemin de production réel du `catch`. Clés : `lien`, `fiche_ecriture`, `preparation_retrait`, `retour_fiche`,
-    /// `retour_dossier`, `place_libre`, `preparation_vide_retrait`.
+    /// `retour_dossier`, `place_libre`, `preparation_vide_retrait`, `json_decodage`.
     nonisolated(unsafe) static var fault: ((String) throws -> Void)?
 
     /// Annulation, sous les deux formes reconnues par la fabrique (`CancellationError`, Cocoa `NSUserCancelledError`).
@@ -69,7 +69,7 @@ public enum LocalModels {
             fallback(step, error, skipMissing: true, filter: filter, report: report)   // lecture : absence normale silencieuse
             return nil
         }
-        do { return try JSONSerialization.jsonObject(with: data) as? [String: Any] } catch {
+        do { try fault?("json_decodage"); return try JSONSerialization.jsonObject(with: data) as? [String: Any] } catch {
             fallback(step, error, filter: filter, report: report)   // décodage : jamais traité comme une absence
             return nil
         }

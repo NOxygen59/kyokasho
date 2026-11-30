@@ -614,6 +614,18 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         XCTAssertEqual(events.count, 1, "règle d'absence réservée aux lectures et retraits")
     }
 
+    /// Même règle sur le vrai chemin de `validate` : une erreur « absent » levée au décodage de `config.json` (injectée, le
+    /// décodeur JSON n'en lève pas) garde sa ligne.
+    func testDecodeMissingLikeErrorInValidateEmits() throws {
+        let folder = try fakeModel()
+        LocalModels.fault = { if $0 == "json_decodage" { throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError) } }
+        XCTAssertThrowsError(try LocalModels.validate(folder, report: report)) {
+            XCTAssertEqual($0 as? LocalModels.ImportError, .unreadableConfig)
+        }
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "modele_config_illisible", cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError))
+    }
+
     /// Sentinelles de description, `userInfo`, nom et contenu jamais rendues.
     func testSentinelErrorDetailsNeverRendered() {
         let sentinel = NSError(domain: NSCocoaErrorDomain, code: 513, userInfo: [
