@@ -3,6 +3,7 @@
 
 import AVFoundation
 import Combine
+import DiagnosticKit
 import DictionaryKit
 import Foundation
 import ReaderCore
@@ -34,16 +35,19 @@ final class DictionaryModel: ObservableObject {
     @Published private(set) var notebook: Notebook {
         didSet {
             guard notebook != oldValue else { return }
-            try? appDatabase.setStoredValue(notebook, forKey: "dictionary.notebook")
+            appDatabase.saveSetting(notebook, forKey: "dictionary.notebook", step: "dictionnaire_carnet_non_enregistre", zone: .dictionnaire)
         }
     }
     @Published var profiles: DictionaryProfiles {
         didSet {
             guard profiles != oldValue else { return }
-            try? appDatabase.setStoredValue(profiles, forKey: "dictionary.profiles")
+            appDatabase.saveSetting(profiles, forKey: "dictionary.profiles", step: "dictionnaire_profils_non_enregistres", zone: .dictionnaire)
         }
     }
     @Published var lastError: String?
+    /// La base n'a pas pu être ouverte (hors restauration bloquée) : `AppModel` l'affiche au lancement (classe (c),
+    /// AV-DIAG-006 AV6-03).
+    let openFailed: Bool
 
     struct ImportState: Equatable {
         var fileName: String
@@ -76,19 +80,22 @@ final class DictionaryModel: ObservableObject {
             .appendingPathComponent("Kyokasho", isDirectory: true)
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         audioFolder = documents.appendingPathComponent("Audio", isDirectory: true)
-        try? FileManager.default.createDirectory(at: audioFolder, withIntermediateDirectories: true)
-        // Restauration inachevée (#51) : ne rien créer à la place de la bibliothèque mise de côté.
+        DictionaryOperations.createFolder(audioFolder) // E3 site 3
+        // Restauration inachevée (#51) : ne rien créer à la place de la bibliothèque mise de côté (ni tentative, ni ligne).
         let db = LibraryBackupService.restoreBlocked ? nil
-            : try? DictionaryDatabase.open(directory: support.appendingPathComponent("Dictionaries", isDirectory: true))
+            : DictionaryOperations.open(directory: support.appendingPathComponent("Dictionaries", isDirectory: true)) // E3 site 4
+        openFailed = !LibraryBackupService.restoreBlocked && db == nil
         database = db
         translator = db.map { Translator(database: $0) }
-        profiles = (try? appDatabase.storedValue(DictionaryProfiles.self, forKey: "dictionary.profiles")) ?? DictionaryProfiles()
-        notebook = (try? appDatabase.storedValue(Notebook.self, forKey: "dictionary.notebook")) ?? Notebook()
+        profiles = appDatabase.loadSetting(DictionaryProfiles.self, forKey: "dictionary.profiles", default: DictionaryProfiles(),
+                                           step: "dictionnaire_profils_illisibles", zone: .dictionnaire)
+        notebook = appDatabase.loadSetting(Notebook.self, forKey: "dictionary.notebook", default: Notebook(),
+                                           step: "dictionnaire_carnet_illisible", zone: .dictionnaire)
         reload()
     }
 
     func reload() {
-        dictionaries = (try? database?.dictionaries()) ?? []
+        dictionaries = database.map { DictionaryOperations.dictionaries($0) } ?? [] // E3 site 7
         translator?.invalidate()
     }
 
@@ -131,9 +138,10 @@ final class DictionaryModel: ObservableObject {
         guard let database, let id = dictionary.id else { return }
         importState = ImportState(fileName: dictionary.title, step: String(localized: "Suppression"), fraction: 0)
         Task.detached(priority: .userInitiated) { [weak self] in
-            try? database.deleteDictionary(id: id)
+            let deleted = DictionaryOperations.delete(database, id: id, step: "dictionnaire_suppression_echec") // E3 site 8
             await MainActor.run {
                 self?.importState = nil
+                if !deleted { self?.lastError = String(localized: "Le dictionnaire n'a pas pu être supprimé.") } // classe (c)
                 self?.reload()
             }
         }
@@ -141,7 +149,7 @@ final class DictionaryModel: ObservableObject {
 
     func setEnabled(_ dictionary: DictionaryInfo, _ enabled: Bool) {
         guard let id = dictionary.id else { return }
-        try? database?.setEnabled(enabled, dictionaryId: id)
+        if let database { DictionaryOperations.setEnabled(database, enabled, id: id) } // E3 site 9
         reload()
     }
 
@@ -154,14 +162,16 @@ final class DictionaryModel: ObservableObject {
         let list = dictionaries
         let order = DictionaryCatalog.ordered(titles: list.map(\.title), first: first)
         guard order != Array(list.indices) else { return }
-        try? database?.setOrder(order.compactMap { list[$0].id })
+        if let database { // E3 site 10
+            DictionaryOperations.setOrder(database, order.compactMap { list[$0].id }, step: "dictionnaire_ordre_langue_non_enregistre")
+        }
         reload()
     }
 
     func move(from source: IndexSet, to destination: Int) {
         var list = dictionaries
         list.move(fromOffsets: source, toOffset: destination)
-        try? database?.setOrder(list.compactMap(\.id))
+        if let database { DictionaryOperations.setOrder(database, list.compactMap(\.id), step: "dictionnaire_ordre_non_enregistre") } // E3 site 11
         reload()
     }
 
@@ -171,7 +181,7 @@ final class DictionaryModel: ObservableObject {
         guard let translator else { return [] }
         let options = lookupOptions
         return await Task.detached(priority: .userInitiated) {
-            (try? translator.findTerms(text, options: options)) ?? []
+            DictionaryOperations.findTerms(translator, text, options: options) // E3 site 12
         }.value
     }
 
@@ -187,7 +197,7 @@ final class DictionaryModel: ObservableObject {
         guard let database else { return [] }
         let ids = activeTermDictionaryIds
         return await Task.detached(priority: .userInitiated) {
-            (try? database.words(startingWith: prefix, dictionaryIds: ids)) ?? []
+            DictionaryOperations.words(database, startingWith: prefix, dictionaryIds: ids) // E3 site 13
         }.value
     }
 
@@ -232,7 +242,7 @@ final class DictionaryModel: ObservableObject {
 
     func kanji(_ character: String) async -> KanjiResult? {
         guard let translator else { return nil }
-        return await Task.detached(priority: .userInitiated) { try? translator.findKanji(character) }.value
+        return await Task.detached(priority: .userInitiated) { DictionaryOperations.findKanji(translator, character) }.value // E3 site 14
     }
 
     /// - Parameter cancellable: pour l'affichage seulement : une tâche annulée (page quittée) arrête le calcul et
@@ -241,7 +251,7 @@ final class DictionaryModel: ObservableObject {
     func segment(_ text: String, cancellable: Bool = false) async -> [Translator.Segment] {
         guard let translator else { return [] }
         let options = lookupOptions
-        let work = Task.detached(priority: .utility) { (try? translator.segment(text, options: options)) ?? [] }
+        let work = Task.detached(priority: .utility) { DictionaryOperations.segment(translator, text, options: options) } // E3 site 15
         guard cancellable else { return await work.value }
         return await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
     }
@@ -277,7 +287,7 @@ final class DictionaryModel: ObservableObject {
                 case .localFolder:
                     // Lecture du disque hors du fil principal (le popup reste fluide).
                     let file = audioFolder.appendingPathComponent(candidate)
-                    data = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: file) }.value
+                    data = await Task.detached(priority: .userInitiated) { DictionaryOperations.readLocalAudio(file) }.value // E3 site 16
                 case .url:
                     guard let url = URL(string: candidate) else { continue }
                     ext = url.pathExtension.lowercased()
@@ -291,19 +301,17 @@ final class DictionaryModel: ObservableObject {
         return nil
     }
 
+    /// E3 site 17 (DictionaryKit) : mêmes règles qu'avant (délai, cache, HTTP 200, taille, faux enregistrement).
     nonisolated static func download(_ url: URL) async -> Data? {
-        var request = URLRequest(url: url, timeoutInterval: 8)
-        request.cachePolicy = .returnCacheDataElseLoad
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              let http = response as? HTTPURLResponse, http.statusCode == 200, data.count > 1000 else { return nil }
-        // JapanesePod101 renvoie un enregistrement « audio introuvable » de 52 288 octets.
-        if url.host?.contains("languagepod101") == true, data.count == 52288 { return nil }
-        return data
+        await DictionaryOperations.downloadAudio(url)
     }
 
     private func play(_ data: Data) -> Bool {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
-        guard let player = try? AVAudioPlayer(data: data) else { return false }
+        // E3 site 18 (iOS seulement) : sa panne n'empêche pas la tentative de lecture.
+        DiagnosticAttempt.run("dictionnaire_audio_session", zone: .dictionnaire, filter: .shared) {
+            try AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
+        }
+        guard let player = DictionaryOperations.player(data: data) else { return false } // E3 site 19
         self.player = player
         return player.play()
     }

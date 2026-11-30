@@ -63,3 +63,21 @@ public enum DiagnosticFileError {
         return ns.domain == NSPOSIXErrorDomain && ns.code == Int(ENOENT)
     }
 }
+
+/// Opération à repli silencieux qui ne peut pas quitter l'app (API propre à iOS, ex. `AVAudioSession`) : exécutée telle
+/// quelle ; si elle lève, l'opération appelante continue comme avant et une ligne `repli` est émise (PLAN-DIAG-001 E3,
+/// AV-DIAG-006 AV6-01). Plafond facultatif ; l'annulation n'est jamais un repli.
+public enum DiagnosticAttempt {
+    @discardableResult
+    public static func run(_ step: StaticString, zone: DiagnosticZone, filter: DiagnosticOnceFilter? = nil,
+                           report: (DiagnosticEvent) -> Void = { DiagnosticCenter.shared.emit(.erreur, $0) },
+                           _ body: () throws -> Void) -> Bool {
+        do { try body(); return true } catch {
+            if error is CancellationError { return false }
+            let event = DiagnosticEvent.fallback(step, zone: zone, error: error, ref: nil)
+            if let filter, !filter.admit(step, event.cause) { return false }
+            report(event)
+            return false
+        }
+    }
+}

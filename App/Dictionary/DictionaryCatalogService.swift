@@ -69,7 +69,7 @@ final class DictionaryCatalogService: ObservableObject {
         }
         task = Task { [weak self] in
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("DictionaryDownload-\(UUID().uuidString)", isDirectory: true)
-            defer { try? FileManager.default.removeItem(at: folder) }
+            defer { DictionaryOperations.removeTemporary(folder) } // E3 site 21
             do {
                 let (indexData, _) = try await URLSession.shared.data(from: entry.indexURL)
                 let index = try YomitanIndex.decode(indexData)
@@ -99,13 +99,15 @@ final class DictionaryCatalogService: ObservableObject {
                 }
                 // Mise à jour : l'ancienne version part, la nouvelle prend sa place dans l'ordre.
                 if let previous, let oldId = previous.id, previous.title != index.title {
-                    try? await Task.detached { try database.deleteDictionary(id: oldId) }.value
+                    _ = await Task.detached { // E3 site 22 : nouvelle version gardée, installation poursuivie
+                        DictionaryOperations.delete(database, id: oldId, step: "catalogue_ancienne_version_non_retiree")
+                    }.value
                     model.reload()
                     var list = model.dictionaries
                     if let new = list.firstIndex(where: { $0.title == index.title }) {
                         let item = list.remove(at: new)
                         list.insert(item, at: min(previous.priority, list.count))
-                        try? database.setOrder(list.compactMap(\.id))
+                        DictionaryOperations.setOrder(database, list.compactMap(\.id), step: "catalogue_ordre_non_enregistre") // E3 site 23
                     }
                 }
                 self?.updates[entry.id] = nil
@@ -133,7 +135,7 @@ final class DictionaryCatalogService: ObservableObject {
     }
 
     /// Version du lexique fourni dans le paquet (`nil` : app construite sans lui). Lue une fois.
-    static let bundledRevision: String? = BundledLexicon.url().flatMap { try? BundledLexicon.revision(of: $0) }
+    static let bundledRevision: String? = BundledLexicon.url().flatMap { DictionaryOperations.bundledRevision(of: $0) } // E3 site 24
 
     func installedBundled(in model: DictionaryModel) -> DictionaryInfo? {
         model.dictionaries.first { $0.title == BundledLexicon.title }
@@ -300,9 +302,9 @@ final class DictionaryCatalogService: ObservableObject {
         var found: [String: YomitanIndex] = [:]
         var reached = false
         for entry in DictionaryCatalog.entries {
+            // E3 sites 25 et 26 : échec réseau → pas de décodage ; JSON illisible → entrée sautée ; `reached` inchangé.
             guard let installed = installed(entry, in: model),
-                  let (data, _) = try? await URLSession.shared.data(from: entry.indexURL),
-                  let index = try? YomitanIndex.decode(data) else { continue }
+                  let index = await DictionaryOperations.publishedIndex(entry.indexURL) else { continue }
             reached = true
             if index.isNewer(thanInstalledTitle: installed.title, revision: installed.revision) { found[entry.id] = index }
         }
@@ -331,7 +333,7 @@ final class DictionaryCatalogService: ObservableObject {
         defer { session.finishTasksAndInvalidate() }
         let (temp, response) = try await session.download(from: url)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
-        let size = (try? FileManager.default.attributesOfItem(atPath: temp.path)[.size] as? Int64) ?? 0
+        let size = DictionaryOperations.downloadedSize(temp) // E3 site 27
         guard size > 0, size < max(expected, 1_000_000) * 4 else { throw URLError(.cannotDecodeContentData) }
         try FileManager.default.moveItem(at: temp, to: target)
     }

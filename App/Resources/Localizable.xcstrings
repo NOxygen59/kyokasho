@@ -18525,6 +18525,50 @@
         }
       }
     },
+    "Le dictionnaire n'a pas pu être supprimé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The dictionary could not be deleted."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le dictionnaire n'a pas pu être supprimé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法删除该词典。"
+          }
+        }
+      }
+    },
+    "Les dictionnaires n'ont pas pu être ouverts. Ils restent sur l'iPad : quitte l'app et partage le journal de diagnostic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The dictionaries could not be opened. They remain on the iPad: quit the app and share the diagnostic log."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les dictionnaires n'ont pas pu être ouverts. Ils restent sur l'iPad : quitte l'app et partage le journal de diagnostic."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开词典。它们仍保存在 iPad 上：请退出应用并分享诊断日志。"
+          }
+        }
+      }
+    },
     "Choisis le modèle dans le chat. Il se charge à l'ouverture et se décharge en quittant la conversation.": {
       "localizations": {
         "en": {

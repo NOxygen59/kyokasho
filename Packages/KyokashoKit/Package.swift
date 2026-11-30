@@ -45,6 +45,7 @@ let package = Package(
         // Code original (MIT) : base de dictionnaires, import Yomitan, recherche, rendu HTML.
         .target(name: "DictionaryKit", dependencies: [
             "YomitanKit",
+            "DiagnosticKit", // PLAN-DIAG-001 E3 tranche 5 (AV-DIAG-006 AV6-02) : replis des dictionnaires
             .product(name: "GRDB", package: "GRDB.swift"),
             .product(name: "ZIPFoundation", package: "ZIPFoundation"),
         ]),
@@ -73,7 +74,7 @@ let package = Package(
         // Compile le vrai orchestrateur App via un lien, avec des adaptateurs Mac sans interface.
         .testTarget(name: "PageShiftTests", dependencies: ["ReaderCore", "OCRKit", "ReviewKit", "DiagnosticKit"]),
         .testTarget(name: "YomitanKitTests", dependencies: ["YomitanKit"]),
-        .testTarget(name: "DictionaryKitTests", dependencies: ["DictionaryKit"]),
+        .testTarget(name: "DictionaryKitTests", dependencies: ["DictionaryKit", "DiagnosticKit"]),
         .testTarget(name: "OCRKitTests", dependencies: ["OCRKit"]),
         .testTarget(name: "ReviewKitTests", dependencies: ["ReviewKit", "DiagnosticKit"]),
         .testTarget(name: "ONNXOCRKitTests", dependencies: ["ONNXOCRKit"]),

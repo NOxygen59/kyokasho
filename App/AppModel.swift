@@ -186,6 +186,11 @@ final class AppModel: ObservableObject {
         readerDefaults = (try? database.readerDefaults()) ?? .default
         // E3 tranche 4 (AV-DIAG-005 AV5-03) : l'échec d'écriture d'une carte s'affiche par l'alerte racine.
         review.onError = { [weak self] message in self?.lastError = message }
+        // E3 tranche 5 (AV-DIAG-006 AV6-03) : base des dictionnaires illisible ; une alerte de démarrage déjà posée n'est pas
+        // écrasée (l'échec reste au journal).
+        if dictionary.openFailed, lastError == nil {
+            lastError = String(localized: "Les dictionnaires n'ont pas pu être ouverts. Ils restent sur l'iPad : quitte l'app et partage le journal de diagnostic.")
+        }
 
         database.documentsPublisher()
             // Bibliothèque illisible : le dire, plutôt que de la montrer vide comme si tout avait disparu.
