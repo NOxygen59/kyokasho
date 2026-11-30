@@ -128,10 +128,21 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
     }
 
     func testSite1DeleteKeepsTheDatabaseChangeWhenTheRemovalFails() throws {
-        let store = storage(root.appendingPathComponent("docs"), fault: fault("stockage.retrait") { throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError) })
+        let check = Check()
+        let store = storage(root.appendingPathComponent("docs"), fault: fault("stockage.retrait") {
+            check.run()
+            throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)
+        })
         let imp = try importer(store)
         let doc = try imp.importFile(at: try makePDF(pages: 1, marker: "suppr")).document
+        var rowAtFailure: Bool?, pdfAtFailure: Bool?
+        check.set {
+            rowAtFailure = self.row(imp, doc.id)
+            pdfAtFailure = FileManager.default.fileExists(atPath: store.url(for: doc.id).path)
+        }
         try imp.delete(documentId: doc.id)
+        XCTAssertEqual(rowAtFailure, false, "au point de la panne, la ligne a déjà disparu")
+        XCTAssertEqual(pdfAtFailure, true, "et le PDF est encore là")
         XCTAssertNil(try imp.database.document(id: doc.id), "la base est modifiée, le succès n'est pas annulé")
         XCTAssertTrue(FileManager.default.fileExists(atPath: store.url(for: doc.id).path), "PDF gardé")
         XCTAssertEqual(probe.events.count, 1)
@@ -216,6 +227,9 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         try Data("pdf".utf8).write(to: pdf)
         let foreign = dir.appendingPathComponent("notes.partial")
         try Data("étranger".utf8).write(to: foreign)
+        let folder = dir.appendingPathComponent(UUID().uuidString + ".page", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -7200)], ofItemAtPath: folder.path)
         let filter = DiagnosticOnceFilter()
         let store = storage(dir, fault: fault("aucun"), filter: filter)
         restrict(dir, 0o500)
@@ -230,14 +244,16 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         XCTAssertEqual(store.removeAbandonedTemporaries(), 0, "seuls les vrais retraits comptent")
         XCTAssertEqual(store.removeAbandonedTemporaries(), 0)
         restore(dir)
-        XCTAssertEqual(probe.count("import.temporaire_retrait"), 4)
-        XCTAssertTrue((temps + [recent, pdf, foreign]).allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+        XCTAssertEqual(probe.count("import.temporaire_retrait"), 4, "deux fichiers par parcours ; ni le dossier ancien, ni le récent")
+        XCTAssertEqual(probe.count("import.temporaire_attributs"), 8, "quatre candidats au nom admissible par parcours : deux anciens, le récent, le dossier")
+        XCTAssertTrue((temps + [recent, pdf, foreign, folder]).allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
         XCTAssertEqual(probe.events.count, 1, "deux fichiers, deux appels : une émission")
         assertFallback(probe.events.first, "import_temporaire_non_efface", zone: .importation, cause: expected, ref: nil)
         // Réparation sans remise à zéro : les deux anciens partent, le récent, le PDF et le nom étranger restent.
         XCTAssertEqual(store.removeAbandonedTemporaries(), 2)
-        XCTAssertTrue([recent, pdf, foreign].allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
-        XCTAssertEqual(probe.events.count, 1)
+        XCTAssertEqual(probe.count("import.temporaire_retrait"), 6, "le dossier ancien n'est jamais passé au retrait")
+        XCTAssertTrue([recent, pdf, foreign, folder].allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+        XCTAssertEqual(probe.events.count, 1, "aucun événement inattendu")
     }
 
     func testSite4FileVanishingBeforeRemovalIsSilent() throws {
@@ -412,11 +428,13 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         ])
         let store = storage(root.appendingPathComponent("docs"), fault: fault("stockage.retrait") { throw sentinel })
         store.remove(documentId: "identifiant-sentinelle")
+        XCTAssertEqual(probe.events.count, 1)
         let withRef = DiagnosticLine.event(try XCTUnwrap(probe.events.first), at: Date(timeIntervalSince1970: 0))
         XCTAssertTrue(withRef.contains("[erreur] [bibliotheque] étape=stockage_pdf_non_efface issue=repli cause=\(NSCocoaErrorDomain)#\(NSFileWriteNoPermissionError) doc=\(DiagnosticCenter.shared.ref("identifiant-sentinelle").text)"), withRef)
         for leak in ["sentinelle", "Titre", "/private", "identifiant"] { XCTAssertFalse(withRef.contains(leak), withRef) }
         probe.reset()
         _ = storage(root.appendingPathComponent("absent2"), fault: fault("import.temporaires_liste") { throw sentinel }).removeAbandonedTemporaries()
+        XCTAssertEqual(probe.events.count, 1)
         let withoutRef = DiagnosticLine.event(try XCTUnwrap(probe.events.first), at: Date(timeIntervalSince1970: 0))
         XCTAssertTrue(withoutRef.contains("[erreur] [import] étape=import_temporaires_liste"), withoutRef)
         XCTAssertFalse(withoutRef.contains("doc="), withoutRef)
@@ -424,6 +442,14 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
     }
 
     // MARK: - Compléments de la revue R2 (R2-CODEX-E3T3-df98800.md)
+
+    /// Présence d'une ligne en base ; une lecture qui lève fait échouer le test (jamais prise pour une absence).
+    func row(_ imp: DocumentImporter, _ id: String, file: StaticString = #filePath, line: UInt = #line) -> Bool? {
+        do { return try imp.database.document(id: id) != nil } catch {
+            XCTFail("lecture de la base en erreur : \(error)", file: file, line: line)
+            return nil
+        }
+    }
 
     /// Boîte sûre pour observer la base depuis un point d'injection.
     final class Check: @unchecked Sendable {
@@ -444,7 +470,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         var newAtRemoval: Bool?, oldAtRemoval: Bool?
         let newPDF = try makePDF(pages: 1, marker: "r2")
         let newId = try DocumentImporter.sha256(of: newPDF)
-        check.set { newAtRemoval = (try? imp.database.document(id: newId)) != nil; oldAtRemoval = (try? imp.database.document(id: v1.id)) != nil }
+        check.set { newAtRemoval = self.row(imp, newId); oldAtRemoval = self.row(imp, v1.id) }
         probe.reset()
         let v2 = try imp.replace(documentId: v1.id, withFileAt: newPDF)
         XCTAssertEqual(newAtRemoval, true, "au retrait, la bascule est déjà faite en base")
@@ -462,7 +488,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         let imp = try importer(store)
         let doc = try imp.importFile(at: try makePDF(pages: 1, marker: "ordre")).document
         var rowAtRemoval: Bool?
-        check.set { rowAtRemoval = (try? imp.database.document(id: doc.id)) != nil }
+        check.set { rowAtRemoval = self.row(imp, doc.id) }
         try imp.delete(documentId: doc.id)
         XCTAssertEqual(rowAtRemoval, false, "la ligne est retirée avant le fichier")
         XCTAssertFalse(FileManager.default.fileExists(atPath: store.url(for: doc.id).path))
@@ -509,7 +535,9 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         _ = storage(dir, fault: fault("import.temporaire_attributs") { throw NSError(domain: "/a domaine", code: 6) }, filter: filter)
             .removeAbandonedTemporaries()
         XCTAssertEqual(probe.events.map { $0.cause.text }, ["autre#5", "autre#6"])
-        for event in probe.events { XCTAssertEqual(event.step.description, "import_temporaire_attributs") }
+        XCTAssertEqual(probe.events.count, 2)
+        assertFallback(probe.events.first, "import_temporaire_attributs", zone: .importation, cause: .systeme(domain: "/a domaine", code: 5), ref: nil)
+        assertFallback(probe.events.last, "import_temporaire_attributs", zone: .importation, cause: .systeme(domain: "/a domaine", code: 6), ref: nil)
     }
 
     func testSite4SamePassSuccessAndFailureKeepBytesAndReemitAfterReset() throws {
@@ -550,14 +578,18 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         let source = try makePDF(pages: 1, marker: "dest9")
         let hash = try DocumentImporter.sha256(of: source)
         let existing = Data(repeating: 7, count: 321)
+        XCTAssertNotEqual(try Data(contentsOf: source).count, 321, "taille source distincte de la fixture")
         try existing.write(to: store.url(for: hash))
         let doc = try imp.importFile(at: source).document
         XCTAssertEqual(try Data(contentsOf: store.url(for: hash)), existing, "destination non écrasée")
         XCTAssertEqual(try imp.database.document(id: doc.id)?.fileSize, 321, "taille de la destination, pas de la source")
         let replacement = try makePDF(pages: 1, marker: "dest10")
         let newHash = try DocumentImporter.sha256(of: replacement)
-        try Data(repeating: 8, count: 654).write(to: store.url(for: newHash))
+        let existing10 = Data(repeating: 8, count: 654)
+        try existing10.write(to: store.url(for: newHash))
+        XCTAssertNotEqual(try Data(contentsOf: replacement).count, 654, "taille source distincte de la fixture")
         let v2 = try imp.replace(documentId: doc.id, withFileAt: replacement)
+        XCTAssertEqual(try Data(contentsOf: store.url(for: newHash)), existing10, "destination non écrasée")
         XCTAssertEqual(try imp.database.document(id: v2.id)?.fileSize, 654)
         XCTAssertTrue(probe.events.isEmpty)
     }
@@ -590,6 +622,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         XCTAssertFalse(again.isNew)
         XCTAssertEqual(probe.count("import.titres"), 1, "doublon : site 8 non atteint")
         XCTAssertEqual(try imp.database.document(id: first.id)?.driveFileId, "drive-1")
+        XCTAssertEqual(try imp.database.document(id: first.id)?.driveRevision, "r1")
         _ = try imp.replace(documentId: first.id, withFileAt: pdf, driveRevision: "r2")
         XCTAssertEqual(try imp.database.document(id: first.id)?.driveRevision, "r2", "même empreinte : révision mise à jour")
         XCTAssertEqual(probe.count("remplacement.taille"), 0)
