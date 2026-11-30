@@ -153,6 +153,52 @@ def calls(text, pattern):
     return found
 
 
+def strip_comments_and_strings(text):
+    """Source sans commentaires ni contenu de chaînes littérales (les interpolations `\\( … )` sont gardées)."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        if text.startswith("//", i):
+            i = text.find("\n", i) if text.find("\n", i) != -1 else n
+        elif text.startswith("/*", i):
+            i = text.find("*/", i) + 2
+        elif text[i] == '"':
+            i += 1
+            while i < n and text[i] != '"':
+                if text.startswith("\\(", i):  # interpolation : gardée, parenthèses équilibrées
+                    depth, j = 0, i + 1
+                    while True:
+                        depth += {"(": 1, ")": -1}.get(text[j], 0)
+                        j += 1
+                        if depth == 0:
+                            break
+                    out.append(" " + text[i + 1:j] + " ")
+                    i = j
+                elif text[i] == "\\":
+                    i += 2
+                else:
+                    i += 1
+            i += 1
+            out.append('""')
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+ALLOWED_DIAGNOSTICS = re.compile(r"\bDiagnostics\.(log|error|write|describe)\(")
+
+
+def indirect_diagnostics_uses(text):
+    """Emplois du symbole `Diagnostics` qui ne sont pas un appel direct à un membre autorisé (alias de type,
+    référence de membre, `Diagnostics.self`…), hors commentaires et chaînes."""
+    code_only = strip_comments_and_strings(text)
+    bad = []
+    for match in re.finditer(r"\bDiagnostics\b", code_only):
+        if not ALLOWED_DIAGNOSTICS.match(code_only, match.start()):
+            bad.append(code_only[max(0, match.start() - 30):match.end() + 30].replace("\n", " "))
+    return bad
+
+
 class DiagnosticBackupWiringTests(unittest.TestCase):
     def setUp(self):
         self.app = source(APP)
@@ -285,11 +331,19 @@ class DiagnosticBackupWiringTests(unittest.TestCase):
                       '    }', restore)
 
     def test_no_indirect_reference_to_the_log(self):
-        tokens = re.findall(r"\bDiagnostics\.\w+", self.app)
-        direct = re.findall(r"\bDiagnostics\.\w+\(", self.app)
-        self.assertEqual(len(tokens), len(direct), "toute mention de Diagnostics.* est un appel direct")
-        self.assertNotRegex(self.app, r"=\s*Diagnostics\.")
-        self.assertNotIn("DiagnosticCenter", self.app)
+        self.assertEqual(indirect_diagnostics_uses(self.app), [], "toute mention de Diagnostics est un appel direct autorisé")
+        self.assertNotIn("DiagnosticCenter", strip_comments_and_strings(self.app))
+
+    def test_indirect_use_detector_catches_aliases(self):
+        """Témoins négatifs synthétiques : alias de type, référence de membre, `.self`, interpolation."""
+        for snippet in ("typealias Journal = Diagnostics\nJournal.error(url.path)",
+                        "let write = Diagnostics.error\nwrite(url.path)",
+                        "let kind = Diagnostics.self",
+                        'Diagnostics.log("\\(Diagnostics.self)")'):
+            self.assertNotEqual(indirect_diagnostics_uses(snippet), [], snippet)
+        for snippet in ('Diagnostics.log("ok", "sauvegarde")', '// Diagnostics est cité ici\nlet a = 1',
+                        'let s = "Diagnostics.error ici"', 'Diagnostics.error("x : \\(Diagnostics.describe(error))", "sauvegarde")'):
+            self.assertEqual(indirect_diagnostics_uses(snippet), [], snippet)
 
 
 if __name__ == "__main__":
