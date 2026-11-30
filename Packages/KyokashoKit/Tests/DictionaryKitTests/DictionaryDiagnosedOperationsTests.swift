@@ -12,11 +12,14 @@ final class StubProtocol: URLProtocol {
     nonisolated(unsafe) static var responses: [String: (status: Int, data: Data)] = [:]
     nonisolated(unsafe) static var errors: [String: Error] = [:]
     nonisolated(unsafe) static var requests: [URLRequest] = []
+    /// Appelé à la réception d'une requête, **avant** la réponse (pour changer un état pendant l'attente réseau).
+    nonisolated(unsafe) static var onRequest: ((URL) -> Void)?
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         let url = request.url!.absoluteString
         Self.requests.append(request)
+        Self.onRequest?(request.url!)
         if let error = Self.errors[url] { client?.urlProtocol(self, didFailWithError: error); return }
         let (status, data) = Self.responses[url] ?? (404, Data())
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!,

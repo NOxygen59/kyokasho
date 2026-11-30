@@ -18,10 +18,10 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
     override func setUpWithError() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("kyokasho-dico-compl-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        StubProtocol.responses = [:]; StubProtocol.errors = [:]; StubProtocol.requests = []
+        StubProtocol.responses = [:]; StubProtocol.errors = [:]; StubProtocol.requests = []; StubProtocol.onRequest = nil
     }
 
-    override func tearDown() { try? FileManager.default.removeItem(at: root) }
+    override func tearDown() { StubProtocol.onRequest = nil; try? FileManager.default.removeItem(at: root) }
 
     func cause(_ body: () throws -> Any?) throws -> DiagnosticCause {
         do { _ = try body() } catch { let ns = error as NSError; return .systeme(domain: ns.domain, code: ns.code) }
@@ -358,8 +358,21 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
         XCTAssertEqual(events.count, 2, "même cause déjà émise : plafond")
     }
 
+    /// État partagé entre la session (fil réseau) et les lectures sur l'acteur principal.
+    final class CatalogState: @unchecked Sendable {
+        private let lock = NSLock()
+        private var laterInstalled = false, removedInstalled = true
+        private var log: [String] = []
+        func installDuringFirstRequest() { lock.withLock { laterInstalled = true; removedInstalled = false } }
+        func read(_ id: String) -> (later: Bool, removed: Bool) {
+            lock.withLock { log.append("lecture:" + id); return (laterInstalled, removedInstalled) }
+        }
+        func request(_ url: URL) { lock.withLock { log.append("requête:" + url.lastPathComponent) } }
+        var trace: [String] { lock.withLock { log } }
+    }
+
     /// L'état installé est relu à chaque entrée, après l'attente réseau de la précédente (comme la boucle d'origine) :
-    /// un dictionnaire installé pendant la première requête est vérifié ; un dictionnaire retiré entre-temps ne l'est pas.
+    /// l'état change **pendant** la première requête (reçue par la session locale, avant sa réponse).
     @MainActor
     func testInstalledStateIsReadAfterEachSuspension() async throws {
         let first = URL(string: "https://catalogue.test/premier.json")!, later = URL(string: "https://catalogue.test/ensuite.json")!
@@ -367,15 +380,21 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
         StubProtocol.responses[first.absoluteString] = (200, Data(#"{"title":"P","revision":"1","format":3}"#.utf8))
         StubProtocol.responses[later.absoluteString] = (200, Data(#"{"title":"E","revision":"9","format":3}"#.utf8))
         StubProtocol.responses[removed.absoluteString] = (200, Data(#"{"title":"R","revision":"9","format":3}"#.utf8))
-        var laterInstalled = false, removedInstalled = true, reads = 0
+        let state = CatalogState()
+        StubProtocol.onRequest = { url in
+            state.request(url)
+            if url == first { state.installDuringFirstRequest() }
+        }
         let result = await DictionaryOperations.publishedUpdates([
-            .init(id: "premier", indexURL: first, installed: { reads += 1; laterInstalled = true; removedInstalled = false; return ("P", "1") }),
-            .init(id: "ensuite", indexURL: later, installed: { reads += 1; return laterInstalled ? ("E", "1") : nil }),
-            .init(id: "retire", indexURL: removed, installed: { reads += 1; return removedInstalled ? ("R", "1") : nil }),
+            .init(id: "premier", indexURL: first, installed: { _ = state.read("premier"); return ("P", "1") }),
+            .init(id: "ensuite", indexURL: later, installed: { state.read("ensuite").later ? ("E", "1") : nil }),
+            .init(id: "retire", indexURL: removed, installed: { state.read("retire").removed ? ("R", "1") : nil }),
         ], session: StubProtocol.session, filter: DiagnosticOnceFilter(), report: report)
-        XCTAssertEqual(reads, 3, "relu une fois par entrée, dans l'ordre")
-        XCTAssertEqual(Set(result.found.keys), ["ensuite"], "installé pendant la boucle : vérifié")
-        XCTAssertFalse(StubProtocol.requests.contains { $0.url == removed }, "retiré entre-temps : aucune requête")
+        XCTAssertEqual(state.trace, ["lecture:premier", "requête:premier.json", "lecture:ensuite", "requête:ensuite.json", "lecture:retire"],
+                       "chaque lecture suit la réponse précédente")
+        XCTAssertEqual(result.found["ensuite"]?.revision, "9", "installé pendant l'attente : vérifié, index rendu")
+        XCTAssertEqual(Set(result.found.keys), ["ensuite"])
+        XCTAssertFalse(StubProtocol.requests.contains { $0.url == removed }, "retiré pendant l'attente : aucune requête")
     }
 
     func testNetworkCancellationIsSilentAndOtherErrorInACancelledTaskEmits() async throws {

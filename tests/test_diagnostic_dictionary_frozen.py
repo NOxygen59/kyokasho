@@ -13,7 +13,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Empreintes SHA-256 du contenu soumis à la revue `REVUES/DIAG/R2-CODEX-E3T5-passage2-<sha>.md` (passage 1 : `R2-CODEX-E3T5-e26c310.md`).
+# Empreintes SHA-256 du contenu soumis à la revue `REVUES/DIAG/R2-CODEX-E3T5-passage4-<sha du commit qui suit 2da5bd2>.md`, après `R2-CODEX-E3T5-passage3-2da5bd2.md`.
 FROZEN = {
     "App/Dictionary/DictionaryModel.swift": "42d521a19d9e233da6d131c82e7516138e7b2f88364493abc0d4ab732cdba67a",
     "App/Dictionary/DictionaryCatalogService.swift": "97db31913835ecce1319e97d80af9fadcf15fef8acef741c331828781e35f096",
