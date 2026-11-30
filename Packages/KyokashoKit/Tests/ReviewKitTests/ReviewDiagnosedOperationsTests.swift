@@ -295,14 +295,25 @@ final class ExportCardsDiagnosticsTests: XCTestCase {
         return .aucune
     }
 
-    func testNominalReadReturnsCardsAndEmptyStaysEmpty() throws {
-        XCTAssertEqual(try ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report), [], "base vide : liste vide, pas nil")
-        try store.add(StudyCard(deckId: try deckId, templateId: try templateId, key: "絵|え", fields: ["Mot": "絵"], sourceDocumentId: "autre",
+    func testSelectionKeepsOnlyThisDocumentAndTemplate() throws {
+        let model = try templateId
+        let other = try XCTUnwrap(try store.save(NoteTemplate(name: "Autre modèle", fieldNames: ["Mot"], front: "{{Mot}}", back: "{{Mot}}",
+                                                              css: "")).id)
+        XCTAssertNotEqual(model, other)
+        func export() throws -> [StudyCard]? {
+            try ReviewStoreReads.exportCards(store, documentId: "doc-secret", templateId: model, report: report)
+        }
+        XCTAssertEqual(try export(), [], "magasin vide : liste vide, pas nil")
+        try store.add(StudyCard(deckId: try deckId, templateId: model, key: "絵|え", fields: ["Mot": "絵"], sourceDocumentId: "autre",
                                 now: Date(timeIntervalSince1970: 100)))
-        try store.add(StudyCard(deckId: try deckId, templateId: try templateId, key: "図|ず", fields: ["Mot": "図"], sourceDocumentId: "doc-secret",
+        try store.add(StudyCard(deckId: try deckId, templateId: other, key: "森|もり", fields: ["Mot": "森"], sourceDocumentId: "doc-secret",
+                                now: Date(timeIntervalSince1970: 150)))
+        XCTAssertEqual(try export(), [], "magasin non vide, aucune carte éligible : liste vide (« Aucune carte créée »), pas nil")
+        try store.add(StudyCard(deckId: try deckId, templateId: model, key: "図|ず", fields: ["Mot": "図"], sourceDocumentId: "doc-secret",
                                 now: Date(timeIntervalSince1970: 200)))
-        let cards = try XCTUnwrap(try ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report))
-        XCTAssertEqual(cards.map(\.key), ["図|ず", "絵|え"], "même lecture qu'avant : toutes les cartes, plus récente d'abord ; l'app filtre")
+        try store.add(StudyCard(deckId: try deckId, templateId: model, key: "川|かわ", fields: ["Mot": "川"], sourceDocumentId: "doc-secret",
+                                now: Date(timeIntervalSince1970: 300)))
+        XCTAssertEqual(try export()?.map(\.key), ["川|かわ", "図|ず"], "bon document et bon modèle seulement, plus récente d'abord")
         XCTAssertTrue(events.isEmpty)
     }
 
@@ -311,7 +322,7 @@ final class ExportCardsDiagnosticsTests: XCTestCase {
         let expected = try measured { try self.store.cards(limit: 1_000_000) }
         var reads = 0
         let counting: (ReviewStore) throws -> [StudyCard] = { reads += 1; return try $0.cards(limit: 1_000_000) }
-        for _ in 0..<2 { XCTAssertNil(try ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report, read: counting)) }
+        for _ in 0..<2 { XCTAssertNil(try ReviewStoreReads.exportCards(store, documentId: "doc-secret", templateId: 1, report: report, read: counting)) }
         XCTAssertEqual(reads, 2)
         XCTAssertEqual(events.count, 2, "non plafonné : une émission par export demandé")
         for event in events {
@@ -330,7 +341,8 @@ final class ExportCardsDiagnosticsTests: XCTestCase {
     }
 
     func testCancellationIsRethrownWithoutEvent() {
-        XCTAssertThrowsError(try ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report, read: { _ in throw CancellationError() })) {
+        XCTAssertThrowsError(try ReviewStoreReads.exportCards(store, documentId: "doc-secret", templateId: 1, report: report,
+                                                           read: { _ in throw CancellationError() })) {
             XCTAssertTrue($0 is CancellationError, "ni nil ni message « cartes illisibles »")
         }
         XCTAssertTrue(events.isEmpty)

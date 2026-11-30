@@ -412,13 +412,13 @@ struct DocumentExportSheet: View {
                 error = String(localized: "Aucun modèle de carte."); return
             }
             let read: [StudyCard]?
-            do { read = try ReviewStoreReads.exportCards(review.store, documentId: doc.id) } catch { return } // annulation seulement
-            guard let all = read else {
+            do { read = try ReviewStoreReads.exportCards(review.store, documentId: doc.id, templateId: templateId) } catch {
+                return // annulation seulement
+            }
+            guard let list = read else {
                 error = String(localized: "Les cartes de ce document n'ont pas pu être lues. Partage le journal de diagnostic.")
                 return
             }
-            let list = all
-                .filter { $0.templateId == templateId && $0.sourceDocumentId == doc.id }
             guard !list.isEmpty else { error = String(localized: "Aucune carte créée depuis ce document."); return }
             cards = (list, template, review.store.mediaRoot)
         }

@@ -72,10 +72,12 @@ final class ExportDiagnosedReadsTests: XCTestCase {
         for leak in [docId, "secret", "Titre", "/"] { XCTAssertFalse(text.contains(leak), text, file: file, line: line) }
     }
 
-    func ocrJSON(_ text: String) throws -> Data {
+    /// `edited` : ligne corrigée à la main (comme une correction de l'utilisateur enregistrée).
+    func ocrJSON(_ text: String, edited: Bool = false) throws -> Data {
         let box = NormBox(x: 0.1, y: 0.1, w: 0.2, h: 0.05)
-        return try JSONEncoder().encode(OCRPage(engine: "e", lines: [OCRLine(text: text, box: box, charBoxes: [], measuredCharBoxes: false,
-                                                                               vertical: false, confidence: 1)], durationMs: 1))
+        var line = OCRLine(text: text, box: box, charBoxes: [], measuredCharBoxes: false, vertical: false, confidence: 1)
+        if edited { line.edited = true }
+        return try JSONEncoder().encode(OCRPage(engine: "e", lines: [line], durationMs: 1))
     }
 
     /// Données témoins : pages 0 à 2 annotées, page 4 hors de la plage demandée (1...2 sauf mention).
@@ -87,7 +89,8 @@ final class ExportDiagnosedReadsTests: XCTestCase {
         try db.save(InkDrawing(documentId: docId, pageIndex: 2, data: PKDrawing().dataRepresentation() + Data([1])), isEmpty: false)
         let old = Date(timeIntervalSince1970: 100), new = Date(timeIntervalSince1970: 200)
         try db.save(OCRResultRecord(documentId: docId, pageIndex: 1, engine: "ancien", json: try ocrJSON("ancien"), durationMs: 1, createdAt: old))
-        try db.save(OCRResultRecord(documentId: docId, pageIndex: 1, engine: "récent", json: try ocrJSON("récent"), durationMs: 1, createdAt: new))
+        try db.save(OCRResultRecord(documentId: docId, pageIndex: 1, engine: "récent", json: try ocrJSON("récent", edited: true), durationMs: 1,
+                                    createdAt: new))
         try db.save(OCRResultRecord(documentId: docId, pageIndex: 2, engine: "vide",
                                     json: try JSONEncoder().encode(OCRPage(engine: "vide", lines: [], durationMs: 1)), durationMs: 1))
         try db.save(OCRResultRecord(documentId: docId, pageIndex: 4, engine: "hors", json: try ocrJSON("hors"), durationMs: 1))
@@ -119,6 +122,7 @@ final class ExportDiagnosedReadsTests: XCTestCase {
         XCTAssertNotNil(a.ink[2])
         XCTAssertEqual(a.ocr.keys.sorted(), [1], "page 2 : OCR sans ligne ignoré ; page 4 hors plage")
         XCTAssertEqual(a.ocr[1]?.lines.map(\.text), ["récent"], "le plus récent l'emporte")
+        XCTAssertEqual(a.ocr[1]?.hasManualEdits, true, "correction à la main conservée")
         XCTAssertEqual([c.highlights, c.comments, c.ink, c.ocr, c.decode], [1, 1, 2, 1, 3])
         XCTAssertTrue(events.isEmpty)
     }
@@ -154,6 +158,8 @@ final class ExportDiagnosedReadsTests: XCTestCase {
     /// d'encre à la deuxième page, après une vraie lecture de la première.
     func testInkDatabaseFailureStopsTheExportWithOneEvent() throws {
         try seed()
+        try db.save(InkDrawing(documentId: docId, pageIndex: 1, data: PKDrawing().dataRepresentation() + Data([2])), isEmpty: false)
+        XCTAssertNotNil(try db.inkDrawing(documentId: docId, pageIndex: 1), "la première page lue porte de l'encre")
         let failing: (AppDatabase) throws -> InkDrawing? = { db in
             try db.writer.read { try $0.execute(sql: "SELECT * FROM inkDrawing_absente") }
             return nil
@@ -163,15 +169,17 @@ final class ExportDiagnosedReadsTests: XCTestCase {
         for attempt in 1...2 {
             let c = Counter()
             var s = counting(c)
+            var visited: [Int] = []
             s.ink = { db, id, page in
                 c.ink += 1
+                visited.append(page)
                 return page == 1 ? try db.inkDrawing(documentId: id, pageIndex: page) : try failing(db)
             }
             XCTAssertThrowsError(try ExportReads.annotations(db, documentId: docId, pages: 1...3, sources: s, filter: filter, report: report)) {
                 XCTAssertEqual($0 as? ExportReads.AnnotationsUnreadable, ExportReads.AnnotationsUnreadable())
             }
-            XCTAssertEqual([c.highlights, c.comments, c.ink, c.ocr, c.decode], [1, 1, 2, 0, 0],
-                           "page 1 lue, échec à la page 2 : ni page 3, ni OCR")
+            XCTAssertEqual(visited, [1, 2], "page 1 lue (avec encre), arrêt exactement à la page 2, jamais la page 3")
+            XCTAssertEqual([c.highlights, c.comments, c.ink, c.ocr, c.decode], [1, 1, 2, 0, 0], "ni OCR ni décodage après l'échec")
             XCTAssertEqual(events.count, attempt, "non plafonné")
         }
         for event in events { assertFallback(event, "export_encre_lecture", cause: expected) }
@@ -265,42 +273,49 @@ final class ExportDiagnosedReadsTests: XCTestCase {
 
     // MARK: - Sites 8 à 10 (textes IA et traductions)
 
-    func testTextMissingIsSilentAndRealFailuresAreCapped() throws {
+    func testTextEachStepMissingIsSilentAndRealFailuresAreCapped() throws {
         let good = folder.appendingPathComponent("ia.md"), missing = folder.appendingPathComponent("absent.md")
+        let blank = folder.appendingPathComponent("vide.md")
         let locked = folder.appendingPathComponent("verrou.md"), latin = folder.appendingPathComponent("latin.md")
         try Data("テキスト".utf8).write(to: good)
+        try Data().write(to: blank)
         try Data("x".utf8).write(to: locked)
         chmod(locked.path, 0o000)
         try Data([0xFF, 0xFE, 0xFD]).write(to: latin)
-        var reads = 0
-        let counting: (URL) throws -> String = { reads += 1; return try String(contentsOf: $0, encoding: .utf8) }
-        let filter = DiagnosticOnceFilter()
-        func read(_ url: URL, _ step: StaticString = "export_lecture_ia_illisible") -> String? {
-            ExportReads.text(url, step: step, documentId: docId, filter: filter, report: report, read: counting)
-        }
-        let blank = folder.appendingPathComponent("vide.md")
-        try Data().write(to: blank)
-        XCTAssertEqual(read(blank), "", "fichier vide : texte vide, l'appelant passe au repli")
-        XCTAssertEqual(read(good), "テキスト")
-        XCTAssertNil(read(missing), "page pas encore lue")
-        XCTAssertTrue(events.isEmpty)
         let lockedCause = try measured { try String(contentsOf: locked, encoding: .utf8) }
         let latinCause = try measured { try String(contentsOf: latin, encoding: .utf8) }
         XCTAssertNotEqual(lockedCause, latinCause)
-        for _ in 0..<2 { XCTAssertNil(read(locked)); XCTAssertNil(read(latin)) }
-        XCTAssertNil(read(locked, "export_traduction_fr_illisible"))
-        XCTAssertNil(read(locked, "export_traduction_en_illisible"))
-        XCTAssertEqual(reads, 9)
-        XCTAssertEqual(events.count, 4, "une émission par (étape, cause)")
-        assertFallback(events[0], "export_lecture_ia_illisible", cause: lockedCause)
-        assertFallback(events[1], "export_lecture_ia_illisible", cause: latinCause)
-        assertFallback(events[2], "export_traduction_fr_illisible", cause: lockedCause)
-        assertFallback(events[3], "export_traduction_en_illisible", cause: lockedCause)
+        let steps: [StaticString] = ["export_lecture_ia_illisible", "export_traduction_fr_illisible", "export_traduction_en_illisible"]
+        let filter = DiagnosticOnceFilter()
+        for step in steps {
+            var reads = 0
+            let counting: (URL) throws -> String = { reads += 1; return try String(contentsOf: $0, encoding: .utf8) }
+            func read(_ url: URL) -> String? {
+                ExportReads.text(url, step: step, documentId: docId, filter: filter, report: report, read: counting)
+            }
+            let before = events.count
+            XCTAssertEqual(read(good), "テキスト", "\(step)")
+            XCTAssertEqual(read(blank), "", "\(step) : fichier vide, l'appelant passe au repli")
+            XCTAssertNil(read(missing), "\(step) : absent, page pas encore lue")
+            XCTAssertEqual(events.count, before, "\(step) : nominal, vide et absent silencieux")
+            for _ in 0..<2 { XCTAssertNil(read(locked)); XCTAssertNil(read(latin)) }
+            XCTAssertEqual(reads, 7, "\(step) : chaque lecture faite")
+            XCTAssertEqual(events.count, before + 2, "\(step) : une émission par cause")
+            assertFallback(events[before], "\(step)", cause: lockedCause)
+            assertFallback(events[before + 1], "\(step)", cause: latinCause)
+        }
+        XCTAssertEqual(events.count, 6, "étapes indépendantes : même cause, étape distincte, nouvelle émission")
     }
 
     // MARK: - Site 11 (rotations)
 
     func testPageTransforms() throws {
+        var emptyReads = 0
+        XCTAssertEqual(ExportReads.pageTransforms(db, documentId: docId, filter: DiagnosticOnceFilter(), report: report,
+                                                  read: { emptyReads += 1; return try $0.pageTransforms(documentId: $1) }), [:],
+                       "table présente sans ligne : dictionnaire vide normal")
+        XCTAssertEqual(emptyReads, 1)
+        XCTAssertTrue(events.isEmpty)
         try db.save(PageTransform(documentId: docId, pageIndex: 3, rotation: 90))
         XCTAssertEqual(ExportReads.pageTransforms(db, documentId: docId, filter: DiagnosticOnceFilter(), report: report).mapValues(\.rotation),
                        [3: 90])
@@ -318,5 +333,22 @@ final class ExportDiagnosedReadsTests: XCTestCase {
         assertFallback(events.first, "export_rotations_lecture", cause: expected)
         _ = ExportReads.pageTransforms(db, documentId: docId, filter: DiagnosticOnceFilter(), report: report)
         XCTAssertEqual(events.count, 2, "filtre vierge : réémet")
+    }
+
+    // MARK: - Annulation aux autres frontières
+
+    func testCancellationAtOtherBoundariesIsSilent() throws {
+        var calls = 0
+        let filter = DiagnosticOnceFilter()
+        XCTAssertNil(ExportReads.equalizationReference(db, documentId: docId, filter: filter, report: report,
+                                                       read: { _, _ in calls += 1; throw CancellationError() }))
+        XCTAssertNil(ExportReads.text(folder.appendingPathComponent("x.md"), step: "export_lecture_ia_illisible", documentId: docId,
+                                      filter: filter, report: report, read: { _ in calls += 1; throw CancellationError() }))
+        XCTAssertEqual(ExportReads.pageTransforms(db, documentId: docId, filter: filter, report: report,
+                                                  read: { _, _ in calls += 1; throw CancellationError() }), [:])
+        XCTAssertEqual(calls, 3, "chaque lecture faite, même repli")
+        XCTAssertTrue(events.isEmpty, "annulation : jamais un repli")
+        XCTAssertEqual(filter.saturated, 0)
+        XCTAssertTrue(filter.admit("export_reference_egalisation", .annulee), "filtre vierge : rien n'a été admis pour l'annulation")
     }
 }

@@ -26,8 +26,8 @@ class EqualizationWiringTests(unittest.TestCase):
         export = (APP / "Library/DocumentExport.swift").read_text(encoding="utf-8")
         self.assertEqual(export.count("applyAppRotation(page, extra: rotations[index])"), 2)
         self.assertIn("PageTransform.effectiveRotation(intrinsic: page.rotation, additional: extra)", export)
-        # PLAN-DIAG-001 E3 tranche 6 : même lecture, via `ExportReads.pageTransforms` (repli journalisé).
-        self.assertIn("ExportReads.pageTransforms(model.database, documentId: doc.id).mapValues(\\.rotation)", export)
+        # PLAN-DIAG-001 E3 tranche 6 : la lecture des rotations passe par `ExportReads.pageTransforms`, éprouvée dans
+        # `OCRKitTests/ExportDiagnosedReadsTests` ; son raccord est tenu par le gel `test_diagnostic_export_frozen.py`.
 
     def test_reader_and_export_share_the_stored_reference(self):
         reader = (APP / "Reader/ReaderController.swift").read_text(encoding="utf-8")
