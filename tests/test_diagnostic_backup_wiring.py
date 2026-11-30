@@ -215,7 +215,10 @@ def unsupported_forms(text):
     # Liste blanche des interpolations : une expression simple sur une ligne, sans commentaire ni chaîne imbriquée
     # autre qu'un littéral court (ex. `\(removed)`, `\(Diagnostics.describe(error))`, `\(folder.lastPathComponent)`).
     for inner in interpolations(text):
-        if "\n" in inner or "//" in inner or "/*" in inner or not re.fullmatch(r'[\w.(), :"\-\[\]?]*', inner):
+        # Aucune chaîne dans une interpolation, sauf `""` et un indice `["mot"]` : une parenthèse entre guillemets ne peut
+        # donc pas fausser les bornes lues.
+        bare = re.sub(r'\["[a-z]+"\]', "[]", inner).replace('""', "")
+        if "\n" in inner or "//" in inner or "/*" in inner or not re.fullmatch(r"[\w.(), :\-\[\]?]*", bare):
             bad.append("interpolation non simple : " + inner[:40])
     return bad
 
@@ -442,6 +445,8 @@ class DiagnosticBackupWiringTests(unittest.TestCase):
         one_line = self.app.replace(target, 'let _ = "\\(/* ' + target + ' */ 0)"', 1)
         self.assertNotEqual(log_guard_failures(one_line), [])
         self.assertEqual(log_guard_failures(self.app), [], "les interpolations actuelles restent acceptées")
+        quoted = self.app.replace(target, 'Diagnostics.log("Exemple : \\(String(")"))", "sauvegarde")', 1)
+        self.assertNotEqual(log_guard_failures(quoted), [], "chaîne avec parenthèse dans une interpolation : refusée")
 
     def test_inventory_sees_parenthesised_calls_and_ignores_commented_ones(self):
         """Témoins synthétiques sur une copie du fichier : appel supplémentaire entre parenthèses, appel obligatoire mis
