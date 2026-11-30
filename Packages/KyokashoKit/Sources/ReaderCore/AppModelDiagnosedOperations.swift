@@ -52,7 +52,8 @@ public enum AppModelOperations {
         let read = read ?? { try $0.storedValueStrictly(AppSettings.self, forKey: AppDatabase.appSettingsKey) }
         do { return LoadedSetting(value: try read(database) ?? AppSettings(), failed: false) } catch {
             fallback("reglages_app_illisibles", .app, error, filter: nil, report: report)
-            return LoadedSetting(value: AppSettings(), failed: true)
+            // Une annulation n'est pas un réglage illisible : même défaut, sans message.
+            return LoadedSetting(value: AppSettings(), failed: !(error is CancellationError))
         }
     }
 
@@ -62,7 +63,8 @@ public enum AppModelOperations {
         let read = read ?? { try $0.storedValueStrictly(ReaderSettings.self, forKey: AppDatabase.readerDefaultsKey) }
         do { return LoadedSetting(value: try read(database) ?? .default, failed: false) } catch {
             fallback("reglages_lecteur_illisibles", .app, error, filter: nil, report: report)
-            return LoadedSetting(value: .default, failed: true)
+            // Une annulation n'est pas un réglage illisible : même défaut, sans message.
+            return LoadedSetting(value: .default, failed: !(error is CancellationError))
         }
     }
 

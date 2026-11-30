@@ -76,19 +76,22 @@ final class AppModelOperationsTests: XCTestCase {
         var calls = 0
         let counting: (URL) throws -> Void = { calls += 1; try FileManager.default.createDirectory(at: $0, withIntermediateDirectories: true) }
         AppModelOperations.createFolder(bench, report: report, create: counting)
+        try Data("garde".utf8).write(to: bench.appendingPathComponent("témoin.txt"))
         AppModelOperations.createFolder(bench, report: report, create: counting)
+        XCTAssertEqual(try Data(contentsOf: bench.appendingPathComponent("témoin.txt")), Data("garde".utf8), "contenu conservé")
         var isDir: ObjCBool = false
         XCTAssertTrue(FileManager.default.fileExists(atPath: bench.path, isDirectory: &isDir) && isDir.boolValue)
         XCTAssertEqual(calls, 2)
         XCTAssertTrue(events.isEmpty, "créé puis déjà présent : silence")
-        let locked = folder.appendingPathComponent("verrou", isDirectory: true)
-        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
-        chmod(locked.path, 0o555)
-        let target = locked.appendingPathComponent("Bench", isDirectory: true)
+        // Vrai refus : un fichier ordinaire occupe la place d'un parent.
+        let blocker = folder.appendingPathComponent("parent")
+        try Data("fichier".utf8).write(to: blocker)
+        let target = blocker.appendingPathComponent("Bench", isDirectory: true)
         let expected = try measured { try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true) }
         AppModelOperations.createFolder(target, report: report, create: counting)
         XCTAssertEqual(calls, 3)
         XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
+        XCTAssertEqual(try Data(contentsOf: blocker), Data("fichier".utf8), "fichier bloquant intact")
         XCTAssertEqual(events.count, 1)
         assertFallback(events.first, "app_dossier_bench", zone: .app, cause: expected)
     }
@@ -106,6 +109,7 @@ final class AppModelOperationsTests: XCTestCase {
         XCTAssertEqual(reads, 2)
         XCTAssertEqual(a.value, AppSettings()); XCTAssertFalse(a.failed)
         XCTAssertEqual(r.value, .default); XCTAssertFalse(r.failed)
+        XCTAssertEqual(try db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM setting") }, 0, "aucune ligne créée")
         var settings = AppSettings()
         settings.ocrAutoCurrentPage = !settings.ocrAutoCurrentPage
         try db.setAppSettings(settings)
@@ -117,6 +121,15 @@ final class AppModelOperationsTests: XCTestCase {
         XCTAssertEqual(r2.value, reader); XCTAssertFalse(r2.failed)
         XCTAssertEqual(a2.value, try db.appSettings(), "même résultat que la lecture partagée")
         XCTAssertEqual(r2.value, try db.readerDefaults())
+        // Ancien JSON valide mais incomplet : lu comme avant (décodeurs tolérants inchangés), sans réécriture.
+        try raw("{\"autoCrop\": true}", key: AppDatabase.readerDefaultsKey)
+        try raw("{}", key: AppDatabase.appSettingsKey)
+        let r3 = AppModelOperations.readerDefaults(db, report: report), a3 = AppModelOperations.appSettings(db, report: report)
+        XCTAssertFalse(r3.failed); XCTAssertFalse(a3.failed)
+        XCTAssertEqual(r3.value, try db.readerDefaults()); XCTAssertTrue(r3.value.autoCrop)
+        XCTAssertEqual(a3.value, try db.appSettings())
+        XCTAssertEqual(try db.writer.read { try String.fetchOne($0, sql: "SELECT value FROM setting WHERE key = 'reader.defaults'") },
+                       "{\"autoCrop\": true}", "aucune réécriture")
         XCTAssertTrue(events.isEmpty)
     }
 
@@ -132,6 +145,12 @@ final class AppModelOperationsTests: XCTestCase {
             XCTAssertEqual(r.value, .default); XCTAssertTrue(r.failed)
         }
         XCTAssertEqual(events.count, 4, "non plafonné : lu une fois par lancement")
+        let stored = try db.writer.read { try String.fetchAll($0, sql: "SELECT value FROM setting ORDER BY key") }
+        XCTAssertEqual(stored, ["pas du json", "[1, 2]"], "valeurs illisibles laissées telles quelles, autre clé intacte")
+        for event in events {
+            let line = DiagnosticLine.event(event, at: Date(timeIntervalSince1970: 0))
+            for leak in ["pas du json", "[1, 2]", "app.settings", "reader.defaults"] { XCTAssertFalse(line.contains(leak), line) }
+        }
         assertFallback(events[0], "reglages_app_illisibles", zone: .app, cause: appCause)
         assertFallback(events[1], "reglages_lecteur_illisibles", zone: .app, cause: readerCause)
     }
@@ -147,17 +166,27 @@ final class AppModelOperationsTests: XCTestCase {
         assertFallback(events[1], "reglages_lecteur_illisibles", zone: .app, cause: expected)
     }
 
-    func testSettingsCancellationIsSilentButKeepsDefault() {
-        let a = AppModelOperations.appSettings(db, report: report, read: { _ in throw CancellationError() })
-        XCTAssertEqual(a.value, AppSettings())
+    func testSettingsCancellationIsSilentDefaultAndNotFailed() {
+        var calls = 0
+        let a = AppModelOperations.appSettings(db, report: report, read: { _ in calls += 1; throw CancellationError() })
+        let r = AppModelOperations.readerDefaults(db, report: report, read: { _ in calls += 1; throw CancellationError() })
+        XCTAssertEqual(calls, 2)
+        XCTAssertEqual(a.value, AppSettings()); XCTAssertFalse(a.failed, "annulation : pas de message")
+        XCTAssertEqual(r.value, .default); XCTAssertFalse(r.failed)
         XCTAssertTrue(events.isEmpty)
     }
 
     // MARK: - Site 5 (dossiers)
 
     func testFoldersNominalAndFailure() throws {
-        let created = try db.createFolder(name: "Dossier témoin", space: "etude")
-        XCTAssertEqual(AppModelOperations.folders(db, report: report).folders.map(\.id), [created.id])
+        XCTAssertEqual(AppModelOperations.folders(db, report: report), LibraryFolders(), "base vide")
+        try db.save(LibraryDocument(id: docId, title: "Titre secret", originalFileName: "livre-secret.pdf", pageCount: 3, fileSize: 1))
+        _ = try db.createFolder(name: "Zèbre", space: LibrarySpace.study.rawValue)
+        let created = try db.createFolder(name: "Abeille", space: LibrarySpace.study.rawValue, moving: [docId])
+        let read = AppModelOperations.folders(db, report: report)
+        XCTAssertEqual(read, try db.libraryFolders(), "dossiers ordonnés et appartenance identiques à la lecture directe")
+        XCTAssertEqual(read.folders.map(\.name), ["Abeille", "Zèbre"])
+        XCTAssertEqual(read.membership, [docId: created.id])
         XCTAssertTrue(events.isEmpty)
         try execute("ALTER TABLE folder RENAME TO folder_cache")
         let expected = try measured { try self.db.libraryFolders() }
@@ -189,7 +218,7 @@ final class AppModelOperationsTests: XCTestCase {
         let expected = try measured { try FileManager.default.removeItem(at: kept) }
         for _ in 0..<2 { AppModelOperations.removeImportedCopy(kept, filter: filter, report: report, remove: counting) }
         XCTAssertEqual(calls, 4)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path), "copie laissée comme avant")
+        XCTAssertEqual(try Data(contentsOf: kept), Data("pdf".utf8), "copie laissée comme avant, octet pour octet")
         XCTAssertEqual(events.count, 1, "plafond")
         assertFallback(events.first, "import_copie_non_effacee", zone: .importation, cause: expected)
         AppModelOperations.removeImportedCopy(kept, filter: DiagnosticOnceFilter(), report: report)
@@ -199,12 +228,19 @@ final class AppModelOperationsTests: XCTestCase {
     // MARK: - Sites 7 et 10 (relecture des documents)
 
     func testDocumentsNominalAndFailureKeepCurrentList() throws {
-        let stored = LibraryDocument(id: docId, title: "Titre secret", originalFileName: "livre-secret.pdf", pageCount: 3, fileSize: 1)
-        try db.save(stored)
         let current = [LibraryDocument(id: "en-memoire", title: "Mémoire", originalFileName: "m.pdf", pageCount: 1, fileSize: 1)]
         for step: StaticString in ["corbeille_restauration_relecture", "suppression_echec_relecture"] {
-            XCTAssertEqual(AppModelOperations.documents(db, step: step, current: current, report: report).map(\.id), [docId])
+            XCTAssertEqual(AppModelOperations.documents(db, step: step, current: current, report: report), [], "vide lu : pas de repli")
         }
+        try db.save(LibraryDocument(id: "ancien", title: "Ancien", originalFileName: "a.pdf", pageCount: 1, fileSize: 1,
+                                    importedAt: Date(timeIntervalSince1970: 100)))
+        try db.save(LibraryDocument(id: docId, title: "Titre secret", originalFileName: "livre-secret.pdf", pageCount: 3, fileSize: 1,
+                                    importedAt: Date(timeIntervalSince1970: 200)))
+        for step: StaticString in ["corbeille_restauration_relecture", "suppression_echec_relecture"] {
+            XCTAssertEqual(AppModelOperations.documents(db, step: step, current: current, report: report).map(\.id), [docId, "ancien"],
+                           "même ordre que la lecture directe")
+        }
+        XCTAssertEqual(try db.allDocuments().map(\.id), [docId, "ancien"])
         XCTAssertTrue(events.isEmpty)
         try execute("ALTER TABLE document RENAME TO document_cache")
         let expected = try measured { try self.db.allDocuments() }
@@ -225,6 +261,13 @@ final class AppModelOperationsTests: XCTestCase {
     func testPrintedNumbersFailureIsCapped() throws {
         XCTAssertEqual(AppModelOperations.printedNumbers(db, filter: DiagnosticOnceFilter(), report: report).count, 0)
         XCTAssertTrue(events.isEmpty, "table vide : silence")
+        try db.save(LibraryDocument(id: docId, title: "Titre secret", originalFileName: "livre-secret.pdf", pageCount: 3, fileSize: 1))
+        for (position, number) in [(1, "NULL"), (0, "12"), (2, "14")] {
+            try execute("INSERT INTO pageIdentity (documentId, position, pageId, printedNumber) VALUES ('\(docId)', \(position), 'p\(position)', \(number))")
+        }
+        XCTAssertEqual(AppModelOperations.printedNumbers(db, filter: DiagnosticOnceFilter(), report: report), [docId: [12, nil, 14]])
+        XCTAssertEqual(try db.printedNumbers(), [docId: [12, nil, 14]])
+        XCTAssertTrue(events.isEmpty)
         try execute("ALTER TABLE pageIdentity RENAME TO pageIdentity_cache")
         let expected = try measured { try self.db.printedNumbers() }
         var reads = 0
@@ -243,15 +286,19 @@ final class AppModelOperationsTests: XCTestCase {
     func testDraftsRemovedMissingSilentLockedEmitsWithRef() throws {
         let store = NoteDraftStore(folder: folder.appendingPathComponent("Brouillons", isDirectory: true))
         try store.write([1: "brouillon"], documentId: docId)
+        try store.write([1: "voisin"], documentId: "voisin")
         var calls = 0
         let counting: (String) throws -> Void = { calls += 1; try store.removeAll(documentId: $0) }
         AppModelOperations.removeDrafts(documentId: docId, report: report, remove: counting)
         XCTAssertFalse(FileManager.default.fileExists(atPath: store.url(documentId: docId).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.url(documentId: "voisin").path), "brouillon voisin préservé")
         AppModelOperations.removeDrafts(documentId: docId, report: report, remove: counting)
         XCTAssertEqual(calls, 2)
         XCTAssertTrue(events.isEmpty, "effacé puis absent : silence")
         try store.write([2: "autre"], documentId: docId)
         chmod(store.folder.path, 0o555)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.url(documentId: docId).path), "fichier visible au prétest")
+        XCTAssertThrowsError(try store.removeAll(documentId: docId), "le vrai removeAll lève")
         let expected = try measured { try FileManager.default.removeItem(at: store.url(documentId: self.docId)) }
         AppModelOperations.removeDrafts(documentId: docId, report: report, remove: counting)
         XCTAssertEqual(calls, 3)
