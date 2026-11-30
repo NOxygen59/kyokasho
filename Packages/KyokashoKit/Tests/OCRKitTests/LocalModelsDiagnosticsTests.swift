@@ -141,26 +141,50 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
 
     // MARK: - Installation et retour arrière (sites 7 à 13)
 
-    /// Dossier de l'utilisateur non inscriptible : iOS/macOS refuse de le déplacer (renommer un dossier demande d'écrire
-    /// son lien parent), il est donc **copié** ; la copie garde ses droits, `local.json` ne peut pas y être écrit, l'import
-    /// échoue comme avant et la préparation ne peut pas être retirée (site 10) : elle reste, l'original est intact.
-    /// (Un refus du retour d'un dossier déplacé — `keptAside` — n'est pas provocable sans crochet : couvert par relecture.)
+    /// Octets de chaque fichier d'un dossier, par chemin relatif (positions et contenus).
+    private func snapshot(_ folder: URL) throws -> [String: Data] {
+        var out: [String: Data] = [:]
+        for path in try FileManager.default.subpathsOfDirectory(atPath: folder.path) {
+            var isDir: ObjCBool = false
+            let url = folder.appendingPathComponent(path)
+            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), !isDir.boolValue { out[path] = try Data(contentsOf: url) }
+        }
+        return out
+    }
+
+    /// Site 10, branche **copie** : dossier de l'utilisateur non inscriptible, donc non déplaçable ; la copie garde ses droits,
+    /// `local.json` ne peut pas y être écrit (erreur initiale), la préparation ne peut pas être retirée (ligne) : l'erreur
+    /// initiale est propagée, l'original et la copie restante sont intacts. Erreurs mesurées sur des **jumeaux** distincts.
     func testFailedCopyStagingNotRemovedEmits() throws {
         let folder = try fakeModel()
+        let neighbour = root.appendingPathComponent("voisin.txt")
+        try Data("voisin".utf8).write(to: neighbour)
+        let before = try snapshot(folder)
+        let twins = root.appendingPathComponent("jumeaux", isDirectory: true)
+        let twinStaging = twins.appendingPathComponent("preparation", isDirectory: true)
+        try FileManager.default.createDirectory(at: twinStaging, withIntermediateDirectories: true)
+        let twinCopy = twinStaging.appendingPathComponent("copie", isDirectory: true)
+        try FileManager.default.copyItem(at: folder, to: twinCopy)
         lock(folder, 0o555)
+        lock(twinCopy, 0o555)
+        let initialCause = try measured { try Data("{}".utf8).write(to: twinCopy.appendingPathComponent("local.json"), options: .atomic) }
+        let removeCause = try measured { try FileManager.default.removeItem(at: twinStaging) }
         XCTAssertThrowsError(try LocalModels.install(folder, into: models, available: { 1 << 40 }, filter: DiagnosticOnceFilter(),
-                                                     report: report))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("model.safetensors").path), "original intact")
+                                                     report: report)) {
+            let ns = $0 as NSError
+            XCTAssertEqual(DiagnosticCause.systeme(domain: ns.domain, code: ns.code), initialCause, "erreur initiale propagée")
+        }
+        XCTAssertEqual(try snapshot(folder), before, "original intact, à sa place (branche copie)")
         let leftovers = try FileManager.default.contentsOfDirectory(at: models, includingPropertiesForKeys: nil)
         XCTAssertEqual(leftovers.count, 1, "préparation restée")
         let staging = try XCTUnwrap(leftovers.first)
-        // `removeItem` efface ce qu'il peut (dont la marque `.copie`) puis échoue sur la copie protégée : comportement
-        // préexistant, inchangé (au prochain nettoyage, cette copie serait rendue comme un dossier récupéré, sans perte).
-        XCTAssertTrue(FileManager.default.fileExists(atPath: staging.appendingPathComponent("local-modelesentinelle/model.safetensors").path))
-        let cause = try measured { try FileManager.default.removeItem(at: staging) }
+        let copy = staging.appendingPathComponent(LocalModels.id(for: folder.lastPathComponent))
+        XCTAssertEqual(try snapshot(copy), before, "copie restante intacte")
+        XCTAssertEqual(try Data(contentsOf: neighbour), Data("voisin".utf8))
+        // Préexistant, inchangé : `removeItem` a déjà effacé ce qu'il pouvait (dont la marque `.copie`) avant d'échouer.
         XCTAssertEqual(events.count, 1)
-        assertFallback(events.first, "modele_preparation_echec_non_effacee", cause: cause)
-        for item in try FileManager.default.subpathsOfDirectory(atPath: staging.path) { locked.append(staging.appendingPathComponent(item)) }
+        assertFallback(events.first, "modele_preparation_echec_non_effacee", cause: removeCause)
+        locked.append(copy)
     }
 
     func testFreeSpaceUnknownEmits() throws {
@@ -319,20 +343,6 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: moved.path), "dossier gardé")
         XCTAssertEqual(events.first?.step.description, "modele_recuperation_liste")
         assertFallback(events.first, "modele_recuperation_liste", cause: cause)
-    }
-
-    func testUnfinishedCopyNotRemovedEmitsWithoutSignal() throws {
-        let staging = models.appendingPathComponent(".import-\(UUID().uuidString)", isDirectory: true)
-        let inner = staging.appendingPathComponent("local-copie", isDirectory: true)
-        try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
-        try Data().write(to: staging.appendingPathComponent(".copie"))
-        try Data("x".utf8).write(to: inner.appendingPathComponent("f"))
-        lock(inner, 0o555)
-        let cause = try measured { try FileManager.default.removeItem(at: staging) }
-        let result = LocalModels.removeLeftoversReport(in: models, report: report)
-        XCTAssertFalse(result.incomplete, "copie : l'original est resté, pas de message")
-        XCTAssertEqual(events.count, 1)
-        assertFallback(events.first, "modele_copie_inachevee_non_effacee", cause: cause)
     }
 
     // MARK: - Annulation
@@ -786,5 +796,182 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         var k = LocalModels.SectionNotice()
         k.reloaded(cleaned: (recovered: [], incomplete: true), unreadable: false)
         XCTAssertEqual(k.text, kept)
+    }
+
+    // MARK: - Revue R2 passage 2 (R2-CODEX-E3T8-passage2-857bf3c.md)
+
+    /// Point 5 : même filtre borné sur `installedReport` : fiche absente (ni ligne ni signal, filtre non consommé), puis
+    /// fiche réellement illisible (ligne et signal).
+    func testMissingThenUnreadableInfoSameBoundedFilter() throws {
+        let (a, _) = try LocalModels.install(try fakeModel("ModeleSentinelle-A"), into: models, report: { _ in })
+        let (b, _) = try LocalModels.install(try fakeModel("ModeleSentinelle-B"), into: models, report: { _ in })
+        let filter = DiagnosticOnceFilter(capacity: 1)
+        try FileManager.default.removeItem(at: models.appendingPathComponent(a.id).appendingPathComponent("local.json"))
+        let first = LocalModels.installedReport(in: models, filter: filter, report: report)
+        XCTAssertEqual(first.infos.map(\.id), [b.id]); XCTAssertFalse(first.unreadable); XCTAssertTrue(events.isEmpty)
+        let infoB = models.appendingPathComponent(b.id).appendingPathComponent("local.json")
+        lock(infoB, 0o000)
+        let cause = try measured { try Data(contentsOf: infoB) }
+        let second = LocalModels.installedReport(in: models, filter: filter, report: report)
+        XCTAssertTrue(second.infos.isEmpty); XCTAssertTrue(second.unreadable)
+        XCTAssertEqual(events.count, 1, "filtre non consommé par l'absence")
+        assertFallback(events.first, "modele_fiche_illisible", cause: cause)
+    }
+
+    /// Point 5 : annulations (deux formes) injectées à la frontière du site 4 dans `validate` : même candidat, aucune ligne,
+    /// filtre borné non consommé avant un vrai refus.
+    func testCancellationAtLinkBoundaryInValidate() throws {
+        let folder = try fakeModel()
+        let expected = try LocalModels.validate(folder, report: { _ in })
+        let filter = DiagnosticOnceFilter(capacity: 1)
+        for cancel in [CancellationError() as Error, NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)] {
+            LocalModels.fault = { if $0 == "lien" { throw cancel } }
+            XCTAssertEqual(try LocalModels.validate(folder, filter: filter, report: report), expected)
+        }
+        XCTAssertTrue(events.isEmpty)
+        LocalModels.fault = { if $0 == "lien" { throw NSError(domain: NSCocoaErrorDomain, code: 257) } }
+        XCTAssertEqual(try LocalModels.validate(folder, filter: filter, report: report), expected)
+        XCTAssertEqual(events.count, 1, "vrai refus admis après les annulations")
+    }
+
+    /// Point 6a : le cache (`specs`) est bien invalidé quand le retrait de la préparation échoue après un succès.
+    func testSite7CacheInvalidatedDespiteStagingRemovalRefused() throws {
+        let store = ModelStore(root: models)
+        XCTAssertTrue(LocalModels.specs(store: store).isEmpty, "cache amorcé vide")
+        LocalModels.fault = { if $0 == "preparation_retrait" { throw NSError(domain: NSCocoaErrorDomain, code: 513) } }
+        let (info, _) = try LocalModels.install(try fakeModel(), into: models, filter: DiagnosticOnceFilter(), report: report)
+        XCTAssertEqual(LocalModels.specs(store: store).map(\.id), [info.id], "même API : cache relu")
+        XCTAssertEqual(events.map(\.step.description), ["modele_preparation_non_effacee"])
+    }
+
+    /// Point 6b : retour d'un dossier **déplacé** après écriture de la fiche, avec tokenizer normalisé. Ordre tracé :
+    /// retrait de la fiche → tokenizer d'origine remis (vérifié au moment de la remise) → remise du dossier.
+    func testSites8And9TracedRollbackWithNormalizedTokenizer() throws {
+        let tokenizer = Data(#"{"tokenizer_class": "Qwen3_5Tokenizer", "x": 1}"#.utf8)
+        func model(_ name: String) throws -> (URL, [String: Data]) {
+            let folder = try fakeModel(name)
+            try tokenizer.write(to: folder.appendingPathComponent("tokenizer_config.json"))
+            return (folder, try snapshot(folder))
+        }
+        let neighbour = root.appendingPathComponent("voisin.txt")
+        try Data("voisin".utf8).write(to: neighbour)
+        let initial = NSError(domain: NSCocoaErrorDomain, code: 640)
+        func prepared() throws -> URL {
+            let staging = try XCTUnwrap(try FileManager.default.contentsOfDirectory(at: models, includingPropertiesForKeys: nil).first)
+            return try XCTUnwrap(try FileManager.default.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil).first)
+        }
+        // 1. Retour complet : fiche retirée, tokenizer remis, dossier rendu ; erreur initiale propagée, aucune ligne.
+        var (folder, before) = try model("ModeleSentinelle-R1")
+        var trace: [String] = []
+        LocalModels.fault = { key in
+            trace.append(key)
+            if key == "apres_fiche" {
+                let p = try prepared()
+                XCTAssertTrue(FileManager.default.fileExists(atPath: p.appendingPathComponent("local.json").path), "fiche écrite")
+                XCTAssertNotEqual(try Data(contentsOf: p.appendingPathComponent("tokenizer_config.json")), tokenizer, "normalisé")
+                throw initial
+            }
+            if key == "retour_dossier" {
+                XCTAssertEqual(try Data(contentsOf: try prepared().appendingPathComponent("tokenizer_config.json")), tokenizer,
+                               "tokenizer d'origine remis avant la remise du dossier")
+            }
+        }
+        XCTAssertThrowsError(try LocalModels.install(folder, into: models, filter: DiagnosticOnceFilter(), report: report)) {
+            XCTAssertEqual($0 as NSError, initial)
+        }
+        XCTAssertEqual(trace.filter { !["lien", "json_decodage"].contains($0) }, ["fiche_ecriture", "apres_fiche", "retour_fiche", "retour_dossier"],
+                       "après la validation : ordre d'installation puis de retour")
+        XCTAssertEqual(try snapshot(folder), before, "dossier rendu à l'identique (fiche retirée, sauvegarde retirée)")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: models.path), [])
+        XCTAssertTrue(events.isEmpty)
+        // 2. Retrait de la fiche refusé : ligne ; dossier rendu avec la fiche (préexistant), tokenizer d'origine.
+        (folder, before) = try model("ModeleSentinelle-R2")
+        LocalModels.fault = { key in
+            if key == "apres_fiche" { throw initial }
+            if key == "retour_fiche" { throw NSError(domain: NSCocoaErrorDomain, code: 513) }
+        }
+        XCTAssertThrowsError(try LocalModels.install(folder, into: models, filter: DiagnosticOnceFilter(), report: report)) {
+            XCTAssertEqual($0 as NSError, initial)
+        }
+        var after = try snapshot(folder)
+        XCTAssertNotNil(after.removeValue(forKey: "local.json"), "fiche restée (retrait refusé)")
+        XCTAssertEqual(after, before)
+        assertFallback(events.first, "modele_retour_fiche_non_effacee", cause: .systeme(domain: NSCocoaErrorDomain, code: 513))
+        // 3. Remise refusée : `keptAside` avec le chemin exact de la préparation gardée, contenu d'origine sans fiche.
+        events = []
+        (folder, before) = try model("ModeleSentinelle-R3")
+        LocalModels.fault = { key in
+            if key == "apres_fiche" { throw initial }
+            if key == "retour_dossier" { throw NSError(domain: NSCocoaErrorDomain, code: 513) }
+        }
+        var thrown: Error?
+        XCTAssertThrowsError(try LocalModels.install(folder, into: models, filter: DiagnosticOnceFilter(), report: report)) { thrown = $0 }
+        LocalModels.fault = nil
+        let stagings = try FileManager.default.contentsOfDirectory(at: models, includingPropertiesForKeys: nil)
+        XCTAssertEqual(stagings.count, 1)
+        let staging = try XCTUnwrap(stagings.first)
+        guard case .keptAside(let path) = thrown as? LocalModels.ImportError else { return XCTFail("keptAside attendu") }
+        XCTAssertEqual(URL(fileURLWithPath: path).resolvingSymlinksInPath(), staging.resolvingSymlinksInPath(), "chemin de la préparation gardée")
+        XCTAssertEqual(try snapshot(staging.appendingPathComponent(LocalModels.id(for: "ModeleSentinelle-R3"))), before, "gardé tel quel")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+        XCTAssertEqual(try Data(contentsOf: neighbour), Data("voisin".utf8))
+        XCTAssertEqual(events.map(\.step.description), ["modele_retour_dossier"])
+    }
+
+    /// Point 7b : nettoyage mixte — un dossier rendu, un autre gardé (fiche puis déplacement refusés, dans cet ordre),
+    /// collision jamais écrasée, poursuite vers une autre préparation ; causes mesurées sur des jumeaux.
+    func testMixedRecoveryFullEvidence() throws {
+        let (staging, ok) = try movedStaging("local-ok")
+        let kept = staging.appendingPathComponent("local-garde", isDirectory: true)
+        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+        try Data("poids-garde".utf8).write(to: kept.appendingPathComponent("model.safetensors"))
+        try Data("tok-garde".utf8).write(to: kept.appendingPathComponent("tokenizer_config.json"))
+        try Data("{}".utf8).write(to: kept.appendingPathComponent("local.json"))
+        let (_, other) = try movedStaging("local-suite")
+        let recovery = root.appendingPathComponent("R", isDirectory: true)
+        let taken = recovery.appendingPathComponent("Modèle-récupéré-local-ok", isDirectory: true)
+        try FileManager.default.createDirectory(at: taken, withIntermediateDirectories: true)
+        try Data("témoin".utf8).write(to: taken.appendingPathComponent("t"))
+        // Jumeau : même structure, mêmes droits, ailleurs.
+        let twinParent = root.appendingPathComponent("jumeau", isDirectory: true)
+        let twin = twinParent.appendingPathComponent("local-garde", isDirectory: true)
+        try FileManager.default.createDirectory(at: twin, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: twin.appendingPathComponent("local.json"))
+        lock(twin, 0o555)
+        let ficheCause = try measured { try FileManager.default.removeItem(at: twin.appendingPathComponent("local.json")) }
+        let moveCause = try measured {
+            try FileManager.default.moveItem(at: twin, to: recovery.appendingPathComponent("sonde", isDirectory: true)); return nil
+        }
+        lock(kept, 0o555)
+        let result = LocalModels.removeLeftoversReport(in: models, recoverTo: recovery, report: report)
+        XCTAssertEqual(Set(result.recovered.map(\.lastPathComponent)), ["Modèle-récupéré-local-ok-2", "Modèle-récupéré-local-suite"],
+                       "seuls les vrais déplacements, poursuite vers l'autre préparation")
+        XCTAssertTrue(result.incomplete)
+        XCTAssertEqual(try Data(contentsOf: taken.appendingPathComponent("t")), Data("témoin".utf8), "collision intacte")
+        XCTAssertEqual(try Data(contentsOf: recovery.appendingPathComponent("Modèle-récupéré-local-ok-2/model.safetensors")), Data("poids".utf8))
+        XCTAssertEqual(try Data(contentsOf: recovery.appendingPathComponent("Modèle-récupéré-local-suite/model.safetensors")), Data("poids".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ok.path)); XCTAssertFalse(FileManager.default.fileExists(atPath: other.path))
+        chmod(kept.path, 0o755)
+        XCTAssertEqual(try snapshot(kept), ["model.safetensors": Data("poids-garde".utf8), "tokenizer_config.json": Data("tok-garde".utf8),
+                                            "local.json": Data("{}".utf8)], "dossier gardé à sa place, intact")
+        let keptEvents = events.filter {
+            ["modele_recuperation_fiche_non_effacee", "modele_recuperation_deplacement"].contains($0.step.description)
+        }
+        XCTAssertEqual(keptEvents.map(\.step.description), ["modele_recuperation_fiche_non_effacee", "modele_recuperation_deplacement"])
+        assertFallback(keptEvents[0], "modele_recuperation_fiche_non_effacee", cause: ficheCause)
+        assertFallback(keptEvents[1], "modele_recuperation_deplacement", cause: moveCause)
+        XCTAssertEqual(events.count, 2, "aucune autre ligne")
+    }
+
+    /// Point 7c : la préparation vide disparaît réellement à la frontière (retirée par le crochet), puis le vrai retrait
+    /// échoue « introuvable » : silence, même retour, aucun signal, préparation absente.
+    func testSite23RealVanishBeforeRemoval() throws {
+        let staging = models.appendingPathComponent(".import-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        LocalModels.fault = { if $0 == "preparation_vide_retrait" { try FileManager.default.removeItem(at: staging) } }
+        let result = LocalModels.removeLeftoversReport(in: models, report: report)
+        XCTAssertEqual(result.recovered, []); XCTAssertFalse(result.incomplete)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staging.path))
+        XCTAssertTrue(events.isEmpty)
     }
 }

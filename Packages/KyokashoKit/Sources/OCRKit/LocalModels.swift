@@ -38,7 +38,7 @@ public enum LocalModels {
     /// posé hors des tests. Appelé juste avant une opération dont la panne n'est pas provocable de façon déterministe sur
     /// un dossier de test (même parent à l'aller et au retour, retrait d'un dossier vide…) ; une erreur levée y prend le
     /// chemin de production réel du `catch`. Clés : `lien`, `fiche_ecriture`, `preparation_retrait`, `retour_fiche`,
-    /// `retour_dossier`, `place_libre`, `preparation_vide_retrait`, `json_decodage`.
+    /// `apres_fiche`, `retour_dossier`, `place_libre`, `preparation_vide_retrait`, `json_decodage`.
     nonisolated(unsafe) static var fault: ((String) throws -> Void)?
 
     /// Annulation, sous les deux formes reconnues par la fabrique (`CancellationError`, Cocoa `NSUserCancelledError`).
@@ -263,6 +263,7 @@ public enum LocalModels {
             encoder.dateEncodingStrategy = .iso8601
             try fault?("fiche_ecriture")
             try encoder.encode(info).write(to: prepared.appendingPathComponent(infoFile), options: .atomic)
+            try fault?("apres_fiche")
             try fm.moveItem(at: prepared, to: final)
             do { try fault?("preparation_retrait"); try fm.removeItem(at: staging) } catch {
                 fallback("modele_preparation_non_effacee", error, skipMissing: true, filter: nil, report: report)
