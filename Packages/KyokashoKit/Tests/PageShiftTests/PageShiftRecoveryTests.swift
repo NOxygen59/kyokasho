@@ -7,6 +7,7 @@ import PDFKit
 import OCRKit
 import ReaderCore
 import ReviewKit
+import DiagnosticKit
 import XCTest
 import Darwin
 
@@ -30,7 +31,16 @@ final class PageShiftRecoveryTests: XCTestCase {
         // encre en conflit) : harnais dans le même dossier temporaire que PageShift.
         let savedAsides = CorrectionAsideStore.shared
         CorrectionAsideStore.shared = CorrectionAsideStore(root: root)
+        // E3 (AV-DIAG-003) : injections, enregistreur et plafond remis à neuf en entrée et en sortie, même sur erreur.
+        let resetDiagnostics = {
+            PageShift.fault = nil
+            PageShift.offActorFault.set(nil)
+            DiagnosticRecorder.shared.reset()
+            DiagnosticOnceFilter.shared.reset()
+        }
+        resetDiagnostics()
         defer {
+            resetDiagnostics()
             PageShift.checkpoint = nil
             PageShift.support = saved
             NoteDraftStore.shared = savedDrafts

@@ -62,7 +62,7 @@ extension PageShiftRecoveryTests {
     }
 
     /// Dossiers d'opération présents (`PageShift/<UUID>`) : un refus ne doit en créer aucun.
-    private func operationFolders(_ root: URL) -> Set<String> {
+    func operationFolders(_ root: URL) -> Set<String> {
         Set((try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("PageShift").path)) ?? [])
     }
 

@@ -62,6 +62,8 @@ Garder la première erreur, identifier le kernel et les motifs similaires, compa
 
 Sur un nouveau chemin lourd, employer `Diagnostics.log`, `measure` et `error` aux frontières : début/fin/échec/annulation, identifiant de tâche, document/page, modèle, durée et catégorie d'erreur. Éviter le contenu intégral d'un manuel et les identifiants de compte. Ne pas enregistrer chaque token ou chaque image en production sans nécessité.
 
+**Replis silencieux (PLAN-DIAG-001 E3, depuis le 30/11/2026, `PageShift` d'abord)** : un `try?` qui avale une vraie erreur devient un `do`/`catch` au **même repli et aux mêmes effets**, plus `Diagnostics.failure("<étape>", error:, documentId:)` (ligne `[erreur] [pages] étape=… issue=repli cause=domaine#numéro doc=…`, issue locale, pas l'issue terminale). Seulement pour une vraie erreur : une absence normale de fichier (erreur de **premier niveau** Cocoa 4/260 ou POSIX `ENOENT`, `PageShift.isMissingFile`) ou un `nil` de la base restent silencieux. Les replis lus souvent passent `once: true` : une ligne par lancement et par (étape, cause), `DiagnosticOnceFilter`, 64 clés au plus. Chaque site a un point d'injection réservé aux tests (`PageShift.fault`, ou `offActorFault` hors du fil principal), nil dans l'app. Inventaire et règles : `REVUES/DIAG/E3-T1-INVENTAIRE-PAGESHIFT-v3.md` (pont local), garde `tests/test_diagnostic_pageshift_wiring.py`.
+
 Pour un incident de données, arrêter les opérations qui modifient la ressource, garder une copie cohérente, reproduire sur une copie et distinguer cause démontrée de piste. Le marqueur `page-shift.json` est une preuve de l'état de reprise ; ne pas l'effacer arbitrairement.
 
 ## Clôturer

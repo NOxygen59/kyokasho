@@ -6,6 +6,7 @@ import PDFKit
 import OCRKit
 import ReaderCore
 import ReviewKit
+import DiagnosticKit
 import XCTest
 
 // Lot C2.3 (fiche f85d0c0, DEC-C2 = A) : le remplacement d'un cours Drive déplace vers le
@@ -612,13 +613,18 @@ extension PageShiftRecoveryTests {
             }
             PageShift.setAsideRejectedJournal(restarted)
             PageShift.fault = nil
-            XCTAssertEqual(reads, ["journal.lecture_nouveau"], "la panne vise la lecture du nouveau document")
+            // E3 (AV-DIAG-003, C6) : les points de lecture du journal et de l'ancien document sont traversés avant.
+            XCTAssertEqual(reads, ["journal.lecture", "journal.lecture_ancien", "journal.lecture_nouveau"],
+                           "la panne vise la lecture du nouveau document")
+            XCTAssertEqual(DiagnosticRecorder.shared.events.map { $0.step.description }, ["journal_lecture_base_nouveau"])
+            DiagnosticRecorder.shared.reset()
             XCTAssertTrue(journalExists(root), "lecture incertaine : journal gardé")
             XCTAssertNotNil(restarted.storageRecoveryError, "lecture incertaine : l'app reste bloquée")
 
             PageShift.setAsideRejectedJournal(restarted)
             XCTAssertFalse(journalExists(root), "lecture rétablie, nouveau absent : mise de côté possible")
             XCTAssertNil(restarted.storageRecoveryError)
+            XCTAssertTrue(DiagnosticRecorder.shared.events.isEmpty, "nouveau absent confirmé : aucun repli")
             PageShift.reconcile(restarted)
             try assertUnshifted(restarted, doc, card)
         }

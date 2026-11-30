@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import Foundation
 import OCRKit
 import ReaderCore
@@ -69,8 +70,29 @@ enum ScanSharpening {
 }
 enum FuriganaLayer { static func clearMemory() {} }
 enum ToneCache { static func clear() {} }
+/// Enregistreur du harnais (PLAN-DIAG-001 E3) : événements typés de `Diagnostics.failure` et anciennes lignes
+/// `Diagnostics.error`, séparés. Verrou : `failure` peut venir d'une écriture de base détachée (site 7).
+final class DiagnosticRecorder: @unchecked Sendable {
+    static let shared = DiagnosticRecorder()
+    private let lock = NSLock()
+    private var typed: [DiagnosticEvent] = []
+    private var legacy: [String] = []
+    var events: [DiagnosticEvent] { lock.withLock { typed } }
+    var errors: [String] { lock.withLock { legacy } }
+    func record(_ event: DiagnosticEvent) { lock.withLock { typed.append(event) } }
+    func record(error message: String) { lock.withLock { legacy.append(message) } }
+    func reset() { lock.withLock { typed.removeAll(); legacy.removeAll() } }
+}
 enum Diagnostics {
-    static func error(_ message: String, _ area: String = "app") {}
+    static func error(_ message: String, _ area: String = "app") { DiagnosticRecorder.shared.record(error: message) }
+    /// Même contrat que l'app : même fabrique, même filtre ; l'émission est remplacée par l'enregistreur.
+    nonisolated static func failure(_ step: StaticString, zone: DiagnosticZone = .pages, error: Error, documentId: String?,
+                                    once: Bool = false) {
+        let event = DiagnosticEvent.fallback(step, zone: zone, error: error,
+                                             ref: documentId.map { DiagnosticCenter.shared.ref($0) })
+        guard !once || DiagnosticOnceFilter.shared.admit(step, event.cause) else { return }
+        DiagnosticRecorder.shared.record(event)
+    }
     static func log(_ message: @autoclosure () -> String, _ area: String = "app") {}
     /// Même contrat que l'app (PLAN-DIAG-001, DEC-01) : domaine et numéro, jamais le message.
     static func describe(_ error: Error) -> String { "\((error as NSError).domain)#\((error as NSError).code)" }

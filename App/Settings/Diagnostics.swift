@@ -92,6 +92,19 @@ enum Diagnostics {
                 diagnosticOnly: diagnosticOnly)
     }
 
+    /// Repli silencieux devenu visible (PLAN-DIAG-001 E3, AV-DIAG-003) : une vraie erreur rattrapée, l'opération garde
+    /// exactement son repli habituel. `documentId` seulement s'il est déjà en main (référence salée, jamais l'identifiant
+    /// brut ; aucune relecture pour le diagnostic). `once` : une émission par lancement et par (étape, cause), pour les
+    /// replis lus souvent (`DiagnosticOnceFilter`). Émis ne veut pas dire écrit : la file du journal reste bornée.
+    /// Appelable hors du fil principal (le site 7 de PageShift tourne dans une écriture de base détachée).
+    nonisolated static func failure(_ step: StaticString, zone: DiagnosticZone = .pages, error: Error, documentId: String?,
+                                    once: Bool = false) {
+        let event = DiagnosticEvent.fallback(step, zone: zone, error: error,
+                                             ref: documentId.map { DiagnosticCenter.shared.ref($0) })
+        guard !once || DiagnosticOnceFilter.shared.admit(step, event.cause) else { return }
+        DiagnosticCenter.shared.emit(.erreur, event)
+    }
+
     /// Événement réservé au mode diagnostic **manuel** (sonde du fil principal, E2e) : même garde que le moniteur CPU,
     /// revérifiée au moment d'écrire ; la fenêtre de détail automatique E2b ne suffit pas.
     static func manualOnly(_ event: DiagnosticEvent) {

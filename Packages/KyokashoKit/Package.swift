@@ -70,7 +70,7 @@ let package = Package(
         .testTarget(name: "ReaderCoreTests", dependencies: ["ReaderCore"]),
         .testTarget(name: "DiagnosticKitTests", dependencies: ["DiagnosticKit"]),
         // Compile le vrai orchestrateur App via un lien, avec des adaptateurs Mac sans interface.
-        .testTarget(name: "PageShiftTests", dependencies: ["ReaderCore", "OCRKit", "ReviewKit"]),
+        .testTarget(name: "PageShiftTests", dependencies: ["ReaderCore", "OCRKit", "ReviewKit", "DiagnosticKit"]),
         .testTarget(name: "YomitanKitTests", dependencies: ["YomitanKit"]),
         .testTarget(name: "DictionaryKitTests", dependencies: ["DictionaryKit"]),
         .testTarget(name: "OCRKitTests", dependencies: ["OCRKit"]),
