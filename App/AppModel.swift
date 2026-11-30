@@ -181,15 +181,21 @@ final class AppModel: ObservableObject {
             lastError = String(localized: "Les cartes de révision n'ont pas pu être ouvertes. Elles restent sur l'iPad, mais les changements faits maintenant ne seront pas gardés : quitte l'app et partage le journal de diagnostic.")
         }
         benchDirectory = support.appendingPathComponent("Bench", isDirectory: true)
-        try? FileManager.default.createDirectory(at: benchDirectory, withIntermediateDirectories: true)
-        appSettings = (try? database.appSettings()) ?? AppSettings()
-        readerDefaults = (try? database.readerDefaults()) ?? .default
+        AppModelOperations.createFolder(benchDirectory)
+        // E3 tranche 7 (AV-DIAG-008 AV8-02) : réglages illisibles → mêmes défauts qu'avant, journal et message plus bas.
+        let loadedSettings = AppModelOperations.appSettings(database)
+        let loadedDefaults = AppModelOperations.readerDefaults(database)
+        appSettings = loadedSettings.value
+        readerDefaults = loadedDefaults.value
         // E3 tranche 4 (AV-DIAG-005 AV5-03) : l'échec d'écriture d'une carte s'affiche par l'alerte racine.
         review.onError = { [weak self] message in self?.lastError = message }
         // E3 tranche 5 (AV-DIAG-006 AV6-03) : base des dictionnaires illisible ; une alerte de démarrage déjà posée n'est pas
         // écrasée (l'échec reste au journal).
         if dictionary.openFailed, lastError == nil {
             lastError = String(localized: "Les dictionnaires n'ont pas pu être ouverts. Ils restent sur l'iPad : quitte l'app et partage le journal de diagnostic.")
+        }
+        if loadedSettings.failed || loadedDefaults.failed, lastError == nil {
+            lastError = String(localized: "Tes réglages n'ont pas pu être lus : les réglages par défaut sont utilisés. Partage le journal de diagnostic.")
         }
 
         database.documentsPublisher()
@@ -231,7 +237,7 @@ final class AppModel: ObservableObject {
             .store(in: &cancellables)
         // Lus tout de suite (revue DeepSeek n°15) : sinon les documents rangés s'affichaient un instant hors de leur
         // dossier au lancement, avant la première publication.
-        folders = (try? database.libraryFolders()) ?? LibraryFolders()
+        folders = AppModelOperations.folders(database)
         database.foldersPublisher()
             .catch { error -> Empty<LibraryFolders, Never> in
                 // Dossiers illisibles : l'accueil reste utilisable, sans dossiers (les documents restent visibles).
@@ -328,7 +334,7 @@ final class AppModel: ObservableObject {
                     errors.append("\(url.lastPathComponent) : \(error.localizedDescription)")
                 }
                 if scoped { url.stopAccessingSecurityScopedResource() }
-                if cleanUp { try? FileManager.default.removeItem(at: url) }
+                if cleanUp { AppModelOperations.removeImportedCopy(url) }
             }
             await MainActor.run {
                 self.importProgress = nil
@@ -395,7 +401,8 @@ final class AppModel: ObservableObject {
         trash.remove(document.id)
         saveTrash()
         trashedDocuments.removeAll { $0.id == document.id }
-        documents = ((try? database.allDocuments()) ?? documents).filter { !trash.contains($0.id) && !deletingIds.contains($0.id) }
+        documents = AppModelOperations.documents(database, step: "corbeille_restauration_relecture", current: documents)
+            .filter { !trash.contains($0.id) && !deletingIds.contains($0.id) }
         Diagnostics.log("corbeille : doc \(Diagnostics.ref(document.id)) restauré", "bibliotheque")
     }
 
@@ -465,7 +472,7 @@ final class AppModel: ObservableObject {
 
     /// Numéros imprimés gardés par page après une modification des pages (#49, R5) : relus depuis la base.
     func refreshPrintedNumbers() {
-        PrintedPageNumbers.set((try? database.printedNumbers()) ?? [:])
+        PrintedPageNumbers.set(AppModelOperations.printedNumbers(database))
     }
 
     /// Renvoie `false` si l'effacement est refusé avant d'avoir commencé (message dans `lastError`) : rien n'a changé,
@@ -504,7 +511,7 @@ final class AppModel: ObservableObject {
                 thumbnails.removeAll(for: document.id)
                 ScanSharpening.removeCache(documentId: document.id)
                 OCRTargetLanguage.forget(document.id)
-                try? NoteDraftStore.shared.removeAll(documentId: document.id)
+                AppModelOperations.removeDrafts(documentId: document.id)
                 ReaderToolModeStore().forget(documentId: document.id)
                 PageAdditionHistory.forget(document.id)
                 Task { @MainActor in
@@ -526,7 +533,7 @@ final class AppModel: ObservableObject {
                     self.lastError = String(localized: "Suppression impossible : \(error.localizedDescription)")
                     // BUG-007 : même filtre que `restoreFromTrash`. Sans lui, tous les documents de la corbeille
                     // réapparaissaient dans la bibliothèque après un effacement en échec.
-                    self.documents = ((try? self.database.allDocuments()) ?? self.documents)
+                    self.documents = AppModelOperations.documents(self.database, step: "suppression_echec_relecture", current: self.documents)
                         .filter { !self.trash.contains($0.id) && !self.deletingIds.contains($0.id) }
                     finished?(false)
                 }

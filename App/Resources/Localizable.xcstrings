@@ -18613,6 +18613,28 @@
         }
       }
     },
+    "Tes réglages n'ont pas pu être lus : les réglages par défaut sont utilisés. Partage le journal de diagnostic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your settings could not be read: the default settings are being used. Share the diagnostic log."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes réglages n'ont pas pu être lus : les réglages par défaut sont utilisés. Partage le journal de diagnostic."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取你的设置：正在使用默认设置。请分享诊断日志。"
+          }
+        }
+      }
+    },
     "Choisis le modèle dans le chat. Il se charge à l'ouverture et se décharge en quittant la conversation.": {
       "localizations": {
         "en": {
