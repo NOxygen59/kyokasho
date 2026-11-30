@@ -1003,15 +1003,15 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         for folder in [first, second] { try Data("{}".utf8).write(to: folder.appendingPathComponent("local.json")) }
         let recovery = root.appendingPathComponent("R", isDirectory: true)
         var refused: [URL] = []
-        var recoveredAtRefusal: Int?
+        var recoveredAtRefusal: [String]?
         LocalModels.fault = { key in
             guard key == "recuperation_deplacement", refused.isEmpty else { return }
-            recoveredAtRefusal = (try? FileManager.default.contentsOfDirectory(atPath: recovery.path))?.count ?? 0
+            recoveredAtRefusal = try FileManager.default.contentsOfDirectory(atPath: recovery.path) // une lecture ratée échoue
             refused = [first, second].filter { !FileManager.default.fileExists(atPath: $0.appendingPathComponent("local.json").path) }
             throw NSError(domain: NSCocoaErrorDomain, code: 513)
         }
         let result = LocalModels.removeLeftoversReport(in: models, recoverTo: recovery, report: report)
-        XCTAssertEqual(recoveredAtRefusal, 0, "au moment du refus, rien n'est encore rendu")
+        XCTAssertEqual(recoveredAtRefusal, [], "au moment du refus : dossier de récupération créé, lu, et vide")
         guard refused.count == 1 else { return XCTFail("un seul dossier en cours au refus : \(refused)") }
         let other = refused[0] == first ? second : first
         XCTAssertTrue(FileManager.default.fileExists(atPath: refused[0].path), "le dossier refusé reste à sa place")
