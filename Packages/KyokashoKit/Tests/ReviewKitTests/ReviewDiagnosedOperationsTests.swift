@@ -296,10 +296,13 @@ final class ExportCardsDiagnosticsTests: XCTestCase {
     }
 
     func testNominalReadReturnsCardsAndEmptyStaysEmpty() throws {
-        XCTAssertEqual(ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report), [], "base vide : liste vide, pas nil")
-        try store.add(StudyCard(deckId: try deckId, templateId: try templateId, key: "図|ず", fields: ["Mot": "図"], sourceDocumentId: "doc-secret"))
-        let cards = try XCTUnwrap(ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report))
-        XCTAssertEqual(cards.map(\.key), ["図|ず"])
+        XCTAssertEqual(try ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report), [], "base vide : liste vide, pas nil")
+        try store.add(StudyCard(deckId: try deckId, templateId: try templateId, key: "絵|え", fields: ["Mot": "絵"], sourceDocumentId: "autre",
+                                now: Date(timeIntervalSince1970: 100)))
+        try store.add(StudyCard(deckId: try deckId, templateId: try templateId, key: "図|ず", fields: ["Mot": "図"], sourceDocumentId: "doc-secret",
+                                now: Date(timeIntervalSince1970: 200)))
+        let cards = try XCTUnwrap(try ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report))
+        XCTAssertEqual(cards.map(\.key), ["図|ず", "絵|え"], "même lecture qu'avant : toutes les cartes, plus récente d'abord ; l'app filtre")
         XCTAssertTrue(events.isEmpty)
     }
 
@@ -308,7 +311,7 @@ final class ExportCardsDiagnosticsTests: XCTestCase {
         let expected = try measured { try self.store.cards(limit: 1_000_000) }
         var reads = 0
         let counting: (ReviewStore) throws -> [StudyCard] = { reads += 1; return try $0.cards(limit: 1_000_000) }
-        for _ in 0..<2 { XCTAssertNil(ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report, read: counting)) }
+        for _ in 0..<2 { XCTAssertNil(try ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report, read: counting)) }
         XCTAssertEqual(reads, 2)
         XCTAssertEqual(events.count, 2, "non plafonné : une émission par export demandé")
         for event in events {
@@ -324,5 +327,12 @@ final class ExportCardsDiagnosticsTests: XCTestCase {
         let line = DiagnosticLine.event(try XCTUnwrap(events.first), at: Date(timeIntervalSince1970: 0))
         XCTAssertTrue(line.contains("[erreur] [export] étape=export_cartes_lecture issue=repli"), line)
         XCTAssertFalse(line.contains("doc-secret"), line)
+    }
+
+    func testCancellationIsRethrownWithoutEvent() {
+        XCTAssertThrowsError(try ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report, read: { _ in throw CancellationError() })) {
+            XCTAssertTrue($0 is CancellationError, "ni nil ni message « cartes illisibles »")
+        }
+        XCTAssertTrue(events.isEmpty)
     }
 }

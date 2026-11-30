@@ -59,13 +59,15 @@ public enum ExportReads {
 
     /// Sites 1 à 5. Mêmes lectures, mêmes filtres de pages, même ordre (OCR le plus récent de chaque page, corrections
     /// à la main comprises). Une lecture de la base qui lève → événement non plafonné (une fois par export demandé) puis
-    /// `AnnotationsUnreadable`, sans lire la suite. Un OCR enregistré indécodable est sauté comme avant (un plus ancien
-    /// valide de la même page reste), avec un événement plafonné.
+    /// `AnnotationsUnreadable`, sans lire la suite. Une annulation est relancée telle quelle (ni événement, ni message).
+    /// Un OCR enregistré indécodable est sauté comme avant (un plus ancien valide de la même page reste), avec un
+    /// événement plafonné.
     public static func annotations(_ database: AppDatabase, documentId: String, pages: ClosedRange<Int>,
                                    sources: AnnotationSources = AnnotationSources(),
                                    filter: DiagnosticOnceFilter = .shared, report: Report = center) throws -> ExportAnnotations {
         func required<T>(_ step: StaticString, _ body: () throws -> T) throws -> T {
             do { return try body() } catch {
+                if error is CancellationError { throw error }
                 fallback(step, error, documentId: documentId, filter: nil, report: report)
                 throw AnnotationsUnreadable()
             }
@@ -94,10 +96,11 @@ public enum ExportReads {
     }
 
     /// Site 6 : dessin enregistré indécodable → encre non dessinée sur cette page (comme avant), événement plafonné.
-    /// Pas de référence : la fonction de dessin ne reçoit pas l'identifiant du document.
-    public static func drawing(_ data: Data, filter: DiagnosticOnceFilter = .shared, report: Report = center) -> PKDrawing? {
+    /// Appelé au rendu (PDF annoté, images), jamais pour le Markdown.
+    public static func drawing(_ data: Data, documentId: String, filter: DiagnosticOnceFilter = .shared,
+                               report: Report = center) -> PKDrawing? {
         do { return try PKDrawing(data: data) } catch {
-            fallback("export_encre_illisible", error, documentId: nil, filter: filter, report: report)
+            fallback("export_encre_illisible", error, documentId: documentId, filter: filter, report: report)
             return nil
         }
     }
@@ -130,13 +133,14 @@ public enum ExportReads {
     }
 
     /// Site 11 : rotations choisies dans Kyōkasho illisibles → `[:]` (pages exportées sans elles, comme avant), avec un
-    /// événement. Lu une fois par export demandé : pas de plafond.
-    public static func pageTransforms(_ database: AppDatabase, documentId: String, report: Report = center,
+    /// événement plafonné (lu à chaque export, quel que soit le format).
+    public static func pageTransforms(_ database: AppDatabase, documentId: String,
+                                      filter: DiagnosticOnceFilter = .shared, report: Report = center,
                                       read: (AppDatabase, String) throws -> [Int: PageTransform] = {
                                           try $0.pageTransforms(documentId: $1)
                                       }) -> [Int: PageTransform] {
         do { return try read(database, documentId) } catch {
-            fallback("export_rotations_lecture", error, documentId: documentId, filter: nil, report: report)
+            fallback("export_rotations_lecture", error, documentId: documentId, filter: filter, report: report)
             return [:]
         }
     }

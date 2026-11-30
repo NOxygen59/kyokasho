@@ -58,10 +58,11 @@ public enum ReviewStoreReads {
     /// Export des cartes d'un document (PLAN-DIAG-001 E3 tranche 6, AV-DIAG-007 site 12, classe c) : même lecture
     /// qu'avant (`cards(limit: 1_000_000)`, filtrée ensuite par l'app). Lecture qui lève → `nil` et un événement non
     /// plafonné (zone `export`, référence du document) ; l'app affiche alors son message au lieu de « Aucune carte créée
-    /// depuis ce document », qui était faux.
+    /// depuis ce document », qui était faux. Seule une annulation est relancée (ni événement, ni message).
     public static func exportCards(_ store: ReviewStore, documentId: String, report: Report = center,
-                                   read: (ReviewStore) throws -> [StudyCard] = { try $0.cards(limit: 1_000_000) }) -> [StudyCard]? {
+                                   read: (ReviewStore) throws -> [StudyCard] = { try $0.cards(limit: 1_000_000) }) throws -> [StudyCard]? {
         do { return try read(store) } catch {
+            if error is CancellationError { throw error }
             fallback("export_cartes_lecture", error, filter: nil, report: report, zone: .export,
                      ref: DiagnosticCenter.shared.ref(documentId))
             return nil

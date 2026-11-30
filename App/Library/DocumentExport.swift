@@ -80,12 +80,12 @@ enum DocumentExport {
 
     /// Dessine les annotations d'une page dans le repère PDF de la page (y vers le haut), après
     /// `context.concatenate(page.transform(for: .cropBox))`.
-    static func drawAnnotations(page index: Int, _ a: Annotations, in ctx: CGContext) {
+    static func drawAnnotations(page index: Int, _ a: Annotations, documentId: String, in ctx: CGContext) {
         for h in a.highlights where h.pageIndex == index {
             ctx.setFillColor(h.color.uiColor.withAlphaComponent(0.35).cgColor)
             for r in h.rects { ctx.fill(CGRect(x: r.x, y: r.y, width: r.width, height: r.height)) }
         }
-        if let data = a.ink[index], let drawing = ExportReads.drawing(data), !drawing.strokes.isEmpty {
+        if let data = a.ink[index], let drawing = ExportReads.drawing(data, documentId: documentId), !drawing.strokes.isEmpty {
             // Encre en repère de page ; l'image de PencilKit a l'axe y vers le bas : retournée pour le repère PDF.
             let rect = drawing.bounds.insetBy(dx: -2, dy: -2)
             let image = drawing.image(from: rect, scale: 3)
@@ -177,7 +177,7 @@ enum DocumentExport {
             page.draw(with: .cropBox, to: ctx)
             ctx.saveGState()
             ctx.concatenate(page.transform(for: .cropBox))
-            drawAnnotations(page: index, a, in: ctx)
+            drawAnnotations(page: index, a, documentId: documentId, in: ctx)
             ctx.restoreGState()
             ctx.endPage()
             progress(k + 1)
@@ -240,7 +240,7 @@ enum DocumentExport {
                     ctx.scaleBy(x: scale, y: -scale)
                     page.draw(with: .cropBox, to: ctx)
                     ctx.concatenate(page.transform(for: .cropBox))
-                    drawAnnotations(page: index, a, in: ctx)
+                    drawAnnotations(page: index, a, documentId: documentId, in: ctx)
                 }
                 let name = String(format: "p%04d", index + 1) + (labels[index].map { "-\($0)" } ?? "") + ".png"
                 try image.pngData()?.write(to: folder.appendingPathComponent(baseName(name)))
@@ -397,7 +397,9 @@ struct DocumentExportSheet: View {
         // sinon le fichier sortirait sans surlignages, notes, encre ou texte, sans rien dire.
         let annotations: DocumentExport.Annotations
         if format == .annotated || format == .images || format == .markdown {
-            do { annotations = try ExportReads.annotations(model.database, documentId: doc.id, pages: pages) } catch {
+            do { annotations = try ExportReads.annotations(model.database, documentId: doc.id, pages: pages) } catch is CancellationError {
+                return
+            } catch {
                 self.error = String(localized: "Les annotations de ce document n'ont pas pu être lues : l'export est arrêté pour ne pas produire un fichier incomplet. Partage le journal de diagnostic.")
                 return
             }
@@ -409,7 +411,9 @@ struct DocumentExportSheet: View {
             guard let template = review.defaultTemplate, let templateId = template.id else {
                 error = String(localized: "Aucun modèle de carte."); return
             }
-            guard let all = ReviewStoreReads.exportCards(review.store, documentId: doc.id) else {
+            let read: [StudyCard]?
+            do { read = try ReviewStoreReads.exportCards(review.store, documentId: doc.id) } catch { return } // annulation seulement
+            guard let all = read else {
                 error = String(localized: "Les cartes de ce document n'ont pas pu être lues. Partage le journal de diagnostic.")
                 return
             }

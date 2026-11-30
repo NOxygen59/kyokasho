@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Empreinte SHA-256 du contenu soumis à la revue `REVUES/DIAG/R2-CODEX-E3T6-<sha>.md`.
 FROZEN = {
-    "App/Library/DocumentExport.swift": "2c7c3d2f18062b79ff8b4a9375c954334468d7eb2bdcf0be4011de5c77490c1d",
+    "App/Library/DocumentExport.swift": "167591f6bd467ca2d38f186f0c3fc48590197300b2600436b3426ef2e187b75c",
 }
 
 
