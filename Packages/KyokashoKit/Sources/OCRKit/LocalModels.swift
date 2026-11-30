@@ -34,6 +34,13 @@ public enum LocalModels {
     public typealias Report = (DiagnosticEvent) -> Void
     public static let center: Report = { DiagnosticCenter.shared.emit(.erreur, $0) }
 
+    /// Point d'injection **réservé aux tests** (même usage que `PageShift.fault`, tranche 1) : `nil` dans l'app, jamais
+    /// posé hors des tests. Appelé juste avant une opération dont la panne n'est pas provocable de façon déterministe sur
+    /// un dossier de test (même parent à l'aller et au retour, retrait d'un dossier vide…) ; une erreur levée y prend le
+    /// chemin de production réel du `catch`. Clés : `lien`, `fiche_ecriture`, `preparation_retrait`, `retour_fiche`,
+    /// `retour_dossier`, `place_libre`, `preparation_vide_retrait`.
+    nonisolated(unsafe) static var fault: ((String) throws -> Void)?
+
     /// Annulation, sous les deux formes reconnues par la fabrique (`CancellationError`, Cocoa `NSUserCancelledError`).
     static func isCancellation(_ error: Error) -> Bool { DiagnosticCause.from(error) == .annulee }
 
@@ -57,11 +64,13 @@ public enum LocalModels {
     /// Lit puis décode un petit fichier JSON ; `nil` comme avant pour toute raison (absent, illisible, JSON abîmé, racine
     /// non objet). Seule une vraie erreur levée émet ; l'absence normale reste silencieuse.
     static func jsonObject(_ url: URL, step: StaticString, filter: DiagnosticOnceFilter?, report: Report) -> [String: Any]? {
-        do {
-            let data = try Data(contentsOf: url)
-            return try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        } catch {
-            fallback(step, error, skipMissing: true, filter: filter, report: report)
+        let data: Data
+        do { data = try Data(contentsOf: url) } catch {
+            fallback(step, error, skipMissing: true, filter: filter, report: report)   // lecture : absence normale silencieuse
+            return nil
+        }
+        do { return try JSONSerialization.jsonObject(with: data) as? [String: Any] } catch {
+            fallback(step, error, filter: filter, report: report)   // décodage : jamais traité comme une absence
             return nil
         }
     }
@@ -153,7 +162,7 @@ public enum LocalModels {
         }
         for name in names where !name.hasPrefix(".") {
             let link: Bool
-            do { link = try file(name).resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true } catch {
+            do { try fault?("lien"); link = try file(name).resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true } catch {
                 fallback("modele_lien_verification", error, skipMissing: true, filter: filter, report: report)
                 link = false
             }
@@ -252,21 +261,22 @@ public enum LocalModels {
                             importedAt: now)
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
+            try fault?("fiche_ecriture")
             try encoder.encode(info).write(to: prepared.appendingPathComponent(infoFile), options: .atomic)
             try fm.moveItem(at: prepared, to: final)
-            do { try fm.removeItem(at: staging) } catch {
+            do { try fault?("preparation_retrait"); try fm.removeItem(at: staging) } catch {
                 fallback("modele_preparation_non_effacee", error, skipMissing: true, filter: nil, report: report)
             }
             invalidate(root)
             return (info, method)
         } catch {
             if method == .moved {
-                do { try fm.removeItem(at: prepared.appendingPathComponent(infoFile)) } catch {
+                do { try fault?("retour_fiche"); try fm.removeItem(at: prepared.appendingPathComponent(infoFile)) } catch {
                     fallback("modele_retour_fiche_non_effacee", error, skipMissing: true, filter: nil, report: report)
                 }
                 // Revue R2 MODLOC E3 (n°7) : le dossier rendu est exactement celui de départ (tokenizer d'origine remis).
                 restoreTokenizer(in: prepared, report: report)
-                do { try fm.moveItem(at: prepared, to: folder) } catch let back {
+                do { try fault?("retour_dossier"); try fm.moveItem(at: prepared, to: folder) } catch let back {
                     fallback("modele_retour_dossier", back, filter: nil, report: report)
                     throw ImportError.keptAside(staging.path)   // dossier gardé tel quel, jamais effacé
                 }
@@ -320,6 +330,7 @@ public enum LocalModels {
     public static func freeSpace(at url: URL?, report: Report = center) -> Int64? {
         let target = url ?? FileManager.default.temporaryDirectory
         do {
+            try fault?("place_libre")
             return try target.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
         } catch {
             fallback("modele_place_libre", error, filter: nil, report: report)
@@ -330,8 +341,8 @@ public enum LocalModels {
     // MARK: Liste, spécification, suppression
 
     /// Modèles importés complets (dossier `local-*` avec `local.json`), par nom.
-    public static func installed(in root: URL, filter: DiagnosticOnceFilter = .shared, report: Report = center) -> [Info] {
-        installedReport(in: root, filter: filter, report: report).infos
+    public static func installed(in root: URL) -> [Info] {
+        installedReport(in: root).infos
     }
 
     /// Comme `installed`, avec `unreadable` vrai si le dossier des modèles ou la fiche d'un modèle n'a pas pu être lu pour
@@ -350,13 +361,16 @@ public enum LocalModels {
             folders = []
         }
         let infos = folders.filter { $0.lastPathComponent.hasPrefix(prefix) }.compactMap { folder -> Info? in
-            let info: Info
-            do {
-                let data = try Data(contentsOf: folder.appendingPathComponent(infoFile))
-                info = try decoder.decode(Info.self, from: data)
-            } catch {
-                if isFailure(error, skipMissing: true) { unreadable = true }
+            let data: Data
+            do { data = try Data(contentsOf: folder.appendingPathComponent(infoFile)) } catch {
+                if isFailure(error, skipMissing: true) { unreadable = true }   // fiche absente : cas normal, sans signal
                 fallback("modele_fiche_illisible", error, skipMissing: true, filter: filter, report: report)
+                return nil
+            }
+            let info: Info
+            do { info = try decoder.decode(Info.self, from: data) } catch {
+                if isFailure(error, skipMissing: false) { unreadable = true }   // décodage : jamais une absence
+                fallback("modele_fiche_illisible", error, filter: filter, report: report)
                 return nil
             }
             return info.id == folder.lastPathComponent ? info : nil
@@ -420,8 +434,8 @@ public enum LocalModels {
     /// `recoverTo` : dossier où rendre un dossier déplacé (l'app y met `Documents/Modèles récupérés`, visible dans Fichiers,
     /// revue R2 E2 C4) ; par défaut `root`.
     @discardableResult
-    public static func removeLeftovers(in root: URL, recoverTo: URL? = nil, report: Report = center) -> [URL] {
-        removeLeftoversReport(in: root, recoverTo: recoverTo, report: report).recovered
+    public static func removeLeftovers(in root: URL, recoverTo: URL? = nil) -> [URL] {
+        removeLeftoversReport(in: root, recoverTo: recoverTo).recovered
     }
 
     /// Comme `removeLeftovers`, avec `incomplete` : vrai si une préparation **déplacée** n'a pas pu être lue ou si un de ses
@@ -481,12 +495,48 @@ public enum LocalModels {
                 rest = ["?"]
             }
             if rest.isEmpty {
-                do { try fm.removeItem(at: staging) } catch {
+                do { try fault?("preparation_vide_retrait"); try fm.removeItem(at: staging) } catch {
                     fallback("modele_preparation_vide_non_effacee", error, skipMissing: true, filter: nil, report: report)
                 }
             }
         }
         return (recovered, incomplete)
+    }
+
+    /// Message de la section « Modèles importés » (AV-DIAG-009 AV9-02) : trois états distincts, composés à l'affichage.
+    /// `action` = retour de la dernière action (import, suppression) ; `cleanup` = résultat du nettoyage du lancement, posé
+    /// une seule fois ; `unreadable` = état de la **dernière** lecture de la liste, éteint dès qu'une relecture est saine.
+    public struct SectionNotice: Equatable, Sendable {
+        public var action: String?
+        public private(set) var cleanup: [String] = []
+        public private(set) var unreadable = false
+
+        public init() {}
+
+        /// Nouvelle action de l'utilisateur : retour et résultat du nettoyage précédents effacés (comme avant).
+        public mutating func startAction() { action = nil; cleanup = [] }
+
+        /// Après une relecture : `cleaned` seulement si le nettoyage vient d'avoir lieu (sinon son résultat est gardé tel quel).
+        public mutating func reloaded(cleaned: (recovered: [URL], incomplete: Bool)?, unreadable: Bool) {
+            self.unreadable = unreadable
+            guard let cleaned else { return }
+            cleanup = []
+            if !cleaned.recovered.isEmpty {
+                cleanup.append(String(localized: "Import interrompu retrouvé : ton dossier est dans Fichiers › Sur mon iPad › Kyōkasho › Modèles récupérés.", bundle: .main))
+            }
+            if cleaned.incomplete {
+                cleanup.append(String(localized: "Un import interrompu n'a pas pu être rendu : ton dossier reste gardé dans l'app, rien n'est effacé. Partage le journal de diagnostic.", bundle: .main))
+            }
+        }
+
+        /// Texte affiché : retour d'action, résultat du nettoyage, puis avertissement de lecture s'il vaut encore.
+        public var text: String? {
+            let warning = unreadable
+                ? [String(localized: "Un modèle importé n'a pas pu être lu : ses fichiers restent sur l'iPad. Partage le journal de diagnostic.", bundle: .main)]
+                : []
+            let lines = [action].compactMap { $0 } + cleanup + warning
+            return lines.isEmpty ? nil : lines.joined(separator: "\n")
+        }
     }
 
     static func size(of folder: URL) throws -> Int64 {

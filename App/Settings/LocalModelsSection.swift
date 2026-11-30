@@ -13,7 +13,9 @@ struct LocalModelsSection: View {
     @State private var models: [LocalModels.Info] = []
     @State private var choosing = false
     @State private var working = false
-    @State private var message: String?
+    /// PLAN-DIAG-001 E3 tranche 8 (AV-DIAG-009) : retour d'action, résultat du nettoyage et état de lecture, composés par
+    /// `LocalModels.SectionNotice` (testé sur Mac).
+    @State private var notice = LocalModels.SectionNotice()
     @State private var deleting: LocalModels.Info?
 
     private var root: URL { ModelStore.shared.root }
@@ -47,7 +49,7 @@ struct LocalModelsSection: View {
             }
             .disabled(working)
             if working { ProgressView() }
-            if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
+            if let shown = notice.text { Text(shown).font(.footnote).foregroundStyle(.secondary) }
         } header: {
             Text("Modèles importés")
         } footer: {
@@ -71,7 +73,7 @@ struct LocalModelsSection: View {
 
     private func importFolder(_ url: URL) async {
         working = true
-        message = nil
+        notice.startAction()
         defer { working = false }
         let root = root
         let result = await Task.detached(priority: .userInitiated) { () -> Result<(LocalModels.Info, LocalModels.Method), Error> in
@@ -81,11 +83,11 @@ struct LocalModelsSection: View {
         }.value
         switch result {
         case .success(let (info, method)):
-            message = method == .moved
+            notice.action = method == .moved
                 ? String(localized: "« \(info.name) » importé (déplacé dans l'app).")
                 : String(localized: "« \(info.name) » importé (copié : iOS n'a pas permis de le déplacer ; tu peux effacer l'original).")
         case .failure(let error):
-            message = String(localized: "Import refusé : \(error.localizedDescription)")
+            notice.action = String(localized: "Import refusé : \(error.localizedDescription)")
         }
         await reload(cleaning: false)
     }
@@ -96,12 +98,12 @@ struct LocalModelsSection: View {
         // Revue R2 E2 (C12) : jamais effacé pendant qu'il répond ou se charge.
         let status = await GLMOCREngine.status()
         if (status.loaded == directory && status.inUse) || status.loading == directory {
-            message = String(localized: "Ce modèle est en cours d'utilisation : ferme le chat, puis supprime-le.")
+            notice.action = String(localized: "Ce modèle est en cours d'utilisation : ferme le chat, puis supprime-le.")
             return
         }
         // Comme pour un modèle officiel : déchargé avant d'effacer ses fichiers.
         await GLMOCREngine.unload(directory: directory)
-        do { try LocalModels.delete(info.id, in: root) } catch { message = error.localizedDescription }
+        do { try LocalModels.delete(info.id, in: root) } catch { notice.action = error.localizedDescription }
         await reload(cleaning: false)
     }
 
@@ -115,20 +117,8 @@ struct LocalModelsSection: View {
         models = listed.infos
         // Le chat et les réglages lisent la liste des modèles installés : elle suit l'import et la suppression (E3).
         ModelDownloads.shared.refresh()
-        // PLAN-DIAG-001 E3 tranche 8 (AV-DIAG-009 AV9-02) : deux échecs dits, à la suite du message déjà posé (jamais écrasé).
-        var notes: [String] = []
-        if !cleanup.recovered.isEmpty {
-            notes.append(String(localized: "Import interrompu retrouvé : ton dossier est dans Fichiers › Sur mon iPad › Kyōkasho › Modèles récupérés."))
-        }
-        if cleanup.incomplete {
-            notes.append(String(localized: "Un import interrompu n'a pas pu être rendu : ton dossier reste gardé dans l'app, rien n'est effacé. Partage le journal de diagnostic."))
-        }
-        if listed.unreadable {
-            notes.append(String(localized: "Un modèle importé n'a pas pu être lu : ses fichiers restent sur l'iPad. Partage le journal de diagnostic."))
-        }
-        // Une phrase déjà affichée n'est pas répétée (la liste est relue après chaque import ou suppression).
-        let fresh = notes.filter { !(message ?? "").contains($0) }
-        if !fresh.isEmpty { message = ([message].compactMap { $0 } + fresh).joined(separator: "\n") }
+        // Résultat du nettoyage : seulement quand il a eu lieu (une fois par lancement), jamais recalculé ensuite.
+        notice.reloaded(cleaned: cleaning ? cleanup : nil, unreadable: listed.unreadable)
     }
 }
 

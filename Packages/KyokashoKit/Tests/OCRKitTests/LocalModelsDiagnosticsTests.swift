@@ -24,6 +24,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        LocalModels.fault = nil
         for url in locked { chmod(url.path, 0o755) }
         try? FileManager.default.removeItem(at: root)
     }
@@ -109,7 +110,10 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
             for _ in 0..<2 {
                 XCTAssertThrowsError(try LocalModels.validate(folder, filter: DiagnosticOnceFilter(), report: report)) { error in
                     if let expected = item.error { XCTAssertEqual(error as? LocalModels.ImportError, expected, item.file) }
-                    else if case .badWeights = error as? LocalModels.ImportError {} else { XCTFail("badWeights attendu : \(error)") }
+                    else {
+                        XCTAssertEqual(error as? LocalModels.ImportError,
+                                       .badWeights(String(localized: "index des poids illisible ou vide", bundle: .main)))
+                    }
                 }
             }
             XCTAssertEqual(events.count, 2, "\(item.file) : refus déjà affiché, non plafonné")
@@ -229,14 +233,17 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         XCTAssertEqual(events.count, 1, "plafond")
         assertFallback(events.first, "modeles_liste_lecture", cause: cause)
         chmod(models.path, 0o755)
-        XCTAssertEqual(LocalModels.installed(in: models, report: report).map(\.id), [info.id], "fichiers restés sur le disque")
+        XCTAssertEqual(LocalModels.installedReport(in: models, report: report).infos.map(\.id), [info.id], "fichiers restés sur le disque")
     }
 
     func testBrokenInfoHidesModelAndSignalsMissingInfoDoesNot() throws {
         let (info, _) = try LocalModels.install(try fakeModel(), into: models, report: { _ in })
         let infoURL = models.appendingPathComponent(info.id).appendingPathComponent("local.json")
         try Data("{abîmé".utf8).write(to: infoURL)
-        let cause = try measured { try JSONDecoder().decode(LocalModels.Info.self, from: Data("{abîmé".utf8)) }
+        let cause = try measured {
+            let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+            return try decoder.decode(LocalModels.Info.self, from: Data("{abîmé".utf8))
+        }
         let broken = LocalModels.installedReport(in: models, filter: DiagnosticOnceFilter(), report: report)
         XCTAssertTrue(broken.infos.isEmpty); XCTAssertTrue(broken.unreadable)
         XCTAssertEqual(events.count, 1)
@@ -276,7 +283,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         XCTAssertEqual(result.recovered.count, 1); XCTAssertFalse(result.incomplete)
         XCTAssertFalse(FileManager.default.fileExists(atPath: moved.path))
         XCTAssertTrue(events.isEmpty)
-        XCTAssertEqual(LocalModels.removeLeftovers(in: root.appendingPathComponent("absent"), report: report), [])
+        XCTAssertEqual(LocalModels.removeLeftoversReport(in: root.appendingPathComponent("absent"), report: report).recovered, [])
         XCTAssertTrue(events.isEmpty, "dossier des modèles absent : silence")
     }
 
@@ -371,7 +378,16 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         lock(folder, 0o311)
         let cause = try measured { try FileManager.default.contentsOfDirectory(atPath: folder.path) }
         let candidate = try LocalModels.validate(folder, filter: DiagnosticOnceFilter(), report: report)
-        XCTAssertEqual(candidate.name, "ModeleSentinelle"); XCTAssertEqual(candidate.modelType, "qwen3_5")
+        chmod(folder.path, 0o755)
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("lien"))
+        let expectedCandidate = try LocalModels.validate(folder, report: { _ in })
+        XCTAssertEqual([candidate.id, candidate.name, candidate.modelType],
+                       [expectedCandidate.id, expectedCandidate.name, expectedCandidate.modelType])
+        // Préexistant, hors `try?` : `size(of:)` parcourt le dossier ; non listable, l'énumérateur ne rend rien, taille 0.
+        XCTAssertEqual(candidate.size, 0); XCTAssertEqual(expectedCandidate.size, 1_047)
+        XCTAssertEqual(candidate.id, expectedCandidate.id); XCTAssertEqual(candidate.name, "ModeleSentinelle")
+        XCTAssertEqual(candidate.modelType, "qwen3_5")
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("model.safetensors")), Data(repeating: 1, count: 1_000))
         XCTAssertEqual(events.map(\.step.description), ["modele_dossier_liste"])
         assertFallback(events.first, "modele_dossier_liste", cause: cause)
     }
@@ -391,7 +407,14 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
             lock(url, 0o000)
             XCTAssertTrue(FileManager.default.fileExists(atPath: url.path), "prétest franchi")
             let cause = try measured { try Data(contentsOf: url) }
-            XCTAssertThrowsError(try LocalModels.validate(folder, filter: DiagnosticOnceFilter(), report: report))
+            XCTAssertThrowsError(try LocalModels.validate(folder, filter: DiagnosticOnceFilter(), report: report)) { error in
+                switch item.file {
+                case "config.json": XCTAssertEqual(error as? LocalModels.ImportError, .unreadableConfig)
+                case "tokenizer_config.json": XCTAssertEqual(error as? LocalModels.ImportError, .unreadableTokenizer)
+                default: XCTAssertEqual(error as? LocalModels.ImportError,
+                                        .badWeights(String(localized: "index des poids illisible ou vide", bundle: .main)))
+                }
+            }
             XCTAssertEqual(events.count, 1, item.file)
             assertFallback(events.first, item.step, cause: cause)
         }
@@ -402,7 +425,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: ["weight_map": [String: String]()])
             .write(to: folder.appendingPathComponent("model.safetensors.index.json"))
         XCTAssertThrowsError(try LocalModels.validate(folder, report: report)) {
-            if case .badWeights = $0 as? LocalModels.ImportError {} else { XCTFail("\($0)") }
+            XCTAssertEqual($0 as? LocalModels.ImportError, .badWeights(String(localized: "index des poids illisible ou vide", bundle: .main)))
         }
         XCTAssertTrue(events.isEmpty, "aucune erreur levée : pas de ligne")
     }
@@ -423,6 +446,8 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
     func testInstalledReportPartialListAndRepair() throws {
         let (good, _) = try LocalModels.install(try fakeModel("ModeleSentinelle-A"), into: models, report: { _ in })
         let (bad, _) = try LocalModels.install(try fakeModel("ModeleSentinelle-B"), into: models, report: { _ in })
+        _ = (good, bad)
+        let baseline = LocalModels.installedReport(in: models, report: { _ in }).infos   // dates relues (ISO 8601 à la seconde)
         let badInfo = models.appendingPathComponent(bad.id).appendingPathComponent("local.json")
         let saved = try Data(contentsOf: badInfo)
         lock(badInfo, 0o000)
@@ -442,7 +467,8 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         // Réparée : relue tout de suite.
         try saved.write(to: badInfo)
         let repaired = LocalModels.installedReport(in: models, filter: DiagnosticOnceFilter(), report: report)
-        XCTAssertEqual(Set(repaired.infos.map(\.id)), [good.id, bad.id]); XCTAssertFalse(repaired.unreadable)
+        XCTAssertEqual(repaired.infos, baseline, "ordre par nom et fiches relues entières")
+        XCTAssertEqual(baseline.map(\.id), [good.id, bad.id]); XCTAssertFalse(repaired.unreadable)
         XCTAssertTrue(events.isEmpty)
     }
 
@@ -543,5 +569,210 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         XCTAssertEqual(events.map { "\($0.step) \($0.cause.text)" },
                        ["modele_fichiers_liste NSCocoaErrorDomain#257", "modele_fichiers_liste NSCocoaErrorDomain#513",
                         "modele_taille_illisible NSCocoaErrorDomain#257"])
+    }
+
+    // MARK: - Revue R2 passage 1 (R2-CODEX-E3T8-cd5c765.md)
+
+    /// Même panne de fiche répétée avec le **même** filtre : deux signaux, une ligne ; après réparation, signal éteint.
+    func testSameInfoFailureTwiceSignalsTwiceOneLineThenRepairs() throws {
+        _ = try LocalModels.install(try fakeModel(), into: models, report: { _ in })
+        let baseline = LocalModels.installedReport(in: models, report: { _ in }).infos
+        let info = try XCTUnwrap(baseline.first)
+        let url = models.appendingPathComponent(info.id).appendingPathComponent("local.json")
+        let saved = try Data(contentsOf: url)
+        try Data("{abîmé".utf8).write(to: url)
+        let filter = DiagnosticOnceFilter()
+        XCTAssertTrue(LocalModels.installedReport(in: models, filter: filter, report: report).unreadable)
+        XCTAssertTrue(LocalModels.installedReport(in: models, filter: filter, report: report).unreadable, "signal même si la ligne est plafonnée")
+        XCTAssertEqual(events.count, 1)
+        try saved.write(to: url)
+        let repaired = LocalModels.installedReport(in: models, filter: filter, report: report)
+        XCTAssertFalse(repaired.unreadable); XCTAssertEqual(repaired.infos, [info])
+    }
+
+    func testExistingEmptyRootIsSilent() {
+        let result = LocalModels.installedReport(in: models, filter: DiagnosticOnceFilter(), report: report)
+        XCTAssertTrue(result.infos.isEmpty); XCTAssertFalse(result.unreadable); XCTAssertTrue(events.isEmpty)
+    }
+
+    /// Absence normale puis vraie panne, même filtre : l'absence n'occupe pas le filtre.
+    func testMissingThenRealFailureSameFilter() {
+        let filter = DiagnosticOnceFilter(capacity: 1)
+        LocalModels.fallback("modele_fiche_illisible", NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError), skipMissing: true,
+                             filter: filter, report: report)
+        XCTAssertTrue(events.isEmpty)
+        LocalModels.fallback("modele_fiche_illisible", NSError(domain: NSCocoaErrorDomain, code: 257), skipMissing: true, filter: filter,
+                             report: report)
+        XCTAssertEqual(events.count, 1)
+    }
+
+    /// Décodage : une erreur classée « absent » n'est jamais traitée comme une absence (ligne et signal gardés).
+    func testDecodeErrorIsNeverTreatedAsMissing() throws {
+        let missingLike = NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError)
+        XCTAssertTrue(LocalModels.isFailure(missingLike, skipMissing: false))
+        LocalModels.fallback("modele_config_illisible", missingLike, filter: nil, report: report)
+        XCTAssertEqual(events.count, 1, "règle d'absence réservée aux lectures et retraits")
+    }
+
+    /// Sentinelles de description, `userInfo`, nom et contenu jamais rendues.
+    func testSentinelErrorDetailsNeverRendered() {
+        let sentinel = NSError(domain: NSCocoaErrorDomain, code: 513, userInfo: [
+            NSLocalizedDescriptionKey: "DescriptionSentinelle", NSFilePathErrorKey: "/private/var/ModeleSentinelle/model.safetensors",
+            NSLocalizedFailureReasonErrorKey: "ContenuSentinelle"])
+        LocalModels.fallback("modele_place_libre", sentinel, filter: nil, report: report)
+        assertFallback(events.first, "modele_place_libre", cause: .systeme(domain: NSCocoaErrorDomain, code: 513))
+        let text = DiagnosticLine.event(events[0], at: Date(timeIntervalSince1970: 0))
+        for leak in ["DescriptionSentinelle", "ContenuSentinelle", "model.safetensors"] { XCTAssertFalse(text.contains(leak), text) }
+    }
+
+    // Sites non provocables sur disque : point d'injection de test, chemin de production réel du `catch`.
+
+    func testSite4LinkMetadataRefusedIsNotALink() throws {
+        let folder = try fakeModel()
+        try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("lien"), withDestinationURL: root)
+        var calls = 0
+        LocalModels.fault = { key in if key == "lien" { calls += 1; throw NSError(domain: NSCocoaErrorDomain, code: 257) } }
+        let filter = DiagnosticOnceFilter()
+        _ = try LocalModels.validate(folder, filter: filter, report: report)
+        XCTAssertGreaterThan(calls, 1, "chaque entrée tentée")
+        XCTAssertEqual(events.filter { $0.step.description == "modele_lien_verification" }.count, 1, "plafond")
+        assertFallback(events.first { $0.step.description == "modele_lien_verification" }, "modele_lien_verification",
+                       cause: .systeme(domain: NSCocoaErrorDomain, code: 257))
+    }
+
+    func testSite7StagingRemovalRefusedAfterSuccessKeepsSuccess() throws {
+        let folder = try fakeModel()
+        LocalModels.fault = { if $0 == "preparation_retrait" { throw NSError(domain: NSCocoaErrorDomain, code: 513) } }
+        let (info, method) = try LocalModels.install(folder, into: models, filter: DiagnosticOnceFilter(), report: report)
+        XCTAssertEqual(method, .moved)
+        LocalModels.fault = nil
+        XCTAssertEqual(LocalModels.installed(in: models).map(\.id), [info.id], "succès et cache invalidé")
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "modele_preparation_non_effacee", cause: .systeme(domain: NSCocoaErrorDomain, code: 513))
+        LocalModels.fault = { if $0 == "preparation_retrait" { throw NSError(domain: NSCocoaErrorDomain, code: NSFileNoSuchFileError) } }
+        events = []
+        _ = try LocalModels.install(try fakeModel("ModeleSentinelle-2"), into: models, filter: DiagnosticOnceFilter(), report: report)
+        XCTAssertTrue(events.isEmpty, "préparation déjà absente : silence")
+    }
+
+    /// Sites 8-9 : dossier **déplacé**, échec après le déplacement (fiche), retour : fiche retirée, tokenizer rendu, remise.
+    func testSites8And9MovedRollback() throws {
+        // Remise réussie, retrait de fiche refusé : ligne, puis dossier rendu, erreur initiale propagée.
+        var folder = try fakeModel()
+        let original = try Data(contentsOf: folder.appendingPathComponent("model.safetensors"))
+        let initial = NSError(domain: NSCocoaErrorDomain, code: 640)
+        LocalModels.fault = { key in
+            if key == "fiche_ecriture" { throw initial }
+            if key == "retour_fiche" { throw NSError(domain: NSCocoaErrorDomain, code: 513) }
+        }
+        XCTAssertThrowsError(try LocalModels.install(folder, into: models, filter: DiagnosticOnceFilter(), report: report)) {
+            XCTAssertEqual($0 as NSError, initial, "erreur initiale gardée")
+        }
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("model.safetensors")), original, "dossier rendu à sa place")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: models.path), [], "préparation retirée")
+        XCTAssertEqual(events.map(\.step.description), ["modele_retour_fiche_non_effacee"])
+        assertFallback(events.first, "modele_retour_fiche_non_effacee", cause: .systeme(domain: NSCocoaErrorDomain, code: 513))
+        // Remise refusée : `keptAside`, préparation gardée, jamais effacée.
+        events = []
+        folder = try fakeModel("ModeleSentinelle-3")
+        LocalModels.fault = { key in
+            if key == "fiche_ecriture" { throw initial }
+            if key == "retour_dossier" { throw NSError(domain: NSCocoaErrorDomain, code: 513) }
+        }
+        XCTAssertThrowsError(try LocalModels.install(folder, into: models, filter: DiagnosticOnceFilter(), report: report)) {
+            guard case .keptAside = $0 as? LocalModels.ImportError else { return XCTFail("keptAside attendu : \($0)") }
+        }
+        LocalModels.fault = nil
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+        let stagings = try FileManager.default.contentsOfDirectory(at: models, includingPropertiesForKeys: nil)
+        XCTAssertEqual(stagings.count, 1)
+        let kept = try XCTUnwrap(stagings.first).appendingPathComponent(LocalModels.id(for: "ModeleSentinelle-3"))
+        XCTAssertEqual(try Data(contentsOf: kept.appendingPathComponent("model.safetensors")), original, "gardé tel quel")
+        XCTAssertEqual(events.map(\.step.description), ["modele_retour_dossier"])
+        assertFallback(events.first, "modele_retour_dossier", cause: .systeme(domain: NSCocoaErrorDomain, code: 513))
+    }
+
+    /// Site 13 dans `install` : place libre illisible → `.unknownFreeSpace`, sans copie ni changement de l'original ;
+    /// valeur fournie → le disque n'est pas consulté.
+    func testSite13UnknownFreeSpaceInInstall() throws {
+        let folder = try fakeModel()
+        let original = try Data(contentsOf: folder.appendingPathComponent("model.safetensors"))
+        lock(folder, 0o555) // le déplacement est refusé : branche copie
+        var consulted = 0
+        LocalModels.fault = { if $0 == "place_libre" { consulted += 1; throw NSError(domain: NSCocoaErrorDomain, code: 256) } }
+        XCTAssertThrowsError(try LocalModels.install(folder, into: models, filter: DiagnosticOnceFilter(), report: report)) {
+            XCTAssertEqual($0 as? LocalModels.ImportError, .unknownFreeSpace)
+        }
+        XCTAssertEqual(consulted, 1)
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("model.safetensors")), original)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: models.path), [], "aucune copie, préparation retirée")
+        assertFallback(events.first, "modele_place_libre", cause: .systeme(domain: NSCocoaErrorDomain, code: 256))
+        events = []
+        XCTAssertThrowsError(try LocalModels.install(folder, into: models, available: { 1 }, filter: DiagnosticOnceFilter(), report: report)) {
+            guard case .notEnoughSpace = $0 as? LocalModels.ImportError else { return XCTFail("\($0)") }
+        }
+        XCTAssertEqual(consulted, 1, "valeur fournie : disque non consulté")
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    /// Site 23 : préparation vide disparue avant son retrait → silence, même retour, aucun signal.
+    func testSite23EmptyStagingVanishedIsSilent() throws {
+        let staging = models.appendingPathComponent(".import-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        var calls = 0
+        LocalModels.fault = { if $0 == "preparation_vide_retrait" { calls += 1; throw NSError(domain: NSCocoaErrorDomain, code: NSFileNoSuchFileError) } }
+        let result = LocalModels.removeLeftoversReport(in: models, report: report)
+        XCTAssertEqual(calls, 1); XCTAssertEqual(result.recovered, []); XCTAssertFalse(result.incomplete)
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    /// Site 18 avec sonde jumelle : copie inachevée non effacée → aucune récupération, aucun signal, marque vérifiée avant.
+    func testSite18TwinProbe() throws {
+        func copyStaging(in parent: URL) throws -> (URL, URL) {
+            let staging = parent.appendingPathComponent(".import-\(UUID().uuidString)", isDirectory: true)
+            let inner = staging.appendingPathComponent("local-copie", isDirectory: true)
+            try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
+            try Data().write(to: staging.appendingPathComponent(".copie"))
+            try Data("x".utf8).write(to: inner.appendingPathComponent("f"))
+            lock(inner, 0o555)
+            return (staging, inner)
+        }
+        let twinParent = root.appendingPathComponent("jumeau", isDirectory: true)
+        try FileManager.default.createDirectory(at: twinParent, withIntermediateDirectories: true)
+        let (twin, _) = try copyStaging(in: twinParent)
+        let cause = try measured { try FileManager.default.removeItem(at: twin) }
+        let (staging, inner) = try copyStaging(in: models)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: staging.appendingPathComponent(".copie").path), "marque présente avant")
+        let result = LocalModels.removeLeftoversReport(in: models, recoverTo: root.appendingPathComponent("R"), report: report)
+        XCTAssertEqual(result.recovered, []); XCTAssertFalse(result.incomplete)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("R").path), "copie jamais rendue")
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "modele_copie_inachevee_non_effacee", cause: cause)
+        chmod(inner.path, 0o755)
+        XCTAssertEqual(try Data(contentsOf: inner.appendingPathComponent("f")), Data("x".utf8))
+    }
+
+    /// Composition du message de la section (AV9-02) : aucun signal, chacun seul, les deux, action, relecture saine.
+    func testSectionNoticeComposition() {
+        let recovered = String(localized: "Import interrompu retrouvé : ton dossier est dans Fichiers › Sur mon iPad › Kyōkasho › Modèles récupérés.", bundle: .main)
+        let kept = String(localized: "Un import interrompu n'a pas pu être rendu : ton dossier reste gardé dans l'app, rien n'est effacé. Partage le journal de diagnostic.", bundle: .main)
+        let unreadable = String(localized: "Un modèle importé n'a pas pu être lu : ses fichiers restent sur l'iPad. Partage le journal de diagnostic.", bundle: .main)
+        var n = LocalModels.SectionNotice()
+        n.reloaded(cleaned: (recovered: [], incomplete: false), unreadable: false)
+        XCTAssertNil(n.text, "aucun signal")
+        n.reloaded(cleaned: (recovered: [root], incomplete: true), unreadable: true)
+        XCTAssertEqual(n.text, [recovered, kept, unreadable].joined(separator: "\n"), "récupération mixte et liste illisible")
+        n.reloaded(cleaned: nil, unreadable: true)
+        XCTAssertEqual(n.text, [recovered, kept, unreadable].joined(separator: "\n"), "relecture : pas de répétition, nettoyage gardé")
+        n.action = "Retour d'action"
+        n.reloaded(cleaned: nil, unreadable: false)
+        XCTAssertEqual(n.text, ["Retour d'action", recovered, kept].joined(separator: "\n"), "relecture saine : avertissement éteint, action gardée")
+        n.startAction()
+        XCTAssertNil(n.text, "nouvelle action : retour et nettoyage précédents effacés")
+        n.reloaded(cleaned: nil, unreadable: true)
+        XCTAssertEqual(n.text, unreadable, "chacun seul")
+        var k = LocalModels.SectionNotice()
+        k.reloaded(cleaned: (recovered: [], incomplete: true), unreadable: false)
+        XCTAssertEqual(k.text, kept)
     }
 }
