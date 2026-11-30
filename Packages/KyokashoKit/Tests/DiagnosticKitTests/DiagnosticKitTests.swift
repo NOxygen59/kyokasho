@@ -133,3 +133,32 @@ final class DiagnosticKitTests: XCTestCase {
         for s in sentinels { XCTAssertFalse(line.contains(s), "\(s) dans « \(line) »") }
     }
 }
+
+/// Provenance du domaine (E4, revue R2 du contrat v2, point 4) : seuls les domaines attestés par le type sont gardés.
+final class DiagnosticCauseProvenanceTests: XCTestCase {
+    struct SwiftError: Error {}
+    enum Typed: Error { case one }
+
+    func testQualifiedLookingFreeDomainBecomesAutre() {
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Livre.Sentinelle", code: 7)), .systeme(domain: "autre", code: 7))
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Kyokasho.Export", code: 3)), .systeme(domain: "autre", code: 3))
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 257)), .systeme(domain: NSCocoaErrorDomain, code: 257))
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSPOSIXErrorDomain, code: 2)), .systeme(domain: NSPOSIXErrorDomain, code: 2))
+        XCTAssertEqual(DiagnosticCause.from(URLError(.timedOut)), .systeme(domain: NSURLErrorDomain, code: URLError.timedOut.rawValue))
+        XCTAssertEqual(DiagnosticCause.from(CocoaError(.fileWriteUnknown)), .systeme(domain: NSCocoaErrorDomain, code: CocoaError.fileWriteUnknown.rawValue))
+    }
+
+    func testSwiftErrorTypesKeepTheirTypeDomain() {
+        guard case .systeme(let domain, _) = DiagnosticCause.from(SwiftError()) else { return XCTFail() }
+        XCTAssertTrue(domain.hasSuffix("SwiftError"), domain)
+        XCTAssertNotEqual(domain, "autre")
+        guard case .systeme(let typed, let code) = DiagnosticCause.from(Typed.one) else { return XCTFail() }
+        XCTAssertTrue(typed.hasSuffix("Typed"), typed); XCTAssertEqual(code, 0)
+    }
+
+    func testWrappedSentinelNeverRendered() {
+        let inner = NSError(domain: "Livre.Sentinelle", code: 1, userInfo: [NSLocalizedDescriptionKey: "TitreSentinelle"])
+        let outer = NSError(domain: NSCocoaErrorDomain, code: 256, userInfo: [NSUnderlyingErrorKey: inner, NSFilePathErrorKey: "/private/Sentinelle"])
+        for cause in [DiagnosticCause.from(inner), .from(outer)] { XCTAssertFalse(cause.text.contains("Sentinelle"), cause.text) }
+    }
+}

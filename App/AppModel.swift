@@ -327,24 +327,21 @@ final class AppModel: ObservableObject {
                         }
                     }
                     if isComic, !result.isNew {
-                        file.refuse("import_fichier", cause: .doublon)
-                        tally.add(.duplicate)
+                        tally.record(.duplicate, child: file)
                         // Déjà là : import annulé, sans ouvrir le document par surprise.
                         let title = result.document.title
                         await MainActor.run {
                             self.showNotice(String(localized: "« \(title) » est déjà dans la bibliothèque : import annulé."))
                         }
                     } else {
-                        file.succeed("import_fichier", counts: result.isNew
+                        tally.record(result.isNew ? .imported : .reused, child: file, counts: result.isNew
                             ? (result.skippedPages > 0 ? [DiagnosticCount("pages_ignorees", result.skippedPages)] : [])
                             : [DiagnosticCount("reutilise", 1)])
-                        tally.add(result.isNew ? .imported : .reused)
                         lastImported = result.document.id
                     }
                     imported.append(result.document)
                 } catch {
-                    file.fail("import_fichier", error)
-                    tally.add(DiagnosticJourney.isCancellation(error) ? .cancelled : .failed(.from(error)))
+                    tally.record(ImportJourneyTally.file(for: error), child: file)   // une seule décision, enfant et bilan
                     errors.append("\(url.lastPathComponent) : \(error.localizedDescription)")
                 }
                 if scoped { url.stopAccessingSecurityScopedResource() }

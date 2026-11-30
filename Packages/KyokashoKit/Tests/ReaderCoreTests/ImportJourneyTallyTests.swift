@@ -29,8 +29,8 @@ final class ImportJourneyTallyTests: XCTestCase {
         XCTAssertEqual(tally([.cancelled, .failed(e2)]).outcome, .failure(e2))
         XCTAssertEqual(tally([.duplicate, .cancelled]).outcome, .cancelled)
         let t = tally([.imported, .duplicate, .failed(e1), .failed(e2)])
-        XCTAssertEqual(t.counts.map(\.value), [4, 2, 1])
-        XCTAssertEqual(t.counts.map(\.name.description), ["fichiers", "erreurs", "refus"])
+        XCTAssertEqual(t.counts.map(\.value), [4, 1, 2, 0, 1])
+        XCTAssertEqual(t.counts.map(\.name.description), ["fichiers", "utiles", "erreurs", "annules", "refus"])
     }
 
     func testCloseWritesOneParentOutcome() {
@@ -40,11 +40,34 @@ final class ImportJourneyTallyTests: XCTestCase {
                                  ([.cancelled], .annule), ([.failed(e1)], .erreur)] {
             let j = DiagnosticJourney(.importation, "import", report: sink.report, wants: { _ in true }, memory: { nil })
             tally(files).close(j)
+            j.flush()
             XCTAssertTrue(j.isClosed)
             XCTAssertEqual(sink.events.last?.outcome, outcome)
             XCTAssertEqual(sink.events.last?.op, j.op)
         }
         XCTAssertEqual(sink.events.last?.cause, e1)
         XCTAssertEqual(sink.events.filter { $0.outcome == .refus }.first?.cause, .doublon)
+    }
+
+    /// Même décision pour l'enfant et le bilan, y compris au-delà du plafond d'enfants écrits.
+    func testRecordUsesOneDecisionForChildAndParentBeyondBudget() {
+        let sink = Sink()
+        let parent = DiagnosticJourney(.importation, "import", report: sink.report, wants: { _ in true }, memory: { nil })
+        var t = ImportJourneyTally()
+        var kids: [DiagnosticJourney] = []
+        for _ in 0..<DiagnosticJourney.childBudget { let c = parent.child("import_fichier"); kids.append(c); t.record(.imported, child: c) }
+        let tuChild = parent.child("import_fichier")  // tu : au-delà du plafond
+        kids.append(tuChild)
+        t.record(ImportJourneyTally.file(for: NSError(domain: NSCocoaErrorDomain, code: 260)), child: tuChild)
+        let cancelChild = parent.child("import_fichier"); kids.append(cancelChild)
+        t.record(ImportJourneyTally.file(for: URLError(.cancelled)), child: cancelChild)
+        t.close(parent)
+        (kids + [parent]).forEach { $0.flush() }
+        XCTAssertEqual(t.counts.map(\.value), [22, 20, 1, 1, 0], "le bilan garde la panne et l'annulation des enfants tus")
+        let summary = sink.events.first { $0.op == parent.op && $0.outcome == .succes }
+        XCTAssertEqual(summary?.counts.last?.name.description, "enfants_tus")
+        XCTAssertEqual(summary?.counts.last?.value, 2)
+        XCTAssertFalse(sink.events.contains { $0.op == tuChild.op }, "enfant tu : aucune ligne")
+        XCTAssertEqual(ImportJourneyTally.file(for: CancellationError()), .cancelled)
     }
 }

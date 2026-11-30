@@ -47,10 +47,17 @@ public enum DiagnosticCause: Sendable, Equatable {
     case systeme(domain: String, code: Int)
 
     /// Cause tirée d'une erreur : annulation reconnue, sinon domaine et numéro seulement.
+    ///
+    /// Provenance du domaine (PLAN-DIAG-001 E4, revue R2 Codex du contrat v2, point 4) : un domaine n'est gardé que s'il
+    /// est **attesté par le type** — erreur Swift du code (`Module.Type`, dérivé du type, jamais d'une donnée) ou domaine
+    /// système connu. Un `NSError` construit à la main avec un autre domaine (qui pourrait venir d'une donnée, même s'il a
+    /// la forme `Module.Type`) devient `autre` ; seul son numéro reste.
     public static func from(_ error: Error) -> DiagnosticCause {
         if error is CancellationError { return .annulee }
         let ns = error as NSError
         if ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError { return .annulee }
+        let isFreeNSError = Swift.type(of: error) is NSError.Type
+        if isFreeNSError, !systemDomains.contains(ns.domain) { return .systeme(domain: "autre", code: ns.code) }
         return .systeme(domain: ns.domain, code: ns.code)
     }
 

@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import DiagnosticKit
+import Foundation
+
+/// Issue du parcours d'export à la fin de sa tâche (PLAN-DIAG-001 E4, `E4-CONTRAT-v3.md` § 4, lot L2), décidée sans
+/// toucher aux effets fichiers ni aux messages de l'écran.
+///
+/// Priorité : export **remplacé** par un nouveau (« Préparer » touché à nouveau) → `annule` `export_remplace` ; sinon
+/// panne réelle (hors annulation) → `erreur` (étape `export_egalisation` si l'égalisation a échoué) — une panne est un
+/// fait, même si la fenêtre a été fermée ; sinon annulation levée → `annule` ; sinon fenêtre **fermée** avant
+/// l'adoption → `annule` `export_ferme` (la fermeture annonce l'annulation à l'utilisateur ; un fichier déjà écrit n'est
+/// ni effacé ni adopté) ; sinon `succes` (préparation adoptée : « Fichier prêt »). Le partage qui suit n'en fait pas partie.
+public enum ExportJourneyConclusion: Equatable, Sendable {
+    case succeeded
+    case replaced
+    case closed
+    case cancelled
+    case preparationFailed(DiagnosticCause)
+    case failed(DiagnosticCause)
+
+    public static func decide(replaced: Bool, closed: Bool, error: Error?, preparationFailed: Bool) -> ExportJourneyConclusion {
+        if replaced { return .replaced }
+        if let error {
+            if DiagnosticJourney.isCancellation(error) { return closed ? .closed : .cancelled }
+            return preparationFailed ? .preparationFailed(.from(error)) : .failed(.from(error))
+        }
+        return closed ? .closed : .succeeded
+    }
+
+    /// Ferme le parcours (une seule issue).
+    public func close(_ journey: DiagnosticJourney) {
+        switch self {
+        case .succeeded: journey.succeed("export")
+        case .replaced: journey.cancel("export_remplace")
+        case .closed: journey.cancel("export_ferme")
+        case .cancelled: journey.cancel("export")
+        case .preparationFailed(let cause): journey.fail("export_egalisation", cause: cause)
+        case .failed(let cause): journey.fail("export", cause: cause)
+        }
+    }
+}

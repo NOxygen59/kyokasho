@@ -18,18 +18,20 @@ def body(path, start, end_marker):
 
 
 class E4WiringTests(unittest.TestCase):
-    def test_import_has_one_root_and_closes_every_exit(self):
+    def test_import_root_and_exit_wiring(self):
         b = body("App/AppModel.swift", "func importFiles(", "static func onlyReadingPositionChanged")
         self.assertEqual(b.count("DiagnosticJourney(.importation"), 1)
         for exit_ in ('refuse("import_refus_stockage")', 'refuse("import_refus_sauvegarde")', "summary.close(journey)",
-                      'child("import_fichier")', 'file.fail("import_fichier", error)', 'file.refuse("import_fichier", cause: .doublon)'):
+                      'child("import_fichier")', "tally.record(ImportJourneyTally.file(for: error), child: file)",
+                      "tally.record(.duplicate, child: file)"):
             self.assertIn(exit_, b)
 
-    def test_export_has_one_root_and_closes_every_exit(self):
+    def test_export_root_and_exit_wiring(self):
         b = body("App/Library/DocumentExport.swift", "private func start()", "\n    }\n}")
         self.assertEqual(b.count("DiagnosticJourney(.export"), 1)
         for exit_ in ('refuse("export_refus_modele")', 'refuse("export_refus_aucune_carte")', "journey.transfer(stop)",
-                      'journey.cancel("export_remplace")', 'journey.succeed("export")', 'journey.fail("export_egalisation", e)'):
+                      "ExportJourneyConclusion.decide(replaced: run != runId, closed: closedRun == runId",
+                      ".close(journey)"):
             self.assertIn(exit_, b)
         self.assertNotIn("pages égalisées indisponibles", (ROOT / "App/Library/DocumentExport.swift").read_text(encoding="utf-8"),
                          "ligne legacy du même échec retirée")

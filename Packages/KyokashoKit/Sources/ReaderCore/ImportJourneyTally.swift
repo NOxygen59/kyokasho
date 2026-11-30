@@ -7,9 +7,11 @@ import Foundation
 /// Bilan d'un import de plusieurs fichiers pour son parcours E4 (PLAN-DIAG-001 E4, `E4-CONTRAT-v2.md` § 3, lot L1).
 /// Décide l'issue du parcours **à partir des issues des fichiers**, jamais des tableaux affichés à l'utilisateur.
 ///
-/// Règle : `succes` s'il y a au moins un document importé ou réutilisé ; sinon `refus` (cause `doublon`) si tous les
-/// fichiers ont été refusés ; sinon `annule` si une annulation et aucune erreur ; sinon `erreur` avec la cause du premier
-/// fichier en erreur (pour lire le parcours seul). Compteurs : `fichiers`, `erreurs`, `refus`.
+/// Priorité : un document importé ou réutilisé → `succes` ; sinon une panne → `erreur` (cause du **premier** fichier en
+/// panne : un résumé sur l'`op` du parent, le détail reste sur l'enfant) ; sinon une annulation → `annule` ; sinon tous
+/// refusés → `refus` (cause `doublon`). Compteurs du bilan, complets même si des enfants sont tus : `fichiers`, `utiles`,
+/// `erreurs`, `annules`, `refus`. La cause promise est celle de l'erreur **levée par l'importeur** (type englobant, ex.
+/// `ImportError.unreadable`), pas une cause d'E/S plus profonde.
 public struct ImportJourneyTally: Sendable, Equatable {
     public enum File: Sendable, Equatable {
         case imported, reused, duplicate, cancelled
@@ -50,7 +52,24 @@ public struct ImportJourneyTally: Sendable, Equatable {
     }
 
     public var counts: [DiagnosticCount] {
-        [DiagnosticCount("fichiers", files), DiagnosticCount("erreurs", errors), DiagnosticCount("refus", refused)]
+        [DiagnosticCount("fichiers", files), DiagnosticCount("utiles", useful), DiagnosticCount("erreurs", errors),
+         DiagnosticCount("annules", cancelledCount), DiagnosticCount("refus", refused)]
+    }
+
+    /// Classe une erreur levée pour un fichier : **la même décision** sert à l'enfant et au bilan du parent.
+    public static func file(for error: Error) -> File {
+        DiagnosticJourney.isCancellation(error) ? .cancelled : .failed(.from(error))
+    }
+
+    /// Ferme l'enfant d'un fichier selon sa classe et l'ajoute au bilan (une seule décision pour les deux).
+    public mutating func record(_ file: File, child: DiagnosticJourney, counts: [DiagnosticCount] = []) {
+        add(file)
+        switch file {
+        case .imported, .reused: child.succeed("import_fichier", counts: counts)
+        case .duplicate: child.refuse("import_fichier", cause: .doublon, counts: counts)
+        case .cancelled: child.cancel("import_fichier", counts: counts)
+        case .failed(let cause): child.fail("import_fichier", cause: cause, counts: counts)
+        }
     }
 
     /// Ferme le parcours parent selon `outcome`.

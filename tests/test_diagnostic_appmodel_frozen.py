@@ -12,9 +12,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Empreinte SHA-256 du contenu soumis à la revue `REVUES/DIAG/R1-CODEX-E4-L0L2.md` (E4, lots L1-L2 ; gel mis à jour avec l'accroche, AV-DIAG-010 AV10-04).
+# Empreinte SHA-256 du contenu soumis à la revue `REVUES/DIAG/R2-CODEX-E4-L0L2-passage2.md` (E4 lots L1-L2, après `R2-CODEX-E4-L0L2-4d459d0.md` À CORRIGER ; gel mis à jour avec l'accroche, AV-DIAG-010 AV10-04).
 FROZEN = {
-    "App/AppModel.swift": "f60885a144c1ac399e39929e8e002dfa9ac969635a833f5bd6179f8e5d7d342c",
+    "App/AppModel.swift": "1e92d46cad8a67ef2d03270b03b8b2c0cf428c03376771b2dd51028393cd90e8",
 }
 
 

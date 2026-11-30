@@ -3,26 +3,28 @@
 
 import Foundation
 
-/// Parcours critique (PLAN-DIAG-001 E4, contrat `E4-CONTRAT-v2.md` § 2, avenant AV-DIAG-010) : une action admise dit
+/// Parcours critique (PLAN-DIAG-001 E4, contrat `E4-CONTRAT-v3.md` § 2, avenant AV-DIAG-010) : une action admise dit
 /// dans le journal son début, ses étapes et **exactement une** issue terminale (`succes`, `erreur`, `annule`, `refus`),
 /// avec un même `op`, la durée sur horloge monotone et, pour l'issue seulement, la mémoire de l'app.
 ///
 /// Invariants :
-/// - **une** issue : la première fermeture la réserve ; les suivantes sont ignorées et comptées (`extraFinishes`) ;
-/// - **ordre** : une étape acceptée avant la fermeture est écrite avant l'issue ; une étape demandée après est ignorée ;
-/// - `repli` n'est jamais une issue E4 (API fermée : pas de fermeture générique) ;
+/// - **une** issue : la première fermeture la réserve (sous verrou) ; les suivantes sont ignorées et comptées ;
+/// - **ordre** : chaque événement est remis au récepteur sur une file **série** propre au parcours, dans l'ordre de son
+///   acceptation sous le verrou : une étape acceptée avant la fermeture est toujours remise avant l'issue ; une étape
+///   demandée après la fermeture est refusée. Aucun appel ne **bloque** en attendant un récepteur : pas d'attente
+///   cyclique possible entre parcours, même si un récepteur en ferme un autre ;
+/// - le **bilan** (enfants tus, tardifs) est photographié au moment de la réservation de l'issue ;
+/// - `repli` n'est jamais une issue E4 (API fermée) ; `transfer` n'accepte qu'un repli E3 en erreur ;
 /// - aucune chaîne venue des données : étapes littérales, issue et cause fermées, nombres, `op`, `parent`, `ref`.
 ///
-/// Concurrence : état sous `NSCondition` ; le récepteur n'est **jamais** appelé sous ce verrou. La fermeture attend que les
-/// étapes en vol soient écrites. Restriction : le récepteur ne doit pas fermer ce même parcours (celui du centre ne le
-/// fait jamais, et le centre abandonne déjà ses émissions réentrantes). L'objet se passe **explicitement** aux
-/// `Task.detached` et fermetures : pas de « parcours courant » global.
+/// Remise asynchrone : la ligne peut être écrite un peu après l'appel ; `flush()` attend la remise (tests, fin d'app).
+/// L'objet se passe **explicitement** aux `Task.detached` et fermetures : pas de « parcours courant » global.
 public final class DiagnosticJourney: @unchecked Sendable {
     public typealias Report = @Sendable (DiagnosticEvent, DiagnosticLevel) -> Void
     public typealias Wants = @Sendable (DiagnosticLevel) -> Bool
     public static let center: Report = { event, level in DiagnosticCenter.shared.emit(level, event) }
     public static let centerWants: Wants = { DiagnosticCenter.shared.wants($0) }
-    /// Plafond des sous-opérations **écrites** par parcours (contrat § 1, budget) ; au-delà, elles sont comptées.
+    /// Plafond des sous-opérations **écrites** par parcours (budget E4 seulement ; les règles E3 ne changent pas).
     public static let childBudget = 20
 
     // MARK: Mémoire (installée une fois par l'app)
@@ -41,10 +43,12 @@ public final class DiagnosticJourney: @unchecked Sendable {
         }
     }
 
+    /// Réservé aux tests : retire le fournisseur installé.
+    static func resetMemoryProviderForTests() { providerLock.withLock { provider = nil } }
+
     static func installedMemory() -> Int? {
         let provider = providerLock.withLock { self.provider }
-        guard let value = provider?(), value > 0 else { return nil }
-        return value
+        return provider?()
     }
 
     // MARK: État
@@ -58,18 +62,19 @@ public final class DiagnosticJourney: @unchecked Sendable {
     private let now: @Sendable () -> UInt64
     private let memory: @Sendable () -> Int?
     private let started: UInt64
-    /// `nil` pour un enfant tu (au-delà du plafond) : rien n'est écrit.
+    /// Enfant tu (au-delà du plafond) : rien n'est remis.
     private let silent: Bool
+    /// File série de remise (ordre garanti, jamais d'attente du récepteur sous un verrou).
+    private let delivery: DispatchQueue
 
-    private let state = NSCondition()
+    private let lock = NSLock()
     private var closed = false
-    private var inFlight = 0
     private var extra = 0
     private var children = 0
     private var silenced = 0
     private var late = 0
 
-    /// Commence le parcours et écrit `debut` (niveau `info`). `now` rend des nanosecondes monotones (injectable).
+    /// Commence le parcours et remet `debut` (niveau `info`). `now` rend des nanosecondes monotones (injectable).
     public convenience init(_ zone: DiagnosticZone, _ step: StaticString, ref: DiagnosticDocumentRef? = nil,
                             report: @escaping Report = center, wants: @escaping Wants = centerWants,
                             now: @escaping @Sendable () -> UInt64 = { DispatchTime.now().uptimeNanoseconds },
@@ -90,38 +95,34 @@ public final class DiagnosticJourney: @unchecked Sendable {
         self.now = now
         self.memory = memory
         self.silent = silent
+        self.delivery = DispatchQueue(label: "kyokasho.diagnostic.parcours", qos: .utility)
         self.started = now()
-        if !silent { report(DiagnosticEvent(.info, zone, step, outcome: .debut, op: op, parent: parent, ref: ref), .info) }
+        let event = DiagnosticEvent(.info, zone, step, outcome: .debut, op: op, parent: parent, ref: ref)
+        if !silent { delivery.async { report(event, .info) } }
     }
 
     /// Sous-opération utile (un fichier d'un import multiple…) : son propre `op`, `parent` = celui-ci. Au-delà de
-    /// `childBudget`, l'enfant est **tu** (rien d'écrit) et compté dans `silencedChildren`. Après la fermeture du parent,
-    /// l'enfant reste permis (travail qui finit plus tard) mais est compté dans `lateChildren`.
+    /// `childBudget`, l'enfant est **tu** et compté (`enfants_tus`). Après la fermeture du parent, l'enfant reste permis
+    /// (travail qui finit plus tard) mais compté à part (`lateChildren`), hors du bilan déjà photographié.
     public func child(_ step: StaticString, zone: DiagnosticZone? = nil, ref: DiagnosticDocumentRef? = nil) -> DiagnosticJourney {
-        let quiet: Bool = state.withLock {
+        let quiet: Bool = lock.withLock {
             if closed { late += 1 }
             children += 1
-            if children > Self.childBudget { silenced += 1; return true }
+            if children > Self.childBudget { if !closed { silenced += 1 }; return true }
             return silent
         }
         return DiagnosticJourney(zone ?? self.zone, step, parent: op, ref: ref ?? self.ref, report: report, wants: wants,
                                  now: now, memory: memory, silent: quiet)
     }
 
-    /// Étape intermédiaire (`info`) ; ignorée (et comptée) après la fermeture.
+    /// Étape intermédiaire (`info`) ; refusée (et comptée) après la fermeture.
     public func step(_ step: StaticString, counts: [DiagnosticCount] = []) {
-        let accepted: Bool = state.withLock {
-            if closed { extra += 1; return false }
-            inFlight += 1
-            return true
-        }
-        guard accepted else { return }
-        if !silent {
-            report(DiagnosticEvent(.info, zone, step, outcome: .etape, op: op, parent: parent, counts: counts, ref: ref), .info)
-        }
-        state.withLock {
-            inFlight -= 1
-            if inFlight == 0 { state.broadcast() }
+        let event = DiagnosticEvent(.info, zone, step, outcome: .etape, op: op, parent: parent, counts: counts, ref: ref)
+        let report = self.report, silent = self.silent
+        lock.withLock {
+            if closed { extra += 1; return }
+            // Mise en file **sous** le verrou : l'ordre de la file suit l'ordre d'acceptation (la remise, elle, est hors verrou).
+            if !silent { delivery.async { report(event, .info) } }
         }
     }
 
@@ -133,27 +134,28 @@ public final class DiagnosticJourney: @unchecked Sendable {
         close(.succes, step, cause: .aucune, counts: counts)
     }
 
-    /// Échec levé : `annule` pour une annulation reconnue (`CancellationError`, Cocoa `NSUserCancelledError`,
-    /// `URLError(.cancelled)`), sinon `erreur` avec la cause réelle (domaine et numéro).
+    /// Échec levé : `annule` pour une annulation reconnue (`isCancellation`), sinon `erreur` avec la cause réelle.
     @discardableResult
     public func fail(_ step: StaticString, _ error: Error, counts: [DiagnosticCount] = []) -> Bool {
         if Self.isCancellation(error) { return close(.annule, step, cause: .aucune, counts: counts) }
         return close(.erreur, step, cause: .from(error), counts: counts)
     }
 
-    /// Échec **sans exception** (ex. une API qui rend `nil`) : cause fermée obligatoire, jamais `.aucune`.
+    /// Échec **sans exception** (ex. une API qui rend `nil`) : cause fermée obligatoire, jamais `.aucune` ni `.annulee`.
     @discardableResult
     public func fail(_ step: StaticString, cause: DiagnosticCause, counts: [DiagnosticCount] = []) -> Bool {
         precondition(cause != .aucune && cause != .annulee, "échec sans exception : cause fermée requise")
         return close(.erreur, step, cause: cause, counts: counts)
     }
 
-    /// Issue `erreur` reprise d'un événement E3 **capté à la source** (même étape littérale, même cause) : il n'est pas
-    /// écrit une deuxième fois. Un événement d'annulation devient `annule`.
+    /// Issue reprise d'un **repli E3 en erreur** capté à la source (même étape littérale, même cause), qui arrête ce
+    /// parcours : il n'est pas écrit une deuxième fois. Une cause d'annulation (Swift, Cocoa, URL) donne `annule`.
+    /// Tout autre événement est refusé (`false`, rien n'est fermé).
     @discardableResult
     public func transfer(_ event: DiagnosticEvent, counts: [DiagnosticCount] = []) -> Bool {
-        if event.cause == .annulee { return close(.annule, event.step, cause: .aucune, counts: counts) }
-        return close(.erreur, event.step, cause: event.cause == .aucune ? .inconnue : event.cause, counts: counts)
+        guard event.outcome == .repli, event.level == .erreur, event.cause != .aucune else { return false }
+        if Self.isCancellationCause(event.cause) { return close(.annule, event.step, cause: .aucune, counts: counts) }
+        return close(.erreur, event.step, cause: event.cause, counts: counts)
     }
 
     /// Annulation (fenêtre fermée, action remplacée…).
@@ -168,37 +170,49 @@ public final class DiagnosticJourney: @unchecked Sendable {
         close(.refus, step, cause: cause, counts: counts)
     }
 
-    /// Vrai si l'issue a été **réservée** (elle peut ne pas être encore écrite).
-    public var isClosed: Bool { state.withLock { closed } }
+    /// Attend que tout ce qui a été accepté soit remis au récepteur.
+    public func flush() { delivery.sync {} }
+
+    /// Vrai si l'issue a été **réservée** (elle peut ne pas être encore remise : voir `flush`).
+    public var isClosed: Bool { lock.withLock { closed } }
     /// Fermetures ou étapes reçues après la première fermeture (ignorées).
-    public var extraFinishes: Int { state.withLock { extra } }
-    /// Enfants tus au-delà du plafond.
-    public var silencedChildren: Int { state.withLock { silenced } }
+    public var extraFinishes: Int { lock.withLock { extra } }
+    /// Enfants tus au-delà du plafond, avant la fermeture.
+    public var silencedChildren: Int { lock.withLock { silenced } }
     /// Enfants créés après la fermeture.
-    public var lateChildren: Int { state.withLock { late } }
+    public var lateChildren: Int { lock.withLock { late } }
 
     /// Annulation reconnue par les parcours : `CancellationError`, Cocoa `NSUserCancelledError`, `URLError(.cancelled)`.
     public static func isCancellation(_ error: Error) -> Bool {
         DiagnosticCause.from(error) == .annulee || (error as? URLError)?.code == .cancelled
     }
 
+    /// Même règle sur une cause déjà réduite (repli E3 capté).
+    static func isCancellationCause(_ cause: DiagnosticCause) -> Bool {
+        cause == .annulee || cause == .systeme(domain: NSURLErrorDomain, code: URLError.cancelled.rawValue)
+    }
+
     private func close(_ outcome: DiagnosticOutcome, _ step: StaticString, cause: DiagnosticCause, counts: [DiagnosticCount]) -> Bool {
-        let first: Bool = state.withLock {
+        let end = now()
+        let level: DiagnosticLevel = outcome == .erreur ? .erreur : .info
+        let (op, parent, zone, ref, started) = (self.op, self.parent, self.zone, self.ref, self.started)
+        let (report, wants, memory, silent) = (self.report, self.wants, self.memory, self.silent)
+        return lock.withLock {
             if closed { extra += 1; return false }
             closed = true
-            while inFlight > 0 { state.wait() }   // les étapes acceptées s'écrivent avant l'issue
+            var allCounts = counts
+            if silenced > 0 { allCounts.append(DiagnosticCount("enfants_tus", silenced)) }   // bilan photographié ici
+            if !silent {
+                delivery.async {
+                    let elapsed: Int? = end >= started ? Int((end - started) / 1_000_000) : nil   // horloge qui recule : absente
+                    // Mémoire mesurée seulement si le centre admet ce niveau à cet instant (filtre instantané ; la ligne
+                    // peut encore manquer : récepteur absent, file pleine, journal mis à l'écart).
+                    let mb = wants(level) ? memory().flatMap { $0 > 0 ? $0 : nil } : nil
+                    report(DiagnosticEvent(level, zone, step, outcome: outcome, cause: cause, op: op, parent: parent,
+                                           durationMs: elapsed, memoryMB: mb, counts: allCounts, ref: ref), level)
+                }
+            }
             return true
         }
-        guard first, !silent else { return first }
-        let end = now()
-        let elapsed: Int? = end >= started ? Int((end - started) / 1_000_000) : nil   // horloge qui recule : absente
-        let level: DiagnosticLevel = outcome == .erreur ? .erreur : .info
-        var allCounts = counts
-        let quiet = silencedChildren
-        if quiet > 0 { allCounts.append(DiagnosticCount("enfants_tus", quiet)) }
-        let mb = wants(level) ? memory().flatMap { $0 > 0 ? $0 : nil } : nil   // mesurée seulement si la ligne s'écrit
-        report(DiagnosticEvent(level, zone, step, outcome: outcome, cause: cause, op: op, parent: parent, durationMs: elapsed,
-                               memoryMB: mb, counts: allCounts, ref: ref), level)
-        return true
     }
 }

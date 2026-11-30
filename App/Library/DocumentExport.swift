@@ -13,7 +13,7 @@ import UIKit
 
 /// Événements E3 captés pendant une lecture de l'export (E4 lot L2) : celui qui arrête l'export devient l'issue du
 /// parcours ; les autres sont transmis au centre tels quels. Utilisé sur le fil principal seulement.
-final class CapturedEvents: @unchecked Sendable {
+final class CapturedEvents {
     private var events: [DiagnosticEvent] = []
     func add(_ event: DiagnosticEvent) { events.append(event) }
     /// Retire et rend le dernier événement (celui qui a arrêté la lecture).
@@ -329,6 +329,8 @@ struct DocumentExportSheet: View {
     /// Export en cours (annulé si la feuille se ferme) et son numéro : un résultat d'un export remplacé est ignoré.
     @State private var task: Task<Void, Never>?
     @State private var run = UUID()
+    /// E4 lot L2 : préparation dont la fenêtre a été fermée (sert seulement au diagnostic : `succes` ou `export_ferme`).
+    @State private var closedRun: UUID?
 
     var body: some View {
         NavigationStack {
@@ -389,7 +391,7 @@ struct DocumentExportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
             .onAppear { last = max(1, document.pageCount) }
-            .onDisappear { task?.cancel() }
+            .onDisappear { closedRun = run; task?.cancel() }
             .onChange(of: first) { _ in result = nil }
             .onChange(of: last) { _ in result = nil }
         }
@@ -515,13 +517,12 @@ struct DocumentExportSheet: View {
                 }
             }
             await MainActor.run {
-                // L'ancien parcours finit toujours ; un export remplacé ne ferme pas le nouveau (son propre `op`).
-                guard run == runId else { journey.cancel("export_remplace"); return }
-                switch outcome {
-                case .success: journey.succeed("export")
-                case .failure(let e as DocumentExport.ExportPreparationFailed): journey.fail("export_egalisation", e)
-                case .failure(let e): journey.fail("export", e)
-                }
+                // E4 lot L2 : l'ancien parcours finit toujours (remplacé, fermé, panne, adopté) ; jamais le nouveau.
+                var failure: Error?
+                if case .failure(let e) = outcome { failure = e }
+                ExportJourneyConclusion.decide(replaced: run != runId, closed: closedRun == runId, error: failure,
+                                               preparationFailed: failure is DocumentExport.ExportPreparationFailed).close(journey)
+                guard run == runId else { return }
                 working = nil
                 switch outcome {
                 case .success(let url): result = url
