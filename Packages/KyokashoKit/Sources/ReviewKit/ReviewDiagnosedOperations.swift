@@ -23,25 +23,32 @@ public enum ReviewStoreReads {
 
     // Sites 3 à 6 : lues à chaque rafraîchissement ou affichage de liste, donc plafonnées.
 
-    public static func decks(_ store: ReviewStore, filter: DiagnosticOnceFilter = .shared, report: Report = center) -> [Deck] {
-        do { return try store.decks() } catch { fallback("cartes_paquets_lecture", error, filter: filter, report: report); return [] }
+    // `read` vaut l'appel réel du magasin ; un test le remplace par une fermeture qui compte puis appelle ce même appel.
+
+    public static func decks(_ store: ReviewStore, filter: DiagnosticOnceFilter = .shared, report: Report = center,
+                             read: (ReviewStore) throws -> [Deck] = { try $0.decks() }) -> [Deck] {
+        do { return try read(store) } catch { fallback("cartes_paquets_lecture", error, filter: filter, report: report); return [] }
     }
 
-    public static func templates(_ store: ReviewStore, filter: DiagnosticOnceFilter = .shared, report: Report = center) -> [NoteTemplate] {
-        do { return try store.templates() } catch { fallback("cartes_modeles_lecture", error, filter: filter, report: report); return [] }
+    public static func templates(_ store: ReviewStore, filter: DiagnosticOnceFilter = .shared, report: Report = center,
+                                 read: (ReviewStore) throws -> [NoteTemplate] = { try $0.templates() }) -> [NoteTemplate] {
+        do { return try read(store) } catch { fallback("cartes_modeles_lecture", error, filter: filter, report: report); return [] }
     }
 
     public static func counts(_ store: ReviewStore, settings: ReviewSettings, filter: DiagnosticOnceFilter = .shared,
-                              report: Report = center) -> ReviewStore.Counts {
-        do { return try store.counts(settings: settings) } catch {
+                              report: Report = center,
+                              read: (ReviewStore, ReviewSettings) throws -> ReviewStore.Counts = { try $0.counts(settings: $1) })
+        -> ReviewStore.Counts {
+        do { return try read(store, settings) } catch {
             fallback("cartes_compteurs_lecture", error, filter: filter, report: report)
             return ReviewStore.Counts()
         }
     }
 
     public static func existingKeys(_ store: ReviewStore, _ candidates: [String], filter: DiagnosticOnceFilter = .shared,
-                                    report: Report = center) -> Set<String> {
-        do { return try store.existingKeys(candidates) } catch {
+                                    report: Report = center,
+                                    read: (ReviewStore, [String]) throws -> Set<String> = { try $0.existingKeys($1) }) -> Set<String> {
+        do { return try read(store, candidates) } catch {
             fallback("cartes_cles_lecture", error, filter: filter, report: report)
             return []
         }
@@ -74,12 +81,14 @@ public enum ReviewCardWriter {
     }
 
     /// `image` et `audio` ne sont passés que si le réglage correspondant est actif (sinon `nil`, aucun appel).
-    public static func write(store: ReviewStore, key: String, fields baseFields: [String: String], deckId: Int64?,
+    /// `makeFields` n'est appelé qu'après la recherche de doublon et la garde paquet/modèle (comme avant : aucun calcul de
+    /// champs pour une carte qui ne sera pas créée).
+    public static func write(store: ReviewStore, key: String, makeFields: () -> [String: String], deckId: Int64?,
                              templateId: Int64?, image: Data?, audio: (Data, String)?, tags: [String],
                              documentId: String?, page: Int?, report: ReviewStoreReads.Report = ReviewStoreReads.center) -> Outcome {
         if ReviewStoreReads.cardExists(store, key: key, step: "cartes_doublon_lecture_ajout", report: report) { return .duplicate }
         guard let deckId, let templateId else { return .noDeckOrTemplate }
-        var fields = baseFields
+        var fields = makeFields()
         if let image, let name = ReviewStoreReads.addMedia(store, data: image, extension: "jpg",
                                                            step: "cartes_media_image_non_enregistre", report: report) {
             fields["Image"] = "<img src=\"\(name)\">"

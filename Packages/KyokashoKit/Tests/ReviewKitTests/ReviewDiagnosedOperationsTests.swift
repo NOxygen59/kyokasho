@@ -12,6 +12,7 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
     var root: URL!
     var store: ReviewStore!
     var events: [DiagnosticEvent] = []
+    var fieldsBuilt = 0
     var report: ReviewStoreReads.Report { { [unowned self] in self.events.append($0) } }
 
     override func setUpWithError() throws {
@@ -71,8 +72,11 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
         let filter = DiagnosticOnceFilter()
         try execute("ALTER TABLE deck RENAME TO deck_cache")
         let expected = try measured { try self.store.decks() }
-        XCTAssertEqual(ReviewStoreReads.decks(store, filter: filter, report: report), [])
-        XCTAssertEqual(ReviewStoreReads.decks(store, filter: filter, report: report), [], "seconde lecture : même repli")
+        var reads = 0
+        let counting: (ReviewStore) throws -> [Deck] = { reads += 1; return try $0.decks() }
+        XCTAssertEqual(ReviewStoreReads.decks(store, filter: filter, report: report, read: counting), [])
+        XCTAssertEqual(ReviewStoreReads.decks(store, filter: filter, report: report, read: counting), [], "seconde lecture : même repli")
+        XCTAssertEqual(reads, 2, "chaque appel relit réellement")
         XCTAssertEqual(events.count, 1, "deux appels, même cause : une émission")
         assertFallback(events.first, "cartes_paquets_lecture", cause: expected)
         filter.reset()
@@ -84,8 +88,11 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
         let filter = DiagnosticOnceFilter()
         try execute("ALTER TABLE noteTemplate RENAME TO noteTemplate_cache")
         let expected = try measured { try self.store.templates() }
-        XCTAssertEqual(ReviewStoreReads.templates(store, filter: filter, report: report), [])
-        XCTAssertEqual(ReviewStoreReads.templates(store, filter: filter, report: report), [])
+        var reads = 0
+        let counting: (ReviewStore) throws -> [NoteTemplate] = { reads += 1; return try $0.templates() }
+        XCTAssertEqual(ReviewStoreReads.templates(store, filter: filter, report: report, read: counting), [])
+        XCTAssertEqual(ReviewStoreReads.templates(store, filter: filter, report: report, read: counting), [])
+        XCTAssertEqual(reads, 2)
         XCTAssertEqual(events.count, 1)
         assertFallback(events.first, "cartes_modeles_lecture", cause: expected)
     }
@@ -94,8 +101,11 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
         let filter = DiagnosticOnceFilter()
         try execute("ALTER TABLE reviewLog RENAME TO reviewLog_cache")
         let expected = try measured { try self.store.counts(settings: ReviewSettings()) }
-        XCTAssertEqual(ReviewStoreReads.counts(store, settings: ReviewSettings(), filter: filter, report: report), ReviewStore.Counts())
-        XCTAssertEqual(ReviewStoreReads.counts(store, settings: ReviewSettings(), filter: filter, report: report), ReviewStore.Counts())
+        var reads = 0
+        let counting: (ReviewStore, ReviewSettings) throws -> ReviewStore.Counts = { reads += 1; return try $0.counts(settings: $1) }
+        XCTAssertEqual(ReviewStoreReads.counts(store, settings: ReviewSettings(), filter: filter, report: report, read: counting), ReviewStore.Counts())
+        XCTAssertEqual(ReviewStoreReads.counts(store, settings: ReviewSettings(), filter: filter, report: report, read: counting), ReviewStore.Counts())
+        XCTAssertEqual(reads, 2)
         XCTAssertEqual(events.count, 1)
         assertFallback(events.first, "cartes_compteurs_lecture", cause: expected)
     }
@@ -104,8 +114,11 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
         let filter = DiagnosticOnceFilter()
         try execute("ALTER TABLE card RENAME TO card_cache")
         let expected = try measured { try self.store.existingKeys(["図|ず"]) }
-        XCTAssertEqual(ReviewStoreReads.existingKeys(store, ["図|ず"], filter: filter, report: report), [], "aucune coche ajoutée")
-        XCTAssertEqual(ReviewStoreReads.existingKeys(store, ["絵|え"], filter: filter, report: report), [])
+        var reads = 0
+        let counting: (ReviewStore, [String]) throws -> Set<String> = { reads += 1; return try $0.existingKeys($1) }
+        XCTAssertEqual(ReviewStoreReads.existingKeys(store, ["図|ず"], filter: filter, report: report, read: counting), [], "aucune coche ajoutée")
+        XCTAssertEqual(ReviewStoreReads.existingKeys(store, ["絵|え"], filter: filter, report: report, read: counting), [])
+        XCTAssertEqual(reads, 2)
         XCTAssertEqual(events.count, 1)
         assertFallback(events.first, "cartes_cles_lecture", cause: expected)
     }
@@ -138,7 +151,8 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
 
     func write(key: String = "図|ず", deck: Int64?? = nil, template: Int64?? = nil, image: Data? = nil,
                audio: (Data, String)? = nil) throws -> ReviewCardWriter.Outcome {
-        ReviewCardWriter.write(store: store, key: key, fields: ["Mot": "図"], deckId: try deck ?? deckId, templateId: try template ?? templateId,
+        ReviewCardWriter.write(store: store, key: key, makeFields: { [unowned self] in self.fieldsBuilt += 1; return ["Mot": "図"] },
+                               deckId: try deck ?? deckId, templateId: try template ?? templateId,
                                image: image, audio: audio, tags: ["kyokasho"], documentId: "doc", page: 2, report: report)
     }
 
@@ -151,6 +165,7 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
                        "doublon trouvé en base, même sans paquet")
         XCTAssertEqual(try store.cards().count, before, "aucune écriture de carte")
         XCTAssertEqual(try mediaFiles(), [], "aucun média écrit")
+        XCTAssertEqual(fieldsBuilt, 0, "aucun champ calculé pour un doublon")
         XCTAssertTrue(events.isEmpty)
     }
 
@@ -159,6 +174,7 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
         XCTAssertEqual(try write(template: .some(nil), image: Data("img".utf8)), .noDeckOrTemplate)
         XCTAssertEqual(try mediaFiles(), [])
         XCTAssertEqual(try store.cards().count, 0)
+        XCTAssertEqual(fieldsBuilt, 0, "aucun champ calculé sans paquet ni modèle")
         XCTAssertTrue(events.isEmpty)
     }
 
@@ -213,8 +229,24 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
     func testDuplicateLookupFailureContinuesToTheWrite() throws {
         let deck = try deckId, template = try templateId
         try execute("ALTER TABLE card RENAME TO card_cache")
+        let lookup = try measured { try self.store.card(key: "図|ず") }
+        let insert = try measured { try self.store.add(StudyCard(deckId: deck, templateId: template, key: "témoin", fields: [:])) }
         XCTAssertEqual(try write(deck: .some(deck), template: .some(template)), .writeFailed)
-        XCTAssertEqual(events.map { $0.step.description }, ["cartes_doublon_lecture_ajout", "cartes_ajout_echec"])
+        XCTAssertEqual(events.count, 2)
+        assertFallback(events.first, "cartes_doublon_lecture_ajout", cause: lookup)
+        assertFallback(events.last, "cartes_ajout_echec", cause: insert)
+        XCTAssertEqual(fieldsBuilt, 1)
+    }
+
+    /// Lecture de doublon en erreur **et** configuration absente : garde atteinte, seul le site 8 émet, rien n'est écrit.
+    func testDuplicateLookupFailureWithoutDeckStopsAtTheGuard() throws {
+        try execute("ALTER TABLE card RENAME TO card_cache")
+        let lookup = try measured { try self.store.card(key: "図|ず") }
+        XCTAssertEqual(try write(deck: .some(nil), image: Data("img inédite".utf8)), .noDeckOrTemplate)
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "cartes_doublon_lecture_ajout", cause: lookup)
+        XCTAssertEqual(try mediaFiles(), [], "aucun média")
+        XCTAssertEqual(fieldsBuilt, 0, "aucune tentative d'insertion")
     }
 
     // MARK: - Confidentialité

@@ -33,6 +33,9 @@ final class DiagnosedSettingsTests: XCTestCase {
         XCTAssertEqual(event.cause, cause, file: file, line: line)
         XCTAssertNil(event.ref, file: file, line: line)
         XCTAssertNil(event.op, file: file, line: line)
+        XCTAssertNil(event.parent, file: file, line: line)
+        XCTAssertNil(event.durationMs, file: file, line: line)
+        XCTAssertNil(event.memoryMB, file: file, line: line)
         XCTAssertTrue(event.counts.isEmpty, file: file, line: line)
     }
 

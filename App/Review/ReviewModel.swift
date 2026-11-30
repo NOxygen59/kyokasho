@@ -131,8 +131,9 @@ final class ReviewModel: ObservableObject {
         }
         // E3 sites 8 à 11 (ReviewKit) : même ordre qu'avant — doublon en base, garde paquet/modèle, image, audio, carte.
         let template = defaultTemplate
-        let fields = CardFields.make(term: term, sentence: sentence, source: source)
-        switch ReviewCardWriter.write(store: store, key: key, fields: fields, deckId: defaultDeckId, templateId: template?.id,
+        switch ReviewCardWriter.write(store: store, key: key,
+                                      makeFields: { CardFields.make(term: term, sentence: sentence, source: source) },
+                                      deckId: defaultDeckId, templateId: template?.id,
                                       image: settings.includeImage ? imageData : nil,
                                       audio: settings.includeAudio ? audio : nil, tags: ["kyokasho"],
                                       documentId: documentId, page: page) {
