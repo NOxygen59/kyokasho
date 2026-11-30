@@ -161,6 +161,7 @@ def strip_comments_and_strings(text):
             i = text.find("\n", i) if text.find("\n", i) != -1 else n
         elif text.startswith("/*", i):
             i = text.find("*/", i) + 2
+            out.append(" ")
         elif text[i] == '"':
             i += 1
             while i < n and text[i] != '"':
@@ -197,6 +198,24 @@ def indirect_diagnostics_uses(text):
         if not ALLOWED_DIAGNOSTICS.match(code_only, match.start()):
             bad.append(code_only[max(0, match.start() - 30):match.end() + 30].replace("\n", " "))
     return bad
+
+
+def unsupported_forms(text):
+    """Formes que l'analyse ci-dessus ne sait pas lire exactement : refusées dans le fichier contrôlé (commentaires de
+    bloc, chaînes brutes `#"…"#` et leurs interpolations `\\#(…)`, espace entre un membre de `Diagnostics` et `(`)."""
+    bad = []
+    if "/*" in text:
+        bad.append("commentaire de bloc")
+    if '#"' in text or "\\#(" in text:
+        bad.append("chaîne brute")
+    if re.search(r"\bDiagnostics\s*\.\s*\w+\s+\(|\bDiagnostics\s+\.", text):
+        bad.append("espace dans un appel au journal")
+    return bad
+
+
+def log_guard_failures(text):
+    """Résultat combiné des gardes de journal sur un source : formes refusées, puis emplois indirects."""
+    return unsupported_forms(text) + indirect_diagnostics_uses(text)
 
 
 class DiagnosticBackupWiringTests(unittest.TestCase):
@@ -331,7 +350,7 @@ class DiagnosticBackupWiringTests(unittest.TestCase):
                       '    }', restore)
 
     def test_no_indirect_reference_to_the_log(self):
-        self.assertEqual(indirect_diagnostics_uses(self.app), [], "toute mention de Diagnostics est un appel direct autorisé")
+        self.assertEqual(log_guard_failures(self.app), [], "toute mention de Diagnostics est un appel direct autorisé")
         self.assertNotIn("DiagnosticCenter", strip_comments_and_strings(self.app))
 
     def test_indirect_use_detector_catches_aliases(self):
@@ -340,10 +359,20 @@ class DiagnosticBackupWiringTests(unittest.TestCase):
                         "let write = Diagnostics.error\nwrite(url.path)",
                         "let kind = Diagnostics.self",
                         'Diagnostics.log("\\(Diagnostics.self)")'):
-            self.assertNotEqual(indirect_diagnostics_uses(snippet), [], snippet)
+            self.assertNotEqual(log_guard_failures(snippet), [], snippet)
         for snippet in ('Diagnostics.log("ok", "sauvegarde")', '// Diagnostics est cité ici\nlet a = 1',
                         'let s = "Diagnostics.error ici"', 'Diagnostics.error("x : \\(Diagnostics.describe(error))", "sauvegarde")'):
-            self.assertEqual(indirect_diagnostics_uses(snippet), [], snippet)
+            self.assertEqual(log_guard_failures(snippet), [], snippet)
+
+    def test_combined_guards_reject_forms_the_inventory_cannot_see(self):
+        """Appel hors liste caché par un commentaire de bloc, référence dans une chaîne brute, espace avant `(`."""
+        for snippet in ("Diagnostics.error/**/(url.path)",
+                        'let s = #"\\#(Diagnostics.self)"#',
+                        "Diagnostics.error (url.path)",
+                        "Diagnostics .error(url.path)"):
+            self.assertNotEqual(log_guard_failures(snippet), [], snippet)
+            # Et la liste fermée ne l'aurait pas vu : c'est bien le refus explicite qui le bloque.
+        self.assertEqual(calls("Diagnostics.error/**/(url.path)", r"(?<![\w.(])Diagnostics\.\w+\("), [])
 
 
 if __name__ == "__main__":
