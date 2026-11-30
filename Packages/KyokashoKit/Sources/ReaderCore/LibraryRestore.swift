@@ -51,6 +51,15 @@ public enum LibraryRestore {
     private static func hit(_ name: String) throws { try checkpoint?(name) }
 
     public static func markerURL(support: URL) -> URL { support.appendingPathComponent("restore-pending.json") }
+
+    /// R-3 : la copie de sécurité faite avant une restauration est-elle **réellement** utilisable ? Il faut qu'elle ait
+    /// été écrite dans le dossier choisi (`inChosenFolder`, pas un fichier temporaire à partager) et qu'elle y soit encore,
+    /// reconnue comme sauvegarde (`LibraryBackup.isBackup` : nom, extension, zip lisible avec sa fiche ; un fichier absent,
+    /// tronqué ou étranger échoue), par exemple après la rotation qui suit la copie. Sinon aucun marqueur ne doit être
+    /// écrit : la bibliothèque actuelle ne sera pas remplacée. L'appelant ouvre l'accès au dossier choisi.
+    public static func safetyCopyIsReady(at url: URL, inChosenFolder: Bool) -> Bool {
+        inChosenFolder && LibraryBackup.isBackup(url)
+    }
     public static func stagingURL(support: URL, id: String) -> URL {
         support.appendingPathComponent("RestoreStaging", isDirectory: true).appendingPathComponent(id, isDirectory: true)
     }

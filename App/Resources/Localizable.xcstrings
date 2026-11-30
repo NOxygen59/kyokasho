@@ -18459,6 +18459,28 @@
         }
       }
     },
+    "La copie de sécurité n'a pas pu être vérifiée dans ton dossier de sauvegarde : rien n'a été remplacé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The safety copy could not be verified in your backup folder: nothing was replaced."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La copie de sécurité n'a pas pu être vérifiée dans ton dossier de sauvegarde : rien n'a été remplacé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法在你的备份文件夹中确认安全副本：未替换任何内容。"
+          }
+        }
+      }
+    },
     "Choisis le modèle dans le chat. Il se charge à l'ouverture et se décharge en quittant la conversation.": {
       "localizations": {
         "en": {

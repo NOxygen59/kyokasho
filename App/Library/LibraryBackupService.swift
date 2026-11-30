@@ -230,14 +230,22 @@ enum LibraryBackupService {
         return Prepared(id: id, name: file.lastPathComponent, manifest: manifest)
     }
 
-    /// Étape 2, après accord : sauvegarde de sécurité de l'état actuel (obligatoire, dans le dossier choisi), puis
-    /// marqueur. La restauration s'applique au prochain lancement de l'app.
+    /// Étape 2, après accord : sauvegarde de sécurité de l'état actuel (obligatoire, dans le dossier choisi), vérifiée
+    /// sur place (R-3), puis marqueur. La restauration s'applique au prochain lancement de l'app.
     @MainActor
     static func confirmRestore(_ model: AppModel, _ prepared: Prepared) async throws -> Result {
         let staging = LibraryRestore.stagingURL(support: support, id: prepared.id)
         do {
             guard folder != nil else { throw fail(String(localized: "Choisis d'abord un dossier de sauvegarde : la copie de sécurité y sera écrite.")) }
             let safety = try await backup(model)
+            // R-3 : aucun marqueur sans copie de sécurité **réellement** dans le dossier choisi, vérifiée après la
+            // rotation (signet relu, fichier présent et reconnu comme sauvegarde). Sinon refus : rien n'est remplacé.
+            let refused = fail(String(localized: "La copie de sécurité n'a pas pu être vérifiée dans ton dossier de sauvegarde : rien n'a été remplacé."))
+            guard safety.inChosenFolder, let chosen = folder else { throw refused }
+            let access = chosen.startAccessingSecurityScopedResource()
+            let ready = LibraryRestore.safetyCopyIsReady(at: safety.url, inChosenFolder: safety.inChosenFolder)
+            if access { chosen.stopAccessingSecurityScopedResource() }
+            guard ready else { throw refused }
             _ = try LibraryRestore.writeMarker(support: support, id: prepared.id, backupName: prepared.name)
             Diagnostics.log("sauvegarde : restauration prête, copie de sécurité faite", "sauvegarde")
             return safety
