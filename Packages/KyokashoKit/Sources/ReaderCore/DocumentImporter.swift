@@ -303,11 +303,16 @@ public struct DocumentImporter: Sendable {
     private func destinationSize(_ destination: URL, point: String, step: StaticString, ref: String) -> Int64 {
         do {
             try fault?(point)
-            return (try FileManager.default.attributesOfItem(atPath: destination.path)[.size] as? NSNumber)?.int64Value ?? 0
+            return Self.sizeValue(try FileManager.default.attributesOfItem(atPath: destination.path))
         } catch {
             ImportDiagnostics.fallback(step, .importation, error, ref: ref, filter: nil, report: report)
             return 0
         }
+    }
+
+    /// Taille lue dans des attributs : `.size` absente ou non numérique → 0, sans erreur (repli d'origine des sites 9-10).
+    static func sizeValue(_ attributes: [FileAttributeKey: Any]) -> Int64 {
+        (attributes[.size] as? NSNumber)?.int64Value ?? 0
     }
 
     /// Supprime le document, ses annotations (cascade) et son fichier.
