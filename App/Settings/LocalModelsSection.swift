@@ -109,7 +109,7 @@ struct LocalModelsSection: View {
         let root = root
         let (cleanup, listed) = await Task.detached(priority: .utility) {
             // Nettoyage d'abord (une préparation récupérée n'est pas un modèle), puis la liste.
-            (cleaning ? LocalModels.removeLeftoversReport(in: root, recoverTo: Self.recoveryFolder) : ([], 0),
+            (cleaning ? LocalModels.removeLeftoversReport(in: root, recoverTo: Self.recoveryFolder) : ([], false),
              LocalModels.installedReport(in: root))
         }.value
         models = listed.infos
@@ -120,7 +120,7 @@ struct LocalModelsSection: View {
         if !cleanup.recovered.isEmpty {
             notes.append(String(localized: "Import interrompu retrouvé : ton dossier est dans Fichiers › Sur mon iPad › Kyōkasho › Modèles récupérés."))
         }
-        if cleanup.keptHidden > 0 {
+        if cleanup.incomplete {
             notes.append(String(localized: "Un import interrompu n'a pas pu être rendu : ton dossier reste gardé dans l'app, rien n'est effacé. Partage le journal de diagnostic."))
         }
         if listed.unreadable {

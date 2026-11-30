@@ -34,11 +34,20 @@ public enum LocalModels {
     public typealias Report = (DiagnosticEvent) -> Void
     public static let center: Report = { DiagnosticCenter.shared.emit(.erreur, $0) }
 
+    /// Annulation, sous les deux formes reconnues par la fabrique (`CancellationError`, Cocoa `NSUserCancelledError`).
+    static func isCancellation(_ error: Error) -> Bool { DiagnosticCause.from(error) == .annulee }
+
+    /// Vraie panne : ni annulation, ni (si `skipMissing`) absence normale de premier niveau. Décide aussi des signaux.
+    static func isFailure(_ error: Error, skipMissing: Bool) -> Bool {
+        !isCancellation(error) && !(skipMissing && DiagnosticFileError.isMissing(error))
+    }
+
     /// Vraie erreur rattrapée : même repli qu'avant, une ligne (zone `modeles`, ni nom ni chemin). L'annulation n'est jamais
-    /// un repli ; `skipMissing` laisse silencieuse l'absence normale d'un fichier (premier niveau seulement).
+    /// un repli ; `skipMissing` laisse silencieuse l'absence normale d'un fichier (premier niveau seulement), à réserver aux
+    /// lectures et retraits, jamais à un déplacement ni à une création. Le filtre ne change ni le repli ni les signaux.
     static func fallback(_ step: StaticString, _ error: Error, skipMissing: Bool = false, filter: DiagnosticOnceFilter?,
                          report: Report) {
-        if error is CancellationError { return }
+        if isCancellation(error) { return }
         if skipMissing, DiagnosticFileError.isMissing(error) { return }
         let event = DiagnosticEvent.fallback(step, zone: .modeles, error: error, ref: nil)
         if let filter, !filter.admit(step, event.cause) { return }
@@ -336,7 +345,7 @@ public enum LocalModels {
         var unreadable = false
         let folders: [URL]
         do { folders = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) } catch {
-            if !DiagnosticFileError.isMissing(error), !(error is CancellationError) { unreadable = true }
+            if isFailure(error, skipMissing: true) { unreadable = true }
             fallback("modeles_liste_lecture", error, skipMissing: true, filter: filter, report: report)
             folders = []
         }
@@ -346,7 +355,7 @@ public enum LocalModels {
                 let data = try Data(contentsOf: folder.appendingPathComponent(infoFile))
                 info = try decoder.decode(Info.self, from: data)
             } catch {
-                if !DiagnosticFileError.isMissing(error), !(error is CancellationError) { unreadable = true }
+                if isFailure(error, skipMissing: true) { unreadable = true }
                 fallback("modele_fiche_illisible", error, skipMissing: true, filter: filter, report: report)
                 return nil
             }
@@ -415,14 +424,16 @@ public enum LocalModels {
         removeLeftoversReport(in: root, recoverTo: recoverTo, report: report).recovered
     }
 
-    /// Comme `removeLeftovers`, avec `keptHidden` : nombre de dossiers **déplacés** qui n'ont pas pu être rendus (liste de
-    /// la préparation ou déplacement en échec) et restent gardés dans leur préparation, jamais effacés (AV-DIAG-009 AV9-02,
-    /// classe c : l'app affiche un message). Une copie inachevée non effacée n'en fait pas partie (l'original est resté).
+    /// Comme `removeLeftovers`, avec `incomplete` : vrai si une préparation **déplacée** n'a pas pu être lue ou si un de ses
+    /// dossiers n'a pas pu être rendu (vraie erreur) ; ce qui n'a pas été rendu reste dans sa préparation, jamais effacé
+    /// (AV-DIAG-009 AV9-02, classe c : l'app affiche un message). Pas de compte : une préparation illisible a un contenu
+    /// inconnu. Ni une copie inachevée non effacée (l'original est resté), ni la liste de `Models/`, ni la relecture ou le
+    /// retrait final d'une préparation n'activent ce signal.
     public static func removeLeftoversReport(in root: URL, recoverTo: URL? = nil,
-                                             report: Report = center) -> (recovered: [URL], keptHidden: Int) {
+                                             report: Report = center) -> (recovered: [URL], incomplete: Bool) {
         let fm = FileManager.default
         var recovered: [URL] = []
-        var keptHidden = 0
+        var incomplete = false
         defer { invalidate(root) }
         let stagings: [URL]
         do { stagings = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: []) } catch {
@@ -439,7 +450,7 @@ public enum LocalModels {
             let movedItems: [URL]
             do { movedItems = try fm.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil) } catch {
                 fallback("modele_recuperation_liste", error, filter: nil, report: report)
-                if !(error is CancellationError) { keptHidden += 1 }
+                if isFailure(error, skipMissing: false) { incomplete = true }
                 movedItems = []
             }
             for moved in movedItems {
@@ -459,13 +470,14 @@ public enum LocalModels {
                 }
                 do { try fm.moveItem(at: moved, to: target); recovered.append(target) } catch {
                     fallback("modele_recuperation_deplacement", error, filter: nil, report: report)
-                    if !(error is CancellationError) { keptHidden += 1 }
+                    if isFailure(error, skipMissing: false) { incomplete = true }
                 }
             }
             // Effacé seulement s'il est vide : ce qui n'a pas pu être rendu reste tel quel.
             let rest: [String]
             do { rest = try fm.contentsOfDirectory(atPath: staging.path) } catch {
-                fallback("modele_preparation_vide_non_effacee", error, skipMissing: true, filter: nil, report: report)
+                // Relecture impossible : repli non vide, aucun retrait (comme avant) ; pas un modèle caché à lui seul.
+                fallback("modele_preparation_relecture", error, skipMissing: true, filter: nil, report: report)
                 rest = ["?"]
             }
             if rest.isEmpty {
@@ -474,7 +486,7 @@ public enum LocalModels {
                 }
             }
         }
-        return (recovered, keptHidden)
+        return (recovered, incomplete)
     }
 
     static func size(of folder: URL) throws -> Int64 {

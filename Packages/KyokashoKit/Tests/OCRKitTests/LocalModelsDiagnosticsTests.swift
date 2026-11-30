@@ -273,7 +273,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         let (_, moved) = try movedStaging()
         let recovery = root.appendingPathComponent("Récupérés", isDirectory: true)
         let result = LocalModels.removeLeftoversReport(in: models, recoverTo: recovery, report: report)
-        XCTAssertEqual(result.recovered.count, 1); XCTAssertEqual(result.keptHidden, 0)
+        XCTAssertEqual(result.recovered.count, 1); XCTAssertFalse(result.incomplete)
         XCTAssertFalse(FileManager.default.fileExists(atPath: moved.path))
         XCTAssertTrue(events.isEmpty)
         XCTAssertEqual(LocalModels.removeLeftovers(in: root.appendingPathComponent("absent"), report: report), [])
@@ -294,7 +294,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
             return nil
         }
         let result = LocalModels.removeLeftoversReport(in: models, recoverTo: recovery, report: report)
-        XCTAssertEqual(result.recovered, []); XCTAssertEqual(result.keptHidden, 1, "message")
+        XCTAssertEqual(result.recovered, []); XCTAssertTrue(result.incomplete, "message")
         XCTAssertEqual(try Data(contentsOf: moved.appendingPathComponent("model.safetensors")), Data("poids".utf8), "jamais effacé")
         XCTAssertTrue(FileManager.default.fileExists(atPath: staging.path), "préparation gardée")
         XCTAssertEqual(events.map(\.step.description), ["modele_recuperation_dossier", "modele_recuperation_deplacement"])
@@ -307,7 +307,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         lock(staging, 0o311)
         let cause = try measured { try FileManager.default.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil) }
         let result = LocalModels.removeLeftoversReport(in: models, recoverTo: root.appendingPathComponent("R"), report: report)
-        XCTAssertEqual(result.recovered, []); XCTAssertEqual(result.keptHidden, 1)
+        XCTAssertEqual(result.recovered, []); XCTAssertTrue(result.incomplete)
         chmod(staging.path, 0o755)
         XCTAssertTrue(FileManager.default.fileExists(atPath: moved.path), "dossier gardé")
         XCTAssertEqual(events.first?.step.description, "modele_recuperation_liste")
@@ -323,7 +323,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         lock(inner, 0o555)
         let cause = try measured { try FileManager.default.removeItem(at: staging) }
         let result = LocalModels.removeLeftoversReport(in: models, report: report)
-        XCTAssertEqual(result.keptHidden, 0, "copie : l'original est resté, pas de message")
+        XCTAssertFalse(result.incomplete, "copie : l'original est resté, pas de message")
         XCTAssertEqual(events.count, 1)
         assertFallback(events.first, "modele_copie_inachevee_non_effacee", cause: cause)
     }
@@ -333,5 +333,215 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
     func testCancellationIsNeverAFallback() {
         LocalModels.fallback("modele_place_libre", CancellationError(), filter: DiagnosticOnceFilter(), report: report)
         XCTAssertTrue(events.isEmpty)
+    }
+
+    // MARK: - Compléments de l'approbation Codex (E3-T8-APPROBATION-CODEX.md, points 3 à 9)
+
+    /// Site 1 : métadonnées d'une partie des poids illisibles (sous-dossier non traversable) → « manquant » comme avant.
+    func testUnreadableShardMetadataIsMissingAndCapped() throws {
+        let folder = try fakeModel()
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("model.safetensors"))
+        let sub = folder.appendingPathComponent("parties", isDirectory: true)
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 10).write(to: sub.appendingPathComponent("p1.safetensors"))
+        try JSONSerialization.data(withJSONObject: ["weight_map": ["w": "parties/p1.safetensors"]])
+            .write(to: folder.appendingPathComponent("model.safetensors.index.json"))
+        lock(sub, 0o000)
+        let cause = try measured {
+            try sub.appendingPathComponent("p1.safetensors").resourceValues(forKeys: [.fileSizeKey, .isSymbolicLinkKey, .isRegularFileKey])
+        }
+        let filter = DiagnosticOnceFilter()
+        for _ in 0..<2 {
+            XCTAssertThrowsError(try LocalModels.validate(folder, filter: filter, report: report)) {
+                XCTAssertEqual($0 as? LocalModels.ImportError, .missing(["parties/p1.safetensors"]))
+            }
+        }
+        XCTAssertEqual(events.count, 1, "plafond")
+        assertFallback(events.first, "modele_taille_illisible", cause: cause)
+    }
+
+    /// Site 3 : liste refusée → la vérification des liens saute la boucle (un vrai lien n'est alors pas vu), la suite est
+    /// inchangée et rend le même candidat.
+    func testListingRefusedSkipsLinkLoopAndContinues() throws {
+        let folder = try fakeModel()
+        try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("lien"), withDestinationURL: root)
+        XCTAssertThrowsError(try LocalModels.validate(folder, report: { _ in })) {
+            XCTAssertEqual($0 as? LocalModels.ImportError, .symbolicLink("lien"), "liste lisible : lien refusé")
+        }
+        lock(folder, 0o311)
+        let cause = try measured { try FileManager.default.contentsOfDirectory(atPath: folder.path) }
+        let candidate = try LocalModels.validate(folder, filter: DiagnosticOnceFilter(), report: report)
+        XCTAssertEqual(candidate.name, "ModeleSentinelle"); XCTAssertEqual(candidate.modelType, "qwen3_5")
+        XCTAssertEqual(events.map(\.step.description), ["modele_dossier_liste"])
+        assertFallback(events.first, "modele_dossier_liste", cause: cause)
+    }
+
+    /// Sites 2, 5, 6 : lecture refusée (fichier présent, prétest franchi) distincte du JSON abîmé ; même refus.
+    func testReadRefusedKeepsRefusalAndEmits() throws {
+        let cases: [(file: String, step: String)] = [("config.json", "modele_config_illisible"),
+                                                     ("tokenizer_config.json", "modele_tokenizer_illisible"),
+                                                     ("model.safetensors.index.json", "modele_index_illisible")]
+        for item in cases {
+            events = []
+            let folder = try fakeModel("ModeleSentinelle-lecture-\(item.step)")
+            let url = folder.appendingPathComponent(item.file)
+            if item.file == "model.safetensors.index.json" {
+                try JSONSerialization.data(withJSONObject: ["weight_map": ["w": "model.safetensors"]]).write(to: url)
+            }
+            lock(url, 0o000)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: url.path), "prétest franchi")
+            let cause = try measured { try Data(contentsOf: url) }
+            XCTAssertThrowsError(try LocalModels.validate(folder, filter: DiagnosticOnceFilter(), report: report))
+            XCTAssertEqual(events.count, 1, item.file)
+            assertFallback(events.first, item.step, cause: cause)
+        }
+    }
+
+    func testEmptyWeightMapIsRefusedWithoutEvent() throws {
+        let folder = try fakeModel()
+        try JSONSerialization.data(withJSONObject: ["weight_map": [String: String]()])
+            .write(to: folder.appendingPathComponent("model.safetensors.index.json"))
+        XCTAssertThrowsError(try LocalModels.validate(folder, report: report)) {
+            if case .badWeights = $0 as? LocalModels.ImportError {} else { XCTFail("\($0)") }
+        }
+        XCTAssertTrue(events.isEmpty, "aucune erreur levée : pas de ligne")
+    }
+
+    /// Sites 11-12 : sauvegarde absente → aucune tentative ; config absente → remise tentée (couvert ci-dessus).
+    func testRestoreTokenizerWithoutBackupDoesNothing() throws {
+        let folder = try fakeModel()
+        let config = folder.appendingPathComponent("tokenizer_config.json")
+        let before = try Data(contentsOf: config)
+        lock(folder, 0o555)
+        LocalModels.restoreTokenizer(in: folder, report: report)
+        XCTAssertEqual(try Data(contentsOf: config), before)
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    /// Sites 14-15 : liste partielle (une fiche illisible ne masque pas sa voisine), lecture refusée distincte du décodage,
+    /// identifiant différent masqué sans signal, relecture après réparation sans attendre un lancement.
+    func testInstalledReportPartialListAndRepair() throws {
+        let (good, _) = try LocalModels.install(try fakeModel("ModeleSentinelle-A"), into: models, report: { _ in })
+        let (bad, _) = try LocalModels.install(try fakeModel("ModeleSentinelle-B"), into: models, report: { _ in })
+        let badInfo = models.appendingPathComponent(bad.id).appendingPathComponent("local.json")
+        let saved = try Data(contentsOf: badInfo)
+        lock(badInfo, 0o000)
+        let readCause = try measured { try Data(contentsOf: badInfo) }
+        let refused = LocalModels.installedReport(in: models, filter: DiagnosticOnceFilter(), report: report)
+        XCTAssertEqual(refused.infos.map(\.id), [good.id], "voisine valide visible"); XCTAssertTrue(refused.unreadable)
+        assertFallback(events.first, "modele_fiche_illisible", cause: readCause)
+        chmod(badInfo.path, 0o644)
+        // Identifiant différent : masqué, sans ligne ni signal.
+        events = []
+        let other = try JSONSerialization.jsonObject(with: saved) as! [String: Any]
+        var changed = other; changed["id"] = "local-autre"
+        try JSONSerialization.data(withJSONObject: changed).write(to: badInfo)
+        let mismatch = LocalModels.installedReport(in: models, filter: DiagnosticOnceFilter(), report: report)
+        XCTAssertEqual(mismatch.infos.map(\.id), [good.id]); XCTAssertFalse(mismatch.unreadable)
+        XCTAssertTrue(events.isEmpty)
+        // Réparée : relue tout de suite.
+        try saved.write(to: badInfo)
+        let repaired = LocalModels.installedReport(in: models, filter: DiagnosticOnceFilter(), report: report)
+        XCTAssertEqual(Set(repaired.infos.map(\.id)), [good.id, bad.id]); XCTAssertFalse(repaired.unreadable)
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    /// Le filtre ne change ni le repli ni le signal : filtre saturé (capacité 0) → mêmes résultats, aucune ligne.
+    func testSaturatedFilterChangesNothingButEmission() throws {
+        _ = try LocalModels.install(try fakeModel(), into: models, report: { _ in })
+        lock(models, 0o311)
+        let full = DiagnosticOnceFilter(capacity: 0)
+        let a = LocalModels.installedReport(in: models, filter: full, report: report)
+        XCTAssertTrue(a.infos.isEmpty); XCTAssertTrue(a.unreadable)
+        XCTAssertTrue(events.isEmpty); XCTAssertEqual(full.saturated, 1)
+    }
+
+    /// Site 17 : liste de `Models/` refusée → ligne, aucun signal (aucune préparation constatée).
+    func testCleanupRootListingRefusedEmitsWithoutSignal() throws {
+        _ = try movedStaging()
+        lock(models, 0o311)
+        let cause = try measured { try FileManager.default.contentsOfDirectory(at: self.models, includingPropertiesForKeys: nil, options: []) }
+        let result = LocalModels.removeLeftoversReport(in: models, recoverTo: root.appendingPathComponent("R"), report: report)
+        XCTAssertEqual(result.recovered, []); XCTAssertFalse(result.incomplete)
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "modeles_nettoyage_liste", cause: cause)
+    }
+
+    /// Site 19 puis 23 (relecture) : préparation illisible → aucun retrait ; deux étapes distinctes, dans l'ordre.
+    func testUnreadableStagingIsNeverRemoved() throws {
+        let (staging, moved) = try movedStaging()
+        lock(staging, 0o311)
+        let listCause = try measured { try FileManager.default.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil) }
+        let rereadCause = try measured { try FileManager.default.contentsOfDirectory(atPath: staging.path) }
+        let result = LocalModels.removeLeftoversReport(in: models, recoverTo: root.appendingPathComponent("R"), report: report)
+        XCTAssertTrue(result.incomplete)
+        XCTAssertEqual(events.map(\.step.description), ["modele_recuperation_liste", "modele_preparation_relecture"])
+        assertFallback(events[0], "modele_recuperation_liste", cause: listCause)
+        assertFallback(events[1], "modele_preparation_relecture", cause: rereadCause)
+        chmod(staging.path, 0o755)
+        XCTAssertEqual(try Data(contentsOf: moved.appendingPathComponent("model.safetensors")), Data("poids".utf8))
+    }
+
+    /// Site 23 (retrait) : préparation vide constatée, retrait refusé → ligne, pas de signal.
+    func testEmptyStagingRemovalRefusedEmitsWithoutSignal() throws {
+        let staging = models.appendingPathComponent(".import-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        lock(models, 0o555)
+        let cause = try measured { try FileManager.default.removeItem(at: staging) }
+        let result = LocalModels.removeLeftoversReport(in: models, report: report)
+        XCTAssertFalse(result.incomplete)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: staging.path))
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "modele_preparation_vide_non_effacee", cause: cause)
+    }
+
+    /// Sites 20 et 22, nettoyage mixte : un dossier rendu, un autre (protégé) gardé ; cible prise jamais écrasée.
+    func testMixedRecoveryKeepsFailedOneAndNeverOverwrites() throws {
+        let (staging, ok) = try movedStaging("local-ok")
+        let kept = staging.appendingPathComponent("local-garde", isDirectory: true)
+        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+        try Data("poids-garde".utf8).write(to: kept.appendingPathComponent("model.safetensors"))
+        try Data("{}".utf8).write(to: kept.appendingPathComponent("local.json"))
+        let recovery = root.appendingPathComponent("R", isDirectory: true)
+        let taken = recovery.appendingPathComponent("Modèle-récupéré-local-ok", isDirectory: true)
+        try FileManager.default.createDirectory(at: taken, withIntermediateDirectories: true)
+        try Data("témoin".utf8).write(to: taken.appendingPathComponent("t"))
+        lock(kept, 0o555)
+        let ficheCause = try measured { try FileManager.default.removeItem(at: kept.appendingPathComponent("local.json")) }
+        let result = LocalModels.removeLeftoversReport(in: models, recoverTo: recovery, report: report)
+        XCTAssertEqual(result.recovered.map(\.lastPathComponent), ["Modèle-récupéré-local-ok-2"], "seuls les vrais déplacements")
+        XCTAssertTrue(result.incomplete)
+        XCTAssertEqual(try Data(contentsOf: taken.appendingPathComponent("t")), Data("témoin".utf8), "cible prise intacte")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ok.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: staging.path), "préparation non vide gardée")
+        chmod(kept.path, 0o755)
+        XCTAssertEqual(try Data(contentsOf: kept.appendingPathComponent("model.safetensors")), Data("poids-garde".utf8))
+        let steps = events.map(\.step.description)
+        XCTAssertTrue(steps.contains("modele_recuperation_fiche_non_effacee"), "\(steps)")
+        XCTAssertTrue(steps.contains("modele_recuperation_deplacement"), "\(steps)")
+        assertFallback(events.first { $0.step.description == "modele_recuperation_fiche_non_effacee" },
+                       "modele_recuperation_fiche_non_effacee", cause: ficheCause)
+    }
+
+    func testCocoaCancellationIsSilentAndLeavesFilterUnused() {
+        let filter = DiagnosticOnceFilter(capacity: 1)
+        LocalModels.fallback("modele_place_libre", NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError), filter: filter,
+                             report: report)
+        LocalModels.fallback("modele_place_libre", CancellationError(), filter: filter, report: report)
+        XCTAssertTrue(events.isEmpty)
+        XCTAssertFalse(LocalModels.isFailure(NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError), skipMissing: false))
+        LocalModels.fallback("modele_place_libre", NSError(domain: NSCocoaErrorDomain, code: 257), filter: filter, report: report)
+        XCTAssertEqual(events.count, 1, "filtre non consommé par les annulations")
+    }
+
+    func testFilterKeysSameStepOtherCauseOtherStep() {
+        let filter = DiagnosticOnceFilter()
+        let a = NSError(domain: NSCocoaErrorDomain, code: 257), b = NSError(domain: NSCocoaErrorDomain, code: 513)
+        for _ in 0..<2 { LocalModels.fallback("modele_fichiers_liste", a, filter: filter, report: report) }
+        LocalModels.fallback("modele_fichiers_liste", b, filter: filter, report: report)
+        LocalModels.fallback("modele_taille_illisible", a, filter: filter, report: report)
+        XCTAssertEqual(events.map { "\($0.step) \($0.cause.text)" },
+                       ["modele_fichiers_liste NSCocoaErrorDomain#257", "modele_fichiers_liste NSCocoaErrorDomain#513",
+                        "modele_taille_illisible NSCocoaErrorDomain#257"])
     }
 }
