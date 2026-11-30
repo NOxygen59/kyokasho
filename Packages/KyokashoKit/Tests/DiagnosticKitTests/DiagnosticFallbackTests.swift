@@ -76,3 +76,29 @@ final class DiagnosticFallbackTests: XCTestCase {
         XCTAssertEqual(count, 1)
     }
 }
+
+/// `DiagnosticAttempt` (AV-DIAG-006 AV6-01) : opérations propres à iOS gardées dans l'app.
+final class DiagnosticAttemptTests: XCTestCase {
+    func testAttemptSuccessFailureCancellationAndCap() {
+        var events: [DiagnosticEvent] = []
+        var calls = 0
+        XCTAssertTrue(DiagnosticAttempt.run("essai", zone: .dictionnaire, report: { events.append($0) }) { calls += 1 })
+        XCTAssertTrue(events.isEmpty)
+        let filter = DiagnosticOnceFilter()
+        for _ in 0..<2 {
+            XCTAssertFalse(DiagnosticAttempt.run("essai", zone: .dictionnaire, filter: filter, report: { events.append($0) }) {
+                calls += 1; throw NSError(domain: NSCocoaErrorDomain, code: 1)
+            })
+        }
+        XCTAssertEqual(calls, 3, "une tentative par passage")
+        XCTAssertEqual(events.count, 1, "plafond")
+        let e = events[0]
+        XCTAssertEqual([e.step.description, e.zone.rawValue, e.outcome.rawValue, e.level.rawValue], ["essai", "dictionnaire", "repli", "erreur"])
+        XCTAssertEqual(e.cause, .systeme(domain: NSCocoaErrorDomain, code: 1))
+        XCTAssertNil(e.ref)
+        events = []
+        XCTAssertFalse(DiagnosticAttempt.run("essai", zone: .dictionnaire, report: { events.append($0) }) { throw CancellationError() })
+        XCTAssertFalse(DiagnosticAttempt.run("essai", zone: .dictionnaire, report: { events.append($0) }) { throw URLError(.cancelled) })
+        XCTAssertTrue(events.isEmpty, "annulations : silence à filtre vierge")
+    }
+}

@@ -299,16 +299,12 @@ final class DictionaryCatalogService: ObservableObject {
 
     /// Index publiés des dictionnaires installés ; `reached` : au moins un site a répondu.
     private func publishedUpdates(model: DictionaryModel) async -> (found: [String: YomitanIndex], reached: Bool) {
-        var found: [String: YomitanIndex] = [:]
-        var reached = false
-        for entry in DictionaryCatalog.entries {
-            // E3 sites 25 et 26 : échec réseau → pas de décodage ; JSON illisible → entrée sautée ; `reached` inchangé.
-            guard let installed = installed(entry, in: model),
-                  let index = await DictionaryOperations.publishedIndex(entry.indexURL) else { continue }
-            reached = true
-            if index.isNewer(thanInstalledTitle: installed.title, revision: installed.revision) { found[entry.id] = index }
-        }
-        return (found, reached)
+        // E3 sites 25 et 26 (DictionaryKit) : même boucle, sur l'acteur principal ; échec réseau → pas de décodage ;
+        // JSON illisible → entrée sautée ; `reached` seulement après un index décodé.
+        await DictionaryOperations.publishedUpdates(DictionaryCatalog.entries.map { entry in
+            DictionaryOperations.UpdateCandidate(id: entry.id, indexURL: entry.indexURL,
+                                                 installed: installed(entry, in: model).map { ($0.title, $0.revision) })
+        })
     }
 
     /// Lit les index publiés des dictionnaires installés depuis le catalogue (sur demande seulement).
@@ -333,8 +329,7 @@ final class DictionaryCatalogService: ObservableObject {
         defer { session.finishTasksAndInvalidate() }
         let (temp, response) = try await session.download(from: url)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
-        let size = DictionaryOperations.downloadedSize(temp) // E3 site 27
-        guard size > 0, size < max(expected, 1_000_000) * 4 else { throw URLError(.cannotDecodeContentData) }
+        try DictionaryOperations.checkDownloadedSize(temp, expected: expected) // E3 site 27 : même décision qu'avant
         try FileManager.default.moveItem(at: temp, to: target)
     }
 

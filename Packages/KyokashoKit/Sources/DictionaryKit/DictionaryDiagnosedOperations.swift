@@ -183,8 +183,38 @@ public enum DictionaryOperations {
         }
     }
 
+    /// Dictionnaire du catalogue à vérifier : `installed` nil = non installé (aucune requête, comme avant).
+    public struct UpdateCandidate: Sendable {
+        public let id: String
+        public let indexURL: URL
+        public let installed: (title: String, revision: String)?
+        public init(id: String, indexURL: URL, installed: (title: String, revision: String)?) {
+            self.id = id; self.indexURL = indexURL; self.installed = installed
+        }
+    }
+
+    /// Boucle de vérification des mises à jour, **déplacée telle quelle** (`DictionaryCatalogService.publishedUpdates`) :
+    /// séquentielle, entrée non installée sautée sans requête, `reached` vrai seulement après un index décodé, version
+    /// plus récente retenue. Sur l'acteur principal, comme la méthode d'origine (décodage compris).
+    @MainActor
+    public static func publishedUpdates(_ candidates: [UpdateCandidate], session: URLSession = .shared,
+                                        filter: DiagnosticOnceFilter = .shared, report: Report = center)
+        async -> (found: [String: YomitanIndex], reached: Bool) {
+        var found: [String: YomitanIndex] = [:]
+        var reached = false
+        for candidate in candidates {
+            guard let installed = candidate.installed,
+                  let index = await publishedIndex(candidate.indexURL, session: session, filter: filter, report: report) else { continue }
+            reached = true
+            if index.isNewer(thanInstalledTitle: installed.title, revision: installed.revision) { found[candidate.id] = index }
+        }
+        return (found, reached)
+    }
+
     /// Sites 25 et 26, plafonnés : index publié d'un dictionnaire installé (vérification des mises à jour). Échec
-    /// réseau : pas de décodage ; JSON illisible : décodage atteint ; dans les deux cas `nil` (entrée sautée).
+    /// réseau : pas de décodage ; JSON illisible : décodage atteint ; dans les deux cas `nil` (entrée sautée). Sur
+    /// l'acteur principal comme l'appel d'origine.
+    @MainActor
     public static func publishedIndex(_ url: URL, session: URLSession = .shared, filter: DiagnosticOnceFilter = .shared,
                                       report: Report = center) async -> YomitanIndex? {
         let data: Data
@@ -196,6 +226,16 @@ public enum DictionaryOperations {
             fallback("catalogue_index_illisible", error, filter: filter, report: report)
             return nil
         }
+    }
+
+    /// Décision d'origine sur le fichier téléchargé (`DictionaryCatalogService.download`), **déplacée telle quelle** :
+    /// vide ou plus de 4 fois la taille attendue → `URLError(.cannotDecodeContentData)`, avant tout déplacement.
+    public static func checkDownloadedSize(_ temp: URL, expected: Int64, report: Report = center,
+                                           attributes: (String) throws -> [FileAttributeKey: Any] = {
+                                               try FileManager.default.attributesOfItem(atPath: $0)
+                                           }) throws {
+        let size = downloadedSize(temp, report: report, attributes: attributes) // site 27
+        guard size > 0, size < max(expected, 1_000_000) * 4 else { throw URLError(.cannotDecodeContentData) }
     }
 
     /// Site 27 : taille du fichier téléchargé, `0` si les attributs ne se lisent pas (l'appelant refuse alors, inchangé).

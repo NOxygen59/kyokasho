@@ -101,3 +101,57 @@ final class DiagnosedSettingsTests: XCTestCase {
         XCTAssertTrue(events.isEmpty)
     }
 }
+
+/// Tranche 5 : clés des dictionnaires (`dictionary.notebook`, `dictionary.profiles`), zone `dictionnaire`. Types au schéma
+/// compatible : `Notebook` est un type de l'app, `DictionaryProfiles` est éprouvé avec son vrai type dans
+/// `BackupIntegrationTests/DictionaryProfilesLoadTests`.
+final class DictionarySettingsDiagnosticsTests: XCTestCase {
+    struct NotebookLike: Codable, Equatable { var saved: [String] = []; var recent: [String] = [] }
+
+    func testEachDictionaryKey() throws {
+        for (key, loadStep, saveStep) in [("dictionary.notebook", "dictionnaire_carnet_illisible", "dictionnaire_carnet_non_enregistre"),
+                                          ("dictionary.profiles", "dictionnaire_profils_illisibles", "dictionnaire_profils_non_enregistres")] {
+            let db = try AppDatabase.inMemory()
+            var events: [DiagnosticEvent] = []
+            func load() -> NotebookLike {
+                // Étapes littérales (StaticString) choisies selon la clé.
+                db.loadSetting(NotebookLike.self, forKey: key, default: NotebookLike(),
+                               step: loadStep == "dictionnaire_carnet_illisible" ? "dictionnaire_carnet_illisible" : "dictionnaire_profils_illisibles",
+                               zone: .dictionnaire, report: { events.append($0) })
+            }
+            func save(_ v: NotebookLike) {
+                db.saveSetting(v, forKey: key,
+                               step: saveStep == "dictionnaire_carnet_non_enregistre" ? "dictionnaire_carnet_non_enregistre" : "dictionnaire_profils_non_enregistres",
+                               zone: .dictionnaire, report: { events.append($0) })
+            }
+            XCTAssertEqual(load(), NotebookLike(), "\(key) absent : défaut")
+            let value = NotebookLike(saved: ["照明"], recent: ["部屋"])
+            save(value)
+            XCTAssertEqual(load(), value, "\(key) : valeur discriminante relue")
+            XCTAssertTrue(events.isEmpty)
+            try db.writer.write { try $0.execute(sql: "UPDATE setting SET value = 'pas du json' WHERE key = ?", arguments: [key]) }
+            var jsonCause = DiagnosticCause.aucune
+            do { _ = try JSONDecoder().decode(NotebookLike.self, from: Data("pas du json".utf8)) } catch {
+                jsonCause = .systeme(domain: (error as NSError).domain, code: (error as NSError).code)
+            }
+            XCTAssertEqual(load(), NotebookLike())
+            try db.setStoredValue(value, forKey: key)
+            try db.writer.write { try $0.execute(sql: "CREATE TRIGGER refus BEFORE UPDATE ON setting BEGIN SELECT RAISE(ABORT, 'refus'); END") }
+            var writeCause = DiagnosticCause.aucune
+            do { try db.setStoredValue(NotebookLike(), forKey: key) } catch { writeCause = .systeme(domain: (error as NSError).domain, code: (error as NSError).code) }
+            save(NotebookLike(saved: ["autre"]))
+            XCTAssertEqual(load(), value, "\(key) : ancienne valeur encore lisible")
+            try db.writer.write { try $0.execute(sql: "DROP TRIGGER refus; ALTER TABLE setting RENAME TO setting_cache") }
+            var sqlCause = DiagnosticCause.aucune
+            do { _ = try db.storedValueStrictly(NotebookLike.self, forKey: key) } catch { sqlCause = .systeme(domain: (error as NSError).domain, code: (error as NSError).code) }
+            XCTAssertEqual(load(), NotebookLike())
+            XCTAssertEqual(events.map { $0.step.description }, [loadStep, saveStep, loadStep], key)
+            XCTAssertEqual(events.map(\.cause), [jsonCause, writeCause, sqlCause], key)
+            for e in events {
+                XCTAssertEqual(e.zone, .dictionnaire); XCTAssertEqual(e.outcome, .repli); XCTAssertEqual(e.level, .erreur)
+                XCTAssertNil(e.ref); XCTAssertNil(e.op); XCTAssertNil(e.parent); XCTAssertNil(e.durationMs); XCTAssertNil(e.memoryMB)
+                XCTAssertTrue(e.counts.isEmpty)
+            }
+        }
+    }
+}

@@ -73,7 +73,7 @@ public enum DiagnosticAttempt {
                            report: (DiagnosticEvent) -> Void = { DiagnosticCenter.shared.emit(.erreur, $0) },
                            _ body: () throws -> Void) -> Bool {
         do { try body(); return true } catch {
-            if error is CancellationError { return false }
+            if error is CancellationError || (error as? URLError)?.code == .cancelled { return false } // annulation : jamais un repli
             let event = DiagnosticEvent.fallback(step, zone: zone, error: error, ref: nil)
             if let filter, !filter.admit(step, event.cause) { return false }
             report(event)
