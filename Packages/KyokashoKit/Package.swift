@@ -55,6 +55,7 @@ let package = Package(
         ]),
         // Code original (MIT) : cartes, modèles, révisions FSRS, médias.
         .target(name: "ReviewKit", dependencies: [
+            "DiagnosticKit", // PLAN-DIAG-001 E3 tranche 4 (AV-DIAG-005 AV5-02) : replis des cartes
             .product(name: "FSRS", package: "swift-fsrs"),
             .product(name: "GRDB", package: "GRDB.swift"),
             .product(name: "ZIPFoundation", package: "ZIPFoundation"),
@@ -74,7 +75,7 @@ let package = Package(
         .testTarget(name: "YomitanKitTests", dependencies: ["YomitanKit"]),
         .testTarget(name: "DictionaryKitTests", dependencies: ["DictionaryKit"]),
         .testTarget(name: "OCRKitTests", dependencies: ["OCRKit"]),
-        .testTarget(name: "ReviewKitTests", dependencies: ["ReviewKit"]),
+        .testTarget(name: "ReviewKitTests", dependencies: ["ReviewKit", "DiagnosticKit"]),
         .testTarget(name: "ONNXOCRKitTests", dependencies: ["ONNXOCRKit"]),
         .testTarget(name: "MorphologyKitTests", dependencies: ["MorphologyKit"]),
         .testTarget(name: "BackupIntegrationTests", dependencies: ["ReaderCore", "ReviewKit", "DictionaryKit"]),

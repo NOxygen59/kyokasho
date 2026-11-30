@@ -184,6 +184,8 @@ final class AppModel: ObservableObject {
         try? FileManager.default.createDirectory(at: benchDirectory, withIntermediateDirectories: true)
         appSettings = (try? database.appSettings()) ?? AppSettings()
         readerDefaults = (try? database.readerDefaults()) ?? .default
+        // E3 tranche 4 (AV-DIAG-005 AV5-03) : l'échec d'écriture d'une carte s'affiche par l'alerte racine.
+        review.onError = { [weak self] message in self?.lastError = message }
 
         database.documentsPublisher()
             // Bibliothèque illisible : le dire, plutôt que de la montrer vide comme si tout avait disparu.

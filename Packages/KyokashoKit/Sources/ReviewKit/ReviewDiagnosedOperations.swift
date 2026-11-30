@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import DiagnosticKit
+import Foundation
+
+/// Opérations des cartes à repli silencieux, **déplacées telles quelles** depuis `ReviewModel` (app) pour être testées
+/// (PLAN-DIAG-001 E3 tranche 4, avenant AV-DIAG-005, inventaire `E3-T4-INVENTAIRE-CARTES-v2.md`). Chaque fonction garde
+/// l'appel d'origine et le même repli ; seule une vraie erreur émet un événement `repli` (zone `cartes`, sans référence,
+/// jamais un mot, une lecture, un nom de média, de paquet ni de modèle). `report` reçoit l'événement après le filtre de
+/// plafond (par défaut : le centre de diagnostic).
+public enum ReviewStoreReads {
+    public typealias Report = (DiagnosticEvent) -> Void
+    public static let center: Report = { DiagnosticCenter.shared.emit(.erreur, $0) }
+
+    /// Construit l'événement avec l'erreur du `catch`, l'admet par le filtre (clé : étape et cause de **cet** événement),
+    /// puis le transmet.
+    static func fallback(_ step: StaticString, _ error: Error, filter: DiagnosticOnceFilter?, report: Report) {
+        let event = DiagnosticEvent.fallback(step, zone: .cartes, error: error, ref: nil)
+        if let filter, !filter.admit(step, event.cause) { return }
+        report(event)
+    }
+
+    // Sites 3 à 6 : lues à chaque rafraîchissement ou affichage de liste, donc plafonnées.
+
+    public static func decks(_ store: ReviewStore, filter: DiagnosticOnceFilter = .shared, report: Report = center) -> [Deck] {
+        do { return try store.decks() } catch { fallback("cartes_paquets_lecture", error, filter: filter, report: report); return [] }
+    }
+
+    public static func templates(_ store: ReviewStore, filter: DiagnosticOnceFilter = .shared, report: Report = center) -> [NoteTemplate] {
+        do { return try store.templates() } catch { fallback("cartes_modeles_lecture", error, filter: filter, report: report); return [] }
+    }
+
+    public static func counts(_ store: ReviewStore, settings: ReviewSettings, filter: DiagnosticOnceFilter = .shared,
+                              report: Report = center) -> ReviewStore.Counts {
+        do { return try store.counts(settings: settings) } catch {
+            fallback("cartes_compteurs_lecture", error, filter: filter, report: report)
+            return ReviewStore.Counts()
+        }
+    }
+
+    public static func existingKeys(_ store: ReviewStore, _ candidates: [String], filter: DiagnosticOnceFilter = .shared,
+                                    report: Report = center) -> Set<String> {
+        do { return try store.existingKeys(candidates) } catch {
+            fallback("cartes_cles_lecture", error, filter: filter, report: report)
+            return []
+        }
+    }
+
+    /// Sites 7 et 8 : une carte de cette clé existe-t-elle ? Lecture qui lève → `false` (l'ajout continue, comme avant).
+    public static func cardExists(_ store: ReviewStore, key: String, step: StaticString, report: Report = center) -> Bool {
+        do { return try store.card(key: key) != nil } catch { fallback(step, error, filter: nil, report: report); return false }
+    }
+
+    /// Sites 9 et 10 : nom du média rangé, ou `nil` (le champ de la carte est alors omis, comme avant).
+    public static func addMedia(_ store: ReviewStore, data: Data, extension ext: String, step: StaticString,
+                                report: Report = center) -> String? {
+        do { return try store.addMedia(data, extension: ext) } catch { fallback(step, error, filter: nil, report: report); return nil }
+    }
+}
+
+/// Décision d'écriture d'une carte, **déplacée telle quelle** depuis `ReviewModel.addCard` (même ordre) : recherche de
+/// doublon, garde paquet/modèle, image, audio, carte. Le cache de clés de l'app est consulté avant l'appel ; l'app garde
+/// aussi l'ouverture d'AnkiMobile et le rafraîchissement.
+public enum ReviewCardWriter {
+    public enum Outcome: Equatable {
+        /// Une carte de cette clé est en base (avant la garde paquet/modèle, comme avant).
+        case duplicate
+        /// Pas de paquet ou de modèle : `.failed` dans l'app, sans message ni écriture.
+        case noDeckOrTemplate
+        case added(StudyCard)
+        /// `store.add` a refusé : classe (c), l'app l'affiche (AV-DIAG-005 AV5-03).
+        case writeFailed
+    }
+
+    /// `image` et `audio` ne sont passés que si le réglage correspondant est actif (sinon `nil`, aucun appel).
+    public static func write(store: ReviewStore, key: String, fields baseFields: [String: String], deckId: Int64?,
+                             templateId: Int64?, image: Data?, audio: (Data, String)?, tags: [String],
+                             documentId: String?, page: Int?, report: ReviewStoreReads.Report = ReviewStoreReads.center) -> Outcome {
+        if ReviewStoreReads.cardExists(store, key: key, step: "cartes_doublon_lecture_ajout", report: report) { return .duplicate }
+        guard let deckId, let templateId else { return .noDeckOrTemplate }
+        var fields = baseFields
+        if let image, let name = ReviewStoreReads.addMedia(store, data: image, extension: "jpg",
+                                                           step: "cartes_media_image_non_enregistre", report: report) {
+            fields["Image"] = "<img src=\"\(name)\">"
+        }
+        if let (data, ext) = audio, let name = ReviewStoreReads.addMedia(store, data: data, extension: ext,
+                                                                       step: "cartes_media_audio_non_enregistre", report: report) {
+            fields["Audio"] = "[sound:\(name)]"
+        }
+        let card = StudyCard(deckId: deckId, templateId: templateId, key: key, fields: fields,
+                             tags: tags, sourceDocumentId: documentId, sourcePage: page)
+        do { return .added(try store.add(card)) } catch {
+            ReviewStoreReads.fallback("cartes_ajout_echec", error, filter: nil, report: report)
+            return .writeFailed
+        }
+    }
+}

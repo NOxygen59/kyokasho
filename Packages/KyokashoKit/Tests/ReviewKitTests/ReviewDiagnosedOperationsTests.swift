@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import DiagnosticKit
+import GRDB
+@testable import ReviewKit
+import XCTest
+
+/// PLAN-DIAG-001 E3 tranche 4 (inventaire `E3-T4-INVENTAIRE-CARTES-v2.md`, AV-DIAG-005) : opérations des cartes sur une
+/// vraie base jetable — même repli, événement complet sur une vraie erreur, silence sinon (passage prouvé).
+final class ReviewDiagnosedOperationsTests: XCTestCase {
+    var root: URL!
+    var store: ReviewStore!
+    var events: [DiagnosticEvent] = []
+    var report: ReviewStoreReads.Report { { [unowned self] in self.events.append($0) } }
+
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("kyokasho-cartes-diag-" + UUID().uuidString)
+        store = try ReviewStore.open(directory: root)
+        events = []
+    }
+
+    override func tearDown() {
+        chmod(store.mediaRoot.path, 0o755)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    /// Erreur réellement levée par l'appel direct : l'attendu se construit depuis son domaine et son code.
+    func measured(_ body: () throws -> Any?) throws -> DiagnosticCause {
+        do { _ = try body() } catch {
+            let ns = error as NSError
+            return .systeme(domain: ns.domain, code: ns.code)
+        }
+        XCTFail("l'appel direct devait échouer")
+        return .aucune
+    }
+
+    func assertFallback(_ event: DiagnosticEvent?, _ step: String, cause: DiagnosticCause,
+                        file: StaticString = #filePath, line: UInt = #line) {
+        guard let event else { return XCTFail("aucun événement", file: file, line: line) }
+        XCTAssertEqual(event.step.description, step, file: file, line: line)
+        XCTAssertEqual(event.level, .erreur, file: file, line: line)
+        XCTAssertEqual(event.zone, .cartes, file: file, line: line)
+        XCTAssertEqual(event.outcome, .repli, file: file, line: line)
+        XCTAssertEqual(event.cause, cause, file: file, line: line)
+        XCTAssertNil(event.ref, file: file, line: line)
+        XCTAssertNil(event.op, file: file, line: line)
+        XCTAssertNil(event.parent, file: file, line: line)
+        XCTAssertNil(event.durationMs, file: file, line: line)
+        XCTAssertNil(event.memoryMB, file: file, line: line)
+        XCTAssertTrue(event.counts.isEmpty, file: file, line: line)
+    }
+
+    func execute(_ sql: String) throws { try store.writer.write { try $0.execute(sql: sql) } }
+    var deckId: Int64 { get throws { try XCTUnwrap(try store.decks().first?.id) } }
+    var templateId: Int64 { get throws { try XCTUnwrap(try store.templates().first?.id) } }
+
+    // MARK: - Sites 3 à 6 (plafonnés)
+
+    func testSites3To6NominalReadsReturnData() throws {
+        let filter = DiagnosticOnceFilter()
+        XCTAssertFalse(ReviewStoreReads.decks(store, filter: filter, report: report).isEmpty)
+        XCTAssertFalse(ReviewStoreReads.templates(store, filter: filter, report: report).isEmpty)
+        try store.add(StudyCard(deckId: try deckId, templateId: try templateId, key: "図|ず", fields: ["Mot": "図"]))
+        XCTAssertEqual(ReviewStoreReads.counts(store, settings: ReviewSettings(), filter: filter, report: report).new, 1, "compteur non nul")
+        XCTAssertEqual(ReviewStoreReads.existingKeys(store, ["図|ず", "絵|え"], filter: filter, report: report), ["図|ず"])
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    func testSite3DecksFailureIsCapped() throws {
+        let filter = DiagnosticOnceFilter()
+        try execute("ALTER TABLE deck RENAME TO deck_cache")
+        let expected = try measured { try self.store.decks() }
+        XCTAssertEqual(ReviewStoreReads.decks(store, filter: filter, report: report), [])
+        XCTAssertEqual(ReviewStoreReads.decks(store, filter: filter, report: report), [], "seconde lecture : même repli")
+        XCTAssertEqual(events.count, 1, "deux appels, même cause : une émission")
+        assertFallback(events.first, "cartes_paquets_lecture", cause: expected)
+        filter.reset()
+        _ = ReviewStoreReads.decks(store, filter: filter, report: report)
+        XCTAssertEqual(events.count, 2, "lancement neuf : réémission")
+    }
+
+    func testSite4TemplatesFailureIsCapped() throws {
+        let filter = DiagnosticOnceFilter()
+        try execute("ALTER TABLE noteTemplate RENAME TO noteTemplate_cache")
+        let expected = try measured { try self.store.templates() }
+        XCTAssertEqual(ReviewStoreReads.templates(store, filter: filter, report: report), [])
+        XCTAssertEqual(ReviewStoreReads.templates(store, filter: filter, report: report), [])
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "cartes_modeles_lecture", cause: expected)
+    }
+
+    func testSite5CountsFailureIsCapped() throws {
+        let filter = DiagnosticOnceFilter()
+        try execute("ALTER TABLE reviewLog RENAME TO reviewLog_cache")
+        let expected = try measured { try self.store.counts(settings: ReviewSettings()) }
+        XCTAssertEqual(ReviewStoreReads.counts(store, settings: ReviewSettings(), filter: filter, report: report), ReviewStore.Counts())
+        XCTAssertEqual(ReviewStoreReads.counts(store, settings: ReviewSettings(), filter: filter, report: report), ReviewStore.Counts())
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "cartes_compteurs_lecture", cause: expected)
+    }
+
+    func testSite6KeysFailureIsCappedAndAddsNothing() throws {
+        let filter = DiagnosticOnceFilter()
+        try execute("ALTER TABLE card RENAME TO card_cache")
+        let expected = try measured { try self.store.existingKeys(["図|ず"]) }
+        XCTAssertEqual(ReviewStoreReads.existingKeys(store, ["図|ず"], filter: filter, report: report), [], "aucune coche ajoutée")
+        XCTAssertEqual(ReviewStoreReads.existingKeys(store, ["絵|え"], filter: filter, report: report), [])
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "cartes_cles_lecture", cause: expected)
+    }
+
+    func testCappedStepsDoNotSuppressEachOther() throws {
+        let filter = DiagnosticOnceFilter()
+        try execute("ALTER TABLE deck RENAME TO deck_cache")
+        try execute("ALTER TABLE noteTemplate RENAME TO noteTemplate_cache")
+        _ = ReviewStoreReads.decks(store, filter: filter, report: report)
+        _ = ReviewStoreReads.templates(store, filter: filter, report: report)
+        XCTAssertEqual(events.map { $0.step.description }, ["cartes_paquets_lecture", "cartes_modeles_lecture"])
+    }
+
+    // MARK: - Sites 7 et 8 : recherche de doublon
+
+    func testCardExistsPaths() throws {
+        try store.add(StudyCard(deckId: try deckId, templateId: try templateId, key: "図|ず", fields: [:]))
+        XCTAssertTrue(ReviewStoreReads.cardExists(store, key: "図|ず", step: "cartes_doublon_lecture", report: report))
+        XCTAssertFalse(ReviewStoreReads.cardExists(store, key: "絵|え", step: "cartes_doublon_lecture", report: report))
+        XCTAssertTrue(events.isEmpty, "trouvée ou absente : silence")
+        try execute("ALTER TABLE card RENAME TO card_cache")
+        let expected = try measured { try self.store.card(key: "図|ず") }
+        XCTAssertFalse(ReviewStoreReads.cardExists(store, key: "図|ず", step: "cartes_doublon_lecture", report: report),
+                       "lecture en erreur : `false`, l'ajout continue comme avant")
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "cartes_doublon_lecture", cause: expected)
+    }
+
+    // MARK: - Décision d'écriture (sites 8 à 11)
+
+    func write(key: String = "図|ず", deck: Int64?? = nil, template: Int64?? = nil, image: Data? = nil,
+               audio: (Data, String)? = nil) throws -> ReviewCardWriter.Outcome {
+        ReviewCardWriter.write(store: store, key: key, fields: ["Mot": "図"], deckId: try deck ?? deckId, templateId: try template ?? templateId,
+                               image: image, audio: audio, tags: ["kyokasho"], documentId: "doc", page: 2, report: report)
+    }
+
+    func mediaFiles() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: store.mediaRoot.path).sorted() }
+
+    func testDuplicateComesBeforeAnyWriteAndBeforeTheDeckGuard() throws {
+        try store.add(StudyCard(deckId: try deckId, templateId: try templateId, key: "図|ず", fields: [:]))
+        let before = try store.cards().count
+        XCTAssertEqual(try write(deck: .some(nil), image: Data("img neuve".utf8), audio: (Data("son neuf".utf8), "mp3")), .duplicate,
+                       "doublon trouvé en base, même sans paquet")
+        XCTAssertEqual(try store.cards().count, before, "aucune écriture de carte")
+        XCTAssertEqual(try mediaFiles(), [], "aucun média écrit")
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    func testNoDeckOrTemplateWritesNothing() throws {
+        XCTAssertEqual(try write(deck: .some(nil), image: Data("img".utf8)), .noDeckOrTemplate)
+        XCTAssertEqual(try write(template: .some(nil), image: Data("img".utf8)), .noDeckOrTemplate)
+        XCTAssertEqual(try mediaFiles(), [])
+        XCTAssertEqual(try store.cards().count, 0)
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    func testNominalWriteStoresMediaAndCard() throws {
+        guard case .added(let card) = try write(image: Data("img".utf8), audio: (Data("son".utf8), "mp3")) else { return XCTFail() }
+        let stored = try XCTUnwrap(try store.card(key: "図|ず"))
+        XCTAssertEqual(stored.id, card.id)
+        XCTAssertNotNil(stored.fields["Image"])
+        XCTAssertNotNil(stored.fields["Audio"])
+        XCTAssertEqual(stored.sourceDocumentId, "doc")
+        XCTAssertEqual(stored.sourcePage, 2)
+        XCTAssertEqual(try mediaFiles().count, 2)
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    func testMediaWriteFailureOmitsOnlyThatFieldAndTheCardIsStillAdded() throws {
+        XCTAssertEqual(chmod(store.mediaRoot.path, 0o500), 0)
+        addTeardownBlock { [store] in XCTAssertEqual(chmod(store!.mediaRoot.path, 0o755), 0) }
+        let probe = store.mediaRoot.appendingPathComponent("sonde")
+        let expected = try measured { try Data("x".utf8).write(to: probe, options: .atomic) }
+        guard case .added = try write(image: Data("img inédite".utf8)) else { return XCTFail() }
+        var stored = try XCTUnwrap(try store.card(key: "図|ず"))
+        XCTAssertNil(stored.fields["Image"], "champ image omis")
+        XCTAssertEqual(stored.fields["Mot"], "図", "ajout poursuivi")
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "cartes_media_image_non_enregistre", cause: expected)
+        events = []
+        guard case .added = try write(key: "絵|え", audio: (Data("son inédit".utf8), "mp3")) else { return XCTFail() }
+        stored = try XCTUnwrap(try store.card(key: "絵|え"))
+        XCTAssertNil(stored.fields["Audio"])
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "cartes_media_audio_non_enregistre", cause: expected)
+    }
+
+    func testCardWriteRefusalIsWriteFailedAndEmits() throws {
+        _ = try deckId
+        _ = try templateId
+        try execute("CREATE TRIGGER refus BEFORE INSERT ON card BEGIN SELECT RAISE(ABORT, 'refus'); END")
+        let expected = try measured {
+            try self.store.add(StudyCard(deckId: try self.deckId, templateId: try self.templateId, key: "témoin", fields: [:]))
+        }
+        XCTAssertEqual(try write(image: Data("img".utf8)), .writeFailed)
+        XCTAssertNil(try store.card(key: "図|ず"), "aucune carte")
+        XCTAssertFalse(try store.decks().isEmpty, "les lectures restent possibles")
+        XCTAssertEqual(try mediaFiles().count, 1, "média déjà écrit, non nettoyé (comme avant)")
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "cartes_ajout_echec", cause: expected)
+    }
+
+    /// Lecture de doublon en erreur : l'écriture est tentée comme avant (ici elle échoue aussi, la table manquant), ce qui
+    /// prouve que la recherche ne bloque pas.
+    func testDuplicateLookupFailureContinuesToTheWrite() throws {
+        let deck = try deckId, template = try templateId
+        try execute("ALTER TABLE card RENAME TO card_cache")
+        XCTAssertEqual(try write(deck: .some(deck), template: .some(template)), .writeFailed)
+        XCTAssertEqual(events.map { $0.step.description }, ["cartes_doublon_lecture_ajout", "cartes_ajout_echec"])
+    }
+
+    // MARK: - Confidentialité
+
+    func testRenderedLineCarriesNoCardData() throws {
+        XCTAssertEqual(chmod(store.mediaRoot.path, 0o500), 0)
+        addTeardownBlock { [store] in XCTAssertEqual(chmod(store!.mediaRoot.path, 0o755), 0) }
+        _ = try write(key: "秘密|ひみつ", image: Data("img".utf8))
+        XCTAssertEqual(events.count, 1)
+        let line = DiagnosticLine.event(try XCTUnwrap(events.first), at: Date(timeIntervalSince1970: 0))
+        XCTAssertTrue(line.contains("[erreur] [cartes] étape=cartes_media_image_non_enregistre issue=repli"), line)
+        for leak in ["秘密", "ひみつ", "kyokasho-", ".jpg", "doc=", "/"] { XCTAssertFalse(line.contains(leak), line) }
+    }
+}
