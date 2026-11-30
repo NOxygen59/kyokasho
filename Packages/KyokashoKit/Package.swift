@@ -39,7 +39,7 @@ let package = Package(
                            .product(name: "ZIPFoundation", package: "ZIPFoundation")]
         ),
         // Code original (MIT) : moteurs OCR, boîtes de caractères, cache, banc d'essai.
-        .target(name: "OCRKit", dependencies: ["ReaderCore"]),
+        .target(name: "OCRKit", dependencies: ["ReaderCore", "DiagnosticKit"]),
         // Code porté de Yomitan (GPL-3.0-or-later) : déconjugaison, fonctions japonaises.
         .target(name: "YomitanKit", resources: [.copy("Resources/japanese-transforms.json")]),
         // Code original (MIT) : base de dictionnaires, import Yomitan, recherche, rendu HTML.
@@ -75,7 +75,7 @@ let package = Package(
         .testTarget(name: "PageShiftTests", dependencies: ["ReaderCore", "OCRKit", "ReviewKit", "DiagnosticKit"]),
         .testTarget(name: "YomitanKitTests", dependencies: ["YomitanKit"]),
         .testTarget(name: "DictionaryKitTests", dependencies: ["DictionaryKit", "DiagnosticKit"]),
-        .testTarget(name: "OCRKitTests", dependencies: ["OCRKit"]),
+        .testTarget(name: "OCRKitTests", dependencies: ["OCRKit", "DiagnosticKit"]),
         .testTarget(name: "ReviewKitTests", dependencies: ["ReviewKit", "DiagnosticKit"]),
         .testTarget(name: "ONNXOCRKitTests", dependencies: ["ONNXOCRKit"]),
         .testTarget(name: "MorphologyKitTests", dependencies: ["MorphologyKit"]),

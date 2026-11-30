@@ -268,3 +268,61 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
         for leak in ["秘密", "ひみつ", "kyokasho-", ".jpg", "doc=", "/"] { XCTAssertFalse(line.contains(leak), line) }
     }
 }
+
+/// PLAN-DIAG-001 E3 tranche 6 (AV-DIAG-007 site 12, classe c) : cartes à exporter, lecture qui échoue → `nil` (l'app
+/// affiche son message) au lieu d'une liste vide présentée comme « aucune carte ».
+final class ExportCardsDiagnosticsTests: XCTestCase {
+    var root: URL!
+    var store: ReviewStore!
+    var events: [DiagnosticEvent] = []
+    var report: ReviewStoreReads.Report { { [unowned self] in self.events.append($0) } }
+
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("kyokasho-export-cartes-" + UUID().uuidString)
+        store = try ReviewStore.open(directory: root)
+        events = []
+    }
+
+    override func tearDown() { try? FileManager.default.removeItem(at: root) }
+
+    func execute(_ sql: String) throws { try store.writer.write { try $0.execute(sql: sql) } }
+    var deckId: Int64 { get throws { try XCTUnwrap(try store.decks().first?.id) } }
+    var templateId: Int64 { get throws { try XCTUnwrap(try store.templates().first?.id) } }
+
+    func measured(_ body: () throws -> Any?) throws -> DiagnosticCause {
+        do { _ = try body() } catch { let ns = error as NSError; return .systeme(domain: ns.domain, code: ns.code) }
+        XCTFail("l'appel direct devait échouer")
+        return .aucune
+    }
+
+    func testNominalReadReturnsCardsAndEmptyStaysEmpty() throws {
+        XCTAssertEqual(ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report), [], "base vide : liste vide, pas nil")
+        try store.add(StudyCard(deckId: try deckId, templateId: try templateId, key: "図|ず", fields: ["Mot": "図"], sourceDocumentId: "doc-secret"))
+        let cards = try XCTUnwrap(ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report))
+        XCTAssertEqual(cards.map(\.key), ["図|ず"])
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    func testFailureReturnsNilAndEmitsEachTime() throws {
+        try execute("ALTER TABLE card RENAME TO card_cache")
+        let expected = try measured { try self.store.cards(limit: 1_000_000) }
+        var reads = 0
+        let counting: (ReviewStore) throws -> [StudyCard] = { reads += 1; return try $0.cards(limit: 1_000_000) }
+        for _ in 0..<2 { XCTAssertNil(ReviewStoreReads.exportCards(store, documentId: "doc-secret", report: report, read: counting)) }
+        XCTAssertEqual(reads, 2)
+        XCTAssertEqual(events.count, 2, "non plafonné : une émission par export demandé")
+        for event in events {
+            XCTAssertEqual(event.step.description, "export_cartes_lecture")
+            XCTAssertEqual(event.level, .erreur)
+            XCTAssertEqual(event.zone, .export)
+            XCTAssertEqual(event.outcome, .repli)
+            XCTAssertEqual(event.cause, expected)
+            XCTAssertEqual(event.ref, DiagnosticCenter.shared.ref("doc-secret"))
+            XCTAssertNil(event.op); XCTAssertNil(event.parent); XCTAssertNil(event.durationMs); XCTAssertNil(event.memoryMB)
+            XCTAssertTrue(event.counts.isEmpty)
+        }
+        let line = DiagnosticLine.event(try XCTUnwrap(events.first), at: Date(timeIntervalSince1970: 0))
+        XCTAssertTrue(line.contains("[erreur] [export] étape=export_cartes_lecture issue=repli"), line)
+        XCTAssertFalse(line.contains("doc-secret"), line)
+    }
+}

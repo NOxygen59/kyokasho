@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import DiagnosticKit
+import GRDB
+@testable import OCRKit
+import PencilKit
+import ReaderCore
+import XCTest
+
+/// PLAN-DIAG-001 E3 tranche 6 (inventaire `E3-T6-INVENTAIRE-EXPORT.md`, AV-DIAG-007) : lectures de l'export sur une vraie
+/// base jetable et de vrais fichiers — même repli, événement complet sur une vraie erreur, silence sinon (passage prouvé) ;
+/// lecture de la base des annotations qui échoue → export arrêté (classe c).
+final class ExportDiagnosedReadsTests: XCTestCase {
+    let docId = "doc-secret-export"
+    var db: AppDatabase!
+    var folder: URL!
+    var events: [DiagnosticEvent] = []
+    var report: ExportReads.Report { { [unowned self] in self.events.append($0) } }
+
+    func freshDatabase() throws {
+        db = try AppDatabase.inMemory()
+        try db.save(LibraryDocument(id: docId, title: "Titre secret", originalFileName: "livre-secret.pdf", pageCount: 5, fileSize: 1))
+        events = []
+    }
+
+    override func setUpWithError() throws {
+        try freshDatabase()
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("kyokasho-export-diag-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        events = []
+    }
+
+    override func tearDown() {
+        if let folder {
+            for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] {
+                chmod(folder.appendingPathComponent(name).path, 0o644)
+            }
+            try? FileManager.default.removeItem(at: folder)
+        }
+    }
+
+    // MARK: - Aides
+
+    func execute(_ sql: String) throws { try db.writer.write { try $0.execute(sql: sql) } }
+
+    /// Erreur réellement levée par l'appel direct : l'attendu se construit depuis son domaine et son code.
+    func measured(_ body: () throws -> Any?) throws -> DiagnosticCause {
+        do { _ = try body() } catch {
+            let ns = error as NSError
+            return .systeme(domain: ns.domain, code: ns.code)
+        }
+        XCTFail("l'appel direct devait échouer")
+        return .aucune
+    }
+
+    func assertFallback(_ event: DiagnosticEvent?, _ step: String, cause: DiagnosticCause, withRef: Bool = true,
+                        file: StaticString = #filePath, line: UInt = #line) {
+        guard let event else { return XCTFail("aucun événement", file: file, line: line) }
+        XCTAssertEqual(event.step.description, step, file: file, line: line)
+        XCTAssertEqual(event.level, .erreur, file: file, line: line)
+        XCTAssertEqual(event.zone, .export, file: file, line: line)
+        XCTAssertEqual(event.outcome, .repli, file: file, line: line)
+        XCTAssertEqual(event.cause, cause, file: file, line: line)
+        XCTAssertEqual(event.ref, withRef ? DiagnosticCenter.shared.ref(docId) : nil, file: file, line: line)
+        XCTAssertNil(event.op, file: file, line: line)
+        XCTAssertNil(event.parent, file: file, line: line)
+        XCTAssertNil(event.durationMs, file: file, line: line)
+        XCTAssertNil(event.memoryMB, file: file, line: line)
+        XCTAssertTrue(event.counts.isEmpty, file: file, line: line)
+        let text = DiagnosticLine.event(event, at: Date(timeIntervalSince1970: 0))
+        for leak in [docId, "secret", "Titre", "/"] { XCTAssertFalse(text.contains(leak), text, file: file, line: line) }
+    }
+
+    func ocrJSON(_ text: String) throws -> Data {
+        let box = NormBox(x: 0.1, y: 0.1, w: 0.2, h: 0.05)
+        return try JSONEncoder().encode(OCRPage(engine: "e", lines: [OCRLine(text: text, box: box, charBoxes: [], measuredCharBoxes: false,
+                                                                               vertical: false, confidence: 1)], durationMs: 1))
+    }
+
+    /// Données témoins : pages 0 à 2 annotées, page 4 hors de la plage demandée (1...2 sauf mention).
+    func seed() throws {
+        for page in [1, 4] {
+            try db.save(Highlight(documentId: docId, pageIndex: page, rects: [], color: .yellow, text: "surligné \(page)"))
+            try db.save(PageComment(documentId: docId, pageIndex: page, body: "note \(page)"))
+        }
+        try db.save(InkDrawing(documentId: docId, pageIndex: 2, data: PKDrawing().dataRepresentation() + Data([1])), isEmpty: false)
+        let old = Date(timeIntervalSince1970: 100), new = Date(timeIntervalSince1970: 200)
+        try db.save(OCRResultRecord(documentId: docId, pageIndex: 1, engine: "ancien", json: try ocrJSON("ancien"), durationMs: 1, createdAt: old))
+        try db.save(OCRResultRecord(documentId: docId, pageIndex: 1, engine: "récent", json: try ocrJSON("récent"), durationMs: 1, createdAt: new))
+        try db.save(OCRResultRecord(documentId: docId, pageIndex: 2, engine: "vide",
+                                    json: try JSONEncoder().encode(OCRPage(engine: "vide", lines: [], durationMs: 1)), durationMs: 1))
+        try db.save(OCRResultRecord(documentId: docId, pageIndex: 4, engine: "hors", json: try ocrJSON("hors"), durationMs: 1))
+    }
+
+    /// Sources réelles qui comptent leurs appels.
+    final class Counter { var highlights = 0, comments = 0, ink = 0, ocr = 0, decode = 0 }
+    func counting(_ c: Counter) -> ExportReads.AnnotationSources {
+        var s = ExportReads.AnnotationSources()
+        s.highlights = { c.highlights += 1; return try $0.highlights(documentId: $1) }
+        s.comments = { c.comments += 1; return try $0.comments(documentId: $1) }
+        s.ink = { c.ink += 1; return try $0.inkDrawing(documentId: $1, pageIndex: $2) }
+        s.ocr = { c.ocr += 1; return try $0.ocrResults(documentId: $1) }
+        s.decode = { c.decode += 1; return try JSONDecoder().decode(OCRPage.self, from: $0) }
+        return s
+    }
+
+    // MARK: - Sites 1 à 5 (annotations)
+
+    func testAnnotationsNominalReadIsUnchanged() throws {
+        try seed()
+        let c = Counter()
+        let a = try ExportReads.annotations(db, documentId: docId, pages: 1...2, sources: counting(c), filter: DiagnosticOnceFilter(),
+                                            report: report)
+        XCTAssertEqual(a.highlights.map(\.text), ["surligné 1"], "page hors plage filtrée")
+        XCTAssertEqual(a.comments.map(\.body), ["note 1"])
+        XCTAssertEqual(Array(a.ink.keys), [2], "page 1 sans dessin : nil normal")
+        XCTAssertEqual(a.ink[2], try db.inkDrawing(documentId: docId, pageIndex: 2)?.data, "données d'encre telles quelles")
+        XCTAssertNotNil(a.ink[2])
+        XCTAssertEqual(a.ocr.keys.sorted(), [1], "page 2 : OCR sans ligne ignoré ; page 4 hors plage")
+        XCTAssertEqual(a.ocr[1]?.lines.map(\.text), ["récent"], "le plus récent l'emporte")
+        XCTAssertEqual([c.highlights, c.comments, c.ink, c.ocr, c.decode], [1, 1, 2, 1, 3])
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    func testEachDatabaseFailureStopsTheExportWithOneEvent() throws {
+        let cases: [(table: String, step: String, read: (AppDatabase) throws -> Any?, before: [Int])] = [
+            ("highlight", "export_surlignages_lecture", { try $0.highlights(documentId: "doc-secret-export") }, [1, 0, 0, 0]),
+            ("pageComment", "export_notes_lecture", { try $0.comments(documentId: "doc-secret-export") }, [1, 1, 0, 0]),
+            ("ocrResult", "export_ocr_lecture", { try $0.ocrResults(documentId: "doc-secret-export") }, [1, 1, 2, 1]),
+        ]
+        for item in cases {
+            try freshDatabase()
+            try seed()
+            try execute("ALTER TABLE \(item.table) RENAME TO \(item.table)_cache")
+            let expected = try measured { try item.read(self.db) }
+            let filter = DiagnosticOnceFilter()
+            for attempt in 1...2 {
+                let c = Counter()
+                XCTAssertThrowsError(try ExportReads.annotations(db, documentId: docId, pages: 1...2, sources: counting(c), filter: filter,
+                                                                 report: report)) {
+                    XCTAssertEqual($0 as? ExportReads.AnnotationsUnreadable, ExportReads.AnnotationsUnreadable(), item.table)
+                }
+                XCTAssertEqual([c.highlights, c.comments, c.ink, c.ocr], item.before, "\(item.table) : rien lu après l'échec")
+                XCTAssertEqual(c.decode, 0, item.table)
+                XCTAssertEqual(events.count, attempt, "\(item.table) : non plafonné, une émission par export demandé")
+            }
+            for event in events { assertFallback(event, item.step, cause: expected) }
+        }
+    }
+
+    /// Encre : retirer la table `inkDrawing` ne fait pas lever la lecture, GRDB s'arrête net (`fetchOne(key:)` exige une
+    /// clé unique). La panne est donc une vraie erreur SQLite de la même base (table absente), levée par la source
+    /// d'encre à la première page.
+    func testInkDatabaseFailureStopsTheExportWithOneEvent() throws {
+        try seed()
+        let failing: (AppDatabase) throws -> InkDrawing? = { db in
+            try db.writer.read { try $0.execute(sql: "SELECT * FROM inkDrawing_absente") }
+            return nil
+        }
+        let expected = try measured { try failing(self.db) }
+        let filter = DiagnosticOnceFilter()
+        for attempt in 1...2 {
+            let c = Counter()
+            var s = counting(c)
+            s.ink = { db, _, _ in c.ink += 1; return try failing(db) }
+            XCTAssertThrowsError(try ExportReads.annotations(db, documentId: docId, pages: 1...2, sources: s, filter: filter, report: report)) {
+                XCTAssertEqual($0 as? ExportReads.AnnotationsUnreadable, ExportReads.AnnotationsUnreadable())
+            }
+            XCTAssertEqual([c.highlights, c.comments, c.ink, c.ocr, c.decode], [1, 1, 1, 0, 0], "rien lu après l'échec")
+            XCTAssertEqual(events.count, attempt, "non plafonné")
+        }
+        for event in events { assertFallback(event, "export_encre_lecture", cause: expected) }
+    }
+
+    func testUndecodableOCRIsSkippedAndCapped() throws {
+        try seed()
+        try db.save(OCRResultRecord(documentId: docId, pageIndex: 1, engine: "abîmé", json: Data("pas du json".utf8), durationMs: 1,
+                                    createdAt: Date(timeIntervalSince1970: 300)))
+        let expected = try measured { try JSONDecoder().decode(OCRPage.self, from: Data("pas du json".utf8)) }
+        let filter = DiagnosticOnceFilter()
+        for _ in 0..<2 {
+            let c = Counter()
+            let a = try ExportReads.annotations(db, documentId: docId, pages: 1...2, sources: counting(c), filter: filter, report: report)
+            XCTAssertEqual(a.ocr[1]?.lines.map(\.text), ["récent"], "enregistrement abîmé sauté, le précédent valide reste")
+            XCTAssertEqual(c.decode, 4, "décodage tenté à chaque export")
+        }
+        XCTAssertEqual(events.count, 1, "plafond")
+        assertFallback(events.first, "export_ocr_illisible", cause: expected)
+        _ = try ExportReads.annotations(db, documentId: docId, pages: 1...2, filter: DiagnosticOnceFilter(), report: report)
+        XCTAssertEqual(events.count, 2, "filtre vierge : réémet")
+    }
+
+    func testCancellationInDecodeIsSilent() throws {
+        try seed()
+        var s = ExportReads.AnnotationSources()
+        var calls = 0
+        s.decode = { _ in calls += 1; throw CancellationError() }
+        let a = try ExportReads.annotations(db, documentId: docId, pages: 1...2, sources: s, filter: DiagnosticOnceFilter(), report: report)
+        XCTAssertTrue(a.ocr.isEmpty)
+        XCTAssertEqual(calls, 3)
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    // MARK: - Site 6 (dessin)
+
+    func testDrawingDecodeFailureIsCapped() throws {
+        let valid = PKDrawing().dataRepresentation()
+        XCTAssertNotNil(ExportReads.drawing(valid, filter: DiagnosticOnceFilter(), report: report))
+        XCTAssertTrue(events.isEmpty)
+        let bad = Data("pas un dessin".utf8)
+        let expected = try measured { try PKDrawing(data: bad) }
+        let filter = DiagnosticOnceFilter()
+        for _ in 0..<2 { XCTAssertNil(ExportReads.drawing(bad, filter: filter, report: report)) }
+        XCTAssertEqual(events.count, 1)
+        assertFallback(events.first, "export_encre_illisible", cause: expected, withRef: false)
+    }
+
+    // MARK: - Site 7 (référence d'égalisation)
+
+    func testEqualizationReference() throws {
+        var reads = 0
+        let counting: (AppDatabase, String) throws -> Double? = { reads += 1; return try $0.equalizationReference(documentId: $1) }
+        let filter = DiagnosticOnceFilter()
+        XCTAssertNil(ExportReads.equalizationReference(db, documentId: docId, filter: filter, report: report, read: counting), "absente")
+        try db.fixEqualizationReference(812.5, documentId: docId)
+        XCTAssertEqual(ExportReads.equalizationReference(db, documentId: docId, filter: filter, report: report, read: counting), 812.5)
+        XCTAssertTrue(events.isEmpty)
+        try execute("ALTER TABLE equalizationReference RENAME TO equalizationReference_cache")
+        let expected = try measured { try self.db.equalizationReference(documentId: self.docId) }
+        for _ in 0..<2 { XCTAssertNil(ExportReads.equalizationReference(db, documentId: docId, filter: filter, report: report, read: counting)) }
+        XCTAssertEqual(reads, 4)
+        XCTAssertEqual(events.count, 1, "plafond")
+        assertFallback(events.first, "export_reference_egalisation", cause: expected)
+    }
+
+    // MARK: - Sites 8 à 10 (textes IA et traductions)
+
+    func testTextMissingIsSilentAndRealFailuresAreCapped() throws {
+        let good = folder.appendingPathComponent("ia.md"), missing = folder.appendingPathComponent("absent.md")
+        let locked = folder.appendingPathComponent("verrou.md"), latin = folder.appendingPathComponent("latin.md")
+        try Data("テキスト".utf8).write(to: good)
+        try Data("x".utf8).write(to: locked)
+        chmod(locked.path, 0o000)
+        try Data([0xFF, 0xFE, 0xFD]).write(to: latin)
+        var reads = 0
+        let counting: (URL) throws -> String = { reads += 1; return try String(contentsOf: $0, encoding: .utf8) }
+        let filter = DiagnosticOnceFilter()
+        func read(_ url: URL, _ step: StaticString = "export_lecture_ia_illisible") -> String? {
+            ExportReads.text(url, step: step, documentId: docId, filter: filter, report: report, read: counting)
+        }
+        XCTAssertEqual(read(good), "テキスト")
+        XCTAssertNil(read(missing), "page pas encore lue")
+        XCTAssertTrue(events.isEmpty)
+        let lockedCause = try measured { try String(contentsOf: locked, encoding: .utf8) }
+        let latinCause = try measured { try String(contentsOf: latin, encoding: .utf8) }
+        XCTAssertNotEqual(lockedCause, latinCause)
+        for _ in 0..<2 { XCTAssertNil(read(locked)); XCTAssertNil(read(latin)) }
+        XCTAssertNil(read(locked, "export_traduction_fr_illisible"))
+        XCTAssertNil(read(locked, "export_traduction_en_illisible"))
+        XCTAssertEqual(reads, 8)
+        XCTAssertEqual(events.count, 4, "une émission par (étape, cause)")
+        assertFallback(events[0], "export_lecture_ia_illisible", cause: lockedCause)
+        assertFallback(events[1], "export_lecture_ia_illisible", cause: latinCause)
+        assertFallback(events[2], "export_traduction_fr_illisible", cause: lockedCause)
+        assertFallback(events[3], "export_traduction_en_illisible", cause: lockedCause)
+    }
+
+    // MARK: - Site 11 (rotations)
+
+    func testPageTransforms() throws {
+        try db.save(PageTransform(documentId: docId, pageIndex: 3, rotation: 90))
+        XCTAssertEqual(ExportReads.pageTransforms(db, documentId: docId, report: report).mapValues(\.rotation), [3: 90])
+        XCTAssertTrue(events.isEmpty)
+        try execute("ALTER TABLE pageTransform RENAME TO pageTransform_cache")
+        let expected = try measured { try self.db.pageTransforms(documentId: self.docId) }
+        var reads = 0
+        let counting: (AppDatabase, String) throws -> [Int: PageTransform] = { reads += 1; return try $0.pageTransforms(documentId: $1) }
+        for _ in 0..<2 { XCTAssertEqual(ExportReads.pageTransforms(db, documentId: docId, report: report, read: counting).count, 0) }
+        XCTAssertEqual(reads, 2)
+        XCTAssertEqual(events.count, 2, "lu une fois par export : pas de plafond")
+        for event in events { assertFallback(event, "export_rotations_lecture", cause: expected) }
+    }
+}

@@ -50,13 +50,9 @@ enum DocumentExport {
         var usesPages: Bool { self != .original && self != .cards && self != .package }
     }
 
-    /// Ce qu'il faut lire dans la base, pris sur le fil principal (la base est partagée).
-    struct Annotations: Sendable {
-        var highlights: [Highlight] = []
-        var comments: [PageComment] = []
-        var ink: [Int: Data] = [:]
-        var ocr: [Int: OCRPage] = [:]
-    }
+    /// Ce qu'il faut lire dans la base, pris sur le fil principal (la base est partagée). Type et lecture dans le paquet
+    /// (`ExportReads.annotations`, PLAN-DIAG-001 E3 tranche 6) : une lecture de la base qui échoue arrête l'export.
+    typealias Annotations = ExportAnnotations
 
     /// Échec déjà expliqué à l'utilisateur (revue DeepSeek #11) : l'export des cartes repart de ce qui a été lu sur le
     /// fil principal ; si ces cartes ont disparu entre-temps (écran d'export rouvert, cartes supprimées), le message
@@ -80,23 +76,6 @@ enum DocumentExport {
         return cleaned.isEmpty ? "Kyokasho" : String(cleaned.prefix(80))
     }
 
-    static func annotations(_ database: AppDatabase, documentId: String, pages: ClosedRange<Int>) -> Annotations {
-        var a = Annotations()
-        a.highlights = ((try? database.highlights(documentId: documentId)) ?? []).filter { pages.contains($0.pageIndex) }
-        a.comments = ((try? database.comments(documentId: documentId)) ?? []).filter { pages.contains($0.pageIndex) }
-        for page in pages {
-            if let ink = try? database.inkDrawing(documentId: documentId, pageIndex: page) { a.ink[page] = ink.data }
-        }
-        // OCR le plus récent de chaque page (corrections à la main comprises).
-        let records = ((try? database.ocrResults(documentId: documentId)) ?? []).filter { pages.contains($0.pageIndex) }
-        for record in records.sorted(by: { $0.createdAt < $1.createdAt }) {
-            if let page = try? JSONDecoder().decode(OCRPage.self, from: record.json), !page.lines.isEmpty {
-                a.ocr[record.pageIndex] = page
-            }
-        }
-        return a
-    }
-
     // MARK: PDF annoté / images
 
     /// Dessine les annotations d'une page dans le repère PDF de la page (y vers le haut), après
@@ -106,7 +85,7 @@ enum DocumentExport {
             ctx.setFillColor(h.color.uiColor.withAlphaComponent(0.35).cgColor)
             for r in h.rects { ctx.fill(CGRect(x: r.x, y: r.y, width: r.width, height: r.height)) }
         }
-        if let data = a.ink[index], let drawing = try? PKDrawing(data: data), !drawing.strokes.isEmpty {
+        if let data = a.ink[index], let drawing = ExportReads.drawing(data), !drawing.strokes.isEmpty {
             // Encre en repère de page ; l'image de PencilKit a l'axe y vers le bas : retournée pour le repère PDF.
             let rect = drawing.bounds.insetBy(dx: -2, dy: -2)
             let image = drawing.image(from: rect, scale: 3)
@@ -157,7 +136,7 @@ enum DocumentExport {
         // la préparation a échoué, l'export s'arrête avec un message au lieu de décaler les annotations.
         let pages = (0..<original.pageCount).compactMap { original.page(at: $0) }
         let heights = pages.map { PageEqualization.displayedHeight(box: $0.bounds(for: .cropBox), rotation: $0.rotation) }
-        let stored = (try? database.equalizationReference(documentId: documentId)).flatMap { $0 }.map { CGFloat($0) }
+        let stored = ExportReads.equalizationReference(database, documentId: documentId).map { CGFloat($0) }
         if let common = stored ?? PageEqualization.commonHeight(heights),
            heights.contains(where: { PageEqualization.factor(height: $0, common: common) != nil }) {
             Diagnostics.error("export : pages égalisées indisponibles pour doc \(Diagnostics.ref(documentId))", "export")
@@ -290,7 +269,7 @@ enum DocumentExport {
         for index in pages {
             let label = labels[index] ?? String(index + 1)
             out += String(localized: "\n---\n\n## Page \(label)\n\n")
-            if let ai = try? String(contentsOf: aiFile(index), encoding: .utf8), !ai.isEmpty {
+            if let ai = ExportReads.text(aiFile(index), step: "export_lecture_ia_illisible", documentId: documentId), !ai.isEmpty {
                 // Images de la mise en page IA : leurs coordonnées n'ont pas de sens hors de l'app.
                 out += ai.replacingOccurrences(of: "<img[^>]*>", with: "", options: .regularExpression) + "\n"
             } else if let ocr = a.ocr[index] {
@@ -298,11 +277,12 @@ enum DocumentExport {
             } else {
                 out += String(localized: "_(page pas encore lue)_\n")
             }
-            if let fr = try? String(contentsOf: frenchFile(index), encoding: .utf8), !fr.isEmpty {
+            if let fr = ExportReads.text(frenchFile(index), step: "export_traduction_fr_illisible", documentId: documentId), !fr.isEmpty {
                 out += String(localized: "\n### Traduction\n\n") + fr.replacingOccurrences(of: "<img[^>]*>", with: "", options: .regularExpression) + "\n"
             }
             // Traduction anglaise, si la page en a une (en plus ou à la place de la française).
-            if let englishFile, let en = try? String(contentsOf: englishFile(index), encoding: .utf8), !en.isEmpty {
+            if let englishFile, let en = ExportReads.text(englishFile(index), step: "export_traduction_en_illisible", documentId: documentId),
+               !en.isEmpty {
                 out += String(localized: "\n### Translation (English)\n\n") + en.replacingOccurrences(of: "<img[^>]*>", with: "", options: .regularExpression) + "\n"
             }
             let highlights = a.highlights.filter { $0.pageIndex == index && !$0.text.isEmpty }
@@ -412,15 +392,28 @@ struct DocumentExportSheet: View {
         let labels = Dictionary(uniqueKeysWithValues: pages.map { ($0, doc.pageLabel($0)) })
         let format = format
         // Lu ici (base et cartes partagées avec l'app), écrit hors du fil principal.
-        let rotations = ((try? model.database.pageTransforms(documentId: doc.id)) ?? [:]).mapValues(\.rotation)
-        let annotations = format == .annotated || format == .images || format == .markdown
-            ? DocumentExport.annotations(model.database, documentId: doc.id, pages: pages) : DocumentExport.Annotations()
+        let rotations = ExportReads.pageTransforms(model.database, documentId: doc.id).mapValues(\.rotation)
+        // Une lecture de la base qui échoue arrête l'export ici, avant tout fichier (AV-DIAG-007, choix de NOxygen59) :
+        // sinon le fichier sortirait sans surlignages, notes, encre ou texte, sans rien dire.
+        let annotations: DocumentExport.Annotations
+        if format == .annotated || format == .images || format == .markdown {
+            do { annotations = try ExportReads.annotations(model.database, documentId: doc.id, pages: pages) } catch {
+                self.error = String(localized: "Les annotations de ce document n'ont pas pu être lues : l'export est arrêté pour ne pas produire un fichier incomplet. Partage le journal de diagnostic.")
+                return
+            }
+        } else {
+            annotations = DocumentExport.Annotations()
+        }
         var cards: (cards: [StudyCard], template: NoteTemplate, mediaRoot: URL)?
         if format == .cards {
             guard let template = review.defaultTemplate, let templateId = template.id else {
                 error = String(localized: "Aucun modèle de carte."); return
             }
-            let list = ((try? review.store.cards(limit: 1_000_000)) ?? [])
+            guard let all = ReviewStoreReads.exportCards(review.store, documentId: doc.id) else {
+                error = String(localized: "Les cartes de ce document n'ont pas pu être lues. Partage le journal de diagnostic.")
+                return
+            }
+            let list = all
                 .filter { $0.templateId == templateId && $0.sourceDocumentId == doc.id }
             guard !list.isEmpty else { error = String(localized: "Aucune carte créée depuis ce document."); return }
             cards = (list, template, review.store.mediaRoot)

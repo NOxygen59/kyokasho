@@ -15,8 +15,9 @@ public enum ReviewStoreReads {
 
     /// Construit l'événement avec l'erreur du `catch`, l'admet par le filtre (clé : étape et cause de **cet** événement),
     /// puis le transmet.
-    static func fallback(_ step: StaticString, _ error: Error, filter: DiagnosticOnceFilter?, report: Report) {
-        let event = DiagnosticEvent.fallback(step, zone: .cartes, error: error, ref: nil)
+    static func fallback(_ step: StaticString, _ error: Error, filter: DiagnosticOnceFilter?, report: Report,
+                         zone: DiagnosticZone = .cartes, ref: DiagnosticDocumentRef? = nil) {
+        let event = DiagnosticEvent.fallback(step, zone: zone, error: error, ref: ref)
         if let filter, !filter.admit(step, event.cause) { return }
         report(event)
     }
@@ -51,6 +52,19 @@ public enum ReviewStoreReads {
         do { return try read(store, candidates) } catch {
             fallback("cartes_cles_lecture", error, filter: filter, report: report)
             return []
+        }
+    }
+
+    /// Export des cartes d'un document (PLAN-DIAG-001 E3 tranche 6, AV-DIAG-007 site 12, classe c) : même lecture
+    /// qu'avant (`cards(limit: 1_000_000)`, filtrée ensuite par l'app). Lecture qui lève → `nil` et un événement non
+    /// plafonné (zone `export`, référence du document) ; l'app affiche alors son message au lieu de « Aucune carte créée
+    /// depuis ce document », qui était faux.
+    public static func exportCards(_ store: ReviewStore, documentId: String, report: Report = center,
+                                   read: (ReviewStore) throws -> [StudyCard] = { try $0.cards(limit: 1_000_000) }) -> [StudyCard]? {
+        do { return try read(store) } catch {
+            fallback("export_cartes_lecture", error, filter: nil, report: report, zone: .export,
+                     ref: DiagnosticCenter.shared.ref(documentId))
+            return nil
         }
     }
 
