@@ -25,6 +25,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
 
     override func tearDownWithError() throws {
         LocalModels.fault = nil
+        LocalModels.trace = nil
         for url in locked { chmod(url.path, 0o755) }
         try? FileManager.default.removeItem(at: root)
     }
@@ -160,31 +161,35 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         let neighbour = root.appendingPathComponent("voisin.txt")
         try Data("voisin".utf8).write(to: neighbour)
         let before = try snapshot(folder)
-        let twins = root.appendingPathComponent("jumeaux", isDirectory: true)
-        let twinStaging = twins.appendingPathComponent("preparation", isDirectory: true)
-        try FileManager.default.createDirectory(at: twinStaging, withIntermediateDirectories: true)
-        let twinCopy = twinStaging.appendingPathComponent("copie", isDirectory: true)
-        try FileManager.default.copyItem(at: folder, to: twinCopy)
-        lock(folder, 0o555)
-        lock(twinCopy, 0o555)
-        let initialCause = try measured { try Data("{}".utf8).write(to: twinCopy.appendingPathComponent("local.json"), options: .atomic) }
-        let removeCause = try measured { try FileManager.default.removeItem(at: twinStaging) }
+        // Sonde 1 (écriture de la fiche) et sonde 2 (retrait d'une préparation marquée) : deux arbres indépendants.
+        let probeCopy = root.appendingPathComponent("sonde-ecriture/copie", isDirectory: true)
+        try FileManager.default.createDirectory(at: probeCopy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: folder, to: probeCopy)
+        let probeStaging = root.appendingPathComponent("sonde-retrait/.import-jumeau", isDirectory: true)
+        try FileManager.default.createDirectory(at: probeStaging, withIntermediateDirectories: true)
+        try Data().write(to: probeStaging.appendingPathComponent(".copie"))
+        let probeInner = probeStaging.appendingPathComponent("local-jumeau", isDirectory: true)
+        try FileManager.default.copyItem(at: folder, to: probeInner)
+        lock(probeCopy, 0o555); lock(probeInner, 0o555); lock(folder, 0o555)
+        let initialCause = try measured { try Data("{}".utf8).write(to: probeCopy.appendingPathComponent("local.json"), options: .atomic) }
+        let removeCause = try measured { try FileManager.default.removeItem(at: probeStaging) }
         XCTAssertThrowsError(try LocalModels.install(folder, into: models, available: { 1 << 40 }, filter: DiagnosticOnceFilter(),
                                                      report: report)) {
             let ns = $0 as NSError
             XCTAssertEqual(DiagnosticCause.systeme(domain: ns.domain, code: ns.code), initialCause, "erreur initiale propagée")
         }
-        XCTAssertEqual(try snapshot(folder), before, "original intact, à sa place (branche copie)")
         let leftovers = try FileManager.default.contentsOfDirectory(at: models, includingPropertiesForKeys: nil)
         XCTAssertEqual(leftovers.count, 1, "préparation restée")
         let staging = try XCTUnwrap(leftovers.first)
         let copy = staging.appendingPathComponent(LocalModels.id(for: folder.lastPathComponent))
+        locked.append(copy)                               // droits rendus au nettoyage, même si une relecture échoue
+        chmod(folder.path, 0o755); chmod(copy.path, 0o755) // et avant les relectures
+        XCTAssertEqual(try snapshot(folder), before, "original intact, à sa place (branche copie)")
         XCTAssertEqual(try snapshot(copy), before, "copie restante intacte")
         XCTAssertEqual(try Data(contentsOf: neighbour), Data("voisin".utf8))
         // Préexistant, inchangé : `removeItem` a déjà effacé ce qu'il pouvait (dont la marque `.copie`) avant d'échouer.
         XCTAssertEqual(events.count, 1)
         assertFallback(events.first, "modele_preparation_echec_non_effacee", cause: removeCause)
-        locked.append(copy)
     }
 
     func testFreeSpaceUnknownEmits() throws {
@@ -876,9 +881,19 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
                                "tokenizer d'origine remis avant la remise du dossier")
             }
         }
+        var observed = false
+        LocalModels.trace = { key in
+            guard key == "retour_tokenizer", let p = try? prepared() else { return }
+            observed = true
+            XCTAssertFalse(FileManager.default.fileExists(atPath: p.appendingPathComponent("local.json").path), "fiche déjà retirée")
+            XCTAssertNotEqual(try? Data(contentsOf: p.appendingPathComponent("tokenizer_config.json")), tokenizer,
+                              "tokenizer encore normalisé juste avant sa remise")
+        }
         XCTAssertThrowsError(try LocalModels.install(folder, into: models, filter: DiagnosticOnceFilter(), report: report)) {
             XCTAssertEqual($0 as NSError, initial)
         }
+        XCTAssertTrue(observed, "ordre observé : fiche retirée, puis tokenizer remis, puis dossier remis")
+        LocalModels.trace = nil
         XCTAssertEqual(trace.filter { !["lien", "json_decodage"].contains($0) }, ["fiche_ecriture", "apres_fiche", "retour_fiche", "retour_dossier"],
                        "après la validation : ordre d'installation puis de retour")
         XCTAssertEqual(try snapshot(folder), before, "dossier rendu à l'identique (fiche retirée, sauvegarde retirée)")
@@ -958,6 +973,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
             ["modele_recuperation_fiche_non_effacee", "modele_recuperation_deplacement"].contains($0.step.description)
         }
         XCTAssertEqual(keptEvents.map(\.step.description), ["modele_recuperation_fiche_non_effacee", "modele_recuperation_deplacement"])
+        guard keptEvents.count == 2 else { return XCTFail("deux lignes attendues") }
         assertFallback(keptEvents[0], "modele_recuperation_fiche_non_effacee", cause: ficheCause)
         assertFallback(keptEvents[1], "modele_recuperation_deplacement", cause: moveCause)
         XCTAssertEqual(events.count, 2, "aucune autre ligne")
@@ -973,5 +989,31 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         XCTAssertEqual(result.recovered, []); XCTAssertFalse(result.incomplete)
         XCTAssertFalse(FileManager.default.fileExists(atPath: staging.path))
         XCTAssertTrue(events.isEmpty)
+    }
+
+    /// Revue R2 passage 3 (7b) : poursuite **après** le refus, dans un ordre déterministe : le premier déplacement tenté
+    /// est refusé (injection à la frontière), et à ce moment l'autre préparation n'est pas encore rendue ; elle l'est ensuite.
+    func testCleanupContinuesAfterRefusalDeterministic() throws {
+        let (_, first) = try movedStaging("local-un")
+        let (_, second) = try movedStaging("local-deux")
+        let recovery = root.appendingPathComponent("R", isDirectory: true)
+        var refused: URL?
+        var recoveredAtRefusal = -1
+        LocalModels.fault = { key in
+            guard key == "recuperation_deplacement", refused == nil else { return }
+            recoveredAtRefusal = (try? FileManager.default.contentsOfDirectory(atPath: recovery.path))?.count ?? 0
+            refused = [first, second].first { FileManager.default.fileExists(atPath: $0.path) && !FileManager.default.fileExists(atPath: $0.appendingPathComponent("local.json").path) }
+            throw NSError(domain: NSCocoaErrorDomain, code: 513)
+        }
+        let result = LocalModels.removeLeftoversReport(in: models, recoverTo: recovery, report: report)
+        XCTAssertEqual(recoveredAtRefusal, 0, "au moment du refus, rien n'est encore rendu")
+        XCTAssertEqual(result.recovered.count, 1, "l'autre préparation, traitée après le refus, est rendue")
+        XCTAssertTrue(result.incomplete)
+        let kept = [first, second].filter { FileManager.default.fileExists(atPath: $0.path) }
+        XCTAssertEqual(kept.count, 1, "le dossier refusé reste à sa place")
+        XCTAssertEqual(try Data(contentsOf: kept[0].appendingPathComponent("model.safetensors")), Data("poids".utf8))
+        XCTAssertEqual(events.map(\.step.description), ["modele_recuperation_deplacement"])
+        guard events.count == 1 else { return XCTFail("une ligne attendue") }
+        assertFallback(events[0], "modele_recuperation_deplacement", cause: .systeme(domain: NSCocoaErrorDomain, code: 513))
     }
 }

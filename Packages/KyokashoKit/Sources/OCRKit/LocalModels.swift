@@ -38,8 +38,11 @@ public enum LocalModels {
     /// posé hors des tests. Appelé juste avant une opération dont la panne n'est pas provocable de façon déterministe sur
     /// un dossier de test (même parent à l'aller et au retour, retrait d'un dossier vide…) ; une erreur levée y prend le
     /// chemin de production réel du `catch`. Clés : `lien`, `fiche_ecriture`, `preparation_retrait`, `retour_fiche`,
-    /// `apres_fiche`, `retour_dossier`, `place_libre`, `preparation_vide_retrait`, `json_decodage`.
+    /// `apres_fiche`, `retour_dossier`, `place_libre`, `preparation_vide_retrait`, `json_decodage`, `recuperation_deplacement`.
     nonisolated(unsafe) static var fault: ((String) throws -> Void)?
+    /// Observation **réservée aux tests**, sans effet (ne lève pas) : `nil` dans l'app. Clé : `retour_tokenizer` (juste avant
+    /// la remise du tokenizer d'origine, après le retrait de la fiche).
+    nonisolated(unsafe) static var trace: ((String) -> Void)?
 
     /// Annulation, sous les deux formes reconnues par la fabrique (`CancellationError`, Cocoa `NSUserCancelledError`).
     static func isCancellation(_ error: Error) -> Bool { DiagnosticCause.from(error) == .annulee }
@@ -276,6 +279,7 @@ public enum LocalModels {
                     fallback("modele_retour_fiche_non_effacee", error, skipMissing: true, filter: nil, report: report)
                 }
                 // Revue R2 MODLOC E3 (n°7) : le dossier rendu est exactement celui de départ (tokenizer d'origine remis).
+                trace?("retour_tokenizer")
                 restoreTokenizer(in: prepared, report: report)
                 do { try fault?("retour_dossier"); try fm.moveItem(at: prepared, to: folder) } catch let back {
                     fallback("modele_retour_dossier", back, filter: nil, report: report)
@@ -483,7 +487,7 @@ public enum LocalModels {
                     target = destination.appendingPathComponent("Modèle-récupéré-\(moved.lastPathComponent)-\(rank)", isDirectory: true)
                     rank += 1
                 }
-                do { try fm.moveItem(at: moved, to: target); recovered.append(target) } catch {
+                do { try fault?("recuperation_deplacement"); try fm.moveItem(at: moved, to: target); recovered.append(target) } catch {
                     fallback("modele_recuperation_deplacement", error, filter: nil, report: report)
                     if isFailure(error, skipMissing: false) { incomplete = true }
                 }
