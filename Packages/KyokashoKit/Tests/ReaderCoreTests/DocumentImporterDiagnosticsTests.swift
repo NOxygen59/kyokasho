@@ -346,6 +346,22 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
                        cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError), ref: v2.id)
     }
 
+    /// Sites 9-10 : le PDF de destination vient d'être copié (ou existait) ; même « introuvable », c'est un repli.
+    func testSites9And10MissingDestinationIsStillAFallback() throws {
+        let missing = NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError)
+        let imp = try importer(storage(root.appendingPathComponent("docs")), fault: fault("import.taille") { throw missing })
+        let doc = try imp.importFile(at: try makePDF(pages: 1, marker: "absent9")).document
+        assertFallback(probe.events.first, "import_taille_lecture", zone: .importation,
+                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError), ref: doc.id)
+        probe.reset()
+        let rep = try importer(storage(root.appendingPathComponent("docs2")), fault: fault("remplacement.taille") { throw missing })
+        let v1 = try rep.importFile(at: try makePDF(pages: 2, marker: "absent10a")).document
+        let v2 = try rep.replace(documentId: v1.id, withFileAt: try makePDF(pages: 1, marker: "absent10b"))
+        XCTAssertEqual(probe.events.count, 1)
+        assertFallback(probe.events.first, "remplacement_taille_lecture", zone: .importation,
+                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError), ref: v2.id)
+    }
+
     func testSites9And10EarlyReturnsNeverReachTheSize() throws {
         let imp = try importer(storage(root.appendingPathComponent("docs")), fault: fault("aucun"))
         let pdf = try makePDF(pages: 1, marker: "dup")
