@@ -51,3 +51,15 @@ public final class DiagnosticOnceFilter: @unchecked Sendable {
     /// Remise à neuf (essais, ou nouveau lancement simulé). Jamais appelée par l'app.
     public func reset() { lock.withLock { seen.removeAll(); refused = 0 } }
 }
+
+/// Absence normale d'un fichier (PLAN-DIAG-001 E3, AV-DIAG-004 AV4-02) : **seulement** l'erreur de premier niveau
+/// « introuvable » (Cocoa 4 ou 260, POSIX `ENOENT`). L'erreur sous-jacente n'est jamais consultée : une permission ou
+/// une E/S (257, 513, 256…) reste une panne. Réservé aux opérations de fichier, jamais à un décodage ni à une base.
+/// Même règle que `PageShift.isMissingFile` (app), laissé tel quel.
+public enum DiagnosticFileError {
+    public static func isMissing(_ error: Error) -> Bool {
+        let ns = error as NSError
+        if ns.domain == NSCocoaErrorDomain { return ns.code == NSFileNoSuchFileError || ns.code == NSFileReadNoSuchFileError }
+        return ns.domain == NSPOSIXErrorDomain && ns.code == Int(ENOENT)
+    }
+}

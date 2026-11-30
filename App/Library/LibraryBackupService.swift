@@ -24,10 +24,8 @@ enum LibraryBackupService {
     /// Dossier choisi dans Fichiers (iCloud Drive, Google Drive…), ou `nil`.
     static var folder: URL? {
         guard let data = UserDefaults.standard.data(forKey: bookmarkKey) else { return nil }
-        var stale = false
-        guard let url = try? URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale) else { return nil }
-        if stale, let fresh = try? url.bookmarkData() { UserDefaults.standard.set(fresh, forKey: bookmarkKey) }
-        return url
+        // E3 sites 1 et 2 (ReaderCore) : même résolution et même renouvellement, repli journalisé et plafonné.
+        return LibraryBackupHousekeeping.resolveFolder(bookmark: data, store: { UserDefaults.standard.set($0, forKey: bookmarkKey) })
     }
 
     static func setFolder(_ url: URL) throws {
@@ -55,11 +53,9 @@ enum LibraryBackupService {
         if let dictionaries = model.dictionary.database {
             databases.append(("kyokasho/Dictionaries/dictionaries.sqlite", dictionaries.writer))
         }
-        func count(_ writer: any DatabaseWriter, _ table: String) -> Int {
-            (try? writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM \(table)") }) ?? 0
-        }
-        let models = ((try? FileManager.default.contentsOfDirectory(atPath: kyokasho.appendingPathComponent("Models").path)) ?? [])
-            .filter { !$0.hasPrefix(".") }.sorted()
+        // E3 sites 3 et 4 (ReaderCore) : mêmes lectures, même repli (0, liste vide).
+        func count(_ writer: any DatabaseWriter, _ table: String) -> Int { LibraryBackupHousekeeping.count(writer, table: table) }
+        let models = LibraryBackupHousekeeping.modelNames(in: kyokasho.appendingPathComponent("Models"))
         return LibraryBackup.Source(
             databases: databases,
             folders: [("kyokasho", kyokasho), ("analysis", DocumentAnalysisService.folder)],
@@ -131,12 +127,12 @@ enum LibraryBackupService {
                 }
             }.value
         } catch {
-            try? fm.removeItem(at: work)
+            LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface_echec") // E3 site 5
             throw error
         }
         UserDefaults.standard.set(Date(), forKey: lastBackupKey)
         guard let folder else {
-            Diagnostics.log("sauvegarde : \(name) prête à partager", "sauvegarde")
+            Diagnostics.log("sauvegarde : prête à partager", "sauvegarde") // AV4-04 : sans nom de fichier
             return Result(url: zip, inChosenFolder: false, removed: 0)
         }
         let access = folder.startAccessingSecurityScopedResource()
@@ -144,9 +140,9 @@ enum LibraryBackupService {
         let target = folder.appendingPathComponent(name)
         step(nil, String(localized: "Copie dans « \(folder.lastPathComponent) »…"))
         try fm.copyItem(at: zip, to: target)
-        try? fm.removeItem(at: work)
-        let removed = (try? LibraryBackup.rotate(in: folder, keep: keep).count) ?? 0
-        Diagnostics.log("sauvegarde : \(name) écrite, \(removed) ancienne(s) effacée(s)", "sauvegarde")
+        LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface") // E3 site 6
+        let removed = LibraryBackupHousekeeping.rotate(in: folder, keep: keep) // E3 site 7
+        Diagnostics.log("sauvegarde : écrite, \(removed) ancienne(s) effacée(s)", "sauvegarde") // AV4-04 : sans nom
         return Result(url: target, inChosenFolder: true, removed: removed)
     }
 
@@ -228,7 +224,7 @@ enum LibraryBackupService {
                 return try LibraryBackup.open(file, into: staging)
             }.value
         } catch {
-            try? FileManager.default.removeItem(at: staging)
+            LibraryBackupHousekeeping.removeTemporary(staging, step: "restauration_preparation_non_effacee_ouverture") // E3 site 8
             throw error
         }
         return Prepared(id: id, name: file.lastPathComponent, manifest: manifest)
@@ -246,14 +242,15 @@ enum LibraryBackupService {
             Diagnostics.log("sauvegarde : restauration prête, copie de sécurité faite", "sauvegarde")
             return safety
         } catch {
-            try? FileManager.default.removeItem(at: staging)
+            LibraryBackupHousekeeping.removeTemporary(staging, step: "restauration_preparation_non_effacee_confirmation") // E3 site 9
             throw error
         }
     }
 
     /// Préparation abandonnée : dossier de préparation effacé.
     static func discardRestore(_ prepared: Prepared) {
-        try? FileManager.default.removeItem(at: LibraryRestore.stagingURL(support: support, id: prepared.id))
+        LibraryBackupHousekeeping.removeTemporary(LibraryRestore.stagingURL(support: support, id: prepared.id),
+                                                  step: "restauration_preparation_non_effacee_abandon") // E3 site 10
     }
 
     private static func fail(_ text: String) -> NSError {
