@@ -21,7 +21,7 @@ final class ExportPreflightTests: XCTestCase {
     var folder: URL!
     var diagnostics: DiagnosticStore!
     var center: DiagnosticCenter!
-    private let writes = Writes()
+    private var writes = Writes()
 
     /// Écritures du récepteur de test, sérialisées ; `wait` attend leur fin avec une borne et échoue au dépassement.
     final class Writes: @unchecked Sendable {
@@ -41,9 +41,10 @@ final class ExportPreflightTests: XCTestCase {
         diagnostics = DiagnosticStore(folder: folder)
         XCTAssertEqual(diagnostics.migrate(storedRevision: 0) { _ in }, .ready)
         center = DiagnosticCenter()
+        writes = Writes()   // compteur propre à chaque montage
         let store = diagnostics!, writes = writes, lock = NSLock()
         _ = center.install(sink: { e in
-            lock.withLock { writes.add(store.appendJournal(DiagnosticLine.event(e, at: Date(timeIntervalSince1970: 0)) + "\n")) }
+            lock.withLock { writes.add(store.appendJournal(DiagnosticLine.event(e, at: Date(timeIntervalSince1970: 0), timeZone: Self.utc) + "\n")) }
         }, salt: 1)
         center.setDetailed(true)
     }
@@ -54,11 +55,16 @@ final class ExportPreflightTests: XCTestCase {
 
     // MARK: - Aides
 
+    static let utc = TimeZone(identifier: "UTC")!
+    /// Horodatage fixe de toutes les lignes (horloge et fuseau fixés au montage).
+    static let stamp = "1970-01-01T00:00:00.000Z"
+
     /// Racine `export` comme dans l'app (référence du document par le centre partagé, comme les lecteurs E3).
     func journey() -> DiagnosticJourney {
         let center = self.center!
         return DiagnosticJourney(.export, "export", ref: DiagnosticCenter.shared.ref(docId),
-                                 report: { e, l in center.emit(l, e) }, wants: { center.wants($0) }, memory: { nil })
+                                 report: { e, l in center.emit(l, e) }, wants: { center.wants($0) }, now: { 0 },
+                                 memory: { nil })   // horloge monotone fixe : durée `t=0ms` sur chaque fin
     }
     var forward: ExportPreflight.Capture { let center = self.center!; return { center.emit($0.level, $0) } }
     var doc: String { DiagnosticCenter.shared.ref(docId).text }
@@ -75,8 +81,13 @@ final class ExportPreflightTests: XCTestCase {
             try db.save(Highlight(documentId: docId, pageIndex: page, rects: [], color: .yellow, text: "surligné \(page)"))
             try db.save(PageComment(documentId: docId, pageIndex: page, body: "note \(page)"))
         }
+        // Deux OCR valides de la même page : le plus récent, corrigé à la main, doit l'emporter (ordre par date).
         try db.save(OCRResultRecord(documentId: docId, pageIndex: 1, engine: "récent", json: try ocrJSON("récent", edited: true),
                                     durationMs: 1, createdAt: Date(timeIntervalSince1970: 200)))
+        try db.save(OCRResultRecord(documentId: docId, pageIndex: 1, engine: "ancien", json: try ocrJSON("ancien"),
+                                    durationMs: 1, createdAt: Date(timeIntervalSince1970: 100)))
+        try db.save(InkDrawing(documentId: docId, pageIndex: 2, data: Data([7, 7, 7])), isEmpty: false)
+        try db.save(InkDrawing(documentId: docId, pageIndex: 4, data: Data([9])), isEmpty: false)   // hors plage
         try db.save(OCRResultRecord(documentId: docId, pageIndex: 2, engine: "abîmé", json: Data("ContenuSecret".utf8), durationMs: 1,
                                     createdAt: Date(timeIntervalSince1970: 300)))
     }
@@ -111,8 +122,8 @@ final class ExportPreflightTests: XCTestCase {
 
     /// Une ligne du journal : `[niveau] [zone]` puis `clé=valeur`. `nil` si le préfixe manque ou si une clé est répétée.
     static func parse(_ raw: String) -> Line? {
-        let tokens = raw.split(separator: " ").map(String.init)
-        guard tokens.count >= 3, tokens[1].hasPrefix("["), tokens[1].hasSuffix("]"), tokens[2].hasPrefix("["),
+        let tokens = raw.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        guard tokens.count >= 3, tokens[0] == stamp, tokens[1].hasPrefix("["), tokens[1].hasSuffix("]"), tokens[2].hasPrefix("["),
               tokens[2].hasSuffix("]") else { return nil }
         var fields: [String: String] = [:]
         for token in tokens.dropFirst(3) {
@@ -121,7 +132,6 @@ final class ExportPreflightTests: XCTestCase {
             guard fields[key] == nil else { return nil }
             fields[key] = String(token[token.index(after: eq)...])
         }
-        fields["t"] = nil
         return Line(level: String(tokens[1].dropFirst().dropLast()), zone: String(tokens[2].dropFirst().dropLast()), fields: fields)
     }
 
@@ -140,31 +150,37 @@ final class ExportPreflightTests: XCTestCase {
     /// en multiplicité, à l'attendu. Vérifie l'absence de tentative de fin en trop et de sentinelles.
     func assertJournal(_ journey: DiagnosticJourney, _ expected: [Line], extra: Int = 0, file: StaticString = #filePath,
                        line: UInt = #line) throws {
-        XCTAssertTrue(journey.flush(), "remise du parcours non finie à temps", file: file, line: line)
-        let deadline = Date().addingTimeInterval(5)
-        while writes.count < expected.count, Date() < deadline { usleep(2_000) }
-        XCTAssertGreaterThanOrEqual(writes.count, expected.count, "écritures non finies à temps", file: file, line: line)
-        usleep(20_000)   // laisse une chance à une ligne en trop de se montrer à tort
+        // Barrière bornée de la remise (le récepteur de test écrit de façon synchrone, sous verrou) : rien à guetter
+        // ensuite. Échec avant la relecture si la barrière ne passe pas.
+        guard journey.flush() else { return XCTFail("remise du parcours non finie à temps", file: file, line: line) }
         XCTAssertEqual(writes.failures, 0, file: file, line: line)
         XCTAssertEqual(journey.extraFinishes, extra, "tentatives de fin en trop", file: file, line: line)
         let bytes = try diagnostics.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
         let text = try XCTUnwrap(String(data: bytes, encoding: .utf8))
         XCTAssertEqual(Self.leaks(in: text), [], "sentinelles écrites", file: file, line: line)
-        let raw = text.split(separator: "\n").map(String.init)
+        var raw = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        XCTAssertEqual(raw.last, "", "journal terminé par une fin de ligne", file: file, line: line)
+        raw.removeLast()
+        XCTAssertFalse(raw.contains(""), "aucune ligne vide intérieure", file: file, line: line)
+        XCTAssertEqual(writes.count, raw.count, "une écriture par ligne", file: file, line: line)
         let parsed = raw.map(Self.parse)
         XCTAssertFalse(parsed.contains { $0 == nil }, "ligne illisible ou à clé répétée", file: file, line: line)
         let got = parsed.compactMap { $0 }
         XCTAssertTrue(Self.same(got, expected), "journal ≠ attendu :\n\(got.map(Self.key).sorted().joined(separator: "\n"))",
                       file: file, line: line)
-        if let begin = raw.firstIndex(where: { $0.contains("op=\(journey.op.text)") && $0.contains("issue=debut") }),
-           let end = raw.lastIndex(where: { $0.contains("op=\(journey.op.text)") && !$0.contains("issue=debut") }) {
-            XCTAssertLessThan(begin, end, "début avant l'unique fin de la racine", file: file, line: line)
+        // Pour **chaque** racine attendue : son début précède son unique fin (les replis indépendants restent libres).
+        for op in Set(expected.compactMap { $0.fields["op"] }) {
+            let mine = got.enumerated().filter { $0.element.fields["op"] == op }
+            let begins = mine.filter { $0.element.fields["issue"] == "debut" }, ends = mine.filter { $0.element.fields["issue"] != "debut" }
+            XCTAssertLessThanOrEqual(ends.count, 1, "une seule fin pour \(op)", file: file, line: line)
+            if let b = begins.first, let e = ends.first { XCTAssertLessThan(b.offset, e.offset, "début avant fin pour \(op)", file: file, line: line) }
         }
     }
 
     func root(_ j: DiagnosticJourney, _ issue: String, step: String = "export", level: String = "info", cause: String? = nil) -> Line {
         var f = ["op": j.op.text, "étape": step, "issue": issue, "doc": doc]
         f["cause"] = cause
+        if issue != "debut" { f["t"] = "0ms" }   // durée de l'horloge fixe ; absente du début et des replis
         return Line(level: level, zone: "export", fields: f)
     }
     func begin(_ j: DiagnosticJourney) -> Line { root(j, "debut") }
@@ -201,6 +217,7 @@ final class ExportPreflightTests: XCTestCase {
         XCTAssertEqual(a.highlights.map(\.text), ["surligné 1"])
         XCTAssertEqual(a.comments.map(\.body), ["note 1"])
         XCTAssertEqual(a.ocr[1]?.lines.map(\.text), ["récent"]); XCTAssertEqual(a.ocr[1]?.hasManualEdits, true)
+        XCTAssertEqual(a.ink, [2: Data([7, 7, 7])], "octets d'encre de la plage, tels quels ; page 4 hors plage")
         // Racine encore ouverte : sur le disque, son début et le repli seulement, aucune fin.
         let partial = [begin(j), fallback("export_ocr_illisible", cause: undecodable)]
         try assertJournal(j, partial)
@@ -218,6 +235,8 @@ final class ExportPreflightTests: XCTestCase {
                                 now: Date(timeIntervalSince1970: 250)))
         try cards.add(StudyCard(deckId: deck, templateId: model, key: "川|かわ", fields: ["Mot": "川"], sourceDocumentId: docId,
                                 now: Date(timeIntervalSince1970: 300)))
+        try cards.add(StudyCard(deckId: deck, templateId: model, key: "絵|え", fields: ["Mot": "絵"], sourceDocumentId: "autre-document",
+                                now: Date(timeIntervalSince1970: 350)))   // bon modèle, autre document : exclue
         let j = journey()
         let info = DiagnosticEvent(.info, .export, "export_cartes_sonde", outcome: .etape)
         let inner = try readCards()
@@ -225,10 +244,11 @@ final class ExportPreflightTests: XCTestCase {
             capture(info)   // synthétique, même récepteur : le tampon d'une liste prête est retransmis
             return try inner(capture)
         }) else { return XCTFail("liste prête") }
-        XCTAssertEqual(list.map(\.key), ["川|かわ", "図|ず"])
+        XCTAssertEqual(list.map(\.key), ["川|かわ", "図|ず"], "bon document et bon modèle, plus récente d'abord")
+        let partial = [begin(j), Line(level: "info", zone: "export", fields: ["étape": "export_cartes_sonde", "issue": "etape"])]
+        try assertJournal(j, partial)   // racine encore ouverte : aucune fin écrite
         ExportJourneyConclusion.succeeded.close(j)
-        try assertJournal(j, [begin(j), root(j, "succes"),
-                              Line(level: "info", zone: "export", fields: ["étape": "export_cartes_sonde", "issue": "etape"])])
+        try assertJournal(j, partial + [root(j, "succes")])
     }
 
     // MARK: - Refus
@@ -362,27 +382,61 @@ final class ExportPreflightTests: XCTestCase {
     /// 9. Dernier capté non transférable (`info` à étape bloquante), avec et sans erreur levée : clôture à l'étape de
     /// lecture ; l'`info` reste `info` en mode détaillé et disparaît hors détail (mode manuel éteint, aucune fenêtre
     /// automatique), sans supprimer la vraie panne.
-    func testNonTransferableLastEventClosesOnReadStep() throws {
+    func testNonTransferableLastEventClosesOnReadStepInDetail() throws { try nonTransferable(detailed: true) }
+    func testNonTransferableLastEventClosesOnReadStepOutsideDetail() throws { try nonTransferable(detailed: false) }
+
+    /// Un montage propre par mode (setUp de XCTest) : centre neuf, aucune fenêtre automatique.
+    func nonTransferable(detailed: Bool) throws {
         let info = DiagnosticEvent(.info, .export, "export_cartes_lecture", outcome: .repli, cause: .lecture)
-        for detailed in [true, false] {
-            try setUpWithError()
-            center.setDetailed(detailed)
-            let j = journey()
-            guard case .stopped = ExportPreflight.cards(journey: j, hasTemplate: true, forward: forward, read: { (capture: @escaping ExportPreflight.Capture) -> [StudyCard]? in
-                capture(info); return nil   // adaptateur de test : `nil` sans repli causal (impossible avec le vrai E3)
+        center.setDetailed(detailed)
+        let j = journey()
+        guard case .stopped = ExportPreflight.cards(journey: j, hasTemplate: true, forward: forward, read: { (capture: @escaping ExportPreflight.Capture) -> [StudyCard]? in
+            capture(info); return nil   // adaptateur de test : `nil` sans repli causal (impossible avec le vrai E3)
+        }) else { return XCTFail() }
+        let k = journey()
+        guard case .silent = ExportPreflight.cards(journey: k, hasTemplate: true, forward: forward, read: { [readFailure] (capture: @escaping ExportPreflight.Capture) -> [StudyCard]? in
+            capture(info); throw readFailure   // erreur non-annulation levée : écran silencieux comme avant, journal vrai
+        }) else { return XCTFail() }
+        let infoLine = Line(level: "info", zone: "export", fields: ["étape": "export_cartes_lecture", "issue": "repli", "cause": "lecture"])
+        var expected = [root(j, "erreur", step: "export_cartes_lecture", level: "erreur", cause: "lecture"),
+                        root(k, "erreur", step: "export_cartes_lecture", level: "erreur", cause: cause(readFailure).text)]
+        if detailed { expected += [begin(j), begin(k), infoLine, infoLine] }
+        XCTAssertTrue(j.flush())
+        try assertJournal(k, expected)
+    }
+
+    /// Consommation d'un causal **au milieu d'autres** événements : seule la ligne causale disparaît, la sonde captée
+    /// avant la vraie panne E3 reste écrite (transfert réussi et annulation captée réussie).
+    func testOnlyTheCausalFallbackIsConsumed() throws {
+        let probe = DiagnosticEvent(.info, .export, "export_sonde_voisine", outcome: .etape)
+        let probeLine = Line(level: "info", zone: "export", fields: ["étape": "export_sonde_voisine", "issue": "etape"])
+        var expected: [Line] = []
+        var roots: [DiagnosticJourney] = []
+        for (error, end) in [(readFailure as Error, "erreur"), (cocoa, "annule")] {
+            var s = ExportReads.AnnotationSources(); s.comments = { _, _ in throw error }
+            let inner = readAnnotations(s)
+            let j = journey(); roots.append(j)
+            guard case .stopped = ExportPreflight.annotations(journey: j, forward: forward, read: { capture in
+                capture(probe); return try inner(capture)   // sonde synthétique, même récepteur, avant la vraie panne
             }) else { return XCTFail() }
-            let k = journey()
-            guard case .silent = ExportPreflight.cards(journey: k, hasTemplate: true, forward: forward, read: { [readFailure] (capture: @escaping ExportPreflight.Capture) -> [StudyCard]? in
-                capture(info); throw readFailure   // erreur non-annulation levée : écran silencieux comme avant, journal vrai
-            }) else { return XCTFail() }
-            let infoLine = Line(level: "info", zone: "export", fields: ["étape": "export_cartes_lecture", "issue": "repli", "cause": "lecture"])
-            var expected = [root(j, "erreur", step: "export_cartes_lecture", level: "erreur", cause: "lecture"),
-                            root(k, "erreur", step: "export_cartes_lecture", level: "erreur", cause: cause(readFailure).text)]
-            if detailed { expected += [begin(j), begin(k), infoLine, infoLine] }
-            XCTAssertTrue(j.flush())
-            try assertJournal(k, expected)
-            tearDown()
+            expected += [begin(j), probeLine, end == "erreur"
+                ? root(j, "erreur", step: "export_notes_lecture", level: "erreur", cause: cause(error).text)
+                : root(j, "annule")]
         }
+        XCTAssertTrue(roots[0].flush())
+        try assertJournal(roots[1], expected)
+    }
+
+    /// Le dernier capté à étape bloquante, niveau `erreur`, cause non vide mais issue `etape` (pas un repli) n'est pas
+    /// causal : il reste écrit et une vraie fin est réservée à l'étape de lecture.
+    func testNonFallbackOutcomeIsNotCausal() throws {
+        let step = DiagnosticEvent(.erreur, .export, "export_cartes_lecture", outcome: .etape, cause: .lecture)
+        let j = journey()
+        guard case .stopped = ExportPreflight.cards(journey: j, hasTemplate: true, forward: forward, read: { (capture: @escaping ExportPreflight.Capture) -> [StudyCard]? in
+            capture(step); return nil   // synthétique, même récepteur
+        }) else { return XCTFail() }
+        try assertJournal(j, [begin(j), root(j, "erreur", step: "export_cartes_lecture", level: "erreur", cause: "lecture"),
+                              Line(level: "erreur", zone: "export", fields: ["étape": "export_cartes_lecture", "issue": "etape", "cause": "lecture"])])
     }
 
     /// 10. Un repli `erreur` à étape **non** bloquante, dernier capté, n'est jamais promu ; un repli bloquant plus ancien
@@ -417,12 +471,17 @@ final class ExportPreflightTests: XCTestCase {
     // MARK: - Auto-contrôle du comparateur
 
     func testJournalParserRejectsDefects() {
-        XCTAssertNil(Self.parse("1970 [info] [export] op=1 issue=debut issue=succes"), "clé répétée")
-        XCTAssertNil(Self.parse("1970 op=1 issue=succes"), "sans niveau ni zone")
-        XCTAssertNil(Self.parse("1970 [info] [export] parasite"), "jeton sans valeur")
-        let a = Self.parse("1970 [erreur] [export] étape=x issue=repli")!, b = Self.parse("1970 [info] [export] étape=x issue=repli")!
+        XCTAssertNil(Self.parse("\(Self.stamp) [info] [export] op=1 issue=debut issue=succes"), "clé répétée")
+        XCTAssertNil(Self.parse("\(Self.stamp) op=1 issue=succes"), "sans niveau ni zone")
+        XCTAssertNil(Self.parse("\(Self.stamp) [info] [export] parasite"), "jeton sans valeur")
+        XCTAssertNil(Self.parse("2026-12-01T00:00:00.000Z [info] [export] issue=debut"), "horodatage autre que l'horloge fixe")
+        XCTAssertNil(Self.parse("\(Self.stamp) [info] [export]  issue=debut"), "espace double")
+        let withT = Self.parse("\(Self.stamp) [erreur] [export] étape=x issue=repli t=5ms")!
+        XCTAssertFalse(Self.same([withT], [Self.parse("\(Self.stamp) [erreur] [export] étape=x issue=repli")!]), "durée parasite distinguée")
+        XCTAssertFalse(Self.same([withT, withT], [withT]), "ligne parasite distinguée")
+        let a = Self.parse("\(Self.stamp) [erreur] [export] étape=x issue=repli")!, b = Self.parse("\(Self.stamp) [info] [export] étape=x issue=repli")!
         XCTAssertNotEqual(Self.key(a), Self.key(b), "niveau distingué")
-        XCTAssertNotEqual(Self.key(a), Self.key(Self.parse("1970 [erreur] [import] étape=x issue=repli")!), "zone distinguée")
+        XCTAssertNotEqual(Self.key(a), Self.key(Self.parse("\(Self.stamp) [erreur] [import] étape=x issue=repli")!), "zone distinguée")
         XCTAssertFalse(Self.same([a], [a, a]), "doublon distingué")
         XCTAssertFalse(Self.same([a, b], [a, a]), "remplacement distingué")
         XCTAssertTrue(Self.same([a, b], [b, a]), "ordre libre")
