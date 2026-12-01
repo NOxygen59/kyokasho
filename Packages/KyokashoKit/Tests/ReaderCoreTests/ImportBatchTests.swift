@@ -63,7 +63,7 @@ final class ImportBatchTests: XCTestCase {
             return try ImportBatchTests.importer(url.lastPathComponent, comic: comic)
         }
         let markNew: @Sendable (String) -> Void = { id in calls.add("new \(id)") }
-        let skipped: @Sendable (String, Int) -> String = { name, n in "SKIP \(name) \(n)" }
+        let skipped: @Sendable (String, Int) -> String = { name, n in calls.add("skip \(name) \(n)"); return "SKIP \(name) \(n)" }
         let notice: @Sendable (String) async -> Void = { title in calls.add("notice \(title)") }
         var clean: (@Sendable (URL) -> Void)?
         if cleanUp { clean = { url in calls.add("clean \(url.lastPathComponent)") } }
@@ -79,7 +79,12 @@ final class ImportBatchTests: XCTestCase {
         guard case .admitted(let journey) = ImportBatch.admit(count: names.count, storageBlocked: { false }, backupInProgress: { false },
             makeJourney: { DiagnosticJourney(.importation, "import", report: sink.report, wants: { _ in true }, memory: { nil }) })
         else { XCTFail("lot non admis"); return nil }
-        let result = await ImportBatch.run(urls: urls(names), journey: journey, hooks: hooks(calls, access: access, cleanUp: cleanUp))
+        var h = hooks(calls, access: access, cleanUp: cleanUp)
+        // Réservation de l'enfant observée au moment de l'import (pas l'ordre physique des lignes, asynchrones).
+        let inner = h.importOne
+        h.importOne = { url, comic in calls.add("réservés \(journey.reservedChildren)"); return try inner(url, comic) }
+        h.onChild = { _ in calls.add("enfant") }
+        let result = await ImportBatch.run(urls: urls(names), journey: journey, hooks: h)
         return (result, journey)
     }
 
@@ -113,12 +118,18 @@ final class ImportBatchTests: XCTestCase {
         for count in [0, 2] {
             for storage in [false, true] {
                 for backup in [false, true] {
-                    let sink = Sink(); var made = 0, storageReads = 0, backupReads = 0
-                    let admission = ImportBatch.admit(count: count, storageBlocked: { storageReads += 1; return storage },
-                                                      backupInProgress: { backupReads += 1; return backup }, makeJourney: {
-                        made += 1
-                        return DiagnosticJourney(.importation, "import", report: sink.report, wants: { _ in true }, memory: { nil })
+                    let sink = Sink(); var made = 0, storageReads = 0, backupReads = 0, trace: [String] = []
+                    var root: DiagnosticJourney?
+                    let admission = ImportBatch.admit(count: count,
+                                                      storageBlocked: { storageReads += 1; trace.append("stockage"); return storage },
+                                                      backupInProgress: { backupReads += 1; trace.append("sauvegarde"); return backup }, makeJourney: {
+                        made += 1; trace.append("racine")
+                        let j = DiagnosticJourney(.importation, "import", report: sink.report, wants: { _ in true }, memory: { nil })
+                        root = j
+                        return j
                     })
+                    let expectedTrace = (count > 0 ? ["racine"] : []) + ["stockage"] + (storage ? [] : ["sauvegarde"])
+                    XCTAssertEqual(trace, expectedTrace, "racine avant les gardes, gardes dans l'ordre")
                     let label = "count=\(count) stockage=\(storage) sauvegarde=\(backup)"
                     XCTAssertEqual(made, count > 0 ? 1 : 0, label)
                     XCTAssertEqual(storageReads, 1, label)
@@ -136,6 +147,7 @@ final class ImportBatchTests: XCTestCase {
                     let deadline = Date().addingTimeInterval(5)
                     while sink.events.count < 2, Date() < deadline { usleep(1_000) }
                     XCTAssertEqual(sink.events.count, 2, label)
+                    XCTAssertTrue(sink.events.allSatisfy { $0.op == root?.op }, "début et issue sur la même racine : \(label)")
                     if let refusalStep {
                         XCTAssertEqual(sink.events.map(\.outcome), [.debut, .refus], label)
                         XCTAssertEqual(sink.events.last?.step.description, refusalStep, label)
@@ -150,14 +162,18 @@ final class ImportBatchTests: XCTestCase {
 
     func testEffectsInTheOriginalOrderPerFile() async throws {
         let sink = Sink(), calls = Calls()
-        guard await run(["a.pdf", "panne.pdf", "doublon.cbz", "annule.pdf"], sink: sink, calls: calls) != nil else { return }
+        guard await run(["a.pdf", "panne.pdf", "doublon.cbz", "annule.pdf", "pages.cbz"], sink: sink, calls: calls) != nil else { return }
         XCTAssertEqual(calls.all, [
-            "progress 0 a.pdf", "access a.pdf", "activity pdf a.pdf", "import a.pdf", "new id-a", "release a.pdf", "clean a.pdf", "end a.pdf",
-            "progress 1 panne.pdf", "access panne.pdf", "activity pdf panne.pdf", "import panne.pdf", "release panne.pdf", "clean panne.pdf", "end panne.pdf",
-            "progress 2 doublon.cbz", "access doublon.cbz", "activity comics doublon.cbz", "import doublon.cbz",
+            "progress 0 a.pdf", "access a.pdf", "activity pdf a.pdf", "enfant", "réservés 1", "import a.pdf", "new id-a",
+            "release a.pdf", "clean a.pdf", "end a.pdf",
+            "progress 1 panne.pdf", "access panne.pdf", "activity pdf panne.pdf", "enfant", "réservés 2", "import panne.pdf",
+            "release panne.pdf", "clean panne.pdf", "end panne.pdf",
+            "progress 2 doublon.cbz", "access doublon.cbz", "activity comics doublon.cbz", "enfant", "réservés 3", "import doublon.cbz",
             "notice TitreSentinelle doublon", "release doublon.cbz", "clean doublon.cbz", "end doublon.cbz",
-            "progress 3 annule.pdf", "access annule.pdf", "activity pdf annule.pdf", "import annule.pdf", "release annule.pdf",
-            "clean annule.pdf", "end annule.pdf",
+            "progress 3 annule.pdf", "access annule.pdf", "activity pdf annule.pdf", "enfant", "réservés 4", "import annule.pdf",
+            "release annule.pdf", "clean annule.pdf", "end annule.pdf",
+            "progress 4 pages.cbz", "access pages.cbz", "activity comics pages.cbz", "enfant", "réservés 5", "import pages.cbz",
+            "new id-pages", "skip pages.cbz 3", "release pages.cbz", "clean pages.cbz", "end pages.cbz",
         ])
     }
 
@@ -166,8 +182,8 @@ final class ImportBatchTests: XCTestCase {
         let sink = Sink(), calls = Calls()
         guard let (result, _) = await run(["a.pdf", "doublon.cbz"], sink: sink, calls: calls, access: false, cleanUp: false) else { return }
         XCTAssertEqual(calls.all, [
-            "progress 0 a.pdf", "access a.pdf", "activity pdf a.pdf", "import a.pdf", "new id-a", "end a.pdf",
-            "progress 1 doublon.cbz", "access doublon.cbz", "activity comics doublon.cbz", "import doublon.cbz",
+            "progress 0 a.pdf", "access a.pdf", "activity pdf a.pdf", "enfant", "réservés 1", "import a.pdf", "new id-a", "end a.pdf",
+            "progress 1 doublon.cbz", "access doublon.cbz", "activity comics doublon.cbz", "enfant", "réservés 2", "import doublon.cbz",
             "notice TitreSentinelle doublon", "end doublon.cbz",
         ])
         XCTAssertEqual(result.tally.useful, 1, "accès refusé ≠ refus d'import")
@@ -183,6 +199,17 @@ final class ImportBatchTests: XCTestCase {
         XCTAssertEqual(result.lastImported, "id-pages", "le doublon ne change pas le dernier importé")
         XCTAssertEqual(result.errors, ["SKIP pages.cbz 3"], "doublon et réutilisé : aucune erreur")
         XCTAssertEqual(calls.all.filter { $0.hasPrefix("notice") }, ["notice TitreSentinelle doublon"])
+    }
+
+    /// Un seul PDF réutilisé (l'app le rouvre si choisi seul) : `lastImported` et `imported`, sans langue, question, avis
+    /// ni erreur.
+    func testSingleReusedPDFIsTheLastImported() async {
+        let sink = Sink(), calls = Calls()
+        guard let (result, _) = await run(["reutilise.pdf"], sink: sink, calls: calls) else { return }
+        XCTAssertEqual(result.lastImported, "id-reutilise")
+        XCTAssertEqual(result.imported.map(\.id), ["id-reutilise"])
+        XCTAssertTrue(result.newDocuments.isEmpty); XCTAssertTrue(result.errors.isEmpty)
+        XCTAssertFalse(calls.all.contains { $0.hasPrefix("new ") || $0.hasPrefix("notice") || $0.hasPrefix("skip") })
     }
 
     /// Sans résultat utile, la première panne et une seconde cause distincte sont **tues** (au-delà du budget) : la
@@ -264,14 +291,16 @@ final class ImportBatchTests: XCTestCase {
 
     func testDecisionPerFileAndBatchSummary() async throws {
         let sink = Sink()
-        let names = ["nouveau.pdf", "reutilise.pdf", "pages.cbz", "doublon.cbz", "panne.pdf", "annule.pdf"]
+        let names = ["nouveau.pdf", "reutilise.pdf", "annule.pdf", "pages.cbz", "doublon.cbz", "panne.pdf"]
         guard let (result, journey) = await run(names, sink: sink) else { return }
         XCTAssertEqual(result.imported.map(\.id), ["id-nouveau", "id-reutilise", "id-pages", "id-doublon"])
         XCTAssertEqual(result.newDocuments.map(\.id), ["id-nouveau"], "comics nouveau : pas de question de catégorie")
         XCTAssertEqual(result.lastImported, "id-pages", "le doublon ne devient pas le dernier importé")
-        XCTAssertEqual(result.errors.count, 3)
-        XCTAssertEqual(result.errors[0], "SKIP pages.cbz 3", "pages ignorées : texte de l'app, pas une panne")
-        XCTAssertTrue(result.errors[1].hasPrefix("panne.pdf : "))
+        XCTAssertEqual(result.errors, [
+            "annule.pdf : \(CancellationError().localizedDescription)",
+            "SKIP pages.cbz 3",
+            "panne.pdf : TitreSentinelle illisible",
+        ], "texte utilisateur complet ; la boucle continue après l'annulation")
         result.tally.close(journey)
         guard journey.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertEqual(childEnds(sink, journey, expected: 6), [
@@ -311,8 +340,20 @@ final class ImportBatchTests: XCTestCase {
                        ["fichiers=25", "utiles=22", "erreurs=1", "annules=1", "refus=1", "enfants_tus=5"])
     }
 
-    /// Jusqu'aux octets d'un journal jetable, avec le vrai centre : une issue par `op`, `parent` sur chaque enfant, aucun
-    /// nom de fichier, titre ni chemin.
+    /// Champs d'une ligne typée (`clé=valeur` séparés par des espaces).
+    static func fields(_ line: String) -> [String: String] {
+        var out: [String: String] = [:]
+        for token in line.split(separator: " ") {
+            guard let eq = token.firstIndex(of: "=") else { continue }
+            out[String(token[..<eq])] = String(token[token.index(after: eq)...])
+        }
+        return out
+    }
+
+    /// Jusqu'aux octets d'un journal jetable, avec le vrai centre et le vrai nettoyage en panne : chaque enfant visible a
+    /// exactement un début et une issue sous la racine, avec les valeurs attendues ; les enfants tus n'ont **aucune**
+    /// ligne ; aucune fermeture tentée en trop ; le repli de nettoyage est écrit à part ; marqueurs distincts de nom,
+    /// titre, chemin et description absents de toutes les lignes.
     func testJournalLinesThroughRealCenterAndStore() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("a2-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -321,34 +362,84 @@ final class ImportBatchTests: XCTestCase {
         XCTAssertEqual(store.migrate(storedRevision: 0) { _ in }, .ready)
         let center = DiagnosticCenter()
         let lock = NSLock()
+        let writes = Calls()
         _ = center.install(sink: { e in
-            lock.withLock { _ = store.appendJournal(DiagnosticLine.event(e, at: Date(timeIntervalSince1970: 0)) + "\n") }
+            lock.withLock {
+                let ok = store.appendJournal(DiagnosticLine.event(e, at: Date(timeIntervalSince1970: 0)) + "\n")
+                writes.add(ok ? "ok" : "échec")
+            }
         }, salt: 1)
         center.setDetailed(true)
-        guard case .admitted(let journey) = ImportBatch.admit(count: 3, storageBlocked: { false }, backupInProgress: { false }, makeJourney: {
-            DiagnosticJourney(.importation, "import", report: { e, l in center.emit(l, e) }, wants: { center.wants($0) }, memory: { nil })
-        }) else { return XCTFail() }
-        let names = ["TitreSentinelle-秘密.pdf", "panne.pdf", "doublon.cbz"]   // titre et description d'erreur : sentinelles aussi
-        let result = await ImportBatch.run(urls: urls(names), journey: journey, hooks: hooks(Calls()))
+        // Marqueurs distincts par source.
+        let names = ["NomSecret-α.pdf", "panne.pdf", "doublon.cbz"] + (0..<17).map { "f\($0).pdf" } + ["tu.pdf", "panne3.pdf"]
+        let paths = names.map { URL(fileURLWithPath: "/private/CheminSecret/\($0)") }
+        var h = hooks(Calls())
+        h.importOne = { url, _ in
+            let stem = (url.lastPathComponent as NSString).deletingPathExtension
+            if stem.hasPrefix("panne") {
+                throw NSError(domain: NSCocoaErrorDomain, code: 257,
+                              userInfo: [NSLocalizedDescriptionKey: "DescriptionSecrete", NSFilePathErrorKey: url.path])
+            }
+            let doc = ImportBatchTests.document("id-\(stem)", title: "TitreSecret")
+            return ImportResult(document: doc, isNew: !stem.hasPrefix("doublon"))
+        }
+        let filter = DiagnosticOnceFilter()
+        h.cleanUp = { url in
+            AppModelOperations.removeImportedCopy(url, filter: filter, report: { e in center.emit(e.level, e) }, remove: { u in
+                throw NSError(domain: NSCocoaErrorDomain, code: u.lastPathComponent == "panne.pdf" ? 513 : 4,
+                              userInfo: [NSLocalizedDescriptionKey: "DescriptionSecrete", NSFilePathErrorKey: u.path])
+            })
+        }
+        final class Children: @unchecked Sendable {
+            private let lock = NSLock(); private var items: [DiagnosticJourney] = []
+            func add(_ j: DiagnosticJourney) { lock.withLock { items.append(j) } }
+            var all: [DiagnosticJourney] { lock.withLock { items } }
+        }
+        let children = Children()
+        h.onChild = { children.add($0) }
+        guard case .admitted(let journey) = ImportBatch.admit(count: names.count, storageBlocked: { false }, backupInProgress: { false },
+            makeJourney: { DiagnosticJourney(.importation, "import", report: { e, l in center.emit(l, e) }, wants: { center.wants($0) }, memory: { nil }) })
+        else { return XCTFail() }
+        let result = await ImportBatch.run(urls: paths, journey: journey, hooks: h)
         result.tally.close(journey)
-        guard journey.flush() else { return XCTFail("remise non finie à temps") }
-        // Les enfants remettent sur leur propre file : on attend leurs issues, bornées.
-        let deadline = Date().addingTimeInterval(5)
-        var lines: [String] = []
-        repeat {
-            let bytes = try store.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
-            lines = (String(data: bytes, encoding: .utf8) ?? "").split(separator: "\n").map(String.init)
-        } while lines.filter({ $0.contains("issue=") && !$0.contains("issue=debut") }).count < 4 && Date() < deadline
-        XCTAssertEqual(journey.extraFinishes, 0, "aucune seconde fermeture tentée")
-        XCTAssertEqual(journey.lateChildren, 0, "aucun enfant tardif")
-        let starts = lines.filter { $0.contains("issue=debut") && $0.contains("étape=import_fichier") }
-        XCTAssertEqual(starts.filter { $0.contains("parent=\(journey.op.text) ") }.count, 3, "parent sur le début de chaque enfant")
-        let ends = lines.filter { !$0.contains("issue=debut") }
-        XCTAssertEqual(ends.count, 4, "trois enfants et le bilan : \(ends)")
-        XCTAssertEqual(ends.filter { $0.contains("op=\(journey.op.text) ") }.count, 1)
-        XCTAssertEqual(ends.filter { $0.contains("parent=\(journey.op.text) ") }.count, 3, "parent sur chaque issue d'enfant")
+        for j in [journey] + children.all { guard j.flush() else { return XCTFail("remise non finie à temps") } }
+        XCTAssertEqual(children.all.count, names.count)
+        XCTAssertTrue(children.all.allSatisfy { $0.extraFinishes == 0 }, "aucune seconde fermeture tentée sur un enfant")
+        XCTAssertEqual(journey.extraFinishes, 0); XCTAssertEqual(journey.lateChildren, 0)
+        XCTAssertFalse(writes.all.isEmpty); XCTAssertTrue(writes.all.allSatisfy { $0 == "ok" }, "chaque écriture réussie")
+
+        let bytes = try store.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
+        let lines = try XCTUnwrap(String(data: bytes, encoding: .utf8)).split(separator: "\n").map(String.init)
+        let parsed = lines.map(Self.fields)
+        // Racine : un début, une issue, bilan complet.
+        let rootLines = parsed.filter { $0["op"] == journey.op.text }
+        XCTAssertEqual(rootLines.map { $0["issue"] }, ["debut", "succes"])
+        XCTAssertEqual(rootLines.last?["fichiers"], "22"); XCTAssertEqual(rootLines.last?["utiles"], "19")
+        XCTAssertEqual(rootLines.last?["erreurs"], "2"); XCTAssertEqual(rootLines.last?["refus"], "1")
+        XCTAssertEqual(rootLines.last?["enfants_tus"], "2")
+        // Enfants visibles : les 20 premiers, chacun un début et une issue sous la racine ; les tus : aucune ligne.
+        let visible = Array(children.all.prefix(DiagnosticJourney.childBudget)), silenced = Array(children.all.dropFirst(DiagnosticJourney.childBudget))
+        for (index, child) in visible.enumerated() {
+            let mine = parsed.filter { $0["op"] == child.op.text }
+            XCTAssertEqual(mine.map { $0["issue"] }, ["debut", mine.last?["issue"]].compactMap { $0 }, "enfant \(index)")
+            XCTAssertEqual(mine.count, 2, "un début et une issue : enfant \(index)")
+            XCTAssertTrue(mine.allSatisfy { $0["parent"] == journey.op.text && $0["étape"] == "import_fichier" }, "enfant \(index)")
+        }
+        func end(_ i: Int) -> [String: String]? { parsed.last { $0["op"] == visible[i].op.text } }
+        XCTAssertEqual(end(0)?["issue"], "succes"); XCTAssertNil(end(0)?["cause"])
+        XCTAssertEqual(end(1)?["issue"], "erreur"); XCTAssertEqual(end(1)?["cause"], "NSCocoaErrorDomain#257")
+        XCTAssertEqual(end(2)?["issue"], "refus"); XCTAssertEqual(end(2)?["cause"], "doublon")
+        for child in silenced { XCTAssertFalse(lines.contains { $0.contains("op=\(child.op.text)") }, "enfant tu : aucune ligne") }
+        XCTAssertEqual(Set(parsed.compactMap { $0["parent"] }).count, 1)
+        // Repli de nettoyage : à part, sans op ni parent ; copie absente (Cocoa 4) silencieuse.
+        let fallbacks = parsed.filter { $0["étape"] == "import_copie_non_effacee" }
+        XCTAssertEqual(fallbacks.count, 1)
+        XCTAssertEqual(fallbacks.first?["issue"], "repli"); XCTAssertEqual(fallbacks.first?["cause"], "NSCocoaErrorDomain#513")
+        XCTAssertNil(fallbacks.first?["op"]); XCTAssertNil(fallbacks.first?["parent"])
         for line in lines {
-            for leak in ["Sentinelle", "秘密", ".pdf", ".cbz", "/private"] { XCTAssertFalse(line.contains(leak), line) }
+            for leak in ["NomSecret", "α", "TitreSecret", "CheminSecret", "DescriptionSecrete", ".pdf", ".cbz"] {
+                XCTAssertFalse(line.contains(leak), line)
+            }
         }
     }
 }

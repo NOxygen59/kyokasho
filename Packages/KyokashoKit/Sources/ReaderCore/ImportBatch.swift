@@ -61,6 +61,8 @@ public enum ImportBatch {
         public var duplicateNotice: @Sendable (String) async -> Void
         /// Nettoyage de la copie reçue, si demandé (`nil` sinon).
         public var cleanUp: (@Sendable (URL) -> Void)?
+        /// **Tests seulement** (interne, `nil` dans l'app) : chaque enfant réservé, pour observer ses fermetures tentées.
+        var onChild: (@Sendable (DiagnosticJourney) -> Void)?
 
         public init(progress: @escaping @Sendable (Int, String) async -> Void,
                     access: @escaping @Sendable (URL) -> Bool = { $0.startAccessingSecurityScopedResource() },
@@ -110,6 +112,7 @@ public enum ImportBatch {
             let endActivity = hooks.activity(isComic, url.lastPathComponent)
             defer { endActivity() }
             let file = journey.child("import_fichier")
+            hooks.onChild?(file)
             do {
                 let imported = try hooks.importOne(url, isComic)
                 if imported.isNew {

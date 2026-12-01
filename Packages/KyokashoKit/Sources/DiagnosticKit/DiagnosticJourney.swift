@@ -196,6 +196,8 @@ public final class DiagnosticJourney: @unchecked Sendable {
     public var silencedChildren: Int { lock.withLock { silenced } }
     /// Enfants créés après la fermeture.
     public var lateChildren: Int { lock.withLock { late } }
+    /// **Tests seulement** (interne) : enfants réservés jusqu'ici (tus compris), pour observer l'ordre d'une réservation.
+    var reservedChildren: Int { lock.withLock { children } }
 
     /// Annulation reconnue par les parcours : `CancellationError`, Cocoa `NSUserCancelledError`, `URLError(.cancelled)`.
     public static func isCancellation(_ error: Error) -> Bool { DiagnosticCause.from(error).isCancellation }
