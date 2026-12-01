@@ -349,12 +349,15 @@ final class ImportBatchTests: XCTestCase {
                        ["fichiers=25", "utiles=22", "erreurs=1", "annules=1", "refus=1", "enfants_tus=5"])
     }
 
-    /// Champs d'une ligne typée (`clé=valeur` séparés par des espaces).
-    static func fields(_ line: String) -> [String: String] {
+    /// Champs d'une ligne typée (`clé=valeur` séparés par des espaces) ; `nil` si une clé est **répétée** (une ligne qui
+    /// porterait deux issues ne doit pas se réduire à la dernière : revue R2 d'A2, passage 3).
+    static func fields(_ line: String) -> [String: String]? {
         var out: [String: String] = [:]
         for token in line.split(separator: " ") {
             guard let eq = token.firstIndex(of: "=") else { continue }
-            out[String(token[..<eq])] = String(token[token.index(after: eq)...])
+            let key = String(token[..<eq])
+            guard out[key] == nil else { return nil }
+            out[key] = String(token[token.index(after: eq)...])
         }
         return out
     }
@@ -423,7 +426,13 @@ final class ImportBatchTests: XCTestCase {
         let lines = try XCTUnwrap(String(data: bytes, encoding: .utf8)).split(separator: "\n").map(String.init)
         // Champs significatifs de chaque ligne (la durée `t` varie) ; comparaison de **tout** le fichier à l'ensemble
         // attendu, sans ordre entre opérations, sans ligne inconnue ni doublon.
-        let actual = lines.map { Self.fields($0).filter { $0.key != "t" } }
+        let decoded = lines.map(Self.fields)
+        XCTAssertFalse(decoded.contains { $0 == nil }, "aucune ligne à clé répétée")
+        let actual = decoded.compactMap { $0?.filter { $0.key != "t" } }
+        XCTAssertEqual(actual.count, lines.count)
+        // Auto-contrôle sur une ligne **brute**, avant décodage : deux issues → refusée.
+        XCTAssertNil(Self.fields("1970-01-01T00:00:00.000Z [info] [import] op=00000001 parent=\(journey.op.text) étape=import_fichier issue=debut issue=succes"))
+        XCTAssertNil(Self.fields("x op=\(journey.op.text) étape=import issue=succes fichiers=22 fichiers=21"))
         let visible = Array(children.all.prefix(DiagnosticJourney.childBudget))
         XCTAssertEqual(visible.count, 20); XCTAssertEqual(children.all.count, 22)
         let root = journey.op.text
