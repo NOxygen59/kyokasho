@@ -415,10 +415,19 @@ final class DiagnosticJourneyTests: XCTestCase {
         }
         let cocoaError = NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)
         let thrown: [Error] = [CancellationError(), cocoaError, URLError(.cancelled)]
-        // Une cause Cocoa « annulé » non canonique n'est plus représentable (aucune construction depuis un texte) :
-        // `from` la rend `.annulee`.
-        let explicit: [DiagnosticCause] = [.annulee, .from(cocoaError), .from(URLError(.cancelled))]
+        // Cocoa « annulé » non canonique : un domaine Cocoa **réel** (extrait d'une erreur non annulée) recombiné avec le
+        // numéro d'annulation par le cas public. `from` rend `.annulee` pour la vraie erreur ; la recombinaison doit
+        // rester une annulation à toutes les entrées (revue R2 d'A1, passage 4).
+        guard case .systeme(let cocoaDomain, _) = DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 4)) else {
+            return XCTFail("domaine Cocoa attendu")
+        }
+        let recombined = DiagnosticCause.systeme(domain: cocoaDomain, code: NSUserCancelledError)
         XCTAssertEqual(DiagnosticCause.from(cocoaError), .annulee)
+        XCTAssertTrue(recombined.isCancellation)
+        let explicit: [DiagnosticCause] = [.annulee, recombined, .from(URLError(.cancelled))]
+        var recombinedCaptured = DiagnosticEvent.fallback("export_cartes_lecture", zone: .export, error: CocoaError(.fileNoSuchFile), ref: nil)
+        recombinedCaptured.cause = recombined
+        XCTAssertTrue(make(&cancelled).transfer(recombinedCaptured))
         for error in thrown { XCTAssertTrue(make(&cancelled).fail("e", error)) }
         for cause in explicit { XCTAssertTrue(make(&cancelled).fail("e", cause: cause)) }
         for error in thrown {

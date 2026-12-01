@@ -20,7 +20,7 @@ final class DiagnosedSettingsTests: XCTestCase {
     }
 
     func cause(_ body: () throws -> Any?) throws -> DiagnosticCause {
-        do { _ = try body() } catch { let ns = error as NSError; return .from(ns) }
+        do { _ = try body() } catch { return .from(error) }
         XCTFail("l'appel direct devait échouer"); return .aucune
     }
 

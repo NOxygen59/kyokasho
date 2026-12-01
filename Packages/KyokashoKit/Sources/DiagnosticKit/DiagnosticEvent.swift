@@ -64,14 +64,16 @@ public enum DiagnosticCause: Sendable, Equatable {
     /// une relecture de l'erreur.
     public static func from(_ error: Error) -> DiagnosticCause { DiagnosticDomain.reduce(error) }
 
-    /// Annulation reconnue (une seule règle pour toutes les entrées d'un parcours, AV-DIAG-011) : Swift et Cocoa
-    /// `NSUserCancelledError` (tous deux réduits à `annulee` par `from`), `URLError(.cancelled)`. Les replis E3 gardent
-    /// leur texte : seule l'issue E4 en dépend.
+    /// Annulation reconnue (une seule règle pour toutes les entrées d'un parcours, AV-DIAG-011) : Swift (`annulee`),
+    /// Cocoa `NSUserCancelledError` et `URLError(.cancelled)`. `from` réduit déjà le couple Cocoa à `annulee`, mais un
+    /// domaine Cocoa réel peut être recombiné avec ce numéro par le cas public : il reste une annulation (revue R2 d'A1,
+    /// passage 4). Les replis E3 gardent leur texte : seule l'issue E4 en dépend.
     public var isCancellation: Bool {
         switch self {
         case .annulee: return true
         case .systeme(let domain, let code):
-            return domain.raw == NSURLErrorDomain && code == URLError.cancelled.rawValue
+            return (domain.raw == NSCocoaErrorDomain && code == NSUserCancelledError)
+                || (domain.raw == NSURLErrorDomain && code == URLError.cancelled.rawValue)
         default: return false
         }
     }

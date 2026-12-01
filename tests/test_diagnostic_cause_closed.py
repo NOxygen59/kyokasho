@@ -1,28 +1,19 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 NOxygen59
 
-"""E4 option A, A1 (AV-DIAG-011) : la cause `systeme` du journal n'est jamais construite depuis un texte.
-
-Deux barrières distinctes :
-- **Swift** : `DiagnosticDomain.init(attested:)` est `private` : seuls les membres du type le voient, c'est-à-dire
-  `reduce(_:)` (appelée par `DiagnosticCause.from(_:)`) et la porte `@_spi(Testing) test(_:)` ; un client sans SPI ne
-  voit pas la porte (refus du compilateur). Ce contrôle vérifie que le type n'a **pas d'autre membre** capable de créer,
-  et **aucune extension** (une extension du même fichier verrait l'initialiseur `private`) ;
-- **ce contrôle** : dans l'app et les sources des paquets, toute mention de SPI ou de `@testable` est refusée, quelle
-  que soit la syntaxe (espaces, retours à la ligne, commentaires, attributs combinés), ainsi que `attested` hors du fichier
-  d'origine. Le contrôle est volontairement grossier (le mot suffit) : un faux positif se règle à la main, une fuite non.
-"""
 """E4 option A, A1 (AV-DIAG-011, analyse de dérive `E4-A1-ANALYSE-DERIVE-GARDE.md`) : la cause `systeme` du journal
 n'est jamais construite depuis un texte.
 
-Barrières distinctes :
-- **Swift** : `DiagnosticDomain.init(attested:)` est `private` ; seuls les membres du type le voient ; il n'existe
-  **aucune** porte de test (supprimée par décision de NOxygen59, 01/12) ;
+Barrières distinctes, de la plus forte à la plus faible :
+- **Swift** : `DiagnosticDomain.init(attested:)` est `private` ; seuls les membres du type le voient, c'est-à-dire
+  `reduce(_:)`. Il n'existe **aucune** porte de test (supprimée par décision de NOxygen59, 01/12) ;
 - **gel** : `DiagnosticDomain.swift` ne contient que ce type et il est figé octet pour octet
   (`test_diagnostic_domain_frozen.py`) : aucun membre ne s'ajoute, sous aucune forme, sans revue R2 ;
-- **ce contrôle** : partout (fichier du type compris pour la SPI et la porte), toute mention de SPI, de
-  `@testable`, de la porte de test, de l'initialiseur ou d'une extension de `DiagnosticDomain` est refusée dans l'app et
-  les sources des paquets, quelle que soit la syntaxe. Volontairement grossier (le mot suffit).
+- **ce contrôle** (filet textuel, pas une analyse de Swift) : dans l'app et les sources des paquets, les mots SPI,
+  `@testable`, porte de test, `attested` hors du fichier du type, extension ou autre déclaration de `DiagnosticDomain`
+  sont refusés pour les écritures usuelles (espaces, retours à la ligne, attributs combinés). Limite connue : un
+  commentaire glissé entre `extension` et le nom n'est pas vu ; sans effet sur la provenance, car une extension d'un autre
+  fichier ne voit pas l'initialiseur `private` et une extension dans le fichier du type change son empreinte.
 """
 import re
 import unittest

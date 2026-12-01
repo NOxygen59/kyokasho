@@ -147,12 +147,13 @@ final class DiagnosticCauseProvenanceTests: XCTestCase {
     enum Typed: Error { case one }
 
     func testQualifiedLookingFreeDomainBecomesAutre() {
-        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Livre.Sentinelle", code: 7)), .from(NSError(domain: "autre", code: 7)))
-        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Kyokasho.Export", code: 3)), .from(NSError(domain: "autre", code: 3)))
-        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 257)), .from(NSError(domain: NSCocoaErrorDomain, code: 257)))
-        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSPOSIXErrorDomain, code: 2)), .from(NSError(domain: NSPOSIXErrorDomain, code: 2)))
-        XCTAssertEqual(DiagnosticCause.from(URLError(.timedOut)), .from(NSError(domain: NSURLErrorDomain, code: URLError.timedOut.rawValue)))
-        XCTAssertEqual(DiagnosticCause.from(CocoaError(.fileWriteUnknown)), .from(NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileWriteUnknown.rawValue)))
+        // Textes attendus fixes : la réduction est vérifiée indépendamment de `from`.
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Livre.Sentinelle", code: 7)).text, "autre#7")
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Kyokasho.Export", code: 3)).text, "autre#3")
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 257)).text, "NSCocoaErrorDomain#257")
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSPOSIXErrorDomain, code: 2)).text, "NSPOSIXErrorDomain#2")
+        XCTAssertEqual(DiagnosticCause.from(URLError(.timedOut)).text, "NSURLErrorDomain#\(URLError.timedOut.rawValue)")
+        XCTAssertEqual(DiagnosticCause.from(CocoaError(.fileWriteUnknown)).text, "NSCocoaErrorDomain#\(CocoaError.fileWriteUnknown.rawValue)")
     }
 
     func testSwiftErrorTypesKeepTheirTypeDomain() {

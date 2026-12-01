@@ -47,8 +47,7 @@ final class ExportDiagnosedReadsTests: XCTestCase {
     /// Erreur réellement levée par l'appel direct : l'attendu se construit depuis son domaine et son code.
     func measured(_ body: () throws -> Any?) throws -> DiagnosticCause {
         do { _ = try body() } catch {
-            let ns = error as NSError
-            return .from(ns)
+            return .from(error)
         }
         XCTFail("l'appel direct devait échouer")
         return .aucune

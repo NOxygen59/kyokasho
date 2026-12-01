@@ -30,8 +30,7 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
     /// Erreur réellement levée par l'appel direct : l'attendu se construit depuis son domaine et son code.
     func measured(_ body: () throws -> Any?) throws -> DiagnosticCause {
         do { _ = try body() } catch {
-            let ns = error as NSError
-            return .from(ns)
+            return .from(error)
         }
         XCTFail("l'appel direct devait échouer")
         return .aucune
@@ -290,7 +289,7 @@ final class ExportCardsDiagnosticsTests: XCTestCase {
     var templateId: Int64 { get throws { try XCTUnwrap(try store.templates().first?.id) } }
 
     func measured(_ body: () throws -> Any?) throws -> DiagnosticCause {
-        do { _ = try body() } catch { let ns = error as NSError; return .from(ns) }
+        do { _ = try body() } catch { return .from(error) }
         XCTFail("l'appel direct devait échouer")
         return .aucune
     }

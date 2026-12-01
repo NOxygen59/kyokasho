@@ -50,8 +50,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
 
     private func measured(_ body: () throws -> Any?) throws -> DiagnosticCause {
         do { _ = try body() } catch {
-            let ns = error as NSError
-            return .from(ns)
+            return .from(error)
         }
         XCTFail("l'appel direct devait échouer")
         return .aucune
@@ -175,8 +174,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         let removeCause = try measured { try FileManager.default.removeItem(at: probeStaging) }
         XCTAssertThrowsError(try LocalModels.install(folder, into: models, available: { 1 << 40 }, filter: DiagnosticOnceFilter(),
                                                      report: report)) {
-            let ns = $0 as NSError
-            XCTAssertEqual(DiagnosticCause.from(ns), initialCause, "erreur initiale propagée")
+            XCTAssertEqual(DiagnosticCause.from($0), initialCause, "erreur initiale propagée")
         }
         let leftovers = try FileManager.default.contentsOfDirectory(at: models, includingPropertiesForKeys: nil)
         XCTAssertEqual(leftovers.count, 1, "préparation restée")
