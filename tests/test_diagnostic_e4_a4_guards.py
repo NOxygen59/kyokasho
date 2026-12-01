@@ -9,6 +9,7 @@ d. Effets fichiers : les régions de `App/Library/DocumentExport.swift` qui fabr
    (`test_diagnostic_export_frozen.py`), qui change à chaque revue. Seuls deltas autorisés, chacun exactement une fois :
    les deux marques de fermeture, l'état `closedRun`, la racine du parcours, et la ligne legacy de `displayedPDF`.
    Le bloc de conclusion (premier geste du retour principal, avant la garde du run) est figé tel que revu en A4.
+   Les lectures préalables (écrites par A3) sont figées sur la zone approuvée au SHA A3 `3064cf6`.
    `App/Reader/ReaderController.swift` est identique à la base.
 a. Raccord au filtre de production (code actif seulement, commentaires retirés) : les lecteurs E3 gardent leurs défauts
    (`.shared`, `center`) ; l'app n'injecte aucun filtre ; seule la lecture d'annotations passe `report: capture`, et
@@ -36,6 +37,16 @@ BASE = {
     "apres": "a44da2634f5ab3b6059096ba6afcef252cc94487ee3cf412d4c835b61c4a82b6",
 }
 BASE_READER = "c6262ac80b86f3143797af86c375ac66210d8404e8b2be5c8c07ac8efb386764"
+
+# Lectures préalables (après les rotations, déjà dans « feuille ») : écrites par A3, donc absentes de la base E3. Référence
+# figée = la zone **approuvée par Codex** au SHA A3 `3064cf6` (`R2-CODEX-E4-A3-passage3-3064cf6.md`), elle-même revue
+# contre E3 ; seul delta A4 autorisé : un commentaire (réservation au lieu de « reçoit »).
+A3_PREFLIGHT = "6c2180cce623c6df9283fcfad534acfe646a7fb88d5be476e5a94a005c6ecb6e"
+A4_PREFLIGHT_DELTA = (
+    "        // garde ses messages ; une seule issue est réservée, et les replis captés gardent leur niveau.\n",
+    "        // garde ses messages ; le journal reçoit une seule issue, et les replis captés gardent leur niveau.\n",
+)
+PREFLIGHT_START = "        // Une lecture de la base qui échoue arrête l'export ici"
 
 # Deltas E4 autorisés : (texte actuel, texte de la base). Chacun présent exactement une fois.
 ALLOWED = [
@@ -143,6 +154,14 @@ class E4A4ExportGuards(unittest.TestCase):
         self.assertEqual(hashlib.sha256((ROOT / "App/Reader/ReaderController.swift").read_bytes()).hexdigest(),
                          BASE_READER, "ReaderController.swift modifié depuis 63b80b7")
 
+    def test_preflight_zone_identical_to_reviewed_a3(self):
+        text = EXPORT.read_text(encoding="utf-8")
+        zone = cut(text, PREFLIGHT_START, "        // Paquet complet")
+        now, then = A4_PREFLIGHT_DELTA
+        self.assertEqual(zone.count(now), 1, "delta A4 attendu une seule fois")
+        self.assertEqual(digest(zone.replace(now, then)), A3_PREFLIGHT,
+                         "lectures préalables différentes de la zone A3 approuvée (valeurs, sorties, appels)")
+
     def test_conclusion_is_first_and_unconditional_on_the_same_root(self):
         text = EXPORT.read_text(encoding="utf-8")
         self.assertEqual(text.count(CONCLUSION), 1, "bloc de conclusion modifié, déplacé ou dupliqué")
@@ -178,9 +197,11 @@ class E4A4ExportGuards(unittest.TestCase):
         self.assertIn("PRODUCT_NAME: Kyokasho\n", target)
         self.assertNotIn("PRODUCT_MODULE_NAME", project, "nom de module = nom de la cible")
         event = strip_comments(EVENT.read_text(encoding="utf-8"))
-        literal = cut(event, "static let approvedModules: Set<String> = [", "]")
-        modules = re.findall(r'"([^"]+)"', literal)
-        self.assertIn("Kyokasho", modules, "module de l'app parmi les éléments de l'ensemble")
+        literal = cut(event, "static let approvedModules: Set<String> = [", "]")[len("static let approvedModules: Set<String> = ["):]
+        elements = [e.strip() for e in literal.split(",")]
+        for e in elements:   # liste de littéraux entiers seulement : aucune expression, aucune syntaxe non prise en charge
+            self.assertRegex(e, r'^"[A-Za-z_][A-Za-z0-9_]*"$', f"élément non littéral dans approvedModules : {e!r}")
+        self.assertIn('"Kyokasho"', elements, "module de l'app parmi les éléments de l'ensemble")
 
 
 if __name__ == "__main__":
