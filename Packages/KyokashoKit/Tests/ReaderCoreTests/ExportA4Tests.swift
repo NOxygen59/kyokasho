@@ -92,6 +92,17 @@ extension ExportPreflightTests {
         Line(level: "erreur", zone: "export", fields: ["étape": step, "issue": "repli", "cause": cause, "doc": doc])
     }
 
+    // MARK: - c. Module de l'app approuvé (valeur réelle, pas une lecture de texte)
+
+    /// Remarque GLM n° 4 et analyse de dérive `E4-A4-ANALYSE-DERIVE-GARDES.md` : la **valeur exécutée** de l'ensemble
+    /// contient le module de l'app, et le domaine du vrai marqueur de l'app passe le rendu tel quel (pas `autre`). Toute
+    /// expression qui retirerait le module, quelle que soit sa forme, fait échouer ce témoin.
+    func testAppModuleIsInTheExecutedSetAndTheRealMarkerRendersAsIs() {
+        XCTAssertTrue(DiagnosticCause.approvedModules.contains("Kyokasho"))
+        let marker = "Kyokasho.DocumentExport.ExportPreparationFailed"
+        XCTAssertEqual(DiagnosticCause.safeDomain(marker), marker)
+    }
+
     // MARK: - b, c. Fin de tâche jusqu'aux octets
 
     /// Chaque sortie de `decide` puis `close`, sur une racine propre, avec des erreurs typées réelles (classification,

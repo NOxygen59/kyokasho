@@ -14,8 +14,8 @@ d. Effets fichiers : les régions de `App/Library/DocumentExport.swift` qui fabr
 a. Raccord au filtre de production (code actif seulement, commentaires retirés) : les lecteurs E3 gardent leurs défauts
    (`.shared`, `center`) ; l'app n'injecte aucun filtre ; seule la lecture d'annotations passe `report: capture`, et
    `capture` y est **le paramètre** de la fermeture `read` d'`ExportPreflight` (liaison directe figée), de même pour les cartes.
-c. Remarque GLM n° 4 : le module de l'app est `Kyokasho` et figure parmi les **éléments** de `approvedModules`
-   (commentaires retirés avant lecture).
+c. Remarque GLM n° 4 : le module de l'app s'appelle `Kyokasho` (configuration versionnée) ; son appartenance à
+   `approvedModules` est prouvée à l'exécution par un témoin Swift (analyse de dérive `E4-A4-ANALYSE-DERIVE-GARDES.md`).
 
 Ces gardes lisent le texte : elles ne prouvent ni le rendu PDFKit ni l'exécution sur l'iPad."""
 
@@ -27,7 +27,6 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 EXPORT = ROOT / "App/Library/DocumentExport.swift"
 READS = ROOT / "Packages/KyokashoKit/Sources/OCRKit/ExportDiagnosedReads.swift"
-EVENT = ROOT / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticEvent.swift"
 
 # Empreintes des régions à la base `63b80b7` (calculées le 01/12/2026 sur `git show 63b80b7:<fichier>`).
 BASE = {
@@ -190,19 +189,20 @@ class E4A4ExportGuards(unittest.TestCase):
             self.assertEqual(text.count(binding), 1, f"liaison directe du paramètre capture absente : {binding[:50]!r}")
         self.assertEqual(len(re.findall(r"\bcapture\b", text)), 4, "`capture` : seulement les deux paramètres et leurs deux usages")
 
-    def test_app_module_is_approved(self):
+    def test_app_module_name_is_the_target_name(self):
+        """Nom effectif du module = nom de la cible : aucun `PRODUCT_MODULE_NAME` dans `project.yml` ni dans les
+        `.xcconfig` versionnés qu'il applique. L'appartenance à `approvedModules` est prouvée à l'exécution
+        (`ExportA4Tests.testAppModuleIsInTheExecutedSetAndTheRealMarkerRendersAsIs`). Limite : `Local.xcconfig`,
+        privé et non versionné, n'est pas inspecté."""
         project = (ROOT / "project.yml").read_text(encoding="utf-8")
         target = cut(project, "\n  Kyokasho:\n")
         self.assertIn("type: application", target)
         self.assertIn("PRODUCT_NAME: Kyokasho\n", target)
         self.assertNotIn("PRODUCT_MODULE_NAME", project, "nom de module = nom de la cible")
-        event = strip_comments(EVENT.read_text(encoding="utf-8"))
-        literal = cut(event, "static let approvedModules: Set<String> = [", "]")[len("static let approvedModules: Set<String> = ["):]
-        elements = [e.strip() for e in literal.split(",")]
-        for e in elements:   # liste de littéraux entiers seulement : aucune expression, aucune syntaxe non prise en charge
-            self.assertRegex(e, r'^"[A-Za-z_][A-Za-z0-9_]*"$', f"élément non littéral dans approvedModules : {e!r}")
-        self.assertIn('"Kyokasho"', elements, "module de l'app parmi les éléments de l'ensemble")
-
+        configs = re.findall(r"^\s+(?:Debug|Release): (\S+\.xcconfig)$", target, re.M)
+        self.assertEqual(sorted(set(configs)), ["App/Config/App.xcconfig"])
+        for config in sorted(set(configs)) + ["App/Config/App.xcconfig"]:
+            self.assertNotIn("PRODUCT_MODULE_NAME", (ROOT / config).read_text(encoding="utf-8"), config)
 
 if __name__ == "__main__":
     unittest.main()
