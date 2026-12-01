@@ -113,8 +113,8 @@ Décision de NOxygen59 du 13/11/2026, après le blocage du compte GitHub en octo
 ## Relecture finale par un autre modèle
 
 Décision de NOxygen59 du 13/11/2026. Avant **chaque push** et **chaque candidate**, le diff assemblé entier (pas les
-parties) est relu par un modèle d'une autre famille que Claude (DeepSeek par défaut, GLM en secours), en lecture seule :
-`python3 -I <pont>/outils/revue_finale.py --base <dernier commit publié ou de la candidate précédente>`.
+parties) est relu par un modèle d'une autre famille que Claude (GLM depuis le 01/12/2026, DeepSeek en secours), en lecture seule :
+`python3 -I <pont>/outils/revue_finale.py --base <dernier commit publié ou de la candidate précédente> --agent glm`.
 
 - **Artefact** : un fichier par diff, `<pont>/REVUES/FINALES/REVUE-FINALE-<sha court de la tête>.md` (hors dépôt, privé),
   avec la ligne `VERDICT : OK` ou `VERDICT : BLOQUANT`, puis « Points bloquants » et « Points non bloquants ». La PR ou
