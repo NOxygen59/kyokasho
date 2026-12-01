@@ -11,26 +11,6 @@ import ReviewKit
 import SwiftUI
 import UIKit
 
-/// Événements E3 captés pendant une lecture de l'export (E4 lot L2) : celui qui arrête l'export devient l'issue du
-/// parcours ; les autres sont transmis au centre tels quels. Utilisé sur le fil principal seulement.
-final class CapturedEvents {
-    private var events: [DiagnosticEvent] = []
-    func add(_ event: DiagnosticEvent) { events.append(event) }
-    /// Conclut un arrêt de lecture : le dernier événement (celui qui a arrêté la lecture) devient l'issue s'il est
-    /// transférable (repli E3 en erreur) ; sinon il reste écrit tel quel et le parcours se ferme quand même sur `step`,
-    /// avec la cause de l'erreur levée si elle existe (sinon `lecture`). Les autres replis sont transmis tels quels.
-    func conclude(_ journey: DiagnosticJourney, step: StaticString, error: Error?) {
-        if let last = events.last, journey.transfer(last) { events.removeLast() }
-        else if let error { journey.fail(step, error) }
-        else { journey.fail(step, cause: .lecture) }
-        forwardAll()
-    }
-    func forwardAll() {
-        for event in events { DiagnosticCenter.shared.emit(.erreur, event) }
-        events = []
-    }
-}
-
 /// Exporter un document depuis la bibliothèque (appui long → « Exporter… »), dans le format choisi et pour les pages
 /// choisies. Tout est fait hors du fil principal ; le fichier part dans `tmp/Export` puis dans la feuille de partage.
 enum DocumentExport {
@@ -421,51 +401,41 @@ struct DocumentExportSheet: View {
         // Une lecture de la base qui échoue arrête l'export ici, avant tout fichier (AV-DIAG-007, choix de NOxygen59) :
         // sinon le fichier sortirait sans surlignages, notes, encre ou texte, sans rien dire.
         let annotations: DocumentExport.Annotations
+        // Lectures préalables déplacées dans `ReaderCore/ExportPreflight` (E4 option A, A3, AV-DIAG-013) : l'écran
+        // garde ses messages ; le journal reçoit une seule issue, et les replis captés gardent leur niveau.
+        let forward: ExportPreflight.Capture = { DiagnosticCenter.shared.emit($0.level, $0) }
         if format == .annotated || format == .images || format == .markdown {
-            // Lecture illisible : l'événement E3 qui arrête l'export devient l'issue du parcours (une seule ligne) ; les
-            // replis qui n'arrêtent rien (OCR indécodable) sont écrits comme avant.
-            let captured = CapturedEvents()
-            do {
-                annotations = try ExportReads.annotations(model.database, documentId: doc.id, pages: pages,
-                                                          report: { captured.add($0) })
-                captured.forwardAll()
-            } catch is CancellationError {
-                captured.forwardAll()
-                journey.cancel("export")
-                return
-            } catch {
-                captured.conclude(journey, step: "export_annotations_lecture", error: error)
+            switch ExportPreflight.annotations(journey: journey, forward: forward, read: { capture in
+                try ExportReads.annotations(model.database, documentId: doc.id, pages: pages, report: capture)
+            }) {
+            case .ready(let read): annotations = read
+            case .stopped:
                 self.error = String(localized: "Les annotations de ce document n'ont pas pu être lues : l'export est arrêté pour ne pas produire un fichier incomplet. Partage le journal de diagnostic.")
                 return
+            case .silent, .refusedNoTemplate, .refusedNoCard: return
             }
         } else {
             annotations = DocumentExport.Annotations()
         }
         var cards: (cards: [StudyCard], template: NoteTemplate, mediaRoot: URL)?
         if format == .cards {
-            guard let template = review.defaultTemplate, let templateId = template.id else {
-                journey.refuse("export_refus_modele")
-                error = String(localized: "Aucun modèle de carte."); return
-            }
-            let read: [StudyCard]?
-            let captured = CapturedEvents()
-            do {
-                read = try ReviewStoreReads.exportCards(review.store, documentId: doc.id, templateId: templateId,
-                                                        report: { captured.add($0) })
-            } catch {
-                journey.cancel("export")
-                return // annulation seulement
-            }
-            guard let list = read else {
-                captured.conclude(journey, step: "export_cartes_lecture", error: nil)
+            // Modèle par défaut **et** son identifiant, sinon refus sans lecture (comme avant).
+            let picked = review.defaultTemplate.flatMap { template in template.id.map { (template, $0) } }
+            switch ExportPreflight.cards(journey: journey, hasTemplate: picked != nil, forward: forward, read: { capture in
+                guard let picked else { preconditionFailure("ExportPreflight.cards ne lit pas sans modèle") }
+                return try ReviewStoreReads.exportCards(review.store, documentId: doc.id, templateId: picked.1,
+                                                        report: capture)
+            }) {
+            case .ready(let list):
+                guard let picked else { preconditionFailure("cartes rendues sans modèle") }
+                cards = (list, picked.0, review.store.mediaRoot)
+            case .refusedNoTemplate: error = String(localized: "Aucun modèle de carte."); return
+            case .stopped:
                 error = String(localized: "Les cartes de ce document n'ont pas pu être lues. Partage le journal de diagnostic.")
                 return
+            case .refusedNoCard: error = String(localized: "Aucune carte créée depuis ce document."); return
+            case .silent: return
             }
-            guard !list.isEmpty else {
-                journey.refuse("export_refus_aucune_carte")
-                error = String(localized: "Aucune carte créée depuis ce document."); return
-            }
-            cards = (list, template, review.store.mediaRoot)
         }
         // Paquet complet : valeurs de l'app lues ici, fichier écrit hors du fil principal.
         let database = model.database
