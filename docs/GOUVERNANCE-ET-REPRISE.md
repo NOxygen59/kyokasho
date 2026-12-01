@@ -69,9 +69,9 @@ Jusqu'au 09/11/2026, Claude et Codex étaient les deux seuls agents de développ
    - les workflows, les permissions ou la sécurité ;
    - toute suppression de code.
 
-   Le relecteur commente la PR (revue GitHub ou commentaire) avec ses constats et ses preuves. Il ne réécrit pas le travail. Pour une simple modification de document, une relecture par l'agent auteur suffit.
+   Le relecteur commente la PR (revue GitHub ou commentaire) avec ses constats et ses preuves. Il ne réécrit pas le travail. Une simple modification de document n'a pas de revue R2 dédiée, mais passe toujours par la relecture finale (section « Relecture finale par un autre modèle »).
 
-   Depuis le 19/11/2026, la revue R2 est faite par Codex. Une revue R2 faite sans Codex (indisponible) est notée **« revue R2 sans Codex »** dans la PR, pour que la limite reste visible et ne se confonde pas avec une revue croisée.
+   Depuis le 19/11/2026, la revue R2 est faite par Codex. Si Codex manque, l'étape R2 de Claude est **bloquée** : ni push ni candidate qui l'embarque avant son OK, sauf décision écrite de NOxygen59. La mention **« revue R2 sans Codex »** trace alors cette limite dans la PR ; elle ne remplace jamais la revue.
 6. **Justifier les changements techniques importants** : problème démontré, alternatives écartées, preuve avant et après (test, mesure, journal borné), conséquences et retour arrière.
 7. **Désaccord explicite, sans modifications concurrentes.** Le relecteur écrit une section « Désaccord » dans la PR : position, preuves, risque. L'auteur répond par écrit. Sans accord, la PR reste ouverte et NOxygen59 tranche. Aucun des deux agents n'ouvre de branche concurrente sur les mêmes fichiers en attendant. Une contre-proposition se fait dans une PR distincte annoncée dans la discussion.
 8. **Clore proprement** : mettre à jour [le plan directeur](PLAN-DIRECTEUR.md) (ligne du chantier, preuves, point de reprise) et les guides touchés dans la même PR ; déclarer ce qui n'a pas été vérifié.
@@ -113,8 +113,9 @@ Décision de NOxygen59 du 13/11/2026, après le blocage du compte GitHub en octo
 ## Relecture finale par un autre modèle
 
 Décision de NOxygen59 du 13/11/2026. Avant **chaque push** et **chaque candidate**, le diff assemblé entier (pas les
-parties) est relu par un modèle d'une autre famille que Claude (GLM depuis le 01/12/2026, DeepSeek en secours), en lecture seule :
-`python3 -I <pont>/outils/revue_finale.py --base <dernier commit publié ou de la candidate précédente> --agent glm`.
+parties) est relu par un modèle d'une autre famille que Claude (GLM depuis le 01/12/2026 ; si GLM manque, attendre ou demander à NOxygen59, pas de remplacement automatique), en lecture seule :
+`python3 -I <pont>/outils/revue_finale.py --base <dernier commit publié ou de la candidate précédente> --head <sha> --agent glm --in <copie de travail>`.
+Avant cette relecture : vérification complète (`./scripts/verifier_tout.sh`) et, pour du code, compilation iOS générique sur la tête **réellement poussée ou empaquetée**.
 
 - **Artefact** : un fichier par diff, `<pont>/REVUES/FINALES/REVUE-FINALE-<sha court de la tête>.md` (hors dépôt, privé),
   avec la ligne `VERDICT : OK` ou `VERDICT : BLOQUANT`, puis « Points bloquants » et « Points non bloquants ». La PR ou

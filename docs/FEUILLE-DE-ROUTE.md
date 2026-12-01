@@ -145,8 +145,9 @@ s'il y en a, sinon l'étape suivante non cochée (§ 7 bis puis § 8). Pas de si
 - Suppression de ses fichiers : `trash`, jamais `rm`. **Ne jamais supprimer un dépôt GitHub.**
 - Commits en français, message clair (ce qui change et pourquoi). Mention de l'assistant en dernière ligne si l'outil
   l'ajoute (anciens commits : `Co-Authored-By: Claude …`).
-- **Pushs autorisés** : l'utilisateur a autorisé le 23/10 l'envoi sur `main` de `NOxygen59/kyokasho`, ainsi que
-  les futurs pushs de ce projet. Les releases nécessitent toujours sa demande et son numéro de version.
+- **Pushs** (règle du 20/11/2026, remplace l'autorisation historique du 23/10 sur `main`) : push ordinaire d'une
+  branche de travail libre après contrôles et relecture finale ; **fusion vers `main`**, force-push et releases
+  seulement sur son accord explicite (une release avec son numéro de version).
 - **Simulateur interdit** sauf « tu peux tester ». Tests sur l'iPad : c'est l'utilisateur qui les fait (release).
 - Usage perso, jamais distribué. Dépôt **public** `NOxygen59/kyokasho`, bundle `fr.noxygen59.kyokasho`.
   **iOS 16.0** minimum (iPad Pro 12.9" M1 8 Go, iOS 16.6.1, TrollStore + jailbreak Dopamine). App **paysage**.

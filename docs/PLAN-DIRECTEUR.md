@@ -220,7 +220,12 @@ Une anomalie critique démontrée peut modifier cet ordre, avec justification en
 
 ## 8. Point de reprise pour le prochain chat
 
-**État au 24/11/2026 :** recette 1.6.4 (116) 12/14 corrigée sur `claude/refonte-ui` : lecteur fermé de nouveau libéré (`ViewThatFits` retiré des barres du lecteur, 12/12 mesurés sur l'iPad par SSH), recherche OCR et IA, retours d'usage (onglets à la dernière page, mise en page IA, import de même nom, Reprendre repliable). Candidate **1.6.5 (126) « Correctifs de la refonte »** et release GitHub v1.6.5 sur demande de NOxygen59. Fusion vers `main` : sur accord.
+**Relevé GitHub du 01/12/2026 :** `main` = `3705bf3` (v1.6.5) ; PR #91 et #100 **fusionnées** ; aucune PR ouverte ;
+Issue Diagnostics #98 ouverte ; Actions désactivé. Branches de travail : `claude/diag` (Diagnostics E3 poussée, E4 en
+cours en local) et `claude/instructions` (ce rangement des rôles, fusion sur accord). Une fusion n'est pas une
+validation sur iPad. Les paragraphes datés ci-dessous et en tête de fichier sont des relevés historiques.
+
+**État au 24/11/2026 (historique) :** recette 1.6.4 (116) 12/14 corrigée sur `claude/refonte-ui` : lecteur fermé de nouveau libéré (`ViewThatFits` retiré des barres du lecteur, 12/12 mesurés sur l'iPad par SSH), recherche OCR et IA, retours d'usage (onglets à la dernière page, mise en page IA, import de même nom, Reprendre repliable). Candidate **1.6.5 (126) « Correctifs de la refonte »** et release GitHub v1.6.5 sur demande de NOxygen59. Fusion vers `main` : sur accord.
 
 **État au 23/11/2026 (relevé de cette note, sur le Mac de travail) :**
 

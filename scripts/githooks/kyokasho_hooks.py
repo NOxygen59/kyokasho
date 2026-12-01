@@ -145,8 +145,8 @@ def pre_push(stdin):
         print("Kyōkasho — push refusé : relecture finale par un autre modèle manquante.", file=sys.stderr)
         for problem in problems:
             print("  - " + problem, file=sys.stderr)
-        print("Lancer : python3 ~/Documents/Codex/Kyokasho-Pont/outils/revue_finale.py --base <sha publié>",
-              file=sys.stderr)
+        print("Lancer : python3 -I ~/Documents/Codex/Kyokasho-Pont/outils/revue_finale.py --base <sha publié>"
+              " --head <sha> --agent glm --in <copie de travail>", file=sys.stderr)
         return 1
     return 0
 
