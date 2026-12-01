@@ -83,7 +83,16 @@ final class ImportBatchTests: XCTestCase {
         // Réservation de l'enfant observée au moment de l'import (pas l'ordre physique des lignes, asynchrones).
         let inner = h.importOne
         h.importOne = { url, comic in calls.add("réservés \(journey.reservedChildren)"); return try inner(url, comic) }
-        h.onChild = { _ in calls.add("enfant") }
+        // Enfant courant : le texte « pages ignorées » doit être construit **avant** la décision (enfant encore ouvert).
+        final class Current: @unchecked Sendable { let lock = NSLock(); var child: DiagnosticJourney? }
+        let current = Current()
+        h.onChild = { child in current.lock.withLock { current.child = child }; calls.add("enfant") }
+        let skipped = h.skippedMessage
+        h.skippedMessage = { name, n in
+            let open = current.lock.withLock { current.child?.isClosed == false }
+            calls.add("enfant ouvert \(open)")
+            return skipped(name, n)
+        }
         let result = await ImportBatch.run(urls: urls(names), journey: journey, hooks: h)
         return (result, journey)
     }
@@ -173,7 +182,7 @@ final class ImportBatchTests: XCTestCase {
             "progress 3 annule.pdf", "access annule.pdf", "activity pdf annule.pdf", "enfant", "réservés 4", "import annule.pdf",
             "release annule.pdf", "clean annule.pdf", "end annule.pdf",
             "progress 4 pages.cbz", "access pages.cbz", "activity comics pages.cbz", "enfant", "réservés 5", "import pages.cbz",
-            "new id-pages", "skip pages.cbz 3", "release pages.cbz", "clean pages.cbz", "end pages.cbz",
+            "new id-pages", "enfant ouvert true", "skip pages.cbz 3", "release pages.cbz", "clean pages.cbz", "end pages.cbz",
         ])
     }
 
