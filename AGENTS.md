@@ -26,7 +26,7 @@ dictionnaires, cartes de révision. Usage personnel, jamais distribué, install�
 ## Travailler à plusieurs agents
 
 **Répartition au 01/12/2026 (décision de NOxygen59) :** NOxygen59 décide et teste sur l'iPad. Claude planifie, code
-(dont tout le travail sensible R2 : données, migrations, sauvegardes, concurrence), vérifie et reprend le travail des
+(par défaut tout le travail sensible R2 : données, migrations, sauvegardes, concurrence), vérifie et reprend le travail des
 autres agents. **Codex** (réintégré le 19/11/2026) fait la revue R2 indépendante de chaque étape sensible et peut coder
 une étape découpée (R1, ou R2 hors migration de base) sur une branche `agents/codex-<lot>` ; un R2 qu'il code est
 relu par un autre modèle avant intégration, jamais par lui-même. **GLM 5.3 Flash** fait la relecture finale du diff entier avant

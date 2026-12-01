@@ -125,19 +125,19 @@ def commit_msg(message_file):
 def final_review_verdict(text):
     """Verdict d'un rapport de relecture finale, ou `None` s'il est ambigu ou incomplet.
 
-    Revue Codex du 01/12/2026 (n° 6a) : un seul `VERDICT : OK|BLOQUANT`, en première ligne utile (les titres `#` sont
-    sautés), et la dernière ligne non vide est exactement `FIN DU RAPPORT <AGENT>`. Une ligne `VERDICT : OK` citée
-    dans le corps d'un rapport bloquant, ou un marqueur de fin cité dans une phrase, ne valident rien. Même règle que
-    `publier()` de `outils/revue_finale.py` dans le pont.
+    Revue Codex du 01/12/2026 (n° 6a, passages 3 et 4). Toute ligne qui contient `VERDICT :` compte, titres `#` et
+    citations compris : il en faut **une seule**, et c'est la première ligne utile (titres `#` sautés), exactement
+    `VERDICT : OK` ou `VERDICT : BLOQUANT`. La dernière ligne non vide, telle quelle (sans espace autour), est exactement
+    `FIN DU RAPPORT <AGENT>`. Même règle que `verdict_strict()` de `outils/revue_finale.py` dans le pont.
     """
-    lines = [l.strip() for l in text.splitlines() if l.strip()]
-    verdicts = [l for l in lines if re.match(r"VERDICT\s*:", l)]
-    body = [l for l in lines if not l.startswith("#")]
+    lines = [l for l in text.splitlines() if l.strip()]
+    verdicts = [l for l in lines if re.search(r"VERDICT\s*:", l)]
+    body = [l for l in lines if not l.lstrip().startswith("#")]
     if len(verdicts) != 1 or not body or body[0] != verdicts[0]:
         return None
-    if not lines or not re.fullmatch(r"FIN DU RAPPORT [A-Z0-9]+", lines[-1]):
+    if not re.fullmatch(r"FIN DU RAPPORT [A-Z0-9]+", lines[-1]):
         return None
-    found = re.fullmatch(r"VERDICT\s*:\s*(OK|BLOQUANT)", verdicts[0])
+    found = re.fullmatch(r"VERDICT : (OK|BLOQUANT)", verdicts[0])
     return found.group(1) if found else None
 
 

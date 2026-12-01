@@ -113,7 +113,7 @@ Décision de NOxygen59 du 13/11/2026, après le blocage du compte GitHub en octo
 ## Relecture finale par un autre modèle
 
 Décision de NOxygen59 du 13/11/2026. Avant **chaque push** et **chaque candidate**, le diff assemblé entier (pas les
-parties) est relu par un modèle d'une autre famille que Claude (GLM depuis le 01/12/2026 ; si GLM manque, attendre ou demander à NOxygen59, pas de remplacement automatique), en lecture seule :
+parties) est relu par un modèle d'une autre famille que Claude (GLM depuis le 01/12/2026 ; si GLM manque, ou s'il a écrit une partie du lot — aucune auto-relecture, voir « Qui décide » —, attendre ou demander à NOxygen59 quel autre modèle relit, pas de remplacement automatique), en lecture seule :
 `python3 -I <pont>/outils/revue_finale.py --base <dernier commit publié ou de la candidate précédente> --head <sha> --agent glm --in <copie de travail>`.
 Avant cette relecture : vérification complète (`./scripts/verifier_tout.sh`) et, pour du code, compilation iOS générique sur la tête **réellement poussée ou empaquetée**.
 
