@@ -45,7 +45,7 @@ final class DiagnosticJourneyTests: XCTestCase {
         XCTAssertTrue(j.succeed("export"))
         XCTAssertFalse(j.fail("export", NSError(domain: NSCocoaErrorDomain, code: 1)), "deuxième issue ignorée")
         j.step("trop_tard")
-        XCTAssertTrue(j.flush(), "remise finie à temps")
+        guard j.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertEqual(j.extraFinishes, 2)
         XCTAssertTrue(j.isClosed)
         let e = sink.events
@@ -85,10 +85,12 @@ final class DiagnosticJourneyTests: XCTestCase {
         XCTAssertFalse(refused.transfer(DiagnosticEvent(.erreur, .export, "x", outcome: .debut)))
         XCTAssertFalse(refused.isClosed, "rien fermé par un transfert refusé")
         refused.cancel("s")
-        made.forEach { XCTAssertTrue($0.flush(), "remise finie à temps") }
+        for j in made { guard j.flush() else { return XCTFail("remise non finie à temps") } }
         // Chaque parcours a sa propre file : on lit l'issue de chacun par son `op`.
         let pairs = zip(sink.events, sink.levels)
-        let terminal = made.map { j in pairs.first { $0.0.op == j.op && $0.0.outcome != .debut }! }
+        let found = made.map { j in pairs.first { $0.0.op == j.op && $0.0.outcome != .debut } }
+        guard found.allSatisfy({ $0 != nil }) else { return XCTFail("issue manquante") }
+        let terminal = found.compactMap { $0 }
         XCTAssertEqual(terminal.map(\.0.outcome), [.erreur, .annule, .annule, .annule, .erreur, .refus, .annule, .erreur, .annule, .annule])
         XCTAssertEqual(terminal.map(\.1), [.erreur, .info, .info, .info, .erreur, .info, .info, .erreur, .info, .info])
         XCTAssertEqual(terminal[0].0.cause, .systeme(domain: .test(NSCocoaErrorDomain), code: 640))
@@ -163,7 +165,7 @@ final class DiagnosticJourneyTests: XCTestCase {
         late.forEach { $0.succeed("import_fichier") }
         XCTAssertEqual(parent.lateChildren, 2)
         XCTAssertEqual(parent.silencedChildren, 3, "bilan photographié à la réservation : les tardifs n'y entrent pas")
-        (kids + late + [parent]).forEach { XCTAssertTrue($0.flush(), "remise finie à temps") }
+        for flushed in (kids + late + [parent]) { guard flushed.flush() else { return XCTFail("remise non finie à temps") } }
         let childEvents = sink.events.filter { $0.parent == parent.op }
         XCTAssertEqual(childEvents.count, 2 * DiagnosticJourney.childBudget, "20 enfants écrits ; les tardifs au-delà du plafond sont tus")
         XCTAssertTrue(childEvents.allSatisfy { $0.op != parent.op })
@@ -178,7 +180,7 @@ final class DiagnosticJourneyTests: XCTestCase {
         parent.succeed("import")
         let late = parent.child("import_fichier")
         late.succeed("import_fichier")
-        XCTAssertTrue(parent.flush(), "remise finie à temps"); XCTAssertTrue(late.flush(), "remise finie à temps")
+        guard parent.flush() else { return XCTFail("remise non finie à temps") }; guard late.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertEqual(parent.lateChildren, 1)
         XCTAssertEqual(sink.events.filter { $0.parent == parent.op }.map(\.outcome), [.debut, .succes])
     }
@@ -188,14 +190,14 @@ final class DiagnosticJourneyTests: XCTestCase {
         let measured = Box(0)
         let notAdmitted = DiagnosticJourney(.export, "e", report: sink.report, wants: { $0 != .info },
                                             memory: { measured.set { $0 += 1 }; return 99 })
-        notAdmitted.succeed("e"); XCTAssertTrue(notAdmitted.flush(), "remise finie à temps")
+        notAdmitted.succeed("e"); guard notAdmitted.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertNil(sink.events.last?.memoryMB); XCTAssertEqual(measured.get, 0, "niveau non admis : pas de mesure")
         let error = DiagnosticJourney(.export, "e", report: sink.report, wants: { $0 != .info },
                                       memory: { measured.set { $0 += 1 }; return 88 })
-        error.fail("e", NSError(domain: NSCocoaErrorDomain, code: 4)); XCTAssertTrue(error.flush(), "remise finie à temps")
+        error.fail("e", NSError(domain: NSCocoaErrorDomain, code: 4)); guard error.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertEqual(sink.events.last?.memoryMB, 88); XCTAssertEqual(measured.get, 1)
         let zero = DiagnosticJourney(.export, "e", report: sink.report, wants: always, memory: { 0 })
-        zero.succeed("e"); XCTAssertTrue(zero.flush(), "remise finie à temps")
+        zero.succeed("e"); guard zero.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertNil(sink.events.last?.memoryMB, "mesure en échec (0) : champ absent")
     }
 
@@ -206,7 +208,7 @@ final class DiagnosticJourneyTests: XCTestCase {
         let sink = Sink(), clock = Clock()
         let j = DiagnosticJourney(.app, "lancement", report: sink.report, wants: always, now: clock.now)
         clock.back(ms: 5)
-        j.succeed("lancement"); XCTAssertTrue(j.flush(), "remise finie à temps")
+        j.succeed("lancement"); guard j.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertNil(sink.events.last?.durationMs, "horloge qui recule : durée absente")
         XCTAssertEqual(sink.events.last?.memoryMB, 55, "le premier fournisseur gagne")
     }
@@ -221,9 +223,12 @@ final class DiagnosticJourneyTests: XCTestCase {
         }, salt: 1)
         center.setDetailed(true)
         let j = DiagnosticJourney(.export, "export", report: { e, l in center.emit(l, e) }, wants: { center.wants($0) }, memory: { nil })
-        j.step("ecriture")
-        j.succeed("export")
-        XCTAssertTrue(j.flush(), "remise finie à temps")
+        // Déclencheurs hors du fil qui attend ; après un échec d'attente, on sort **sans** relire le centre (son verrou
+        // pourrait être tenu par une remise bloquée : condition 6 de la revue R2 d'A1).
+        let triggered = expectation(description: "déclencheurs rendus")
+        DispatchQueue.global().async { j.step("ecriture"); j.succeed("export"); triggered.fulfill() }
+        guard XCTWaiter().wait(for: [triggered], timeout: 5) == .completed else { return XCTFail("déclencheurs bloqués") }
+        guard j.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertEqual(received.events.map(\.outcome), [.debut, .etape, .succes])
         XCTAssertEqual(center.takeReentrantDrops(), 3)
     }
@@ -235,12 +240,12 @@ final class DiagnosticJourneyTests: XCTestCase {
         let report: DiagnosticJourney.Report = { e, l in center.emit(l, e) }
         let wants: DiagnosticJourney.Wants = { center.wants($0) }
         let noSink = DiagnosticJourney(.export, "export", report: report, wants: wants, memory: { 1 })
-        noSink.fail("export", NSError(domain: NSCocoaErrorDomain, code: 4)); XCTAssertTrue(noSink.flush(), "remise finie à temps")
+        noSink.fail("export", NSError(domain: NSCocoaErrorDomain, code: 4)); guard noSink.flush() else { return XCTFail("remise non finie à temps") }
         _ = center.install(sink: { e in received.report(e, e.level) }, salt: 1)
         let ok = DiagnosticJourney(.export, "export", report: report, wants: wants, memory: { nil })
-        ok.succeed("export"); XCTAssertTrue(ok.flush(), "remise finie à temps")
+        ok.succeed("export"); guard ok.flush() else { return XCTFail("remise non finie à temps") }
         let ko = DiagnosticJourney(.export, "export", report: report, wants: wants, memory: { nil })
-        ko.fail("export", NSError(domain: NSCocoaErrorDomain, code: 4)); XCTAssertTrue(ko.flush(), "remise finie à temps")
+        ko.fail("export", NSError(domain: NSCocoaErrorDomain, code: 4)); guard ko.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertEqual(received.events.map(\.outcome), [.erreur])
     }
 
@@ -259,7 +264,7 @@ final class DiagnosticJourneyTests: XCTestCase {
             j.fail("import", cause: .from(error))
             journeys += [j, child]
         }
-        journeys.forEach { XCTAssertTrue($0.flush(), "remise finie à temps") }
+        for flushed in journeys { guard flushed.flush() else { return XCTFail("remise non finie à temps") } }
         for e in sink.events {
             let line = DiagnosticLine.event(e, at: Date(timeIntervalSince1970: 0))
             for leak in ["Sentinelle", "/private", ".pdf"] { XCTAssertFalse(line.contains(leak), line) }
@@ -276,19 +281,19 @@ final class DiagnosticJourneyTests: XCTestCase {
         let report: DiagnosticJourney.Report = { e, l in center.emit(l, e) }
         let wants: DiagnosticJourney.Wants = { center.wants($0) }
         let noReceiver = DiagnosticJourney(.export, "e", report: report, wants: wants, memory: measure)
-        noReceiver.fail("e", NSError(domain: NSCocoaErrorDomain, code: 1)); XCTAssertTrue(noReceiver.flush(), "remise finie à temps")
+        noReceiver.fail("e", NSError(domain: NSCocoaErrorDomain, code: 1)); guard noReceiver.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertEqual(calls.get, 0, "sans récepteur : pas de mesure")
         let received = Sink()
         _ = center.install(sink: { e in received.report(e, e.level) }, salt: 1)
         let info = DiagnosticJourney(.export, "e", report: report, wants: wants, memory: measure)
-        info.succeed("e"); XCTAssertTrue(info.flush(), "remise finie à temps")
+        info.succeed("e"); guard info.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertEqual(calls.get, 0, "hors mode : info non admise, pas de mesure")
         let error = DiagnosticJourney(.export, "e", report: report, wants: wants, memory: measure)
-        error.fail("e", NSError(domain: NSCocoaErrorDomain, code: 1)); XCTAssertTrue(error.flush(), "remise finie à temps")
+        error.fail("e", NSError(domain: NSCocoaErrorDomain, code: 1)); guard error.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertEqual(calls.get, 1); XCTAssertEqual(received.events.last?.memoryMB, 12)
         center.setDetailed(true)
         let manual = DiagnosticJourney(.export, "e", report: report, wants: wants, memory: measure)
-        manual.succeed("e"); XCTAssertTrue(manual.flush(), "remise finie à temps")
+        manual.succeed("e"); guard manual.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertEqual(calls.get, 2, "mode manuel : info admise, mesurée")
     }
 
@@ -311,11 +316,11 @@ final class DiagnosticJourneyTests: XCTestCase {
         }
         let j = DiagnosticJourney(.export, "e", report: report, wants: { center.wants($0) }, memory: { calls.set { $0 += 1 }; return 5 })
         j.step("ecriture")
-        guard entered.wait(timeout: .now() + 2) == .success else { return XCTFail("étape jamais retenue") }
+        guard entered.wait(timeout: .now() + 2) == .success else { hold.signal(); return XCTFail("étape jamais retenue") }
         XCTAssertTrue(j.succeed("e"), "issue réservée pendant que l'étape est retenue")
         center.setDetailed(false)
         hold.signal()
-        XCTAssertTrue(j.flush(), "remise finie à temps")
+        guard j.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertTrue(released.get, "la file a bien été retenue puis relâchée par le test (pas par l'échéance)")
         XCTAssertEqual(calls.get, 0, "à la remise, l'info n'est plus admise : pas de mesure")
         XCTAssertFalse(received.events.contains { $0.outcome == .succes }, "et le centre ne l'écrit pas")
@@ -334,7 +339,7 @@ final class DiagnosticJourneyTests: XCTestCase {
         make().fail("e", Custom())
         let parent = make(); let child = parent.child("f"); js.append(child)
         child.fail("f", cause: explicit); parent.fail("e", cause: explicit)
-        js.forEach { XCTAssertTrue($0.flush(), "remise finie à temps") }
+        for flushed in js { guard flushed.flush() else { return XCTFail("remise non finie à temps") } }
         XCTAssertGreaterThan(sink.events.filter { $0.outcome != .debut }.count, 5)
         for e in sink.events {
             let line = DiagnosticLine.event(e, at: Date(timeIntervalSince1970: 0))
@@ -351,7 +356,7 @@ final class DiagnosticJourneyTests: XCTestCase {
         j1.fail("e", cause: urlCancel)
         let j2 = DiagnosticJourney(.export, "e", report: sink.report, wants: always, memory: { nil })
         j2.fail("e", URLError(.cancelled))
-        XCTAssertTrue(j1.flush(), "remise finie à temps"); XCTAssertTrue(j2.flush(), "remise finie à temps")
+        guard j1.flush() else { return XCTFail("remise non finie à temps") }; guard j2.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertEqual(sink.events.filter { $0.outcome == .annule }.count, 2)
     }
 
@@ -453,7 +458,7 @@ final class DiagnosticJourneyTests: XCTestCase {
             if e.outcome == .etape { entered.signal(); _ = hold.wait(timeout: .now() + 5) }
         }, wants: always, memory: { nil })
         j.step("x")
-        XCTAssertEqual(entered.wait(timeout: .now() + 2), .success)
+        guard entered.wait(timeout: .now() + 2) == .success else { hold.signal(); return XCTFail("étape jamais retenue") }
         XCTAssertFalse(j.flush(timeout: 0.2), "remise retenue : échéance atteinte")
         hold.signal()
         XCTAssertTrue(j.flush(), "barrière libérée : remise finie")
@@ -549,7 +554,10 @@ final class DiagnosticJourneyTests: XCTestCase {
             XCTAssertEqual(mine.count, 1, "\(path) : une seule issue écrite")
             XCTAssertTrue(mine.first?.contains("étape=\(step) issue=\(outcome) cause=\(cause)") == true, "\(path) : \(mine)")
         }
-        XCTAssertTrue(lines.contains { $0.contains("op=\(child.op.text) parent=\(parent.op.text) ") }, "enfant rattaché")
+        let childEnd = lines.filter { $0.contains("op=\(child.op.text) ") && !$0.contains("issue=debut") }
+        XCTAssertEqual(childEnd.count, 1)
+        XCTAssertTrue(childEnd.first?.contains("op=\(child.op.text) parent=\(parent.op.text) étape=f issue=erreur") == true,
+                      "parent sur la ligne terminale de l'enfant : \(childEnd)")
         let kept = lines.filter { $0.contains("étape=export_cartes_lecture issue=repli") }
         guard kept.count == 1 else { return XCTFail("repli conservé : une ligne attendue, \(kept)") }
         XCTAssertFalse(kept[0].contains("op="), "repli conservé : sans op")

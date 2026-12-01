@@ -4,8 +4,10 @@
 """E4 option A, A1 (AV-DIAG-011) : la cause `systeme` du journal n'est jamais construite depuis un texte.
 
 Deux barrières distinctes :
-- **Swift** : `DiagnosticDomain.init(attested:)` est `fileprivate` ; hors de `DiagnosticEvent.swift`, seule la porte
-  `@_spi(Testing) test(_:)` crée un domaine, et un client sans SPI ne la voit pas (refus du compilateur) ;
+- **Swift** : `DiagnosticDomain.init(attested:)` est `private` : seuls les membres du type le voient, c'est-à-dire
+  `reduce(_:)` (appelée par `DiagnosticCause.from(_:)`) et la porte `@_spi(Testing) test(_:)` ; un client sans SPI ne
+  voit pas la porte (refus du compilateur). Ce contrôle vérifie que le type n'a **pas d'autre membre** capable de créer,
+  et **aucune extension** (une extension du même fichier verrait l'initialiseur `private`) ;
 - **ce contrôle** : dans l'app et les sources des paquets, toute mention de SPI ou de `@testable` est refusée, quelle
   que soit la syntaxe (espaces, retours à la ligne, commentaires, attributs combinés), ainsi que `attested` hors du fichier
   d'origine. Le contrôle est volontairement grossier (le mot suffit) : un faux positif se règle à la main, une fuite non.
@@ -37,6 +39,40 @@ def violations(text, is_event_file=False):
     return found
 
 
+def struct_body(text):
+    """Corps de `public struct DiagnosticDomain` (de l'en-tête à l'accolade fermante de même niveau)."""
+    start = text.index("public struct DiagnosticDomain")
+    depth, i = 0, text.index("{", start)
+    for j in range(i, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[j], 0)
+        if depth == 0:
+            return text[start:j + 1], text[:start] + text[j + 1:]
+    raise ValueError("struct non fermée")
+
+
+def event_violations(text):
+    """Règles du fichier d'origine (fonction pure, éprouvée ci-dessous) : créations seulement dans le type, par
+    `reduce` et `test` ; initialiseur `private` ; aucune extension ; aucune autre fonction statique ni initialiseur."""
+    found = []
+    body, outside = struct_body(text)
+    if re.search(r"\battested\b", outside):
+        found.append("création hors du type")
+    if re.search(r"extension\s+DiagnosticDomain\b", text):
+        found.append("extension de DiagnosticDomain")
+    if not re.search(r"private init\(attested raw: String\)", body) or re.search(r"(public|internal|fileprivate)\s+init", body):
+        found.append("initialiseur non private")
+    if len(re.findall(r"\binit\s*\(", body)) != 1:
+        found.append("autre initialiseur")
+    statics = re.findall(r"static\s+func\s+(\w+)", body)
+    if sorted(statics) != ["reduce", "test"]:
+        found.append(f"fonctions statiques {statics}")
+    if re.search(r"\bfunc\s+(?!reduce\b|test\b)\w+", body):
+        found.append("autre fonction dans le type")
+    if "@testable" in text or "ExpressibleBy" in body:
+        found.append("@testable ou littéral")
+    return found
+
+
 def swift_files():
     for base in SOURCES:
         yield from base.rglob("*.swift")
@@ -56,17 +92,25 @@ class CauseClosedTests(unittest.TestCase):
             self.assertTrue(violations(text), text)
         self.assertEqual(violations("import DiagnosticKit\nlet c = DiagnosticCause.from(error)"), [])
 
-    def test_event_file_keeps_only_its_own_creations(self):
+    def test_event_file_keeps_creations_inside_the_type(self):
         text = EVENT.read_text(encoding="utf-8")
-        body = text[text.index("public struct DiagnosticDomain"):text.index("extension DiagnosticCause {")]
-        self.assertRegex(body, r"fileprivate init\(attested raw: String\)")
-        self.assertNotRegex(body, r"public\s+init")
-        self.assertNotIn("ExpressibleBy", body)
-        self.assertIn("@_spi(Testing) public static func test(", body)
+        self.assertEqual(event_violations(text), [])
         self.assertRegex(text, r"case systeme\(domain: DiagnosticDomain, code: Int\)")
-        self.assertNotIn("@testable", text)
-        # créations : `from` (3) et la porte de test (1), rien d'autre
-        self.assertEqual(len(re.findall(r"DiagnosticDomain\(attested:", text)), 4)
+        self.assertIn("@_spi(Testing) public static func test(", struct_body(text)[0])
+        self.assertRegex(text, r"public static func from\(_ error: Error\) -> DiagnosticCause \{ DiagnosticDomain\.reduce\(error\) \}")
+
+    def test_event_guard_refuses_creations_elsewhere_in_the_file(self):
+        text = EVENT.read_text(encoding="utf-8")
+        anchor = "extension DiagnosticCause {"
+        for injected in ['extension DiagnosticCause { static func x() -> DiagnosticDomain { .init(attested: "Kyokasho.X") } }\n',
+                         'extension DiagnosticDomain { static var y: DiagnosticDomain { .test("Kyokasho.Y") } }\n']:
+            self.assertTrue(event_violations(text.replace(anchor, injected + anchor, 1)), injected)
+        body = struct_body(text)[0]
+        widened = text.replace(body, body.replace("private init(attested", "fileprivate init(attested"))
+        self.assertIn("initialiseur non private", event_violations(widened))
+        extra = text.replace(body, body.replace("    /// **Tests seulement**",
+                                                '    static func z() -> DiagnosticDomain { .init(attested: "Kyokasho.Z") }\n    /// **Tests seulement**'))
+        self.assertTrue(event_violations(extra))
 
 
 if __name__ == "__main__":

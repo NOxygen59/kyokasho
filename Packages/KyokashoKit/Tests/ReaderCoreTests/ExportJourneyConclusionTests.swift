@@ -44,7 +44,7 @@ final class ExportJourneyConclusionTests: XCTestCase {
             let j = DiagnosticJourney(.export, "export", report: sink.report, wants: { _ in true }, memory: { nil })
             conclusion.close(j)
             XCTAssertFalse(j.succeed("export"), "une seule issue")
-            XCTAssertTrue(j.flush(), "remise finie à temps")
+            guard j.flush() else { return XCTFail("remise non finie à temps") }
             let terminal = sink.events.filter { $0.op == j.op && $0.outcome != .debut }
             XCTAssertEqual(terminal.map(\.outcome), [outcome]); XCTAssertEqual(terminal.first?.step.description, step)
         }

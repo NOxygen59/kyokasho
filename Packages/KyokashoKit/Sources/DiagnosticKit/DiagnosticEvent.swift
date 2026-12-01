@@ -53,30 +53,16 @@ public enum DiagnosticCause: Sendable, Equatable {
     /// système connu. Un `NSError` construit à la main avec un autre domaine (qui pourrait venir d'une donnée, même s'il a
     /// la forme `Module.Type`) devient `autre` ; seul son numéro reste.
     ///
-    /// E4 option A, A1 (AV-DIAG-011) : c'est le **seul** endroit où naît un `DiagnosticDomain` en production. Un domaine
-    /// système n'est gardé que si l'erreur est rangée comme `NSError` (classe, et sur Darwin les types pont Foundation
-    /// `CocoaError`, `URLError`, `POSIXError`, `MachError`, mesuré le 01/12) ; un `CustomNSError` qui **déclare** un
+    /// E4 option A, A1 (AV-DIAG-011) : la réduction est faite par `DiagnosticDomain.reduce(_:)`, **seul** endroit de
+    /// production où naît un domaine (l'initialiseur est `private`). Un domaine système n'est gardé que pour une erreur
+    /// **attestée** : rangée comme `NSError` (classe, et sur Darwin les types pont Foundation `CocoaError`, `URLError`,
+    /// `POSIXError`, `MachError`, mesuré le 01/12) ou type Foundation de la liste fermée (`DecodingError`, `EncodingError`,
+    /// qui ne sont pas rangés comme `NSError`) ; un `CustomNSError` qui **déclare** un
     /// domaine système garde l'identité de son type (revue R2 Codex, passage 3, point 2). Sans exception : un tel type qui
     /// déclare le couple Cocoa « annulé par l'utilisateur » reste une panne (`erreur`), pas une annulation (inventaire A1,
     /// condition 3). Domaine et numéro sont lus **une fois** ; la valeur gardée est la **constante** de la liste, jamais
     /// une relecture de l'erreur.
-    public static func from(_ error: Error) -> DiagnosticCause {
-        if error is CancellationError { return .annulee }
-        let ns = error as NSError
-        let (declared, code) = (ns.domain, ns.code)
-        // Attesté : rangé comme `NSError`, ou type Foundation de la liste fermée (`DecodingError`, `EncodingError` : enums
-        // Swift non rangés comme `NSError`, dont le pont donne Cocoa 4864/4866 ; lignes E3 inchangées, mesuré le 01/12).
-        let attested = Swift.type(of: error) is NSError.Type || error is DecodingError || error is EncodingError
-        guard attested else {
-            // Erreur Swift : l'identité vient du **type**, jamais du domaine fourni.
-            return .systeme(domain: DiagnosticDomain(attested: String(reflecting: Swift.type(of: error))), code: code)
-        }
-        guard let system = systemDomains.first(where: { $0 == declared }) else {
-            return .systeme(domain: DiagnosticDomain(attested: "autre"), code: code)   // `NSError` libre : non attesté
-        }
-        if system == NSCocoaErrorDomain && code == NSUserCancelledError { return .annulee }
-        return .systeme(domain: DiagnosticDomain(attested: system), code: code)
-    }
+    public static func from(_ error: Error) -> DiagnosticCause { DiagnosticDomain.reduce(error) }
 
     /// Annulation reconnue (une seule règle pour toutes les entrées d'un parcours, AV-DIAG-011) : Swift (`annulee`),
     /// Cocoa `NSUserCancelledError`, `URLError(.cancelled)`. Les replis E3 gardent leur texte : seule l'issue E4 en dépend.
@@ -112,13 +98,34 @@ public enum DiagnosticCause: Sendable, Equatable {
 }
 
 /// Domaine d'une cause `systeme` : **non constructible depuis un texte** (E4 option A, A1, AV-DIAG-011). Il naît
-/// seulement dans `DiagnosticCause.from(_:)` (domaine système attesté par le type de l'erreur, ou identité du type) ;
+/// seulement dans `reduce(_:)`, appelée par `DiagnosticCause.from(_:)` (domaine système attesté par le type de l'erreur,
+/// ou identité du type) ;
 /// les tests passent par la porte `@_spi(Testing) test(_:)`, interdite hors des cibles de tests
 /// (`tests/test_diagnostic_cause_closed.py`). Le rendu reste borné (`safeDomain`), en défense.
 public struct DiagnosticDomain: Sendable, Hashable {
     let raw: String
-    /// `fileprivate` : seuls `DiagnosticCause.from(_:)` et la porte de test de ce fichier créent un domaine.
-    fileprivate init(attested raw: String) { self.raw = raw }
+    /// `private` : seules `reduce(_:)` et la porte de test, **dans ce type**, créent un domaine. Aucune extension de
+    /// `DiagnosticDomain` n'est permise (contrôle `tests/test_diagnostic_cause_closed.py`).
+    private init(attested raw: String) { self.raw = raw }
+
+    /// Réduction d'une erreur en cause (appelée seulement par `DiagnosticCause.from(_:)`) : voir sa documentation.
+    static func reduce(_ error: Error) -> DiagnosticCause {
+        if error is CancellationError { return .annulee }
+        let ns = error as NSError
+        let (declared, code) = (ns.domain, ns.code)
+        // Attesté : rangé comme `NSError`, ou type Foundation de la liste fermée (`DecodingError`, `EncodingError` : enums
+        // Swift non rangés comme `NSError`, dont le pont donne Cocoa 4864/4866 ; lignes E3 inchangées, mesuré le 01/12).
+        let attested = Swift.type(of: error) is NSError.Type || error is DecodingError || error is EncodingError
+        guard attested else {
+            // Erreur Swift : l'identité vient du **type**, jamais du domaine fourni.
+            return .systeme(domain: DiagnosticDomain(attested: String(reflecting: Swift.type(of: error))), code: code)
+        }
+        guard let system = DiagnosticCause.systemDomains.first(where: { $0 == declared }) else {
+            return .systeme(domain: DiagnosticDomain(attested: "autre"), code: code)   // `NSError` libre : non attesté
+        }
+        if system == NSCocoaErrorDomain && code == NSUserCancelledError { return .annulee }
+        return .systeme(domain: DiagnosticDomain(attested: system), code: code)
+    }
 
     /// **Tests seulement** : domaine attendu dans une assertion.
     @_spi(Testing) public static func test(_ raw: String) -> DiagnosticDomain { DiagnosticDomain(attested: raw) }

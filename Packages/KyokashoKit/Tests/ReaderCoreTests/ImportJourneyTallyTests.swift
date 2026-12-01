@@ -40,7 +40,7 @@ final class ImportJourneyTallyTests: XCTestCase {
                                  ([.cancelled], .annule), ([.failed(e1)], .erreur)] {
             let j = DiagnosticJourney(.importation, "import", report: sink.report, wants: { _ in true }, memory: { nil })
             tally(files).close(j)
-            XCTAssertTrue(j.flush(), "remise finie à temps")
+            guard j.flush() else { return XCTFail("remise non finie à temps") }
             XCTAssertTrue(j.isClosed)
             let terminal = sink.events.filter { $0.op == j.op && $0.outcome != .debut }
             XCTAssertEqual(terminal.map(\.outcome), [outcome], "une seule issue pour cet op")
@@ -62,7 +62,7 @@ final class ImportJourneyTallyTests: XCTestCase {
         let cancelChild = parent.child("import_fichier"); kids.append(cancelChild)
         t.record(ImportJourneyTally.file(for: URLError(.cancelled)), child: cancelChild)
         t.close(parent)
-        (kids + [parent]).forEach { XCTAssertTrue($0.flush(), "remise finie à temps") }
+        for flushed in (kids + [parent]) { guard flushed.flush() else { return XCTFail("remise non finie à temps") } }
         XCTAssertEqual(t.counts.map(\.value), [22, 20, 1, 1, 0], "le bilan garde la panne et l'annulation des enfants tus")
         let summary = sink.events.first { $0.op == parent.op && $0.outcome == .succes }
         XCTAssertEqual(summary?.counts.last?.name.description, "enfants_tus")
@@ -86,7 +86,7 @@ final class ImportJourneyTallyTests: XCTestCase {
         var kids: [DiagnosticJourney] = []
         for (file, _) in cases { let c = parent.child("import_fichier"); kids.append(c); t.record(file, child: c) }
         t.close(parent)
-        (kids + [parent]).forEach { XCTAssertTrue($0.flush(), "remise finie à temps") }
+        for flushed in (kids + [parent]) { guard flushed.flush() else { return XCTFail("remise non finie à temps") } }
         for (kid, (_, expected)) in zip(kids, cases) {
             XCTAssertEqual(sink.events.first { $0.op == kid.op && $0.outcome != .debut }?.outcome, expected)
         }
