@@ -28,7 +28,8 @@ dictionnaires, cartes de révision. Usage personnel, jamais distribué, install�
 **Répartition au 01/12/2026 (décision de NOxygen59) :** NOxygen59 décide et teste sur l'iPad. Claude planifie, code
 (dont tout le travail sensible R2 : données, migrations, sauvegardes, concurrence), vérifie et reprend le travail des
 autres agents. **Codex** (réintégré le 19/11/2026) fait la revue R2 indépendante de chaque étape sensible et peut coder
-une étape découpée sur une branche `agents/codex-<lot>`. **GLM 5.3 Flash** fait la relecture finale du diff entier avant
+une étape découpée (R1, ou R2 hors migration de base) sur une branche `agents/codex-<lot>` ; un R2 qu'il code est
+relu par un autre modèle avant intégration, jamais par lui-même. **GLM 5.3 Flash** fait la relecture finale du diff entier avant
 chaque push et chaque candidate (`VERDICT : OK`), quel que soit le niveau de risque. DeepSeek analyse. Un agent
 externe ne code que dans une copie de travail dédiée, sur une branche `agents/<sujet>` ; Claude relit son diff, relance
 tests et compilation, puis reprend ses commits. Qwen et Gemini ne sont plus utilisés. Méthode : plan d'attaque approuvé par NOxygen59 avant tout gros chantier,

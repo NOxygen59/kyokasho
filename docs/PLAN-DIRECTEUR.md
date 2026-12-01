@@ -64,7 +64,7 @@ C/C++, dépendances et forks, CI, sécurité et suppressions de code, R3 changem
 d'architecture) ; une recette après chaque étape ; avenant écrit si le périmètre change ; deux FAIL structurels
 déclenchent une analyse de dérive écrite avant de continuer.
 
-**Écart à signaler, non résolu ici.** Le lot décrit au § 3 bis est la pointe `76cd371` de la branche locale
+**Écart à signaler (relevé historique du 10/11/2026 ; depuis, `76cd371` est entré dans `main`, voir § 8).** Le lot décrit au § 3 bis est la pointe `76cd371` de la branche locale
 `claude/ipad-tableau-mesures` ; `main` lu sur le Mac de travail est à `48fff3a`. Aucun push ni fusion de ce lot n'est
 constaté par cette note : la pointe locale n'est pas `main`.
 
@@ -266,7 +266,7 @@ validation sur iPad. Les paragraphes datés ci-dessous et en tête de fichier so
 - 07/11/2026, branche locale `claude/ipad-tableau-mesures` (non publiée) : reconstruction de l'OCR des pages PDF (plan `PLAN-RECONSTRUCTION-OCR-PDF-5ec3952`, décisions D1 à D7 de NOxygen59). Étape 1 (`d87e048`) : règle unique `OCRSelectionPolicy`. Étape 1 bis (revue Codex de `d87e048`, R1 à R3) : état versionné `OCRPageSelection`, adoption unique `adoptOCR` dans le lecteur, priorité des corrections (D7) en Auto. Tests Mac et compilation simulateur seulement ; non testé iPad. Étape 2 (08/11) : `store` gardé par la génération des pages, cache plus ancien que l'affichage refusé, file `ensureOCR` et tâche de page posée uniques, double page rafraîchie. Restent : étapes 3 à 5 (réglages, cartes, recherche, document entier, analyse, export).
 - Actions désactivé ; aucune release ; dépendances/forks MLX inchangés ; aucune donnée personnelle manipulée.
 
-**Une seule séquence recommandée :** à la reprise des publications (purge de l'historique Git par GitHub Support), décision de NOxygen59 sur la PR DATA-02 (#83, tests et documentation seulement ; revue de Codex favorable après corrections, puis auto-relecture en deux passes de Claude, Codex n'étant plus disponible) ; la restauration réelle sur iPad (niveau B de QA-02) reste bloquée sans accords distincts. Une seule Issue et une seule PR à la fois ; aucune manipulation de la bibliothèque personnelle.
+**Une seule séquence recommandée (historique d'octobre, plus en vigueur) :** à la reprise des publications (purge de l'historique Git par GitHub Support), décision de NOxygen59 sur la PR DATA-02 (#83, tests et documentation seulement ; revue de Codex favorable après corrections, puis auto-relecture en deux passes de Claude, Codex n'étant plus disponible) ; la restauration réelle sur iPad (niveau B de QA-02) reste bloquée sans accords distincts. Une seule Issue et une seule PR à la fois ; aucune manipulation de la bibliothèque personnelle.
 
 **Question standard de reprise :** « Lis `AGENTS.md`, `docs/PLAN-DIRECTEUR.md` et `docs/RETOURS-IPAD.md`, compare avec GitHub actuellement, puis indique l'état vérifié, les blocages et une seule prochaine action ; ne fusionne ni ne publie sans mon accord. »
 
