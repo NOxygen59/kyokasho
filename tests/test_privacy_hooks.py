@@ -91,7 +91,21 @@ class PrivacyHooksTests(unittest.TestCase):
         report = self.reviews / f"REVUE-FINALE-{sha[:7]}.md"
         report.write_text("VERDICT : BLOQUANT\n", encoding="utf-8")
         self.assertNotEqual(push(), 0, "verdict bloquant")
-        report.write_text("# Relecture finale\nVERDICT : OK\n", encoding="utf-8")
+        report.write_text("VERDICT : BLOQUANT\nFIN DU RAPPORT GLM\n", encoding="utf-8")
+        self.assertNotEqual(push(), 0, "verdict bloquant complet")
+        report.write_text("VERDICT : BLOQUANT\nVERDICT : OK\nFIN DU RAPPORT GLM\n", encoding="utf-8")
+        self.assertNotEqual(push(), 0, "verdict OK cité après un bloquant")
+        report.write_text("VERDICT : OK\nVERDICT : BLOQUANT\nFIN DU RAPPORT GLM\n", encoding="utf-8")
+        self.assertNotEqual(push(), 0, "verdicts contradictoires")
+        report.write_text("Intro.\nVERDICT : OK\nFIN DU RAPPORT GLM\n", encoding="utf-8")
+        self.assertNotEqual(push(), 0, "verdict pas en première ligne utile")
+        report.write_text("VERDICT : OK\n", encoding="utf-8")
+        self.assertNotEqual(push(), 0, "sans ligne de fin")
+        report.write_text("VERDICT : OK\nOn écrit FIN DU RAPPORT GLM ici.\n", encoding="utf-8")
+        self.assertNotEqual(push(), 0, "marqueur de fin cité dans une phrase")
+        report.write_text("VERDICT : OK\nFIN DU RAPPORT GLM\nsuite tronquée\n", encoding="utf-8")
+        self.assertNotEqual(push(), 0, "marqueur de fin non terminal")
+        report.write_text("# Relecture finale\nVERDICT : OK\nCorps.\nFIN DU RAPPORT GLM\n\n", encoding="utf-8")
         self.assertEqual(push(), 0)
 
 

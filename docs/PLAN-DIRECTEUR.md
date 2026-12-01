@@ -55,7 +55,8 @@
 code (dont tout le travail sensible, niveau R2), vérifie et reprend le travail des autres agents. **Codex** (réintégré
 le 19/11/2026) fait la revue R2 indépendante de chaque étape sensible. **GLM 5.3 Flash** fait la relecture finale du
 diff entier avant chaque push et chaque candidate. **DeepSeek** analyse. Un agent externe ne code que dans une copie
-de travail dédiée (branche `agents/<sujet>`), relue et testée par Claude avant reprise. Qwen et Gemini ne sont plus
+de travail dédiée (branche `agents/<sujet>`), dans les limites d'`AGENTS.md`, relue et testée par Claude avant reprise ;
+aucun agent ne relit un diff qu'il a écrit. Qwen et Gemini ne sont plus
 utilisés.
 
 **Méthode.** Plan d'attaque approuvé par NOxygen59 avant tout gros chantier ; niveaux de risque R0 à R3 (R0
