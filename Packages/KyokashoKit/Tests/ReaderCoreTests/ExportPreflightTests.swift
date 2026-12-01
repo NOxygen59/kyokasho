@@ -21,7 +21,7 @@ final class ExportPreflightTests: XCTestCase {
     var folder: URL!
     var diagnostics: DiagnosticStore!
     var center: DiagnosticCenter!
-    private var writes = Writes()
+    var writes = Writes()   // lu aussi par les témoins A4 (extension, ExportA4Tests.swift)
 
     /// Écritures du récepteur de test, sérialisées ; `wait` attend leur fin avec une borne et échoue au dépassement.
     final class Writes: @unchecked Sendable {

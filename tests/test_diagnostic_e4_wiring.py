@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 NOxygen59
 
-"""PLAN-DIAG-001 E4 lots L1-L2 (`E4-CONTRAT-v4.md` § 3-4 ; option A, A2 : AV-DIAG-012) : câblage des parcours d'import et d'export. Ce test atteste
+"""PLAN-DIAG-001 E4 lots L1-L2 (`E4-CONTRAT-v5.md` § 2-3 ; option A, A2 : AV-DIAG-012) : câblage des parcours d'import et d'export. Ce test atteste
 seulement la présence d'un départ et de fermetures aux sorties connues ; le comportement (une issue, ordre) est éprouvé
 dans `DiagnosticJourneyTests` et `ImportJourneyTallyTests`, et la relecture du diff reste obligatoire."""
 

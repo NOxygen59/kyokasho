@@ -20,8 +20,8 @@ public enum ImportBatch {
     public enum Admission {
         /// Liste vide, gardes passées : rien à faire, aucun parcours.
         case empty
-        /// Garde refusée. Pour une liste non vide, le parcours a été créé puis fermé en refus (une ligne `debut`, une
-        /// issue `refus`) ; pour une liste vide, aucun parcours (hors périmètre E4), mais l'app garde son message.
+        /// Garde refusée. Pour une liste non vide, le parcours a été créé puis fermé en refus (un `debut` remis, une
+        /// issue `refus` réservée ; l'écriture peut manquer) ; pour une liste vide, aucun parcours (hors périmètre E4), mais l'app garde son message.
         case refused(Refusal)
         /// Lot admis : le parcours est ouvert ; le fermer avec le bilan de `run`.
         case admitted(DiagnosticJourney)
@@ -30,7 +30,7 @@ public enum ImportBatch {
     /// Gardes d'`importFiles`, dans leur ordre d'origine et lues **chacune au plus une fois, au moment de leur test**
     /// (fermetures) : stockage en récupération, puis sauvegarde en cours, **avant** le test de liste vide (l'app affichait
     /// « Sauvegarde en cours » même pour une liste vide). La racine est créée avant les gardes, et seulement pour une
-    /// liste non vide (contrat E4 v4 § 3). Synchrone : appelée sur le fil principal par l'app.
+    /// liste non vide (`E4-CONTRAT-v5.md` § 2). Synchrone : appelée sur le fil principal par l'app.
     public static func admit(count: Int, storageBlocked: () -> Bool, backupInProgress: () -> Bool,
                              makeJourney: () -> DiagnosticJourney = { DiagnosticJourney(.importation, "import") }) -> Admission {
         let journey = count > 0 ? makeJourney() : nil

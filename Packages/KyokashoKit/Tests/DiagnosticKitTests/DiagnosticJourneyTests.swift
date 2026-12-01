@@ -4,7 +4,7 @@
 import XCTest
 @testable import DiagnosticKit
 
-/// PLAN-DIAG-001 E4, socle (`E4-CONTRAT-v4.md` § 2, AV-DIAG-010) : début, étapes ordonnées, une seule issue terminale.
+/// PLAN-DIAG-001 E4, socle (`E4-CONTRAT-v5.md` § 1, AV-DIAG-010) : début, étapes ordonnées, une seule issue terminale.
 final class DiagnosticJourneyTests: XCTestCase {
     /// Collecteur isolé (verrou), partageable entre fils.
     final class Sink: @unchecked Sendable {
@@ -183,6 +183,28 @@ final class DiagnosticJourneyTests: XCTestCase {
         guard parent.flush() else { return XCTFail("remise non finie à temps") }; guard late.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertEqual(parent.lateChildren, 1)
         XCTAssertEqual(sink.events.filter { $0.parent == parent.op }.map(\.outcome), [.debut, .succes])
+    }
+
+    /// Remarque GLM n° 2 (`E4-CONTRAT-v5.md` § 1, A4 e) : frontière exacte. Budget rempli **avant** la fermeture, aucun
+    /// enfant tu ; le premier enfant au-delà, créé **après** la fermeture, est tu (ni début ni issue), compté seulement dans
+    /// `lateChildren`, jamais dans `silencedChildren` ni dans le bilan déjà réservé.
+    func testFirstLateChildBeyondBudgetIsSilentAndOnlyLate() {
+        let sink = Sink()
+        let parent = DiagnosticJourney(.importation, "import", report: sink.report, wants: always, memory: { nil })
+        let kids = (0..<DiagnosticJourney.childBudget).map { _ in parent.child("import_fichier") }
+        kids.forEach { $0.succeed("import_fichier") }
+        XCTAssertEqual(parent.silencedChildren, 0, "budget rempli exactement : aucun tu")
+        XCTAssertTrue(parent.succeed("import"))
+        let beyond = parent.child("import_fichier")
+        XCTAssertTrue(beyond.succeed("import_fichier"), "l'enfant tu réserve quand même son issue (rien n'est remis)")
+        XCTAssertEqual(parent.lateChildren, 1)
+        XCTAssertEqual(parent.silencedChildren, 0, "un tardif n'entre jamais dans les tus")
+        for flushed in kids + [beyond, parent] { guard flushed.flush() else { return XCTFail("remise non finie à temps") } }
+        XCTAssertEqual(sink.events.filter { $0.op == beyond.op }.count, 0, "ni début ni issue du tardif au-delà du budget")
+        XCTAssertEqual(sink.events.filter { $0.parent == parent.op }.count, 2 * DiagnosticJourney.childBudget)
+        let summary = sink.events.filter { $0.op == parent.op && $0.outcome == .succes }
+        XCTAssertEqual(summary.count, 1)
+        XCTAssertEqual(summary.first?.counts.map(\.name.description), [], "pas d'enfants_tus sur le bilan")
     }
 
     func testMemoryOnlyWhenAdmittedAndNeverZero() {

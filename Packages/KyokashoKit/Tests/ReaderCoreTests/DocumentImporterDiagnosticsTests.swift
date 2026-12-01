@@ -536,7 +536,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
             .removeAbandonedTemporaries()
         XCTAssertEqual(probe.events.map { $0.cause.text }, ["autre#5", "autre#6"])
         XCTAssertEqual(probe.events.count, 2)
-        // E4 (provenance du domaine, contrat v3 § 2) : un `NSError` libre est réduit à `autre` dès la cause, plus seulement au rendu.
+        // E4 (provenance du domaine, `E4-CONTRAT-v5.md` § 1) : un `NSError` de domaine hors liste est réduit à `autre` dès la cause, plus seulement au rendu.
         assertFallback(probe.events.first, "import_temporaire_attributs", zone: .importation, cause: .from(NSError(domain: "autre", code: 5)), ref: nil)
         assertFallback(probe.events.last, "import_temporaire_attributs", zone: .importation, cause: .from(NSError(domain: "autre", code: 6)), ref: nil)
     }

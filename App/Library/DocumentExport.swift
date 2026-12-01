@@ -140,7 +140,7 @@ enum DocumentExport {
         let stored = ExportReads.equalizationReference(database, documentId: documentId).map { CGFloat($0) }
         if let common = stored ?? PageEqualization.commonHeight(heights),
            heights.contains(where: { PageEqualization.factor(height: $0, common: common) != nil }) {
-            // E4 lot L2 : cet échec est l'issue du parcours d'export (étape `export_egalisation`), écrite une seule fois.
+            // E4 lot L2 : cet échec devient l'issue du parcours d'export (étape `export_egalisation`), réservée une seule fois.
             throw ExportPreparationFailed()
         }
         return original
@@ -390,7 +390,7 @@ struct DocumentExportSheet: View {
         task?.cancel()
         run = UUID()
         let runId = run, doc = document, source = model.storage.url(for: document.id)
-        // PLAN-DIAG-001 E4 lot L2 (`E4-CONTRAT-v4.md` § 4) : un parcours par « Préparer le fichier », fermé une seule fois.
+        // PLAN-DIAG-001 E4 lot L2 (`E4-CONTRAT-v5.md` § 3) : un parcours par « Préparer le fichier », issue réservée une seule fois.
         let journey = DiagnosticJourney(.export, "export", ref: DiagnosticCenter.shared.ref(doc.id))
         let pages = (first - 1)...(max(first, last) - 1)
         let name = DocumentExport.baseName(doc.title)
@@ -402,7 +402,7 @@ struct DocumentExportSheet: View {
         // sinon le fichier sortirait sans surlignages, notes, encre ou texte, sans rien dire.
         let annotations: DocumentExport.Annotations
         // Lectures préalables déplacées dans `ReaderCore/ExportPreflight` (E4 option A, A3, AV-DIAG-013) : l'écran
-        // garde ses messages ; le journal reçoit une seule issue, et les replis captés gardent leur niveau.
+        // garde ses messages ; une seule issue est réservée, et les replis captés gardent leur niveau.
         let forward: ExportPreflight.Capture = { DiagnosticCenter.shared.emit($0.level, $0) }
         if format == .annotated || format == .images || format == .markdown {
             switch ExportPreflight.annotations(journey: journey, forward: forward, read: { capture in

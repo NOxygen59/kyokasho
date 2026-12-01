@@ -12,9 +12,11 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Empreinte SHA-256 du contenu soumis à la revue R2 Codex de l'étape E4 option A, A3 (`REVUES/DIAG/R2-CODEX-E4-A3-passage1-<sha>.md`, AV-DIAG-013 ; soumis, pas encore approuvé).
+# Empreinte SHA-256 du contenu soumis à la revue R2 Codex d'E4 option A, A4 (commentaires seulement : réservation/remise/écriture,
+# `E4-CONTRAT-v5.md` ; soumis, pas approuvé). A3 approuvée (`R2-CODEX-E4-A3-passage3-3064cf6.md`). Les effets fichiers sont
+# gardés à part contre la base `63b80b7` (`test_diagnostic_e4_a4_guards.py`).
 FROZEN = {
-    "App/Library/DocumentExport.swift": "b9f4f014c9d45d0aa7661890e8c080b5882aca37fdb806c6bca05a101de25fc1",
+    "App/Library/DocumentExport.swift": "13df4a5ca61d024c22e3c86ab1f8d5de8ce6a0577da06491c699a87a662c193d",
 }
 
 

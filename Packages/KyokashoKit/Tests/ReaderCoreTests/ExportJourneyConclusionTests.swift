@@ -5,7 +5,7 @@
 @testable import ReaderCore
 import XCTest
 
-/// PLAN-DIAG-001 E4 lot L2 (`E4-CONTRAT-v4.md` § 4) : issue de l'export à la fin de sa tâche.
+/// PLAN-DIAG-001 E4 lot L2 (`E4-CONTRAT-v5.md` § 3) : issue de l'export à la fin de sa tâche.
 final class ExportJourneyConclusionTests: XCTestCase {
     final class Sink: @unchecked Sendable {
         private let lock = NSLock()
@@ -28,9 +28,15 @@ final class ExportJourneyConclusionTests: XCTestCase {
         XCTAssertEqual(C.decide(replaced: true, closed: false, error: nil, preparationFailed: false), .replaced)
         XCTAssertEqual(C.decide(replaced: true, closed: true, error: io, preparationFailed: false), .replaced)
         // Panne réelle : fait, même fenêtre fermée.
-        XCTAssertEqual(C.decide(replaced: false, closed: true, error: io, preparationFailed: false), .failed(.from(NSError(domain: NSCocoaErrorDomain, code: 640))))
-        XCTAssertEqual(C.decide(replaced: false, closed: false, error: io, preparationFailed: true),
-                       .preparationFailed(.from(NSError(domain: NSCocoaErrorDomain, code: 640))))
+        // Oracle littéral (A4, `E4-CONTRAT-v5.md` § 6 b) : jamais recalculé par `DiagnosticCause.from`.
+        guard case .failed(let failed) = C.decide(replaced: false, closed: true, error: io, preparationFailed: false) else {
+            return XCTFail("panne attendue")
+        }
+        XCTAssertEqual(failed.text, "NSCocoaErrorDomain#640")
+        guard case .preparationFailed(let preparation) = C.decide(replaced: false, closed: false, error: io, preparationFailed: true) else {
+            return XCTFail("échec de préparation attendu")
+        }
+        XCTAssertEqual(preparation.text, "NSCocoaErrorDomain#640")
         XCTAssertEqual(C.decide(replaced: false, closed: false, error: URLError(.cancelled), preparationFailed: false), .cancelled)
     }
 

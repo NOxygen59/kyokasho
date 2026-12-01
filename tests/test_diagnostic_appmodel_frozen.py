@@ -12,7 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Empreinte SHA-256 du contenu soumis à la revue R2 Codex d'E4 option A, A2 (boucle d'import déplacée dans `ReaderCore/ImportBatch`, AV-DIAG-012 ; soumis, pas approuvé).
+# Empreinte SHA-256 du contenu soumis à la revue R2 Codex d'E4 option A, A2 (boucle d'import déplacée dans `ReaderCore/ImportBatch`, AV-DIAG-012 ; approuvée, `R2-CODEX-E4-A2-passage4-422d5a3.md`).
 FROZEN = {
     "App/AppModel.swift": "b2fc5101739e97f3d9ef62b2b60e6eb6d3a40d8be5a9db7fd1b3a1a68ba334b4",
 }

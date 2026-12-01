@@ -160,6 +160,8 @@ Pour PageShift et la sauvegarde (I03/I08/I09/I11/I12), suivre d’abord [QA-02](
 | I11 | Lecture répétée, annulation, retour bibliothèque, arrière-plan | Pas de crash ; tâches et mémoire explicables après stabilisation |
 | I12 | Sauvegarde/restauration par méthode qualifiée | Corpus et relations retrouvés ; limites consignées |
 
+**Diagnostics E4 (parcours d'import et d'export)** : recette détaillée au § 5 de `E4-CONTRAT-v5.md` (pont), sur bibliothèque jetable, mode diagnostic actif : import simple et lot mixte, export annoté jusqu'à « Fichier prêt » puis ouverture du PDF, fermeture par « Fermer » et par glissement pendant la préparation, fermeture après adoption, cartes absentes, contrôle négatif E2. Pour chaque parcours à corrélation non ambiguë : une seule fin, aucun titre, nom ni chemin. Les incidents 1 à 3 du critère final de `PLAN-DIAG-001` restent ouverts (moyens à décider par NOxygen59).
+
 Ne pas provoquer une interruption destructive sur l'unique bibliothèque de l'utilisateur. Les tests automatisés de panne doivent précéder la recette de reprise.
 
 ## Registre des preuves — 25 octobre 2026

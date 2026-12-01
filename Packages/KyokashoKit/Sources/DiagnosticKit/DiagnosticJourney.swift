@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// Parcours critique (PLAN-DIAG-001 E4, contrat `E4-CONTRAT-v4.md` § 2, avenants AV-DIAG-010 et AV-DIAG-011) : un objet
+/// Parcours critique (PLAN-DIAG-001 E4, contrat `E4-CONTRAT-v5.md` § 1, avenants AV-DIAG-010 et AV-DIAG-011) : un objet
 /// **réserve** son début, ses étapes et **exactement une** issue terminale (`succes`, `erreur`, `annule`, `refus`), avec
 /// un même `op`, la durée sur horloge monotone et, pour l'issue seulement, la mémoire de l'app. Ce qui est réservé est
 /// ensuite **remis** au récepteur ; l'**écriture** au journal dépend de l'app et peut manquer (voir plus bas).
@@ -109,7 +109,9 @@ public final class DiagnosticJourney: @unchecked Sendable {
 
     /// Sous-opération utile (un fichier d'un import multiple…) : son propre `op`, `parent` = celui-ci. Au-delà de
     /// `childBudget`, l'enfant est **tu** et compté (`enfants_tus`). Après la fermeture du parent, l'enfant reste permis
-    /// (travail qui finit plus tard) mais compté à part (`lateChildren`), hors du bilan déjà photographié.
+    /// (travail qui finit plus tard) mais compté à part (`lateChildren`), hors du bilan déjà photographié : remis s'il
+    /// reste sous le budget, **tu au-delà** (ni début ni issue, compté seulement dans `lateChildren`, jamais dans
+    /// `silencedChildren`). Un enfant d'un parcours tu est toujours tu.
     public func child(_ step: StaticString, zone: DiagnosticZone? = nil, ref: DiagnosticDocumentRef? = nil) -> DiagnosticJourney {
         let quiet: Bool = lock.withLock {
             if closed { late += 1 }

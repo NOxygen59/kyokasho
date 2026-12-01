@@ -5,7 +5,7 @@
 @testable import ReaderCore
 import XCTest
 
-/// PLAN-DIAG-001 E4 lot L1 (`E4-CONTRAT-v4.md` § 3) : issue du parcours d'import décidée par les issues des fichiers.
+/// PLAN-DIAG-001 E4 lot L1 (`E4-CONTRAT-v5.md` § 2) : issue du parcours d'import décidée par les issues des fichiers.
 final class ImportJourneyTallyTests: XCTestCase {
     final class Sink: @unchecked Sendable {
         private let lock = NSLock()

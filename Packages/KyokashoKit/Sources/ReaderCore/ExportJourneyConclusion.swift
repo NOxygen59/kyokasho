@@ -4,14 +4,15 @@
 import DiagnosticKit
 import Foundation
 
-/// Issue du parcours d'export à la fin de sa tâche (PLAN-DIAG-001 E4, `E4-CONTRAT-v4.md` § 4, lot L2), décidée sans
+/// Issue du parcours d'export à la fin de sa tâche (PLAN-DIAG-001 E4, `E4-CONTRAT-v5.md` § 3, lot L2), décidée sans
 /// toucher aux effets fichiers ni aux messages de l'écran.
 ///
 /// Priorité : export **remplacé** par un nouveau (« Préparer » touché à nouveau) → `annule` `export_remplace` ; sinon
 /// panne réelle (hors annulation) → `erreur` (étape `export_egalisation` si l'égalisation a échoué) — une panne est un
 /// fait, même si la fenêtre a été fermée ; sinon annulation levée → `annule` ; sinon fenêtre **fermée** avant
-/// l'adoption → `annule` `export_ferme` (la fermeture annonce l'annulation à l'utilisateur ; un fichier déjà écrit n'est
-/// ni effacé ni adopté) ; sinon `succes` (préparation adoptée : « Fichier prêt »). Le partage qui suit n'en fait pas partie.
+/// l'adoption → `annule` `export_ferme` ; sinon `succes` (préparation adoptée). C'est la décision **du journal**, réservée
+/// au retour sur le fil principal : elle n'affirme rien sur `result` ni sur l'affichage de « Fichier prêt » (un fichier
+/// écrit après la fermeture n'est ni effacé ni retiré de l'écran par le diagnostic). Le partage qui suit n'en fait pas partie.
 public enum ExportJourneyConclusion: Equatable, Sendable {
     case succeeded
     case replaced
