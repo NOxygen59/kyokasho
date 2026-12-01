@@ -148,8 +148,14 @@ final class ExportPreflightTests: XCTestCase {
 
     /// Attend la remise du parcours et les écritures (bornées), relit les octets réels et compare **toutes** les lignes,
     /// en multiplicité, à l'attendu. Vérifie l'absence de tentative de fin en trop et de sentinelles.
-    func assertJournal(_ journey: DiagnosticJourney, _ expected: [Line], extra: Int = 0, file: StaticString = #filePath,
-                       line: UInt = #line) throws {
+    /// `others` : les autres racines du même test (avant `journey`), chacune contrôlée de la même façon — barrière bornée
+    /// qui interrompt avant lecture et compteur de fins rejetées (`othersExtra`, zéro par défaut).
+    func assertJournal(_ journey: DiagnosticJourney, others: [DiagnosticJourney] = [], othersExtra: [Int]? = nil,
+                       _ expected: [Line], extra: Int = 0, file: StaticString = #filePath, line: UInt = #line) throws {
+        for (i, other) in others.enumerated() {
+            guard other.flush() else { return XCTFail("remise d'une racine non finie à temps", file: file, line: line) }
+            XCTAssertEqual(other.extraFinishes, othersExtra?[i] ?? 0, "tentatives de fin en trop (racine \(i))", file: file, line: line)
+        }
         // Barrière bornée de la remise (le récepteur de test écrit de façon synchrone, sous verrou) : rien à guetter
         // ensuite. Échec avant la relecture si la barrière ne passe pas.
         guard journey.flush() else { return XCTFail("remise du parcours non finie à temps", file: file, line: line) }
@@ -296,8 +302,7 @@ final class ExportPreflightTests: XCTestCase {
             }
             expected += [begin(j), root(j, "erreur", step: step, level: "erreur", cause: cause(readFailure).text)]
         }
-        for j in roots.dropLast() { XCTAssertTrue(j.flush()); XCTAssertEqual(j.extraFinishes, 0) }
-        try assertJournal(roots.last!, expected)
+        try assertJournal(roots.last!, others: Array(roots.dropLast()), expected)
     }
 
     func testCardReadFailureTransfersTheFallback() throws {
@@ -326,8 +331,7 @@ final class ExportPreflightTests: XCTestCase {
         guard case .silent = ExportPreflight.cards(journey: k, hasTemplate: true, forward: forward, read: { capture in
             capture(independentCard); return try innerCards(capture)
         }) else { return XCTFail() }
-        XCTAssertTrue(j.flush()); XCTAssertEqual(j.extraFinishes, 0)
-        try assertJournal(k, [begin(j), root(j, "annule"), fallback("export_notes_lecture", cause: cause(cocoa)),
+        try assertJournal(k, others: [j], [begin(j), root(j, "annule"), fallback("export_notes_lecture", cause: cause(cocoa)),
                               begin(k), root(k, "annule"), fallback("export_cartes_lecture", cause: cause(cocoa))])
     }
 
@@ -347,8 +351,7 @@ final class ExportPreflightTests: XCTestCase {
                                                         read: try readCards({ _ in throw error })) else { return XCTFail("cartes \(error)") }
             expected += [begin(j), root(j, "annule"), begin(k), root(k, "annule")]
         }
-        for j in roots.dropLast() { XCTAssertTrue(j.flush()); XCTAssertEqual(j.extraFinishes, 0) }
-        try assertJournal(roots.last!, expected)
+        try assertJournal(roots.last!, others: Array(roots.dropLast()), expected)
     }
 
     /// 8. Une erreur qui imite le couple Cocoa d'annulation n'en est pas une : `erreur` transférée, message affiché.
@@ -374,8 +377,7 @@ final class ExportPreflightTests: XCTestCase {
             }
         }
         ExportJourneyConclusion.succeeded.close(j); ExportJourneyConclusion.succeeded.close(k)
-        XCTAssertTrue(j.flush())
-        try assertJournal(k, [begin(j), root(j, "succes"), begin(k), root(k, "succes"),
+        try assertJournal(k, others: [j], [begin(j), root(j, "succes"), begin(k), root(k, "succes"),
                               fallback("export_ocr_illisible", cause: cause(cocoa))])
     }
 
@@ -401,8 +403,7 @@ final class ExportPreflightTests: XCTestCase {
         var expected = [root(j, "erreur", step: "export_cartes_lecture", level: "erreur", cause: "lecture"),
                         root(k, "erreur", step: "export_cartes_lecture", level: "erreur", cause: cause(readFailure).text)]
         if detailed { expected += [begin(j), begin(k), infoLine, infoLine] }
-        XCTAssertTrue(j.flush())
-        try assertJournal(k, expected)
+        try assertJournal(k, others: [j], expected)
     }
 
     /// Consommation d'un causal **au milieu d'autres** événements : seule la ligne causale disparaît, la sonde captée
@@ -423,8 +424,7 @@ final class ExportPreflightTests: XCTestCase {
                 ? root(j, "erreur", step: "export_notes_lecture", level: "erreur", cause: cause(error).text)
                 : root(j, "annule")]
         }
-        XCTAssertTrue(roots[0].flush())
-        try assertJournal(roots[1], expected)
+        try assertJournal(roots[1], others: [roots[0]], expected)
     }
 
     /// Le dernier capté à étape bloquante, niveau `erreur`, cause non vide mais issue `etape` (pas un repli) n'est pas
@@ -462,8 +462,7 @@ final class ExportPreflightTests: XCTestCase {
         let k = journey(); k.cancel("export_ferme")
         var s = ExportReads.AnnotationSources(); s.highlights = { [cocoa] _, _ in throw cocoa }
         guard case .stopped = ExportPreflight.annotations(journey: k, forward: forward, read: readAnnotations(s)) else { return XCTFail() }
-        XCTAssertTrue(j.flush()); XCTAssertEqual(j.extraFinishes, 1)
-        try assertJournal(k, [begin(j), root(j, "annule", step: "export_ferme"), fallback("export_cartes_lecture", cause: cause(readFailure)),
+        try assertJournal(k, others: [j], othersExtra: [1], [begin(j), root(j, "annule", step: "export_ferme"), fallback("export_cartes_lecture", cause: cause(readFailure)),
                               begin(k), root(k, "annule", step: "export_ferme"), fallback("export_surlignages_lecture", cause: cause(cocoa))],
                           extra: 1)
     }
