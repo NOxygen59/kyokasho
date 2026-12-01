@@ -43,8 +43,8 @@ public enum DiagnosticOutcome: String, Sendable, CaseIterable {
 /// son message (`localizedDescription` peut contenir un chemin ou un nom de fichier).
 public enum DiagnosticCause: Sendable, Equatable {
     case aucune, inconnue, lecture, ecriture, introuvable, permission, annulee, donneesInvalides, memoire, delai, doublon
-    /// Erreur d'un autre module : domaine (nom de type ou domaine `NSError`) et numéro.
-    case systeme(domain: String, code: Int)
+    /// Erreur d'un autre module : domaine **attesté** (`DiagnosticDomain`, jamais construit depuis un texte) et numéro.
+    case systeme(domain: DiagnosticDomain, code: Int)
 
     /// Cause tirée d'une erreur : annulation reconnue, sinon domaine et numéro seulement.
     ///
@@ -52,15 +52,34 @@ public enum DiagnosticCause: Sendable, Equatable {
     /// est **attesté par le type** — erreur Swift du code (`Module.Type`, dérivé du type, jamais d'une donnée) ou domaine
     /// système connu. Un `NSError` construit à la main avec un autre domaine (qui pourrait venir d'une donnée, même s'il a
     /// la forme `Module.Type`) devient `autre` ; seul son numéro reste.
+    ///
+    /// E4 option A, A1 (AV-DIAG-011) : c'est le **seul** endroit où naît un `DiagnosticDomain` en production. Un domaine
+    /// système n'est gardé que pour un `NSError` (classe) ou un type pont Foundation ; un `CustomNSError` qui **déclare** un
+    /// domaine système garde l'identité de son type (revue R2 Codex, passage 3, point 2).
     public static func from(_ error: Error) -> DiagnosticCause {
         if error is CancellationError { return .annulee }
         let ns = error as NSError
         if ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError { return .annulee }
-        if systemDomains.contains(ns.domain) { return .systeme(domain: ns.domain, code: ns.code) }
-        // `NSError` libre : domaine non attesté. Erreur Swift (y compris `CustomNSError`, dont le domaine est choisi par le
-        // code) : l'identité vient du **type**, jamais du domaine fourni.
-        if Swift.type(of: error) is NSError.Type { return .systeme(domain: "autre", code: ns.code) }
-        return .systeme(domain: String(reflecting: Swift.type(of: error)), code: ns.code)
+        let isNSError = Swift.type(of: error) is NSError.Type
+        let bridged = error is CocoaError || error is URLError || error is POSIXError || error is MachError
+        if (isNSError || bridged) && systemDomains.contains(ns.domain) {
+            return .systeme(domain: DiagnosticDomain(attested: ns.domain), code: ns.code)
+        }
+        // `NSError` libre : domaine non attesté. Autre erreur Swift : l'identité vient du **type**, jamais du domaine fourni.
+        if isNSError { return .systeme(domain: DiagnosticDomain(attested: "autre"), code: ns.code) }
+        return .systeme(domain: DiagnosticDomain(attested: String(reflecting: Swift.type(of: error))), code: ns.code)
+    }
+
+    /// Annulation reconnue (une seule règle pour toutes les entrées d'un parcours, AV-DIAG-011) : Swift (`annulee`),
+    /// Cocoa `NSUserCancelledError`, `URLError(.cancelled)`. Les replis E3 gardent leur texte : seule l'issue E4 en dépend.
+    public var isCancellation: Bool {
+        switch self {
+        case .annulee: return true
+        case .systeme(let domain, let code):
+            return (domain.raw == NSCocoaErrorDomain && code == NSUserCancelledError)
+                || (domain.raw == NSURLErrorDomain && code == URLError.cancelled.rawValue)
+        default: return false
+        }
     }
 
     /// Texte de la ligne : un mot fixe, ou `domaine#numéro`. Le domaine est nettoyé (lettres, chiffres, `._-`)
@@ -79,9 +98,24 @@ public enum DiagnosticCause: Sendable, Equatable {
         case .delai: return "delai"
         case .doublon: return "doublon"
         case .systeme(let domain, let code):
-            return "\(Self.safeDomain(domain))#\(code)"
+            return "\(domain.text)#\(code)"
         }
     }
+}
+
+/// Domaine d'une cause `systeme` : **non constructible depuis un texte** (E4 option A, A1, AV-DIAG-011). Il naît
+/// seulement dans `DiagnosticCause.from(_:)` (domaine système attesté par le type de l'erreur, ou identité du type) ;
+/// les tests passent par la porte `@_spi(Testing) test(_:)`, interdite hors des cibles de tests
+/// (`tests/test_diagnostic_cause_closed.py`). Le rendu reste borné (`safeDomain`), en défense.
+public struct DiagnosticDomain: Sendable, Hashable {
+    let raw: String
+    init(attested raw: String) { self.raw = raw }
+
+    /// **Tests seulement** : domaine attendu dans une assertion.
+    @_spi(Testing) public static func test(_ raw: String) -> DiagnosticDomain { DiagnosticDomain(attested: raw) }
+
+    /// Texte de la ligne : domaine système, nom de type d'un module approuvé, sinon `autre`.
+    public var text: String { DiagnosticCause.safeDomain(raw) }
 }
 
 extension DiagnosticCause {
@@ -118,7 +152,8 @@ extension DiagnosticCause {
 }
 
 /// Identifiant d'opération : opaque, court, tiré au hasard (jamais dérivé d'un contenu). Une action de l'utilisateur
-/// a un seul parent ; ses sous-opérations le citent dans `parent`.
+/// a un seul parent ; ses sous-opérations le citent dans `parent`. Unicité **probabiliste** (32 bits, collision non
+/// contrôlée) : « une issue par `op` » vaut par parcours (objet), et au journal tant que deux `op` ne coïncident pas.
 public struct DiagnosticOperation: Sendable, Hashable {
     public let raw: UInt32
     public init(raw: UInt32) { self.raw = raw }

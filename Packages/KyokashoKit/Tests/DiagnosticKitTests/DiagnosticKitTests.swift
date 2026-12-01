@@ -2,7 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import XCTest
-@testable import DiagnosticKit
+@_spi(Testing) @testable import DiagnosticKit
 
 /// PLAN-DIAG-001, E1 : contrat d'événement, récepteur, confidentialité à la source.
 final class DiagnosticKitTests: XCTestCase {
@@ -47,10 +47,10 @@ final class DiagnosticKitTests: XCTestCase {
         let cause = DiagnosticCause.from(secret)
         XCTAssertEqual(cause.text, "NSCocoaErrorDomain#513")
         XCTAssertEqual(DiagnosticCause.from(CancellationError()), .annulee)
-        XCTAssertEqual(DiagnosticCause.systeme(domain: "a b\nc/d", code: 1).text, "autre#1")
-        XCTAssertEqual(DiagnosticCause.systeme(domain: "SENTINELLE-TITRE", code: 2).text, "autre#2", "domaine choisi à la main")
-        XCTAssertEqual(DiagnosticCause.systeme(domain: "Kyokasho.ExportError", code: 3).text, "Kyokasho.ExportError#3")
-        XCTAssertEqual(DiagnosticCause.systeme(domain: NSPOSIXErrorDomain, code: 2).text, "NSPOSIXErrorDomain#2")
+        XCTAssertEqual(DiagnosticCause.systeme(domain: .test("a b\nc/d"), code: 1).text, "autre#1")
+        XCTAssertEqual(DiagnosticCause.systeme(domain: .test("SENTINELLE-TITRE"), code: 2).text, "autre#2", "domaine choisi à la main")
+        XCTAssertEqual(DiagnosticCause.systeme(domain: .test("Kyokasho.ExportError"), code: 3).text, "Kyokasho.ExportError#3")
+        XCTAssertEqual(DiagnosticCause.systeme(domain: .test(NSPOSIXErrorDomain), code: 2).text, "NSPOSIXErrorDomain#2")
     }
 
     func testNothingHappensWithoutSinkAndInfoNeedsDetailedMode() {
@@ -140,20 +140,20 @@ final class DiagnosticCauseProvenanceTests: XCTestCase {
     enum Typed: Error { case one }
 
     func testQualifiedLookingFreeDomainBecomesAutre() {
-        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Livre.Sentinelle", code: 7)), .systeme(domain: "autre", code: 7))
-        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Kyokasho.Export", code: 3)), .systeme(domain: "autre", code: 3))
-        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 257)), .systeme(domain: NSCocoaErrorDomain, code: 257))
-        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSPOSIXErrorDomain, code: 2)), .systeme(domain: NSPOSIXErrorDomain, code: 2))
-        XCTAssertEqual(DiagnosticCause.from(URLError(.timedOut)), .systeme(domain: NSURLErrorDomain, code: URLError.timedOut.rawValue))
-        XCTAssertEqual(DiagnosticCause.from(CocoaError(.fileWriteUnknown)), .systeme(domain: NSCocoaErrorDomain, code: CocoaError.fileWriteUnknown.rawValue))
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Livre.Sentinelle", code: 7)), .systeme(domain: .test("autre"), code: 7))
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Kyokasho.Export", code: 3)), .systeme(domain: .test("autre"), code: 3))
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 257)), .systeme(domain: .test(NSCocoaErrorDomain), code: 257))
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSPOSIXErrorDomain, code: 2)), .systeme(domain: .test(NSPOSIXErrorDomain), code: 2))
+        XCTAssertEqual(DiagnosticCause.from(URLError(.timedOut)), .systeme(domain: .test(NSURLErrorDomain), code: URLError.timedOut.rawValue))
+        XCTAssertEqual(DiagnosticCause.from(CocoaError(.fileWriteUnknown)), .systeme(domain: .test(NSCocoaErrorDomain), code: CocoaError.fileWriteUnknown.rawValue))
     }
 
     func testSwiftErrorTypesKeepTheirTypeDomain() {
         guard case .systeme(let domain, _) = DiagnosticCause.from(SwiftError()) else { return XCTFail() }
-        XCTAssertTrue(domain.hasSuffix("SwiftError"), domain)
-        XCTAssertNotEqual(domain, "autre")
+        XCTAssertTrue(domain.raw.hasSuffix("SwiftError"), domain.raw)
+        XCTAssertNotEqual(domain.text, "autre")
         guard case .systeme(let typed, let code) = DiagnosticCause.from(Typed.one) else { return XCTFail() }
-        XCTAssertTrue(typed.hasSuffix("Typed"), typed); XCTAssertEqual(code, 0)
+        XCTAssertTrue(typed.raw.hasSuffix("Typed"), typed.raw); XCTAssertEqual(code, 0)
     }
 
     func testWrappedSentinelNeverRendered() {

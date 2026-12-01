@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-import DiagnosticKit
+@_spi(Testing) import DiagnosticKit
 import GRDB
 @testable import ReaderCore
 import XCTest
@@ -178,8 +178,8 @@ final class LibraryBackupHousekeepingTests: XCTestCase {
         XCTAssertEqual(storeCalls, 0)
         XCTAssertEqual(storedBytes, Data([7, 7]), "ancien signet gardé sur toute la séquence")
         XCTAssertEqual(events.count, 2, "même cause (entrées distinctes) : une ; cause distincte : une autre")
-        assertFallback(events.first, "sauvegarde_signet_non_rafraichi", cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError))
-        assertFallback(events.last, "sauvegarde_signet_non_rafraichi", cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError))
+        assertFallback(events.first, "sauvegarde_signet_non_rafraichi", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadUnknownError))
+        assertFallback(events.last, "sauvegarde_signet_non_rafraichi", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoPermissionError))
         filter.reset()
         _ = LibraryBackupHousekeeping.resolveFolder(bookmark: Data([4]), resolve: stale, makeBookmark: failing, store: store,
                                                     filter: filter, report: checkingReport(filter))
@@ -276,7 +276,7 @@ final class LibraryBackupHousekeepingTests: XCTestCase {
         XCTAssertTrue(events.isEmpty)
         restrict(models, 0)
         let expected = DiagnosticCause.from(try XCTUnwrap(thrown { try FileManager.default.contentsOfDirectory(atPath: models.path) }))
-        XCTAssertEqual(expected, .systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError), "refus réel constaté")
+        XCTAssertEqual(expected, .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoPermissionError), "refus réel constaté")
         XCTAssertEqual(LibraryBackupHousekeeping.modelNames(in: models, list: counting, report: report), [])
         XCTAssertEqual(calls, 4)
         restore(models)

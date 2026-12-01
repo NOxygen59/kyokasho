@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-import DiagnosticKit
+@_spi(Testing) import DiagnosticKit
 @testable import ReaderCore
 import XCTest
 
@@ -111,7 +111,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         restrict(store.root, 0o500)
         let measured = try XCTUnwrap(thrown { try FileManager.default.removeItem(at: pdf) }) as NSError
         XCTAssertEqual([measured.domain, "\(measured.code)"], [NSCocoaErrorDomain, "\(NSFileWriteNoPermissionError)"])
-        let expected = DiagnosticCause.systeme(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)
+        let expected = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError)
         store.remove(documentId: "doc-a")
         XCTAssertEqual(probe.count("stockage.retrait"), 1)
         restore(store.root)
@@ -147,7 +147,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: store.url(for: doc.id).path), "PDF gardé")
         XCTAssertEqual(probe.events.count, 1)
         assertFallback(probe.events.first, "stockage_pdf_non_efface", zone: .bibliotheque,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError), ref: doc.id)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError), ref: doc.id)
     }
 
     // MARK: - Sites 2 à 4 : temporaires abandonnés
@@ -173,7 +173,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         restrict(dir, 0)
         let measured = try XCTUnwrap(thrown { try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) }) as NSError
         XCTAssertEqual([measured.domain, "\(measured.code)"], [NSCocoaErrorDomain, "\(NSFileReadNoPermissionError)"])
-        let expected = DiagnosticCause.systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)
+        let expected = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoPermissionError)
         XCTAssertEqual(store.removeAbandonedTemporaries(), 0)
         restore(dir)
         XCTAssertEqual(probe.count("import.temporaire_attributs"), 0, "panne de liste : pas de passage dans la boucle")
@@ -201,17 +201,17 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         XCTAssertTrue(temps.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }, "fichiers sautés")
         XCTAssertEqual(probe.events.count, 1, "deux fichiers, deux appels, même cause : une émission")
         assertFallback(probe.events.first, "import_temporaire_attributs", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError), ref: nil)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadUnknownError), ref: nil)
         let other = storage(dir, fault: fault("import.temporaire_attributs") { throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError) }, filter: filter)
         _ = other.removeAbandonedTemporaries()
         XCTAssertEqual(probe.events.count, 2, "cause distincte : émission")
         assertFallback(probe.events.last, "import_temporaire_attributs", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError), ref: nil)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoPermissionError), ref: nil)
         filter.reset()
         _ = failing.removeAbandonedTemporaries()
         XCTAssertEqual(probe.events.count, 3, "lancement neuf : réémission")
         assertFallback(probe.events.last, "import_temporaire_attributs", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError), ref: nil)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadUnknownError), ref: nil)
         // Réparation sans remise à zéro : nettoyage normal, silence.
         let repaired = storage(dir, fault: fault("aucun"), filter: filter)
         XCTAssertEqual(repaired.removeAbandonedTemporaries(), 2)
@@ -239,7 +239,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         restrict(twin, 0o500)
         let measured = try XCTUnwrap(thrown { try FileManager.default.removeItem(at: twin.appendingPathComponent("f")) }) as NSError
         XCTAssertEqual([measured.domain, "\(measured.code)"], [NSCocoaErrorDomain, "\(NSFileWriteNoPermissionError)"])
-        let expected = DiagnosticCause.systeme(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)
+        let expected = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError)
         restore(twin)
         XCTAssertEqual(store.removeAbandonedTemporaries(), 0, "seuls les vrais retraits comptent")
         XCTAssertEqual(store.removeAbandonedTemporaries(), 0)
@@ -275,9 +275,9 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         _ = storage(dir, fault: fault("import.temporaire_retrait") { throw error }, filter: filter).removeAbandonedTemporaries()
         XCTAssertEqual(probe.events.count, 2)
         assertFallback(probe.events.first, "import_temporaire_attributs", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError), ref: nil)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadUnknownError), ref: nil)
         assertFallback(probe.events.last, "import_temporaire_non_efface", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError), ref: nil)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadUnknownError), ref: nil)
     }
 
     // MARK: - Sites 6 et 7 : taille d'un fichier
@@ -319,7 +319,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         restore(locked)
         XCTAssertEqual(probe.events.count, 1)
         assertFallback(probe.events.first, "taille_fichier_lecture", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError), ref: nil)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoPermissionError), ref: nil)
     }
 
     func testSite7PublicEntryStillReadsARealFile() throws {
@@ -351,7 +351,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         XCTAssertEqual(probe.count("import.titres"), 2)
         XCTAssertEqual(probe.events.count, 1)
         assertFallback(probe.events.first, "import_titres_lecture_base", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError), ref: b.id)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadUnknownError), ref: b.id)
     }
 
     func testSite9DestinationSizeFailureStoresZero() throws {
@@ -363,7 +363,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: store.url(for: doc.id).path), "copie présente")
         XCTAssertEqual(probe.events.count, 1)
         assertFallback(probe.events.first, "import_taille_lecture", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError), ref: doc.id)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadUnknownError), ref: doc.id)
         probe.reset()
         let nominal = try importer(storage(root.appendingPathComponent("nominal")), fault: fault("aucun"))
         let ok = try nominal.importFile(at: pdf).document
@@ -388,7 +388,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         XCTAssertEqual(v2.lastPageIndex, 1)
         XCTAssertEqual(probe.events.count, 1)
         assertFallback(probe.events.first, "remplacement_taille_lecture", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError), ref: v2.id)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadUnknownError), ref: v2.id)
     }
 
     /// Sites 9-10 : le PDF de destination vient d'être copié (ou existait) ; même « introuvable », c'est un repli.
@@ -398,14 +398,14 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         let doc = try imp.importFile(at: try makePDF(pages: 1, marker: "absent9")).document
         XCTAssertEqual(probe.events.count, 1)
         assertFallback(probe.events.first, "import_taille_lecture", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError), ref: doc.id)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoSuchFileError), ref: doc.id)
         probe.reset()
         let rep = try importer(storage(root.appendingPathComponent("docs2")), fault: fault("remplacement.taille") { throw missing })
         let v1 = try rep.importFile(at: try makePDF(pages: 2, marker: "absent10a")).document
         let v2 = try rep.replace(documentId: v1.id, withFileAt: try makePDF(pages: 1, marker: "absent10b"))
         XCTAssertEqual(probe.events.count, 1)
         assertFallback(probe.events.first, "remplacement_taille_lecture", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError), ref: v2.id)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoSuchFileError), ref: v2.id)
     }
 
     func testSites9And10EarlyReturnsNeverReachTheSize() throws {
@@ -479,7 +479,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: store.url(for: v1.id).path), "ancien PDF gardé")
         XCTAssertEqual(probe.events.count, 1)
         assertFallback(probe.events.first, "stockage_pdf_non_efface", zone: .bibliotheque,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError), ref: v1.id)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError), ref: v1.id)
     }
 
     func testSite1DeleteRemovesTheRowBeforeTheFile() throws {
@@ -503,7 +503,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         XCTAssertEqual(probe.events.count, 2, "site non plafonné")
         for event in probe.events {
             assertFallback(event, "stockage_pdf_non_efface", zone: .bibliotheque,
-                           cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError), ref: "d")
+                           cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError), ref: "d")
         }
     }
 
@@ -519,7 +519,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 1)
         XCTAssertEqual(probe.events.count, 1, "même « introuvable », le site 3 émet")
         assertFallback(probe.events.first, "import_temporaire_attributs", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError), ref: nil)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoSuchFileError), ref: nil)
     }
 
     /// Clé rendue : deux domaines non conformes de même code donnent la même cause (`autre#5`), un autre code non.
@@ -537,8 +537,8 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         XCTAssertEqual(probe.events.map { $0.cause.text }, ["autre#5", "autre#6"])
         XCTAssertEqual(probe.events.count, 2)
         // E4 (provenance du domaine, contrat v3 § 2) : un `NSError` libre est réduit à `autre` dès la cause, plus seulement au rendu.
-        assertFallback(probe.events.first, "import_temporaire_attributs", zone: .importation, cause: .systeme(domain: "autre", code: 5), ref: nil)
-        assertFallback(probe.events.last, "import_temporaire_attributs", zone: .importation, cause: .systeme(domain: "autre", code: 6), ref: nil)
+        assertFallback(probe.events.first, "import_temporaire_attributs", zone: .importation, cause: .systeme(domain: .test("autre"), code: 5), ref: nil)
+        assertFallback(probe.events.last, "import_temporaire_attributs", zone: .importation, cause: .systeme(domain: .test("autre"), code: 6), ref: nil)
     }
 
     func testSite4SamePassSuccessAndFailureKeepBytesAndReemitAfterReset() throws {
@@ -556,13 +556,13 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: kept[0]), Data("t".utf8), "octets du fichier gardé")
         XCTAssertEqual(probe.events.count, 1)
         assertFallback(probe.events.first, "import_temporaire_non_efface", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError), ref: nil)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError), ref: nil)
         _ = try makeTemporaries(dir, old: 1)
         filter.reset()
         _ = store.removeAbandonedTemporaries()
         XCTAssertEqual(probe.events.count, 2, "lancement neuf : réémission")
         assertFallback(probe.events.last, "import_temporaire_non_efface", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError), ref: nil)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError), ref: nil)
     }
 
     func testSizeValueIsThePureFallbackOfSites9And10() {
@@ -611,7 +611,7 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         let doc = try imp.importFile(at: try makePDF(pages: 1, marker: "t8")).document
         XCTAssertEqual(probe.events.count, 1)
         assertFallback(probe.events.first, "import_titres_lecture_base", zone: .importation,
-                       cause: .systeme(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError), ref: doc.id)
+                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoSuchFileError), ref: doc.id)
     }
 
     func testEarlyReturnsSkipSite8AndKeepTheirDriveUpdates() throws {

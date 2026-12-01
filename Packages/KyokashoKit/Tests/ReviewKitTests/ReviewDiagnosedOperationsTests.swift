@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-import DiagnosticKit
+@_spi(Testing) import DiagnosticKit
 import GRDB
 @testable import ReviewKit
 import XCTest
@@ -31,7 +31,7 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
     func measured(_ body: () throws -> Any?) throws -> DiagnosticCause {
         do { _ = try body() } catch {
             let ns = error as NSError
-            return .systeme(domain: ns.domain, code: ns.code)
+            return .systeme(domain: .test(ns.domain), code: ns.code)
         }
         XCTFail("l'appel direct devait échouer")
         return .aucune
@@ -290,7 +290,7 @@ final class ExportCardsDiagnosticsTests: XCTestCase {
     var templateId: Int64 { get throws { try XCTUnwrap(try store.templates().first?.id) } }
 
     func measured(_ body: () throws -> Any?) throws -> DiagnosticCause {
-        do { _ = try body() } catch { let ns = error as NSError; return .systeme(domain: ns.domain, code: ns.code) }
+        do { _ = try body() } catch { let ns = error as NSError; return .systeme(domain: .test(ns.domain), code: ns.code) }
         XCTFail("l'appel direct devait échouer")
         return .aucune
     }

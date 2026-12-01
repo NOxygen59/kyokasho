@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-import DiagnosticKit
+@_spi(Testing) import DiagnosticKit
 import GRDB
 @testable import OCRKit
 import PencilKit
@@ -48,7 +48,7 @@ final class ExportDiagnosedReadsTests: XCTestCase {
     func measured(_ body: () throws -> Any?) throws -> DiagnosticCause {
         do { _ = try body() } catch {
             let ns = error as NSError
-            return .systeme(domain: ns.domain, code: ns.code)
+            return .systeme(domain: .test(ns.domain), code: ns.code)
         }
         XCTFail("l'appel direct devait échouer")
         return .aucune

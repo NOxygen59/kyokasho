@@ -2,7 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import AVFoundation
-import DiagnosticKit
+@_spi(Testing) import DiagnosticKit
 @testable import DictionaryKit
 import GRDB
 import XCTest
@@ -52,7 +52,7 @@ final class DictionaryDiagnosedOperationsTests: XCTestCase {
     override func tearDown() { try? FileManager.default.removeItem(at: root) }
 
     func cause(_ body: () throws -> Any?) throws -> DiagnosticCause {
-        do { _ = try body() } catch { let ns = error as NSError; return .systeme(domain: ns.domain, code: ns.code) }
+        do { _ = try body() } catch { let ns = error as NSError; return .systeme(domain: .test(ns.domain), code: ns.code) }
         XCTFail("l'appel direct devait échouer"); return .aucune
     }
 
@@ -299,7 +299,7 @@ final class DictionaryDiagnosedOperationsTests: XCTestCase {
         XCTAssertEqual(StubProtocol.requests.count, 5, "chaque appel a atteint la session")
         XCTAssertEqual(recorder.events.count, 1)
         assertFallback(recorder.events.first, "dictionnaire_audio_telechargement",
-                       cause: .systeme(domain: NSURLErrorDomain, code: URLError.notConnectedToInternet.rawValue))
+                       cause: .systeme(domain: .test(NSURLErrorDomain), code: URLError.notConnectedToInternet.rawValue))
     }
 
     func testSite19PlayerRejectsNonAudio() throws {
@@ -356,7 +356,7 @@ final class DictionaryDiagnosedOperationsTests: XCTestCase {
         XCTAssertNil(none1)
         XCTAssertNil(none2)
         XCTAssertEqual(recorder.events.map { $0.step.description }, ["catalogue_index_telechargement", "catalogue_index_illisible"])
-        assertFallback(recorder.events.first, "catalogue_index_telechargement", cause: .systeme(domain: NSURLErrorDomain, code: URLError.timedOut.rawValue))
+        assertFallback(recorder.events.first, "catalogue_index_telechargement", cause: .systeme(domain: .test(NSURLErrorDomain), code: URLError.timedOut.rawValue))
         let expected = try cause { try YomitanIndex.decode(Data("pas du json".utf8)) }
         assertFallback(recorder.events.last, "catalogue_index_illisible", cause: expected)
     }

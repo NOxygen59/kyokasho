@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-@testable import DiagnosticKit
+@_spi(Testing) @testable import DiagnosticKit
 @testable import ReaderCore
 import XCTest
 
@@ -19,7 +19,7 @@ final class ImportJourneyTallyTests: XCTestCase {
     }
 
     func testOutcomeTable() {
-        let e1 = DiagnosticCause.systeme(domain: NSCocoaErrorDomain, code: 260), e2 = DiagnosticCause.systeme(domain: NSCocoaErrorDomain, code: 513)
+        let e1 = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: 260), e2 = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: 513)
         XCTAssertEqual(tally([.imported]).outcome, .success)
         XCTAssertEqual(tally([.reused]).outcome, .success, "PDF identique réutilisé : succès")
         XCTAssertEqual(tally([.duplicate, .failed(e1), .imported]).outcome, .success, "lot mixte avec un résultat utile")
@@ -35,12 +35,12 @@ final class ImportJourneyTallyTests: XCTestCase {
 
     func testCloseWritesOneParentOutcome() {
         let sink = Sink()
-        let e1 = DiagnosticCause.systeme(domain: NSCocoaErrorDomain, code: 260)
+        let e1 = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: 260)
         for (files, outcome) in [([ImportJourneyTally.File.imported], DiagnosticOutcome.succes), ([.duplicate], .refus),
                                  ([.cancelled], .annule), ([.failed(e1)], .erreur)] {
             let j = DiagnosticJourney(.importation, "import", report: sink.report, wants: { _ in true }, memory: { nil })
             tally(files).close(j)
-            j.flush()
+            XCTAssertTrue(j.flush(), "remise finie à temps")
             XCTAssertTrue(j.isClosed)
             let terminal = sink.events.filter { $0.op == j.op && $0.outcome != .debut }
             XCTAssertEqual(terminal.map(\.outcome), [outcome], "une seule issue pour cet op")
@@ -62,7 +62,7 @@ final class ImportJourneyTallyTests: XCTestCase {
         let cancelChild = parent.child("import_fichier"); kids.append(cancelChild)
         t.record(ImportJourneyTally.file(for: URLError(.cancelled)), child: cancelChild)
         t.close(parent)
-        (kids + [parent]).forEach { $0.flush() }
+        (kids + [parent]).forEach { XCTAssertTrue($0.flush(), "remise finie à temps") }
         XCTAssertEqual(t.counts.map(\.value), [22, 20, 1, 1, 0], "le bilan garde la panne et l'annulation des enfants tus")
         let summary = sink.events.first { $0.op == parent.op && $0.outcome == .succes }
         XCTAssertEqual(summary?.counts.last?.name.description, "enfants_tus")
@@ -86,11 +86,11 @@ final class ImportJourneyTallyTests: XCTestCase {
         var kids: [DiagnosticJourney] = []
         for (file, _) in cases { let c = parent.child("import_fichier"); kids.append(c); t.record(file, child: c) }
         t.close(parent)
-        (kids + [parent]).forEach { $0.flush() }
+        (kids + [parent]).forEach { XCTAssertTrue($0.flush(), "remise finie à temps") }
         for (kid, (_, expected)) in zip(kids, cases) {
             XCTAssertEqual(sink.events.first { $0.op == kid.op && $0.outcome != .debut }?.outcome, expected)
         }
-        XCTAssertEqual(sink.events.first { $0.op == kids[0].op && $0.outcome == .erreur }?.cause, .systeme(domain: NSCocoaErrorDomain, code: 260))
+        XCTAssertEqual(sink.events.first { $0.op == kids[0].op && $0.outcome == .erreur }?.cause, .systeme(domain: .test(NSCocoaErrorDomain), code: 260))
         XCTAssertEqual(sink.events.first { $0.op == kids[2].op && $0.outcome == .refus }?.cause, .doublon)
     }
 }

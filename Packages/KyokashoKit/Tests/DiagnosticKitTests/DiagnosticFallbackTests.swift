@@ -2,7 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import XCTest
-@testable import DiagnosticKit
+@_spi(Testing) @testable import DiagnosticKit
 
 /// PLAN-DIAG-001 E3 (AV-DIAG-003 AV3-01) : fabrique des replis et plafond par lancement.
 final class DiagnosticFallbackTests: XCTestCase {
@@ -14,7 +14,7 @@ final class DiagnosticFallbackTests: XCTestCase {
         XCTAssertEqual(event.zone, .pages)
         XCTAssertEqual(event.step.description, "copies_liste")
         XCTAssertEqual(event.outcome, .repli)
-        XCTAssertEqual(event.cause, .systeme(domain: NSCocoaErrorDomain, code: 257))
+        XCTAssertEqual(event.cause, .systeme(domain: .test(NSCocoaErrorDomain), code: 257))
         XCTAssertEqual(event.ref, ref)
         XCTAssertNil(event.op)
         XCTAssertTrue(event.counts.isEmpty)
@@ -43,8 +43,8 @@ final class DiagnosticFallbackTests: XCTestCase {
 
     func testOnceFilterOnePerStepAndCause() {
         let filter = DiagnosticOnceFilter()
-        let a = DiagnosticCause.systeme(domain: NSCocoaErrorDomain, code: 256)
-        let b = DiagnosticCause.systeme(domain: NSCocoaErrorDomain, code: 257)
+        let a = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: 256)
+        let b = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: 257)
         XCTAssertTrue(filter.admit("copies_liste", a))
         XCTAssertFalse(filter.admit("copies_liste", a), "même étape, même cause")
         XCTAssertTrue(filter.admit("copies_liste", b), "cause distincte")
@@ -55,15 +55,15 @@ final class DiagnosticFallbackTests: XCTestCase {
 
     func testOnceFilterIsBounded() {
         let filter = DiagnosticOnceFilter(capacity: 2)
-        XCTAssertTrue(filter.admit("s", .systeme(domain: "D.E", code: 1)))
-        XCTAssertTrue(filter.admit("s", .systeme(domain: "D.E", code: 2)))
-        XCTAssertFalse(filter.admit("s", .systeme(domain: "D.E", code: 3)), "borne atteinte : clé nouvelle refusée")
+        XCTAssertTrue(filter.admit("s", .systeme(domain: .test("D.E"), code: 1)))
+        XCTAssertTrue(filter.admit("s", .systeme(domain: .test("D.E"), code: 2)))
+        XCTAssertFalse(filter.admit("s", .systeme(domain: .test("D.E"), code: 3)), "borne atteinte : clé nouvelle refusée")
         XCTAssertEqual(filter.saturated, 1)
-        XCTAssertFalse(filter.admit("s", .systeme(domain: "D.E", code: 1)), "clé déjà vue toujours filtrée")
+        XCTAssertFalse(filter.admit("s", .systeme(domain: .test("D.E"), code: 1)), "clé déjà vue toujours filtrée")
         XCTAssertEqual(filter.saturated, 1, "une clé déjà vue n'est pas comptée comme saturation")
         filter.reset()
         XCTAssertEqual(filter.saturated, 0)
-        XCTAssertTrue(filter.admit("s", .systeme(domain: "D.E", code: 3)))
+        XCTAssertTrue(filter.admit("s", .systeme(domain: .test("D.E"), code: 3)))
     }
 
     func testOnceFilterIsAtomicAcrossThreads() {
@@ -94,7 +94,7 @@ final class DiagnosticAttemptTests: XCTestCase {
         XCTAssertEqual(events.count, 1, "plafond")
         let e = events[0]
         XCTAssertEqual([e.step.description, e.zone.rawValue, e.outcome.rawValue, e.level.rawValue], ["essai", "dictionnaire", "repli", "erreur"])
-        XCTAssertEqual(e.cause, .systeme(domain: NSCocoaErrorDomain, code: 1))
+        XCTAssertEqual(e.cause, .systeme(domain: .test(NSCocoaErrorDomain), code: 1))
         XCTAssertNil(e.ref); XCTAssertNil(e.op); XCTAssertNil(e.parent); XCTAssertNil(e.durationMs); XCTAssertNil(e.memoryMB)
         XCTAssertTrue(e.counts.isEmpty)
         events = []

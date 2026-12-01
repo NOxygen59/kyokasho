@@ -149,7 +149,7 @@ public final class DiagnosticJourney: @unchecked Sendable {
     @discardableResult
     public func fail(_ step: StaticString, cause: DiagnosticCause, counts: [DiagnosticCount] = []) -> Bool {
         precondition(cause != .aucune, "échec sans exception : cause fermée requise")
-        if Self.isCancellationCause(cause) { return close(.annule, step, cause: .aucune, counts: counts) }
+        if cause.isCancellation { return close(.annule, step, cause: .aucune, counts: counts) }
         return close(.erreur, step, cause: cause, counts: counts)
     }
 
@@ -159,7 +159,7 @@ public final class DiagnosticJourney: @unchecked Sendable {
     @discardableResult
     public func transfer(_ event: DiagnosticEvent, counts: [DiagnosticCount] = []) -> Bool {
         guard event.outcome == .repli, event.level == .erreur, event.cause != .aucune else { return false }
-        if Self.isCancellationCause(event.cause) { return close(.annule, event.step, cause: .aucune, counts: counts) }
+        if event.cause.isCancellation { return close(.annule, event.step, cause: .aucune, counts: counts) }
         return close(.erreur, event.step, cause: event.cause, counts: counts)
     }
 
@@ -175,9 +175,14 @@ public final class DiagnosticJourney: @unchecked Sendable {
         close(.refus, step, cause: cause, counts: counts)
     }
 
-    /// **Tests seulement** (interne) : attend la remise de ce qui a été accepté. Jamais depuis un récepteur (attente de sa
-    /// propre file) ; n'attend pas l'écriture du journal par l'app.
-    func flush() { delivery.sync {} }
+    /// **Tests seulement** (interne) : attend, **au plus** `timeout` secondes, la remise de ce qui a été accepté ; `false`
+    /// si la file n'a pas fini à temps. Jamais depuis un récepteur ; n'attend pas l'écriture du journal par l'app.
+    @discardableResult
+    func flush(timeout: TimeInterval = 5) -> Bool {
+        let done = DispatchSemaphore(value: 0)
+        delivery.async { done.signal() }
+        return done.wait(timeout: .now() + timeout) == .success
+    }
 
     /// Vrai si l'issue a été **réservée** (elle peut ne pas être encore remise : voir `flush`).
     public var isClosed: Bool { lock.withLock { closed } }
@@ -189,14 +194,7 @@ public final class DiagnosticJourney: @unchecked Sendable {
     public var lateChildren: Int { lock.withLock { late } }
 
     /// Annulation reconnue par les parcours : `CancellationError`, Cocoa `NSUserCancelledError`, `URLError(.cancelled)`.
-    public static func isCancellation(_ error: Error) -> Bool {
-        DiagnosticCause.from(error) == .annulee || (error as? URLError)?.code == .cancelled
-    }
-
-    /// Même règle sur une cause déjà réduite (repli E3 capté).
-    static func isCancellationCause(_ cause: DiagnosticCause) -> Bool {
-        cause == .annulee || cause == .systeme(domain: NSURLErrorDomain, code: URLError.cancelled.rawValue)
-    }
+    public static func isCancellation(_ error: Error) -> Bool { DiagnosticCause.from(error).isCancellation }
 
     private func close(_ outcome: DiagnosticOutcome, _ step: StaticString, cause: DiagnosticCause, counts: [DiagnosticCount]) -> Bool {
         let end = now()

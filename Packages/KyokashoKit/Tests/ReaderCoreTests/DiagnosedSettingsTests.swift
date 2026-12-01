@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-import DiagnosticKit
+@_spi(Testing) import DiagnosticKit
 import GRDB
 @testable import ReaderCore
 import XCTest
@@ -20,7 +20,7 @@ final class DiagnosedSettingsTests: XCTestCase {
     }
 
     func cause(_ body: () throws -> Any?) throws -> DiagnosticCause {
-        do { _ = try body() } catch { let ns = error as NSError; return .systeme(domain: ns.domain, code: ns.code) }
+        do { _ = try body() } catch { let ns = error as NSError; return .systeme(domain: .test(ns.domain), code: ns.code) }
         XCTFail("l'appel direct devait échouer"); return .aucune
     }
 
@@ -137,18 +137,18 @@ final class DictionarySettingsDiagnosticsTests: XCTestCase {
             try db.writer.write { try $0.execute(sql: "UPDATE setting SET value = 'pas du json' WHERE key = ?", arguments: [key]) }
             var jsonCause = DiagnosticCause.aucune
             do { _ = try JSONDecoder().decode(NotebookLike.self, from: Data("pas du json".utf8)) } catch {
-                jsonCause = .systeme(domain: (error as NSError).domain, code: (error as NSError).code)
+                jsonCause = .systeme(domain: .test((error as NSError).domain), code: (error as NSError).code)
             }
             XCTAssertEqual(load(), NotebookLike())
             try db.setStoredValue(value, forKey: key)
             try db.writer.write { try $0.execute(sql: "CREATE TRIGGER refus BEFORE UPDATE ON setting BEGIN SELECT RAISE(ABORT, 'refus'); END") }
             var writeCause = DiagnosticCause.aucune
-            do { try db.setStoredValue(NotebookLike(), forKey: key) } catch { writeCause = .systeme(domain: (error as NSError).domain, code: (error as NSError).code) }
+            do { try db.setStoredValue(NotebookLike(), forKey: key) } catch { writeCause = .systeme(domain: .test((error as NSError).domain), code: (error as NSError).code) }
             save(NotebookLike(saved: [.init(kind: "word", expression: "他", reading: "た")]))
             XCTAssertEqual(load(), value, "\(key) : ancienne valeur encore lisible")
             try db.writer.write { try $0.execute(sql: "DROP TRIGGER refus; ALTER TABLE setting RENAME TO setting_cache") }
             var sqlCause = DiagnosticCause.aucune
-            do { _ = try db.storedValueStrictly(NotebookLike.self, forKey: key) } catch { sqlCause = .systeme(domain: (error as NSError).domain, code: (error as NSError).code) }
+            do { _ = try db.storedValueStrictly(NotebookLike.self, forKey: key) } catch { sqlCause = .systeme(domain: .test((error as NSError).domain), code: (error as NSError).code) }
             XCTAssertEqual(load(), NotebookLike())
             XCTAssertEqual(events.map { $0.step.description }, [loadStep, saveStep, loadStep], key)
             XCTAssertEqual(events.map(\.cause), [jsonCause, writeCause, sqlCause], key)

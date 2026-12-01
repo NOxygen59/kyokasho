@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-@testable import DiagnosticKit
+@_spi(Testing) @testable import DiagnosticKit
 @testable import ReaderCore
 import XCTest
 
@@ -28,9 +28,9 @@ final class ExportJourneyConclusionTests: XCTestCase {
         XCTAssertEqual(C.decide(replaced: true, closed: false, error: nil, preparationFailed: false), .replaced)
         XCTAssertEqual(C.decide(replaced: true, closed: true, error: io, preparationFailed: false), .replaced)
         // Panne réelle : fait, même fenêtre fermée.
-        XCTAssertEqual(C.decide(replaced: false, closed: true, error: io, preparationFailed: false), .failed(.systeme(domain: NSCocoaErrorDomain, code: 640)))
+        XCTAssertEqual(C.decide(replaced: false, closed: true, error: io, preparationFailed: false), .failed(.systeme(domain: .test(NSCocoaErrorDomain), code: 640)))
         XCTAssertEqual(C.decide(replaced: false, closed: false, error: io, preparationFailed: true),
-                       .preparationFailed(.systeme(domain: NSCocoaErrorDomain, code: 640)))
+                       .preparationFailed(.systeme(domain: .test(NSCocoaErrorDomain), code: 640)))
         XCTAssertEqual(C.decide(replaced: false, closed: false, error: URLError(.cancelled), preparationFailed: false), .cancelled)
     }
 
@@ -44,7 +44,7 @@ final class ExportJourneyConclusionTests: XCTestCase {
             let j = DiagnosticJourney(.export, "export", report: sink.report, wants: { _ in true }, memory: { nil })
             conclusion.close(j)
             XCTAssertFalse(j.succeed("export"), "une seule issue")
-            j.flush()
+            XCTAssertTrue(j.flush(), "remise finie à temps")
             let terminal = sink.events.filter { $0.op == j.op && $0.outcome != .debut }
             XCTAssertEqual(terminal.map(\.outcome), [outcome]); XCTAssertEqual(terminal.first?.step.description, step)
         }
