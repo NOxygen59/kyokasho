@@ -15,7 +15,7 @@ import Foundation
 /// - `Screen` dit à l'écran quoi faire ; il reproduit exactement l'ancien comportement (mêmes messages, y compris quand
 ///   une lecture s'arrête sur une annulation Cocoa ou URL **captée** : décision de NOxygen59 du 01/12/2026, « je
 ///   propose qu'on garde le message d'erreur ») ;
-/// - l'issue du **journal** est réservée sur la racine `export` selon la table de l'inventaire v2 § 2.
+/// - l'issue du **journal** est réservée sur la racine `export` selon la table de `E4-CONTRAT-v5.md` § 3 (reprise de l'inventaire v2 § 2).
 ///
 /// Invariant de raccordement (condition Codex) : `read` passe le récepteur fourni **directement** au lecteur E3, de
 /// façon synchrone ; aucun événement n'est ajouté après le vrai lecteur. Le **repli causal** est alors le dernier
@@ -94,7 +94,7 @@ public enum ExportPreflight {
         return .ready(list)
     }
 
-    /// Issue du journal d'une lecture **arrêtée** (inventaire v2 § 2, lignes 1 à 4) : une seule tentative de fin.
+    /// Issue du journal d'une lecture **arrêtée** (`E4-CONTRAT-v5.md` § 3, lectures préalables) : une seule tentative de fin.
     /// Le repli causal n'est consommé (non écrit) que si cette fin est réservée ; sinon il est retransmis.
     static func conclude(_ journey: DiagnosticJourney, captured: [DiagnosticEvent], blocking: Set<String>,
                          step: StaticString, error: Error?, forward: Capture) {

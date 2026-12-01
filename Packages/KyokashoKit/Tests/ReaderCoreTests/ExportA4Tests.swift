@@ -98,7 +98,11 @@ extension ExportPreflightTests {
     /// pas écriture réelle d'export). Oracles littéraux ; durée de l'horloge fixe ; pas de `parent`.
     func testTaskEndThroughDecideAndCloseToBytes() throws {
         let marker = DocumentExport.ExportPreparationFailed()
-        let write = CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: "/CheminSecret/NomSecret.pdf"])
+        // Le titre entre dans les noms de fichiers écrits (`DocumentExport.baseName(doc.title)`) : chemin de l'erreur d'écriture
+        // tel que l'app le fabrique. Les autres usages du titre (métadonnées PDF, titre Markdown, paquet Anki) ne passent par
+        // aucune entrée du diagnostic (câblage statique et recette, `E4-CONTRAT-v5.md` § 7).
+        let write = CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: "/CheminSecret/TitreSecret (annoté).pdf",
+                                                                  NSURLErrorKey: URL(fileURLWithPath: "/CheminSecret/NomSecret.pdf")])
         let corrupt = CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedDescriptionKey: "DescriptionSecrete"])
         typealias Case = (closed: Bool, error: Error?, preparation: Bool, issue: String, step: String, level: String, cause: String?)
         let cases: [Case] = [

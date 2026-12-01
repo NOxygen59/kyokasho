@@ -20,8 +20,8 @@ public enum ImportBatch {
     public enum Admission {
         /// Liste vide, gardes passées : rien à faire, aucun parcours.
         case empty
-        /// Garde refusée. Pour une liste non vide, le parcours a été créé puis fermé en refus (un `debut` remis, une
-        /// issue `refus` réservée ; l'écriture peut manquer) ; pour une liste vide, aucun parcours (hors périmètre E4), mais l'app garde son message.
+        /// Garde refusée. Pour une liste non vide, le parcours a été créé puis fermé en refus (un `debut` mis en file, une
+        /// issue `refus` réservée ; la remise et l'écriture peuvent manquer) ; pour une liste vide, aucun parcours (hors périmètre E4), mais l'app garde son message.
         case refused(Refusal)
         /// Lot admis : le parcours est ouvert ; le fermer avec le bilan de `run`.
         case admitted(DiagnosticJourney)
