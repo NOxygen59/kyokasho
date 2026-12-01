@@ -10,8 +10,8 @@ dictionnaires, cartes de révision. Usage personnel, jamais distribué, install�
    résultats des contrôles GitHub Actions. Ne jamais déduire l'état actuel d'un document ou d'un ancien chat.
 2. **Lire [`docs/PLAN-DIRECTEUR.md`](docs/PLAN-DIRECTEUR.md)** : point d'entrée du pilotage, registre des chantiers,
    preuves et point de reprise. Signaler tout écart entre ce plan et GitHub, sans le résoudre arbitrairement.
-3. **Lire les règles existantes** : [`docs/FEUILLE-DE-ROUTE.md`](docs/FEUILLE-DE-ROUTE.md) § 0 (passation) et § 2
-   (règles obligatoires de l'utilisateur), puis [`docs/GOUVERNANCE-ET-REPRISE.md`](docs/GOUVERNANCE-ET-REPRISE.md).
+3. **Lire les règles existantes** : [`docs/FEUILLE-DE-ROUTE.md`](docs/FEUILLE-DE-ROUTE.md) § 2 (règles obligatoires de
+   l'utilisateur ; le § 0 est historique), puis [`docs/GOUVERNANCE-ET-REPRISE.md`](docs/GOUVERNANCE-ET-REPRISE.md).
 4. **Lire seulement les documents techniques du domaine touché**, via [`docs/INDEX.md`](docs/INDEX.md) : par exemple
    [`docs/IA-LOCALE.md`](docs/IA-LOCALE.md) avant de toucher à l'IA ou à MLX, [`docs/TESTS.md`](docs/TESTS.md) pour
    vérifier, [`docs/CI-ROADMAP.md`](docs/CI-ROADMAP.md) avant de toucher à la CI.
@@ -25,12 +25,13 @@ dictionnaires, cartes de révision. Usage personnel, jamais distribué, install�
 
 ## Travailler à plusieurs agents
 
-**Répartition depuis le 09-10/11/2026 (décision de NOxygen59) :** NOxygen59 décide et teste sur l'iPad. Claude
-planifie, code (dont tout le travail sensible R2 : données, migrations, sauvegardes, concurrence), vérifie et reprend le
-travail des autres agents. DeepSeek 4.1 Flash et GLM 5.3 Flash (via Hermes) analysent, relisent et peuvent coder
-**seulement** dans une copie de travail dédiée, sur une branche `agents/<sujet>` ; Claude relit leur diff, relance tests
-et compilation, puis reprend leurs commits. Codex et Qwen sont mis de côté jusqu'à nouvel ordre : une revue R2 faite sans
-Codex est notée « revue R2 sans Codex ». Méthode : plan d'attaque approuvé par NOxygen59 avant tout gros chantier,
+**Répartition au 01/12/2026 (décision de NOxygen59) :** NOxygen59 décide et teste sur l'iPad. Claude planifie, code
+(dont tout le travail sensible R2 : données, migrations, sauvegardes, concurrence), vérifie et reprend le travail des
+autres agents. **Codex** (réintégré le 19/11/2026) fait la revue R2 indépendante de chaque étape sensible et peut coder
+une étape découpée sur une branche `agents/codex-<lot>`. **GLM 5.3 Flash** fait la relecture finale du diff entier avant
+chaque push et chaque candidate (`VERDICT : OK`), quel que soit le niveau de risque. DeepSeek analyse. Un agent
+externe ne code que dans une copie de travail dédiée, sur une branche `agents/<sujet>` ; Claude relit son diff, relance
+tests et compilation, puis reprend ses commits. Qwen et Gemini ne sont plus utilisés. Méthode : plan d'attaque approuvé par NOxygen59 avant tout gros chantier,
 niveaux de risque R0 à R3, une recette après chaque étape, avenant si le périmètre change, deux échecs structurels de
 revue sur une même étape → analyse de dérive avant de continuer. Détail : `docs/GOUVERNANCE-ET-REPRISE.md`.
 

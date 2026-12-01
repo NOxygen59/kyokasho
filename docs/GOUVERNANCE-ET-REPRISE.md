@@ -7,7 +7,7 @@
 
 NOxygen59 possède le produit, choisit les usages, les priorités et les numéros de release, et réalise les essais sur son iPad. Les assistants proposent, implémentent et apportent des preuves ; ils ne peuvent pas transformer leur propre affirmation en validation utilisateur. Un contributeur humain doit pouvoir reprendre le projet sans relire tous les chats.
 
-**Rôles depuis le 09-10/11/2026.** NOxygen59 décide, tranche et teste sur l'iPad. Claude planifie, code (dont tout le travail sensible, niveau R2), vérifie et reprend le travail des autres agents. DeepSeek 4.1 Flash et GLM 5.3 Flash (via Hermes) analysent, relisent et peuvent coder **seulement** dans une copie de travail dédiée (branche `agents/<sujet>`), relue et testée par Claude avant reprise. Codex et Qwen sont mis de côté jusqu'à nouvel ordre ; une revue de niveau R2 faite sans Codex est notée « revue R2 sans Codex ». La méthode (plan d'attaque approuvé, niveaux R0 à R3, recette après chaque étape, avenant, analyse de dérive) est décrite au § 0 de [PLAN-DIRECTEUR.md](PLAN-DIRECTEUR.md).
+**Rôles au 01/12/2026.** NOxygen59 décide, tranche et teste sur l'iPad. Claude planifie, code (dont tout le travail sensible, niveau R2), vérifie et reprend le travail des autres agents. Codex (réintégré le 19/11/2026) fait la revue R2 indépendante de chaque étape sensible. GLM 5.3 Flash fait la relecture finale du diff entier avant chaque push et chaque candidate. DeepSeek analyse. Un agent externe ne code que dans une copie de travail dédiée (branche `agents/<sujet>`), relue et testée par Claude avant reprise. Qwen et Gemini ne sont plus utilisés. La méthode (plan d'attaque approuvé, niveaux R0 à R3, recette après chaque étape, avenant, analyse de dérive) est décrite au § 0 de [PLAN-DIRECTEUR.md](PLAN-DIRECTEUR.md).
 
 La feuille de route existante conserve les règles et décisions historiques. Ce document propose l'ordre de reprise à partir de v1.3 ; il ne coche pas rétroactivement les chantiers anciens et ne lance pas la grammaire sans accord.
 
@@ -50,11 +50,8 @@ Les commentaires couvrent invariants, pièges de plateforme et contrats d'API. L
 
 ## Collaboration entre agents (Claude et Codex)
 
-> **Titre historique.** Depuis le 09-10/11/2026, Codex et Qwen sont mis de côté : Claude planifie, code (dont tout le
-> travail sensible, niveau R2), vérifie et reprend ; DeepSeek 4.1 Flash et GLM 5.3 Flash (via Hermes) analysent,
-> relisent et peuvent coder **seulement** dans une copie de travail dédiée (branche `agents/<sujet>`), relue et testée
-> par Claude avant reprise. Une revue de niveau R2 faite sans Codex est notée « revue R2 sans Codex ». Les règles
-> ci-dessous valent pour tous ces agents.
+> **Titre historique.** Rôles au 01/12/2026 : voir « Qui décide » ci-dessus (Codex en revue R2, GLM en relecture
+> finale, DeepSeek en analyse). Les règles ci-dessous valent pour tous ces agents.
 
 Jusqu'au 09/11/2026, Claude et Codex étaient les deux seuls agents de développement. Les agents se succèdent sans partager leurs conversations : **tout le contexte utile passe par GitHub** (Issues, PR, commits, documents versionnés). Ce qui n'est écrit que dans un chat est perdu pour l'agent suivant. NOxygen59 reste seul décideur.
 
@@ -74,7 +71,7 @@ Jusqu'au 09/11/2026, Claude et Codex étaient les deux seuls agents de développ
 
    Le relecteur commente la PR (revue GitHub ou commentaire) avec ses constats et ses preuves. Il ne réécrit pas le travail. Pour une simple modification de document, une relecture par l'agent auteur suffit.
 
-   Depuis le 09/11/2026, Codex et Qwen sont mis de côté : une revue de niveau R2 faite sans eux est notée **« revue R2 sans Codex »** dans la PR, pour que la limite reste visible et ne se confonde pas avec une revue croisée.
+   Depuis le 19/11/2026, la revue R2 est faite par Codex. Une revue R2 faite sans Codex (indisponible) est notée **« revue R2 sans Codex »** dans la PR, pour que la limite reste visible et ne se confonde pas avec une revue croisée.
 6. **Justifier les changements techniques importants** : problème démontré, alternatives écartées, preuve avant et après (test, mesure, journal borné), conséquences et retour arrière.
 7. **Désaccord explicite, sans modifications concurrentes.** Le relecteur écrit une section « Désaccord » dans la PR : position, preuves, risque. L'auteur répond par écrit. Sans accord, la PR reste ouverte et NOxygen59 tranche. Aucun des deux agents n'ouvre de branche concurrente sur les mêmes fichiers en attendant. Une contre-proposition se fait dans une PR distincte annoncée dans la discussion.
 8. **Clore proprement** : mettre à jour [le plan directeur](PLAN-DIRECTEUR.md) (ligne du chantier, preuves, point de reprise) et les guides touchés dans la même PR ; déclarer ce qui n'a pas été vérifié.

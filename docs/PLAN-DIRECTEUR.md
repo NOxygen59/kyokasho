@@ -49,13 +49,14 @@
 >
 > **Dernier instantané vérifié : 27 octobre 2026, après la recette 1.3.2.** `main` à `738dceb7fd09ccfcb1b9feb454c1d695d2658d9d` (fusion de #59), avant la fusion de cette mise à jour (#62). Les PR #8 à #10, #25, #27 à #33 et #56 à #59 sont fusionnées. Le [registre des retours iPad](RETOURS-IPAD.md) contient **RET-001 à RET-042** et fait foi. La build locale **1.3.2 (42)**, non publiée, source `bfd4312` (= `main` `242be8f` + version/build), `.tipa` SHA-256 `8276afe1fe819acdc423a76241016115eaa111987c96f01c565a0385885f8f6e` a été validée par NOxygen59 **avec limites** : RET-010, RET-011 et RET-012 **confirmés iPad** (Issues #13, #14, #15 fermées) ; deux nouveaux retours ouverts, RET-041/[#60](https://github.com/NOxygen59/kyokasho/issues/60) et RET-042/[#61](https://github.com/NOxygen59/kyokasho/issues/61). **Aucune release publiée.** **GitHub Actions reste désactivé** (CI-0). Ne pas considérer cet instantané comme actuel sans interroger GitHub.
 
-## 0. Rôles et méthode au 10/11/2026
+## 0. Rôles et méthode au 01/12/2026
 
 **Qui fait quoi.** NOxygen59 décide, tranche et fait les essais sur l'iPad ; il ne code pas. **Claude** planifie,
-code (dont tout le travail sensible, niveau R2), vérifie et reprend le travail des autres agents. **DeepSeek 4.1 Flash**
-et **GLM 5.3 Flash** (via Hermes) analysent, relisent et peuvent coder **seulement** dans une copie de travail dédiée
-(branche `agents/<sujet>`), relue et testée par Claude avant reprise. **Codex** et **Qwen** sont mis de côté jusqu'à
-nouvel ordre ; une revue de niveau R2 faite sans Codex est notée « revue R2 sans Codex ».
+code (dont tout le travail sensible, niveau R2), vérifie et reprend le travail des autres agents. **Codex** (réintégré
+le 19/11/2026) fait la revue R2 indépendante de chaque étape sensible. **GLM 5.3 Flash** fait la relecture finale du
+diff entier avant chaque push et chaque candidate. **DeepSeek** analyse. Un agent externe ne code que dans une copie
+de travail dédiée (branche `agents/<sujet>`), relue et testée par Claude avant reprise. Qwen et Gemini ne sont plus
+utilisés.
 
 **Méthode.** Plan d'attaque approuvé par NOxygen59 avant tout gros chantier ; niveaux de risque R0 à R3 (R0
 documentation et outillage sans effet sur l'app, R1 correctif local et testé, R2 données, concurrence, mémoire,
