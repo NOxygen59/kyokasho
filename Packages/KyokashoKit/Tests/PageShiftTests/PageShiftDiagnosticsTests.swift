@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-@_spi(Testing) import DiagnosticKit
+import DiagnosticKit
 import Foundation
 import OCRKit
 import ReaderCore
@@ -172,7 +172,7 @@ extension PageShiftRecoveryTests {
             let freed = await ocrIsFree(model, doc.id)
             XCTAssertTrue(freed, "OCR libéré")
             XCTAssertTrue(DiagnosticRecorder.shared.errors.contains { $0.contains("\(NSFileWriteUnknownError)") })
-            assertFallback("remplacement_lecture_base", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadUnknownError),
+            assertFallback("remplacement_lecture_base", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError)),
                            documentId: doc.id)
         }
     }
@@ -210,7 +210,7 @@ extension PageShiftRecoveryTests {
             let freed = await ocrIsFree(model, doc.id)
             XCTAssertTrue(freed, "OCR libéré")
             assertFallback("remplacement_journal_non_retire",
-                           cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError), documentId: doc.id)
+                           cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)), documentId: doc.id)
         }
     }
 
@@ -249,7 +249,7 @@ extension PageShiftRecoveryTests {
             for name in residual { try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent(name)) }
             XCTAssertEqual(try pageState(model, doc, card), Self.stateAfterRemovingPage0, "même résultat que sans panne de nettoyage")
             XCTAssertFalse(journalExists(root))
-            assertFallback("pdf_temporaire_non_efface", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError),
+            assertFallback("pdf_temporaire_non_efface", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)),
                            documentId: doc.id)
         }
     }
@@ -268,7 +268,7 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(hook.count("pdf_temporaire.retrait"), 1)
             XCTAssertEqual(try pageState(model, doc, card), before)
             XCTAssertFalse(journalExists(root))
-            assertFallback("pdf_temporaire_non_efface", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError),
+            assertFallback("pdf_temporaire_non_efface", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)),
                            documentId: doc.id)
         }
     }
@@ -294,7 +294,7 @@ extension PageShiftRecoveryTests {
             try FileManager.default.removeItem(at: file)
             try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
             await assertThrowsAsync({ try await PageShift.removePages(model, document: doc, pages: [0]) })
-            assertFallback("brouillons_lecture", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadUnknownError),
+            assertFallback("brouillons_lecture", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError)),
                            documentId: doc.id)
         }
     }
@@ -307,7 +307,7 @@ extension PageShiftRecoveryTests {
             await assertThrowsAsync({ try await PageShift.removePages(model, document: doc, pages: [0]) })
             XCTAssertEqual(hook.count("brouillons.lecture"), 1)
             XCTAssertEqual(try pageState(model, doc, card), before)
-            assertFallback("brouillons_lecture", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoPermissionError),
+            assertFallback("brouillons_lecture", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)),
                            documentId: doc.id)
         }
     }
@@ -456,7 +456,7 @@ extension PageShiftRecoveryTests {
             XCTAssertTrue(DiagnosticRecorder.shared.errors.contains { $0.contains("Remplacement suspendu") })
             try assertUnshifted(restarted, doc, card)
             assertFallback("remplacement_empreinte_lecture",
-                           cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoPermissionError), documentId: doc.id)
+                           cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)), documentId: doc.id)
         }
     }
 
@@ -489,7 +489,7 @@ extension PageShiftRecoveryTests {
             XCTAssertTrue(DiagnosticRecorder.shared.errors.contains { $0.contains("Remplacement suspendu") }, "diagnostic existant")
             try assertUnshifted(restarted, doc, card)
             assertFallback("reprise_journal_non_retire",
-                           cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError), documentId: doc.id)
+                           cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)), documentId: doc.id)
         }
     }
 
@@ -525,7 +525,7 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(hook.count("relance_ia.lecture_base"), 1)
             XCTAssertTrue(DocumentScan.started.isEmpty, "aucune relance de PageShift")
             XCTAssertFalse(journalExists(root), "aucune erreur propagée : la bascule finit")
-            assertFallback("relance_ia_lecture_base", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadUnknownError),
+            assertFallback("relance_ia_lecture_base", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError)),
                            documentId: plan.newDocumentId, besidesSeedOCR: true)
         }
     }
@@ -586,7 +586,7 @@ extension PageShiftRecoveryTests {
             XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent(doc.id + ".json").path), "source gardée")
             let target = try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent(plan.newDocumentId + ".json"))) as? [String: Any]
             XCTAssertEqual(target?["documentId"] as? String, plan.newDocumentId, "cible réécrite")
-            assertFallback("rapport_source_non_effacee", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError),
+            assertFallback("rapport_source_non_effacee", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)),
                            documentId: plan.newDocumentId, besidesSeedOCR: true)
         }
     }
@@ -730,7 +730,7 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(hook.count("copie.retrait"), 2, "la boucle continue")
             XCTAssertEqual(folders.filter { FileManager.default.fileExists(atPath: $0.path) }.count, 1, "seule la copie en panne reste")
             assertFallback("copie_document_supprime_non_effacee",
-                           cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError), documentId: doc.id)
+                           cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)), documentId: doc.id)
         }
     }
 
@@ -766,7 +766,7 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(hook.count("journal.lecture"), 1)
             XCTAssertNotNil(model.storageRecoveryError, "refus constaté")
             XCTAssertEqual(try Data(contentsOf: markerURL), bytes)
-            assertFallback("journal_lecture", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoPermissionError),
+            assertFallback("journal_lecture", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)),
                            documentId: nil)
         }
     }
@@ -803,7 +803,7 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(hook.count("journal.lecture_ancien"), 1)
             XCTAssertNotNil(model.storageRecoveryError)
             XCTAssertTrue(FileManager.default.fileExists(atPath: markerURL.path))
-            assertFallback("journal_lecture_base_ancien", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadUnknownError),
+            assertFallback("journal_lecture_base_ancien", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError)),
                            documentId: doc.id)
         }
     }
@@ -854,7 +854,7 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(hook.count("journal.taille"), 1)
             XCTAssertNotNil(model.storageRecoveryError)
             XCTAssertTrue(FileManager.default.fileExists(atPath: markerURL.path))
-            assertFallback("journal_taille_lecture", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoPermissionError),
+            assertFallback("journal_taille_lecture", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)),
                            documentId: doc.id)
         }
     }
@@ -988,7 +988,7 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(try pageState(model, doc, card), original, "même résultat qu'une restauration nominale")
             XCTAssertFalse(journalExists(root))
             XCTAssertNil(model.storageRecoveryError)
-            assertFallback("pdf_temporaire_non_efface", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError),
+            assertFallback("pdf_temporaire_non_efface", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)),
                            documentId: doc.id)
         }
     }
@@ -1099,7 +1099,7 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(hook.count("relance_ia.lecture_base"), 1)
             XCTAssertTrue(DocumentScan.started.isEmpty)
             XCTAssertFalse(journalExists(root))
-            assertFallback("relance_ia_lecture_base", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadUnknownError),
+            assertFallback("relance_ia_lecture_base", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError)),
                            documentId: plan.newDocumentId, besidesSeedOCR: true)
         }
     }
@@ -1262,7 +1262,7 @@ extension PageShiftRecoveryTests {
             XCTAssertTrue(FileManager.default.fileExists(atPath: other.path), "copie d'un autre document intacte")
             XCTAssertTrue(FileManager.default.fileExists(atPath: folders[0].path), "copie en panne gardée")
             assertFallback("copie_document_supprime_non_effacee",
-                           cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileWriteNoPermissionError), documentId: doc.id)
+                           cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)), documentId: doc.id)
         }
     }
 
@@ -1285,7 +1285,7 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(chmodResult, 0, "droits retirés au crochet")
             XCTAssertNotNil(model.storageRecoveryError, "refus constaté")
             XCTAssertEqual(try Data(contentsOf: markerURL), bytes)
-            assertFallback("journal_lecture", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoPermissionError),
+            assertFallback("journal_lecture", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)),
                            documentId: nil)
         }
     }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-@_spi(Testing) import DiagnosticKit
+import DiagnosticKit
 @testable import OCRKit
 import XCTest
 
@@ -51,7 +51,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
     private func measured(_ body: () throws -> Any?) throws -> DiagnosticCause {
         do { _ = try body() } catch {
             let ns = error as NSError
-            return .systeme(domain: .test(ns.domain), code: ns.code)
+            return .from(ns)
         }
         XCTFail("l'appel direct devait échouer")
         return .aucune
@@ -176,7 +176,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         XCTAssertThrowsError(try LocalModels.install(folder, into: models, available: { 1 << 40 }, filter: DiagnosticOnceFilter(),
                                                      report: report)) {
             let ns = $0 as NSError
-            XCTAssertEqual(DiagnosticCause.systeme(domain: .test(ns.domain), code: ns.code), initialCause, "erreur initiale propagée")
+            XCTAssertEqual(DiagnosticCause.from(ns), initialCause, "erreur initiale propagée")
         }
         let leftovers = try FileManager.default.contentsOfDirectory(at: models, includingPropertiesForKeys: nil)
         XCTAssertEqual(leftovers.count, 1, "préparation restée")
@@ -638,7 +638,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
             XCTAssertEqual($0 as? LocalModels.ImportError, .unreadableConfig)
         }
         XCTAssertEqual(events.count, 1)
-        assertFallback(events.first, "modele_config_illisible", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoSuchFileError))
+        assertFallback(events.first, "modele_config_illisible", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError)))
     }
 
     /// Sentinelles de description, `userInfo`, nom et contenu jamais rendues.
@@ -647,7 +647,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
             NSLocalizedDescriptionKey: "DescriptionSentinelle", NSFilePathErrorKey: "/private/var/ModeleSentinelle/model.safetensors",
             NSLocalizedFailureReasonErrorKey: "ContenuSentinelle"])
         LocalModels.fallback("modele_place_libre", sentinel, filter: nil, report: report)
-        assertFallback(events.first, "modele_place_libre", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: 513))
+        assertFallback(events.first, "modele_place_libre", cause: .from(NSError(domain: NSCocoaErrorDomain, code: 513)))
         let text = DiagnosticLine.event(events[0], at: Date(timeIntervalSince1970: 0))
         for leak in ["DescriptionSentinelle", "ContenuSentinelle", "model.safetensors"] { XCTAssertFalse(text.contains(leak), text) }
     }
@@ -664,7 +664,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         XCTAssertGreaterThan(calls, 1, "chaque entrée tentée")
         XCTAssertEqual(events.filter { $0.step.description == "modele_lien_verification" }.count, 1, "plafond")
         assertFallback(events.first { $0.step.description == "modele_lien_verification" }, "modele_lien_verification",
-                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: 257))
+                       cause: .from(NSError(domain: NSCocoaErrorDomain, code: 257)))
     }
 
     func testSite7StagingRemovalRefusedAfterSuccessKeepsSuccess() throws {
@@ -675,7 +675,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         LocalModels.fault = nil
         XCTAssertEqual(LocalModels.installed(in: models).map(\.id), [info.id], "succès et cache invalidé")
         XCTAssertEqual(events.count, 1)
-        assertFallback(events.first, "modele_preparation_non_effacee", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: 513))
+        assertFallback(events.first, "modele_preparation_non_effacee", cause: .from(NSError(domain: NSCocoaErrorDomain, code: 513)))
         LocalModels.fault = { if $0 == "preparation_retrait" { throw NSError(domain: NSCocoaErrorDomain, code: NSFileNoSuchFileError) } }
         events = []
         _ = try LocalModels.install(try fakeModel("ModeleSentinelle-2"), into: models, filter: DiagnosticOnceFilter(), report: report)
@@ -698,7 +698,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("model.safetensors")), original, "dossier rendu à sa place")
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: models.path), [], "préparation retirée")
         XCTAssertEqual(events.map(\.step.description), ["modele_retour_fiche_non_effacee"])
-        assertFallback(events.first, "modele_retour_fiche_non_effacee", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: 513))
+        assertFallback(events.first, "modele_retour_fiche_non_effacee", cause: .from(NSError(domain: NSCocoaErrorDomain, code: 513)))
         // Remise refusée : `keptAside`, préparation gardée, jamais effacée.
         events = []
         folder = try fakeModel("ModeleSentinelle-3")
@@ -716,7 +716,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         let kept = try XCTUnwrap(stagings.first).appendingPathComponent(LocalModels.id(for: "ModeleSentinelle-3"))
         XCTAssertEqual(try Data(contentsOf: kept.appendingPathComponent("model.safetensors")), original, "gardé tel quel")
         XCTAssertEqual(events.map(\.step.description), ["modele_retour_dossier"])
-        assertFallback(events.first, "modele_retour_dossier", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: 513))
+        assertFallback(events.first, "modele_retour_dossier", cause: .from(NSError(domain: NSCocoaErrorDomain, code: 513)))
     }
 
     /// Site 13 dans `install` : place libre illisible → `.unknownFreeSpace`, sans copie ni changement de l'original ;
@@ -733,7 +733,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         XCTAssertEqual(consulted, 1)
         XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("model.safetensors")), original)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: models.path), [], "aucune copie, préparation retirée")
-        assertFallback(events.first, "modele_place_libre", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: 256))
+        assertFallback(events.first, "modele_place_libre", cause: .from(NSError(domain: NSCocoaErrorDomain, code: 256)))
         events = []
         XCTAssertThrowsError(try LocalModels.install(folder, into: models, available: { 1 }, filter: DiagnosticOnceFilter(), report: report)) {
             guard case .notEnoughSpace = $0 as? LocalModels.ImportError else { return XCTFail("\($0)") }
@@ -914,7 +914,7 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         var after = try snapshot(folder)
         XCTAssertNotNil(after.removeValue(forKey: "local.json"), "fiche restée (retrait refusé)")
         XCTAssertEqual(after, before)
-        assertFallback(events.first, "modele_retour_fiche_non_effacee", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: 513))
+        assertFallback(events.first, "modele_retour_fiche_non_effacee", cause: .from(NSError(domain: NSCocoaErrorDomain, code: 513)))
         // 3. Remise refusée : `keptAside` avec le chemin exact de la préparation gardée, contenu d'origine sans fiche.
         events = []
         (folder, before) = try model("ModeleSentinelle-R3")
@@ -1023,6 +1023,6 @@ final class LocalModelsDiagnosticsTests: XCTestCase {
         XCTAssertTrue(result.incomplete)
         XCTAssertEqual(events.map(\.step.description), ["modele_recuperation_deplacement"])
         guard events.count == 1 else { return XCTFail("une ligne attendue") }
-        assertFallback(events[0], "modele_recuperation_deplacement", cause: .systeme(domain: .test(NSCocoaErrorDomain), code: 513))
+        assertFallback(events[0], "modele_recuperation_deplacement", cause: .from(NSError(domain: NSCocoaErrorDomain, code: 513)))
     }
 }

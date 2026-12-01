@@ -2,7 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import XCTest
-@_spi(Testing) @testable import DiagnosticKit
+@testable import DiagnosticKit
 
 /// PLAN-DIAG-001 E4, socle (`E4-CONTRAT-v4.md` § 2, AV-DIAG-010) : début, étapes ordonnées, une seule issue terminale.
 final class DiagnosticJourneyTests: XCTestCase {
@@ -93,11 +93,11 @@ final class DiagnosticJourneyTests: XCTestCase {
         let terminal = found.compactMap { $0 }
         XCTAssertEqual(terminal.map(\.0.outcome), [.erreur, .annule, .annule, .annule, .erreur, .refus, .annule, .erreur, .annule, .annule])
         XCTAssertEqual(terminal.map(\.1), [.erreur, .info, .info, .info, .erreur, .info, .info, .erreur, .info, .info])
-        XCTAssertEqual(terminal[0].0.cause, .systeme(domain: .test(NSCocoaErrorDomain), code: 640))
+        XCTAssertEqual(terminal[0].0.cause, .from(NSError(domain: NSCocoaErrorDomain, code: 640)))
         XCTAssertEqual(terminal[4].0.cause, .donneesInvalides)
         XCTAssertEqual(terminal[5].0.cause, .doublon)
         XCTAssertEqual(terminal[7].0.step.description, "export_notes_lecture", "repli E3 transféré : même étape")
-        XCTAssertEqual(terminal[7].0.cause, .systeme(domain: .test(NSCocoaErrorDomain), code: 257))
+        XCTAssertEqual(terminal[7].0.cause, .from(NSError(domain: NSCocoaErrorDomain, code: 257)))
         XCTAssertEqual(terminal[8].0.step.description, "export_cartes_lecture", "annulation URL captée : annule")
         XCTAssertFalse(sink.events.contains { $0.outcome == .repli }, "jamais une issue repli")
     }
@@ -269,7 +269,7 @@ final class DiagnosticJourneyTests: XCTestCase {
             let line = DiagnosticLine.event(e, at: Date(timeIntervalSince1970: 0))
             for leak in ["Sentinelle", "/private", ".pdf"] { XCTAssertFalse(line.contains(leak), line) }
         }
-        XCTAssertTrue(sink.events.contains { $0.cause == .systeme(domain: .test("autre"), code: 9) })
+        XCTAssertTrue(sink.events.contains { $0.cause == .from(NSError(domain: "autre", code: 9)) })
     }
 
     /// Mémoire avec un vrai centre : sans récepteur ou hors mode pour une `info`, aucune mesure ; une erreur hors mode,
@@ -330,7 +330,7 @@ final class DiagnosticJourneyTests: XCTestCase {
     func testExplicitCausesCannotCarryAFreeDomain() {
         struct Custom: Error, CustomNSError { static var errorDomain: String { "Livre.Sentinelle" }; var errorCode: Int { 4 } }
         let sink = Sink()
-        let explicit = DiagnosticCause.systeme(domain: .test("Livre.Sentinelle"), code: 7)
+        let explicit = DiagnosticCause.from(NSError(domain: "Livre.Sentinelle", code: 7))
         var js: [DiagnosticJourney] = []
         func make() -> DiagnosticJourney { let j = DiagnosticJourney(.export, "e", report: sink.report, wants: always, memory: { nil }); js.append(j); return j }
         make().fail("e", cause: explicit)
@@ -415,8 +415,10 @@ final class DiagnosticJourneyTests: XCTestCase {
         }
         let cocoaError = NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)
         let thrown: [Error] = [CancellationError(), cocoaError, URLError(.cancelled)]
-        let explicit: [DiagnosticCause] = [.annulee, .systeme(domain: .test(NSCocoaErrorDomain), code: NSUserCancelledError),
-                                           .from(URLError(.cancelled))]
+        // Une cause Cocoa « annulé » non canonique n'est plus représentable (aucune construction depuis un texte) :
+        // `from` la rend `.annulee`.
+        let explicit: [DiagnosticCause] = [.annulee, .from(cocoaError), .from(URLError(.cancelled))]
+        XCTAssertEqual(DiagnosticCause.from(cocoaError), .annulee)
         for error in thrown { XCTAssertTrue(make(&cancelled).fail("e", error)) }
         for cause in explicit { XCTAssertTrue(make(&cancelled).fail("e", cause: cause)) }
         for error in thrown {

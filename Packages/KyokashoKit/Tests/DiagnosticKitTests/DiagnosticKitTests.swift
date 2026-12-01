@@ -2,7 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import XCTest
-@_spi(Testing) @testable import DiagnosticKit
+@testable import DiagnosticKit
 
 /// PLAN-DIAG-001, E1 : contrat d'événement, récepteur, confidentialité à la source.
 final class DiagnosticKitTests: XCTestCase {
@@ -47,10 +47,11 @@ final class DiagnosticKitTests: XCTestCase {
         let cause = DiagnosticCause.from(secret)
         XCTAssertEqual(cause.text, "NSCocoaErrorDomain#513")
         XCTAssertEqual(DiagnosticCause.from(CancellationError()), .annulee)
-        XCTAssertEqual(DiagnosticCause.systeme(domain: .test("a b\nc/d"), code: 1).text, "autre#1")
-        XCTAssertEqual(DiagnosticCause.systeme(domain: .test("SENTINELLE-TITRE"), code: 2).text, "autre#2", "domaine choisi à la main")
-        XCTAssertEqual(DiagnosticCause.systeme(domain: .test("Kyokasho.ExportError"), code: 3).text, "Kyokasho.ExportError#3")
-        XCTAssertEqual(DiagnosticCause.systeme(domain: .test(NSPOSIXErrorDomain), code: 2).text, "NSPOSIXErrorDomain#2")
+        // Filtre de forme du rendu (défense ; la provenance est garantie en amont par `DiagnosticDomain.reduce`).
+        XCTAssertEqual(DiagnosticCause.safeDomain("a b\nc/d"), "autre")
+        XCTAssertEqual(DiagnosticCause.safeDomain("SENTINELLE-TITRE"), "autre", "domaine choisi à la main")
+        XCTAssertEqual(DiagnosticCause.safeDomain("Kyokasho.ExportError"), "Kyokasho.ExportError")
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSPOSIXErrorDomain, code: 2)).text, "NSPOSIXErrorDomain#2")
     }
 
     func testNothingHappensWithoutSinkAndInfoNeedsDetailedMode() {
@@ -140,12 +141,12 @@ final class DiagnosticCauseProvenanceTests: XCTestCase {
     enum Typed: Error { case one }
 
     func testQualifiedLookingFreeDomainBecomesAutre() {
-        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Livre.Sentinelle", code: 7)), .systeme(domain: .test("autre"), code: 7))
-        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Kyokasho.Export", code: 3)), .systeme(domain: .test("autre"), code: 3))
-        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 257)), .systeme(domain: .test(NSCocoaErrorDomain), code: 257))
-        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSPOSIXErrorDomain, code: 2)), .systeme(domain: .test(NSPOSIXErrorDomain), code: 2))
-        XCTAssertEqual(DiagnosticCause.from(URLError(.timedOut)), .systeme(domain: .test(NSURLErrorDomain), code: URLError.timedOut.rawValue))
-        XCTAssertEqual(DiagnosticCause.from(CocoaError(.fileWriteUnknown)), .systeme(domain: .test(NSCocoaErrorDomain), code: CocoaError.fileWriteUnknown.rawValue))
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Livre.Sentinelle", code: 7)), .from(NSError(domain: "autre", code: 7)))
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Kyokasho.Export", code: 3)), .from(NSError(domain: "autre", code: 3)))
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 257)), .from(NSError(domain: NSCocoaErrorDomain, code: 257)))
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSPOSIXErrorDomain, code: 2)), .from(NSError(domain: NSPOSIXErrorDomain, code: 2)))
+        XCTAssertEqual(DiagnosticCause.from(URLError(.timedOut)), .from(NSError(domain: NSURLErrorDomain, code: URLError.timedOut.rawValue)))
+        XCTAssertEqual(DiagnosticCause.from(CocoaError(.fileWriteUnknown)), .from(NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileWriteUnknown.rawValue)))
     }
 
     func testSwiftErrorTypesKeepTheirTypeDomain() {

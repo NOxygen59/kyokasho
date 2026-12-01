@@ -16,10 +16,11 @@ Deux barrières distinctes :
 n'est jamais construite depuis un texte.
 
 Barrières distinctes :
-- **Swift** : `DiagnosticDomain.init(attested:)` est `private` ; seuls les membres du type le voient ;
+- **Swift** : `DiagnosticDomain.init(attested:)` est `private` ; seuls les membres du type le voient ; il n'existe
+  **aucune** porte de test (supprimée par décision de NOxygen59, 01/12) ;
 - **gel** : `DiagnosticDomain.swift` ne contient que ce type et il est figé octet pour octet
   (`test_diagnostic_domain_frozen.py`) : aucun membre ne s'ajoute, sous aucune forme, sans revue R2 ;
-- **ce contrôle** : hors de ce fichier, **sans exemption** (`DiagnosticEvent.swift` compris), toute mention de SPI, de
+- **ce contrôle** : partout (fichier du type compris pour la SPI et la porte), toute mention de SPI, de
   `@testable`, de la porte de test, de l'initialiseur ou d'une extension de `DiagnosticDomain` est refusée dans l'app et
   les sources des paquets, quelle que soit la syntaxe. Volontairement grossier (le mot suffit).
 """
@@ -70,6 +71,9 @@ class CauseClosedTests(unittest.TestCase):
     def test_domain_file_holds_only_the_type(self):
         text = DOMAIN.read_text(encoding="utf-8")
         self.assertRegex(text, r"private init\(attested raw: String\)")
+        self.assertEqual(violations(text), ["constructeur du domaine", "autre déclaration de DiagnosticDomain"],
+                         "le fichier du type : ni SPI, ni porte de test, ni @testable, ni extension")
+        self.assertEqual(re.findall(r"static\s+func\s+(\w+)", text), ["reduce"])
         self.assertNotRegex(text, r"(public|internal|fileprivate)\s+init")
         self.assertEqual(len(re.findall(r"^(public |internal )?(struct|class|enum|extension|func|let|var)\b", text, re.M)), 1,
                          "une seule déclaration de premier niveau : le type")

@@ -14,9 +14,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Empreinte SHA-256 du contenu soumis à la revue R2 Codex d'A1, passage 3 (soumis, pas approuvé).
+# Empreinte SHA-256 du contenu soumis à la revue R2 Codex d'A1, passage 4 (porte de test supprimée ; soumis, pas approuvé).
 FROZEN = {
-    "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticDomain.swift": "447e70cd4f3bc5db806f04810ef0a6e28a02e26809615fee9fa63510b0426406",
+    "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticDomain.swift": "854155a0ad7af4ca2bb70a275de7d8c44c67bd143e0b8e6f6096cf425b2b54aa",
 }
 
 

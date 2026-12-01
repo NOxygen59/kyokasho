@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-@_spi(Testing) @testable import DiagnosticKit
+@testable import DiagnosticKit
 @testable import ReaderCore
 import XCTest
 
@@ -19,7 +19,7 @@ final class ImportJourneyTallyTests: XCTestCase {
     }
 
     func testOutcomeTable() {
-        let e1 = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: 260), e2 = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: 513)
+        let e1 = DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 260)), e2 = DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 513))
         XCTAssertEqual(tally([.imported]).outcome, .success)
         XCTAssertEqual(tally([.reused]).outcome, .success, "PDF identique réutilisé : succès")
         XCTAssertEqual(tally([.duplicate, .failed(e1), .imported]).outcome, .success, "lot mixte avec un résultat utile")
@@ -35,7 +35,7 @@ final class ImportJourneyTallyTests: XCTestCase {
 
     func testCloseWritesOneParentOutcome() {
         let sink = Sink()
-        let e1 = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: 260)
+        let e1 = DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 260))
         for (files, outcome) in [([ImportJourneyTally.File.imported], DiagnosticOutcome.succes), ([.duplicate], .refus),
                                  ([.cancelled], .annule), ([.failed(e1)], .erreur)] {
             let j = DiagnosticJourney(.importation, "import", report: sink.report, wants: { _ in true }, memory: { nil })
@@ -90,7 +90,7 @@ final class ImportJourneyTallyTests: XCTestCase {
         for (kid, (_, expected)) in zip(kids, cases) {
             XCTAssertEqual(sink.events.first { $0.op == kid.op && $0.outcome != .debut }?.outcome, expected)
         }
-        XCTAssertEqual(sink.events.first { $0.op == kids[0].op && $0.outcome == .erreur }?.cause, .systeme(domain: .test(NSCocoaErrorDomain), code: 260))
+        XCTAssertEqual(sink.events.first { $0.op == kids[0].op && $0.outcome == .erreur }?.cause, .from(NSError(domain: NSCocoaErrorDomain, code: 260)))
         XCTAssertEqual(sink.events.first { $0.op == kids[2].op && $0.outcome == .refus }?.cause, .doublon)
     }
 }

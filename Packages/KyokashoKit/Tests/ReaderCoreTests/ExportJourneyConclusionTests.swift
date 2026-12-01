@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-@_spi(Testing) @testable import DiagnosticKit
+@testable import DiagnosticKit
 @testable import ReaderCore
 import XCTest
 
@@ -28,9 +28,9 @@ final class ExportJourneyConclusionTests: XCTestCase {
         XCTAssertEqual(C.decide(replaced: true, closed: false, error: nil, preparationFailed: false), .replaced)
         XCTAssertEqual(C.decide(replaced: true, closed: true, error: io, preparationFailed: false), .replaced)
         // Panne réelle : fait, même fenêtre fermée.
-        XCTAssertEqual(C.decide(replaced: false, closed: true, error: io, preparationFailed: false), .failed(.systeme(domain: .test(NSCocoaErrorDomain), code: 640)))
+        XCTAssertEqual(C.decide(replaced: false, closed: true, error: io, preparationFailed: false), .failed(.from(NSError(domain: NSCocoaErrorDomain, code: 640))))
         XCTAssertEqual(C.decide(replaced: false, closed: false, error: io, preparationFailed: true),
-                       .preparationFailed(.systeme(domain: .test(NSCocoaErrorDomain), code: 640)))
+                       .preparationFailed(.from(NSError(domain: NSCocoaErrorDomain, code: 640))))
         XCTAssertEqual(C.decide(replaced: false, closed: false, error: URLError(.cancelled), preparationFailed: false), .cancelled)
     }
 

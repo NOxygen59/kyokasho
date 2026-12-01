@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
-@_spi(Testing) import DiagnosticKit
+import DiagnosticKit
 import GRDB
 @testable import ReaderCore
 import XCTest
@@ -45,7 +45,7 @@ final class AppModelOperationsTests: XCTestCase {
     func measured(_ body: () throws -> Any?) throws -> DiagnosticCause {
         do { _ = try body() } catch {
             let ns = error as NSError
-            return .systeme(domain: .test(ns.domain), code: ns.code)
+            return .from(ns)
         }
         XCTFail("l'appel direct devait échouer")
         return .aucune
@@ -380,7 +380,7 @@ final class AppModelOperationsTests: XCTestCase {
         XCTAssertEqual(calls, 2)
         XCTAssertEqual(events.count, 1, "permission : vraie panne")
         assertFallback(events.first, "suppression_brouillons_non_effaces", zone: .bibliotheque,
-                       cause: .systeme(domain: .test(NSCocoaErrorDomain), code: 513), ref: docId)
+                       cause: .from(NSError(domain: NSCocoaErrorDomain, code: 513)), ref: docId)
     }
 
     // MARK: - Annulation, plafond partagé, sentinelles
@@ -405,7 +405,7 @@ final class AppModelOperationsTests: XCTestCase {
         AppModelOperations.removeImportedCopy(folder, filter: filter, report: report, remove: { _ in throw self.sentinel })
         XCTAssertEqual(AppModelOperations.printedNumbers(db, filter: filter, report: report, read: { _ in throw self.sentinel }), [:])
         XCTAssertEqual(events.count, 2)
-        let cause = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: 513)
+        let cause = DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 513))
         assertFallback(events[0], "import_copie_non_effacee", zone: .importation, cause: cause)
         assertFallback(events[1], "pages_numeros_imprimes_lecture", zone: .pages, cause: cause)
         XCTAssertEqual(filter.saturated, 0)
@@ -420,10 +420,10 @@ final class AppModelOperationsTests: XCTestCase {
         }
         AppModelOperations.removeImportedCopy(folder, filter: filter, report: report, remove: { _ in throw other })
         XCTAssertEqual(events.count, 3, "même étape et même cause : une fois ; autre étape ou autre cause : nouvelle clé")
-        let cause = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: 513)
+        let cause = DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 513))
         assertFallback(events[0], "import_copie_non_effacee", zone: .importation, cause: cause)
         assertFallback(events[1], "pages_numeros_imprimes_lecture", zone: .pages, cause: cause)
-        assertFallback(events[2], "import_copie_non_effacee", zone: .importation, cause: .systeme(domain: .test(NSCocoaErrorDomain), code: 640))
+        assertFallback(events[2], "import_copie_non_effacee", zone: .importation, cause: .from(NSError(domain: NSCocoaErrorDomain, code: 640)))
         XCTAssertTrue(DiagnosticLine.event(events[0], at: Date(timeIntervalSince1970: 0)).contains("[erreur] [import]"))
     }
 
@@ -439,7 +439,7 @@ final class AppModelOperationsTests: XCTestCase {
         }
         _ = AppModelOperations.printedNumbers(db, filter: DiagnosticOnceFilter(), report: report, read: { _ in throw self.sentinel })
         AppModelOperations.removeDrafts(documentId: docId, report: report, remove: { _ in throw self.sentinel })
-        let cause = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: 513)
+        let cause = DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 513))
         let expected: [(String, DiagnosticZone, String?)] = [
             ("app_dossier_bench", .app, nil), ("reglages_app_illisibles", .app, nil), ("reglages_lecteur_illisibles", .app, nil),
             ("bibliotheque_dossiers_lecture", .bibliotheque, nil), ("import_copie_non_effacee", .importation, nil),

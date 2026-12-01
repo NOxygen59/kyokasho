@@ -2,7 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import AVFoundation
-@_spi(Testing) import DiagnosticKit
+import DiagnosticKit
 @testable import DictionaryKit
 import GRDB
 import XCTest
@@ -24,7 +24,7 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
     override func tearDown() { StubProtocol.onRequest = nil; try? FileManager.default.removeItem(at: root) }
 
     func cause(_ body: () throws -> Any?) throws -> DiagnosticCause {
-        do { _ = try body() } catch { let ns = error as NSError; return .systeme(domain: .test(ns.domain), code: ns.code) }
+        do { _ = try body() } catch { let ns = error as NSError; return .from(ns) }
         XCTFail("l'appel direct devait échouer"); return .aucune
     }
 
@@ -184,7 +184,7 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
             .compactMap { $0.term?.expression }, ["部屋", "照明"])
         XCTAssertTrue(events.isEmpty)
         let a = NSError(domain: NSCocoaErrorDomain, code: 256), b = NSError(domain: NSCocoaErrorDomain, code: 257)
-        let ca = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: 256), cb = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: 257)
+        let ca = DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 256)), cb = DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 257))
         let filter = DiagnosticOnceFilter()
         var calls = 0
         for error in [a, a, b] {
@@ -249,7 +249,7 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
                                                     read: { _ in throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError) })
         }.value
         XCTAssertEqual(events.count, 1, "tâche annulée, mais l'erreur n'est pas une annulation")
-        assertAll(["dictionnaire_audio_local_lecture"], causes: [.systeme(domain: .test(NSCocoaErrorDomain), code: NSFileReadNoPermissionError)])
+        assertAll(["dictionnaire_audio_local_lecture"], causes: [.from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError))])
     }
 
     // MARK: - Point 7 : fichiers et lexique
@@ -347,7 +347,7 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
         XCTAssertTrue(StubProtocol.requests.contains { $0.url == cancelled }, "annulée : requête atteinte, silence")
         let expectedDecode = try cause { try YomitanIndex.decode(Data("pas du json".utf8)) }
         assertAll(["catalogue_index_telechargement", "catalogue_index_illisible"],
-                  causes: [.systeme(domain: .test(NSURLErrorDomain), code: URLError.timedOut.rawValue), expectedDecode])
+                  causes: [.from(NSError(domain: NSURLErrorDomain, code: URLError.timedOut.rawValue)), expectedDecode])
         let mixed = await DictionaryOperations.publishedUpdates([
             .init(id: "a", indexURL: ok, installed: { ("A", "1") }),
             .init(id: "b", indexURL: newer, installed: { ("B", "4") }),
@@ -420,7 +420,7 @@ final class DictionaryDiagnosticsCompletenessTests: XCTestCase {
         // Hors tâche annulée, la même erreur réseau est bien émise (événement complet).
         _ = await DictionaryOperations.downloadAudio(refused, session: session, filter: filter, report: { rec.add($0) })
         XCTAssertTrue(StubProtocol.requests.contains { $0.url == refused })
-        assertAll(["dictionnaire_audio_telechargement"], causes: [.systeme(domain: .test(NSURLErrorDomain), code: URLError.cannotConnectToHost.rawValue)])
+        assertAll(["dictionnaire_audio_telechargement"], causes: [.from(NSError(domain: NSURLErrorDomain, code: URLError.cannotConnectToHost.rawValue))])
     }
 
     // MARK: - Point 9 : audio
