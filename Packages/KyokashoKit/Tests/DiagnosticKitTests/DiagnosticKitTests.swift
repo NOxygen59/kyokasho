@@ -51,6 +51,12 @@ final class DiagnosticKitTests: XCTestCase {
         XCTAssertEqual(DiagnosticCause.safeDomain("a b\nc/d"), "autre")
         XCTAssertEqual(DiagnosticCause.safeDomain("SENTINELLE-TITRE"), "autre", "domaine choisi à la main")
         XCTAssertEqual(DiagnosticCause.safeDomain("Kyokasho.ExportError"), "Kyokasho.ExportError")
+        // Vraie erreur dont l'identité de type est mal formée (type local : « (unknown context at …) », type générique :
+        // « <…> ») : le rendu de la cause passe par le filtre de forme (sabotage « rendu sans borne »).
+        struct LocalError: Error {}
+        struct Generic<T>: Error {}
+        XCTAssertEqual(DiagnosticCause.from(LocalError()).text, "autre#1")
+        XCTAssertEqual(DiagnosticCause.from(Generic<Int>()).text, "autre#1")
         XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSPOSIXErrorDomain, code: 2)).text, "NSPOSIXErrorDomain#2")
     }
 
