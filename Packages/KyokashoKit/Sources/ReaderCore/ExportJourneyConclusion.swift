@@ -23,8 +23,9 @@ public enum ExportJourneyConclusion: Equatable, Sendable {
     public static func decide(replaced: Bool, closed: Bool, error: Error?, preparationFailed: Bool) -> ExportJourneyConclusion {
         if replaced { return .replaced }
         if let error {
-            if DiagnosticJourney.isCancellation(error) { return closed ? .closed : .cancelled }
-            return preparationFailed ? .preparationFailed(.from(error)) : .failed(.from(error))
+            let cause = DiagnosticCause.from(error)   // une seule réduction pour décider et conclure
+            if cause.isCancellation { return closed ? .closed : .cancelled }
+            return preparationFailed ? .preparationFailed(cause) : .failed(cause)
         }
         return closed ? .closed : .succeeded
     }

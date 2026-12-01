@@ -56,18 +56,23 @@ public enum DiagnosticCause: Sendable, Equatable {
     /// E4 option A, A1 (AV-DIAG-011) : c'est le **seul** endroit où naît un `DiagnosticDomain` en production. Un domaine
     /// système n'est gardé que si l'erreur est rangée comme `NSError` (classe, et sur Darwin les types pont Foundation
     /// `CocoaError`, `URLError`, `POSIXError`, `MachError`, mesuré le 01/12) ; un `CustomNSError` qui **déclare** un
-    /// domaine système garde l'identité de son type (revue R2 Codex, passage 3, point 2).
+    /// domaine système garde l'identité de son type (revue R2 Codex, passage 3, point 2). Sans exception : un tel type qui
+    /// déclare le couple Cocoa « annulé par l'utilisateur » reste une panne (`erreur`), pas une annulation (inventaire A1,
+    /// condition 3). Domaine et numéro sont lus **une fois** ; la valeur gardée est la **constante** de la liste, jamais
+    /// une relecture de l'erreur.
     public static func from(_ error: Error) -> DiagnosticCause {
         if error is CancellationError { return .annulee }
         let ns = error as NSError
-        if ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError { return .annulee }
-        let isNSError = Swift.type(of: error) is NSError.Type
-        if isNSError && systemDomains.contains(ns.domain) {
-            return .systeme(domain: DiagnosticDomain(attested: ns.domain), code: ns.code)
+        let (declared, code) = (ns.domain, ns.code)
+        guard Swift.type(of: error) is NSError.Type else {
+            // Erreur Swift : l'identité vient du **type**, jamais du domaine fourni.
+            return .systeme(domain: DiagnosticDomain(attested: String(reflecting: Swift.type(of: error))), code: code)
         }
-        // `NSError` libre : domaine non attesté. Autre erreur Swift : l'identité vient du **type**, jamais du domaine fourni.
-        if isNSError { return .systeme(domain: DiagnosticDomain(attested: "autre"), code: ns.code) }
-        return .systeme(domain: DiagnosticDomain(attested: String(reflecting: Swift.type(of: error))), code: ns.code)
+        guard let system = systemDomains.first(where: { $0 == declared }) else {
+            return .systeme(domain: DiagnosticDomain(attested: "autre"), code: code)   // `NSError` libre : non attesté
+        }
+        if system == NSCocoaErrorDomain && code == NSUserCancelledError { return .annulee }
+        return .systeme(domain: DiagnosticDomain(attested: system), code: code)
     }
 
     /// Annulation reconnue (une seule règle pour toutes les entrées d'un parcours, AV-DIAG-011) : Swift (`annulee`),
@@ -109,7 +114,8 @@ public enum DiagnosticCause: Sendable, Equatable {
 /// (`tests/test_diagnostic_cause_closed.py`). Le rendu reste borné (`safeDomain`), en défense.
 public struct DiagnosticDomain: Sendable, Hashable {
     let raw: String
-    init(attested raw: String) { self.raw = raw }
+    /// `fileprivate` : seuls `DiagnosticCause.from(_:)` et la porte de test de ce fichier créent un domaine.
+    fileprivate init(attested raw: String) { self.raw = raw }
 
     /// **Tests seulement** : domaine attendu dans une assertion.
     @_spi(Testing) public static func test(_ raw: String) -> DiagnosticDomain { DiagnosticDomain(attested: raw) }
@@ -152,8 +158,9 @@ extension DiagnosticCause {
 }
 
 /// Identifiant d'opération : opaque, court, tiré au hasard (jamais dérivé d'un contenu). Une action de l'utilisateur
-/// a un seul parent ; ses sous-opérations le citent dans `parent`. Unicité **probabiliste** (32 bits, collision non
-/// contrôlée) : « une issue par `op` » vaut par parcours (objet), et au journal tant que deux `op` ne coïncident pas.
+/// a un seul parent ; ses sous-opérations le citent dans `parent`. Corrélation **probabiliste** (32 bits, collision non
+/// contrôlée, aucune probabilité revendiquée) : « une issue » vaut par objet `DiagnosticJourney` ; au journal, `op`
+/// relie les lignes d'un même objet tant que deux `op` ne coïncident pas.
 public struct DiagnosticOperation: Sendable, Hashable {
     public let raw: UInt32
     public init(raw: UInt32) { self.raw = raw }

@@ -105,10 +105,16 @@ final class DiagnosticJourneyTests: XCTestCase {
         for _ in 0..<20 {
             let sink = Sink()
             let j = DiagnosticJourney(.ocr, "ocr_page", report: sink.report, wants: always, memory: { nil })
-            DispatchQueue.concurrentPerform(iterations: 200) { i in
-                if i % 3 == 0 { j.step("lecture") } else if i % 2 == 0 { j.succeed("ocr_page") } else { j.cancel("ocr_page") }
+            // L'exercice tourne **hors** du fil qui attend : un appel bloqué ferait échouer le test à l'échéance (A1, cond. 6).
+            let done = expectation(description: "appels concurrents rendus")
+            DispatchQueue.global().async {
+                DispatchQueue.concurrentPerform(iterations: 200) { i in
+                    if i % 3 == 0 { j.step("lecture") } else if i % 2 == 0 { j.succeed("ocr_page") } else { j.cancel("ocr_page") }
+                }
+                done.fulfill()
             }
-            XCTAssertTrue(j.flush(), "remise finie à temps")
+            guard XCTWaiter().wait(for: [done], timeout: 10) == .completed else { return XCTFail("appels bloqués") }
+            guard j.flush() else { return XCTFail("remise non finie à temps") }
             let e = sink.events
             XCTAssertEqual(e.first?.outcome, .debut)
             XCTAssertEqual(e.filter { [.succes, .annule].contains($0.outcome) }.count, 1)
@@ -137,8 +143,9 @@ final class DiagnosticJourneyTests: XCTestCase {
         }
         a.set { $0 = DiagnosticJourney(.ocr, "a", report: reporter(aReady, bReady, closes: b), wants: always, memory: { nil }) }
         b.set { $0 = DiagnosticJourney(.ocr, "b", report: reporter(bReady, aReady, closes: a), wants: always, memory: { nil }) }
-        a.get?.step("x"); b.get?.step("x")
-        wait(for: [ends], timeout: 5)
+        let started = expectation(description: "étapes demandées")
+        DispatchQueue.global().async { a.get?.step("x"); b.get?.step("x"); started.fulfill() }
+        guard XCTWaiter().wait(for: [started, ends], timeout: 5) == .completed else { return XCTFail("attente cyclique") }
         XCTAssertTrue(rendezvous.get, "les deux étapes se sont rencontrées pendant leur remise")
         XCTAssertEqual(sink.events.filter { $0.outcome == .succes }.count, 2)
         a.set { $0 = nil }; b.set { $0 = nil }   // rompt les références croisées
@@ -294,12 +301,17 @@ final class DiagnosticJourneyTests: XCTestCase {
         let calls = Box(0)
         let hold = DispatchSemaphore(value: 0)
         let released = Box(false)
+        let entered = DispatchSemaphore(value: 0)
         let report: DiagnosticJourney.Report = { e, l in
-            if e.outcome == .etape { released.set { $0 = hold.wait(timeout: .now() + 2) == .success } }   // retient la file
+            if e.outcome == .etape {   // retient la file : entrée signalée, puis attente du test
+                entered.signal()
+                released.set { $0 = hold.wait(timeout: .now() + 2) == .success }
+            }
             center.emit(l, e)
         }
         let j = DiagnosticJourney(.export, "e", report: report, wants: { center.wants($0) }, memory: { calls.set { $0 += 1 }; return 5 })
         j.step("ecriture")
+        guard entered.wait(timeout: .now() + 2) == .success else { return XCTFail("étape jamais retenue") }
         XCTAssertTrue(j.succeed("e"), "issue réservée pendant que l'étape est retenue")
         center.setDetailed(false)
         hold.signal()
@@ -343,130 +355,202 @@ final class DiagnosticJourneyTests: XCTestCase {
         XCTAssertEqual(sink.events.filter { $0.outcome == .annule }.count, 2)
     }
 
-    // MARK: E4 option A, A1 (AV-DIAG-011)
+    // MARK: E4 option A, A1 (AV-DIAG-011, conditions de l'inventaire `R2-CODEX-E4-A1-INVENTAIRE.md`)
 
-    /// Une erreur qui **déclare** un domaine (même système, même à préfixe approuvé) garde l'identité de son type ; un
-    /// `NSError` libre à préfixe approuvé devient `autre`. Les vrais domaines système (classe `NSError`, types pont) restent.
+    /// Types synthétiques **nommés** (identité visible au rendu : `DiagnosticKitTests.DiagnosticJourneyTests.X`).
+    struct ClaimsCocoa: Error, CustomNSError { static var errorDomain: String { NSCocoaErrorDomain }; var errorCode: Int { 4 } }
+    struct ClaimsCocoaCancel: Error, CustomNSError {
+        static var errorDomain: String { NSCocoaErrorDomain }; var errorCode: Int { NSUserCancelledError }
+    }
+    struct ClaimsApp: Error, CustomNSError { static var errorDomain: String { "Kyokasho.Sentinelle" }; var errorCode: Int { 5 } }
+    static let me = "DiagnosticKitTests.DiagnosticJourneyTests."
+
+    /// Une erreur Swift qui **déclare** un domaine (système, préfixe approuvé, ou couple Cocoa « annulé ») garde l'identité
+    /// de son type, et reste une panne ; un `NSError` libre à préfixe approuvé devient `autre` ; les vrais domaines système
+    /// (classe `NSError`, types pont rangés comme `NSError`) restent.
     func testDeclaredDomainNeverReplacesTypeIdentity() {
-        struct ClaimsCocoa: Error, CustomNSError { static var errorDomain: String { NSCocoaErrorDomain }; var errorCode: Int { 4 } }
-        struct ClaimsApp: Error, CustomNSError { static var errorDomain: String { "Kyokasho.Sentinelle" }; var errorCode: Int { 5 } }
-        guard case .systeme(let cocoa, 4) = DiagnosticCause.from(ClaimsCocoa()) else { return XCTFail() }
-        XCTAssertTrue(cocoa.raw.hasSuffix("ClaimsCocoa"), cocoa.raw)
-        XCTAssertNotEqual(cocoa.raw, NSCocoaErrorDomain)
-        guard case .systeme(let app, 5) = DiagnosticCause.from(ClaimsApp()) else { return XCTFail() }
-        XCTAssertFalse(app.raw.contains("Sentinelle"), app.raw)
+        XCTAssertEqual(DiagnosticCause.from(ClaimsCocoa()).text, Self.me + "ClaimsCocoa#4")
+        XCTAssertEqual(DiagnosticCause.from(ClaimsApp()).text, Self.me + "ClaimsApp#5")
+        let declaredCancel = DiagnosticCause.from(ClaimsCocoaCancel())
+        XCTAssertEqual(declaredCancel.text, Self.me + "ClaimsCocoaCancel#\(NSUserCancelledError)")
+        XCTAssertFalse(declaredCancel.isCancellation, "couple Cocoa déclaré par un type Swift : pas une annulation")
         XCTAssertEqual(DiagnosticCause.from(NSError(domain: "Kyokasho.Sentinelle", code: 6)).text, "autre#6")
         XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 4)).text, "NSCocoaErrorDomain#4")
         XCTAssertEqual(DiagnosticCause.from(CocoaError(.fileNoSuchFile)).text, "NSCocoaErrorDomain#4")
         XCTAssertEqual(DiagnosticCause.from(POSIXError(.ENOENT)).text, "NSPOSIXErrorDomain#2")
         XCTAssertEqual(DiagnosticCause.from(URLError(.timedOut)).text, "NSURLErrorDomain#\(URLError.timedOut.rawValue)")
+        XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)), .annulee)
     }
 
-    /// Annulation Cocoa et URL : levée, cause explicite, repli capté transféré → `annule` sans cause, une issue par `op`.
-    func testCocoaAndURLCancellationAreCancelledOnEveryEntry() {
+    /// Valeur gardée = constante de la liste, lue une fois : une sous-classe dont `domain` change entre deux lectures ne
+    /// fait pas passer son second texte.
+    func testSystemDomainIsTheListConstantNotARereading() {
+        final class Shifty: NSError, @unchecked Sendable {
+            private let reads = NSLock(); private var n = 0
+            override var domain: String { reads.withLock { n += 1; return n == 1 ? NSCocoaErrorDomain : "Kyokasho.Sentinelle" } }
+        }
+        let cause = DiagnosticCause.from(Shifty(domain: NSCocoaErrorDomain, code: 4))
+        XCTAssertEqual(cause.text, "NSCocoaErrorDomain#4")
+        guard case .systeme(let domain, _) = cause else { return XCTFail() }
+        XCTAssertEqual(domain.raw, NSCocoaErrorDomain)
+    }
+
+    /// Annulation Swift, Cocoa et URL sous les trois formes : levée, cause explicite, repli **capté par la vraie fabrique**
+    /// puis transféré → une issue `annule`, niveau `info`, sans cause, par `op`. Le couple Cocoa déclaré par un type Swift
+    /// reste `erreur`. La ligne E3 du repli URL garde `cause=NSURLErrorDomain#-999`.
+    func testCancellationOnEveryEntryAndDeclaredPairStaysError() {
         let sink = Sink()
-        let cocoa = DiagnosticCause.systeme(domain: .test(NSCocoaErrorDomain), code: NSUserCancelledError)
-        let url = DiagnosticCause.from(URLError(.cancelled))
-        var js: [DiagnosticJourney] = []
-        func make() -> DiagnosticJourney { let j = DiagnosticJourney(.export, "e", report: sink.report, wants: always, memory: { nil }); js.append(j); return j }
-        XCTAssertTrue(make().fail("e", NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)))
-        XCTAssertTrue(make().fail("e", CocoaError(.userCancelled)))
-        XCTAssertTrue(make().fail("e", URLError(.cancelled)))
-        for cause in [cocoa, url] {
-            XCTAssertTrue(make().fail("e", cause: cause))
-            XCTAssertTrue(make().transfer(DiagnosticEvent(.erreur, .export, "export_cartes_lecture", outcome: .repli, cause: cause)))
+        var cancelled: [DiagnosticJourney] = [], failed: [DiagnosticJourney] = []
+        func make(_ list: inout [DiagnosticJourney]) -> DiagnosticJourney {
+            let j = DiagnosticJourney(.export, "e", report: sink.report, wants: always, memory: { nil }); list.append(j); return j
         }
-        js.forEach { XCTAssertTrue($0.flush(), "remise finie à temps") }
-        for j in js {
-            let ends = sink.events.filter { $0.op == j.op && $0.outcome != .debut }
-            XCTAssertEqual(ends.map(\.outcome), [.annule], "une issue annule par op")
-            XCTAssertEqual(ends.first?.cause, .aucune)
-            XCTAssertEqual(ends.first?.level, .info)
+        let cocoaError = NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)
+        let thrown: [Error] = [CancellationError(), cocoaError, URLError(.cancelled)]
+        let explicit: [DiagnosticCause] = [.annulee, .systeme(domain: .test(NSCocoaErrorDomain), code: NSUserCancelledError),
+                                           .from(URLError(.cancelled))]
+        for error in thrown { XCTAssertTrue(make(&cancelled).fail("e", error)) }
+        for cause in explicit { XCTAssertTrue(make(&cancelled).fail("e", cause: cause)) }
+        for error in thrown {
+            let captured = DiagnosticEvent.fallback("export_cartes_lecture", zone: .export, error: error, ref: nil)
+            XCTAssertTrue(make(&cancelled).transfer(captured))
         }
-        XCTAssertTrue(cocoa.isCancellation); XCTAssertTrue(url.isCancellation)
-        XCTAssertFalse(DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: 4)).isCancellation)
-        XCTAssertFalse(DiagnosticCause.from(URLError(.timedOut)).isCancellation)
-        XCTAssertEqual(url.text, "NSURLErrorDomain#-999", "le texte des replis E3 ne change pas")
+        XCTAssertTrue(make(&failed).fail("e", ClaimsCocoaCancel()))
+        XCTAssertTrue(make(&failed).transfer(DiagnosticEvent.fallback("export_cartes_lecture", zone: .export,
+                                                                      error: ClaimsCocoaCancel(), ref: nil)))
+        for j in cancelled + failed { guard j.flush() else { return XCTFail("remise non finie à temps") } }
+        let pairs = zip(sink.events, sink.levels)
+        for j in cancelled {
+            let ends = pairs.filter { $0.0.op == j.op && $0.0.outcome != .debut }
+            XCTAssertEqual(ends.map(\.0.outcome), [.annule]); XCTAssertEqual(ends.map(\.1), [.info])
+            XCTAssertEqual(ends.first?.0.cause, .aucune)
+        }
+        for j in failed {
+            let ends = pairs.filter { $0.0.op == j.op && $0.0.outcome != .debut }
+            XCTAssertEqual(ends.map(\.0.outcome), [.erreur]); XCTAssertEqual(ends.map(\.1), [.erreur])
+            XCTAssertEqual(ends.first?.0.cause.text, Self.me + "ClaimsCocoaCancel#\(NSUserCancelledError)")
+        }
+        let urlFallback = DiagnosticEvent.fallback("export_cartes_lecture", zone: .export, error: URLError(.cancelled), ref: nil)
+        XCTAssertTrue(DiagnosticLine.event(urlFallback, at: Date(timeIntervalSince1970: 0)).contains("issue=repli cause=NSURLErrorDomain#-999"))
     }
 
-    /// Regroupement E3 par `cause.text` : deux domaines libres (même à préfixe approuvé) de même numéro → même texte ;
-    /// autre numéro → distincts.
-    func testFreeDomainsGroupByCodeOnly() {
-        let a = DiagnosticCause.from(NSError(domain: "Kyokasho.Export", code: 3))
-        let b = DiagnosticCause.from(NSError(domain: "ReaderCore.Livre", code: 3))
-        let c = DiagnosticCause.from(NSError(domain: "Kyokasho.Export", code: 4))
-        XCTAssertEqual(a.text, b.text); XCTAssertEqual(a, b)
-        XCTAssertNotEqual(a.text, c.text)
+    /// Filtre E3 réel (`DiagnosticOnceFilter.admit`) : deux domaines **qualifiés** libres de même numéro, même étape → le
+    /// premier admis, le second supprimé ; un autre numéro admis.
+    func testOnceFilterGroupsQualifiedFreeDomainsByCode() {
+        let filter = DiagnosticOnceFilter()
+        XCTAssertTrue(filter.admit("import_temporaire_attributs", .from(NSError(domain: "Kyokasho.Export", code: 3))))
+        XCTAssertFalse(filter.admit("import_temporaire_attributs", .from(NSError(domain: "ReaderCore.Livre", code: 3))))
+        XCTAssertTrue(filter.admit("import_temporaire_attributs", .from(NSError(domain: "Kyokasho.Export", code: 4))))
     }
 
-    /// Fenêtre automatique avec horloge injectée : active, l'`info` est mesurée et écrite ; expirée, ni mesure ni ligne.
+    /// `flush` borné : une remise volontairement retenue le fait rendre `false` ; la barrière est ensuite libérée.
+    func testFlushReturnsFalseWhileDeliveryIsHeld() {
+        let hold = DispatchSemaphore(value: 0), entered = DispatchSemaphore(value: 0)
+        let j = DiagnosticJourney(.export, "e", report: { e, _ in
+            if e.outcome == .etape { entered.signal(); _ = hold.wait(timeout: .now() + 5) }
+        }, wants: always, memory: { nil })
+        j.step("x")
+        XCTAssertEqual(entered.wait(timeout: .now() + 2), .success)
+        XCTAssertFalse(j.flush(timeout: 0.2), "remise retenue : échéance atteinte")
+        hold.signal()
+        XCTAssertTrue(j.flush(), "barrière libérée : remise finie")
+    }
+
+    /// Fenêtre automatique, mode manuel **éteint**, horloge injectée : active, succès admis avec `mem` ; expirée, ni mesure
+    /// supplémentaire ni issue reçue.
     func testMemoryFollowsAutomaticWindowWithInjectedClock() {
         let clock = Box(Date(timeIntervalSince1970: 1_000))
         let center = DiagnosticCenter(now: { clock.get })
         let received = Sink()
         _ = center.install(sink: { e in received.report(e, e.level) }, salt: 1)
+        center.setDetailed(false)
         center.setAutoDetail(.starting(at: clock.get))
         let calls = Box(0)
         let measure: @Sendable () -> Int? = { calls.set { $0 += 1 }; return 7 }
         let report: DiagnosticJourney.Report = { e, l in center.emit(l, e) }
         let active = DiagnosticJourney(.export, "e", report: report, wants: { center.wants($0) }, memory: measure)
-        active.succeed("e"); XCTAssertTrue(active.flush(), "remise finie à temps")
-        XCTAssertEqual(calls.get, 1); XCTAssertEqual(received.events.last { $0.op == active.op }?.memoryMB, 7)
+        active.succeed("e"); guard active.flush() else { return XCTFail("remise non finie à temps") }
+        XCTAssertEqual(calls.get, 1)
+        XCTAssertEqual(received.events.filter { $0.op == active.op }.map(\.outcome), [.debut, .succes])
+        XCTAssertEqual(received.events.last { $0.op == active.op }?.memoryMB, 7)
         clock.set { $0 = $0.addingTimeInterval(DiagnosticDetailWindow.duration + 1) }
         let expired = DiagnosticJourney(.export, "e", report: report, wants: { center.wants($0) }, memory: measure)
-        expired.succeed("e"); XCTAssertTrue(expired.flush(), "remise finie à temps")
+        expired.succeed("e"); guard expired.flush() else { return XCTFail("remise non finie à temps") }
         XCTAssertEqual(calls.get, 1, "fenêtre expirée : pas de mesure")
-        XCTAssertFalse(received.events.contains { $0.op == expired.op }, "ni ligne")
+        XCTAssertFalse(received.events.contains { $0.op == expired.op }, "ni issue reçue")
     }
 
-    /// Changement **après** la photographie (`wants` vrai, mesure faite) et **avant** `emit` : le centre refiltre, la ligne
-    /// n'est pas écrite ; une mesure faite n'impose pas la remise.
-    func testChangeAfterSnapshotBeforeEmitDropsTheLine() {
+    /// Bascule **après** la photographie (`wants` vrai, mesure faite) et juste **avant** le vrai `emit` (dans `report`) :
+    /// le centre refuse avant le récepteur, sur le même `op`. Une mesure faite n'impose pas la remise.
+    func testSwitchJustBeforeEmitIsRejectedAfterMeasurement() {
         let center = DiagnosticCenter()
         let received = Sink()
         _ = center.install(sink: { e in received.report(e, e.level) }, salt: 1)
         center.setDetailed(true)
-        let calls = Box(0)
+        let calls = Box(0), admitted = Box<[Bool]>([]), reached = Box<[DiagnosticOperation?]>([])
         let wants: DiagnosticJourney.Wants = { level in
-            let admitted = center.wants(level)
-            if level == .info { center.setDetailed(false) }   // bascule juste après la photographie
-            return admitted
+            let w = center.wants(level); if level == .info { admitted.set { $0.append(w) } }; return w
         }
-        let j = DiagnosticJourney(.export, "e", report: { e, l in center.emit(l, e) }, wants: wants,
-                                  memory: { calls.set { $0 += 1 }; return 9 })
-        j.succeed("e"); XCTAssertTrue(j.flush(), "remise finie à temps")
-        XCTAssertEqual(calls.get, 1, "mesure faite à la photographie")
-        XCTAssertFalse(received.events.contains { $0.op == j.op && $0.outcome == .succes }, "mais la ligne n'est pas écrite")
+        let report: DiagnosticJourney.Report = { e, l in
+            if e.outcome == .succes { center.setDetailed(false); reached.set { $0.append(e.op) } }
+            center.emit(l, e)
+        }
+        let j = DiagnosticJourney(.export, "e", report: report, wants: wants, memory: { calls.set { $0 += 1 }; return 9 })
+        j.succeed("e"); guard j.flush() else { return XCTFail("remise non finie à temps") }
+        XCTAssertEqual(admitted.get, [true], "photographie : admis")
+        XCTAssertEqual(calls.get, 1, "mesure faite")
+        XCTAssertEqual(reached.get, [j.op], "l'issue (avec mem) a atteint le vrai emit")
+        XCTAssertEqual(received.events.filter { $0.op == j.op }.map(\.outcome), [.debut], "mais le centre l'a refusée")
     }
 
-    /// De vraies erreurs (domaines déclarés, `NSError` libres à préfixe approuvé, annulations) jusqu'aux **octets** des
-    /// fichiers partageables d'un magasin jetable : aucune sentinelle.
-    func testSentinelsNeverReachShareableJournalBytes() throws {
-        struct ClaimsApp: Error, CustomNSError { static var errorDomain: String { "Kyokasho.Sentinelle" }; var errorCode: Int { 5 } }
+    /// De vraies erreurs jusqu'aux **octets** des fichiers partageables d'un magasin jetable : une ligne attendue par chemin
+    /// et par `op` (et `parent`), causes attendues, chaque écriture réussie, aucune sentinelle (domaine, description, chemin).
+    func testEveryPathWritesItsExpectedLineAndNoSentinel() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("a1-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = DiagnosticStore(folder: folder)
         XCTAssertEqual(store.migrate(storedRevision: 0) { _ in }, .ready)
+        let writes = Box<[Bool]>([])
         let center = DiagnosticCenter()
-        _ = center.install(sink: { e in _ = store.appendJournal(DiagnosticLine.event(e, at: Date(timeIntervalSince1970: 0)) + "\n") }, salt: 1)
-        center.setDetailed(true)
+        // Récepteur sérialisé, comme celui de l'app (une file d'écriture) : chaque parcours remet depuis sa propre file.
+        _ = center.install(sink: { e in
+            writes.set { $0.append(store.appendJournal(DiagnosticLine.event(e, at: Date(timeIntervalSince1970: 0)) + "\n")) }
+        }, salt: 1)
+        center.setDetailed(true)   // le refus est une `info`
         let report: DiagnosticJourney.Report = { e, l in center.emit(l, e) }
-        let free = NSError(domain: "Kyokasho.Sentinelle", code: 6, userInfo: [NSLocalizedDescriptionKey: "TitreSentinelle"])
-        var js: [DiagnosticJourney] = []
-        func make() -> DiagnosticJourney { let j = DiagnosticJourney(.export, "e", report: report, wants: { center.wants($0) }, memory: { nil }); js.append(j); return j }
-        make().fail("e", ClaimsApp())
-        make().fail("e", free)
-        make().fail("e", cause: .from(free))
-        make().refuse("e", cause: .from(ClaimsApp()))
-        make().transfer(DiagnosticEvent(.erreur, .export, "export_notes_lecture", outcome: .repli, cause: .from(free)))
-        let parent = make(); let child = parent.child("f"); js.append(child)
-        child.fail("f", ClaimsApp()); parent.fail("e", free)
-        js.forEach { XCTAssertTrue($0.flush(), "remise finie à temps") }
+        func make() -> DiagnosticJourney { DiagnosticJourney(.export, "e", report: report, wants: { center.wants($0) }, memory: { nil }) }
+        let free = NSError(domain: "Kyokasho.Sentinelle", code: 6,
+                           userInfo: [NSLocalizedDescriptionKey: "TitreSentinelle", NSFilePathErrorKey: "/private/Sentinelle.pdf"])
+        let me = Self.me
+        // (chemin, parcours, étape, issue, cause attendue)
+        var expected: [(String, DiagnosticJourney, String, String, String)] = []
+        let thrownType = make(); thrownType.fail("e", ClaimsApp()); expected.append(("levée, type", thrownType, "e", "erreur", me + "ClaimsApp#5"))
+        let thrownCocoa = make(); thrownCocoa.fail("e", ClaimsCocoa()); expected.append(("levée, Cocoa déclaré", thrownCocoa, "e", "erreur", me + "ClaimsCocoa#4"))
+        let thrownFree = make(); thrownFree.fail("e", free); expected.append(("levée, NSError libre", thrownFree, "e", "erreur", "autre#6"))
+        let explicitFree = make(); explicitFree.fail("e", cause: .from(free)); expected.append(("explicite", explicitFree, "e", "erreur", "autre#6"))
+        let refused = make(); refused.refuse("e", cause: .from(ClaimsApp())); expected.append(("refus", refused, "e", "refus", me + "ClaimsApp#5"))
+        let transferred = make()
+        XCTAssertTrue(transferred.transfer(DiagnosticEvent.fallback("export_notes_lecture", zone: .export, error: free, ref: nil)))
+        expected.append(("repli transféré", transferred, "export_notes_lecture", "erreur", "autre#6"))
+        let parent = make(); let child = parent.child("f")
+        child.fail("f", ClaimsCocoa()); parent.fail("e", free)
+        expected.append(("enfant", child, "f", "erreur", me + "ClaimsCocoa#4")); expected.append(("parent", parent, "e", "erreur", "autre#6"))
+        center.emit(.erreur, DiagnosticEvent.fallback("export_cartes_lecture", zone: .export, error: free, ref: nil))   // repli conservé
+        for (_, j, _, _, _) in expected { guard j.flush() else { return XCTFail("remise non finie à temps") } }
+        XCTAssertFalse(writes.get.isEmpty); XCTAssertTrue(writes.get.allSatisfy { $0 }, "chaque écriture réussie")
         let bytes = try store.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
-        let text = try XCTUnwrap(String(data: bytes, encoding: .utf8))
-        XCTAssertTrue(text.contains("autre#6"), text)
-        XCTAssertEqual(text.components(separatedBy: "\n").filter { $0.contains("erreur") }.count >= 6, true, text)
-        XCTAssertFalse(text.contains("Sentinelle"), text)
+        let lines = try XCTUnwrap(String(data: bytes, encoding: .utf8)).split(separator: "\n").map(String.init)
+        for (path, j, step, outcome, cause) in expected {
+            let mine = lines.filter { $0.contains("op=\(j.op.text) ") && !$0.contains("issue=debut") }
+            XCTAssertEqual(mine.count, 1, "\(path) : une seule issue écrite")
+            XCTAssertTrue(mine.first?.contains("étape=\(step) issue=\(outcome) cause=\(cause)") == true, "\(path) : \(mine)")
+        }
+        XCTAssertTrue(lines.contains { $0.contains("op=\(child.op.text) parent=\(parent.op.text) ") }, "enfant rattaché")
+        let kept = lines.filter { $0.contains("étape=export_cartes_lecture issue=repli") }
+        guard kept.count == 1 else { return XCTFail("repli conservé : une ligne attendue, \(kept)") }
+        XCTAssertFalse(kept[0].contains("op="), "repli conservé : sans op")
+        XCTAssertTrue(kept[0].contains("cause=autre#6"))
+        XCTAssertFalse(lines.contains { $0.contains("étape=export_notes_lecture issue=repli") }, "repli transféré : pas de doublon")
+        for line in lines { XCTAssertFalse(line.contains("Sentinelle") || line.contains("/private"), line) }
     }
 }

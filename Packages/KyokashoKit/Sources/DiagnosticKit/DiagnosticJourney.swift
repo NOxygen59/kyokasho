@@ -3,9 +3,10 @@
 
 import Foundation
 
-/// Parcours critique (PLAN-DIAG-001 E4, contrat `E4-CONTRAT-v4.md` § 2, avenant AV-DIAG-010) : une action admise dit
-/// dans le journal son début, ses étapes et **exactement une** issue terminale (`succes`, `erreur`, `annule`, `refus`),
-/// avec un même `op`, la durée sur horloge monotone et, pour l'issue seulement, la mémoire de l'app.
+/// Parcours critique (PLAN-DIAG-001 E4, contrat `E4-CONTRAT-v4.md` § 2, avenants AV-DIAG-010 et AV-DIAG-011) : un objet
+/// **réserve** son début, ses étapes et **exactement une** issue terminale (`succes`, `erreur`, `annule`, `refus`), avec
+/// un même `op`, la durée sur horloge monotone et, pour l'issue seulement, la mémoire de l'app. Ce qui est réservé est
+/// ensuite **remis** au récepteur ; l'**écriture** au journal dépend de l'app et peut manquer (voir plus bas).
 ///
 /// Invariants :
 /// - **une** issue : la première fermeture la réserve (sous verrou) ; les suivantes sont ignorées et comptées ;
@@ -17,7 +18,8 @@ import Foundation
 /// - `repli` n'est jamais une issue E4 (API fermée) ; `transfer` n'accepte qu'un repli E3 en erreur ;
 /// - aucune chaîne venue des données : étapes littérales, issue et cause fermées, nombres, `op`, `parent`, `ref`.
 ///
-/// Remise asynchrone : la ligne peut suivre l'appel de peu. L'ordre est garanti **par parcours** (par `op`), pas entre un
+/// `op` corrèle les lignes d'un objet de façon **probabiliste** (`DiagnosticOperation`, 32 bits, collision non contrôlée).
+/// Remise asynchrone : la ligne peut suivre l'appel de peu. L'ordre est garanti **par objet**, pas entre un
 /// parent et ses enfants (chacun sa file) ni avec les lignes E3. Trois états : issue **réservée** (sous verrou), événement
 /// **remis** au récepteur, ligne **écrite** par l'app (peut manquer : pas de récepteur, journal à l'écart, file pleine,
 /// écriture en échec). Le plafond porte sur les enfants **admis** au budget, pas sur les lignes écrites.
@@ -27,7 +29,8 @@ public final class DiagnosticJourney: @unchecked Sendable {
     public typealias Wants = @Sendable (DiagnosticLevel) -> Bool
     public static let center: Report = { event, level in DiagnosticCenter.shared.emit(level, event) }
     public static let centerWants: Wants = { DiagnosticCenter.shared.wants($0) }
-    /// Plafond des sous-opérations **écrites** par parcours (budget E4 seulement ; les règles E3 ne changent pas).
+    /// Plafond des sous-opérations **admises** par parcours (budget E4 seulement ; les règles E3 ne changent pas). Un
+    /// enfant admis est remis, pas forcément écrit.
     public static let childBudget = 20
 
     // MARK: Mémoire (installée une fois par l'app)
@@ -140,8 +143,9 @@ public final class DiagnosticJourney: @unchecked Sendable {
     /// Échec levé : `annule` pour une annulation reconnue (`isCancellation`), sinon `erreur` avec la cause réelle.
     @discardableResult
     public func fail(_ step: StaticString, _ error: Error, counts: [DiagnosticCount] = []) -> Bool {
-        if Self.isCancellation(error) { return close(.annule, step, cause: .aucune, counts: counts) }
-        return close(.erreur, step, cause: .from(error), counts: counts)
+        let cause = DiagnosticCause.from(error)   // une seule réduction pour décider et fermer
+        if cause.isCancellation { return close(.annule, step, cause: .aucune, counts: counts) }
+        return close(.erreur, step, cause: cause, counts: counts)
     }
 
     /// Échec **sans exception** (ex. une API qui rend `nil`) : cause fermée obligatoire (jamais `.aucune`). Une cause

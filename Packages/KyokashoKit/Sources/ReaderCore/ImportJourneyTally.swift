@@ -58,7 +58,8 @@ public struct ImportJourneyTally: Sendable, Equatable {
 
     /// Classe une erreur levée pour un fichier : **la même décision** sert à l'enfant et au bilan du parent.
     public static func file(for error: Error) -> File {
-        DiagnosticJourney.isCancellation(error) ? .cancelled : .failed(.from(error))
+        let cause = DiagnosticCause.from(error)   // une seule réduction pour l'enfant et le bilan
+        return cause.isCancellation ? .cancelled : .failed(cause)
     }
 
     /// Ferme l'enfant d'un fichier selon sa classe et l'ajoute au bilan (une seule décision pour les deux).
