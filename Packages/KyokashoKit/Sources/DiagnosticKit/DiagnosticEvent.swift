@@ -54,15 +54,15 @@ public enum DiagnosticCause: Sendable, Equatable {
     /// la forme `Module.Type`) devient `autre` ; seul son numéro reste.
     ///
     /// E4 option A, A1 (AV-DIAG-011) : c'est le **seul** endroit où naît un `DiagnosticDomain` en production. Un domaine
-    /// système n'est gardé que pour un `NSError` (classe) ou un type pont Foundation ; un `CustomNSError` qui **déclare** un
+    /// système n'est gardé que si l'erreur est rangée comme `NSError` (classe, et sur Darwin les types pont Foundation
+    /// `CocoaError`, `URLError`, `POSIXError`, `MachError`, mesuré le 01/12) ; un `CustomNSError` qui **déclare** un
     /// domaine système garde l'identité de son type (revue R2 Codex, passage 3, point 2).
     public static func from(_ error: Error) -> DiagnosticCause {
         if error is CancellationError { return .annulee }
         let ns = error as NSError
         if ns.domain == NSCocoaErrorDomain && ns.code == NSUserCancelledError { return .annulee }
         let isNSError = Swift.type(of: error) is NSError.Type
-        let bridged = error is CocoaError || error is URLError || error is POSIXError || error is MachError
-        if (isNSError || bridged) && systemDomains.contains(ns.domain) {
+        if isNSError && systemDomains.contains(ns.domain) {
             return .systeme(domain: DiagnosticDomain(attested: ns.domain), code: ns.code)
         }
         // `NSError` libre : domaine non attesté. Autre erreur Swift : l'identité vient du **type**, jamais du domaine fourni.
