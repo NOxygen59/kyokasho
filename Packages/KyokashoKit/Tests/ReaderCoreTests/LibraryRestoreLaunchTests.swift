@@ -57,7 +57,11 @@ final class LibraryRestoreLaunchTests: XCTestCase {
         let model = try source("AppModel.swift")
         let importStart = try XCTUnwrap(model.range(of: "    func importFiles("))
         let deleteStart = try XCTUnwrap(model.range(of: "    func delete("))
-        XCTAssertNotNil(model.range(of: "guard !LibraryBackupService.inProgress",
+        // E4 option A, A2 (AV-DIAG-012) : la garde de l'import passe par `ImportBatch.admit` (comportement prouvé par
+        // `ImportBatchTests.testAdmissionMatrix`) ; seul un lot admis lance le travail.
+        XCTAssertNotNil(model.range(of: "backupInProgress: { LibraryBackupService.inProgress }",
+                                    range: importStart.lowerBound..<deleteStart.lowerBound))
+        XCTAssertNotNil(model.range(of: "guard case .admitted(let journey) = admission else {",
                                     range: importStart.lowerBound..<deleteStart.lowerBound))
         XCTAssertNotNil(model.range(of: "guard !LibraryBackupService.inProgress",
                                     range: deleteStart.lowerBound..<model.endIndex))

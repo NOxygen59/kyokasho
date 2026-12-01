@@ -73,8 +73,10 @@ public struct ImportJourneyTally: Sendable, Equatable {
         }
     }
 
-    /// Ferme le parcours parent selon `outcome`.
+    /// Ferme le parcours parent selon `outcome`. Précondition : au moins un fichier enregistré (un lot admis par
+    /// `ImportBatch.admit` n'est jamais vide et `run` enregistre chaque fichier ; relecture finale GLM de `05c7c86`, n° 3).
     public func close(_ journey: DiagnosticJourney) {
+        precondition(files > 0, "bilan d'import vide : aucun fichier enregistré")
         switch outcome {
         case .success: journey.succeed("import", counts: counts)
         case .refusal: journey.refuse("import", cause: .doublon, counts: counts)
