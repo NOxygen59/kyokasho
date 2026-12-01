@@ -52,7 +52,7 @@
 ## 0. Rôles et méthode au 01/12/2026
 
 **Qui fait quoi.** NOxygen59 décide, tranche et fait les essais sur l'iPad ; il ne code pas. **Claude** planifie,
-code (dont tout le travail sensible, niveau R2), vérifie et reprend le travail des autres agents. **Codex** (réintégré
+code (par défaut tout le travail sensible, niveau R2), vérifie et reprend le travail des autres agents. **Codex** (réintégré
 le 19/11/2026) fait la revue R2 indépendante de chaque étape sensible. **GLM 5.3 Flash** fait la relecture finale du
 diff entier avant chaque push et chaque candidate. **DeepSeek** analyse. Un agent externe ne code que dans une copie
 de travail dédiée (branche `agents/<sujet>`), dans les limites d'`AGENTS.md`, relue et testée par Claude avant reprise ;
