@@ -380,6 +380,10 @@ final class DiagnosticJourneyTests: XCTestCase {
         XCTAssertEqual(DiagnosticCause.from(POSIXError(.ENOENT)).text, "NSPOSIXErrorDomain#2")
         XCTAssertEqual(DiagnosticCause.from(URLError(.timedOut)).text, "NSURLErrorDomain#\(URLError.timedOut.rawValue)")
         XCTAssertEqual(DiagnosticCause.from(NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)), .annulee)
+        let decoding = DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "TitreSentinelle"))
+        XCTAssertEqual(DiagnosticCause.from(decoding).text, "NSCocoaErrorDomain#4864", "type Foundation attesté (E3 inchangé)")
+        let encoding = EncodingError.invalidValue(0, .init(codingPath: [], debugDescription: "TitreSentinelle"))
+        XCTAssertEqual(DiagnosticCause.from(encoding).text, "NSCocoaErrorDomain#4866")
     }
 
     /// Valeur gardée = constante de la liste, lue une fois : une sous-classe dont `domain` change entre deux lectures ne

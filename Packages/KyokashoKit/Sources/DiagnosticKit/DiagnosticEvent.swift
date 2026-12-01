@@ -64,7 +64,10 @@ public enum DiagnosticCause: Sendable, Equatable {
         if error is CancellationError { return .annulee }
         let ns = error as NSError
         let (declared, code) = (ns.domain, ns.code)
-        guard Swift.type(of: error) is NSError.Type else {
+        // Attesté : rangé comme `NSError`, ou type Foundation de la liste fermée (`DecodingError`, `EncodingError` : enums
+        // Swift non rangés comme `NSError`, dont le pont donne Cocoa 4864/4866 ; lignes E3 inchangées, mesuré le 01/12).
+        let attested = Swift.type(of: error) is NSError.Type || error is DecodingError || error is EncodingError
+        guard attested else {
             // Erreur Swift : l'identité vient du **type**, jamais du domaine fourni.
             return .systeme(domain: DiagnosticDomain(attested: String(reflecting: Swift.type(of: error))), code: code)
         }
