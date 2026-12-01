@@ -380,7 +380,8 @@ final class ImportBatchTests: XCTestCase {
         }, salt: 1)
         center.setDetailed(true)
         // Marqueurs distincts par source.
-        let names = ["NomSecret-α.pdf", "panne.pdf", "doublon.cbz"] + (0..<17).map { "f\($0).pdf" } + ["tu.pdf", "panne3.pdf"]
+        let names = ["NomSecret-α.pdf", "panne.pdf", "doublon.cbz", "reutilise.pdf", "pages.cbz"] + (0..<15).map { "f\($0).pdf" }
+            + ["tu.pdf", "panne3.pdf"]
         let paths = names.map { URL(fileURLWithPath: "/private/CheminSecret/\($0)") }
         var h = hooks(Calls())
         h.importOne = { url, _ in
@@ -390,7 +391,8 @@ final class ImportBatchTests: XCTestCase {
                               userInfo: [NSLocalizedDescriptionKey: "DescriptionSecrete", NSFilePathErrorKey: url.path])
             }
             let doc = ImportBatchTests.document("id-\(stem)", title: "TitreSecret")
-            return ImportResult(document: doc, isNew: !stem.hasPrefix("doublon"))
+            return ImportResult(document: doc, isNew: !stem.hasPrefix("doublon") && !stem.hasPrefix("reutilise"),
+                                skippedPages: stem.hasPrefix("pages") ? 3 : 0)
         }
         let filter = DiagnosticOnceFilter()
         h.cleanUp = { url in
@@ -419,32 +421,45 @@ final class ImportBatchTests: XCTestCase {
 
         let bytes = try store.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
         let lines = try XCTUnwrap(String(data: bytes, encoding: .utf8)).split(separator: "\n").map(String.init)
-        let parsed = lines.map(Self.fields)
-        // Racine : un début, une issue, bilan complet.
-        let rootLines = parsed.filter { $0["op"] == journey.op.text }
-        XCTAssertEqual(rootLines.map { $0["issue"] }, ["debut", "succes"])
-        XCTAssertEqual(rootLines.last?["fichiers"], "22"); XCTAssertEqual(rootLines.last?["utiles"], "19")
-        XCTAssertEqual(rootLines.last?["erreurs"], "2"); XCTAssertEqual(rootLines.last?["refus"], "1")
-        XCTAssertEqual(rootLines.last?["enfants_tus"], "2")
-        // Enfants visibles : les 20 premiers, chacun un début et une issue sous la racine ; les tus : aucune ligne.
-        let visible = Array(children.all.prefix(DiagnosticJourney.childBudget)), silenced = Array(children.all.dropFirst(DiagnosticJourney.childBudget))
-        for (index, child) in visible.enumerated() {
-            let mine = parsed.filter { $0["op"] == child.op.text }
-            XCTAssertEqual(mine.map { $0["issue"] }, ["debut", mine.last?["issue"]].compactMap { $0 }, "enfant \(index)")
-            XCTAssertEqual(mine.count, 2, "un début et une issue : enfant \(index)")
-            XCTAssertTrue(mine.allSatisfy { $0["parent"] == journey.op.text && $0["étape"] == "import_fichier" }, "enfant \(index)")
+        // Champs significatifs de chaque ligne (la durée `t` varie) ; comparaison de **tout** le fichier à l'ensemble
+        // attendu, sans ordre entre opérations, sans ligne inconnue ni doublon.
+        let actual = lines.map { Self.fields($0).filter { $0.key != "t" } }
+        let visible = Array(children.all.prefix(DiagnosticJourney.childBudget))
+        XCTAssertEqual(visible.count, 20); XCTAssertEqual(children.all.count, 22)
+        let root = journey.op.text
+        var expected: [[String: String]] = [
+            ["op": root, "étape": "import", "issue": "debut"],
+            ["op": root, "étape": "import", "issue": "succes", "fichiers": "22", "utiles": "19", "erreurs": "2", "annules": "0",
+             "refus": "1", "enfants_tus": "2"],
+            ["étape": "import_copie_non_effacee", "issue": "repli", "cause": "NSCocoaErrorDomain#513"],
+        ]
+        let ends: [[String: String]] = [
+            ["issue": "succes"], ["issue": "erreur", "cause": "NSCocoaErrorDomain#257"], ["issue": "refus", "cause": "doublon"],
+            ["issue": "succes", "reutilise": "1"], ["issue": "succes", "pages_ignorees": "3"],
+        ] + Array(repeating: ["issue": "succes"], count: 15)
+        for (child, end) in zip(visible, ends) {
+            let base = ["op": child.op.text, "parent": root, "étape": "import_fichier"]
+            expected.append(base.merging(["issue": "debut"]) { $1 })
+            expected.append(base.merging(end) { $1 })
         }
-        func end(_ i: Int) -> [String: String]? { parsed.last { $0["op"] == visible[i].op.text } }
-        XCTAssertEqual(end(0)?["issue"], "succes"); XCTAssertNil(end(0)?["cause"])
-        XCTAssertEqual(end(1)?["issue"], "erreur"); XCTAssertEqual(end(1)?["cause"], "NSCocoaErrorDomain#257")
-        XCTAssertEqual(end(2)?["issue"], "refus"); XCTAssertEqual(end(2)?["cause"], "doublon")
-        for child in silenced { XCTAssertFalse(lines.contains { $0.contains("op=\(child.op.text)") }, "enfant tu : aucune ligne") }
-        XCTAssertEqual(Set(parsed.compactMap { $0["parent"] }).count, 1)
-        // Repli de nettoyage : à part, sans op ni parent ; copie absente (Cocoa 4) silencieuse.
-        let fallbacks = parsed.filter { $0["étape"] == "import_copie_non_effacee" }
-        XCTAssertEqual(fallbacks.count, 1)
-        XCTAssertEqual(fallbacks.first?["issue"], "repli"); XCTAssertEqual(fallbacks.first?["cause"], "NSCocoaErrorDomain#513")
-        XCTAssertNil(fallbacks.first?["op"]); XCTAssertNil(fallbacks.first?["parent"])
+        func key(_ d: [String: String]) -> String { d.keys.sorted().map { "\($0)=\(d[$0]!)" }.joined(separator: " ") }
+        func matches(_ got: [[String: String]]) -> Bool { got.map(key).sorted() == expected.map(key).sorted() }
+        XCTAssertTrue(matches(actual), "journal ≠ attendu :\n\(actual.map(key).sorted().joined(separator: "\n"))")
+        // Le comparateur rejette bien les défauts visés par la revue (auto-contrôle) :
+        var debutInsteadOfEnd = actual
+        if let i = debutInsteadOfEnd.firstIndex(where: { $0["op"] == visible[10].op.text && $0["issue"] == "succes" }) {
+            debutInsteadOfEnd[i]["issue"] = "debut"
+        }
+        XCTAssertFalse(matches(debutInsteadOfEnd), "un début à la place d'une issue doit échouer")
+        XCTAssertFalse(matches(actual + [["op": "deadbeef", "parent": root, "étape": "import_fichier", "issue": "succes"]]),
+                       "une ligne parasite doit échouer")
+        var missingCount = actual
+        if let i = missingCount.firstIndex(where: { $0["op"] == root && $0["issue"] == "succes" }) { missingCount[i]["annules"] = nil }
+        XCTAssertFalse(matches(missingCount), "un compteur manquant doit échouer")
+        XCTAssertFalse(matches(actual + [actual[0]]), "une ligne en double doit échouer")
+        for child in children.all.dropFirst(DiagnosticJourney.childBudget) {
+            XCTAssertFalse(lines.contains { $0.contains("op=\(child.op.text)") }, "enfant tu : aucune ligne")
+        }
         for line in lines {
             for leak in ["NomSecret", "α", "TitreSecret", "CheminSecret", "DescriptionSecrete", ".pdf", ".cbz"] {
                 XCTAssertFalse(line.contains(leak), line)
