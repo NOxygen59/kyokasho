@@ -70,8 +70,12 @@ final class BackupJourneyTests: XCTestCase {
         XCTAssertTrue(ExportPreflightTests.same(got, expected),
                       "journal ≠ attendu :\n\(got.map(ExportPreflightTests.key).sorted().joined(separator: "\n"))", file: file, line: line)
         // Par objet (même `op` **et** même `parent`, jamais l'`op` seul) : suite exacte des étapes nommées et issues, dans
-        // l'ordre attendu — début, jalons nommés dans leur ordre, une issue. Aucun ordre entre objets.
-        for object in objects {
+        // l'ordre attendu — début, jalons nommés dans leur ordre, une issue. Aucun ordre entre objets. `op` est tiré au
+        // hasard sans contrôle de collision (v5 § 1) : si deux objets du scénario partagent la même clé (`op`, `parent`),
+        // leurs suites sont indiscernables et seule la comparaison d'ordre est écartée pour eux ; la comparaison complète
+        // en multiplicité, `flush` et `extraFinishes` ci-dessus restent appliqués.
+        let keys = objects.map { "\($0.op.text)|\($0.parent?.text ?? "")" }
+        for (index, object) in objects.enumerated() where keys.filter({ $0 == keys[index] }).count == 1 {
             func mine(_ lines: [Line]) -> [String] {
                 lines.filter { $0.fields["op"] == object.op.text && $0.fields["parent"] == object.parent?.text }
                     .map { "\($0.fields["étape"]!)/\($0.fields["issue"]!)" }
