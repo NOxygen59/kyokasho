@@ -92,8 +92,9 @@ Relever le code de sortie de chaque commande. Avec `tee`, `set -o pipefail` le c
 `scripts/verifier_tout.sh` rejoue les contrôles locaux dans l'ordre, depuis la racine du dépôt, et laisse une trace
 datée : génération du projet Xcode (`xcodegen generate -q`, seulement si l'outil est présent), `swift test` du paquet
 `KyokashoKit`, `python3 -m unittest discover -s tests`, compilation iOS générique sur le simulateur
-(`xcodebuild … -derivedDataPath build/verif build CODE_SIGNING_ALLOWED=NO -quiet`) et
-`python3 scripts/check_documentation.py`.
+(`xcodebuild … -derivedDataPath build/verif build CODE_SIGNING_ALLOWED=NO -quiet`), nom **effectif** du module de
+l'app en Debug et en Release (`scripts/verifier_nom_module.sh`, qui interroge `xcodebuild -showBuildSettings` et exige
+`PRODUCT_MODULE_NAME = Kyokasho` : diagnostics E4 A4) et `python3 scripts/check_documentation.py`.
 
 ```sh
 ./scripts/verifier_tout.sh; echo "code de sortie : $?"

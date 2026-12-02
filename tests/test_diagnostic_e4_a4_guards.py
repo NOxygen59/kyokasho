@@ -192,8 +192,10 @@ class E4A4ExportGuards(unittest.TestCase):
     def test_app_module_name_is_the_target_name(self):
         """Nom effectif du module = nom de la cible : aucun `PRODUCT_MODULE_NAME` dans `project.yml` ni dans les
         `.xcconfig` versionnés qu'il applique. L'appartenance à `approvedModules` est prouvée à l'exécution
-        (`ExportA4Tests.testAppModuleIsInTheExecutedSetAndTheRealMarkerRendersAsIs`). Limite : `Local.xcconfig`,
-        privé et non versionné, n'est pas inspecté."""
+        (`ExportA4Tests.testAppModuleIsInTheExecutedSetAndTheRealMarkerRendersAsIs`). Garde de texte d'appoint
+        seulement : elle ne suit ni les inclusions ni les chemins entre guillemets. La preuve qui fait foi est le nom
+        **effectif** demandé à Xcode en Debug et en Release (`scripts/verifier_nom_module.sh`, lancé par
+        `verifier_tout.sh` ; câblage gardé par le test suivant)."""
         project = (ROOT / "project.yml").read_text(encoding="utf-8")
         target = cut(project, "\n  Kyokasho:\n")
         self.assertIn("type: application", target)
@@ -203,6 +205,17 @@ class E4A4ExportGuards(unittest.TestCase):
         self.assertEqual(sorted(set(configs)), ["App/Config/App.xcconfig"])
         for config in sorted(set(configs)) + ["App/Config/App.xcconfig"]:
             self.assertNotIn("PRODUCT_MODULE_NAME", (ROOT / config).read_text(encoding="utf-8"), config)
+
+    def test_effective_module_name_check_is_wired(self):
+        """`verifier_tout.sh` (profil complet) lance la preuve Xcode et compte son échec ; le script interroge Debug et
+        Release et exige exactement `Kyokasho`."""
+        script = (ROOT / "scripts" / "verifier_nom_module.sh").read_text(encoding="utf-8")
+        self.assertIn('ATTENDU="Kyokasho"', script)
+        self.assertIn("for CONFIG in Debug Release; do", script)
+        self.assertIn("-target Kyokasho -configuration \"$CONFIG\" -showBuildSettings", script)
+        verif = (ROOT / "scripts" / "verifier_tout.sh").read_text(encoding="utf-8")
+        self.assertIn('if "$ROOT/scripts/verifier_nom_module.sh" >"$JOURNAUX/module.log" 2>&1; then', verif)
+        self.assertIn('ajouter_echec "nom du module"', verif)
 
 if __name__ == "__main__":
     unittest.main()
