@@ -91,8 +91,8 @@ public enum ReviewStoreReads {
 /// aussi l'ouverture d'AnkiMobile et le rafraîchissement.
 ///
 /// E4 L5 (`E4-L5-CONTRAT.md`) : une racine `carte_ajout` par appel, ouverte avant la recherche de doublon, fermée une fois
-/// par branche. Les replis indépendants (doublon illisible, média) restent des lignes E3 ; le refus d'écriture n'a qu'une
-/// ligne, l'issue `erreur` à l'étape `cartes_ajout_echec`.
+/// par branche. Les replis indépendants (doublon illisible, média) restent des lignes E3 ; l'échec d'écriture n'a
+/// qu'une ligne, l'issue à l'étape `cartes_ajout_echec` (`erreur`, ou `annule` sans cause si l'annulation est attestée).
 public enum ReviewCardWriter {
     public enum Outcome: Equatable {
         /// Une carte de cette clé est en base (avant la garde paquet/modèle, comme avant).
