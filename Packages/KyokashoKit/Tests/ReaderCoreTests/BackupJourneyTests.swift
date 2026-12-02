@@ -249,6 +249,24 @@ final class BackupJourneyTests: XCTestCase {
         try assertJournal([p], expected)
     }
 
+    /// Annulation attestée au stade du marqueur : succès de l'enfant (comptes gardés), parent `annule` sans cause ni
+    /// comptes. Scénario isolé (une seule paire parent-enfant).
+    func testMarkerCancellationKeepsChildSuccessAndCancelsParent() throws {
+        let p = BackupJourney.confirmation(sink: sink), c = BackupJourney.backup(parent: p, sink: sink)
+        BackupJourney.backedUp(c, inChosenFolder: true, removed: 4)
+        BackupJourney.close(p, "restauration_confirmation", error: CancellationError())
+        try assertJournal([c, p], [line(p, "restauration_confirmation", "debut"), line(c, "sauvegarde_securite", "debut"),
+                                   line(c, "sauvegarde_securite", "succes", counts: ["dossier": "1", "effacees": "4"]),
+                                   line(p, "restauration_confirmation", "annule")])
+    }
+
+    /// Vérification annulée (annulation levée, ici Cocoa) : `annule` sans cause. Scénario isolé.
+    func testVerificationCancellationHasNoCause() throws {
+        let j = BackupJourney.verification(sink: sink)
+        BackupJourney.close(j, "restauration_verification", error: CocoaError(.userCancelled))
+        try assertJournal([j], [line(j, "restauration_verification", "debut"), line(j, "restauration_verification", "annule")])
+    }
+
     /// Marqueur qui lève : succès de l'enfant, erreur du parent ; marqueur écrit : deux succès.
     func testMarkerFailureAndSuccess() throws {
         let p1 = BackupJourney.confirmation(sink: sink), c1 = BackupJourney.backup(parent: p1, sink: sink)
