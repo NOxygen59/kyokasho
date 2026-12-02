@@ -210,6 +210,10 @@ final class OCRPageJourneyTests: XCTestCase {
         var used = Set<Int>()
         for (i, object) in objects.enumerated() where !shared.contains(keys[i]) {
             let lines = mine(object)
+            // Objet en trop (ex. parcours ouvert sur un cache réutilisé) : échec nommé, jamais un débordement d'indice.
+            guard i < expected.count else {
+                XCTFail("parcours en trop (objet \(i)) : \(steps(lines))", file: file, line: line); continue
+            }
             var index = i
             if interchangeable.contains(i) {
                 guard let match = free.first(where: { steps(expected[$0]) == steps(lines) }) else {
