@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import GRDB
 import ReaderCore
 import SwiftUI
@@ -83,8 +84,24 @@ enum LibraryBackupService {
     @MainActor
     /// `step` (recette 1.5.6, 4.2) : avancement affiché, sur le fil principal — fraction des fichiers écrits, puis
     /// `nil` avec un libellé pour la vérification et la copie, qui ne se mesurent pas.
-    static func backup(_ model: AppModel, fingerprint: Bool = false,
+    /// E4 L3 (`E4-L3-CONTRAT.md`) : enveloppe du parcours `sauvegarde` (ou `sauvegarde_securite`, enfant de `parent`) ;
+    /// ouvert avant toute garde, corps appelé une fois, même résultat ou même erreur relancée. Rien d'autre ne change.
+    static func backup(_ model: AppModel, fingerprint: Bool = false, parent: DiagnosticJourney? = nil,
                        step: @escaping @MainActor (Double?, String) -> Void = { _, _ in }) async throws -> Result {
+        let journey = BackupJourney.backup(parent: parent)
+        do {
+            let result = try await performBackup(model, fingerprint: fingerprint, journey: journey, step: step)
+            BackupJourney.backedUp(journey, inChosenFolder: result.inChosenFolder, removed: result.removed)
+            return result
+        } catch {
+            BackupJourney.backupFailed(journey, error: error)
+            throw error
+        }
+    }
+
+    @MainActor
+    private static func performBackup(_ model: AppModel, fingerprint: Bool, journey: DiagnosticJourney,
+                                      step: @escaping @MainActor (Double?, String) -> Void) async throws -> Result {
         guard !inProgress else { throw fail(String(localized: "Une sauvegarde est déjà en cours.")) }
         // R-3 : une restauration est programmée. Une nouvelle sauvegarde pourrait retirer, par la rotation, la copie de
         // sécurité sur laquelle elle s'appuie : refus jusqu'au redémarrage (qui applique la restauration).
@@ -134,6 +151,7 @@ enum LibraryBackupService {
                     }
                 }
             }.value
+            journey.step("archive") // E4 L3 : archive écrite et relue en entier
         } catch {
             LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface_echec") // E3 site 5
             throw error
@@ -149,6 +167,7 @@ enum LibraryBackupService {
         let verified = fingerprint ? try DocumentImporter.sha256(of: zip) : nil // R-3 : archive déjà vérifiée en entier
         step(nil, String(localized: "Copie dans « \(folder.lastPathComponent) »…"))
         try fm.copyItem(at: zip, to: target)
+        journey.step("copie") // E4 L3 : copiée dans le dossier choisi (avant la rotation)
         LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface") // E3 site 6
         let removed = LibraryBackupHousekeeping.rotate(in: folder, keep: keep) // E3 site 7
         Diagnostics.log("sauvegarde : écrite, \(removed) ancienne(s) effacée(s)", "sauvegarde") // AV4-04 : sans nom
@@ -218,8 +237,22 @@ enum LibraryBackupService {
     struct Prepared: Identifiable { let id: String; let name: String; let manifest: LibraryBackup.Manifest }
 
     /// Étape 1 (rien de modifié) : vérifier et extraire la sauvegarde dans le dossier de préparation.
+    /// E4 L3 : enveloppe du parcours `restauration_verification` (même résultat ou même erreur relancée).
     @MainActor
     static func verifyRestore(from file: URL) async throws -> Prepared {
+        let journey = BackupJourney.verification()
+        do {
+            let prepared = try await performVerifyRestore(from: file)
+            journey.succeed("restauration_verification")
+            return prepared
+        } catch {
+            BackupJourney.close(journey, "restauration_verification", error: error)
+            throw error
+        }
+    }
+
+    @MainActor
+    private static func performVerifyRestore(from file: URL) async throws -> Prepared {
         guard !FileManager.default.fileExists(atPath: LibraryRestore.markerURL(support: support).path) else {
             throw fail(String(localized: "Une restauration est déjà prête : ferme puis rouvre l'app."))
         }
@@ -241,12 +274,27 @@ enum LibraryBackupService {
 
     /// Étape 2, après accord : sauvegarde de sécurité de l'état actuel (obligatoire, dans le dossier choisi), vérifiée
     /// sur place (R-3), puis marqueur. La restauration s'applique au prochain lancement de l'app.
+    /// E4 L3 : enveloppe du parcours `restauration_confirmation`, parent de la copie de sécurité ; succès = marqueur
+    /// écrit (restauration programmée, pas appliquée). Même résultat ou même erreur relancée.
     @MainActor
     static func confirmRestore(_ model: AppModel, _ prepared: Prepared) async throws -> Result {
+        let journey = BackupJourney.confirmation()
+        do {
+            let safety = try await performConfirmRestore(model, prepared, journey: journey)
+            journey.succeed("restauration_confirmation")
+            return safety
+        } catch {
+            BackupJourney.close(journey, "restauration_confirmation", error: error)
+            throw error
+        }
+    }
+
+    @MainActor
+    private static func performConfirmRestore(_ model: AppModel, _ prepared: Prepared, journey: DiagnosticJourney) async throws -> Result {
         let staging = LibraryRestore.stagingURL(support: support, id: prepared.id)
         do {
             guard folder != nil else { throw fail(String(localized: "Choisis d'abord un dossier de sauvegarde : la copie de sécurité y sera écrite.")) }
-            let safety = try await backup(model, fingerprint: true)
+            let safety = try await backup(model, fingerprint: true, parent: journey)
             // R-3 : aucun marqueur sans copie de sécurité **réellement** dans le dossier choisi, relue après la rotation
             // (signet relu, fichier présent, même empreinte que l'archive vérifiée). Sinon refus : rien n'est remplacé.
             let refused = fail(String(localized: "La copie de sécurité n'a pas pu être vérifiée dans ton dossier de sauvegarde : rien n'a été remplacé."))
@@ -269,6 +317,7 @@ enum LibraryBackupService {
     static func discardRestore(_ prepared: Prepared) {
         LibraryBackupHousekeeping.removeTemporary(LibraryRestore.stagingURL(support: support, id: prepared.id),
                                                   step: "restauration_preparation_non_effacee_abandon") // E3 site 10
+        BackupJourney.abandoned() // E4 L3 : après la tentative d'effacement, quel qu'en soit le résultat
     }
 
     private static func fail(_ text: String) -> NSError {
