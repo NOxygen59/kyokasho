@@ -1,6 +1,182 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Diagnostics et sécurité": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics and safety"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics et sécurité"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断与安全"
+          }
+        }
+      }
+    },
+    "Diagnostic : le journal dit maintenant si un import, un export, une sauvegarde, une lecture OCR, un ajout de cartes ou une réponse de révision a réussi, échoué ou été annulé, et pourquoi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics: the journal now says whether an import, export, backup, OCR reading, card addition or review answer succeeded, failed or was cancelled, and why."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostic : le journal dit maintenant si un import, un export, une sauvegarde, une lecture OCR, un ajout de cartes ou une réponse de révision a réussi, échoué ou été annulé, et pourquoi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断：日志现在会记录导入、导出、备份、OCR 识别、添加卡片或复习作答是成功、失败还是取消，以及原因。"
+          }
+        }
+      }
+    },
+    "Diagnostic : quand le mode diagnostic est allumé, les blocages de l'écran sont notés.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics: when diagnostic mode is on, screen freezes are recorded."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostic : quand le mode diagnostic est allumé, les blocages de l'écran sont notés."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断：开启诊断模式时，会记录界面卡顿。"
+          }
+        }
+      }
+    },
+    "Un message s'affiche quand les réglages, les dictionnaires, un modèle importé ou les cartes à exporter ne peuvent pas être lus, ou quand une carte ne peut pas être enregistrée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A message is shown when settings, dictionaries, an imported model or cards to export cannot be read, or when a card cannot be saved."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un message s'affiche quand les réglages, les dictionnaires, un modèle importé ou les cartes à exporter ne peuvent pas être lus, ou quand une carte ne peut pas être enregistrée."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当设置、词典、已导入的模型或要导出的卡片无法读取，或卡片无法保存时，会显示提示。"
+          }
+        }
+      }
+    },
+    "Restauration : elle n'est préparée qu'après vérification de la copie de sécurité dans ton dossier ; sinon rien n'est remplacé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore: it is only prepared after the safety copy in your folder has been verified; otherwise nothing is replaced."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restauration : elle n'est préparée qu'après vérification de la copie de sécurité dans ton dossier ; sinon rien n'est remplacé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复：只有在验证文件夹中的安全副本后才会准备恢复；否则不会替换任何内容。"
+          }
+        }
+      }
+    },
+    "Modification des pages : des brouillons illisibles ne sont plus pris pour absents, donc plus écrasés.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page changes: unreadable drafts are no longer treated as missing, so they are no longer overwritten."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modification des pages : des brouillons illisibles ne sont plus pris pour absents, donc plus écrasés."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面修改：无法读取的草稿不再被当作不存在，因此不会再被覆盖。"
+          }
+        }
+      }
+    },
+    "Export : si les annotations ne peuvent pas être lues, il s'arrête avec un message au lieu de produire un fichier incomplet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export: if annotations cannot be read, it stops with a message instead of producing an incomplete file."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export : si les annotations ne peuvent pas être lues, il s'arrête avec un message au lieu de produire un fichier incomplet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出：如果无法读取批注，会停止并显示提示，而不是生成不完整的文件。"
+          }
+        }
+      }
+    },
+    "Thèmes : les fonds dessinés s'affichent aussi dans la nouvelle présentation, y compris celui de Riso.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Themes: drawn backgrounds also appear in the new layout, including Riso's."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thèmes : les fonds dessinés s'affichent aussi dans la nouvelle présentation, y compris celui de Riso."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题：手绘背景在新版界面中也会显示，包括 Riso。"
+          }
+        }
+      }
+    },
     "Thèmes, fenêtres et diagnostics": {
       "localizations": {
         "en": {

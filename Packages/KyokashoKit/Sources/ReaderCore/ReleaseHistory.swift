@@ -9,6 +9,17 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidate locale, sans release GitHub.
+        ReleaseNotes("1.6.6", "2026-11-25", published: false, String(localized: "Thèmes, fenêtres et diagnostics", bundle: .main), added: [
+                String(localized: "Cinq nouveaux thèmes : Genkō, Riso, Shōwa, Kokuban et Contour, chacun avec son fond dessiné.", bundle: .main),
+                String(localized: "Fenêtres étroites (Split View, fenêtre libre) : les barres du lecteur s'adaptent, le panneau d'étude ne les cache plus, et les boutons qui ne tiennent pas passent dans « … ».", bundle: .main),
+                String(localized: "Diagnostic : après un arrêt inattendu, « Session précédente non clôturée » s'affiche, et le journal est détaillé pendant 24 h ; travaux en cours, alertes mémoire et chaleur y sont notés.", bundle: .main),
+                String(localized: "Diagnostic : essai des rapports d'iOS (MetricKit), à allumer dans Réglages → Diagnostic.", bundle: .main),
+            ], fixed: [
+                String(localized: "Journal de diagnostic : plus aucun titre de livre, chemin, texte ni message d'erreur brut ; l'ancien journal est mis à l'écart et n'est jamais partagé.", bundle: .main),
+                String(localized: "Reprendre : ✕ rouge tant que l'onglet est ouvert, pastille bleue quand la rangée est repliée, et un livre rouvert revient dans la rangée.", bundle: .main),
+                String(localized: "Onglet du livre : son titre ne disparaît plus quand la place manque.", bundle: .main),
+            ]),
         ReleaseNotes("1.6.5", "2026-11-24", String(localized: "Correctifs de la refonte", bundle: .main), added: [
                 String(localized: "Accueil : la rangée Reprendre se replie en pastilles rondes, et chaque carte a son ✕ pour fermer l'onglet ou retirer le livre.", bundle: .main),
                 String(localized: "Carte « Aujourd'hui » : les minutes lues et les jours de série, avec une flamme.", bundle: .main),
