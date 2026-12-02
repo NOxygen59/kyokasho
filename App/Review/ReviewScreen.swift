@@ -216,6 +216,7 @@ struct ReviewScreen: View {
                 later = nil
             }
         } catch {
+            Diagnostics.failure("revision_carte_suivante", zone: .revision, error: error, documentId: nil)
             self.error = error.localizedDescription
             current = nil
         }
@@ -229,8 +230,9 @@ struct ReviewScreen: View {
         // Durée plafonnée à 60 s (une pause ne fausse pas les stats), comme Anki.
         let duration = min(60, now.timeIntervalSince(shownAt))
         do {
-            let (updated, log) = try ReviewScheduler(settings: review.settings).review(card, grade: grade, now: now, duration: duration)
-            let saved = try review.store.record(updated, log: log)
+            // E4 L5 (ReviewKit) : même calcul et même enregistrement, dans un parcours.
+            let saved = try ReviewJourney.answer(card, grade: grade, settings: review.settings, store: review.store, now: now,
+                                                 duration: duration)
             if let id = saved.id { undoStack.append(Undo(before: card, logId: id, grade: grade)) }
             reviewed += 1
             if grade == .again { again += 1 }
@@ -243,7 +245,7 @@ struct ReviewScreen: View {
     private func undo() {
         guard let last = undoStack.popLast() else { return }
         do {
-            try review.store.undo(restoring: last.before, logId: last.logId)
+            try ReviewJourney.undo(restoring: last.before, logId: last.logId, store: review.store)
             reviewed = max(0, reviewed - 1)
             if last.grade == .again { again = max(0, again - 1) }
             review.refresh()

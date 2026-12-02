@@ -213,19 +213,15 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
         assertFallback(events.first, "cartes_media_audio_non_enregistre", cause: expected)
     }
 
-    func testCardWriteRefusalIsWriteFailedAndEmits() throws {
+    func testCardWriteRefusalIsWriteFailedWithoutFallback() throws {
         _ = try deckId
         _ = try templateId
         try execute("CREATE TRIGGER refus BEFORE INSERT ON card BEGIN SELECT RAISE(ABORT, 'refus'); END")
-        let expected = try measured {
-            try self.store.add(StudyCard(deckId: try self.deckId, templateId: try self.templateId, key: "témoin", fields: [:]))
-        }
         XCTAssertEqual(try write(image: Data("img".utf8)), .writeFailed)
         XCTAssertNil(try store.card(key: "図|ず"), "aucune carte")
         XCTAssertFalse(try store.decks().isEmpty, "les lectures restent possibles")
         XCTAssertEqual(try mediaFiles().count, 1, "média déjà écrit, non nettoyé (comme avant)")
-        XCTAssertEqual(events.count, 1)
-        assertFallback(events.first, "cartes_ajout_echec", cause: expected)
+        XCTAssertTrue(events.isEmpty, "E4 L5 : l'échec est l'issue du parcours (ReviewJourneyTests), plus un repli")
     }
 
     /// Lecture de doublon en erreur : l'écriture est tentée comme avant (ici elle échoue aussi, la table manquant), ce qui
@@ -234,11 +230,9 @@ final class ReviewDiagnosedOperationsTests: XCTestCase {
         let deck = try deckId, template = try templateId
         try execute("ALTER TABLE card RENAME TO card_cache")
         let lookup = try measured { try self.store.card(key: "図|ず") }
-        let insert = try measured { try self.store.add(StudyCard(deckId: deck, templateId: template, key: "témoin", fields: [:])) }
         XCTAssertEqual(try write(deck: .some(deck), template: .some(template)), .writeFailed)
-        XCTAssertEqual(events.count, 2)
+        XCTAssertEqual(events.count, 1, "l'échec d'écriture est l'issue du parcours L5, pas un repli")
         assertFallback(events.first, "cartes_doublon_lecture_ajout", cause: lookup)
-        assertFallback(events.last, "cartes_ajout_echec", cause: insert)
         XCTAssertEqual(fieldsBuilt, 1)
         XCTAssertEqual(inserts, 1, "l'écriture a bien été tentée")
     }

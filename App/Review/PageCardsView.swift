@@ -292,11 +292,14 @@ struct PageCardsView: View {
                                       meaning: entry.meaning.trimmingCharacters(in: .whitespacesAndNewlines),
                                       sentence: sentence, source: source)
         }
+        let journey = ReviewJourney.page(documentId: document.id) // E4 L5
         do {
             let added = try await review.addPageCards(fields, documentId: document.id, page: page)
+            ReviewJourney.pageAdded(journey, requested: fields.count, added: added)
             message = String(localized: "\(added) carte(s) ajoutée(s), \(fields.count - added) doublon(s) ignoré(s).")
             Diagnostics.log("Cartes p. \(page) : \(added) ajoutées", "cartes")
         } catch {
+            ReviewJourney.pageFailed(journey, error)
             self.error = String(localized: "Ajout impossible : \(error.localizedDescription)")
             Diagnostics.error("Cartes p. \(page) : \(Diagnostics.describe(error))", "cartes")
         }

@@ -89,6 +89,10 @@ public enum ReviewStoreReads {
 /// Décision d'écriture d'une carte, **déplacée telle quelle** depuis `ReviewModel.addCard` (même ordre) : recherche de
 /// doublon, garde paquet/modèle, image, audio, carte. Le cache de clés de l'app est consulté avant l'appel ; l'app garde
 /// aussi l'ouverture d'AnkiMobile et le rafraîchissement.
+///
+/// E4 L5 (`E4-L5-CONTRAT.md`) : une racine `carte_ajout` par appel, ouverte avant la recherche de doublon, fermée une fois
+/// par branche. Les replis indépendants (doublon illisible, média) restent des lignes E3 ; le refus d'écriture n'a qu'une
+/// ligne, l'issue `erreur` à l'étape `cartes_ajout_echec`.
 public enum ReviewCardWriter {
     public enum Outcome: Equatable {
         /// Une carte de cette clé est en base (avant la garde paquet/modèle, comme avant).
@@ -106,11 +110,19 @@ public enum ReviewCardWriter {
     public static func write(store: ReviewStore, key: String, makeFields: () -> [String: String], deckId: Int64?,
                              templateId: Int64?, image: Data?, audio: (Data, String)?, tags: [String],
                              documentId: String?, page: Int?, report: ReviewStoreReads.Report = ReviewStoreReads.center,
-                             insert: ((StudyCard) throws -> StudyCard)? = nil) -> Outcome {
+                             insert: ((StudyCard) throws -> StudyCard)? = nil,
+                             make: ReviewJourney.Make = ReviewJourney.app) -> Outcome {
+        let journey = make(.cartes, "carte_ajout", documentId)
         // `insert` : nil dans l'app (écriture réelle `store.add`) ; un test passe une fermeture qui compte puis l'appelle.
         let insert = insert ?? { try store.add($0) }
-        if ReviewStoreReads.cardExists(store, key: key, step: "cartes_doublon_lecture_ajout", report: report) { return .duplicate }
-        guard let deckId, let templateId else { return .noDeckOrTemplate }
+        if ReviewStoreReads.cardExists(store, key: key, step: "cartes_doublon_lecture_ajout", report: report) {
+            journey.refuse("carte_ajout", cause: .doublon)
+            return .duplicate
+        }
+        guard let deckId, let templateId else {
+            journey.refuse("carte_ajout_sans_paquet")
+            return .noDeckOrTemplate
+        }
         var fields = makeFields()
         if let image, let name = ReviewStoreReads.addMedia(store, data: image, extension: "jpg",
                                                            step: "cartes_media_image_non_enregistre", report: report) {
@@ -122,8 +134,13 @@ public enum ReviewCardWriter {
         }
         let card = StudyCard(deckId: deckId, templateId: templateId, key: key, fields: fields,
                              tags: tags, sourceDocumentId: documentId, sourcePage: page)
-        do { return .added(try insert(card)) } catch {
-            ReviewStoreReads.fallback("cartes_ajout_echec", error, filter: nil, report: report)
+        do {
+            let added = try insert(card)
+            journey.succeed("carte_ajout", counts: [DiagnosticCount("image", added.fields["Image"] == nil ? 0 : 1),
+                                                    DiagnosticCount("audio", added.fields["Audio"] == nil ? 0 : 1)])
+            return .added(added)
+        } catch {
+            journey.fail("cartes_ajout_echec", error)
             return .writeFailed
         }
     }
