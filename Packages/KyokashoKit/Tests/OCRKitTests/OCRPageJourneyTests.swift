@@ -163,13 +163,15 @@ final class OCRPageJourneyTests: XCTestCase {
             guard fields[key] == nil else { return nil }
             fields[key] = String(token[token.index(after: eq)...])
         }
+        guard fields["étape"] != nil, fields["issue"] != nil else { return nil }   // champs obligatoires, sans déballage forcé
         return Line(level: String(tokens[1].dropFirst().dropLast()), zone: String(tokens[2].dropFirst().dropLast()), fields: fields)
     }
     static func key(_ l: Line) -> String {
         "[\(l.level)] [\(l.zone)] " + l.fields.keys.sorted().map { "\($0)=\(l.fields[$0]!)" }.joined(separator: " ")
     }
     static let sentinels = ["IdentifiantSecret", "TitreSecret", "NomSecret", "CheminSecret", "DescriptionSecrete", "ContenuSecret",
-                             "MoteurSecret"]   // identifiants des moteurs factices
+                             "MoteurSecret",   // identifiants des moteurs factices
+                             "doc-Id"]         // préfixe brut de l'identifiant (de la longueur de `doc`)
 
     var doc: String { docRef }
 
@@ -202,7 +204,9 @@ final class OCRPageJourneyTests: XCTestCase {
         // a des lignes indiscernables de celles de l'autre ; seuls ces objets-là perdent l'appariement et l'ordre.
         let keys = objects.map { "\($0.op.text)|\($0.parent?.text ?? "")" }
         let shared = Set(keys.filter { k in keys.filter { $0 == k }.count > 1 })
-        func steps(_ lines: [Line]) -> [String] { lines.map { "\($0.fields["étape"]!)/\($0.fields["issue"]!)" } }
+        func steps(_ lines: [Line]) -> [String] { lines.map { "\($0.fields["étape"] ?? "?")/\($0.fields["issue"] ?? "?")" } }
+        // L4 n'a jamais de `parent` ; toute ligne doit porter l'`op` d'un objet fabriqué (contrôlé avant l'appariement).
+        XCTAssertEqual(got.filter { $0.fields["parent"] != nil }.map(Self.key), [], "aucun parent en L4", file: file, line: line)
         func mine(_ o: DiagnosticJourney) -> [Line] { got.filter { $0.fields["op"] == o.op.text && $0.fields["parent"] == o.parent?.text } }
         // Objets à clé distincte : liés à **leur** suite attendue par l'ordre de fabrication ; seuls les indices déclarés
         // `interchangeable` peuvent être permutés entre eux. Suite ordonnée puis lignes avec le vrai `op`.
@@ -598,5 +602,26 @@ final class OCRPageJourneyTests: XCTestCase {
         }
         let failed = l("ocr", "erreur", level: "erreur", cause: "NSCocoaErrorDomain#513")
         try assertJournal([[l("ocr", "debut"), l("lecture", "etape"), failed], [l("ocr", "debut"), l("attente", "etape"), failed]])
+    }
+
+    // MARK: - Cas ajoutés (revue du code, passage 1)
+
+    /// Succès à deux lignes (avec ceux à 1 et 3 ailleurs : un `lignes` constant ne passe pas).
+    func testSuccessWithTwoLines() async throws {
+        let engine = InstantEngine(lines: 2); OCRService.register(engine)
+        _ = try await service().page(documentId: docId, url: url, pageIndex: 2, engine: engine.id)
+        try assertJournal([[l("ocr", "debut"), l("lecture", "etape"), l("ocr", "succes", counts: ["lignes": "2", "force": "0"])]])
+    }
+
+    /// Le harnais refuse une ligne en trop portant l'`op` d'un objet fabriqué et un `parent` inattendu.
+    func testHarnessRejectsAnExtraLineWithUnexpectedParent() async throws {
+        let engine = InstantEngine(lines: 1); OCRService.register(engine)
+        _ = try await service().page(documentId: docId, url: url, pageIndex: 0, engine: engine.id)
+        let object = try XCTUnwrap(made.all.first)
+        XCTAssertTrue(object.flush())
+        center.emit(.info, DiagnosticEvent(.info, .ocr, "lecture", outcome: .etape, op: object.op, parent: .new(),
+                                           ref: DiagnosticCenter.shared.ref(docId)))
+        XCTExpectFailure("ligne en trop à parent inattendu : le harnais doit échouer")
+        try assertJournal([[l("ocr", "debut"), l("lecture", "etape"), l("ocr", "succes", counts: ["lignes": "1", "force": "0"])]])
     }
 }
