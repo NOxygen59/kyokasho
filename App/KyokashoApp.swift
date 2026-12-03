@@ -192,9 +192,9 @@ struct RootView: View {
         .overlay { if showsCategoryQuestion { CategoryQuestionCard().atelierFontDesign() } }
         .overlay(alignment: .top) { if showsReader { CategoryQuestionNotice().atelierFontDesign() } }
         // Permanente et non fermable : un seul ancrage, au-dessus des bannières propres à chaque écran.
+        // Posée après la question de catégorie, donc hors de son voile : neutralisée à part.
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.storageRecoveryError == nil {
-                // Posée après la carte, donc hors de son voile : neutralisée à part.
                 DiagnosticSizeBanner()
                     .allowsHitTesting(!showsCategoryQuestion)
                     .accessibilityHidden(showsCategoryQuestion)
