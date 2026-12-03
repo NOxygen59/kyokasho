@@ -243,8 +243,9 @@ struct LibraryView: View {
             }
         }
         // « Livre ou manuel ? » après chaque import (RET-039, #54). Une alerte ne se ferme pas par un toucher à côté :
-        // chaque document reçoit une réponse, « Plus tard » compris.
-        .alert("Livre, manuel ou manga ?", isPresented: Binding(get: { !model.categoryQuestions.isEmpty }, set: { _ in }),
+        // chaque document reçoit une réponse, « Plus tard » compris. Elle attend la fermeture de l'erreur : demandées ensemble
+        // (lot mixte), iOS n'affichait que l'erreur, et la question perdue bloquait l'ouverture des imports suivants.
+        .alert("Livre, manuel ou manga ?", isPresented: Binding(get: { model.lastError == nil && !model.categoryQuestions.isEmpty }, set: { _ in }),
                presenting: model.categoryQuestions.first) { _ in
             ForEach(DocumentCategory.allCases, id: \.self) { category in
                 Button(category.title) { model.answerCategory(category) }
