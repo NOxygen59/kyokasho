@@ -43,6 +43,7 @@ final class ImportBatchTests: XCTestCase {
                           userInfo: [NSLocalizedDescriptionKey: "TitreSentinelle illisible", NSFilePathErrorKey: "/private/Sentinelle.pdf"])
         case let s where s.hasPrefix("annule"): throw CancellationError()
         case let s where s.hasPrefix("doublon"): return ImportResult(document: document("id-\(s)", title: "TitreSentinelle \(s)"), isNew: false)
+        case let s where s.hasPrefix("corbeille"): return ImportResult(document: document("id-\(s)", title: "Titre \(s)"), isNew: false)
         case let s where s.hasPrefix("reutilise"): return ImportResult(document: document("id-\(s)", title: "T"), isNew: false)
         case let s where s.hasPrefix("pages"):
             return ImportResult(document: document("id-\(s)", title: "T"), isNew: true, skippedPages: 3)
@@ -64,11 +65,14 @@ final class ImportBatchTests: XCTestCase {
         }
         let markNew: @Sendable (String) -> Void = { id in calls.add("new \(id)") }
         let skipped: @Sendable (String, Int) -> String = { name, n in calls.add("skip \(name) \(n)"); return "SKIP \(name) \(n)" }
+        let isTrashed: @Sendable (String) async -> Bool = { id in calls.add("corbeille ? \(id)"); return id.hasPrefix("id-corbeille") }
+        let trashed: @Sendable (String) -> String = { title in "CORBEILLE \(title)" }
         let notice: @Sendable (String) async -> Void = { title in calls.add("notice \(title)") }
         var clean: (@Sendable (URL) -> Void)?
         if cleanUp { clean = { url in calls.add("clean \(url.lastPathComponent)") } }
         return ImportBatch.Hooks(progress: progress, access: accessHook, release: release, activity: activity,
-                                 importOne: importOne, markNew: markNew, skippedMessage: skipped, duplicateNotice: notice,
+                                 importOne: importOne, markNew: markNew, skippedMessage: skipped, isTrashed: isTrashed,
+                                 trashedMessage: trashed, duplicateNotice: notice,
                                  cleanUp: clean)
     }
 
@@ -178,7 +182,7 @@ final class ImportBatchTests: XCTestCase {
             "progress 1 panne.pdf", "access panne.pdf", "activity pdf panne.pdf", "enfant", "réservés 2", "import panne.pdf",
             "release panne.pdf", "clean panne.pdf", "end panne.pdf",
             "progress 2 doublon.cbz", "access doublon.cbz", "activity comics doublon.cbz", "enfant", "réservés 3", "import doublon.cbz",
-            "notice TitreSentinelle doublon", "release doublon.cbz", "clean doublon.cbz", "end doublon.cbz",
+            "corbeille ? id-doublon", "notice TitreSentinelle doublon", "release doublon.cbz", "clean doublon.cbz", "end doublon.cbz",
             "progress 3 annule.pdf", "access annule.pdf", "activity pdf annule.pdf", "enfant", "réservés 4", "import annule.pdf",
             "release annule.pdf", "clean annule.pdf", "end annule.pdf",
             "progress 4 pages.cbz", "access pages.cbz", "activity comics pages.cbz", "enfant", "réservés 5", "import pages.cbz",
@@ -193,7 +197,7 @@ final class ImportBatchTests: XCTestCase {
         XCTAssertEqual(calls.all, [
             "progress 0 a.pdf", "access a.pdf", "activity pdf a.pdf", "enfant", "réservés 1", "import a.pdf", "new id-a", "end a.pdf",
             "progress 1 doublon.cbz", "access doublon.cbz", "activity comics doublon.cbz", "enfant", "réservés 2", "import doublon.cbz",
-            "notice TitreSentinelle doublon", "end doublon.cbz",
+            "corbeille ? id-doublon", "notice TitreSentinelle doublon", "end doublon.cbz",
         ])
         XCTAssertEqual(result.tally.useful, 1, "accès refusé ≠ refus d'import")
     }
@@ -208,6 +212,44 @@ final class ImportBatchTests: XCTestCase {
         XCTAssertEqual(result.lastImported, "id-pages", "le doublon ne change pas le dernier importé")
         XCTAssertEqual(result.errors, ["SKIP pages.cbz 3"], "doublon et réutilisé : aucune erreur")
         XCTAssertEqual(calls.all.filter { $0.hasPrefix("notice") }, ["notice TitreSentinelle doublon"])
+    }
+
+    /// AV-DIAG-015 : document à la corbeille (PDF ou comics). Consulté une fois, après l'import, jamais pour un nouveau ni une
+    /// panne ; refusé avec son texte, sans lecture IA (`imported`), ouverture (`lastImported`) ni avis de doublon ; fin de
+    /// tour inchangée ; le fichier utile précédent reste le dernier importé.
+    func testTrashedDocumentIsRefusedWithItsMessage() async {
+        let sink = Sink(), calls = Calls()
+        let names = ["nouveau.pdf", "panne.pdf", "reutilise.pdf", "corbeille.pdf", "corbeille2.cbz", "doublon.cbz"]
+        guard let (result, journey) = await run(names, sink: sink, calls: calls) else { return }
+        XCTAssertEqual(calls.all.filter { $0.hasPrefix("corbeille ?") },
+                       ["corbeille ? id-reutilise", "corbeille ? id-corbeille", "corbeille ? id-corbeille2", "corbeille ? id-doublon"])
+        XCTAssertEqual(Array(calls.all.drop { $0 != "import corbeille2.cbz" }.prefix(5)),
+                       ["import corbeille2.cbz", "corbeille ? id-corbeille2", "release corbeille2.cbz", "clean corbeille2.cbz", "end corbeille2.cbz"])
+        XCTAssertEqual(result.errors, ["panne.pdf : TitreSentinelle illisible", "CORBEILLE Titre corbeille", "CORBEILLE Titre corbeille2"])
+        XCTAssertEqual(result.imported.map(\.id), ["id-nouveau", "id-reutilise", "id-doublon"])
+        XCTAssertEqual(result.lastImported, "id-reutilise")
+        XCTAssertEqual(result.newDocuments.map(\.id), ["id-nouveau"])
+        XCTAssertEqual(calls.all.filter { $0.hasPrefix("notice") }, ["notice TitreSentinelle doublon"])
+        result.tally.close(journey)
+        guard journey.flush() else { return XCTFail("remise non finie à temps") }
+        XCTAssertEqual(childEnds(sink, journey, expected: 6), [
+            "erreur NSCocoaErrorDomain#257", "refus doublon", "refus doublon corbeille=1", "refus doublon corbeille=1",
+            "succes aucune", "succes aucune reutilise=1",
+        ])
+        XCTAssertEqual(terminal(sink, journey.op)?.counts.map { "\($0.name)=\($0.value)" },
+                       ["fichiers=6", "utiles=2", "erreurs=1", "annules=0", "refus=3"])
+    }
+
+    /// Seul fichier, à la corbeille : rien à ouvrir, racine refusée.
+    func testSingleTrashedPDFOpensNothing() async {
+        let sink = Sink()
+        guard let (result, journey) = await run(["corbeille.pdf"], sink: sink) else { return }
+        XCTAssertNil(result.lastImported); XCTAssertTrue(result.imported.isEmpty)
+        XCTAssertEqual(result.errors, ["CORBEILLE Titre corbeille"])
+        result.tally.close(journey)
+        guard journey.flush() else { return XCTFail("remise non finie à temps") }
+        XCTAssertEqual(terminal(sink, journey.op)?.outcome, .refus)
+        XCTAssertEqual(terminal(sink, journey.op)?.cause.text, "doublon")
     }
 
     /// Un seul PDF réutilisé (l'app le rouvre si choisi seul) : `lastImported` et `imported`, sans langue, question, avis
@@ -296,6 +338,24 @@ final class ImportBatchTests: XCTestCase {
                        ["fichiers=4", "utiles=3", "erreurs=0", "annules=0", "refus=1"])
         XCTAssertEqual(result.newDocuments.count, 1)
         XCTAssertEqual(result.imported.count, 4)
+
+        // AV-DIAG-015 : les deux mêmes fichiers, leurs vrais identifiants marqués à la corbeille.
+        var trash = DocumentTrash()
+        for document in result.imported { trash.put(document.id) }
+        let marked = trash
+        h.isTrashed = { marked.contains($0) }
+        let before = try importer.database.allDocuments()
+        let again = Sink()
+        guard case .admitted(let second) = ImportBatch.admit(count: 2, storageBlocked: { false }, backupInProgress: { false },
+            makeJourney: { DiagnosticJourney(.importation, "import", report: again.report, wants: { _ in true }, memory: { nil }) })
+        else { return XCTFail() }
+        let refused = await ImportBatch.run(urls: [pdf, cbz], journey: second, hooks: h)
+        refused.tally.close(second)
+        guard second.flush() else { return XCTFail("remise non finie à temps") }
+        XCTAssertEqual(childEnds(again, second, expected: 2), ["refus doublon corbeille=1", "refus doublon corbeille=1"])
+        XCTAssertEqual(refused.errors.count, 2)
+        XCTAssertTrue(refused.imported.isEmpty); XCTAssertNil(refused.lastImported)
+        XCTAssertEqual(try importer.database.allDocuments(), before, "bibliothèque inchangée")
     }
 
     func testDecisionPerFileAndBatchSummary() async throws {
@@ -383,7 +443,7 @@ final class ImportBatchTests: XCTestCase {
         }, salt: 1)
         center.setDetailed(true)
         // Marqueurs distincts par source.
-        let names = ["NomSecret-α.pdf", "panne.pdf", "doublon.cbz", "reutilise.pdf", "pages.cbz"] + (0..<15).map { "f\($0).pdf" }
+        let names = ["NomSecret-α.pdf", "panne.pdf", "doublon.cbz", "reutilise.pdf", "pages.cbz", "corbeille.pdf", "corbeille2.cbz"] + (0..<13).map { "f\($0).pdf" }
             + ["tu.pdf", "panne3.pdf"]
         let paths = names.map { URL(fileURLWithPath: "/private/CheminSecret/\($0)") }
         var h = hooks(Calls())
@@ -394,7 +454,7 @@ final class ImportBatchTests: XCTestCase {
                               userInfo: [NSLocalizedDescriptionKey: "DescriptionSecrete", NSFilePathErrorKey: url.path])
             }
             let doc = ImportBatchTests.document("id-\(stem)", title: "TitreSecret")
-            return ImportResult(document: doc, isNew: !stem.hasPrefix("doublon") && !stem.hasPrefix("reutilise"),
+            return ImportResult(document: doc, isNew: !["doublon", "reutilise", "corbeille"].contains { stem.hasPrefix($0) },
                                 skippedPages: stem.hasPrefix("pages") ? 3 : 0)
         }
         let filter = DiagnosticOnceFilter()
@@ -438,14 +498,15 @@ final class ImportBatchTests: XCTestCase {
         let root = journey.op.text
         var expected: [[String: String]] = [
             ["op": root, "étape": "import", "issue": "debut"],
-            ["op": root, "étape": "import", "issue": "succes", "fichiers": "22", "utiles": "19", "erreurs": "2", "annules": "0",
-             "refus": "1", "enfants_tus": "2"],
+            ["op": root, "étape": "import", "issue": "succes", "fichiers": "22", "utiles": "17", "erreurs": "2", "annules": "0",
+             "refus": "3", "enfants_tus": "2"],
             ["étape": "import_copie_non_effacee", "issue": "repli", "cause": "NSCocoaErrorDomain#513"],
         ]
         let ends: [[String: String]] = [
             ["issue": "succes"], ["issue": "erreur", "cause": "NSCocoaErrorDomain#257"], ["issue": "refus", "cause": "doublon"],
             ["issue": "succes", "reutilise": "1"], ["issue": "succes", "pages_ignorees": "3"],
-        ] + Array(repeating: ["issue": "succes"], count: 15)
+            ["issue": "refus", "cause": "doublon", "corbeille": "1"], ["issue": "refus", "cause": "doublon", "corbeille": "1"],
+        ] + Array(repeating: ["issue": "succes"], count: 13)
         for (child, end) in zip(visible, ends) {
             let base = ["op": child.op.text, "parent": root, "étape": "import_fichier"]
             expected.append(base.merging(["issue": "debut"]) { $1 })

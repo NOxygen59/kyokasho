@@ -56805,6 +56805,28 @@
         }
       }
     },
+    "« %@ » était dans la corbeille : rien n'a été importé pour ce fichier. S'il y est encore, ouvre la corbeille et touche « Restaurer » pour le retrouver avec ses notes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” was in the trash: nothing was imported for this file. If it is still there, open the trash and tap “Restore” to get it back with its notes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » était dans la corbeille : rien n'a été importé pour ce fichier. S'il y est encore, ouvre la corbeille et touche « Restaurer » pour le retrouver avec ses notes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "《%@》当时在废纸篓中：未导入此文件。如果它仍在那里，请打开废纸篓并轻点“恢复”，即可连同笔记一起找回。"
+          }
+        }
+      }
+    },
     "« %@ » importé avec ses notes, OCR, lectures IA, traductions et analyse.": {
       "localizations": {
         "en": {

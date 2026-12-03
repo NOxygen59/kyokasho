@@ -318,6 +318,11 @@ final class AppModel: ObservableObject {
             skippedMessage: { name, count in
                 String(localized: "\(name) : \(count) page(s) illisible(s) ou trop lourde(s) ignorée(s).")
             },
+            isTrashed: { id in await MainActor.run { self.trash.contains(id) } },
+            trashedMessage: { title in
+                // Au passé : l'utilisateur a pu restaurer le livre avant la fin du lot.
+                String(localized: "« \(title) » était dans la corbeille : rien n'a été importé pour ce fichier. S'il y est encore, ouvre la corbeille et touche « Restaurer » pour le retrouver avec ses notes.")
+            },
             duplicateNotice: { title in
                 await MainActor.run {
                     self.showNotice(String(localized: "« \(title) » est déjà dans la bibliothèque : import annulé."))

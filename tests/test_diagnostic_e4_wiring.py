@@ -34,6 +34,11 @@ class E4WiringTests(unittest.TestCase):
         self.assertLess(b.index("importProgress = ImportProgress(done: 0"), b.index("Task.detached(priority: .userInitiated)"),
                         "progression initiale publiée avant le travail détaché")
         self.assertIn('if case .refused(.backup) = admission { lastError = String(localized: "Sauvegarde en cours', b)
+        # AV-DIAG-015 : la corbeille est lue sur le fil principal ; son texte passe par l'alerte, sans restaurer ni ouvrir.
+        self.assertEqual(b.count("isTrashed: { id in await MainActor.run { self.trash.contains(id) } },"), 1)
+        self.assertEqual(b.count('String(localized: "« \\(title) » était dans la corbeille'), 1)
+        self.assertNotIn("restoreFromTrash", b)
+        self.assertNotIn("trash.remove", b)
         batch = (ROOT / "Packages/KyokashoKit/Sources/ReaderCore/ImportBatch.swift").read_text(encoding="utf-8")
         for exit_ in ('refuse("import_refus_stockage")', 'refuse("import_refus_sauvegarde")', 'child("import_fichier")',
                       "tally.record(ImportJourneyTally.file(for: error), child: file)", "tally.record(.duplicate, child: file)"):

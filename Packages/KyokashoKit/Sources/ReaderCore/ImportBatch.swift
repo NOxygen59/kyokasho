@@ -57,6 +57,10 @@ public enum ImportBatch {
         public var markNew: @Sendable (String) -> Void
         /// Texte localisé « pages ignorées » (nom, nombre).
         public var skippedMessage: @Sendable (String, Int) -> String
+        /// Document déjà connu : est-il à la corbeille ? Demandé une fois par fichier réutilisé, jamais pour un nouveau.
+        public var isTrashed: @Sendable (String) async -> Bool
+        /// Texte localisé « était dans la corbeille » (titre).
+        public var trashedMessage: @Sendable (String) -> String
         /// Comics déjà présent (titre) : l'app affiche son message.
         public var duplicateNotice: @Sendable (String) async -> Void
         /// Nettoyage de la copie reçue, si demandé (`nil` sinon).
@@ -71,6 +75,8 @@ public enum ImportBatch {
                     importOne: @escaping @Sendable (URL, Bool) throws -> ImportResult,
                     markNew: @escaping @Sendable (String) -> Void,
                     skippedMessage: @escaping @Sendable (String, Int) -> String,
+                    isTrashed: @escaping @Sendable (String) async -> Bool,
+                    trashedMessage: @escaping @Sendable (String) -> String,
                     duplicateNotice: @escaping @Sendable (String) async -> Void,
                     cleanUp: (@Sendable (URL) -> Void)?) {
             self.progress = progress
@@ -80,6 +86,8 @@ public enum ImportBatch {
             self.importOne = importOne
             self.markNew = markNew
             self.skippedMessage = skippedMessage
+            self.isTrashed = isTrashed
+            self.trashedMessage = trashedMessage
             self.duplicateNotice = duplicateNotice
             self.cleanUp = cleanUp
         }
@@ -98,7 +106,8 @@ public enum ImportBatch {
 
     /// La boucle d'`AppModel.importFiles`, effets dans le même ordre pour chaque fichier : progression, accès sécurisé,
     /// activité, enfant `import_fichier`, import ; si nouveau : langue, liste des nouveaux PDF, texte des pages ignorées ;
-    /// comics déjà présent : refus `doublon` puis message ; sinon `imported`/`reused` (compteurs) ; ajout à `imported`.
+    /// document à la corbeille (PDF ou comics, AV-DIAG-015) : refus `doublon` avec `corbeille=1` et texte, sans ajout à
+    /// `imported` ni `lastImported` (donc ni lecture IA ni ouverture d'un livre caché) ; comics déjà présent : refus `doublon` puis message ; sinon `imported`/`reused` (compteurs) ; ajout à `imported`.
     /// En panne : une seule décision pour l'enfant et le bilan (`ImportJourneyTally.file(for:)`), texte d'erreur. Puis fin
     /// d'accès, nettoyage si demandé, fin d'activité.
     /// Précondition : lot non vide (celui admis par `admit`) ; le bilan d'un lot vide n'existe pas (`ImportJourneyTally.close`).
@@ -122,7 +131,12 @@ public enum ImportBatch {
                         result.errors.append(hooks.skippedMessage(url.lastPathComponent, imported.skippedPages))
                     }
                 }
-                if isComic, !imported.isNew {
+                var trashed = false
+                if !imported.isNew { trashed = await hooks.isTrashed(imported.document.id) }
+                if trashed {
+                    result.tally.record(.duplicate, child: file, counts: [DiagnosticCount("corbeille", 1)])
+                    result.errors.append(hooks.trashedMessage(imported.document.title))
+                } else if isComic, !imported.isNew {
                     result.tally.record(.duplicate, child: file)
                     // Déjà là : import annulé, sans ouvrir le document par surprise.
                     await hooks.duplicateNotice(imported.document.title)
@@ -132,7 +146,7 @@ public enum ImportBatch {
                         : [DiagnosticCount("reutilise", 1)])
                     result.lastImported = imported.document.id
                 }
-                result.imported.append(imported.document)
+                if !trashed { result.imported.append(imported.document) }
             } catch {
                 result.tally.record(ImportJourneyTally.file(for: error), child: file)   // une seule décision, enfant et bilan
                 result.errors.append("\(url.lastPathComponent) : \(error.localizedDescription)")
