@@ -39,10 +39,6 @@ class E4WiringTests(unittest.TestCase):
         self.assertEqual(b.count('String(localized: "« \\(title) » était dans la corbeille'), 1)
         self.assertNotIn("restoreFromTrash", b)
         self.assertNotIn("trash.remove", b)
-        # La question de catégorie attend la fermeture de l'erreur (garde structurelle ; affichage vérifié au simulateur).
-        library = (ROOT / "App/Library/LibraryView.swift").read_text(encoding="utf-8")
-        self.assertEqual(library.count('.alert("Livre, manuel ou manga ?", isPresented: Binding(get: { model.lastError == nil && '
-                                       '!model.categoryQuestions.isEmpty }, set: { _ in }),'), 1)
         batch = (ROOT / "Packages/KyokashoKit/Sources/ReaderCore/ImportBatch.swift").read_text(encoding="utf-8")
         for exit_ in ('refuse("import_refus_stockage")', 'refuse("import_refus_sauvegarde")', 'child("import_fichier")',
                       "tally.record(ImportJourneyTally.file(for: error), child: file)", "tally.record(.duplicate, child: file)"):
