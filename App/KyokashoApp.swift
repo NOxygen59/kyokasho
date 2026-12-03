@@ -92,6 +92,11 @@ struct RootView: View {
     /// N4 (revue R2) : confirmation avant de mettre un journal refusé de côté.
     @State private var confirmingAside = false
 
+    /// Seulement sur l'accueil ; sur l'écran de reprise ou pendant une lecture, la question reste en file.
+    private var showsCategoryQuestion: Bool {
+        !showsReader && model.storageRecoveryError == nil && !model.categoryQuestions.isEmpty
+    }
+
     private var showsReader: Bool {
         guard model.storageRecoveryError == nil, let id = model.openDocumentId else { return false }
         return model.documents.contains { $0.id == id }
@@ -151,7 +156,7 @@ struct RootView: View {
         // Tâches IA toujours en cours ; le moniteur de la bibliothèque est ancré à droite de la liste (recette 63).
         .overlay(alignment: .bottomLeading) { ActivityDock(showsMonitor: false).padding(Atelier.gap) }
         .allowsHitTesting(!showsReader)
-        .accessibilityHidden(showsReader)
+        .accessibilityHidden(showsReader || showsCategoryQuestion)
         .task { AppUpdate.shared.checkAtLaunch(); MorphologyService.shared.loadIfInstalled(); EnergyMeter.shared.attach(model) }
         .overlay {
             // Différer visite et nouveautés pendant la lecture sans démonter la bibliothèque.
@@ -184,10 +189,15 @@ struct RootView: View {
                 }
             }
         }
+        .overlay { if showsCategoryQuestion { CategoryQuestionCard().atelierFontDesign() } }
+        .overlay(alignment: .top) { if showsReader { CategoryQuestionNotice().atelierFontDesign() } }
         // Permanente et non fermable : un seul ancrage, au-dessus des bannières propres à chaque écran.
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.storageRecoveryError == nil {
+                // Posée après la carte, donc hors de son voile : neutralisée à part.
                 DiagnosticSizeBanner()
+                    .allowsHitTesting(!showsCategoryQuestion)
+                    .accessibilityHidden(showsCategoryQuestion)
             }
         }
         .onAppear {

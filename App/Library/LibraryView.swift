@@ -242,18 +242,6 @@ struct LibraryView: View {
                 ImportBanner(progress: progress, cancel: { model.cancelConversion() }).padding(.bottom, 28)
             }
         }
-        // « Livre ou manuel ? » après chaque import (RET-039, #54). Une alerte ne se ferme pas par un toucher à côté :
-        // chaque document reçoit une réponse, « Plus tard » compris.
-        .alert("Livre, manuel ou manga ?", isPresented: Binding(get: { !model.categoryQuestions.isEmpty }, set: { _ in }),
-               presenting: model.categoryQuestions.first) { _ in
-            ForEach(DocumentCategory.allCases, id: \.self) { category in
-                Button(category.title) { model.answerCategory(category) }
-            }
-            Button("Manga") { model.answerManga() }
-            Button("Plus tard", role: .cancel) { model.answerCategory(nil) }
-        } message: { document in
-            Text("« \(document.title) » : la catégorie s'affiche sur l'accueil pour t'aider à te repérer. Tu pourras la changer dans « Ce document ».")
-        }
         .sheet(isPresented: $showImportOptions) {
             ImportOptionsView(onImport: { urls, language in model.importFiles(urls, language: language) },
                               onPackage: { url in openPackage(url) })

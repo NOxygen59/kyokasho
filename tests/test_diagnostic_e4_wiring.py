@@ -45,6 +45,34 @@ class E4WiringTests(unittest.TestCase):
             self.assertIn(exit_, batch)
         self.assertNotIn("String(localized", batch, "aucune chaîne localisée dans le paquet")
 
+    def test_category_question_drawn_on_home(self):
+        # AV-DIAG-016 : la question reflète la file, dessinée sur l'accueil ; une alerte iOS se perdait sous une erreur ou une feuille.
+        for path in (ROOT / "App").rglob("*.swift"):
+            self.assertNotIn('.alert("Livre, manuel ou manga ?"', path.read_text(encoding="utf-8"), f"alerte revenue : {path.name}")
+        root = (ROOT / "App/KyokashoApp.swift").read_text(encoding="utf-8")
+        self.assertIn("private var showsCategoryQuestion: Bool {\n"
+                      "        !showsReader && model.storageRecoveryError == nil && !model.categoryQuestions.isEmpty\n    }", root)
+        self.assertEqual(root.count(".overlay { if showsCategoryQuestion { CategoryQuestionCard().atelierFontDesign() } }"), 1)
+        self.assertEqual(root.count("CategoryQuestionCard("), 1)
+        self.assertEqual(root.count(".overlay(alignment: .top) { if showsReader { CategoryQuestionNotice().atelierFontDesign() } }"), 1)
+        self.assertIn(".accessibilityHidden(showsReader || showsCategoryQuestion)", root, "bibliothèque masquée à VoiceOver")
+        banner = root[root.index("DiagnosticSizeBanner()"):][:200]
+        self.assertIn(".allowsHitTesting(!showsCategoryQuestion)", banner, "bannière inactive sous la question")
+        self.assertIn(".accessibilityHidden(showsCategoryQuestion)", banner, "bannière masquée sous la question")
+
+        card = body("App/Library/CategoryQuestionCard.swift", "struct CategoryQuestionCard", "/// Lecture en cours")
+        self.assertIn("guard model.categoryQuestions.first?.id == document.id else { return }", card)
+        for reply in ("model.answerCategory(category)", "model.answerManga()", "model.answerCategory(nil)"):
+            self.assertEqual(card.count(f"Button {{ answer(document) {{ {reply} }} }}"), 1, reply)
+        self.assertEqual(card.count("model.answer"), 3, "aucune réponse hors de la comparaison d'identifiant")
+        for forbidden in ("keyboardShortcut", "Gesture", "role: .cancel"):
+            self.assertNotIn(forbidden, card, "ni touche ni voile ne ferme la question")
+        self.assertIn("ScrollView { content(document) }", card, "réponses atteignables en texte agrandi")
+        notice = (ROOT / "App/Library/CategoryQuestionCard.swift").read_text(encoding="utf-8").split("struct CategoryQuestionNotice", 1)[1]
+        self.assertIn(".allowsHitTesting(false)", notice, "l'avis ne gêne pas la lecture")
+        self.assertIn("guard finished, !model.categoryQuestions.isEmpty else { return }", notice)
+        self.assertNotIn("model.answer", notice)
+
     def test_export_root_and_exit_wiring(self):
         # E4 option A, A3 (AV-DIAG-013) : lectures préalables dans `ReaderCore/ExportPreflight` (comportement éprouvé dans
         # `ExportPreflightTests` jusqu'au disque) ; l'app garde l'appel, ses messages et la fabrication. Garde

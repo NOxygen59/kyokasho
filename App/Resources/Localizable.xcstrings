@@ -52955,6 +52955,28 @@
         }
       }
     },
+    "Une question sur un import t'attend sur l'accueil.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A question about an import is waiting on the home screen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une question sur un import t'attend sur l'accueil."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主页上有一个关于导入的问题等你回答。"
+          }
+        }
+      }
+    },
     "Une modification précédente des pages doit être reprise avant de modifier les documents.": {
       "localizations": {
         "en": {
