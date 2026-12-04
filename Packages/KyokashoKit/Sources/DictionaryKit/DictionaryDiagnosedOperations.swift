@@ -83,6 +83,26 @@ public enum DictionaryOperations {
         do { try write(database, ids) } catch { fallback(step, error, filter: nil, report: report) }
     }
 
+    // MARK: Installation d'un fichier (PLAN-DIAG-001 E4, lot L6, `E4-L6-CONTRAT.md`)
+
+    /// Importe un zip et dit au journal comment cela s'est terminé : une racine `step` sans référence, ouverte avant
+    /// l'import, fermée sur son résultat. Même appel et même erreur relancée que `DictionaryImporter` ;
+    /// `ImportError.cancelled` (« Annuler ») est `annule`, pas une panne. Jamais un titre, un nom de fichier ni un mot.
+    @discardableResult
+    public static func importFile(_ url: URL, into database: DictionaryDatabase, step: StaticString,
+                                  make: (StaticString) -> DiagnosticJourney = { DiagnosticJourney(.dictionnaire, $0) },
+                                  progress: (DictionaryImporter.Progress) -> Void) throws -> DictionaryInfo {
+        let journey = make(step)
+        do {
+            let info = try DictionaryImporter(database: database).importDictionary(at: url, progress: progress)
+            journey.succeed(step)
+            return info
+        } catch {
+            if case DictionaryImporter.ImportError.cancelled = error { journey.cancel(step) } else { journey.fail(step, error) }
+            throw error
+        }
+    }
+
     // MARK: Recherche (sites 12 à 15), plafonnée
 
     public static func findTerms(_ translator: Translator, _ text: String, options: LookupOptions,

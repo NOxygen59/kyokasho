@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import DictionaryKit
 import Foundation
 import Network
@@ -67,7 +68,10 @@ final class DictionaryCatalogService: ObservableObject {
         let report: @Sendable (Phase) -> Void = { phase in
             Task { @MainActor in if self.generation == run, self.working?.id == entry.id { self.working = (entry.id, phase) } }
         }
+        // E4 L6 : une racine par dictionnaire ; l'issue d'un échec ou d'une annulation porte l'étape atteinte.
+        let journey = DiagnosticJourney(.dictionnaire, "dictionnaire_catalogue")
         task = Task { [weak self] in
+            var stage: StaticString = "catalogue_index"
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("DictionaryDownload-\(UUID().uuidString)", isDirectory: true)
             defer { DictionaryOperations.removeTemporary(folder) } // E3 site 21
             do {
@@ -76,12 +80,14 @@ final class DictionaryCatalogService: ObservableObject {
                 guard let download = index.downloadUrl, download.scheme == "https" else {
                     throw URLError(.badURL)
                 }
+                stage = "catalogue_telechargement"
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let zip = folder.appendingPathComponent("\(entry.id).zip")
                 try await Self.download(download, to: zip, expected: entry.approxBytes) { fraction in
                     report(.download(fraction))
                 }
                 try Task.checkCancellation()
+                stage = "catalogue_import"
                 self?.working = (entry.id, .importing(0))
                 var last = Date.distantPast
                 let importing = Task.detached(priority: .userInitiated) {
@@ -110,14 +116,19 @@ final class DictionaryCatalogService: ObservableObject {
                         DictionaryOperations.setOrder(database, list.compactMap(\.id), step: "catalogue_ordre_non_enregistre") // E3 site 23
                     }
                 }
+                journey.succeed("dictionnaire_catalogue", counts: [DiagnosticCount("remplace", previous == nil ? 0 : 1)])
                 self?.updates[entry.id] = nil
                 Diagnostics.log("dictionnaires : un dictionnaire du catalogue installé", "dictionnaire")
             } catch is CancellationError {
+                journey.cancel(stage)
             } catch DictionaryImporter.ImportError.cancelled {
                 // Import arrêté par « Annuler » : l'importeur a retiré ce qu'il avait commencé, pas une erreur.
+                journey.cancel(stage)
             } catch let error as URLError where error.code == .cancelled {
                 // Téléchargement arrêté par « Annuler » : pas une erreur.
+                journey.cancel(stage)
             } catch {
+                journey.fail(stage, error)
                 self?.errors[entry.id] = error.localizedDescription
                 Diagnostics.log("dictionnaires : échec d'un dictionnaire du catalogue — \(Diagnostics.describe(error))", "dictionnaire")
             }
@@ -153,7 +164,7 @@ final class DictionaryCatalogService: ObservableObject {
             do {
                 var last = Date.distantPast
                 let info = try await Task.detached(priority: .userInitiated) {
-                    try DictionaryImporter(database: database).importDictionary(at: zip) { p in
+                    try DictionaryOperations.importFile(zip, into: database, step: "dictionnaire_fourni") { p in // E4 L6
                         guard Date().timeIntervalSince(last) > 0.1 || p.fraction >= 1 else { return }
                         last = Date()
                         Task { @MainActor in self?.working = (id, .importing(p.fraction)) }

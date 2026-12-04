@@ -112,7 +112,7 @@ final class DictionaryModel: ObservableObject {
                 await MainActor.run { self?.importState = ImportState(fileName: name, step: String(localized: "Ouverture"), fraction: 0) }
                 var lastReport = Date.distantPast
                 do {
-                    try DictionaryImporter(database: database).importDictionary(at: url) { p in
+                    try DictionaryOperations.importFile(url, into: database, step: "dictionnaire_import") { p in // E4 L6
                         // Pas plus de 10 mises à jour d'écran par seconde.
                         guard Date().timeIntervalSince(lastReport) > 0.1 || p.fraction >= 1 else { return }
                         lastReport = Date()
