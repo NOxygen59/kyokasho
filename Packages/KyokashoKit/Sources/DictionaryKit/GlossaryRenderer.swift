@@ -75,7 +75,7 @@ public struct GlossaryRenderer: Sendable {
         h += "<button class=\"btn audio\" data-term=\"\(attr(t.expression))\" data-reading=\"\(attr(t.reading))\" title=\"Prononciation\">▶︎</button>"
         if options.canAddCards {
             h += addedTermIds.contains(t.id)
-                ? "<button class=\"btn done\" title=\"\(String(localized: "Déjà dans tes cartes", bundle: .main))\">✓</button>"
+                ? "<button class=\"btn done\" data-index=\"\(index)\" title=\"\(String(localized: "Déjà dans tes cartes", bundle: .main))\">✓</button>"
                 : "<button class=\"btn card\" data-index=\"\(index)\" title=\"\(String(localized: "Créer une carte", bundle: .main))\">＋</button>"
         }
         h += "</div></header>"
@@ -441,7 +441,7 @@ public struct GlossaryRenderer: Sendable {
         document.addEventListener('click',function(e){
           const t=e.target;
           const audio=t.closest('.audio');if(audio){post({type:'audio',term:audio.dataset.term,reading:audio.dataset.reading});audio.classList.add('playing');setTimeout(()=>audio.classList.remove('playing'),900);return}
-          const card=t.closest('.card');if(card){post({type:'card',index:parseInt(card.dataset.index)});card.textContent='✓';return}
+          const card=t.closest('.btn.card,.btn.done');if(card){post({type:'card',index:parseInt(card.dataset.index)});card.textContent='✓';return}
           const k=t.closest('[data-kanji]');if(k){post({type:'kanji',character:k.dataset.kanji});return}
           const q=t.closest('[data-query]');if(q){e.preventDefault();post({type:'lookup',text:q.dataset.query,x:e.clientX,y:e.clientY});return}
           if(t.closest('a[href^=http]'))return;
