@@ -149,6 +149,8 @@ final class AppModel: ObservableObject {
     init() {
         // Restauration préparée (#51) : avant d'ouvrir la moindre base, quel que soit l'ordre de création par SwiftUI.
         LibraryBackupService.applyPendingRestoreOnce()
+        let launch = LaunchJourney.take() // E4 L7
+        var databaseError: Error?
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Kyokasho", isDirectory: true)
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -163,6 +165,7 @@ final class AppModel: ObservableObject {
             // Dernier recours : l'app reste utilisable (sans persistance) plutôt que de planter.
             database = try! AppDatabase.inMemory()
             persistentStorageAvailable = false
+            databaseError = error
             lastError = String(localized: "Base de données inaccessible : \(error.localizedDescription)")
         }
         storage = DocumentStorage(root: support.appendingPathComponent("Documents", isDirectory: true))
@@ -255,6 +258,9 @@ final class AppModel: ObservableObject {
         refreshPrintedNumbers()
         // Lexique du domaine lu tout de suite : la relecture de l'OCR (hors du fil principal) s'en sert.
         _ = DomainLexicon.shared
+        LaunchJourney.finish(launch, .init(restoreBlocked: LibraryBackupService.restoreBlocked, databaseError: databaseError,
+                                           reviewFailed: !review.persistentStorageAvailable, dictionaryFailed: dictionary.openFailed,
+                                           settingsFailed: loadedSettings.failed || loadedDefaults.failed))
     }
 
     /// Pastille et rappels de notes relus **après** les écritures déjà en file (revue R2 NOTIF n°5, n°6 : note supprimée

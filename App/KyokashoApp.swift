@@ -22,6 +22,8 @@ struct KyokashoApp: App {
         DiagnosticMainThreadMonitor.updateActivation()
         // PLAN-DIAG-001 E2f : MetricKit seulement si l'essai a été allumé dans Réglages › Diagnostic.
         DiagnosticMetricKit.apply()
+        // E4 L7 : racine du lancement, après le centre et avant la restauration ; reprise et fermée par AppModel.init.
+        LaunchJourney.begin()
         // Restauration préparée (#51) : appliquée avant que la moindre base soit ouverte.
         LibraryBackupService.applyPendingRestoreOnce()
         // Avant toute lecture du fond des pages (`@AppStorage`, `PageTone.current`) : valeurs retirées remplacées.
