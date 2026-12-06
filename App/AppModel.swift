@@ -266,15 +266,14 @@ final class AppModel: ObservableObject {
     /// Pastille et rappels de notes relus **après** les écritures déjà en file (revue R2 NOTIF n°5, n°6 : note supprimée
     /// ou modifiée dans le lecteur, sinon la notification partait avec l'ancien texte).
     func refreshNotesAfterPendingWrites() {
-        ioQueue.async { Task { @MainActor in self.refreshNotesToReview() } }
+        SerialWrite.relay(on: ioQueue) { Task { @MainActor in self.refreshNotesToReview() } }
     }
 
-    func persist(_ work: @escaping @Sendable (AppDatabase) throws -> Void) {
-        let database = database
-        ioQueue.async {
-            do { try work(database) } catch {
-                Task { @MainActor in self.lastError = error.localizedDescription }
-            }
+    /// `conclusion` (E4 L8, `NoteJourney`) : appelée sur la file d'écriture après l'unique `work`, avec `nil` ou l'erreur ;
+    /// sans elle, rien ne change. Elle ne bloque jamais la file (remise du diagnostic asynchrone).
+    func persist(conclusion: NoteJourney.Conclusion? = nil, _ work: @escaping @Sendable (AppDatabase) throws -> Void) {
+        SerialWrite.run(on: ioQueue, database: database, conclusion: conclusion, work: work) { error in
+            Task { @MainActor in self.lastError = error.localizedDescription }
         }
     }
 

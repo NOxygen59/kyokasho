@@ -44,56 +44,57 @@ enum NoteNotifications {
         // Revue R2 #96 : une réconciliation à la fois, jusqu'au bout des écritures d'iOS ; une demande dépassée par une
         // plus récente ne fait rien. Sinon une ancienne pouvait rajouter un rappel qu'une plus récente venait de retirer.
         ReconcileQueue.enqueue {
-            guard Generation.isCurrent(generation) else { return }
-            let notes: [OrganizedNote]
-            do { notes = try database.organizedNotes(includeArchived: false, excludingDocuments: excluded) } catch {
-                Diagnostics.error("rappels des notes : \(Diagnostics.describe(error))", "notes")
-                return
-            }
-            let center = UNUserNotificationCenter.current()
-            let pending = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix(prefix) }.map(Self.pending)
-            let plan = NoteReminderPlan.make(
-                notes, titles: titles, pageLabel: { id, index in documents[id]?.pageLabel(index) },
-                now: Date(), pending: pending, defaultMinute: defaultMinute, defaultReminders: reminders,
-                calendar: NoteDay.calendar, makeTitle: { book, label in String(localized: "\(book) · p. \(label)") },
-                emptyBody: String(localized: "Note sans texte"))
-            var status = await center.notificationSettings().authorizationStatus
-            if !plan.updates.isEmpty, status == .notDetermined {
-                _ = try? await center.requestAuthorization(options: [.alert, .sound])
-                // Relue : la réponse de l'utilisateur décide, pas l'état d'avant la question.
-                status = await center.notificationSettings().authorizationStatus
-            }
-            // Deux reprogrammations de suite : seule la dernière écrit (pas de rappels en double ni retirés à tort).
-            guard Generation.isCurrent(generation) else { return }
-            center.removePendingNotificationRequests(withIdentifiers: plan.removals)
-            guard [UNAuthorizationStatus.authorized, .provisional, .ephemeral].contains(status) else {
-                // Refus : rien n'est programmé ; Réglages › Rappels l'explique (« Notifications refusées »).
-                if !plan.updates.isEmpty { Diagnostics.log("rappels : notifications non autorisées, \(plan.updates.count) rappel(s) non programmé(s)", "notes") }
-                return
-            }
-            for update in plan.updates {
-                guard Generation.isCurrent(generation) else { return }
-                let reminder: NoteReminderPlan.Reminder
-                switch update { case .add(let r), .replace(let r): reminder = r }
-                let content = UNMutableNotificationContent()
-                content.title = reminder.content.title
-                content.body = reminder.content.body
-                content.sound = .default
-                content.threadIdentifier = reminder.content.documentId
-                content.userInfo = ["noteId": reminder.content.noteId, "documentId": reminder.content.documentId]
-                // Même identifiant : iOS remplace la demande existante, sans retrait préalable.
-                let request = UNNotificationRequest(identifier: reminder.id, content: content,
-                                                    trigger: UNCalendarNotificationTrigger(dateMatching: reminder.trigger.components,
-                                                                                           repeats: reminder.trigger.repeats))
-                do { try await center.add(request) } catch {
-                    Diagnostics.error("rappel non programmé : \(Diagnostics.describe(error))", "notes")
-                }
-            }
+            // Corps et parcours de diagnostic dans `NoteReminderReconciler` (E4 L8) : mêmes gardes, même ordre d'appels.
+            await NoteReminderReconciler.run(
+                isCurrent: { Generation.isCurrent(generation) },
+                readNotes: { try database.organizedNotes(includeArchived: false, excludingDocuments: excluded) },
+                center: SystemReminderCenter(),
+                makePlan: { notes, pending in
+                    NoteReminderPlan.make(
+                        notes, titles: titles, pageLabel: { id, index in documents[id]?.pageLabel(index) },
+                        now: Date(), pending: pending, defaultMinute: defaultMinute, defaultReminders: reminders,
+                        calendar: NoteDay.calendar, makeTitle: { book, label in String(localized: "\(book) · p. \(label)") },
+                        emptyBody: String(localized: "Note sans texte"))
+                })
+        }
+    }
+
+    /// `UNUserNotificationCenter` vu par `NoteReminderReconciler` : enveloppe sans logique (statuts, filtre du préfixe,
+    /// contenu de la demande) ; seuls les rappels de notes sont lus ou remplacés.
+    private struct SystemReminderCenter: NoteReminderCenter {
+        var center: UNUserNotificationCenter { UNUserNotificationCenter.current() }
+
+        func pendingReminders() async -> [NoteReminderPlan.PendingReminder] {
+            await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix(prefix) }.map(NoteNotifications.pending)
+        }
+
+        func authorization() async -> NoteReminderAuthorization {
+            let status = await center.notificationSettings().authorizationStatus
+            if status == .notDetermined { return .notDetermined }
+            return [UNAuthorizationStatus.authorized, .provisional, .ephemeral].contains(status) ? .allowed : .blocked
+        }
+
+        func requestAuthorization() async throws { _ = try await center.requestAuthorization(options: [.alert, .sound]) }
+
+        func remove(_ identifiers: [String]) { center.removePendingNotificationRequests(withIdentifiers: identifiers) }
+
+        func add(_ reminder: NoteReminderPlan.Reminder) async throws {
+            let content = UNMutableNotificationContent()
+            content.title = reminder.content.title
+            content.body = reminder.content.body
+            content.sound = .default
+            content.threadIdentifier = reminder.content.documentId
+            content.userInfo = ["noteId": reminder.content.noteId, "documentId": reminder.content.documentId]
+            // Même identifiant : iOS remplace la demande existante, sans retrait préalable.
+            let request = UNNotificationRequest(identifier: reminder.id, content: content,
+                                                trigger: UNCalendarNotificationTrigger(dateMatching: reminder.trigger.components,
+                                                                                       repeats: reminder.trigger.repeats))
+            try await center.add(request)
         }
     }
 
     /// Demande déjà programmée → forme comparable par le plan (`nil` si contenu ou déclencheur inattendu : remplacé).
-    private static func pending(_ request: UNNotificationRequest) -> NoteReminderPlan.PendingReminder {
+    fileprivate static func pending(_ request: UNNotificationRequest) -> NoteReminderPlan.PendingReminder {
         let info = request.content.userInfo
         let content = (info["noteId"] as? String).flatMap { noteId in
             (info["documentId"] as? String).map { documentId in

@@ -12,11 +12,14 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Empreinte SHA-256 du contenu soumis à la revue `REVUES/DIAG/R2-CODEX-E4-L7-<sha du commit>.md` (E4 lot L7, contrat
+# Empreinte SHA-256 du contenu soumis à la revue `REVUES/DIAG/R2-CODEX-E4-L8-<sha du commit>.md` (E4 lot L8, contrat
+# `E4-L8-CONTRAT.md` r4 accepté par Codex au passage 4 : conclusion facultative de `persist`, écriture et relais passés
+# par `SerialWrite` après la revue du code passage 1, réouverture accordée par
+# NOxygen59 le 06/12/2026 « oui fais le L8 »). Gel précédent : revue `REVUES/DIAG/R2-CODEX-E4-L7-<sha>.md` (E4 lot L7, contrat
 # `E4-L7-CONTRAT.md` r5 accepté par Codex au passage 5 : suivi du lancement, six lignes ; réouverture accordée par NOxygen59
 # le 06/12/2026). Gel précédent : revue R2 Codex d'AV-DIAG-015.
 FROZEN = {
-    "App/AppModel.swift": "d8ecf1d61d730898dd034c176f441ed6d812a21e6f6cdecb73e824ddc8476095",
+    "App/AppModel.swift": "60d9b614161e1194f2941c7537ee9e2ebfa8eb45072f8c06b65e4fa4bb6330c2",
 }
 
 

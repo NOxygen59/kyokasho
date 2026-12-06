@@ -96,7 +96,8 @@ struct StudyPanel: View {
                                          openPage: { reader.go(toSource: $0) },
                                          saveToNotes: { text in
                                              reader.saveNote(PageComment(documentId: reader.document.id, pageIndex: reader.focusSource,
-                                                                         body: String(localized: "Chat IA :\n") + text))
+                                                                         body: String(localized: "Chat IA :\n") + text),
+                                                             creation: true)
                                          }, database: model.database)
                 }
             }
@@ -1272,7 +1273,7 @@ struct StudyNotesTab: View {
     private func add() {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return }
-        reader.saveNote(PageComment(documentId: reader.document.id, pageIndex: page, body: body))
+        reader.saveNote(PageComment(documentId: reader.document.id, pageIndex: page, body: body), creation: true)
         draft = "" // `onChange` efface aussi le brouillon enregistré de cette page.
         focused = false
     }
