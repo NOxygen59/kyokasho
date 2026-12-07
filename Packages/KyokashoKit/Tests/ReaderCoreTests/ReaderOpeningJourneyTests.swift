@@ -21,12 +21,17 @@ final class ReaderOpeningJourneyTests: XCTestCase {
         var all: [(DiagnosticEvent, DiagnosticLevel)] { lock.withLock { stored } }
     }
 
+    @MainActor final class Made { var all: [DiagnosticJourney] = [] }
+
     let sink = Sink()
     var roots: [DiagnosticJourney] = []
+    /// État de la racine précédente **à l'entrée** de la fabrique (`nil` : aucune) : prouve l'ordre annulation → création.
+    var closedAtMake: [Bool?] = []
 
     func makeTracker() -> ReaderOpeningJourney {
         let sink = self.sink
         return ReaderOpeningJourney(make: { [unowned self] in
+            closedAtMake.append(roots.last?.isClosed)
             let j = DiagnosticJourney(.lecteur, "lecteur_ouverture", report: { e, l in sink.add(e, l) },
                                       wants: { _ in true }, now: { 0 }, memory: { nil })
             roots.append(j)
@@ -165,7 +170,7 @@ final class ReaderOpeningJourneyTests: XCTestCase {
         tracker.begin()
         let old = tracker.claim(generation: 1)!
         tracker.begin()
-        XCTAssertTrue(roots[0].isClosed, "annulation réservée avant la nouvelle racine")
+        XCTAssertEqual(closedAtMake, [nil, true], "annulation réservée avant l'appel de la fabrique")
         let new = tracker.claim(generation: 2)!
         tracker.adopted(old, equalization: summary([.cacheAccepted]), pages: 1)
         tracker.abandoned(old)
@@ -241,6 +246,72 @@ final class ReaderOpeningJourneyTests: XCTestCase {
         tracker.adopted(old, equalization: summary([]), pages: 1)
         XCTAssertTrue(tracker.isPending)
         XCTAssertEqual(lines(roots[1]), ["lecteur_ouverture debut"])
+    }
+
+    // MARK: Admission et confidentialité, de bout en bout (R2 L9 constats 2 et 3b)
+
+    /// Vrai `DiagnosticCenter` (vrai filtre de niveau) et vrai `DiagnosticStore` sur un dossier jetable, détail allumé puis
+    /// éteint. Ouverture A adoptée (paire rejetée puis régénérée) avec le compte **produit** par `PresentationLayout` pour
+    /// deux pages dont la seconde est découpée ; ouverture B en échec de construction. Relecture des octets du journal.
+    /// Hors détail, l'erreur de B est le témoin positif reçu par le même journal ; les sentinelles (référence salée que
+    /// porterait le document, champs `doc=`/`parent=`) sont cherchées dans des lignes dont la présence est d'abord établie.
+    func testJournalThroughRealCenterAndStoreInBothModes() throws {
+        let presented = PresentationLayout.pages(pageCount: 2, splitPages: [1], rightToLeft: false).count
+        XCTAssertEqual(presented, 3, "une page découpée compte deux")
+        for detailed in [true, false] {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l9-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let store = DiagnosticStore(folder: folder)
+            XCTAssertEqual(store.migrate(storedRevision: 0) { _ in }, .ready)
+            let center = DiagnosticCenter()
+            let lock = NSLock()
+            _ = center.install(sink: { e in
+                lock.withLock { XCTAssertTrue(store.appendJournal(DiagnosticLine.event(e, at: Date(timeIntervalSince1970: 0)) + "\n")) }
+            }, salt: 7)
+            center.setDetailed(detailed)
+            let box = Made()
+            let tracker = ReaderOpeningJourney(make: {
+                let j = DiagnosticJourney(.lecteur, "lecteur_ouverture", report: { e, l in center.emit(l, e) },
+                                          wants: { center.wants($0) }, memory: { nil })
+                box.all.append(j)
+                return j
+            })
+            tracker.begin()
+            let a = tracker.claim(generation: 1)!
+            tracker.adopted(a, equalization: summary([.cacheRejected, .preparedAccepted]), pages: presented)
+            tracker.begin()
+            tracker.constructionFailed(tracker.claim(generation: 2)!)
+            let made = box.all
+            XCTAssertEqual(made.count, 2)
+            for j in made { XCTAssertTrue(j.flush(), "remise finie"); XCTAssertEqual(j.extraFinishes, 0) }
+
+            let bytes = try store.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
+            let text = try XCTUnwrap(String(data: bytes, encoding: .utf8))
+            let rows = text.split(separator: "\n").map(String.init)
+            let decoded = rows.compactMap(ImportBatchTests.fields)
+            XCTAssertEqual(decoded.count, rows.count, "aucune clé répétée")
+            func key(_ d: [String: String]) -> String {
+                d.filter { $0.key != "t" && $0.key != "mem" }.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+                    .joined(separator: " ")
+            }
+            let (opA, opB) = (made[0].op.text, made[1].op.text)
+            let error = ["op": opB, "étape": "lecteur_construction", "issue": "erreur", "cause": "lecture"]
+            let expected: [[String: String]] = detailed ? [
+                ["op": opA, "étape": "lecteur_ouverture", "issue": "debut"],
+                ["op": opA, "étape": "egalisation_regeneree", "issue": "etape"],
+                ["op": opA, "étape": "lecteur_ouverture", "issue": "succes", "pages": "\(presented)"],
+                ["op": opB, "étape": "lecteur_ouverture", "issue": "debut"],
+                error,
+            ] : [error]
+            XCTAssertEqual(decoded.map(key).sorted(), expected.map(key).sorted(), "détail \(detailed) :\n\(text)")
+            XCTAssertTrue(rows.contains { $0.contains("[erreur]") && $0.contains("cause=lecture") }, "erreur admise")
+            XCTAssertEqual(rows.contains { $0.contains("[info]") }, detailed, "info seulement en détail")
+            let ref = center.ref("DocSecret-L9").text
+            for sentinel in [ref, "doc=", "parent="] {
+                XCTAssertFalse(text.contains(sentinel), "sentinelle « \(sentinel) » dans le journal")
+            }
+        }
     }
 
     // MARK: Forme (§ 5)

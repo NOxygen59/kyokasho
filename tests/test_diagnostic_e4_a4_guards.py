@@ -28,6 +28,8 @@ from pathlib import Path
 import re
 import unittest
 
+from test_diagnostic_appmodel_frozen import strip_swift_comments
+
 ROOT = Path(__file__).resolve().parents[1]
 EXPORT = ROOT / "App/Library/DocumentExport.swift"
 READS = ROOT / "Packages/KyokashoKit/Sources/OCRKit/ExportDiagnosedReads.swift"
@@ -248,6 +250,28 @@ class E4A4ExportGuards(unittest.TestCase):
         self.assertEqual(text.count("ReaderController.equalizedDocument("), 1)
         self.assertNotIn("reportEqualization", text)
         self.assertNotIn("onPreparationFailure", text)
+
+    def test_export_binds_to_the_guarded_declaration(self):
+        """R2 L9 constat 1 : l'export ne passe que trois arguments ; une surcharge exacte ajoutée hors de la région (même
+        fichier, extension, autre module) capterait son appel sans toucher la région hachée. Sur tout le code compilé
+        (`App/`, `Packages/*/Sources`), commentaires retirés : un seul identifiant déclaré, dans la région gardée ; les
+        seuls usages sont l'appel du lecteur et celui de l'export ; la région n'est sous aucune condition de compilation."""
+        swift = list((ROOT / "App").rglob("*.swift")) + list((ROOT / "Packages").glob("*/Sources/**/*.swift"))
+        uses = {}
+        for path in swift:
+            n = len(re.findall(r"\bequalizedDocument\b", strip_swift_comments(path.read_text(encoding="utf-8"))))
+            if n:
+                uses[path.relative_to(ROOT).as_posix()] = n
+        self.assertEqual(uses, {"App/Reader/ReaderController.swift": 2, "App/Library/DocumentExport.swift": 1},
+                         "déclaration ou usage de equalizedDocument hors du lecteur et de l'export")
+        active = strip_comments(READER.read_text(encoding="utf-8"))
+        self.assertEqual(len(re.findall(r"\bfunc\s+equalizedDocument\b", active)), 1, "une seule déclaration")
+        region = reader_region(READER.read_text(encoding="utf-8"))
+        self.assertIn("static func equalizedDocument(", region, "la déclaration unique est dans la région gardée")
+        self.assertNotIn("#", region, "aucune directive de compilation dans la région")
+        before = active[:active.index(READER_REGION_START)]
+        opened = len(re.findall(r"^\s*#if\b", before, re.M))
+        self.assertEqual(opened, len(re.findall(r"^\s*#endif\b", before, re.M)), "région hors de tout #if")
 
     def test_preflight_zone_identical_to_reviewed_a3(self):
         text = EXPORT.read_text(encoding="utf-8")
