@@ -137,14 +137,17 @@ BINDINGS = [
 
 
 def strip_comments(text):
-    """Code actif : commentaires `//` (hors chaînes) et `/* */` retirés ; les chaînes littérales restent."""
+    """Code actif : commentaires `//` (hors chaînes) retirés ; les chaînes littérales restent. Tout commentaire de bloc
+    `/*` est **refusé** (R2 L9 passage 4, décision de NOxygen59 du 07/12/2026) : Swift imbrique ces commentaires et une
+    imitation en Python peut garder dans l'empreinte une ligne que Swift ne compile plus. Les fichiers lus ici n'en ont
+    aucun ; en ajouter un fait échouer la garde."""
     out, i, n = [], 0, len(text)
     while i < n:
         if text.startswith("//", i):
             while i < n and text[i] != "\n":
                 i += 1
-        elif text.startswith("/*", i):
-            i = text.index("*/", i) + 2
+        elif text.startswith("/*", i) or text.startswith("*/", i):
+            raise AssertionError("commentaire de bloc refusé dans un fichier gardé (empreinte du code actif)")
         elif text[i] == '"':
             j = i + 1
             while text[j] != '"':
