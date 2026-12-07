@@ -10,7 +10,11 @@ d. Effets fichiers : les régions de `App/Library/DocumentExport.swift` qui fabr
    les deux marques de fermeture, l'état `closedRun`, la racine du parcours, et la ligne legacy de `displayedPDF`.
    Le bloc de conclusion (premier geste du retour principal, avant la garde du run) est figé tel que revu en A4.
    Les lectures préalables (écrites par A3) sont figées sur la zone approuvée au SHA A3 `3064cf6`.
-   `App/Reader/ReaderController.swift` est identique à la base.
+   `App/Reader/ReaderController.swift` : depuis E4 L9 (`E4-L9-CONTRAT.md` r4 § 2 bis, accord de NOxygen59 du 06/12/2026),
+   la comparaison intégrale devient une garde de ce que l'export utilise réellement : la région continue du verrou
+   `equalizationLock` à la fin de `commonHeight` (assistant d'égalisation partagé et ses aides), code actif seulement,
+   comparée à la même région de `63b80b7` après inversion des seuls deltas L9 (rappel de faits facultatif), chacun
+   exactement une fois.
 a. Raccord au filtre de production (code actif seulement, commentaires retirés) : les lecteurs E3 gardent leurs défauts
    (`.shared`, `center`) ; l'app n'injecte aucun filtre ; seule la lecture d'annotations passe `report: capture`, et
    `capture` y est **le paramètre** de la fermeture `read` d'`ExportPreflight` (liaison directe figée), de même pour les cartes.
@@ -35,7 +39,52 @@ BASE = {
     "effets": "d01523f8a60a7f954770cb3d5c1fc76d1d3a4b4107d28efefcdac5c8f303a0b4",
     "apres": "a44da2634f5ab3b6059096ba6afcef252cc94487ee3cf412d4c835b61c4a82b6",
 }
+# Empreinte du fichier entier à `63b80b7` : provenance de la référence ci-dessous (revérifiée si Git est disponible).
 BASE_READER = "c6262ac80b86f3143797af86c375ac66210d8404e8b2be5c8c07ac8efb386764"
+READER = ROOT / "App/Reader/ReaderController.swift"
+READER_REGION_START = "    nonisolated private static let equalizationLock = NSLock()\n"
+READER_REGION_LAST = "    nonisolated static func commonHeight("
+# Région de l'égalisation partagée à `63b80b7` (code actif, `reader_region`), calculée le 07/12/2026 sur
+# `git show 63b80b7:App/Reader/ReaderController.swift`.
+BASE_READER_EQUALIZATION = "11afff776fe1e6f4c1cbd02d85650b04fd081d6261c23ca3f0989270a5480691"
+# Deltas E4 L9 (inventaire Codex `R-CODEX-E4-L9-INVENTAIRE.md` § 5, A à H) : (code actif actuel, code de la base).
+READER_ALLOWED = [
+    ("A signature", "                                            reportEqualization: ((ReaderEqualizationFact) -> Void)? = nil,\n", ""),
+    ("B failed", "            if let reportEqualization { reportEqualization(.preparationFailed) } else { onPreparationFailure() }\n",
+     "            onPreparationFailure()\n"),
+    ("C marqueur vide", "                if stored == nil { remember(PDFDocument(url: url).flatMap(commonHeight)) }\n"
+     "                reportEqualization?(.emptyMarker)\n",
+     "                if stored == nil { remember(PDFDocument(url: url).flatMap(commonHeight)) }\n"),
+    ("D cache accepté", "                if stored == nil { remember(PDFDocument(url: pdfFile).flatMap { preparedHeight($0, boxes) }) }\n"
+     "                reportEqualization?(.cacheAccepted)\n",
+     "                if stored == nil { remember(PDFDocument(url: pdfFile).flatMap { preparedHeight($0, boxes) }) }\n"),
+    ("E rejet", "            if let reportEqualization { reportEqualization(.cacheRejected) } else {\n"
+     '                Diagnostics.error("paire d’égalisation incohérente rejetée : doc \\(Diagnostics.ref(documentId))", "lecteur")\n'
+     "            }\n",
+     '            Diagnostics.error("paire d’égalisation incohérente rejetée : doc \\(Diagnostics.ref(documentId))", "lecteur")\n'),
+    ("F mise à l'échelle", "            let factor = PageEqualization.factor(height: height, common: common)\n"
+     "            if let factor, let (scaled, doc) = scaledPage(page, factor: factor) {\n"
+     "                pages.append(scaled)\n"
+     "                helpers.append(doc)\n"
+     "                rescaled = true\n"
+     "            } else {\n"
+     "                pages.append(page)\n"
+     "                if factor != nil { reportEqualization?(.scalingFailed) }\n"
+     "            }\n",
+     "            if let factor = PageEqualization.factor(height: height, common: common), let (scaled, doc) = scaledPage(page, factor: factor) {\n"
+     "                pages.append(scaled)\n"
+     "                helpers.append(doc)\n"
+     "                rescaled = true\n"
+     "            } else {\n"
+     "                pages.append(page)\n"
+     "            }\n"),
+    ("G aucune page", "            try? JSONEncoder().encode([[CGFloat]]()).write(to: boxesFile, options: .atomic)\n"
+     "            reportEqualization?(.noPageScaled)\n",
+     "            try? JSONEncoder().encode([[CGFloat]]()).write(to: boxesFile, options: .atomic)\n"),
+    ("H préparation acceptée", "        guard let pdf = PDFDocument(url: pdfFile), pdf.pageCount == boxes.count else { return failed() }\n"
+     "        reportEqualization?(.preparedAccepted)\n",
+     "        guard let pdf = PDFDocument(url: pdfFile), pdf.pageCount == boxes.count else { return failed() }\n"),
+]
 
 # Lectures préalables (après les rotations, déjà dans « feuille ») : écrites par A3, donc absentes de la base E3. Référence
 # figée = la zone **approuvée par Codex** au SHA A3 `3064cf6` (`R2-CODEX-E4-A3-passage3-3064cf6.md`), elle-même revue
@@ -144,14 +193,61 @@ def digest(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def reader_region(text):
+    """Région continue du verrou à l'accolade fermante de `commonHeight`, code actif : commentaires retirés, espaces de
+    fin et lignes vides ôtés, rien d'autre réécrit. Échoue si une ancre manque ou est double (jamais de région vide)."""
+    active = "\n".join(line.rstrip() for line in strip_comments(text).split("\n") if line.strip()) + "\n"
+    assert active.count(READER_REGION_START) == 1, "ancre du verrou absente ou double"
+    assert active.count(READER_REGION_LAST) == 1, "ancre de commonHeight absente ou double"
+    start = active.index(READER_REGION_START)
+    i = active.index("{", active.index(READER_REGION_LAST)) + 1
+    depth = 1
+    while depth:
+        depth += {"{": 1, "}": -1}.get(active[i], 0)
+        i += 1
+    region = active[start:i] + "\n"
+    for anchor in ("static func equalizedDocument(", "static func scaledPage(", "equalizationLock.lock()",
+                   "defer { equalizationLock.unlock() }"):
+        assert region.count(anchor) == 1, f"région incomplète : {anchor}"
+    return region
+
+
+def reader_normalized(region):
+    """Région actuelle ramenée à la base : chaque delta L9 inversé, présent exactement une fois."""
+    for name, now, then in READER_ALLOWED:
+        assert region.count(now) == 1, f"delta L9 « {name} » attendu une seule fois"
+        region = region.replace(now, then)
+    assert "reportEqualization" not in region, "rappel L9 hors des deltas admis"
+    return region
+
+
 class E4A4ExportGuards(unittest.TestCase):
     def test_file_effects_and_transmitted_values_identical_to_base(self):
         text = EXPORT.read_text(encoding="utf-8")
         self.assertNotIn("pages égalisées indisponibles", text, "ligne legacy retirée")
         for name, region in regions(normalized(text)).items():
             self.assertEqual(digest(region), BASE[name], f"région « {name} » différente de la base 63b80b7")
-        self.assertEqual(hashlib.sha256((ROOT / "App/Reader/ReaderController.swift").read_bytes()).hexdigest(),
-                         BASE_READER, "ReaderController.swift modifié depuis 63b80b7")
+
+    def test_reader_shared_equalization_identical_to_base_except_l9(self):
+        region = reader_normalized(reader_region(READER.read_text(encoding="utf-8")))
+        self.assertEqual(digest(region), BASE_READER_EQUALIZATION,
+                         "égalisation partagée lecteur/export différente de 63b80b7 hors deltas L9")
+
+    def test_reader_reference_comes_from_base_blob(self):
+        import subprocess
+        try:
+            blob = subprocess.run(["git", "-C", str(ROOT), "show", "63b80b7:App/Reader/ReaderController.swift"],
+                                  capture_output=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("Git ou l'objet 63b80b7 indisponible : provenance non revérifiée")
+        self.assertEqual(hashlib.sha256(blob).hexdigest(), BASE_READER)
+        self.assertEqual(digest(reader_region(blob.decode("utf-8"))), BASE_READER_EQUALIZATION)
+
+    def test_export_calls_shared_helper_without_callback(self):
+        text = strip_comments(EXPORT.read_text(encoding="utf-8"))
+        self.assertEqual(text.count("ReaderController.equalizedDocument("), 1)
+        self.assertNotIn("reportEqualization", text)
+        self.assertNotIn("onPreparationFailure", text)
 
     def test_preflight_zone_identical_to_reviewed_a3(self):
         text = EXPORT.read_text(encoding="utf-8")

@@ -324,6 +324,8 @@ final class ReaderController: NSObject, ObservableObject {
     // MARK: Chargement
 
     func load() {
+        // E4 L9 : une racine `lecteur_ouverture` par `load` admissible ; un lecteur fermé n'en démarre pas.
+        if !closed { opening.begin() }
         do {
             transforms = try model.database.pageTransforms(documentId: document.id)
             highlights = try model.database.highlights(documentId: document.id)
@@ -390,6 +392,7 @@ final class ReaderController: NSObject, ObservableObject {
     /// reprise du PDF déjà préparé s'il existe ; ajouter des pages ou vider le cache ne la change plus, donc les
     /// annotations déjà posées gardent leur échelle.
     nonisolated static func equalizedDocument(url: URL, documentId: String, database: AppDatabase?,
+                                            reportEqualization: ((ReaderEqualizationFact) -> Void)? = nil,
                                             onPreparationFailure: () -> Void = {}) -> (pdf: PDFDocument, sourceBoxes: [CGRect])? {
         // Revue R2 DATA-03 (n°3) : lecteur et export peuvent préparer en même temps ; une seule préparation à la fois
         // (l'une supprimait les fichiers que l'autre lisait). Jamais appelé depuis le fil principal.
@@ -398,7 +401,7 @@ final class ReaderController: NSObject, ObservableObject {
         let fm = FileManager.default
         let stored = (try? database?.equalizationReference(documentId: documentId)).flatMap { $0 }.map { CGFloat($0) }
         func failed() -> (pdf: PDFDocument, sourceBoxes: [CGRect])? {
-            onPreparationFailure()
+            if let reportEqualization { reportEqualization(.preparationFailed) } else { onPreparationFailure() }
             return nil
         }
         func remember(_ height: CGFloat?) {
@@ -424,6 +427,7 @@ final class ReaderController: NSObject, ObservableObject {
                 // Revue R2 DATA-03 (n°7) : seulement quand la préparation a dit « rien à changer » (hauteur réellement
                 // affichée), jamais pour un cache incohérent.
                 if stored == nil { remember(PDFDocument(url: url).flatMap(commonHeight)) }
+                reportEqualization?(.emptyMarker)
                 return nil
             }
             if let pdf = PDFDocument(url: pdfFile), pdf.pageCount == boxes.count {
@@ -431,9 +435,12 @@ final class ReaderController: NSObject, ObservableObject {
                 // Lire les pages de `pdf` ici les créait en `PDFPage` simples, avant que le lecteur pose `TonedPageProvider` :
                 // sans `TonedPage`, ni furigana, ni teinte, ni page nettoyée sur un document égalisé ouvert depuis le cache.
                 if stored == nil { remember(PDFDocument(url: pdfFile).flatMap { preparedHeight($0, boxes) }) }
+                reportEqualization?(.cacheAccepted)
                 return (pdf, boxes)
             }
-            Diagnostics.error("paire d’égalisation incohérente rejetée : doc \(Diagnostics.ref(documentId))", "lecteur")
+            if let reportEqualization { reportEqualization(.cacheRejected) } else {
+                Diagnostics.error("paire d’égalisation incohérente rejetée : doc \(Diagnostics.ref(documentId))", "lecteur")
+            }
             // Même si la suppression échoue, cette paire ne doit plus fournir de hauteur de référence.
             rejectedNames = [pdfFile.lastPathComponent, boxesFile.lastPathComponent]
             try? fm.removeItem(at: boxesFile)
@@ -471,16 +478,19 @@ final class ReaderController: NSObject, ObservableObject {
             let box = page.bounds(for: .cropBox)
             boxes.append(box)
             let height = page.rotation % 180 == 0 ? box.height : box.width
-            if let factor = PageEqualization.factor(height: height, common: common), let (scaled, doc) = scaledPage(page, factor: factor) {
+            let factor = PageEqualization.factor(height: height, common: common)
+            if let factor, let (scaled, doc) = scaledPage(page, factor: factor) {
                 pages.append(scaled)
                 helpers.append(doc)
                 rescaled = true
             } else {
                 pages.append(page)
+                if factor != nil { reportEqualization?(.scalingFailed) }
             }
         }
         guard rescaled else {
             try? JSONEncoder().encode([[CGFloat]]()).write(to: boxesFile, options: .atomic)
+            reportEqualization?(.noPageScaled)
             return nil
         }
         let output = PDFDocument()
@@ -495,6 +505,7 @@ final class ReaderController: NSObject, ObservableObject {
         _ = helpers
         try? JSONEncoder().encode(boxes.map { [$0.minX, $0.minY, $0.width, $0.height] }).write(to: boxesFile, options: .atomic)
         guard let pdf = PDFDocument(url: pdfFile), pdf.pageCount == boxes.count else { return failed() }
+        reportEqualization?(.preparedAccepted)
         return (pdf, boxes)
     }
 
@@ -541,6 +552,8 @@ final class ReaderController: NSObject, ObservableObject {
     var buildTask: Task<Void, Never>?
     /// Lecteur fermé : plus rien ne doit réinstaller de document.
     var closed = false
+    /// E4 L9 : suivi de l'ouverture (racine pendante et son propriétaire), capturé par le détaché sans le lecteur.
+    let opening = ReaderOpeningJourney()
 
     /// (Re)construit le document affiché à partir du fichier et des transformations.
     /// Le gros du travail (lecture de toutes les pages, copies des pages coupées, ordre droite → gauche)
@@ -549,27 +562,43 @@ final class ReaderController: NSObject, ObservableObject {
         pageStringCache = nil
         rebuildGeneration += 1
         let generation = rebuildGeneration
+        // E4 L9 : le titre de propriété bascule avant l'annulation de la construction précédente (`nil` hors L9).
+        let ticket = opening.claim(generation: generation), tracker = opening
         let url = fileURL, transforms = transforms, settings = settings, documentId = document.id, database = model.database
         isBuilding = true
         // Une seule construction à la fois : la précédente (plus à jour) est abandonnée.
         buildTask?.cancel()
         buildTask = Task.detached(priority: .userInitiated) { [weak self] in
-            let built = ActivityCenter.shared.measureDiagnostic(.readerBuild, documentID: documentId, page: source) {
-                autoreleasepool { Self.build(url: url, documentId: documentId, transforms: transforms, settings: settings, database: database) }
+            let (built, equalization) = ActivityCenter.shared.measureDiagnostic(.readerBuild, documentID: documentId, page: source) {
+                autoreleasepool { Self.build(url: url, documentId: documentId, transforms: transforms, settings: settings,
+                                             database: database, tracked: ticket != nil) }
             }
-            guard !Task.isCancelled else { return }
-            await self?.install(built, source: source, generation: generation)
+            // E4 L9 : annulation ou receveur perdu remis au suivi (sans le lecteur), qui ne conclut que pour son propriétaire.
+            guard !Task.isCancelled else {
+                if let ticket { await tracker.abandoned(ticket) }
+                return
+            }
+            guard let self else {
+                if let ticket { await tracker.abandoned(ticket) }
+                return
+            }
+            await self.install(built, equalization: equalization, source: source, generation: generation, ticket: ticket)
         }
     }
 
+    /// `tracked` (construction rattachée à une ouverture L9) : les faits d'égalisation sont relevés dans le résumé au lieu
+    /// des deux traces héritées ; hors L9, chemin et traces d'origine.
     nonisolated static func build(url: URL, documentId: String, transforms: [Int: PageTransform],
-                                          settings: ReaderSettings, database: AppDatabase?) -> Built? {
+                                          settings: ReaderSettings, database: AppDatabase?,
+                                          tracked: Bool = false) -> (Built?, ReaderEqualizationSummary) {
+        var equalization = ReaderEqualizationSummary()
         // Pages remises à la même hauteur : préparées une fois par version du PDF (cache disque), ensuite lues
         // directement (plus de « Préparation des pages » à chaque ouverture).
-        let equalized = equalizedDocument(url: url, documentId: documentId, database: database) {
+        let equalized = equalizedDocument(url: url, documentId: documentId, database: database,
+                                          reportEqualization: tracked ? { equalization.record($0) } : nil) {
             Diagnostics.error("échec de la préparation des pages égalisées : doc \(Diagnostics.ref(documentId)) ; repli sur le PDF d’origine", "lecteur")
         }
-        guard let pdf = equalized?.pdf ?? PDFDocument(url: url) else { return nil }
+        guard let pdf = equalized?.pdf ?? PDFDocument(url: url) else { return (nil, equalization) }
         pdf.delegate = TonedPageProvider.shared
         // Une page lue avant le délégué reste une `PDFPage` simple : rien de propre au lecteur n'y serait dessiné.
         if pdf.pageCount > 0, !(pdf.page(at: 0) is TonedPage) {
@@ -644,11 +673,12 @@ final class ReaderController: NSObject, ObservableObject {
             for i in stride(from: pdf.pageCount - 1, through: 0, by: -1) { pdf.removePage(at: i) }
             for (i, page) in ordered.enumerated() { pdf.insert(page, at: i) }
         }
-        return Built(pdf: pdf, boxes: boxes, rotations: rotations, splits: splitPages, presented: presented,
-                     pendingRotations: pendingRotations, pendingBounds: pendingBounds)
+        return (Built(pdf: pdf, boxes: boxes, rotations: rotations, splits: splitPages, presented: presented,
+                      pendingRotations: pendingRotations, pendingBounds: pendingBounds), equalization)
     }
 
-    func install(_ built: Built?, source: Int, generation: Int) {
+    func install(_ built: Built?, equalization: ReaderEqualizationSummary, source: Int, generation: Int,
+                 ticket: ReaderOpeningJourney.Ticket?) {
         guard generation == rebuildGeneration, !closed else { return }
         isBuilding = false
         let pending = pendingAnchorNote
@@ -658,11 +688,14 @@ final class ReaderController: NSObject, ObservableObject {
         let target = pdf == nil ? (pendingNote?.pageIndex ?? source) : currentSourcePage
         guard let built else {
             loadError = String(localized: "Impossible d'ouvrir ce PDF.")
-            Diagnostics.error("PDF : échec de préparation", "lecteur")  // #93 : demandé → affiché → prêt ou échec
+            // E4 L9 : issue de l'ouverture pour son propriétaire ; trace héritée seulement hors L9.
+            if let ticket { opening.constructionFailed(ticket) } else {
+                Diagnostics.error("PDF : échec de préparation", "lecteur")  // #93 : demandé → affiché → prêt ou échec
+            }
             NotificationCenter.default.post(name: .readerContentReady, object: nil)  // Le message d'erreur doit se voir.
             return
         }
-        Diagnostics.log("PDF prêt : \(built.presented.count) pages", "lecteur")
+        if ticket == nil { Diagnostics.log("PDF prêt : \(built.presented.count) pages", "lecteur") }
         originalBoxes = built.boxes
         originalRotations = built.rotations
         splitSources = built.splits
@@ -703,6 +736,8 @@ final class ReaderController: NSObject, ObservableObject {
         #endif
         pdfView.pageOverlayViewProvider = overlays ? ink : nil
         pdfView.document = pdf
+        // E4 L9 : PDF de la construction propriétaire adopté par la vue : jalon puis issue, sans suspension.
+        if let ticket { opening.adopted(ticket, equalization: equalization, pages: built.presented.count) }
         applyDisplaySettings(refit: true)
         go(toSource: target, animated: false)
         // La navigation annule les restaurations précédentes : ajuster le nouveau document après elle.

@@ -384,6 +384,7 @@ extension ReaderController {
     }
 
     private func closeWork() {
+        opening.close()  // E4 L9 : ouverture pendante consommée, `annule` réservé avant tout retour du détaché.
         savePositionWork?.perform()
         clearSearchFlash()
         cropTask?.cancel()
