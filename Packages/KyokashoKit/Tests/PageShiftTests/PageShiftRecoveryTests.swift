@@ -39,7 +39,9 @@ final class PageShiftRecoveryTests: XCTestCase {
             DiagnosticOnceFilter.shared.reset()
         }
         resetDiagnostics()
+        JourneyRecorder.shared.install() // E4 L10 : racines lues sur les objets réellement créés.
         defer {
+            JourneyRecorder.shared.uninstall()
             resetDiagnostics()
             PageShift.checkpoint = nil
             PageShift.support = saved

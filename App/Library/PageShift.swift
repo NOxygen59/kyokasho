@@ -73,6 +73,8 @@ enum PageShift {
     /// Même rôle que `fault`, mais sûr hors du fil principal (AV-DIAG-003 AV3-03) : seul `asideCorrections` (site 7),
     /// appelé dans une écriture de base détachée, s'en sert. nil dans l'app.
     nonisolated static let offActorFault = PageShiftFaultBox()
+    /// Fabrique des racines E4 L10 : le centre dans l'app ; remplacée seulement par le harnais pour lire chaque objet créé.
+    static var makeJourney: PageMutationJourney.Make = PageMutationJourney.center
 
     /// Absence normale d'un fichier (PLAN-DIAG-001 E3) : **seulement** l'erreur de premier niveau « introuvable »
     /// (Cocoa 4 ou 260, POSIX `ENOENT`). L'erreur sous-jacente n'est jamais consultée : une permission ou une E/S
@@ -109,10 +111,39 @@ enum PageShift {
         }
         return support.appendingPathComponent("PageShift/" + token, isDirectory: true)
     }
-    private static func save(_ p: Pending) throws {
+    /// E4 L10 (§ 2 i) : la preuve `W` est déposée dans le contexte **avant** `journal.after`, jamais rendue.
+    private static func save(_ p: Pending, context: PageMutationContext? = nil) throws {
         try hit("journal.before")
         try JSONEncoder().encode(p).write(to: marker, options: .atomic)
+        context?.noteJournalProof(journalProof())
         try hit("journal.after")
+    }
+
+    /// Numéro de fichier système du marqueur (preuve `W`, E4 L10 § 3 a) ; `nil` si l'attribut manque ou ne se lit pas.
+    /// Lecture synchrone, sans décodage ; n'entre jamais dans le chemin produit.
+    private static func journalProof() -> PageJournalProof? {
+        guard let attributes = try? fm.attributesOfItem(atPath: marker.path) else { return nil }
+        return (attributes[.systemFileNumber] as? NSNumber).map { PageJournalProof($0.uint64Value) }
+    }
+
+    /// Observation unique de J au point de collecte (E4 L10 § 2 iii) : rien si un constat est déjà figé.
+    private static func collectJournal(_ context: PageMutationContext?) {
+        guard let context, !context.journalObserved else { return }
+        do {
+            let attributes = try fm.attributesOfItem(atPath: marker.path)
+            let number = (attributes[.systemFileNumber] as? NSNumber).map { PageJournalProof($0.uint64Value) }
+            context.noteJournalObservation(number.map { .lu(numero: $0) } ?? .illisible)
+        } catch {
+            context.noteJournalObservation(isMissingFile(error) ? .dejaAbsent : .illisible)
+        }
+    }
+
+    /// Erreur d'un `Task.checkCancellation()` existant : site d'annulation admissible (E4 L10 § 3 a, point 2).
+    private static func checkCancellation(_ context: PageMutationContext?) throws {
+        do { try Task.checkCancellation() } catch {
+            context?.markCancellationSite()
+            throw error
+        }
     }
 
     /// Une opération sur les pages d'un document (#49) : toutes passent par le même journal v3 rejouable.
@@ -221,15 +252,25 @@ enum PageShift {
     /// bascule, aucun journal (comportement inchangé de la réserve du document).
     static func withDriveReplacement<T>(_ model: AppModel, documentId: String,
                                        replacement: DriveReplacement? = nil,
+                                       context: PageMutationContext? = nil,
                                        operation: () async throws -> T) async throws -> T {
-        guard model.openDocumentId != documentId else { throw fail(String(localized: "Ferme le document avant de le remplacer.")) }
+        // E4 L10 : `context` mémorise seulement ; la racine `drive_import` est close par `importFromDrive`.
+        guard model.openDocumentId != documentId else {
+            context?.noteGuard(.documentOuvert)
+            throw fail(String(localized: "Ferme le document avant de le remplacer."))
+        }
         // Comme PageShift.run : la sauvegarde complète refuse de démarrer pendant une opération de pages (garde
         // dans les deux sens, C2.7) ; ici aussi, démarrer pendant une sauvegarde écraserait des fichiers copiés.
-        guard !LibraryBackupService.inProgress else { throw fail(String(localized: "Sauvegarde en cours : réessaie après sa fin.")) }
+        guard !LibraryBackupService.inProgress else {
+            context?.noteGuard(.sauvegardeEnCours)
+            throw fail(String(localized: "Sauvegarde en cours : réessaie après sa fin."))
+        }
         guard !fm.fileExists(atPath: marker.path), applyingDocuments.insert(documentId).inserted else {
+            context?.noteGuard(.operationEnCours)
             throw fail(String(localized: "Une modification des pages est déjà en cours ou doit être reprise."))
         }
         var ownsReplacementJournal = false
+        var ownTransaction: String? // E4 L10 : transaction du journal écrit par cet appel (comparée en mémoire).
         var reservedNewId: String?
         defer {
             applyingDocuments.remove(documentId)
@@ -243,14 +284,17 @@ enum PageShift {
         do {
             let current = model.storage.url(for: documentId)
             await Task.detached { PDFPool.release(current) }.value
-            try Task.checkCancellation()
-            guard model.openDocumentId != documentId,
+            try checkCancellation(context)
+            let stillOpen = model.openDocumentId == documentId // évalué une fois, en premier (E4 L10 : priorité)
+            guard !stillOpen,
                   !AITaskCenter.shared.jobs.contains(where: { $0.key.contains(documentId) }),
                   DocumentAnalysisService.shared.progress?.documentId != documentId else {
+                context?.noteGuard(stillOpen ? .documentOuvert : .lectureIA)
                 throw fail(String(localized: "Le document est ouvert ou une lecture IA est en cours : remplacement arrêté."))
             }
             if let replacement {
                 let journal = try replacementPending(documentId: documentId, replacement: replacement, model: model)
+                ownTransaction = journal.transaction
                 // La propriété du journal est posée AVANT l'écriture (P3 n°6, revue R2) : une coupure
                 // pendant `save` — le journal est écrit au point `journal.after` — doit retrouver
                 // dans le catch le droit de le retirer (le document d'origine est encore en base).
@@ -259,7 +303,10 @@ enum PageShift {
                 // du journal, avant que ses fichiers et son PDF n'apparaissent dans la bascule.
                 reservedNewId = replacement.newDocumentId
                 applyingDocuments.insert(reservedNewId!)
-                try save(journal) // Journal avant toute mutation DAO : c'est la seule écriture encore annulable.
+                try save(journal, context: context) // Journal avant toute mutation DAO : c'est la seule écriture encore annulable.
+                context?.markWrites(.journal)
+            } else {
+                context?.markWrites(.importStarted)
             }
             let result = try await operation()
             try synchronizeCopyOwners(model.database)
@@ -268,13 +315,16 @@ enum PageShift {
             // la bascule du même fichier n'efface rien (C2.1 ne s'applique que sur changement d'identifiant).
             let pending = pendingReplacement
             if let p = pending, ownsReplacementJournal {
-                try complete(p, model: model)
+                try complete(p, model: model, context: context)
+                if p.transaction == ownTransaction { context?.noteCompleteReturned() }
                 // N1 (revue R2) : `complete` a retiré le journal à sa dernière étape — la
                 // réservation du nouvel identifiant est donc finie. La lever dès ici : le
                 // `defer` ne la lèverait qu'au retour, trop tard pour le gardien des tâches
                 // IA qui refuse alors la relance de la lecture IA à chaque fois.
                 if let newId = reservedNewId { applyingDocuments.remove(newId) }
             }
+            // E4 L10 : plan produit sans finalisation confirmée de notre journal → J figé ici, avant la libération OCR.
+            if replacement != nil, context?.completeReturned == false { collectJournal(context) }
             await model.ocr.endPageMutation(documentId: documentId)
             if let p = pending, ownsReplacementJournal {
                 resumeAIScanAfterReplacement(newId: p.newDocumentId, model: model)
@@ -300,25 +350,57 @@ enum PageShift {
                 do {
                     try fault?("remplacement.retrait_journal")
                     try fm.removeItem(at: marker)
+                    context?.noteJournalObservation(.retire)
                 } catch let removeError {
                     if !isMissingFile(removeError) {
                         Diagnostics.failure("remplacement_journal_non_retire", error: removeError, documentId: documentId)
+                    } else {
+                        context?.noteJournalObservation(.dejaAbsent)
                     }
                 }
             } else if fm.fileExists(atPath: marker.path), ownsReplacementJournal {
-                block(model, error)
+                block(model, error, context: context)
             }
+            collectJournal(context) // E4 L10 : J figé après les branches de retrait, avant la libération OCR.
             await model.ocr.endPageMutation(documentId: documentId)
             throw error
         }
     }
 
+    /// E4 L10 : racine `pages_ajout` / `pages_retrait` / `pages_restauration` ouverte à l'entrée, avant les gardes, et
+    /// close une fois au retour ou à l'erreur de l'opération (après ses `defer` et sa libération OCR).
     private static func run(_ model: AppModel, document: LibraryDocument, _ operation: Operation) async throws -> [String] {
+        let family: PageMutationFamily
+        switch operation {
+        case .insertion: family = .ajout
+        case .removal: family = .retrait
+        case .restoration: family = .restauration
+        }
+        let journey = PageMutationJourney(family, make: makeJourney)
+        let context = PageMutationContext()
+        do {
+            let result = try await shift(model, document: document, operation, context: context)
+            context.noteWarningCount(result.count)
+            journey.finish(.returnedPages, context: context)
+            return result
+        } catch {
+            journey.finish(.thrown(error), context: context)
+            throw error
+        }
+    }
+
+    private static func shift(_ model: AppModel, document: LibraryDocument, _ operation: Operation,
+                              context: PageMutationContext) async throws -> [String] {
         guard model.openDocumentId != document.id else {
+            context.noteGuard(.documentOuvert)
             throw fail(String(localized: "Ferme le document avant de modifier ses pages."))
         }
-        guard !LibraryBackupService.inProgress else { throw fail(String(localized: "Sauvegarde en cours : réessaie après sa fin.")) }
+        guard !LibraryBackupService.inProgress else {
+            context.noteGuard(.sauvegardeEnCours)
+            throw fail(String(localized: "Sauvegarde en cours : réessaie après sa fin."))
+        }
         guard applyingDocuments.insert(document.id).inserted else {
+            context.noteGuard(.operationEnCours)
             throw fail(String(localized: "Une modification des pages de ce document est déjà en cours."))
         }
         defer { applyingDocuments.remove(document.id) }
@@ -338,16 +420,18 @@ enum PageShift {
             }
         }
         do {
-            try Task.checkCancellation()
+            try checkCancellation(context)
             let current = model.storage.url(for: document.id)
             // PDFPool prend un verrou pendant le rendu : l'attendre hors du MainActor, avant la mutation.
             await Task.detached { PDFPool.release(current) }.value
-            try Task.checkCancellation()
+            try checkCancellation(context)
             guard !AITaskCenter.shared.jobs.contains(where: { $0.key.contains(document.id) }),
                   DocumentAnalysisService.shared.progress?.documentId != document.id else {
+                context.noteGuard(.lectureIA)
                 throw fail(String(localized: "Une lecture IA a commencé pendant l'attente : réessayer après sa fin."))
             }
             guard !fm.fileExists(atPath: marker.path) else {
+                context.noteGuard(.repriseEnAttente)
                 throw fail(String(localized: "Une modification précédente des pages doit être reprise avant de modifier les documents."))
             }
             // Suppression et restauration : le nouveau PDF est fabriqué ici, hors du fil principal.
@@ -358,33 +442,47 @@ enum PageShift {
                 merged = url
             case .removal(let pages):
                 let mapping = try PageMapping.removal(oldCount: document.pageCount, removing: pages)
-                merged = try await buildPDF(current: current, archive: nil, mapping: mapping, plan: nil)
+                do { merged = try await buildPDF(current: current, archive: nil, mapping: mapping, plan: nil) } catch {
+                    context.markCancellationSite() // retour de `buildPDF` : site admissible (E4 L10)
+                    throw error
+                }
                 built = merged
             case .restoration(let archiveId):
                 let restoring = try model.database.restorationPlan(documentId: document.id, archiveId: archiveId)
                 let archivePDF = support.appendingPathComponent("PageShift/\(archiveId)/original.pdf")
                 guard UUID(uuidString: archiveId) != nil, fm.fileExists(atPath: archivePDF.path) else {
+                    context.noteDataGuardFalse(.copieAbsente)
                     throw fail(String(localized: "La copie de ces pages n'existe plus : restauration impossible."))
                 }
-                try validateArchive(archivePDF.deletingLastPathComponent(), editId: archiveId, documentId: document.id)
-                merged = try await buildPDF(current: current, archive: archivePDF, mapping: restoring.mapping, plan: restoring)
+                try context.reading(.copieInvalide) {
+                    try validateArchive(archivePDF.deletingLastPathComponent(), editId: archiveId, documentId: document.id)
+                }
+                do {
+                    merged = try await buildPDF(current: current, archive: archivePDF, mapping: restoring.mapping, plan: restoring)
+                } catch {
+                    context.markCancellationSite() // retour de `buildPDF` : site admissible (E4 L10)
+                    throw error
+                }
                 built = merged
                 plan = restoring
             }
             try hit("build.after")
-            try Task.checkCancellation()
+            try checkCancellation(context)
             // La fabrication suspend le MainActor : aucune hypothèse d'avant l'attente ne vaut comme verrou.
             guard model.openDocumentId != document.id,
                   !AITaskCenter.shared.jobs.contains(where: { $0.key.contains(document.id) }),
                   DocumentAnalysisService.shared.progress?.documentId != document.id,
                   !fm.fileExists(atPath: marker.path) else {
+                context.noteGuard(.occupeApresPreparation)
                 throw fail(String(localized: "Le document est occupé après la préparation : aucune modification effectuée."))
             }
             ownsPendingJournal = true
-            let result = try prepareAndComplete(model, document: document, operation, merged: merged, plan: plan)
+            let result = try prepareAndComplete(model, document: document, operation, merged: merged, plan: plan,
+                                                context: context)
             await model.ocr.endPageMutation(documentId: document.id)
             return result
         } catch {
+            collectJournal(context) // E4 L10 : J figé ici s'il ne l'a pas été plus bas, avant tout `await`.
             // Un journal durable en erreur garde le document fermé jusqu'à la reprise.
             if !ownsPendingJournal || !fm.fileExists(atPath: marker.path) {
                 await model.ocr.endPageMutation(documentId: document.id)
@@ -424,17 +522,21 @@ enum PageShift {
     }
 
     private static func prepareAndComplete(_ model: AppModel, document: LibraryDocument, _ operation: Operation,
-                                           merged: URL, plan: AppDatabase.RestorationPlan?) throws -> [String] {
+                                           merged: URL, plan: AppDatabase.RestorationPlan?,
+                                           context: PageMutationContext) throws -> [String] {
         guard model.persistentStorageAvailable, model.review.persistentStorageAvailable else {
+            context.noteDataGuardFalse(.basesIndisponibles)
             throw fail(String(localized: "Bases persistantes indisponibles : aucune modification des pages."))
         }
         guard !fm.fileExists(atPath: marker.path) else {
+            context.noteGuard(.repriseEnAttente)
             throw fail(String(localized: "Une modification précédente des pages doit être reprise avant de modifier les documents."))
         }
         let mapping: PageMapping, offset: Int, kind: AppDatabase.PageEditKind
         switch operation {
         case .insertion(_, let shift, let newCount):
             guard newCount > document.pageCount, shift >= 0, shift <= newCount - document.pageCount else {
+                context.noteDataGuardFalse(.documentChange)
                 throw fail(String(localized: "Le document ou les pages à ajouter ont changé. Aucun ajout effectué."))
             }
             mapping = try PageMapping(oldCount: document.pageCount, newCount: newCount,
@@ -447,7 +549,10 @@ enum PageShift {
             kind = .removal
         case .restoration(let archiveId):
             // Le plan a servi à fabriquer le PDF : il doit être encore exact (rien n'a changé pendant la fabrication).
-            guard let plan, try model.database.restorationPlan(documentId: document.id, archiveId: archiveId) == plan else {
+            guard let plan, try context.reading(.documentChange, {
+                try model.database.restorationPlan(documentId: document.id, archiveId: archiveId)
+            }) == plan else {
+                context.noteDataGuardFalse(.documentChange)
                 throw fail(String(localized: "Le document a changé pendant la préparation : aucune restauration effectuée."))
             }
             mapping = plan.mapping
@@ -455,11 +560,14 @@ enum PageShift {
             kind = .restoration
         }
         guard safeName(document.id), document.pageCount > 0,
-              try model.database.document(id: document.id)?.pageCount == document.pageCount,
+              try context.reading(.documentChange, { try model.database.document(id: document.id) })?.pageCount
+                == document.pageCount,
               PDFDocument(url: model.storage.url(for: document.id))?.pageCount == document.pageCount,
               PDFDocument(url: merged)?.pageCount == mapping.newCount else {
+            context.noteDataGuardFalse(.documentChange)
             throw fail(String(localized: "Le document ou ses pages ont changé. Aucune modification des pages."))
         }
+        context.noteValidatedCount(mapping.newCount) // E4 L10 : compte final validé, remonté sans changer le retour.
         let current = model.storage.url(for: document.id)
         let originalCardPages = try model.review.store.sourcePages(documentId: document.id)
         guard originalCardPages.values.allSatisfy({ $0 >= 0 && $0 < document.pageCount }) else {
@@ -495,13 +603,22 @@ enum PageShift {
             draftBytes = nil
         } catch {
             draftsUnreadable = true
-            Diagnostics.failure("brouillons_lecture", error: error, documentId: document.id) // E3 site 5
+            // E4 L10 : en retrait ou restauration, la panne devient l'unique issue E4 de la racine (pas de ligne E3 en plus).
+            if kind == .insertion {
+                Diagnostics.failure("brouillons_lecture", error: error, documentId: document.id) // E3 site 5
+            } else {
+                context.noteDataSite(.brouillonsIllisibles, error: error)
+            }
         }
         var drafts: [Int: String]?
         if let draftBytes {
             do { drafts = try NoteDraftStore.decode(draftBytes) } catch {
                 draftsUnreadable = true
-                Diagnostics.failure("brouillons_illisibles", error: error, documentId: document.id) // E3 site 6
+                if kind == .insertion {
+                    Diagnostics.failure("brouillons_illisibles", error: error, documentId: document.id) // E3 site 6
+                } else {
+                    context.noteDataSite(.brouillonsIllisibles, error: error)
+                }
             }
         }
         if draftsUnreadable, kind != .insertion {
@@ -572,12 +689,14 @@ enum PageShift {
             try JSONEncoder().encode(manifest).write(to: work.appendingPathComponent("manifest.json"), options: .atomic)
             try validateArchive(work, editId: p.transaction!, documentId: document.id)
             p.sealedArchive = true
-            try save(p) // Dernière étape avant toute mutation des données actives.
+            try save(p, context: context) // Dernière étape avant toute mutation des données actives.
+            context.markWrites(.journal)
             try complete(p, model: model)
             model.storageRecoveryError = nil
             return []
         } catch {
-            if fm.fileExists(atPath: marker.path) { block(model, error) }
+            collectJournal(context) // E4 L10 : J figé ici, premier point de collecte.
+            if fm.fileExists(atPath: marker.path) { block(model, error, context: context) }
             // Sans journal, seules des copies privées préparatoires existent ; les originaux restent intacts.
             throw error
         }
@@ -623,11 +742,11 @@ enum PageShift {
         }
     }
 
-    private static func complete(_ p: Pending, model: AppModel) throws {
+    private static func complete(_ p: Pending, model: AppModel, context: PageMutationContext? = nil) throws {
         // C2.3 : un remplacement de cours suit un autre protocole que les modifications de pages
         // (aucun décalage de pages, fusion possible des identifiants, fichiers servis par identifiant)
         // mais le même journal, la même réserve et la même reprise au lancement.
-        if p.kind == "replacement" { try completeReplacement(p, model: model); return }
+        if p.kind == "replacement" { try completeReplacement(p, model: model, context: context); return }
         let work = try workspace(p)
         guard model.persistentStorageAvailable, model.review.persistentStorageAvailable,
               p.oldCount > 0, p.version == 2 || p.version == 3, let oldHash = p.oldHash, let newHash = p.newHash,
@@ -898,7 +1017,7 @@ enum PageShift {
     /// disparu, chaque étape suivante est idempotente — un déplacement refusé si la cible existe
     /// (« jamais écraser un fichier existant de la cible : le signaler », source gardée en secours),
     /// donc jamais de double déplacement ni de perte.
-    private static func completeReplacement(_ p: Pending, model: AppModel) throws {
+    private static func completeReplacement(_ p: Pending, model: AppModel, context: PageMutationContext? = nil) throws {
         guard let newId = p.newDocumentId, let transaction = p.transaction,
               UUID(uuidString: transaction) != nil,
               p.kind == "replacement", safeName(p.documentId), safeName(newId),
@@ -938,10 +1057,20 @@ enum PageShift {
                 do {
                     try fault?("reprise.retrait_journal")
                     try fm.removeItem(at: marker)
+                    context?.noteJournalObservation(.retire)
                 } catch {
-                    if !isMissingFile(error) { Diagnostics.failure("reprise_journal_non_retire", error: error, documentId: p.documentId) }
+                    if !isMissingFile(error) {
+                        Diagnostics.failure("reprise_journal_non_retire", error: error, documentId: p.documentId)
+                    } else {
+                        context?.noteJournalObservation(.dejaAbsent)
+                    }
                 }
-                Diagnostics.error(String(localized: "Remplacement suspendu : nouvelle version PDF introuvable, l'ancienne version est conservée."), "pages")
+                // E4 L10 : avec une racine, la panne est portée par son issue ; sans contexte, la ligne héritée reste.
+                if let context {
+                    context.noteDataSite(.pdfAbsent, error: nil)
+                } else {
+                    Diagnostics.error(String(localized: "Remplacement suspendu : nouvelle version PDF introuvable, l'ancienne version est conservée."), "pages")
+                }
                 throw fail(String(localized: "Remplacement suspendu : relance « Vérifier les mises à jour des cours » à la prochaine ouverture."))
             }
             var updated = old
@@ -1299,11 +1428,13 @@ enum PageShift {
         }
     }
 
-    private static func block(_ model: AppModel, _ error: Error) {
+    /// `context` non `nil` : la panne est conclue par l'issue `erreur` de la racine L10 ; la ligne héritée n'est pas
+    /// écrite une deuxième fois (E4 L10 § 3 a). Les effets restent identiques.
+    private static func block(_ model: AppModel, _ error: Error, context: PageMutationContext? = nil) {
         model.openDocumentId = nil
         model.storageRecoveryError = String(localized: "La modification des pages doit être reprise avant de continuer. ") + error.localizedDescription
         // Le message affiché garde l'erreur système ; le journal n'en garde que le domaine et le numéro (B-NOMS).
-        Diagnostics.error("modification des pages à reprendre : \(Diagnostics.describe(error))", "pages")
+        if context == nil { Diagnostics.error("modification des pages à reprendre : \(Diagnostics.describe(error))", "pages") }
     }
 
     /// N4 (revue R2) : un journal de reprise refusé (altéré, incohérent, incomplet, ambigu) ne
@@ -1401,18 +1532,29 @@ enum PageShift {
             } catch { block(model, error) }
             return
         }
+        // E4 L10 : une racine `pages_reprise` par tentative avec journal présent ; preuve `W` lue juste après la présence.
+        let journey = PageMutationJourney(.reprise, make: makeJourney)
+        let context = PageMutationContext()
+        context.noteJournalProof(journalProof())
+        context.markWrites(.reconcile)
         do {
             guard model.persistentStorageAvailable, model.review.persistentStorageAvailable else {
+                context.noteDataGuardFalse(.basesIndisponibles)
                 throw fail(String(localized: "Bases persistantes indisponibles : journal conservé pour la reprise."))
             }
-            let p = try JSONDecoder().decode(Pending.self, from: Data(contentsOf: marker))
+            let p = try context.reading(.journalIllisible) {
+                try JSONDecoder().decode(Pending.self, from: Data(contentsOf: marker))
+            }
+            let form: RepriseForm
             if p.version == 2 || p.version == 3 || p.kind == "replacement" {
-                try complete(p, model: model)
+                try complete(p, model: model, context: context)
+                context.noteJournalObservation(.retire) // `complete` retire le journal à sa dernière étape.
                 // N1 (revue R2) : la lecture IA du nouveau PDF est relancée après la levée de la
                 // réservation — `complete` vient de retirer le journal, dernier gardien.
                 if p.kind == "replacement" { resumeAIScanAfterReplacement(newId: p.newDocumentId, model: model) }
-                try synchronizeCopyOwners(model.database)
+                try context.reading(.synchronisation) { try synchronizeCopyOwners(model.database) }
                 purgeExpired(model)
+                form = p.kind == "replacement" ? .remplacement : (p.version == 2 ? .v2 : .v3)
             } else {
                 // Le protocole v1 ne distingue pas avant/après l'effet pour report/files/cards.
                 // Seul le cas PDF ancien + compte de base connu permet une annulation certaine.
@@ -1420,6 +1562,7 @@ enum PageShift {
                       PDFDocument(url: model.storage.url(for: p.documentId))?.pageCount == p.oldCount,
                       let count = try model.database.document(id: p.documentId)?.pageCount,
                       count == p.oldCount || count == p.newCount else {
+                    context.noteDataGuardFalse(.journalAmbigu)
                     throw fail(String(localized: "Ancien journal ambigu : une réparation sur copie est nécessaire ; journal et fichiers conservés."))
                 }
                 if count == p.newCount {
@@ -1427,9 +1570,15 @@ enum PageShift {
                                                   pageCount: p.oldCount, fileSize: p.oldSize, expectedPageCount: p.newCount)
                 }
                 try fm.removeItem(at: marker)
+                form = count == p.newCount ? .ancienAnnule : .ancienRien
             }
             model.storageRecoveryError = nil
-        } catch { block(model, error) }
+            journey.finish(.returnedReprise(form), context: context)
+        } catch {
+            collectJournal(context) // E4 L10 : J figé avant `block`, si le retrait n'a rien dit.
+            block(model, error, context: context)
+            journey.finish(.thrown(error), context: context)
+        }
     }
 }
 

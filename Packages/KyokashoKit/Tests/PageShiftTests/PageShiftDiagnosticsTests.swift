@@ -294,8 +294,10 @@ extension PageShiftRecoveryTests {
             try FileManager.default.removeItem(at: file)
             try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
             await assertThrowsAsync({ try await PageShift.removePages(model, document: doc, pages: [0]) })
-            assertFallback("brouillons_lecture", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError)),
-                           documentId: doc.id)
+            // E4 L10 : en retrait, la panne est l'unique issue E4 de la racine ; la ligne E3 n'est plus écrite en plus.
+            XCTAssertTrue(steps.isEmpty)
+            XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait_brouillons_illisibles erreur "
+                                      + cause(NSError(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError))])
         }
     }
 
@@ -307,8 +309,9 @@ extension PageShiftRecoveryTests {
             await assertThrowsAsync({ try await PageShift.removePages(model, document: doc, pages: [0]) })
             XCTAssertEqual(hook.count("brouillons.lecture"), 1)
             XCTAssertEqual(try pageState(model, doc, card), before)
-            assertFallback("brouillons_lecture", cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)),
-                           documentId: doc.id)
+            XCTAssertTrue(steps.isEmpty)
+            XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait_brouillons_illisibles erreur "
+                                      + cause(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError))])
         }
     }
 
@@ -332,7 +335,9 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(try Data(contentsOf: file), Data("illisible".utf8))
             XCTAssertEqual(operationFolders(root), folders)
             XCTAssertFalse(journalExists(root))
-            assertFallback("brouillons_illisibles", cause: .from(try XCTUnwrap(decodeError(Data("illisible".utf8)))), documentId: doc.id)
+            XCTAssertTrue(steps.isEmpty)
+            XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait_brouillons_illisibles erreur "
+                                      + cause(try XCTUnwrap(decodeError(Data("illisible".utf8))))])
         }
     }
 
@@ -453,7 +458,10 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(hook.count("remplacement.empreinte"), 1)
             XCTAssertTrue(FileManager.default.fileExists(atPath: plan.source.path), "ni déplacement")
             XCTAssertFalse(journalExists(root), "journal retiré, même suspension")
-            XCTAssertTrue(DiagnosticRecorder.shared.errors.contains { $0.contains("Remplacement suspendu") })
+            // E4 L10 : la suspension est portée par l'issue de la racine `pages_reprise` ; la ligne héritée n'est plus doublée.
+            XCTAssertEqual(lastRoot, ["pages_reprise debut", "pages_reprise_pdf_absent erreur cause=autre#1"])
+            assertNoLegacyDuplicate()
+            XCTAssertNotNil(restarted.storageRecoveryError, "même alerte")
             try assertUnshifted(restarted, doc, card)
             assertFallback("remplacement_empreinte_lecture",
                            cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)), documentId: doc.id)
@@ -486,7 +494,9 @@ extension PageShiftRecoveryTests {
             PageShift.fault = nil
             XCTAssertEqual(hook.count("reprise.retrait_journal"), 1)
             XCTAssertTrue(journalExists(root), "journal gardé")
-            XCTAssertTrue(DiagnosticRecorder.shared.errors.contains { $0.contains("Remplacement suspendu") }, "diagnostic existant")
+            // Retrait vraiment échoué : le marqueur de cette tentative est attesté (même numéro que `W`).
+            XCTAssertEqual(lastRoot, ["pages_reprise debut", "pages_reprise_pdf_absent erreur reprise_requise=1 cause=autre#1"])
+            assertNoLegacyDuplicate()
             try assertUnshifted(restarted, doc, card)
             assertFallback("reprise_journal_non_retire",
                            cause: .from(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)), documentId: doc.id)
@@ -1023,7 +1033,9 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(try archiveContent(), archived, "archive intacte, octet pour octet")
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: archiveFolder.path).sorted(), archivedNames)
             XCTAssertFalse(journalExists(root))
-            assertFallback("brouillons_illisibles", cause: .from(try XCTUnwrap(decodeError(Data("illisible".utf8)))), documentId: doc.id)
+            XCTAssertTrue(steps.isEmpty)
+            XCTAssertEqual(lastRoot, ["pages_restauration debut", "pages_restauration_brouillons_illisibles erreur "
+                                      + cause(try XCTUnwrap(decodeError(Data("illisible".utf8))))])
         }
     }
 
