@@ -32,7 +32,8 @@ class EqualizationWiringTests(unittest.TestCase):
     def test_reader_and_export_share_the_stored_reference(self):
         reader = (APP / "Reader/ReaderController.swift").read_text(encoding="utf-8")
         self.assertIn("let common = stored ?? inherited ?? commonHeight(original)", reader)
-        self.assertIn("equalizedDocument(url: url, documentId: documentId, database: database)", reader)
+        # E4 L9 : le lecteur passe en plus le rappel de faits facultatif (l'export appelle sans rappel).
+        self.assertIn("equalizedDocument(url: url, documentId: documentId, database: database,\n", reader)
         self.assertIn("PageEqualization.factor(height: height, common: common)", reader)
 
     def test_inconsistent_pair_is_deleted_before_the_only_preparation(self):
@@ -63,14 +64,17 @@ class EqualizationWiringTests(unittest.TestCase):
 
     def test_reader_logs_failed_preparation_but_still_falls_back(self):
         source = equalized_document_source()
-        self.assertIn("onPreparationFailure()\n            return nil", source)
+        # E4 L9 : sur une ouverture suivie, le fait remplace la trace ; sans rappel (export, hors L9), trace d'origine.
+        self.assertIn("if let reportEqualization { reportEqualization(.preparationFailed) } else { onPreparationFailure() }\n"
+                      "            return nil", source)
         # Revue Claude (PLAN-16-001 E2) : une page non redimensionnable reste telle quelle, comme avant #95.
-        self.assertIn("if let factor = PageEqualization.factor(height: height, common: common), let (scaled, doc) = scaledPage(page, factor: factor) {", source)
+        self.assertIn("let factor = PageEqualization.factor(height: height, common: common)\n"
+                      "            if let factor, let (scaled, doc) = scaledPage(page, factor: factor) {", source)
         self.assertIn("guard (try? fm.moveItem(at: temporary, to: pdfFile)) != nil else { return failed() }", source)
         reader = (APP / "Reader/ReaderController.swift").read_text(encoding="utf-8")
         build = reader.split("static func build(", 1)[1]
         self.assertIn('    Diagnostics.error("échec de la préparation des pages égalisées : doc \\(Diagnostics.ref(documentId)) ; repli sur le PDF d’origine", "lecteur")\n'
-                      '        }\n        guard let pdf = equalized?.pdf ?? PDFDocument(url: url) else { return nil }', build)
+                      '        }\n        guard let pdf = equalized?.pdf ?? PDFDocument(url: url) else { return (nil, equalization) }', build)
 
     def test_cached_equalized_pages_are_created_after_the_reader_delegate(self):
         # Recette 1.5.10 (3.2, 3.3) : lire les pages du PDF rendu avant `TonedPageProvider` les créait en PDFPage
