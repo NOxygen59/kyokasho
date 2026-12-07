@@ -252,26 +252,39 @@ class E4A4ExportGuards(unittest.TestCase):
         self.assertNotIn("onPreparationFailure", text)
 
     def test_export_binds_to_the_guarded_declaration(self):
-        """R2 L9 constat 1 : l'export ne passe que trois arguments ; une surcharge exacte ajoutée hors de la région (même
-        fichier, extension, autre module) capterait son appel sans toucher la région hachée. Sur tout le code compilé
-        (`App/`, `Packages/*/Sources`), commentaires retirés : un seul identifiant déclaré, dans la région gardée ; les
-        seuls usages sont l'appel du lecteur et celui de l'export ; la région n'est sous aucune condition de compilation."""
+        """R2 L9 constat 1 (passages 1 et 2) : l'export ne passe que trois arguments ; une surcharge exacte ajoutée hors de
+        la région (même fichier, extension, autre module) capterait son appel sans toucher la région hachée. Contrôle sur
+        le texte **brut** de tout le code compilé (`App/`, `Packages/*/Sources`), sans effaceur de commentaires : aucune
+        écriture (commentaire intercalé `func/**/nom`, accents graves, attribut) ne peut déclarer ou appeler ce nom sans
+        contenir la sous-chaîne `equalizedDocument`. Toute occurrence, y compris en commentaire, est donc inventoriée :
+        déclaration (dans la région gardée), appel du lecteur (dans `build`), appel de l'export, deux mentions en
+        commentaire des sources ReaderCore. Le lecteur n'a aucune ligne `#if`/`#else`/`#elseif`/`#endif` avant la fin de la région : pas de condition de
+        compilation qui l'écarte. Un commentaire nouveau qui cite le nom fait échouer la garde : à inventorier ici."""
         swift = list((ROOT / "App").rglob("*.swift")) + list((ROOT / "Packages").glob("*/Sources/**/*.swift"))
         uses = {}
         for path in swift:
-            n = len(re.findall(r"\bequalizedDocument\b", strip_swift_comments(path.read_text(encoding="utf-8"))))
+            n = path.read_text(encoding="utf-8").count("equalizedDocument")
             if n:
                 uses[path.relative_to(ROOT).as_posix()] = n
-        self.assertEqual(uses, {"App/Reader/ReaderController.swift": 2, "App/Library/DocumentExport.swift": 1},
-                         "déclaration ou usage de equalizedDocument hors du lecteur et de l'export")
-        active = strip_comments(READER.read_text(encoding="utf-8"))
-        self.assertEqual(len(re.findall(r"\bfunc\s+equalizedDocument\b", active)), 1, "une seule déclaration")
-        region = reader_region(READER.read_text(encoding="utf-8"))
-        self.assertIn("static func equalizedDocument(", region, "la déclaration unique est dans la région gardée")
-        self.assertNotIn("#", region, "aucune directive de compilation dans la région")
-        before = active[:active.index(READER_REGION_START)]
-        opened = len(re.findall(r"^\s*#if\b", before, re.M))
-        self.assertEqual(opened, len(re.findall(r"^\s*#endif\b", before, re.M)), "région hors de tout #if")
+        self.assertEqual(uses, {"App/Reader/ReaderController.swift": 2, "App/Library/DocumentExport.swift": 1,
+                                "Packages/KyokashoKit/Sources/ReaderCore/EqualizedBoxes.swift": 1,
+                                "Packages/KyokashoKit/Sources/ReaderCore/ReaderOpeningJourney.swift": 1},
+                         "occurrence brute de equalizedDocument non inventoriée")
+        for path in ("Packages/KyokashoKit/Sources/ReaderCore/EqualizedBoxes.swift",
+                     "Packages/KyokashoKit/Sources/ReaderCore/ReaderOpeningJourney.swift"):
+            self.assertNotIn("equalizedDocument", strip_swift_comments((ROOT / path).read_text(encoding="utf-8")),
+                             f"{path} : mention en commentaire seulement")
+        raw = READER.read_text(encoding="utf-8")
+        start = raw.index(READER_REGION_START)
+        end = raw.index("\n    }\n", raw.index(READER_REGION_LAST))
+        self.assertEqual(raw[start:end].count("equalizedDocument"), 1, "déclaration dans la région brute")
+        self.assertEqual(raw[start:end].count("    nonisolated static func equalizedDocument("), 1)
+        build = raw[raw.index("    nonisolated static func build("):]
+        build = build[:build.index("\n    }\n")]
+        self.assertEqual(build.count("equalizedDocument("), 1, "l'autre occurrence est l'appel de build")
+        self.assertEqual(re.findall(r"^[ \t]*#[ \t]*(?:if|else|elseif|endif)\b", raw[:end], re.M), [],
+                         "aucune directive de compilation avant la fin de la région")
+        self.assertNotIn("static func equalizedDocument(", strip_comments(EXPORT.read_text(encoding="utf-8")))
 
     def test_preflight_zone_identical_to_reviewed_a3(self):
         text = EXPORT.read_text(encoding="utf-8")
