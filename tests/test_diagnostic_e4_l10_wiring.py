@@ -287,7 +287,9 @@ class DiagnosticE4L10WiringTests(unittest.TestCase):
         self.assertIn("replacement: plan, context: context, operation: perform)", inner)
         n = inner.index("result = try await perform()")
         self.assertEqual(inner[n - 1], "context.markWrites(.importStarted)")
-        self.assertEqual(inner[-3:], [
+        self.assertNotIn("noteCompleteReturned", drive, "seule withDriveReplacement confirme la finalisation")
+        self.assertEqual(inner[-4:], [
+            "thumbnails.removeAll(for: existing?.id ?? document.id)",
             "DocumentScan.start(document, url: storage.url(for: document.id), ocr: ocr)",
             "return DriveImportForm.classify(hadExisting: existing != nil, isNew: result.isNew, planned: plan != nil,",
             "completeReturned: context.completeReturned)",
