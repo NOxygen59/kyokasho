@@ -258,7 +258,8 @@ class E4A4ExportGuards(unittest.TestCase):
         écriture (commentaire intercalé `func/**/nom`, accents graves, attribut) ne peut déclarer ou appeler ce nom sans
         contenir la sous-chaîne `equalizedDocument`. Toute occurrence, y compris en commentaire, est donc inventoriée :
         déclaration (dans la région gardée), appel du lecteur (dans `build`), appel de l'export, deux mentions en
-        commentaire des sources ReaderCore. Le lecteur n'a aucune ligne `#if`/`#else`/`#elseif`/`#endif` avant la fin de la région : pas de condition de
+        commentaire des sources ReaderCore. Le lecteur n'a aucun jeton `#if`/`#else`/`#elseif`/`#endif` avant la fin de la région, où qu'il soit (règle
+        conservatrice : un commentaire devant `#if` ne le masque pas à Swift ; un commentaire citant ces mots échouerait) : pas de condition de
         compilation qui l'écarte. Un commentaire nouveau qui cite le nom fait échouer la garde : à inventorier ici."""
         swift = list((ROOT / "App").rglob("*.swift")) + list((ROOT / "Packages").glob("*/Sources/**/*.swift"))
         uses = {}
@@ -282,8 +283,8 @@ class E4A4ExportGuards(unittest.TestCase):
         build = raw[raw.index("    nonisolated static func build("):]
         build = build[:build.index("\n    }\n")]
         self.assertEqual(build.count("equalizedDocument("), 1, "l'autre occurrence est l'appel de build")
-        self.assertEqual(re.findall(r"^[ \t]*#[ \t]*(?:if|else|elseif|endif)\b", raw[:end], re.M), [],
-                         "aucune directive de compilation avant la fin de la région")
+        self.assertEqual(re.findall(r"#\s*(?:if|else|elseif|endif)\b", raw[:end]), [],
+                         "aucun jeton de directive avant la fin de la région, même après un commentaire")
         self.assertNotIn("static func equalizedDocument(", strip_comments(EXPORT.read_text(encoding="utf-8")))
 
     def test_preflight_zone_identical_to_reviewed_a3(self):
