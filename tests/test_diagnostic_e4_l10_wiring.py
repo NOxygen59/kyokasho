@@ -1,0 +1,300 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 NOxygen59
+
+"""PLAN-DIAG-001 E4 lot L10 (`E4-L10-CONTRAT.md` r7 § 6) : câblage des racines `pages_*`, `drive_import` et
+`pages_reprise` sur les instructions **effectives** (commentaires `//` retirés). La décision est éprouvée en Swift
+(`PageMutationJourneyTests`, et le vrai `PageShift` dans `PageShiftTests/PageMutationL10Tests.swift`) ; `DriveViews`
+n'a pas de cible XCTest, donc ce contrôle garde ce que le harnais n'exécute pas, plus l'ordre des effets existants contre
+une référence **épinglée** (base `e1e5e62`, identique à `ea5c8fe` pour ces fichiers). `test_diagnostic_pageshift_wiring.py`
+(sites E3) reste intact et complémentaire."""
+
+import hashlib
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+from test_diagnostic_appmodel_frozen import strip_swift_comments
+
+ROOT = Path(__file__).resolve().parents[1]
+PAGESHIFT = ROOT / "App/Library/PageShift.swift"
+DRIVE = ROOT / "App/Drive/DriveViews.swift"
+BASE = "e1e5e627700c62ce500c584829f90e5196a4a63e"
+
+# Appelants gelés (§ 2) : octets identiques à la base.
+FROZEN_CALLERS = {
+    "App/Library/AddPagesView.swift": "453f3aed49678e28bd47d9e80ecfcacce1fe091b740baf9d7eb10ca9ea28df37",
+    "App/Library/RemovePagesView.swift": "2ffe1296caa76c13d658e4c6be1cd285aabcd22b378d67b21e24ec186aaa8e50",
+    "App/KyokashoApp.swift": "e5864c26a9c03d7c1ab41918de685480c4de49e9b303f959f957c771e72b36a2",
+    "App/AppModel.swift": "60d9b614161e1194f2941c7537ee9e2ebfa8eb45072f8c06b65e4fa4bb6330c2",
+}
+BASE_PAGESHIFT = "5e0d6d20494c2b0e46bc6ed62a57c66803f6efb39d5dde2cfc83473c9c570219"
+BASE_PENDING = "9458526ebb0234b48262b6658bfa6a8805b402f1b9f015ba0c77ec48cef0bc0b"
+
+# Effets existants, dans l'ordre, par fonction (relevés sur la base ; `run` y portait le corps devenu `shift`).
+EFFECT = re.compile(r'(?:offActorFault\.hit|fault\?|hit)\("[^"]+"\)|Task\.checkCancellation\(\)|checkCancellation\(context\)'
+                    r'|\.write\(to: marker|removeItem\(at: marker\)|endPageMutation|beginPageMutation|drainWrites')
+BASE_EFFECTS = {
+    "    private static func save(": ['hit("journal.before")', '.write(to: marker', 'hit("journal.after")'],
+    "    static func withDriveReplacement<T>(": [
+        "drainWrites", "beginPageMutation", "checkCancellation", "endPageMutation", 'fault?("remplacement.lecture_base")',
+        'fault?("remplacement.retrait_journal")', "removeItem(at: marker)", "endPageMutation"],
+    "    private static func shift(": [
+        "drainWrites", "beginPageMutation", 'fault?("pdf_temporaire.retrait")', "checkCancellation", "checkCancellation",
+        'hit("build.after")', "checkCancellation", "endPageMutation", "endPageMutation"],
+    "    private static func prepareAndComplete(": ['fault?("brouillons.lecture")'],
+    "    private static func completeReplacement(": [
+        'hit("database.before")', 'fault?("reprise.retrait_journal")', "removeItem(at: marker)", 'hit("database.after")',
+        'hit("cards.before")', 'hit("cards.after")', 'hit("complete.before")', "removeItem(at: marker)"],
+    "    static func reconcile(": ["removeItem(at: marker)"],
+}
+BASE_FUNCTION = {"    private static func shift(": "    private static func run("}
+
+
+def raw(path):
+    return path.read_text(encoding="utf-8")
+
+
+def code(path):
+    return strip_swift_comments(raw(path))
+
+
+def body(text, start):
+    i = text.index(start)
+    return text[i:text.index("\n    }\n", i)]
+
+
+def lines(text):
+    return [l.strip() for l in text.splitlines() if l.strip()]
+
+
+def effects(text):
+    return [e if "checkCancellation" not in e else "checkCancellation" for e in EFFECT.findall(text)]
+
+
+def git_blob(path):
+    try:
+        return subprocess.run(["git", "-C", str(ROOT), "show", f"{BASE}:{path}"], capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+class DiagnosticE4L10WiringTests(unittest.TestCase):
+    # Prudence lexicale (inventaire Codex § 5.2) : aucune construction que l'effaceur de commentaires ne comprend pas.
+    def test_files_have_no_block_comment_directive_or_multiline_string(self):
+        for path in (PAGESHIFT, DRIVE):
+            text = raw(path)
+            self.assertNotIn("/*", text, path.name)
+            self.assertNotIn("*/", text, path.name)
+            self.assertNotIn('"""', text, path.name)
+            self.assertEqual(re.findall(r"#\s*(?:if|elseif|else|endif)\b", text), [], path.name)
+
+    def test_frozen_callers_and_pending_unchanged(self):
+        for name, digest in FROZEN_CALLERS.items():
+            self.assertEqual(hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), digest, name)
+        text = raw(PAGESHIFT)
+        start = text.index("    struct Pending: Codable {")
+        pending = text[start:text.index("\n    }\n", start) + 7]
+        self.assertEqual(hashlib.sha256(pending.encode("utf-8")).hexdigest(), BASE_PENDING, "Pending inchangé")
+
+    def test_pinned_reference_matches_base_commit(self):
+        blob = git_blob("App/Library/PageShift.swift")
+        if blob is None:
+            self.skipTest("Git ou la base indisponible : provenance non revérifiée")
+        self.assertEqual(hashlib.sha256(blob).hexdigest(), BASE_PAGESHIFT)
+        base = strip_swift_comments(blob.decode("utf-8"))
+        for start, expected in BASE_EFFECTS.items():
+            self.assertEqual(effects(body(base, BASE_FUNCTION.get(start, start))), expected, start)
+        for name, digest in FROZEN_CALLERS.items():
+            self.assertEqual(hashlib.sha256(git_blob(name) or b"").hexdigest(), digest, name)
+
+    def test_existing_effects_keep_their_order(self):
+        text = code(PAGESHIFT)
+        for start, expected in BASE_EFFECTS.items():
+            self.assertEqual(effects(body(text, start)), expected, start)
+        self.assertEqual(text.count("Task.checkCancellation()"), 1, "seul l'aide L10 appelle le contrôle existant")
+        self.assertEqual(text.count("checkCancellation(context)"), 4)
+
+    def test_save_deposits_proof_between_atomic_write_and_journal_after(self):
+        self.assertEqual(lines(body(code(PAGESHIFT), "    private static func save(")), [
+            "private static func save(_ p: Pending, context: PageMutationContext? = nil) throws {",
+            'try hit("journal.before")',
+            "try JSONEncoder().encode(p).write(to: marker, options: .atomic)",
+            "context?.noteJournalProof(journalProof())",
+            'try hit("journal.after")',
+        ])
+
+    def test_roots_are_opened_and_closed_only_by_their_owners(self):
+        app = {p: strip_swift_comments(p.read_text(encoding="utf-8")) for p in (ROOT / "App").rglob("*.swift")}
+        made = {p.name: t.count("PageMutationJourney(") for p, t in app.items() if "PageMutationJourney(" in t}
+        self.assertEqual(made, {"PageShift.swift": 2, "DriveViews.swift": 1})
+        for path, expected in ((PAGESHIFT, 4), (DRIVE, 1)):
+            text = code(path)
+            self.assertEqual(text.count(".finish("), expected, path.name)
+            self.assertEqual(text.count("journey.finish("), expected, path.name)
+        text = code(PAGESHIFT)
+        run = lines(body(text, "    private static func run("))
+        self.assertEqual(run[-11:], [
+            "let journey = PageMutationJourney(family, make: makeJourney)",
+            "let context = PageMutationContext()",
+            "do {",
+            "let result = try await shift(model, document: document, operation, context: context)",
+            "context.noteWarningCount(result.count)",
+            "journey.finish(.returnedPages, context: context)",
+            "return result",
+            "} catch {",
+            "journey.finish(.thrown(error), context: context)",
+            "throw error",
+            "}",
+        ])
+        for start in ("    private static func shift(", "    static func withDriveReplacement<T>(",
+                      "    private static func prepareAndComplete(", "    private static func save(",
+                      "    private static func complete(", "    private static func completeReplacement(",
+                      "    private static func block("):
+            region = body(text, start)
+            for token in ("journey", "finish(", "PageMutationJourney"):
+                self.assertNotIn(token, region, f"{start.strip()} : {token}")
+        self.assertIn("context: PageMutationContext) throws -> [String] {", body(text, "    private static func prepareAndComplete("))
+        self.assertEqual(text.count("static var makeJourney: PageMutationJourney.Make = PageMutationJourney.center"), 1)
+
+    def test_reconcile_opens_root_after_presence_and_closes_each_arm_once(self):
+        rec = lines(body(code(PAGESHIFT), "    static func reconcile("))
+        i = rec.index("let journey = PageMutationJourney(.reprise, make: makeJourney)")
+        self.assertEqual(rec[1:i][0], "guard fm.fileExists(atPath: marker.path) else {")
+        self.assertIn("} catch { block(model, error) }", rec[1:i], "branche sans journal : `block` hérité, sans racine")
+        self.assertEqual(rec[i:i + 5], [
+            "let journey = PageMutationJourney(.reprise, make: makeJourney)",
+            "let context = PageMutationContext()",
+            "context.noteJournalProof(journalProof())",
+            "context.markWrites(.reconcile)",
+            "do {",
+        ])
+        self.assertEqual(rec[-7:], [
+            "model.storageRecoveryError = nil",
+            "journey.finish(.returnedReprise(form), context: context)",
+            "} catch {",
+            "collectJournal(context)",
+            "block(model, error, context: context)",
+            "journey.finish(.thrown(error), context: context)",
+            "}",
+        ])
+        self.assertIn("context.noteDataGuardFalse(.journalAmbigu)", rec)
+        self.assertIn("context.noteDataGuardFalse(.basesIndisponibles)", rec)
+        j = rec.index("try complete(p, model: model, context: context)")
+        self.assertEqual(rec[j + 1], "context.noteJournalObservation(.retire)")
+
+    def test_writes_marked_only_after_save_returns_never_from_ownership(self):
+        text = code(PAGESHIFT)
+        for start, save in (("    private static func prepareAndComplete(", "try save(p, context: context)"),
+                            ("    static func withDriveReplacement<T>(", "try save(journal, context: context)")):
+            region = lines(body(text, start))
+            k = region.index(save)
+            self.assertEqual(region[k + 1], "context.markWrites(.journal)" if "prepare" in start else "context?.markWrites(.journal)")
+            self.assertEqual(region.count(region[k + 1]), 1)
+        for line in lines(text):
+            if "context" in line and "noteGuard" not in line:
+                self.assertNotIn("owns", line, "D n'entre dans aucun fait L10")
+        drive = lines(body(text, "    static func withDriveReplacement<T>("))
+        k = drive.index("context?.markWrites(.importStarted)")
+        self.assertEqual(drive[k - 1:k + 3], ["} else {", "context?.markWrites(.importStarted)", "}",
+                                              "let result = try await operation()"])
+
+    def test_drive_confirmation_compares_our_transaction_at_the_real_return(self):
+        drive = lines(body(code(PAGESHIFT), "    static func withDriveReplacement<T>("))
+        k = drive.index("let journal = try replacementPending(documentId: documentId, replacement: replacement, model: model)")
+        self.assertEqual(drive[k + 1], "ownTransaction = journal.transaction")
+        c = drive.index("try complete(p, model: model, context: context)")
+        self.assertEqual(drive[c - 1], "if let p = pending, ownsReplacementJournal {")
+        self.assertEqual(drive[c + 1], "if p.transaction == ownTransaction { context?.noteCompleteReturned() }")
+        u = drive.index("if replacement != nil, context?.completeReturned == false { collectJournal(context) }")
+        self.assertEqual(drive[u + 1], "await model.ocr.endPageMutation(documentId: documentId)")
+        tail = drive[drive.index("} else if fm.fileExists(atPath: marker.path), ownsReplacementJournal {"):]
+        self.assertEqual(tail[:6], [
+            "} else if fm.fileExists(atPath: marker.path), ownsReplacementJournal {",
+            "block(model, error, context: context)",
+            "}",
+            "collectJournal(context)",
+            "await model.ocr.endPageMutation(documentId: documentId)",
+            "throw error",
+        ])
+
+    def test_drive_composite_guard_evaluates_each_test_once_open_first(self):
+        drive = lines(body(code(PAGESHIFT), "    static func withDriveReplacement<T>("))
+        k = drive.index("let stillOpen = model.openDocumentId == documentId")
+        self.assertEqual(drive[k - 1], "try checkCancellation(context)")
+        self.assertEqual(drive[k + 1:k + 5], [
+            "guard !stillOpen,",
+            "!AITaskCenter.shared.jobs.contains(where: { $0.key.contains(documentId) }),",
+            "DocumentAnalysisService.shared.progress?.documentId != documentId else {",
+            "context?.noteGuard(stillOpen ? .documentOuvert : .lectureIA)",
+        ])
+        self.assertEqual(sum("model.openDocumentId" in l for l in drive), 2, "entrée puis garde composée, rien de plus")
+
+    def test_inherited_lines_only_outside_a_root(self):
+        text = code(PAGESHIFT)
+        block = lines(body(text, "    private static func block("))
+        self.assertEqual(block[-1], 'if context == nil { Diagnostics.error("modification des pages à reprendre : \\(Diagnostics.describe(error))", "pages") }')
+        self.assertIn("model.openDocumentId = nil", block)
+        rep = lines(body(text, "    private static func completeReplacement("))
+        k = next(i for i, l in enumerate(rep) if "Remplacement suspendu : nouvelle version" in l)
+        self.assertEqual(rep[k - 3:k], ["if let context {", "context.noteDataSite(.pdfAbsent, error: nil)", "} else {"])
+        self.assertEqual(sum("Remplacement suspendu : nouvelle version" in l for l in lines(text)), 1)
+        prep = lines(body(text, "    private static func prepareAndComplete("))
+        for step in ('Diagnostics.failure("brouillons_lecture"', 'Diagnostics.failure("brouillons_illisibles"'):
+            k = next(i for i, l in enumerate(prep) if l.startswith(step))
+            self.assertEqual(prep[k - 1], "if kind == .insertion {", step)
+            self.assertEqual(prep[k + 1:k + 4], ["} else {", "context.noteDataSite(.brouillonsIllisibles, error: error)", "}"])
+
+    def test_detached_work_and_perform_never_see_l10(self):
+        for path in (PAGESHIFT, DRIVE):
+            text = code(path)
+            for m in re.finditer(r"Task\.detached", text):
+                depth, i = 0, text.index("{", m.end())
+                start = i
+                while True:
+                    depth += {"{": 1, "}": -1}.get(text[i], 0)
+                    i += 1
+                    if depth == 0:
+                        break
+                closure = text[start:i]
+                for token in ("context", "journey", "PageMutation"):
+                    self.assertNotIn(token, closure, f"{path.name} : détaché avec {token}")
+        drive = code(DRIVE)
+        perform = drive[drive.index("let perform = {"):drive.index("let result: (document: LibraryDocument, isNew: Bool)")]
+        self.assertNotIn("context", perform)
+
+    def test_import_from_drive_owns_the_only_drive_root(self):
+        drive = code(DRIVE)
+        outer = lines(body(drive, "    func importFromDrive(url: URL, file: GoogleDrive.File, language: OCRTargetLanguage? = nil)"))
+        self.assertEqual(outer, [
+            "func importFromDrive(url: URL, file: GoogleDrive.File, language: OCRTargetLanguage? = nil) async throws {",
+            "defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }",
+            "let journey = PageMutationJourney(.drive)",
+            "let context = PageMutationContext()",
+            "let outcome: PageMutationOutcome",
+            "do {",
+            "outcome = .returnedDrive(try await importFromDrive(url: url, file: file, language: language, context: context))",
+            "} catch {",
+            "outcome = .thrown(error)",
+            "}",
+            "journey.finish(outcome, context: context)",
+            "if case .thrown(let error) = outcome { throw error }",
+        ])
+        inner = lines(body(drive, "    private func importFromDrive(url: URL"))
+        self.assertNotIn("journey", "\n".join(inner))
+        p = inner.index("} catch {")
+        self.assertEqual(inner[p - 1:p + 3], ["}.value", "} catch {", "context.markCancellationSite()", "throw error"])
+        self.assertIn("replacement: plan, context: context, operation: perform)", inner)
+        n = inner.index("result = try await perform()")
+        self.assertEqual(inner[n - 1], "context.markWrites(.importStarted)")
+        self.assertEqual(inner[-3:], [
+            "DocumentScan.start(document, url: storage.url(for: document.id), ocr: ocr)",
+            "return DriveImportForm.classify(hadExisting: existing != nil, isNew: result.isNew, planned: plan != nil,",
+            "completeReturned: context.completeReturned)",
+        ])
+        self.assertEqual(drive.count("importFromDrive(url:"), 5, "deux déclarations, l'appel interne et les deux appelants existants")
+        self.assertEqual(drive.count("language: language, context: context)"), 1, "corps appelé seulement par la racine")
+
+
+if __name__ == "__main__":
+    unittest.main()
