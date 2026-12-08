@@ -133,6 +133,14 @@ import XCTest
     }
 }
 
+/// r8.1 point 9 : objets `DiagnosticJourney` créés hors fabrique **par un mutant** (jamais en production : vide), retenus
+/// pour que l'essai vide leur file avant de conclure à l'absence de ligne L10 sur le chemin par défaut.
+@MainActor enum L10Retention {
+    static var kept: [DiagnosticJourney] = []
+    static func keep(_ j: DiagnosticJourney) -> DiagnosticJourney { kept.append(j); return j }
+    static func flushAll() { for j in kept { XCTAssertTrue(j.flush()) }; kept = [] }
+}
+
 /// E4 lot L10 (`E4-L10-CONTRAT.md` r7 § 6, niveau 1 et 2) : le **vrai** `PageShift` (lien vers le fichier de l'app),
 /// PDFKit, SQL et Review réels. Drive : le vrai `withDriveReplacement` avec contexte, conclu par la même frontière que
 /// `importFromDrive` (`classify` + `finish`) ; `DriveViews` lui-même n'est pas exécuté ici (garde Python).
@@ -584,11 +592,14 @@ extension PageShiftRecoveryTests {
             PageShift.checkpoint = nil
             PageShift.reconcile(model)
             _ = await driveImport(model, documentId: doc.id, replacement: nil) { 1 }
-            let roots = JourneyRecorder.shared.roots()
-            XCTAssertEqual(roots.count, 6, "cinq racines Pages et une Drive, toutes par la fabrique")
+            // r8.1 point 9 : un objet injecté hors fabrique (mutant) est retenu par `L10Retention` ; sa file est vidée
+            // ici, avant le relevé, pour que l'absence soit prouvée par cette assertion et non par un retard de remise.
+            L10Retention.flushAll()
             let outside = DiagnosticRecorder.shared.events.map { "\($0.step)" }
                 .filter { $0.hasPrefix("pages_") || $0.hasPrefix("drive_import") }
             XCTAssertEqual(outside, [], "aucune ligne L10 hors fabrique")
+            let roots = JourneyRecorder.shared.roots()
+            XCTAssertEqual(roots.count, 6, "cinq racines Pages et une Drive, toutes par la fabrique")
         }
     }
 
@@ -646,6 +657,39 @@ extension PageShiftRecoveryTests {
     }
 
     /// Constat R2 n° 5 : formes de succès produites par les **vraies** branches de la reprise (pas seulement la frontière).
+    /// r8.1 point 8 (P3 « pannes au retour de la vraie préparation PDF ») : le PDF courant n'a pas le nombre de pages
+    /// attendu, la **vraie** préparation (`buildPDF`) lève ; retrait et restauration. Avant tout journal : E et J faux,
+    /// `F_preparation` avec la cause de l'erreur reçue, aucun journal, refus produit relancé tel quel.
+    func testL10RealPreparationFailureForRemovalAndRestoration() async throws {
+        for family in ["retrait", "restauration"] {
+            try await withFixture { model, doc, root in
+                _ = try seed(model, doc)
+                var current = doc
+                if family == "restauration" {
+                    try await PageShift.removePages(model, document: doc, pages: [0])
+                    XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait succes pages=1"], "action préparatoire")
+                    current = try XCTUnwrap(model.database.document(id: doc.id))
+                }
+                try writePDF(model.storage.url(for: current.id), pages: current.pageCount + 1)
+                var passed = false
+                PageShift.checkpoint = { if $0 == "build.after" { passed = true } }
+                defer { PageShift.checkpoint = nil }
+                var thrown: Error?
+                do {
+                    if family == "retrait" {
+                        try await PageShift.removePages(model, document: current, pages: [0])
+                    } else {
+                        try await PageShift.restorePages(model, document: current, archiveId: try archiveId(model, doc))
+                    }
+                } catch { thrown = error }
+                let error = try XCTUnwrap(thrown, "\(family) : la vraie préparation lève")
+                XCTAssertFalse(passed, "\(family) : panne au retour de buildPDF, avant build.after")
+                XCTAssertEqual(lastRoot, ["pages_\(family) debut", "pages_\(family)_preparation erreur \(cause(error))"], family)
+                XCTAssertFalse(journalExists(root), "\(family) : aucun journal")
+            }
+        }
+    }
+
     func testL10ResumeFormsFromRealBranches() async throws {
         try await withFixture { model, doc, root in
             let card = try seed(model, doc)
@@ -978,6 +1022,7 @@ extension PageShiftRecoveryTests {
     /// B), puis exécute `operationA`. Le point de contrôle est remis à `nil` quand B finit.
     func interleave(_ model: AppModel, docA: LibraryDocument, planA: PageShift.DriveReplacement,
                     docB: LibraryDocument, planB: PageShift.DriveReplacement, resumeA: Latch? = nil,
+                    beforeRelease: @escaping () -> Void = {},
                     operationA: @escaping () async throws -> Int = { 1 },
                     operationB: @escaping () async throws -> Int) async -> (a: [String], b: () async -> [String]) {
         let parked = Latch(), release = Latch(), doneB = Latch()
@@ -992,6 +1037,7 @@ extension PageShiftRecoveryTests {
             await parked.wait()
         }
         let linesA = await driveImport(model, documentId: docA.id, replacement: planA) {
+            beforeRelease() // journal de A écrit, B encore garé : point maîtrisé par la fixture
             release.open()
             await (resumeA ?? doneB).wait()
             return try await operationA()
@@ -1076,11 +1122,20 @@ extension PageShiftRecoveryTests {
             defer { modesDone() }
             let importer = DocumentImporter(storage: model.storage, database: model.database)
             let loss = cause(PowerLoss.simulated)
+            let start = JourneyRecorder.shared.made.count
+            // r8.1 point 8 (P2.4) : numéro et octets du marqueur échantillonnés par la fixture, avant de relâcher l'autre
+            // tentative : celui de A juste après son journal (B garé), celui de B juste après le sien (A en attente).
+            var numberA: PageJournalProof?, numberB: PageJournalProof?, bytesA: Data?, bytesB: Data?
             let (a, finishB) = await interleave(model, docA: docA, planA: planA, docB: docB, planB: planB,
-                                                operationA: {
+                                                beforeRelease: {
+                numberA = try? self.markerNumber()
+                bytesA = try? Data(contentsOf: self.markerURL)
+            }, operationA: {
                 _ = SiteHook.install("remplacement.retrait_journal") { throw self.cocoa(NSFileWriteNoPermissionError) }
                 throw PowerLoss.simulated
             }) {
+                numberB = try? self.markerNumber()
+                bytesB = try? Data(contentsOf: self.markerURL)
                 _ = try importer.replace(documentId: docB.id, withFileAt: newB, driveRevision: "rév. 2",
                                              replacingInto: planB.newDocumentId, asideCorrections: PageShift.asideCorrections)
                 PageShift.checkpoint = { name in if name == "database.after" { throw PowerLoss.simulated } }
@@ -1088,6 +1143,13 @@ extension PageShiftRecoveryTests {
             }
             PageShift.fault = nil
             let b = await finishB()
+            let wA = try XCTUnwrap(numberA, "W de A échantillonné"), wB = try XCTUnwrap(numberB, "numéro de B échantillonné")
+            XCTAssertNotEqual(wA, wB, "B a remplacé le marqueur de A")
+            XCTAssertNotEqual(bytesA, bytesB)
+            // W de A + numéro de B : J faux pour A ; W de B + numéro de B : J vrai pour B.
+            assertJ(start, proof: wA, observation: .lu(numero: wB), attested: false)
+            assertJ(start + 1, proof: wB, observation: .lu(numero: wB), attested: true)
+            XCTAssertEqual(try Data(contentsOf: markerURL), bytesB, "octets du marqueur de B conservés")
             XCTAssertEqual(b, ["drive_import debut", "drive_import_apres_journal erreur reprise_requise=1 \(loss)"])
             XCTAssertEqual(a, ["drive_import debut", "drive_import_apres_journal erreur \(loss)"])
             XCTAssertTrue(journalExists(root), "marqueur de B gardé")

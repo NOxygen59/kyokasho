@@ -297,6 +297,10 @@ class Profil(Base):
         self.assertTrue(serie("plus", [u + "/autre.bin"]), "fichier supplémentaire")
         self.assertTrue(serie("deux", ["PageEdit-11111111-1111-1111-1111-111111111111/merged.pdf"]), "second dossier")
         self.assertTrue(serie("change", change=True), "résidu modifié aux reprises")
+        self.assertEqual(len(c.RESIDU_ADMIS), 4)
+        ajout = ligne(K("ajout-panne4%40pdf_temporaire.retrait"))
+        d = ecrire(self.tmp / "ajout", {"1-action": {"issue": base + ["bras_atteint 1"], "temporaires": [u]}})
+        self.assertTrue(any("PageEdit" in x for x in c.ecarts_profil(ajout, d, "tete")), "clé hors des quatre")
 
     def test_resultat_par_appel_une_entree_par_role(self):
         l = ligne("entrelacement-x", roles="A,B")

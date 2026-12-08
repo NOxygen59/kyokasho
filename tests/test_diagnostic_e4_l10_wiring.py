@@ -415,5 +415,84 @@ class DiagnosticE4L10WiringTests(unittest.TestCase):
                 self.assertNotIn("testObserver", code(f), str(f.relative_to(ROOT)))
 
 
+# r8.1 point 9 (P2.2) : seules routes d'émission admises dans les deux fichiers de production L10.
+FABRIQUE = {"PageShift.swift": 2, "DriveViews.swift": 1}  # `PageMutationJourney(` : run, reconcile ; importFromDrive
+INTERDITS = ("DiagnosticJourney", "DiagnosticCenter", "DiagnosticEvent", ".emit(", "makeJourney(")
+FAILURE = re.compile(r"Diagnostics\.failure\(\s*(\S)")
+FAILURE_ETAPE = re.compile(r'Diagnostics\.failure\(\s*"([^"]+)"')
+
+
+def ecarts_hors_fabrique(nom, texte):
+    """Câblage d'émission hors fabrique dans `PageShift.swift` / `DriveViews.swift` (texte sans commentaires) : toute
+    construction de parcours ou émission par le centre, toute fabrique en trop, toute étape E3 passée par variable ou
+    portant un préfixe L10 (`pages_`, `drive_import`)."""
+    out = [f"{nom} : {x}" for x in INTERDITS if x in texte]
+    if texte.count("PageMutationJourney(") != FABRIQUE[nom]:
+        out.append(f"{nom} : {texte.count('PageMutationJourney(')} fabriques, attendu {FABRIQUE[nom]}")
+    out += [f"{nom} : étape par variable" for m in FAILURE.finditer(texte) if m.group(1) != '"']
+    out += [f"{nom} : étape L10 en E3 {e}" for e in FAILURE_ETAPE.findall(texte) if e.startswith(("pages_", "drive_import"))]
+    autres = set(re.findall(r"\bDiagnostics\.(\w+)", texte)) - {"failure", "error", "log", "describe"}
+    out += [f"{nom} : Diagnostics.{x}" for x in sorted(autres)]
+    return out
+
+
+COLLECT_JOURNAL = """    private static func collectJournal(_ context: PageMutationContext?) {
+        guard let context, !context.journalObserved else { return }
+        do {
+            let attributes = try fm.attributesOfItem(atPath: marker.path)
+            let number = (attributes[.systemFileNumber] as? NSNumber).map { PageJournalProof($0.uint64Value) }
+            context.noteJournalObservation(number.map { .lu(numero: $0) } ?? .illisible)
+        } catch {
+            context.noteJournalObservation(isMissingFile(error) ? .dejaAbsent : .illisible)
+        }"""
+
+
+def ecarts_collect_journal(texte):
+    """r8.1 point 10 : corps exact de `collectJournal` (lecture unique, garde `!context.journalObserved`, `.illisible`
+    pour l'attribut absent ou illisible et pour toute erreur autre que fichier absent)."""
+    try:
+        corps = body(texte, "    private static func collectJournal(")
+    except ValueError:
+        return ["collectJournal absent"]
+    out = [] if corps == COLLECT_JOURNAL else ["corps de collectJournal changé"]
+    if texte.count("attributesOfItem(atPath: marker.path)") != 2:  # journalProof (W) + collectJournal (J)
+        out.append("lecture d'attribut du marqueur en plus")
+    return out
+
+
+class GardesR81(unittest.TestCase):
+    """r8.1 points 9 et 10 : gardes statiques avec preuve d'échec sur altérations ajoutées."""
+
+    def test_aucune_emission_l10_hors_fabrique(self):
+        for f in (PAGESHIFT, DRIVE):
+            self.assertEqual(ecarts_hors_fabrique(f.name, code(f)), [])
+
+    def test_la_garde_hors_fabrique_echoue_sur_chaque_voie(self):
+        p = code(PAGESHIFT)
+        for ajout in ('let j = DiagnosticJourney(.pages, "pages_ajout")\n',
+                      "DiagnosticCenter.shared.emit(event)\n",
+                      "let j2 = PageMutationJourney(.ajout)\n",
+                      'let etape: StaticString = "x"; Diagnostics.failure(etape, error: e, documentId: nil)\n',
+                      'Diagnostics.failure("pages_retrait_preparation", error: e, documentId: nil)\n',
+                      "Diagnostics.journey(.pages)\n"):
+            self.assertTrue(ecarts_hors_fabrique("PageShift.swift", p + ajout), ajout)
+
+    def test_collect_journal_fige(self):
+        self.assertEqual(ecarts_collect_journal(code(PAGESHIFT)), [])
+
+    def test_la_garde_de_collect_journal_echoue_sur_chaque_alteration(self):
+        p = code(PAGESHIFT)
+        alterations = {
+            "seconde lecture": ("        do {\n            let attributes",
+                                "        _ = try? fm.attributesOfItem(atPath: marker.path)\n        do {\n            let attributes"),
+            "garde inversée": ("!context.journalObserved", "context.journalObserved"),
+            "illisible converti": ("?? .illisible)", "?? .dejaAbsent)"),
+            "erreur convertie": ("? .dejaAbsent : .illisible", "? .dejaAbsent : .dejaAbsent"),
+        }
+        for nom, (avant, apres) in alterations.items():
+            self.assertEqual(p.count(avant), 1, nom)
+            self.assertTrue(ecarts_collect_journal(p.replace(avant, apres)), nom)
+
+
 if __name__ == "__main__":
     unittest.main()

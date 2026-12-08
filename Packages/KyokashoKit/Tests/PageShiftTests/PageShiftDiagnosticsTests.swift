@@ -479,6 +479,8 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(hook.count("remplacement.empreinte"), 1)
             XCTAssertFalse(journalExists(root))
             XCTAssertTrue(steps.isEmpty)
+            // r8.1 point 8 (P3) : issue E4 de la source réellement absente, retrait du journal réussi (J faux).
+            XCTAssertEqual(lastRoot, ["pages_reprise debut", "pages_reprise_pdf_absent erreur cause=autre#1"])
         }
     }
 

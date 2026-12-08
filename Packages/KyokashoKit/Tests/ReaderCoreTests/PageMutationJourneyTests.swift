@@ -128,6 +128,20 @@ final class PageMutationJourneyTests: XCTestCase {
         }
     }
 
+    /// r8.1 point 10 : le refus vient du **fait de garde**, jamais du texte de l'erreur. Côte à côte : le vrai refus
+    /// (fait posé, texte réel de la garde) et la même erreur, au même texte, sans fait de garde (erreur générique).
+    func testRefusalIsByGuardFactNeverByText() {
+        let texts = ["Ferme le document avant de modifier ses pages.", "Sauvegarde en cours : réessaie après sa fin.",
+                     "Ferme le document avant de le remplacer."]
+        for text in texts {
+            let same = NSError(domain: "Kyokasho.PageShift", code: 1, userInfo: [NSLocalizedDescriptionKey: text])
+            XCTAssertEqual(outcome(.retrait, .thrown(same)) { $0.noteGuard(.documentOuvert) },
+                           "pages_retrait_document_ouvert refus", text)
+            XCTAssertEqual(outcome(.retrait, .thrown(same)) { _ in }, "pages_retrait_preparation erreur cause=autre#1", text)
+            XCTAssertEqual(outcome(.drive, .thrown(same)) { _ in }, "drive_import_preparation erreur cause=autre#1", text)
+        }
+    }
+
     func testDataGuardFalseIsInvalidDataAtItsSiteWhateverE() {
         XCTAssertEqual(outcome(.ajout, .thrown(produced)) { $0.noteDataGuardFalse(.basesIndisponibles) },
                        "pages_ajout_bases_indisponibles erreur cause=donnees-invalides")

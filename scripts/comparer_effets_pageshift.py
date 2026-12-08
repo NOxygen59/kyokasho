@@ -1064,6 +1064,11 @@ def ecarts_provenance(sortie: Path, base_sha: str, tete: bool, cles: list[str] |
     return out
 
 
+# r8.1 point 2 : les quatre clés exactes de l'annexe dont le bras `pdf_temporaire.retrait` est atteint en `1-action`.
+RESIDU_ADMIS = frozenset(f"{f}-panne{n}%40pdf_temporaire.retrait".replace("%40", "@")
+                         for f in ("retrait", "restauration") for n in (259, 4))
+
+
 def residu(dossier: Path, phase: str) -> list[tuple[str, str]]:
     """Entrées du dossier `temporaires` d'une phase : (chemin relatif, sorte ou empreinte), sans suivre de lien."""
     t = dossier / phase / "temporaires"
@@ -1080,8 +1085,7 @@ def ecarts_residu(l: "Ligne", dossier: Path, phase: str) -> list[str]:
     vu = residu(dossier, phase)
     if not vu:
         return []
-    atteint = "pdf_temporaire.retrait" in l.paire \
-        and champ(issue(dossier, "1-action"), "bras_atteint") not in (None, "0")
+    atteint = l.paire in RESIDU_ADMIS and champ(issue(dossier, "1-action"), "bras_atteint") == "1"
     if not atteint or phase == "0-avant":
         return ["dossier temporaire PageEdit-* laissé"]
     dossiers = [r for r, s in vu if "/" not in r]
