@@ -200,9 +200,10 @@ class ComparateurPasse4(unittest.TestCase):
                    "  pages_reprise_echec erreur reprise_requise=1 cause=lecture\n")
         phases = {"2-reprise": "action cause=aucune\n" + reprise, "3-reprise": "action cause=aucune\n" + reprise
                   + reprise.replace("racine 0", "racine 1")}
-        journal = {"0-avant": b"a", "1-action": b"a", "2-reprise": b"a", "3-reprise": b"a"}
+        a, b = b'{"stage":"cards"}', b'{"stage":"report"}'
+        journal = {"0-avant": a, "1-action": a, "2-reprise": a, "3-reprise": a}
         self.assertEqual(self.e4("journal-ancien-cards", phases, journal), [])
-        journal["2-reprise"] = b"b"
+        journal["2-reprise"] = b
         self.assertTrue(self.e4("journal-ancien-cards", phases, journal))
 
 
@@ -236,8 +237,8 @@ class ComparateurPasse5(unittest.TestCase):
 
     def test_donnees_invalides_sur_une_erreur_de_lecture_est_un_ecart(self):
         r = "action cause=GRDB.DatabaseError#1\n" + self.racine("pages_retrait_document_change erreur cause=donnees-invalides")
-        self.assertTrue(self.e4("retrait-x-nominal", {"1-action": r}, recue="GRDB.DatabaseError#1"))
-        self.assertEqual(self.e4("retrait-x-nominal", {"1-action": r.replace("action cause=GRDB.DatabaseError#1",
+        self.assertTrue(self.e4("retrait-garde-finale-fausse-x", {"1-action": r}, recue="GRDB.DatabaseError#1"))
+        self.assertEqual(self.e4("retrait-garde-finale-fausse-x", {"1-action": r.replace("action cause=GRDB.DatabaseError#1",
                                                                              "action cause=autre#1")},
                                  recue="Kyokasho.PageShift#1"), [])
 
@@ -271,6 +272,56 @@ class ComparateurPasse5(unittest.TestCase):
         etapes = [[], ["drive_import_apres_journal"], [], []]
         self.assertEqual(comparer.ecarts_e3(base, [{"e3.txt": [""]}] * 4, etapes), [])
         self.assertTrue(any("doublon" in d for d in comparer.ecarts_e3(base, base, etapes)))
+
+
+class ComparateurPreRevueP5(unittest.TestCase):
+    """Pré-revue adverse du passage 5 : issues des entrelacements, étape de l'issue (action et reprise), gardes
+    nommées, sur les injections du rapport."""
+    dossier = ComparateurPasse4.dossier
+    e4 = ComparateurPasse4.e4
+    racine = ComparateurPasse5.racine
+    PERTE = "cause=PageShiftTests.PageShiftRecoveryTests.PowerLoss#0"
+
+    def entrelacement(self, a: str, b: str) -> str:
+        return ("action cause=aucune\n" + self.racine(a, "drive_import")
+                + self.racine(b, "drive_import").replace("racine 0", "racine 1"))
+
+    def test_issue_d_un_entrelacement_est_exacte(self):
+        nom = "contexte-entrelacement-a-finit-le-journal-de-b"
+        b = f"drive_import_apres_journal erreur reprise_requise=1 {self.PERTE}"
+        bon = self.entrelacement("drive_import_finalisation_non_confirmee erreur cause=inconnue", b)
+        self.assertFalse(any("attendues" in d for d in self.e4(nom, {"1-action": bon})))
+        faux = self.entrelacement("drive_import succes remplace=1", b)
+        self.assertTrue(any("attendues" in d for d in self.e4(nom, {"1-action": faux})))
+
+    def test_etape_fausse_sous_la_bonne_cause_est_un_ecart(self):
+        nom = "retrait-coupure" "@journal.before"
+        bon = f"action {self.PERTE}\n" + self.racine(f"pages_retrait_preparation erreur {self.PERTE}")
+        self.assertEqual(self.e4(nom, {"1-action": bon}, recue="PowerLoss#0"), [])
+        faux = bon.replace("pages_retrait_preparation", "pages_retrait_document_change")
+        self.assertTrue(any("étape pages_retrait_preparation" in d
+                            for d in self.e4(nom, {"1-action": faux}, recue="PowerLoss#0")))
+
+    def test_garde_operationnelle_echangee_est_un_ecart(self):
+        bon = "action cause=autre#1\n" + self.racine("pages_retrait_document_ouvert refus")
+        self.assertEqual(self.e4("retrait-garde-document-ouvert", {"1-action": bon}, recue="Kyokasho.PageShift#1"), [])
+        faux = bon.replace("document_ouvert", "sauvegarde_en_cours")
+        self.assertTrue(self.e4("retrait-garde-document-ouvert", {"1-action": faux}, recue="Kyokasho.PageShift#1"))
+
+    def test_etape_sans_regle_est_un_ecart(self):
+        r = "action cause=autre#1\n" + self.racine("pages_retrait_apres_journal erreur cause=autre#1")
+        self.assertTrue(any("sans règle" in d for d in self.e4("retrait-inconnu-nominal", {"1-action": r},
+                                                               recue="Kyokasho.PageShift#1")))
+
+    def test_etape_de_reprise_contre_le_journal_trouve(self):
+        def reprise(etape: str, journal: bytes) -> list[str]:
+            r = "action cause=aucune\n" + self.racine(f"{etape} erreur cause=autre#1", "pages_reprise")
+            return self.e4("journal-x", {"2-reprise": r}, {"0-avant": journal, "1-action": journal})
+        self.assertEqual(reprise("pages_reprise_journal_illisible", b"{"), [])
+        self.assertTrue(reprise("pages_reprise_echec", b"{"), "journal illisible classé autrement")
+        self.assertTrue(reprise("pages_reprise_journal_illisible", b'{"stage":"cards"}'))
+        self.assertTrue(reprise("pages_reprise_pdf_absent", b'{"version":3}'), "pdf_absent hors remplacement")
+        self.assertTrue(reprise("pages_reprise_journal_ambigu", b'{"version":3}'), "ambigu hors ancien journal")
 
 
 if __name__ == "__main__":

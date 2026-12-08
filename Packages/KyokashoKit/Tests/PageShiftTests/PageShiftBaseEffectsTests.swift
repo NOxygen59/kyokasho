@@ -245,6 +245,79 @@ extension PageShiftRecoveryTests {
                 defer { PageShift.checkpoint = nil; model.openDocumentId = nil }
                 try await PageShift.removePages(model, document: doc, pages: [0])
             }),
+            // Gardes de la table § 3 encore à jouer à la base : opération en cours (document tenu par un vrai appel
+            // suspendu, ou journal présent), reprise en attente avant et après préparation, IA après l'attente Drive,
+            // bases indisponibles, insertion incohérente, copie de restauration absente ou altérée.
+            EffectKind(name: "retrait-operation-en-cours", arms: [.nominal], act: { t, model, doc, _ in
+                try await t.effectHolding(model, doc.id) { try await PageShift.removePages(model, document: doc, pages: [0]) }
+            }),
+            EffectKind(name: "drive-operation-en-cours", drive: true, arms: [.nominal],
+                       setup: { t, _, _, root in try t.driveSource(root, pages: 3) }, act: { t, model, doc, root in
+                try await t.effectHolding(model, doc.id) { try await t.effectReplace(model, doc, root) }
+            }),
+            EffectKind(name: "drive-journal-present", drive: true, arms: [.nominal], setup: { t, _, _, root in
+                try t.driveSource(root, pages: 3)
+                try t.marker(root, stage: "cards")
+            }, act: { t, model, doc, root in try await t.effectReplace(model, doc, root) }),
+            EffectKind(name: "drive-garde-lecture-ia", drive: true, arms: [.nominal],
+                       setup: { t, _, _, root in try t.driveSource(root, pages: 3) }, act: { t, model, doc, root in
+                model.onDrain = { AITaskCenter.shared.jobs = [.init(key: "scan|\(doc.id)")] }
+                defer { AITaskCenter.shared.jobs = []; model.onDrain = nil }
+                try await t.effectReplace(model, doc, root)
+            }),
+            EffectKind(name: "retrait-reprise-en-attente", arms: [.nominal], setup: { t, _, _, root in
+                try t.marker(root, stage: "cards")
+            }, act: { _, model, doc, _ in try await PageShift.removePages(model, document: doc, pages: [0]) }),
+            EffectKind(name: "retrait-occupe-journal-apres-preparation", arms: [.nominal], act: { t, model, doc, root in
+                PageShift.checkpoint = { if $0 == "build.after" { try t.marker(root, stage: "cards") } }
+                defer { PageShift.checkpoint = nil }
+                try await PageShift.removePages(model, document: doc, pages: [0])
+            }),
+            EffectKind(name: "ajout-bases-indisponibles", arms: [.nominal], setup: { t, _, _, root in
+                try t.writePDF(root.appendingPathComponent("input.pdf"), pages: 4)
+            }, act: { _, model, doc, root in
+                model.persistentStorageAvailable = false
+                defer { model.persistentStorageAvailable = true }
+                _ = try await PageShift.apply(model, document: doc, merged: root.appendingPathComponent("input.pdf"),
+                                              offset: 2, newCount: 4)
+            }),
+            EffectKind(name: "retrait-bases-indisponibles", arms: [.nominal], act: { _, model, doc, _ in
+                model.persistentStorageAvailable = false
+                defer { model.persistentStorageAvailable = true }
+                try await PageShift.removePages(model, document: doc, pages: [0])
+            }),
+            EffectKind(name: "restauration-bases-indisponibles", arms: [.nominal], setup: { _, model, doc, _ in
+                try await PageShift.removePages(model, document: doc, pages: [0])
+            }, act: { t, model, doc, _ in
+                let archive = try t.archiveId(model, doc)
+                let current = try XCTUnwrap(model.database.document(id: doc.id))
+                model.persistentStorageAvailable = false
+                defer { model.persistentStorageAvailable = true }
+                try await PageShift.restorePages(model, document: current, archiveId: archive)
+            }),
+            EffectKind(name: "ajout-insertion-incoherente", arms: [.nominal], setup: { t, _, _, root in
+                try t.writePDF(root.appendingPathComponent("input.pdf"), pages: 4)
+            }, act: { _, model, doc, root in
+                _ = try await PageShift.apply(model, document: doc, merged: root.appendingPathComponent("input.pdf"),
+                                              offset: 2, newCount: doc.pageCount)
+            }),
+            EffectKind(name: "restauration-copie-absente", arms: [.nominal], setup: { _, model, doc, _ in
+                try await PageShift.removePages(model, document: doc, pages: [0])
+            }, act: { t, model, doc, root in
+                let archive = try t.archiveId(model, doc)
+                try FileManager.default.removeItem(at: root.appendingPathComponent("PageShift/\(archive)/original.pdf"))
+                let current = try XCTUnwrap(model.database.document(id: doc.id))
+                try await PageShift.restorePages(model, document: current, archiveId: archive)
+            }),
+            EffectKind(name: "restauration-copie-alteree", arms: [.nominal], setup: { _, model, doc, _ in
+                try await PageShift.removePages(model, document: doc, pages: [0])
+            }, act: { t, model, doc, root in
+                let archive = try t.archiveId(model, doc)
+                let original = root.appendingPathComponent("PageShift/\(archive)/original.pdf")
+                try (try Data(contentsOf: original) + Data("altéré".utf8)).write(to: original)
+                let current = try XCTUnwrap(model.database.document(id: doc.id))
+                try await PageShift.restorePages(model, document: current, archiveId: archive)
+            }),
             // Reprises : journal v2 ; bases indisponibles ; PDF Drive absent dont le retrait du journal échoue.
             EffectKind(name: "journal-v2", arms: [.nominal], setup: { t, model, doc, root in
                 try await t.interruptedApply(model, doc, root, at: "journal.after")
@@ -312,6 +385,28 @@ extension PageShiftRecoveryTests {
                 try t.effectRename(model, "documentCache", "document")
             }),
         ]
+    }
+
+    /// Remplacement Drive du scénario (vrai importeur), avec ou sans contexte selon le mode.
+    func effectReplace(_ model: AppModel, _ doc: LibraryDocument, _ root: URL) async throws {
+        let plan = try drivePlan(root)
+        let importer = DocumentImporter(storage: model.storage, database: model.database)
+        _ = try await effectDrive(model, doc.id, plan) {
+            try importer.replace(documentId: doc.id, withFileAt: plan.source, driveRevision: "rév. 2",
+                                 replacingInto: plan.newDocumentId)
+        }
+    }
+
+    /// `body` pendant qu'un vrai `withDriveReplacement` sans plan ni contexte (aucune racine) tient `documentId`,
+    /// garé dans son attente ; il finit ensuite normalement.
+    func effectHolding(_ model: AppModel, _ documentId: String, _ body: () async throws -> Void) async throws {
+        let held = EffectLatch(), release = EffectLatch()
+        model.onDrain = { model.onDrain = nil; held.open(); await release.wait() }
+        let holder = Task { @MainActor in _ = try? await PageShift.withDriveReplacement(model, documentId: documentId) { 1 } }
+        await held.wait()
+        do { try await body() } catch { release.open(); await holder.value; throw error }
+        release.open()
+        await holder.value
     }
 
     func effectNewCourse(_ model: AppModel, _ root: URL) throws {

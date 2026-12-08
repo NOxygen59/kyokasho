@@ -429,6 +429,14 @@ def verifier_e4(nom: str, dossier: Path) -> tuple[int, list[str], list[list[str]
                 defauts.append(f"{phase} E4 {issue[0]} annule : effets ou journal après l'action")
             if "reprise" in issue[0] and issue[1] == "succes" and ligne not in succes_reprise(octets_avant):
                 defauts.append(f"{phase} E4 {ligne} : attendu {sorted(succes_reprise(octets_avant))}")
+            if phase == "1-action" and seule and "reprise" not in issue[0] and issue[1] != "succes":
+                voulue = etape_attendue(nom)
+                if voulue is None:
+                    defauts.append(f"{phase} E4 {ligne} : étape sans règle ni issue exacte")
+                elif issue[0] != voulue:
+                    defauts.append(f"{phase} E4 {ligne} : étape {voulue} attendue")
+            if issue[0].startswith("pages_reprise_") and (e := ecart_etape_reprise(issue[0], octets_avant)):
+                defauts.append(f"{phase} E4 {ligne} : {e}")
             if "reprise" in issue[0] and cause == "donnees-invalides" and not issue[0].endswith(
                     ("_journal_ambigu", "_bases_indisponibles")):  # seules gardes de données de la reprise (C § 3)
                 defauts.append(f"{phase} E4 {ligne} : donnees-invalides hors table")
@@ -482,7 +490,90 @@ ATTENDUS: dict[str, dict[str, list[str]]] = {
     "journal-remplacement-pdf-absent-retrait-panne513" "@reprise.retrait_journal": {
         "2-reprise": ["pages_reprise_pdf_absent erreur reprise_requise=1 cause=autre#1"]},
     "journal-remplacement-pdf-absent": {"2-reprise": ["pages_reprise_pdf_absent erreur cause=autre#1"], "3-reprise": []},
+    # Entrelacements A/B (racine 0 = A, racine 1 = B), essais `testL10Drive…` et contrat § 6.
+    "contexte-entrelacement-b-garde-son-journal-a-echoue-au-journal": {"1-action": [
+        f"drive_import_preparation erreur {PERTE}", f"drive_import_apres_journal erreur reprise_requise=1 {PERTE}"]},
+    "contexte-entrelacement-a-finit-le-journal-de-b": {"1-action": [
+        "drive_import_finalisation_non_confirmee erreur cause=inconnue",
+        f"drive_import_apres_journal erreur reprise_requise=1 {PERTE}"]},
+    "contexte-entrelacement-a-atteint-le-pdf-absent-de-b": {"1-action": [
+        "drive_import_apres_journal erreur cause=autre#1", "drive_import_finalisation_non_confirmee erreur cause=inconnue"]},
+    "contexte-entrelacement-preuve-de-a-remplacee-par-b": {"1-action": [
+        f"drive_import_apres_journal erreur {PERTE}", f"drive_import_apres_journal erreur reprise_requise=1 {PERTE}"]},
+    # Gardes de la table § 3 jouées à la base (pré-revue du passage 5) : essais `PageMutationL10Tests`.
+    "retrait-operation-en-cours-nominal": {"1-action": ["pages_retrait_operation_en_cours refus"]},
+    "contexte-drive-operation-en-cours-nominal": {"1-action": ["drive_import_operation_en_cours refus"]},
+    "contexte-drive-journal-present-nominal": {"1-action": ["drive_import_operation_en_cours refus"]},
+    "contexte-drive-garde-lecture-ia-nominal": {"1-action": ["drive_import_lecture_ia refus"]},
+    "retrait-reprise-en-attente-nominal": {"1-action": ["pages_retrait_reprise_en_attente refus"]},
+    "retrait-occupe-journal-apres-preparation-nominal": {"1-action": ["pages_retrait_occupe_apres_preparation refus"]},
+    "ajout-bases-indisponibles-nominal": {"1-action": ["pages_ajout_bases_indisponibles erreur cause=donnees-invalides"]},
+    "retrait-bases-indisponibles-nominal": {
+        "1-action": ["pages_retrait_bases_indisponibles erreur cause=donnees-invalides"]},
+    "restauration-bases-indisponibles-nominal": {
+        "1-action": ["pages_restauration_bases_indisponibles erreur cause=donnees-invalides"]},
+    "ajout-insertion-incoherente-nominal": {"1-action": ["pages_ajout_document_change erreur cause=donnees-invalides"]},
+    "restauration-copie-absente-nominal": {
+        "1-action": ["pages_restauration_copie_absente erreur cause=donnees-invalides"]},
+    "restauration-copie-alteree-nominal": {"1-action": ["pages_restauration_copie_invalide erreur cause=autre#1"]},
 }
+FAMILLES = (("ajout", "pages_ajout"), ("retrait", "pages_retrait"), ("restauration", "pages_restauration"),
+            ("drive", "drive_import"))
+# Étape d'un scénario nommé (contrat § 3), indépendante de ses issues exactes : motif du nom → suffixe.
+ETAPES_NOMMEES = (("garde-finale-fausse", "_document_change"), ("lecture-finale-levee", "_document_change"),
+                  ("plan-different", "_document_change"), ("lecture-plan-levee", "_document_change"),
+                  ("insertion-incoherente", "_document_change"), ("bases-indisponibles", "_bases_indisponibles"),
+                  ("copie-absente", "_copie_absente"), ("copie-alteree", "_copie_invalide"),
+                  ("operation-en-cours", "_operation_en_cours"), ("journal-present", "_operation_en_cours"),
+                  ("garde-lecture-ia", "_lecture_ia"), ("reprise-en-attente", "_reprise_en_attente"),
+                  ("occupe", "_occupe_apres_preparation"), ("tache-annulee", "_preparation"),
+                  ("pdf-absent-nominal", "_apres_journal"))
+
+
+def etape_attendue(nom: str) -> str | None:
+    """Étape terminale d'une action qui ne réussit pas, d'après son bras ou son scénario (contrat § 3, § 3 a) :
+    avant `save` (`journal.before`, `journal.after` : E faux ; pages : `build.after`) → `_preparation` ; après →
+    `_apres_journal` ; gardes au site ; brouillons illisibles en retrait/restauration ; panne SQL Drive après import."""
+    n = nom.removeprefix("contexte-")
+    prefixe = next((p for f, p in FAMILLES if n.startswith(f)), None)
+    if prefixe is None:
+        return None
+    drive = prefixe == "drive_import"
+    if m := re.search(r"-(?:coupure|annulation)@(.+)$", n):
+        avant = m.group(1) in ("journal.before", "journal.after") or (not drive and m.group(1) == "build.after")
+        return prefixe + ("_preparation" if avant else "_apres_journal")
+    if m := re.search(r"-panne\d+@(.+)$", n):
+        brouillons = m.group(1) == "brouillons.lecture" and prefixe in ("pages_retrait", "pages_restauration")
+        return prefixe + ("_brouillons_illisibles" if brouillons else "_apres_journal")
+    if n.endswith("-garde-document-ouvert"):
+        return prefixe + "_document_ouvert"
+    if n.endswith("-garde-sauvegarde"):
+        return prefixe + "_sauvegarde_en_cours"
+    if drive and re.search(r"-sql-(?:insert|update)$", n):
+        return prefixe + "_apres_import"
+    return next((prefixe + e for motif, e in ETAPES_NOMMEES if f"-{motif}" in n), None)
+
+
+def ecart_etape_reprise(etape: str, journal_avant: bytes | None) -> str | None:
+    """Étape d'une reprise (contrat § 3) contre le journal qu'elle a trouvé : illisible ⇔ `_journal_illisible` ;
+    `_pdf_absent` seulement sur un journal de remplacement ; `_journal_ambigu` seulement sur un ancien journal."""
+    connues = ("pages_reprise_echec", "pages_reprise_bases_indisponibles", "pages_reprise_journal_ambigu",
+               "pages_reprise_journal_illisible", "pages_reprise_pdf_absent", "pages_reprise_synchronisation")
+    if etape not in connues:
+        return "étape de reprise hors table"
+    try:
+        p = json.loads(journal_avant or b"")
+    except ValueError:
+        p = None
+    if not isinstance(p, dict):
+        return None if etape == "pages_reprise_journal_illisible" else "journal illisible : _journal_illisible attendue"
+    if etape == "pages_reprise_journal_illisible":
+        return "journal lisible classé illisible"
+    if etape == "pages_reprise_pdf_absent" and p.get("kind") != "replacement":
+        return "pdf_absent hors journal de remplacement"
+    if etape == "pages_reprise_journal_ambigu" and ("version" in p or "kind" in p):
+        return "journal_ambigu hors ancien journal"
+    return None
 # Succès de l'action (contrat § 3 et compteurs littéraux) : un seul compteur, selon la famille.
 SUCCES_ACTION = (("drive-neuf", "drive_import succes nouveau=1"), ("drive-deja-present", "drive_import succes deja_present=1"),
                  ("drive-identique", "drive_import succes identique=1"), ("drive", "drive_import succes remplace=1"),
