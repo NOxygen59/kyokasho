@@ -229,6 +229,49 @@ extension PageShiftRecoveryTests {
                 let current = try XCTUnwrap(model.database.document(id: doc.id))
                 try await PageShift.restorePages(model, document: current, archiveId: archive)
             }),
+            // Annulation réelle de la tâche avant tout effet (site admissible) ; gardes différées du retrait.
+            EffectKind(name: "retrait-tache-annulee", arms: [.nominal], act: { _, model, doc, _ in
+                let task = Task { @MainActor in try await PageShift.removePages(model, document: doc, pages: [0]) }
+                task.cancel()
+                try await task.value
+            }),
+            EffectKind(name: "retrait-garde-lecture-ia", arms: [.nominal], act: { _, model, doc, _ in
+                model.onDrain = { AITaskCenter.shared.jobs = [.init(key: "scan|\(doc.id)")] }
+                defer { AITaskCenter.shared.jobs = []; model.onDrain = nil }
+                try await PageShift.removePages(model, document: doc, pages: [0])
+            }),
+            EffectKind(name: "retrait-garde-occupe-apres-preparation", arms: [.nominal], act: { _, model, doc, _ in
+                PageShift.checkpoint = { if $0 == "build.after" { model.openDocumentId = doc.id } }
+                defer { PageShift.checkpoint = nil; model.openDocumentId = nil }
+                try await PageShift.removePages(model, document: doc, pages: [0])
+            }),
+            // Reprises : journal v2 ; bases indisponibles ; PDF Drive absent dont le retrait du journal échoue.
+            EffectKind(name: "journal-v2", arms: [.nominal], setup: { t, model, doc, root in
+                try await t.interruptedApply(model, doc, root, at: "journal.after")
+                var p = try t.journal(root)
+                p.version = 2
+                p.cardPages = p.cardTargets?.compactMapValues { $0 }
+                p.cardTargets = nil
+                p.mapping = nil
+                p.expectedLayoutVersion = nil
+                try t.writeJournal(p, root)
+            }),
+            EffectKind(name: "reprise-bases-indisponibles", arms: [.nominal], setup: { t, _, _, root in
+                try t.marker(root, stage: "cards")
+            }, act: { _, model, _, _ in
+                model.persistentStorageAvailable = false
+                defer { model.persistentStorageAvailable = true }
+                PageShift.reconcile(model)
+            }),
+            EffectKind(name: "journal-remplacement-pdf-absent-retrait", arms: [.nominal, .fault("reprise.retrait_journal", 513)],
+                       armsResume: true, setup: { t, model, doc, root in
+                try t.driveSource(root, pages: 3)
+                let plan = try t.drivePlan(root)
+                let current = try XCTUnwrap(model.database.document(id: doc.id))
+                try t.writeReplacementJournal(root, oldId: doc.id, oldCount: current.pageCount,
+                                              oldSize: current.fileSize, plan: plan)
+                try FileManager.default.removeItem(at: plan.source)
+            }),
             // Reprises sous chaque bras : journal laissé par une coupure (retrait, puis remplacement Drive).
             EffectKind(name: "reprise-retrait", armsResume: true, setup: { t, model, doc, _ in
                 PageShift.checkpoint = { if $0 == "database.after" { throw PowerLoss.simulated } }

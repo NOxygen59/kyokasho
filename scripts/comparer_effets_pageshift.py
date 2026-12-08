@@ -31,7 +31,15 @@ suspendu » : racine Drive ou de reprise ; replis `brouillons_*` : racine de ret
 ligne en plus. Journal : présent dans deux instantanés de suite, il doit garder ses octets quand la phase finit en
 `reprise_requise=1` (J) ; ailleurs, l'égalité de ses octets d'une phase à l'autre doit être la même qu'à la base.
 
+Passage 5 : issues exactes recopiées des essais L10 pour les scénarios nommés (`ATTENDUS`, dont chaque clé doit
+exister) ; succès de l'action à son compteur de famille, succès de reprise au compteur lu dans le journal trouvé ;
+J : erreur à racine unique avec journal laissé ⇒ `reprise_requise=1` ; `annule` seulement sans journal ni effet ;
+`donnees-invalides` seulement sur l'erreur de PageShift (ou garde d'ambiguïté / bases indisponibles en reprise) ;
+cause du bras en reprise armée ; doublon E3 **retiré** (pas seulement admis) ; inventaire nom → empreinte d'un fichier
+du même dossier marqué `⟨=⟩` / `⟨≠⟩` selon les octets du fichier nommé.
+
 Usage : python3 -I scripts/comparer_effets_pageshift.py [--base ea5c8fe] [--sortie DOSSIER] [--comparer-seulement]
+        [--sous-ensemble]
 Code 0 : effets identiques partout ; 1 : écarts (listés) ; 2 : panne de l'outil.
 """
 from __future__ import annotations
@@ -176,16 +184,33 @@ class Instantane:
             octets = f"!ailleurs[{self.masquer(exacts)}]"
         return f"{ident}@[{self.masquer(chemins)}]{octets}"
 
-    def contenu(self, donnees: bytes) -> str:
+    def contenu(self, donnees: bytes, dossier: str | None = None) -> str:
         try:
             t = donnees.decode("utf-8")
         except UnicodeDecodeError:
             return "bin:" + court(donnees)
         try:
-            t = json.dumps(json.loads(t), sort_keys=True, ensure_ascii=False)
+            t = json.dumps(self.nommes(json.loads(t), dossier), sort_keys=True, ensure_ascii=False)
         except ValueError:
             pass
         return self.pre(t)
+
+    def nommes(self, v, dossier: str | None):
+        """Inventaire nom → empreinte (ex. `originalHashes` du manifeste) : chaque empreinte rangée sous un nom de
+        fichier du même dossier est marquée `⟨=⟩` si ce fichier a exactement ces octets, `⟨≠⟩` sinon. Un manifeste qui
+        cite un fichier équivalent mais pas celui qu'il nomme (`merged.pdf` pour `original.pdf`) change donc."""
+        if isinstance(v, list):
+            return [self.nommes(x, dossier) for x in v]
+        if not isinstance(v, dict):
+            return v
+        sortie = {}
+        for k, x in v.items():
+            if dossier is not None and isinstance(x, str) and SHA.fullmatch(x):
+                f = self.racine / dossier / k
+                if f.is_file():
+                    x += "⟨=⟩" if hashlib.sha256(f.read_bytes()).hexdigest() == x else "⟨≠⟩"
+            sortie[k] = self.nommes(x, dossier)
+        return sortie
 
     def valeur(self, colonne: str, v):
         if colonne == "guid":  # tiré au hasard à chaque création de carte, comme un UUID
@@ -218,7 +243,7 @@ class Instantane:
             elif f.suffix == ".pdf":
                 self.ajouter(chemin, "pdf", "pdf:" + court(PDF_META.sub(b"", donnees)), dossier)
             else:
-                self.ajouter(chemin, "fichier:" + UUID.sub("<uuid>", chemin), self.contenu(donnees), dossier)
+                self.ajouter(chemin, "fichier:" + UUID.sub("<uuid>", chemin), self.contenu(donnees, dossier), dossier)
 
     def _sqlite(self, chemin: Path):
         with tempfile.TemporaryDirectory() as tmp:
@@ -338,6 +363,21 @@ def racines_attendues(nom: str, phase: str, journal_avant: bool) -> int | None:
     return 1  # ajout, retrait, restauration
 
 
+def domaine_recu(dossier: Path) -> str:
+    """Erreur reçue par l'action, avant réduction (`issue.txt`, ligne `cause`, domaine#code)."""
+    f = dossier / "1-action" / "issue.txt"
+    m = re.search(r"^cause (.+)$", f.read_text(encoding="utf-8"), re.M) if f.exists() else None
+    return m.group(1) if m else ""
+
+
+def effets_changes(dossier: Path, phase: str) -> bool:
+    """Fichiers et tables de la phase différents de ceux d'avant l'action (registre commun aux deux)."""
+    reg = registre([dossier / p for p in PHASES])
+    a, b = Instantane(dossier / "0-avant", reg).etat(), Instantane(dossier / phase, reg).etat()
+    hors = ("issue.txt", "e3.txt", "empreintes.txt")
+    return {k: v for k, v in a.items() if k not in hors} != {k: v for k, v in b.items() if k not in hors}
+
+
 def issue_de(lignes: list[str]) -> list[str]:
     return lignes[1].split(" ") if len(lignes) == 2 else []
 
@@ -373,33 +413,125 @@ def verifier_e4(nom: str, dossier: Path) -> tuple[int, list[str], list[list[str]
             reprise_requise = "reprise_requise=1" in issue
             cause = next((x.removeprefix("cause=") for x in issue if x.startswith("cause=")), "aucune")
             seule = len(nouvelles) == 1  # entrelacements : journal et erreur non attribuables à une racine
-            if seule and reprise_requise and octets is None:
-                defauts.append(f"{phase} E4 {issue[0]} : reprise_requise=1 sans journal")
-            if seule and "reprise" in issue[0] and issue[1] == "succes" and octets is not None:
-                defauts.append(f"{phase} E4 {issue[0]} : reprise réussie, journal encore là")
+            ligne = " ".join(issue)
             if reprise_requise and octets_avant is not None and octets is not None and octets != octets_avant:
                 defauts.append(f"{phase} E4 {issue[0]} : journal gardé mais octets changés")
+            exacte = ATTENDUS.get(nom, {}).get(phase)
+            if exacte is not None:
+                continue  # comparée en bloc plus bas
+            if seule and "reprise_requise=1" in issue and octets is None:
+                defauts.append(f"{phase} E4 {issue[0]} : reprise_requise=1 sans journal")
+            if seule and issue[1] == "erreur" and octets is not None and not reprise_requise:
+                defauts.append(f"{phase} E4 {issue[0]} : journal laissé sans reprise_requise=1 (J)")
+            if seule and "reprise" in issue[0] and issue[1] == "succes" and octets is not None:
+                defauts.append(f"{phase} E4 {issue[0]} : reprise réussie, journal encore là")
+            if issue[1] == "annule" and (octets is not None or effets_changes(dossier, phase)):
+                defauts.append(f"{phase} E4 {issue[0]} annule : effets ou journal après l'action")
+            if "reprise" in issue[0] and issue[1] == "succes" and ligne not in succes_reprise(octets_avant):
+                defauts.append(f"{phase} E4 {ligne} : attendu {sorted(succes_reprise(octets_avant))}")
+            if "reprise" in issue[0] and cause == "donnees-invalides" and not issue[0].endswith(
+                    ("_journal_ambigu", "_bases_indisponibles")):  # seules gardes de données de la reprise (C § 3)
+                defauts.append(f"{phase} E4 {ligne} : donnees-invalides hors table")
+            # À l'action, la cause est déjà celle de l'erreur reçue ; en reprise armée, rien n'est levé : cause du bras.
+            bras = phase == "2-reprise" and nom.startswith(("reprise-retrait-", "reprise-drive-",
+                                                            "journal-remplacement-pdf-absent-retrait-"))
+            attendu_bras = cause_du_bras(nom)
+            if bras and issue[1] == "erreur" and attendu_bras and seule and not (
+                    "cause=" + cause).endswith(attendu_bras) and not issue[0].endswith("_brouillons_illisibles"):
+                defauts.append(f"{phase} E4 {ligne} : cause du bras {attendu_bras} attendue")
             if phase == "1-action" and seule and "reprise" not in issue[0]:
-                defauts += [f"{phase} E4 {' '.join(issue)} : {d}" for d in issue_contre_action(nom, issue, cause, attendue)]
+                defauts += [f"{phase} E4 {ligne} : {d}"
+                            for d in issue_contre_action(nom, issue, cause, attendue, domaine_recu(dossier))]
+        exacte = ATTENDUS.get(nom, {}).get(phase)
+        if exacte is not None:
+            recues = [" ".join(issue_de(l)) for _, l in nouvelles]
+            if recues != exacte:
+                defauts.append(f"{phase} E4 : issues {recues}, attendues {exacte}")
         octets_avant = octets
     return nombre, defauts, etapes
 
 
-def issue_contre_action(nom: str, issue: list[str], cause: str, attendue: str) -> list[str]:
+PERTE = "cause=PageShiftTests.PageShiftRecoveryTests.PowerLoss#0"
+# Issues exactes des racines nouvelles, par scénario et phase, recopiées des essais L10 de la tête
+# (`PageMutationL10Tests`, `PageShiftDiagnosticsTests`) et du contrat r7 (§ 3, § 5 J, § 6). Elles priment sur les règles.
+ATTENDUS: dict[str, dict[str, list[str]]] = {
+    "contexte-drive-journal-corrompu-nominal": {
+        "1-action": ["drive_import_finalisation_non_confirmee erreur reprise_requise=1 cause=inconnue"]},
+    "contexte-drive-journal-disparu-nominal": {
+        "1-action": ["drive_import_finalisation_non_confirmee erreur cause=inconnue"]},
+    "contexte-drive-journal-remplace-nominal": {
+        "1-action": ["drive_import_finalisation_non_confirmee erreur cause=inconnue"]},
+    "retrait-garde-finale-fausse-nominal": {"1-action": ["pages_retrait_document_change erreur cause=donnees-invalides"]},
+    "restauration-plan-different-nominal": {
+        "1-action": ["pages_restauration_document_change erreur cause=donnees-invalides"]},
+    "retrait-lecture-finale-levee-nominal": {"1-action": ["pages_retrait_document_change erreur cause=GRDB.DatabaseError#1"]},
+    "restauration-lecture-plan-levee-nominal": {
+        "1-action": ["pages_restauration_document_change erreur cause=GRDB.DatabaseError#1"]},
+    "reprise-ancien-journal-lecture-levee-nominal": {
+        "1-action": ["pages_reprise_echec erreur reprise_requise=1 cause=GRDB.DatabaseError#1"]},
+    "reprise-synchronisation-levee-nominal": {
+        "1-action": ["pages_reprise_synchronisation erreur cause=GRDB.DatabaseError#1"]},
+    "retrait-tache-annulee-nominal": {"1-action": ["pages_retrait_preparation annule"]},
+    "retrait-garde-lecture-ia-nominal": {"1-action": ["pages_retrait_lecture_ia refus"]},
+    "retrait-garde-occupe-apres-preparation-nominal": {"1-action": ["pages_retrait_occupe_apres_preparation refus"]},
+    "journal-v2-nominal": {"2-reprise": ["pages_reprise succes v2=1"], "3-reprise": []},
+    "reprise-bases-indisponibles-nominal": {
+        "1-action": ["pages_reprise_bases_indisponibles erreur reprise_requise=1 cause=donnees-invalides"]},
+    "journal-remplacement-pdf-absent-retrait-nominal": {
+        "2-reprise": ["pages_reprise_pdf_absent erreur cause=autre#1"], "3-reprise": []},
+    "journal-remplacement-pdf-absent-retrait-panne513" "@reprise.retrait_journal": {
+        "2-reprise": ["pages_reprise_pdf_absent erreur reprise_requise=1 cause=autre#1"]},
+    "journal-remplacement-pdf-absent": {"2-reprise": ["pages_reprise_pdf_absent erreur cause=autre#1"], "3-reprise": []},
+}
+# Succès de l'action (contrat § 3 et compteurs littéraux) : un seul compteur, selon la famille.
+SUCCES_ACTION = (("drive-neuf", "drive_import succes nouveau=1"), ("drive-deja-present", "drive_import succes deja_present=1"),
+                 ("drive-identique", "drive_import succes identique=1"), ("drive", "drive_import succes remplace=1"),
+                 ("ajout", "pages_ajout succes pages=4"), ("retrait", "pages_retrait succes pages=1"),
+                 ("restauration", "pages_restauration succes pages=2"))
+
+
+def succes_reprise(journal_avant: bytes | None) -> set[str]:
+    """Compteur exact d'une reprise réussie, lu dans le journal qu'elle a trouvé (contrat § 3)."""
+    try:
+        p = json.loads(journal_avant or b"")
+    except ValueError:
+        return set()
+    if p.get("kind") == "replacement":
+        return {"pages_reprise succes remplacement=1"}
+    if p.get("version") in (2, 3):
+        return {f"pages_reprise succes v{p['version']}=1"}
+    return {"pages_reprise succes ancien_annule=1", "pages_reprise succes ancien_rien=1"}
+
+
+def cause_du_bras(nom: str) -> str | None:
+    """Cause E4 attendue d'une erreur sous le bras du scénario (coupure, annulation, panne de code N)."""
+    if "-coupure@" in nom:
+        return PERTE
+    if "-annulation@" in nom:
+        return "cause=inconnue"
+    m = re.search(r"-(?:panne|horsacteur)(\d+)@", nom)
+    return f"#{m.group(1)}" if m else None
+
+
+def issue_contre_action(nom: str, issue: list[str], cause: str, attendue: str, domaine: str = "") -> list[str]:
     """Contrat r7 § 3 : issue E4 de l'action contre l'erreur qu'elle a levée (`attendue`, cause réduite ici)."""
     etape, sorte, leve = issue[0], issue[1], attendue != "aucune"
     if etape.endswith("_finalisation_non_confirmee"):  # retour produit normal, motif explicite
         return [] if not leve and sorte == "erreur" and cause == "inconnue" else ["finalisation non confirmée mal formée"]
     if sorte == "succes":
-        return [] if not leve else ["succès alors que l'action a levé"]
+        if leve:
+            return ["succès alors que l'action a levé"]
+        n = nom.removeprefix("contexte-")
+        attendu = next((ligne for famille, ligne in SUCCES_ACTION if n.startswith(famille)), None)
+        return [] if attendu is None or " ".join(issue) == attendu else [f"succès attendu « {attendu} »"]
     if not leve:
         return [f"{sorte} alors que l'action n'a rien levé"]
     if sorte in ("refus", "info"):  # garde opérationnelle
         return [] if cause == "aucune" else ["garde opérationnelle avec une cause"]
     if sorte == "annule":
         return [] if attendue == "annulee" else ["annulé sans annulation reçue"]
-    if cause == "donnees-invalides":  # garde de données fausse (marque au site)
-        return []
+    if cause == "donnees-invalides":  # garde de données fausse : l'erreur produite est celle de PageShift
+        return [] if domaine.startswith("Kyokasho.PageShift#") else [f"donnees-invalides sur une erreur {domaine}"]
     if attendue == "annulee":  # annulation hors cas admissible (journal écrit) : cause inconnue explicite
         return [] if cause == "inconnue" else [f"annulation non admissible avec cause {cause}"]
     if etape.endswith("_brouillons_illisibles"):  # erreur réelle captée au site, pas l'erreur affichée
@@ -429,10 +561,12 @@ def ecarts_e3(base: list[dict], tete: list[dict], etapes: list[list[str]] | None
                     or (l.startswith(E3_BROUILLONS) and brouillons))
         out += [f"{phase} : E3 en plus : {l}" for l in dt - db]
         out += [f"{phase} : E3 manquante non admise : {l}" for l in db - dt if not admise(l)]
+        # « Jamais deux lignes pour un même échec » : la ligne que la racine remplace doit avoir disparu.
+        out += [f"{phase} : E3 doublon non retiré : {l}" for l in db if admise(l) and dt[l]]
     return out
 
 
-def comparer(sortie: Path, base_sha: str) -> int:
+def comparer(sortie: Path, base_sha: str, sous_ensemble: bool = False) -> int:
     base, tete = sortie / "base", sortie / "tete"
     noms_base = sorted(s.name for s in base.iterdir() if s.is_dir())
     noms_tete = sorted(s.name for s in tete.iterdir() if s.is_dir())
@@ -441,6 +575,8 @@ def comparer(sortie: Path, base_sha: str) -> int:
     differents, compares, racines, non_atteints, atteints = [], 0, 0, [], 0
     for n in sorted(set(noms_tete) - {t for t, _ in paires}):
         differents.append(f"{n} : absent de la base")
+    for n in sorted(set(ATTENDUS) - set(noms_tete)) if not sous_ensemble else []:
+        differents.append(f"{n} : issue exacte attendue, scénario absent")
     for nom_tete, nom_base in paires:
         if not (tete / nom_tete).is_dir() or not (base / nom_base).is_dir():
             differents.append(f"{nom_tete} : absent d'un côté")
@@ -460,7 +596,7 @@ def comparer(sortie: Path, base_sha: str) -> int:
             issues = "".join((base / nom_base / p / "issue.txt").read_text(encoding="utf-8")
                              for p in ("1-action", "2-reprise"))
             m = re.search(r"^bras_atteint (\d+)$", issues, re.M)
-            if m and not re.search(r"-nominal$|^entrelacement-|^journal-", nom_base):
+            if m and not re.search(r"-nominal$|^entrelacement-|^journal-[^@]*$", nom_base):
                 if m.group(1) == "0":
                     non_atteints.append(nom_base)
                 else:
@@ -482,11 +618,13 @@ def main() -> int:
     p.add_argument("--base", default="ea5c8fe")
     p.add_argument("--sortie", type=Path, default=None)
     p.add_argument("--comparer-seulement", action="store_true", help="relit base/ et tete/ déjà produits")
+    p.add_argument("--sous-ensemble", action="store_true",
+                   help="témoins : quelques scénarios copiés, la table d'issues exactes n'exige pas les autres")
     args = p.parse_args()
     sortie = (args.sortie or Path(tempfile.mkdtemp(prefix="effets-pageshift-"))).resolve()
     if not args.comparer_seulement:
         produire(sortie, args.base)
-    return comparer(sortie, args.base)
+    return comparer(sortie, args.base, args.sous_ensemble)
 
 
 if __name__ == "__main__":

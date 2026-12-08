@@ -115,6 +115,22 @@ class ComparateurPasse4(unittest.TestCase):
         self.assertEqual(self.lien_vers("A"), self.lien_vers("A"), "générations équivalentes égales")
         self.assertNotEqual(self.lien_vers("A"), self.lien_vers("B"))
 
+    def test_manifeste_qui_cite_un_autre_fichier_equivalent_du_meme_dossier_est_un_ecart(self):
+        # Constat R2 passage 4 n° 7 : `original.pdf` et `merged.pdf` équivalents (dates seules différentes) dans la
+        # même archive ; le manifeste nomme `original.pdf` mais cite l'empreinte de `merged.pdf`.
+        def etat(cible: str) -> dict:
+            phase = self.dossier() / "p"
+            d = phase / "racine" / "PageShift" / str(uuid.uuid4())
+            d.mkdir(parents=True)
+            octets = {"original.pdf": pdf("même", "1"), "merged.pdf": pdf("même", "2")}
+            for nom, o in octets.items():
+                (d / nom).write_bytes(o)
+            h = hashlib.sha256(octets[cible]).hexdigest()
+            (d / "manifest.json").write_text(f'{{"originalHashes":{{"original.pdf":"{h}"}}}}')
+            return comparer.Instantane(phase).etat()
+        self.assertEqual(etat("original.pdf"), etat("original.pdf"))
+        self.assertNotEqual(etat("original.pdf"), etat("merged.pdf"))
+
     def test_octets_exacts_disparus_est_un_ecart(self):
         self.assertNotEqual(self.lien_vers("A"), self.lien_vers("A", octets_cibles=False))
 
@@ -152,18 +168,21 @@ class ComparateurPasse4(unittest.TestCase):
             return comparer.Instantane(phase).etat()
         self.assertNotEqual(etat("t1"), etat("t2"))
 
-    def e4(self, nom: str, phases: dict[str, str], journal: dict[str, bytes] | None = None) -> list[str]:
+    def e4(self, nom: str, phases: dict[str, str], journal: dict[str, bytes] | None = None,
+           recue: str = "aucune") -> list[str]:
         d = self.dossier() / nom
+        (d / "1-action").mkdir(parents=True)
+        (d / "1-action" / "issue.txt").write_text(f"cause {recue}\n")
         courant = "action cause=aucune\n"  # le dump E4 est cumulatif : une phase non donnée reprend la précédente
         for ph in comparer.PHASES:
-            (d / ph / "racine").mkdir(parents=True)
+            (d / ph / "racine").mkdir(parents=True, exist_ok=True)
             courant = phases.get(ph, courant)
             (d / ph / "e4.txt").write_text(courant)
             if journal and ph in journal:
                 (d / ph / "racine" / "page-shift.json").write_bytes(journal[ph])
         return comparer.verifier_e4(nom, d)[1]
 
-    RACINE = "racine 0 videe=1 fermee=1 fins_en_trop=0\n  pages_retrait debut\n  pages_retrait succes\n"
+    RACINE = "racine 0 videe=1 fermee=1 fins_en_trop=0\n  pages_retrait debut\n  pages_retrait succes pages=1\n"
 
     def test_racine_exigee_absente_est_un_ecart(self):
         self.assertEqual(self.e4("retrait-nominal", {"1-action": "action cause=aucune\n" + self.RACINE}), [])
@@ -185,6 +204,60 @@ class ComparateurPasse4(unittest.TestCase):
         self.assertEqual(self.e4("journal-ancien-cards", phases, journal), [])
         journal["2-reprise"] = b"b"
         self.assertTrue(self.e4("journal-ancien-cards", phases, journal))
+
+
+
+class ComparateurPasse5(unittest.TestCase):
+    """R2 passage 4, constat 6b : issues E4 exactes (annulation, garde de données, forme du succès, J, reprise) et
+    doublon E3 retiré, sur les contre-exemples du rapport."""
+    dossier = ComparateurPasse4.dossier
+    e4 = ComparateurPasse4.e4
+
+    def racine(self, issue: str, etape: str = "pages_retrait") -> str:
+        return f"racine 0 videe=1 fermee=1 fins_en_trop=0\n  {etape} debut\n  {issue}\n"
+
+    def test_annule_apres_ecriture_du_journal_est_un_ecart(self):
+        r = "action cause=annulee\n" + self.racine("pages_retrait_preparation annule")
+        self.assertTrue(self.e4("retrait-annulation" "@journal.after", {"1-action": r}, {"1-action": b"j", "2-reprise": b"j",
+                                                                                      "3-reprise": b"j"}))
+
+    def test_donnees_invalides_sur_une_erreur_de_lecture_est_un_ecart(self):
+        r = "action cause=GRDB.DatabaseError#1\n" + self.racine("pages_retrait_document_change erreur cause=donnees-invalides")
+        self.assertTrue(self.e4("retrait-x-nominal", {"1-action": r}, recue="GRDB.DatabaseError#1"))
+        self.assertEqual(self.e4("retrait-x-nominal", {"1-action": r.replace("action cause=GRDB.DatabaseError#1",
+                                                                             "action cause=autre#1")},
+                                 recue="Kyokasho.PageShift#1"), [])
+
+    def test_forme_du_succes_exigee(self):
+        bon = "action cause=aucune\n" + self.racine("drive_import succes nouveau=1", "drive_import")
+        self.assertEqual(self.e4("contexte-drive-neuf-nominal", {"1-action": bon}), [])
+        self.assertTrue(self.e4("contexte-drive-neuf-nominal", {"1-action": bon.replace("nouveau=1", "deja_present=1")}))
+
+    def test_journal_laisse_sans_reprise_requise_est_un_ecart(self):
+        r = "action cause=autre#1\n" + self.racine("pages_retrait_apres_journal erreur cause=autre#1")
+        j = {"1-action": b"j", "2-reprise": b"j", "3-reprise": b"j"}
+        self.assertTrue(any("sans reprise_requise" in d for d in self.e4("retrait-x-nominal", {"1-action": r}, j)))
+
+    def test_issue_exacte_de_la_table(self):
+        bon = "action cause=aucune\n" + self.racine("drive_import_finalisation_non_confirmee erreur cause=inconnue",
+                                                    "drive_import")
+        j = {"1-action": b"{"}
+        faux = bon.replace("erreur cause", "erreur reprise_requise=1 cause")
+        self.assertFalse(any("attendues" in d for d in self.e4("contexte-drive-journal-remplace-nominal", {"1-action": bon}, j)))
+        self.assertTrue(any("attendues" in d for d in self.e4("contexte-drive-journal-remplace-nominal", {"1-action": faux}, j)))
+
+    def test_succes_de_reprise_lu_dans_le_journal(self):
+        j3 = b'{"version":3,"stage":"db"}'
+        r = "action cause=aucune\n" + self.racine("pages_reprise succes v2=1", "pages_reprise")
+        self.assertTrue(self.e4("journal-x", {"2-reprise": r}, {"0-avant": j3, "1-action": j3}))
+        self.assertEqual(self.e4("journal-x", {"2-reprise": r.replace("v2=1", "v3=1")}, {"0-avant": j3, "1-action": j3}), [])
+
+    def test_doublon_e3_garde_est_un_ecart(self):
+        ligne = "ligne Remplacement suspendu : x"
+        base = [{"e3.txt": [""]}, {"e3.txt": [ligne]}, {"e3.txt": [ligne]}, {"e3.txt": [ligne]}]
+        etapes = [[], ["drive_import_apres_journal"], [], []]
+        self.assertEqual(comparer.ecarts_e3(base, [{"e3.txt": [""]}] * 4, etapes), [])
+        self.assertTrue(any("doublon" in d for d in comparer.ecarts_e3(base, base, etapes)))
 
 
 if __name__ == "__main__":
