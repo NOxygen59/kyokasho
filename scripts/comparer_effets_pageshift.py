@@ -69,7 +69,7 @@ DATES_SQL = frozenset({
     ("noteTemplate", "modifiedAt"), ("reviewLog", "reviewedAt"),
 })
 # Chemin absolu dans un texte non JSON (journal illisible) : protégé comme littéral s'il n'est pas sous la racine.
-CHEMIN = re.compile(r"(?:file://)?/[^\s\"'<>,}\]]+")
+CHEMIN = re.compile(r"(?<!\S)[^\s\"'<>,}\]]*/[^\s\"'<>,}\]]*")  # jeton entier contenant une barre oblique
 PDF_META = re.compile(rb"/(?:CreationDate|ModDate)\s*\([^)]*\)|/ID\s*\[[^\]]*\]")
 # Lignes héritées que § 3 remplace par une issue E4 dans une racine L10, et replis brouillons d'un retrait/restauration.
 BLOC = "modification des pages à reprendre"
@@ -227,8 +227,10 @@ def entrees(racine: Path) -> tuple[list[tuple[str, str, Path]], list[str]]:
     if racine.is_symlink():
         return sortie, [f"lien à la place de {racine.name} : jamais suivi"]
     if not racine.is_dir():
-        return sortie, defauts
-    for dossier, sous, fichiers in os.walk(racine, followlinks=False):
+        # Absence légitime (`temporaires` n'est créé que s'il y a des entrées) ; tout autre type : défaut.
+        return sortie, ([f"{racine.name} n'est pas un dossier"] if racine.exists() else [])
+    erreurs: list[OSError] = []
+    for dossier, sous, fichiers in os.walk(racine, followlinks=False, onerror=erreurs.append):
         for nom in sorted(sous + fichiers):
             p = Path(dossier) / nom
             rel = str(p.relative_to(racine))
@@ -243,6 +245,8 @@ def entrees(racine: Path) -> tuple[list[tuple[str, str, Path]], list[str]]:
                 sortie.append((rel, "fichier", p))
             else:
                 defauts.append(f"type d'entrée inconnu : {rel}")
+    # r8.1 (passage 9, constat 2) : une erreur d'énumération n'est jamais un sous-arbre vide.
+    defauts += [f"énumération impossible : {e.filename}" for e in erreurs]
     return sortie, defauts
 
 
@@ -276,7 +280,7 @@ def etiquette(f: Path, brut: bytes) -> bytes:
 
 
 def racine_de(phase: Path) -> str | None:
-    f = sans_lien(phase / "issue.txt")
+    f = sans_lien(phase / "issue.txt", fichier=True)
     if not f.exists():
         return None
     m = re.search(r"^racine (.+)$", f.read_text(encoding="utf-8"), re.M)
@@ -400,8 +404,9 @@ class Instantane:
         # r8.1 (passage 7, constat 6) : une valeur n'est « sous la racine » que si elle **commence** par elle (valeur =
         # racine, ou racine + `/`, aussi sous `/private` et `file://`) ; toute autre valeur qui contient un chemin absolu
         # ou la racine ailleurs reste littérale.
-        if isinstance(v, str) and (v.startswith(("/", "file://")) or (self.motif and self.motif.search(v))) \
-                and not self.ancree(v):
+        # Passage 9, constat 3 : toute valeur qui contient une barre oblique est un chemin possible ; hors ancrage
+        # strict au début de la valeur, elle reste littérale (les journaux relevés n'ont que des chemins absolus).
+        if isinstance(v, str) and "/" in v and not self.ancree(v):
             self.litteraux.append(v)
             return f"⟪{len(self.litteraux) - 1}⟫"
         return v
@@ -470,12 +475,12 @@ class Instantane:
         self.etat_brut.setdefault(cle, []).append((dossier, texte))
 
     def _lire(self) -> None:
-        f = self.phase / "issue.txt"
+        f = sans_lien(self.phase / "issue.txt", fichier=True)
         if f.exists():
             # Mode (contrôlé à part, P1.1) et racine (en-tête) hors de l'état comparé.
             lignes = [l for l in f.read_text(encoding="utf-8").splitlines() if not l.startswith(("mode ", "racine "))]
             self.ajouter("issue.txt", "issue.txt", self.pre("\n".join(lignes)))
-        f = self.phase / "empreintes.txt"
+        f = sans_lien(self.phase / "empreintes.txt", fichier=True)
         if f.exists():
             self.ajouter("empreintes.txt", "empreintes.txt", self.pre(f.read_text(encoding="utf-8")))
         for rel, sorte, p in [(r, s, p) for r, s, p in self.entrees] + self.temporaires:
@@ -544,7 +549,7 @@ class Instantane:
 
 def journal(dossier: Path, phase: str) -> bytes | None:
     f = dossier / phase / "racine" / "page-shift.json"
-    sans_lien(f.parent)
+    sans_lien(f, fichier=True)  # feuille testée sans la suivre
     return f.read_bytes() if f.exists() and stat.S_ISREG(os.lstat(f).st_mode) else None
 
 
@@ -1048,7 +1053,11 @@ def arbre_production(depot: Path) -> str:
 
 
 def jouer(copie: Path, sortie: Path, harnais: str, cles: list[str] | None) -> None:
-    sortie.mkdir(parents=True, exist_ok=True)
+    # r8.1 (passage 9, constat 1) : côté de série **neuf** et journal non lié, vérifiés avant toute écriture.
+    journal_log = sortie.parent / f"{sortie.name}.log"
+    if sortie.exists() or sortie.is_symlink() or journal_log.exists() or journal_log.is_symlink():
+        raise Panne(f"sortie de génération non neuve : {sortie}")
+    sortie.mkdir(parents=True)
     env = {**os.environ, "KYOKASHO_EFFETS_DIR": str(sortie), "KYOKASHO_EFFETS_HARNAIS": harnais}
     env.pop("KYOKASHO_EFFETS_CLES", None)
     if cles is not None:
@@ -1308,6 +1317,8 @@ def main() -> int:
         sortie = (args.sortie or Path(tempfile.mkdtemp(prefix="effets-pageshift-"))).absolute()
         global RACINE_SERIE
         RACINE_SERIE = sortie
+        if not args.comparer_seulement and sortie.exists() and any(sortie.iterdir()):
+            raise Panne(f"sortie de génération non neuve : {sortie}")
         if sortie.is_symlink() or (sortie / "provenance.txt").is_symlink():
             raise Panne(f"lien refusé : {sortie}")
         if not args.reference:

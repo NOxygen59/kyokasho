@@ -528,6 +528,45 @@ class LiensEtNormalisation(Base):
         with self.assertRaises(c.Panne):
             c.ecarts_enumeration(serie, {"retrait-nominal"}, ("sans",))
 
+    def test_valeur_hors_racine_jamais_filtree(self):
+        """Passage 9, constat 3 : chemin relatif contenant la racine (non JSON) et texte JSON avec un chemin extérieur :
+        littéraux, même s'ils ne diffèrent que par une date."""
+        def nj(v):
+            return {"1-action": {"fichiers": {"page-shift.json": f"illisible {v} fin".encode()}}}
+        def js(v):
+            return {"1-action": {"fichiers": {"page-shift.json": ('{"note": "%s"}' % v).encode()}}}
+        for f, nom in ((nj, "nj"), (js, "js")):
+            a = self.etats(f("relatif/var/folders/x/page-shift-test-a/2026-12-09T01:00:00/drive.pdf"), nom + "a")[1]
+            b = self.etats(f("relatif/var/folders/x/page-shift-test-b/2026-12-09T02:00:00/drive.pdf"), nom + "b")[1]
+            self.assertNotEqual(a, b, nom)
+        a = self.etats(js("texte: /ailleurs/2026-12-09T01:00:00/drive.pdf"), "ta")[1]
+        b = self.etats(js("texte: /ailleurs/2026-12-09T02:00:00/drive.pdf"), "tb")[1]
+        self.assertNotEqual(a, b)
+
+    def test_sous_arbre_mal_type_ou_illisible(self):
+        """Passage 9, constat 2 : `temporaires` présent mais pas un dossier, ou sous-dossier illisible : défaut."""
+        f = self.tmp / "temporaires"
+        f.write_text("x")
+        self.assertTrue(c.entrees(f)[1])
+        d = self.tmp / "racine" / "fermé"
+        d.mkdir(parents=True)
+        (d / "x").write_text("x")
+        os.chmod(d, 0)
+        try:
+            self.assertTrue([x for x in c.entrees(self.tmp / "racine")[1] if "énumération" in x])
+        finally:
+            os.chmod(d, 0o755)
+
+    def test_sortie_de_generation_non_neuve_refusee(self):
+        """Passage 9, constat 1 : côté existant ou journal lié refusé avant toute écriture."""
+        (self.tmp / "base").mkdir()
+        with self.assertRaises(c.Panne):
+            c.jouer(self.tmp, self.tmp / "base", "h", None)
+        os.symlink(self.tmp / "ailleurs.log", self.tmp / "tete.log")
+        with self.assertRaises(c.Panne):
+            c.jouer(self.tmp, self.tmp / "tete", "h", None)
+        self.assertFalse((self.tmp / "ailleurs.log").exists())
+
     def test_journal_non_json_chemin_hors_racine_litteral(self):
         def journal(chemin):
             return {"1-action": {"fichiers": {"page-shift.json": f"illisible {chemin} fin".encode()}}}
