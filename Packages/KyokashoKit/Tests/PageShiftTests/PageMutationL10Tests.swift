@@ -29,11 +29,14 @@ import XCTest
     private(set) var captures: [PageMutationCapture] = []
     /// Racines dont les lignes ont été lues (consommation exhaustive vérifiée par `assertAllConsumed`).
     private var consumed: Set<Int> = []
+    /// r8.1 point 7 : nombre de racines déjà rendues par `single` (delta exact par action).
+    private var cursor = 0
 
     func install() {
         made = []
         captures = []
         consumed = []
+        cursor = 0
         PageShift.makeJourney = { [unowned self] zone, step in
             let sink = Sink()
             let j = DiagnosticJourney(zone, step, report: { e, l in sink.add(e, l) }, wants: { _ in true },
@@ -50,11 +53,32 @@ import XCTest
         made = []
         captures = []
         consumed = []
+        cursor = 0
+    }
+
+    /// r8.1 point 7 (P2.2) : **exactement une** racine créée depuis la lecture précédente (delta exact de l'action),
+    /// lue en entier ; zéro ou deux nouvelles racines font échouer l'essai.
+    func single(file: StaticString = #filePath, line: UInt = #line) -> [String] {
+        let fresh = made.count - cursor
+        XCTAssertEqual(fresh, 1, "racines créées par l'action", file: file, line: line)
+        guard fresh >= 1 else { return [] }
+        return root(made.count - 1, file: file, line: line)
+    }
+
+    /// r8.1 point 7 : aucune racine nouvelle depuis la lecture précédente (action qui ne doit pas en ouvrir).
+    func assertNoNewRoot(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(made.count, cursor, "aucune racine attendue", file: file, line: line)
+        cursor = made.count
+    }
+
+    /// Silence de la préparation (r8.1 point 7) : rien créé ni capturé avant le bloc d'essai.
+    func assertSilent(_ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(made.isEmpty && captures.isEmpty, "racine ou capture pendant \(what)", file: file, line: line)
     }
 
     /// Lignes de chaque racine créée, dans l'ordre de création : `étape issue [compteurs] [cause]`.
     func roots(file: StaticString = #filePath, line: UInt = #line) -> [[String]] {
-        made.indices.map { root($0, file: file, line: line) }
+        made.indices.map { root($0, file: file, line: line) } // lit tout : delta remis à zéro (action préparatoire)
     }
 
     /// Lignes de la racine d'indice `i` seulement (les autres peuvent être encore ouvertes) : flux complet non filtré
@@ -66,14 +90,24 @@ import XCTest
         }
         let r = made[i]
         consumed.insert(i)
+        cursor = max(cursor, i + 1) // r8.1 point 7 : delta compté depuis la dernière racine lue
         XCTAssertTrue(r.journey.flush(), file: file, line: line)
         XCTAssertTrue(r.journey.isClosed, "racine close", file: file, line: line)
         XCTAssertEqual(r.journey.extraFinishes, 0, "aucune fin en trop", file: file, line: line)
+        // r8.1 point 7 : une capture P2.1 par racine close (`finish`, seule entrée terminale), consommée ici.
+        XCTAssertEqual(captures.filter { $0.journey == ObjectIdentifier(r.journey) }.count, 1,
+                       "une capture par racine", file: file, line: line)
         return r.sink.all.map { e, level in
+            // Zone attendue de la **famille**, déduite de l'étape (Drive : `drive_import*`, sinon `pages_*`), jamais
+            // celle de l'objet seul.
+            let family: DiagnosticZone = "\(e.step)".hasPrefix("drive_import") ? .drive : .pages
+            XCTAssertTrue("\(e.step)".hasPrefix("drive_import") || "\(e.step)".hasPrefix("pages_"),
+                          "étape hors familles L10", file: file, line: line)
             XCTAssertEqual(e.op, r.journey.op, "ligne d'un autre objet", file: file, line: line)
             XCTAssertNil(e.ref, file: file, line: line)
             XCTAssertNil(e.parent, file: file, line: line)
-            XCTAssertEqual(e.zone, r.journey.zone, file: file, line: line)
+            XCTAssertEqual(e.zone, family, "zone de la famille", file: file, line: line)
+            XCTAssertEqual(r.journey.zone, family, "zone de l'objet", file: file, line: line)
             XCTAssertEqual(level, e.outcome == .erreur ? .erreur : .info, file: file, line: line)
             var parts = ["\(e.step)", e.outcome.rawValue]
             parts += e.counts.map { "\($0.name)=\($0.value)" }
@@ -105,7 +139,8 @@ import XCTest
 extension PageShiftRecoveryTests {
     func cause(_ error: Error) -> String { "cause=\(DiagnosticCause.from(error).text)" }
     var legacyLines: [String] { DiagnosticRecorder.shared.errors }
-    var lastRoot: [String] { JourneyRecorder.shared.roots().last ?? [] }
+    /// r8.1 point 7 : la racine **unique** créée par l'action depuis la lecture précédente (delta exact).
+    var lastRoot: [String] { JourneyRecorder.shared.single() }
 
     func assertNoLegacyDuplicate(file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertFalse(legacyLines.contains { $0.contains("modification des pages à reprendre") }, "ligne `block` doublée",
@@ -245,6 +280,7 @@ extension PageShiftRecoveryTests {
 
             // Restauration : copie absente (condition fausse) contre copie altérée (validation qui lève).
             try await PageShift.removePages(model, document: doc, pages: [0])
+            XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait succes pages=1"], "action préparatoire")
             let removed = try XCTUnwrap(model.database.document(id: doc.id))
             let archive = try archiveId(model, doc)
             let original = root.appendingPathComponent("PageShift/\(archive)/original.pdf")
@@ -282,6 +318,7 @@ extension PageShiftRecoveryTests {
 
             // Plan de restauration relu : la lecture aboutit à un plan valide mais différent (une carte de plus).
             try await PageShift.removePages(model, document: doc, pages: [0])
+            XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait succes pages=1"], "action préparatoire")
             let removed = try XCTUnwrap(model.database.document(id: doc.id))
             let archive = try archiveId(model, doc)
             let before = try model.database.restorationPlan(documentId: doc.id, archiveId: archive)
@@ -339,6 +376,7 @@ extension PageShiftRecoveryTests {
 
             // Plan de restauration relu : sa lecture lève après la préparation.
             try await PageShift.removePages(model, document: doc, pages: [0])
+            XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait succes pages=1"], "action préparatoire")
             let removed = try XCTUnwrap(model.database.document(id: doc.id))
             let archive = try archiveId(model, doc)
             PageShift.checkpoint = { name in if name == "build.after" { try self.renameTable(model, "pageEdit", "pageEditCache") } }
@@ -612,6 +650,8 @@ extension PageShiftRecoveryTests {
         try await withFixture { model, doc, root in
             let card = try seed(model, doc)
             try await interruptedApply(model, doc, root, at: "journal.after")
+            XCTAssertEqual(lastRoot, ["pages_ajout debut", "pages_ajout_preparation erreur reprise_requise=1 \(cause(PowerLoss.simulated))"],
+                           "action préparatoire")
             var p = try journal(root)
             p.version = 2
             p.cardPages = p.cardTargets?.compactMapValues { $0 }
@@ -643,6 +683,9 @@ extension PageShiftRecoveryTests {
             _ = try seed(model, doc)
             PageShift.checkpoint = { name in if name == "database.after" { throw PowerLoss.simulated } }
             await assertThrowsAsync({ try await PageShift.removePages(model, document: doc, pages: [0]) })
+            XCTAssertEqual(lastRoot, ["pages_retrait debut",
+                                      "pages_retrait_apres_journal erreur reprise_requise=1 \(cause(PowerLoss.simulated))"],
+                           "action préparatoire")
             PageShift.checkpoint = { name in
                 if name == "complete.before" { try self.renameTable(model, "pageEdit", "pageEditCache") }
             }

@@ -88,12 +88,12 @@ class ComparateurGardeLesLiens(unittest.TestCase):
 
 
 PHASES = c.PHASES
-BLOC = "ligne zone=pages niveau=erreur modification des pages à reprendre : autre#1"
-SUSP = ("ligne zone=pages niveau=erreur Remplacement suspendu : nouvelle version PDF introuvable, "
+BLOC = "appel=- ligne zone=pages niveau=erreur modification des pages à reprendre : autre#1"
+SUSP = ("appel=- ligne zone=pages niveau=erreur Remplacement suspendu : nouvelle version PDF introuvable, "
         "l'ancienne version est conservée.")
-REPLI_B = ("repli zone=pages niveau=erreur etape=brouillons_lecture issue=repli cause=NSCocoaErrorDomain#259 "
+REPLI_B = ("appel=- repli zone=pages niveau=erreur etape=brouillons_lecture issue=repli cause=NSCocoaErrorDomain#259 "
            "ref=document-harnais")
-REPLI_R = ("repli zone=pages niveau=erreur etape=remplacement_journal_non_retire issue=repli "
+REPLI_R = ("appel=- repli zone=pages niveau=erreur etape=remplacement_journal_non_retire issue=repli "
            "cause=NSCocoaErrorDomain#513 ref=document-harnais")
 
 
@@ -114,6 +114,9 @@ def ecrire(dossier: Path, phases: dict) -> Path:
             "issue", ["erreur aucune", "message aucun", "analyses_lancees 0", "cause aucune", "ouvert aucun"])
         if p == "1-action" and not any(l.startswith("bras_atteint") for l in issue):
             issue.append("bras_atteint 0")
+        for nom in ("temporaires_preexistants_modifies", "temporaires_preexistants_disparus"):
+            if not any(l.startswith(nom + " ") for l in issue):
+                issue.append(f"{nom} 0")
         (d / "issue.txt").write_text("\n".join(issue) + "\n", encoding="utf-8")
         (d / "e3.txt").write_text("".join(l + "\n" for l in x.get("e3", [])), encoding="utf-8")
         (d / "empreintes.txt").write_text("", encoding="utf-8")
@@ -192,6 +195,12 @@ class Fichiers(Base):
         self.assertTrue(self.differe(ref, issue("ouvert document-harnais", "relance document-harnais reservee=0")))
         self.assertTrue(self.differe(ref, issue("ouvert aucun", "relance document-b reservee=0")))
         self.assertTrue(self.differe(ref, issue("ouvert aucun", "relance document-harnais reservee=1")))
+        # r8.1 point 3 : identifiant reçu et URL à part ; B reçu avec l'URL de A, aucun réservé ≠ A avec l'URL de A.
+        bon = issue("ouvert aucun", "relance document-harnais reservee=0", "relance_url document-harnais stockage=1")
+        self.assertTrue(self.differe(bon, issue("ouvert aucun", "relance document-b reservee=0",
+                                                "relance_url document-b stockage=0")))
+        self.assertTrue(self.differe(bon, issue("ouvert aucun", "relance document-harnais reservee=0",
+                                                "relance_url document-harnais stockage=0")))
 
 
 class Inventaire(Base):
@@ -264,6 +273,31 @@ class Profil(Base):
         d = ecrire(self.tmp / "t", {"1-action": {"temporaires": ["PageEdit-00000000-0000-0000-0000-000000000000"]}})
         self.assertTrue(any("PageEdit" in x for x in c.ecarts_profil(ligne(), d, "tete")))
 
+    def test_temporaires_preexistants_et_residu_non_prevu(self):
+        """r8.1 point 2 : préexistant modifié ou disparu = écart ; résidu admis seulement pour le bras atteint."""
+        base = ["erreur aucune", "message aucun", "analyses_lancees 0", "cause aucune", "ouvert aucun"]
+        for nom in ("modifies", "disparus"):
+            d = ecrire(self.tmp / nom, {"1-action": {"issue": base + [f"temporaires_preexistants_{nom} 1"]}})
+            self.assertTrue(any(nom in x for x in c.ecarts_profil(ligne(), d, "tete")))
+        u = "PageEdit-00000000-0000-0000-0000-000000000000"
+        prevu = ligne(K("retrait-panne4%40pdf_temporaire.retrait"))
+        non_atteint = ecrire(self.tmp / "na", {"1-action": {"issue": base + ["bras_atteint 0"], "temporaires": [u]}})
+        self.assertTrue(any("PageEdit" in x for x in c.ecarts_profil(prevu, non_atteint, "tete")))
+        def serie(nom, extra=(), change=False):
+            d = ecrire(self.tmp / nom, {"1-action": {"issue": base + ["bras_atteint 1"]}})
+            for i, ph in enumerate(PHASES[1:]):
+                f = d / ph / "temporaires" / u / "merged.pdf"
+                f.parent.mkdir(parents=True)
+                f.write_bytes(b"pdf" + (str(i).encode() if change else b""))
+                for x in extra:
+                    (d / ph / "temporaires" / x).parent.mkdir(parents=True, exist_ok=True)
+                    (d / ph / "temporaires" / x).write_bytes(b"x")
+            return [x for x in c.ecarts_profil(prevu, d, "tete") if "résidu" in x or "PageEdit" in x]
+        self.assertEqual(serie("porte"), [], "résidu porté aux reprises")
+        self.assertTrue(serie("plus", [u + "/autre.bin"]), "fichier supplémentaire")
+        self.assertTrue(serie("deux", ["PageEdit-11111111-1111-1111-1111-111111111111/merged.pdf"]), "second dossier")
+        self.assertTrue(serie("change", change=True), "résidu modifié aux reprises")
+
     def test_resultat_par_appel_une_entree_par_role(self):
         l = ligne("entrelacement-x", roles="A,B")
         un = ecrire(self.tmp / "u", {"1-action": {"issue": ["bras_atteint 0", "mode A sans", "mode B sans",
@@ -301,7 +335,7 @@ class E3(Base):
     def test_flux_de_tete_contre_le_releve(self):
         l = ligne("contexte-entrelacement-x", paire="entrelacement-x", roles="A,B", mode_tete="contexte")
         ref = self.ref("entrelacement-x", {p: [BLOC, REPLI_R] for p in PHASES[1:]})
-        table = {("contexte-entrelacement-x", "1-action"): [0]}
+        table = {("contexte-entrelacement-x", "1-action"): [("-", 0)]}
         bon = self.tete({p: [REPLI_R] for p in PHASES[1:]})
         self.assertEqual(c.ecarts_e3_tete(l, bon, ref, table), [])
         self.assertTrue(c.ecarts_e3_tete(l, self.tete({p: [BLOC] for p in PHASES[1:]}), ref, table),
@@ -322,6 +356,33 @@ class E3(Base):
         zone = self.tete({p: [REPLI_R.replace("zone=pages", "zone=drive")] for p in PHASES[1:]})
         self.assertTrue(c.ecarts_e3_tete(l, autre, ref, {}))
         self.assertTrue(c.ecarts_e3_tete(l, zone, ref, {}))
+
+    def test_appel_de_l_autre_role(self):
+        """r8.1 point 1 : même ligne, même référence, attribuée à l'autre appel → écart ; ligne sans champ → hors
+        format."""
+        l = ligne("contexte-entrelacement-x", paire="entrelacement-x", roles="A,B", mode_tete="contexte")
+        a = REPLI_R.replace("appel=-", "appel=A")
+        ref = self.ref("entrelacement-x", {p: [a] for p in PHASES[1:]})
+        self.assertEqual(c.ecarts_e3_tete(l, self.tete({p: [a] for p in PHASES[1:]}), ref, {}), [])
+        b = self.tete({p: [a.replace("appel=A", "appel=B")] for p in PHASES[1:]})
+        self.assertTrue(c.ecarts_e3_tete(l, b, ref, {}))
+        self.assertIsNone(c.E3_REPLI.match(a.removeprefix("appel=A ")))
+
+    def test_retrait_par_sous_flux_d_appel_et_anonyme(self):
+        """r8.1 point 1 : la position désigne le sous-flux de l'appel ; occurrence à retirer sans appel d'une clé à
+        rôles = écart."""
+        ba, bb = BLOC.replace("appel=-", "appel=A"), BLOC.replace("appel=-", "appel=B")
+        self.assertEqual(c.sous_flux([ba, bb, ba], [0, 1, 2]), [("A", 0), ("B", 0), ("A", 1)])
+        l = ligne("contexte-entrelacement-x", paire="entrelacement-x", roles="A,B", mode_tete="contexte")
+        ref = self.ref("entrelacement-x", {p: [ba, bb] for p in PHASES[1:]})
+        table = {("contexte-entrelacement-x", "1-action"): [("B", 0)]}
+        self.assertEqual(c.ecarts_e3_tete(l, self.tete({p: [ba] for p in PHASES[1:]}), ref, table), [])
+        self.assertTrue(c.ecarts_e3_tete(l, self.tete({p: [bb] for p in PHASES[1:]}), ref, table),
+                        "occurrence de l'autre appel retirée")
+        d = ecrire(self.tmp / "anonyme", {"1-action": {"e3": [BLOC]}})
+        self.assertTrue(c.ecarts_retraits_anonymes(l, d))
+        self.assertEqual(c.ecarts_retraits_anonymes(l, ecrire(self.tmp / "nomme", {"1-action": {"e3": [bb]}})), [])
+        self.assertEqual(c.ecarts_retraits_anonymes(ligne(K("retrait-coupure%40database.after")), d), [])
 
 
 class ArobaseEncode(unittest.TestCase):
@@ -363,18 +424,121 @@ class Temps1(Base):
                 c.lire_resultat(l.resultat)
 
     def test_e3_en_multiensemble_et_message(self):
-        repli = "repli zone=pages niveau=erreur etape=s issue=repli cause=C ref=document-harnais"
+        repli = "appel=- repli zone=pages niveau=erreur etape=s issue=repli cause=C ref=document-harnais"
         l = ligne("journal-x", resultat="`2` : erreur `aucune` cause `aucune` message « M » ; E3 base + « ligne X » / "
                                         "« repli s repli cause=C »")
         bon = ecrire(self.tmp / "b", {
             "2-reprise": {"issue": ["erreur aucune", "message M", "cause aucune"],
-                          "e3": [repli, "ligne zone=pages niveau=erreur X"]},
+                          "e3": [repli, "appel=- ligne zone=pages niveau=erreur X"]},
             "3-reprise": {"issue": ["erreur aucune", "message aucun", "cause aucune"],
-                          "e3": [repli, "ligne zone=pages niveau=erreur X"]}})
+                          "e3": [repli, "appel=- ligne zone=pages niveau=erreur X"]}})
         self.assertEqual(c.ecarts_temps1(l, bon), [])
         faux = ecrire(self.tmp / "f", {"2-reprise": {"issue": ["erreur aucune", "message M", "cause aucune"],
-                                                     "e3": ["ligne zone=pages niveau=erreur X"]}})
+                                                     "e3": ["appel=- ligne zone=pages niveau=erreur X"]}})
         self.assertTrue(c.ecarts_temps1(l, faux))
+
+
+class LiensEtNormalisation(Base):
+    """r8.1 point 5 : lien à chaque composant ; dates SQL par liste fermée ; racine ancrée au début ; journal non
+    JSON."""
+
+    def test_lien_de_phase_et_de_meta_donnees(self):
+        serie = self.tmp / "base"
+        ecrire(serie / "retrait-nominal", {})
+        self.assertEqual(c.ecarts_liens(serie), [])
+        ecrire(self.tmp / "ailleurs", {})
+        (serie / "retrait-nominal" / "2-reprise").rename(self.tmp / "vrai-2")
+        os.symlink(self.tmp / "ailleurs" / "2-reprise", serie / "retrait-nominal" / "2-reprise")
+        self.assertTrue(any("lien 2-reprise" in x for x in c.ecarts_liens(serie)))
+        f = serie / "retrait-nominal" / "1-action" / "issue.txt"
+        f.rename(self.tmp / "issue-vraie.txt")
+        os.symlink(self.tmp / "issue-vraie.txt", f)
+        self.assertTrue(any("lien issue.txt" in x for x in c.ecarts_liens(serie)))
+
+    def test_dates_sql_par_liste_fermee(self):
+        def base(nom, quand, ailleurs, flottant):
+            f = self.tmp / f"{nom}.sqlite"
+            con = sqlite3.connect(f)
+            con.execute("CREATE TABLE document (importedAt TEXT, title TEXT, x REAL)")
+            con.execute("INSERT INTO document VALUES (?, ?, ?)", (quand, ailleurs, flottant))
+            con.commit()
+            con.close()
+            return {"1-action": {"fichiers": {"kyokasho.sqlite": f.read_bytes()}}}
+        a = base("a", "2026-12-09 01:00:00.000", "t", 1.5)
+        self.assertFalse(self.differe(a, base("b", "2026-12-09 02:00:00.000", "t", 1.5)), "colonne listée")
+        self.assertTrue(self.differe(base("c", "2026-12-09 01:00:00.000", "2026-12-09 01:00:00.000", 1.5),
+                                     base("d", "2026-12-09 01:00:00.000", "2026-12-09 02:00:00.000", 1.5)),
+                        "colonne non listée : date littérale")
+        self.assertTrue(self.differe(base("e", "2026-12-09 01:00:00.000", "t", 7e8),
+                                     base("f", "2026-12-09 01:00:00.000", "t", 8e8)), "plus de plage de flottants")
+
+    def test_racine_ancree_au_debut(self):
+        def journal(chemin):
+            return {"1-action": {"fichiers": {"page-shift.json": ('{"sourcePath": "%s"}' % chemin).encode()}}}
+        a = self.etats(journal("/var/folders/x/page-shift-test-a/drive.pdf"), "a")[1]
+        b = self.etats(journal("/autre/var/folders/x/page-shift-test-b/drive.pdf"), "b")[1]
+        self.assertNotEqual(a, b, "racine précédée d'un composant : littéral")
+        m = c.motif_racine("/var/folders/x/r")
+        self.assertIsNone(m.search("/z/var/folders/x/r/f"))
+        self.assertIsNotNone(m.search('"file:///var/folders/x/r/f"'))
+
+    def test_journal_non_json_chemin_hors_racine_litteral(self):
+        def journal(chemin):
+            return {"1-action": {"fichiers": {"page-shift.json": f"illisible {chemin} fin".encode()}}}
+        a = self.etats(journal("/var/folders/x/page-shift-test-a/drive.pdf"), "a")[1]
+        b = self.etats(journal("/var/folders/x/page-shift-test-b/drive.pdf"), "b")[1]
+        self.assertEqual(a, b)
+        x = self.etats(journal("/ailleurs/2026-12-09T01:00:00/drive.pdf"), "x")[1]
+        y = self.etats(journal("/ailleurs/2026-12-09T02:00:00/drive.pdf"), "y")[1]
+        self.assertNotEqual(x, y, "chemin hors racine sans filtre générique")
+
+
+class PorteDuReleve(Base):
+    """r8.1 point 6 : relevé écrit seulement sur série de base complète, sans écart, avant acceptation ; arbre de base
+    vérifié contre `ea5c8fe`."""
+
+    def test_porte(self):
+        self.assertIsNone(c.porte_reference(None, [], "aucune"))
+        self.assertIsNotNone(c.porte_reference(["retrait-nominal"], [], "aucune"))
+        self.assertIsNotNone(c.porte_reference(None, ["x"], "aucune"))
+        self.assertIsNotNone(c.porte_reference(None, [], "base=ea5c8fe harnais=h reference=r retraits=t"))
+
+    def test_commit_et_arbre_de_base_faux_refuses(self):
+        commit = c.git1(c.DEPOT, "rev-parse", "ea5c8fe^{commit}")
+        arbre = c.git1(c.DEPOT, "rev-parse", "ea5c8fe^{tree}")
+        prod = c.arbre_attendu(c.DEPOT, c.BASE_FIXE)
+        def ecarts(**kw):
+            v = {"commit_base": commit, "arbre_base": arbre, "arbre_production_base": prod, **kw}
+            (self.tmp / "provenance.txt").write_text(f"base {c.BASE_FIXE}\n" + "".join(
+                f"{k} {x}\n" for k, x in v.items()), encoding="utf-8")
+            return [x for x in c.ecarts_provenance(self.tmp, c.BASE_FIXE, False, None) if x.startswith(("provenance : commit", "provenance : arbre"))]
+        self.assertEqual(ecarts(), [])
+        self.assertTrue(ecarts(commit_base="0" * 40))
+        self.assertTrue(ecarts(arbre_base=prod))  # ancien format (sous-arbres) refusé pour l'arbre entier
+        self.assertTrue(ecarts(arbre_production_base="0" * 40 + ",0"))
+
+    def test_acceptation_unique_et_bien_formee(self):
+        def lire(*lignes):
+            f = self.tmp / "inv.txt"
+            f.write_text("".join(x + "\n" for x in lignes), encoding="utf-8")
+            return c.lire_tsv(f)[0]
+        self.assertEqual(lire("acceptation aucune"), "aucune")
+        for faux in (("acceptation aucune", "acceptation aucune"), ("acceptation oui",), ("acceptation",)):
+            with self.assertRaises(c.Panne):
+                lire(*faux)
+        h = "a" * 64
+        self.assertEqual(lire(f"acceptation base=ea5c8fe harnais={h} reference={h} retraits={h}")[:12], "base=ea5c8fe")
+
+    def test_entete_du_releve_egale_la_serie(self):
+        (self.tmp / "provenance.txt").write_text("base ea5c8fe\ncommit_base x\n", encoding="utf-8")
+        self.assertEqual(c.ecarts_entete_releve("# base ea5c8fe\n# commit_base x\n", self.tmp), [])
+        self.assertTrue(c.ecarts_entete_releve("# base ea5c8fe\n# commit_base y\n", self.tmp))
+
+    def test_dump_absent_est_une_panne(self):
+        with self.assertRaises(c.Panne):
+            c.flux_e3(self.tmp, "1-action")
+        with self.assertRaises(c.Panne):
+            c.issue(self.tmp, "1-action")
 
 
 if __name__ == "__main__":

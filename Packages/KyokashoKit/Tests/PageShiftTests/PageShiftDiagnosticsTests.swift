@@ -1011,6 +1011,7 @@ extension PageShiftRecoveryTests {
         try await withFixture { model, doc, root in
             let card = try seed(model, doc)
             try await PageShift.removePages(model, document: doc, pages: [0])
+            XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait succes pages=1"], "action préparatoire")
             let removed = try XCTUnwrap(model.database.document(id: doc.id))
             let archive = try archiveId(model, doc)
             let archiveFolder = root.appendingPathComponent("PageShift").appendingPathComponent(archive)

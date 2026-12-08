@@ -48,6 +48,8 @@ PRODUCTION = ("App", "Packages/KyokashoKit/Sources")
 INVENTAIRE = DEPOT / "scripts/inventaire_effets_l10.txt"
 OBLIGATIONS = DEPOT / "scripts/obligations_l10.txt"
 REFERENCE = DEPOT / "scripts/reference_base_l10.txt"
+BASE_FIXE = "ea5c8fe"  # r8.1 point 6 : seule base admise (P1.11)
+ACCEPTATION = re.compile(r"base=ea5c8fe harnais=[0-9a-f]{64} reference=[0-9a-f]{64} retraits=[0-9a-f]{64}")
 FILTRE = "PageShiftRecoveryTests/testEffets"
 PHASES = ("0-avant", "1-action", "2-reprise", "3-reprise")
 
@@ -57,6 +59,16 @@ JETON = re.compile(r"⟦([0-9a-f]{64})⟧")
 LITTERAL = re.compile(r"⟪(\d+)⟫")
 DATE_ISO = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?")
 DATE_NUM = re.compile(r"\b\d{9,10}\.\d+\b")
+# r8.1 point 5 (P1.3) : temps SQL neutralisés **par liste fermée** (table, colonne), relevée sur les bases de la série
+# de base (dates texte ISO de GRDB ; aucune colonne flottante de date). Ailleurs dans SQL, aucune neutralisation de date.
+DATES_SQL = frozenset({
+    ("bookmark", "createdAt"), ("document", "importedAt"), ("highlight", "createdAt"), ("inkDrawing", "updatedAt"),
+    ("ocrResult", "createdAt"), ("pageComment", "createdAt"), ("pageComment", "updatedAt"), ("pageEdit", "appliedAt"),
+    ("card", "createdAt"), ("card", "due"), ("card", "modifiedAt"), ("deck", "createdAt"),
+    ("noteTemplate", "modifiedAt"), ("reviewLog", "reviewedAt"),
+})
+# Chemin absolu dans un texte non JSON (journal illisible) : protégé comme littéral s'il n'est pas sous la racine.
+CHEMIN = re.compile(r"(?:file://)?/[^\s\"'<>,}\]]+")
 PDF_META = re.compile(rb"/(?:CreationDate|ModDate)\s*\([^)]*\)|/ID\s*\[[^\]]*\]")
 # Lignes héritées que § 3 remplace par une issue E4 dans une racine L10, et replis brouillons d'un retrait/restauration.
 BLOC = "modification des pages à reprendre"
@@ -160,8 +172,13 @@ def montages_attendus(cellule: str) -> dict[str, Counter]:
 def lire_tsv(f: Path) -> tuple[str | None, list[Ligne]]:
     acceptation, lignes = None, []
     for brut in lire_l10(f).splitlines():
-        if brut.startswith("acceptation "):
+        if brut.startswith("acceptation"):
+            # r8.1 point 6 : une seule ligne, `aucune` ou la forme exacte d'une acceptation ; sinon panne.
+            if acceptation is not None:
+                raise Panne(f"{f.name} : ligne acceptation en double")
             acceptation = brut.removeprefix("acceptation ")
+            if acceptation != "aucune" and not ACCEPTATION.fullmatch(acceptation):
+                raise Panne(f"{f.name} : acceptation mal formée « {acceptation} »")
         elif brut.strip() and not brut.startswith("#"):
             lignes.append(Ligne(brut.split("\t")))
     return acceptation, lignes
@@ -270,7 +287,8 @@ def motif_racine(racine: str | None) -> re.Pattern | None:
     formes = [re.escape(racine)]
     if racine.startswith("/var/"):
         formes.append(re.escape("/private" + racine))
-    return re.compile(r"(?:file://)?(?:" + "|".join(formes) + r")(?=/|$|[\s\"'<>,}\]])")
+    # r8.1 point 5 (P1.4) : ancrée au début (jamais précédée d'un caractère de chemin) et sur frontière de composant.
+    return re.compile(r"(?<![\w/.~%-])(?:file://)?(?:" + "|".join(formes) + r")(?=/|$|[\s\"'<>,}\]])")
 
 
 def registre(phases: list[Path]) -> dict[str, str]:
@@ -334,10 +352,12 @@ class Instantane:
         self._lire()
         self.uuid = self._etiqueter_uuid()
 
-    def pre(self, s: str) -> str:
+    def pre(self, s: str, dates: bool = True) -> str:
         if self.motif is not None:
             s = self.motif.sub("<racine>", s)
         s = SHA.sub(self._sha, s)
+        if not dates:
+            return s
         s = DATE_ISO.sub("<date>", s)
         return DATE_NUM.sub("<date>", s)
 
@@ -388,7 +408,8 @@ class Instantane:
                 v = self.proteger_journal(v)
             t = json.dumps(self.nommes(v, dossier), sort_keys=True, ensure_ascii=False)
         except ValueError:
-            pass
+            if journal:  # r8.1 point 5 (P1.4) : journal non JSON, chemins hors racine laissés littéraux aussi
+                t = CHEMIN.sub(lambda m: self.proteger_journal(m.group(0)), t)
         return self.pre(t)
 
     def nommes(self, v, dossier: str | None):
@@ -407,15 +428,15 @@ class Instantane:
             sortie[k] = self.nommes(x, dossier)
         return sortie
 
-    def valeur(self, colonne: str, v):
+    def valeur(self, table: str, colonne: str, v):
         if colonne == "guid":
             return "<guid>"
         if isinstance(v, bytes):
             return self.contenu(v)
-        if isinstance(v, float) and 5e8 < abs(v) < 2e9:
-            return "<date>"
         if isinstance(v, str):
-            return self.pre(v)
+            if (table, colonne) in DATES_SQL and DATE_ISO.fullmatch(v):
+                return "<date>"
+            return self.pre(v, dates=False)
         return v
 
     def ajouter(self, cle: str, contexte: str, texte: str, dossier: str | None = None) -> None:
@@ -470,7 +491,7 @@ class Instantane:
                     noms = [d[0] for d in cur.description]
                     cle = f"{t}({','.join(noms)})"
                     for r in cur:
-                        sortie.append((cle, repr(tuple(self.valeur(n, v) for n, v in zip(noms, r)))))
+                        sortie.append((cle, repr(tuple(self.valeur(t, n, v) for n, v in zip(noms, r)))))
                 return sortie
             finally:
                 con.close()
@@ -521,8 +542,11 @@ def scenario(dossier: Path) -> tuple[list[dict], list[str]]:
 # Lecture des dumps
 
 def issue(dossier: Path, phase: str) -> list[str]:
+    """r8.1 point 6 : un fichier de dump absent est une panne, jamais un flux vide."""
     f = dossier / phase / "issue.txt"
-    return f.read_text(encoding="utf-8").splitlines() if f.exists() else []
+    if not f.exists():
+        raise Panne(f"dump absent : {f}")
+    return f.read_text(encoding="utf-8").splitlines()
 
 
 def champ(lignes: list[str], nom: str) -> str | None:
@@ -531,11 +555,16 @@ def champ(lignes: list[str], nom: str) -> str | None:
 
 def flux_e3(dossier: Path, phase: str) -> list[str]:
     f = dossier / phase / "e3.txt"
-    return [l for l in f.read_text(encoding="utf-8").splitlines() if l.strip()] if f.exists() else []
+    if not f.exists():
+        raise Panne(f"dump absent : {f}")
+    return [l for l in f.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
-E3_LIGNE = re.compile(r"^ligne zone=(\S+) niveau=(\S+) (.*)$")
-E3_REPLI = re.compile(r"^repli zone=(\S+) niveau=(\S+) etape=(\S+) issue=(\S+) cause=(\S+) ref=(\S+)$")
+# r8.1 point 1 (P1.6) : chaque ligne commence par l'appel désigné en cours à son admission (`A`, `B`, ou `-`), champ
+# compris dans la projection (comparé tel quel) ; groupes inchangés.
+E3_APPEL = re.compile(r"^appel=(A|B|-) ")
+E3_LIGNE = re.compile(r"^appel=(?:A|B|-) ligne zone=(\S+) niveau=(\S+) (.*)$")
+E3_REPLI = re.compile(r"^appel=(?:A|B|-) repli zone=(\S+) niveau=(\S+) etape=(\S+) issue=(\S+) cause=(\S+) ref=(\S+)$")
 
 
 def projeter_r7(l: str) -> str:
@@ -612,8 +641,13 @@ def ecarts_profil(l: Ligne, dossier: Path, cote: str) -> list[str]:
         if any(n != 1 for n in nb.values()) or (l.roles == "A,B" and phase == "1-action" and set(nb) != {"A", "B"}) \
                 or (nb and (l.roles != "A,B" or phase != "1-action")):
             out.append(f"{phase} : résultats par appel {dict(nb)}")
-        if (dossier / phase / "temporaires").exists() and "pdf_temporaire.retrait" not in l.paire:
-            out.append(f"{phase} : dossier temporaire PageEdit-* laissé")
+        # r8.1 point 2 : résidu nouveau admis seulement pour le bras `pdf_temporaire.retrait` **atteint** à l'action
+        # (il persiste ensuite aux reprises) ; tout autre résidu est un écart, même symétrique.
+        out += [f"{phase} : {x}" for x in ecarts_residu(l, dossier, phase)]
+        # Entrée préexistante modifiée ou disparue : série invalide, sans exception (interférence non imputée).
+        for nom in ("temporaires_preexistants_modifies", "temporaires_preexistants_disparus"):
+            if champ(lignes, nom) != "0":
+                out.append(f"{phase} : {nom} {champ(lignes, nom)}")
     if (p := profil_journal(dossier)) != l.journal0:
         out.append(f"0-avant : journal {p}, attendu {l.journal0}")
     return out
@@ -784,7 +818,7 @@ def ecarts_tenue(sortie: Path) -> list[str]:
     attendu = champ(issue(t, "1-action"), "attendu_centre")
     flux = flux_e3(t, "1-action")
     m = re.fullmatch(r"cause=(\S+) ref=(\S+)", attendu or "")
-    voulu = m and f"repli zone=import niveau=erreur etape=import_titres_lecture_base issue=repli " \
+    voulu = m and f"appel=- repli zone=import niveau=erreur etape=import_titres_lecture_base issue=repli " \
                   f"cause={m.group(1)} ref={m.group(2)}"
     if not m or flux != [voulu]:
         out.append(f"{TEMOIN_CENTRE} : flux {flux}, attendu exactement [{voulu}]")
@@ -830,6 +864,39 @@ def retraits(cle_tete: str, phase: int, neuves: list[str], marqueur_avant: bool)
     return sortie
 
 
+def appel_de(x: str) -> str:
+    m = E3_APPEL.match(x)
+    if not m:
+        raise Panne(f"ligne E3 sans appel : {x}")
+    return m.group(1)
+
+
+def sous_flux(lignes: list[str], indices: list[int]) -> list[tuple[str, int]]:
+    """r8.1 point 1 : indice global parmi les nouvelles lignes → (appel, position dans le sous-flux de cet appel)."""
+    rang: Counter = Counter()
+    pos = {}
+    for i, x in enumerate(lignes):
+        a = appel_de(x)
+        pos[i] = (a, rang[a])
+        rang[a] += 1
+    return [pos[i] for i in indices]
+
+
+def ecarts_retraits_anonymes(l: "Ligne", d: Path) -> list[str]:
+    """r8.1 point 1 : pour une clé à rôles, une occurrence à retirer sous `appel=-` est un écart (jamais imputée)."""
+    if "A" not in l.roles:
+        return []
+    out, precedent = [], flux_e3(d, "0-avant")
+    for i, phase in enumerate(PHASES[1:], 1):
+        courant = flux_e3(d, phase)
+        neuves = nouvelles(precedent, courant) or []
+        for k in retraits(l.cle, i, neuves, journal(d, PHASES[i - 1]) is not None):
+            if appel_de(neuves[k]) == "-":
+                out.append(f"{l.cle} {phase} : occurrence à retirer sans appel : {neuves[k]}")
+        precedent = courant
+    return out
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Relevé de base (temps 2)
 
@@ -847,17 +914,18 @@ def ecrire_reference(sortie_base: Path, inventaire: list[Ligne], entete: list[st
         for i, phase in enumerate(PHASES[1:], 1):
             courant = flux_e3(d, phase)
             neuves = nouvelles(precedent, courant) or []
-            for k in retraits(l.cle, i, neuves, journal(d, PHASES[i - 1]) is not None):
-                lignes.append(f"retrait {l.cle} {phase} {k} {neuves[k]}")
+            ks = retraits(l.cle, i, neuves, journal(d, PHASES[i - 1]) is not None)
+            for k, (appel, rang) in zip(ks, sous_flux(neuves, ks)):
+                lignes.append(f"retrait {l.cle} {phase} {appel} {rang} {neuves[k]}")
             precedent = courant
     texte = "\n".join(lignes) + "\n"
     ecrire_l10(REFERENCE, texte)
     return texte
 
 
-def lire_reference(texte: str) -> tuple[dict, dict[tuple[str, str], list[int]]]:
+def lire_reference(texte: str) -> tuple[dict, dict[tuple[str, str], list[tuple[str, int]]]]:
     ref: dict[str, dict[str, dict[str, list[str]]]] = {}
-    table: dict[tuple[str, str], list[int]] = {}
+    table: dict[tuple[str, str], list[tuple[str, int]]] = {}
     cle = phase = None
     for l in texte.splitlines():
         if l.startswith("cle "):
@@ -871,9 +939,31 @@ def lire_reference(texte: str) -> tuple[dict, dict[tuple[str, str], list[int]]]:
         elif l.startswith("e3 "):
             ref[cle][phase]["e3"].append(l[3:])
         elif l.startswith("retrait "):
-            _, c, p, k, _ = l.split(" ", 4)
-            table.setdefault((c, p), []).append(int(k))
+            _, c, p, appel, k, _ = l.split(" ", 5)
+            table.setdefault((c, p), []).append((appel, int(k)))
     return ref, table
+
+
+def porte_reference(cles: list[str] | None, ecarts: list[str], acceptation: str | None) -> str | None:
+    """r8.1 point 6 : le relevé versionné ne s'écrit que pour une série de base complète, sans écart, avant toute
+    acceptation. Rend la raison du refus, ou `None` si l'écriture est permise."""
+    if cles is not None:
+        return "sous-ensemble : relevé jamais écrit"
+    if ecarts:
+        return f"{len(ecarts)} écart(s) : relevé jamais écrit"
+    if acceptation != "aucune":
+        return f"acceptation déjà posée « {acceptation} » : relevé figé"
+    return None
+
+
+def git1(depot: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(depot), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def arbre_attendu(depot: Path, base_sha: str) -> str:
+    """Arbres Git de la production à la base fixe, au même format que `arbre_production` (r8.1 point 6)."""
+    return ",".join(subprocess.run(["git", "-C", str(depot), "rev-parse", f"{base_sha}^{{commit}}:{p}"],
+                                   capture_output=True, text=True, check=True).stdout.strip() for p in PRODUCTION)
 
 
 def empreinte_retraits(texte: str) -> str:
@@ -924,7 +1014,13 @@ def produire(sortie: Path, base_sha: str, tete: bool, cles: list[str] | None) ->
                               capture_output=True, text=True, check=True).stdout.strip()
         if diff:
             raise Panne(f"copie de base : production modifiée ({diff})")
-        prov = [f"base {base_sha}", f"arbre_base {arbre_production(copie)}",
+        arbre = arbre_production(copie)
+        if arbre != arbre_attendu(DEPOT, base_sha):
+            raise Panne(f"copie de base : arbre {arbre} ≠ arbre de {base_sha}")
+        commit, entier = git1(copie, "rev-parse", "HEAD"), git1(copie, "rev-parse", "HEAD^{tree}")
+        if commit != git1(DEPOT, "rev-parse", f"{base_sha}^{{commit}}") or entier != git1(DEPOT, "rev-parse", f"{base_sha}^{{tree}}"):
+            raise Panne(f"copie de base : commit {commit} ou arbre {entier} ≠ {base_sha}")
+        prov = [f"base {base_sha}", f"commit_base {commit}", f"arbre_base {entier}", f"arbre_production_base {arbre}",
                 f"harnais_base {empreinte_harnais(copie, HARNAIS_BASE)}"]
         jouer(copie, sortie / "base", empreinte_harnais(copie, HARNAIS_BASE), cles)
         if tete:
@@ -944,6 +1040,12 @@ def ecarts_provenance(sortie: Path, base_sha: str, tete: bool, cles: list[str] |
     prov = dict(l.split(" ", 1) for l in f.read_text(encoding="utf-8").splitlines()) if f.exists() else {}
     if prov.get("base") != base_sha:
         out.append(f"provenance : base {prov.get('base')}, attendue {base_sha}")
+    if prov.get("commit_base") != git1(DEPOT, "rev-parse", f"{base_sha}^{{commit}}"):
+        out.append(f"provenance : commit de base {prov.get('commit_base')} ≠ {base_sha}")
+    if prov.get("arbre_base") != git1(DEPOT, "rev-parse", f"{base_sha}^{{tree}}"):
+        out.append(f"provenance : arbre de base {prov.get('arbre_base')} ≠ arbre de {base_sha}")
+    if prov.get("arbre_production_base") != arbre_attendu(DEPOT, base_sha):
+        out.append(f"provenance : arbre de production de base {prov.get('arbre_production_base')} ≠ {base_sha}")
     if prov.get("harnais_base") != empreinte_harnais(DEPOT, HARNAIS_BASE):
         out.append("provenance : harnais de base joué ≠ harnais actuel")
     if tete:
@@ -962,6 +1064,47 @@ def ecarts_provenance(sortie: Path, base_sha: str, tete: bool, cles: list[str] |
     return out
 
 
+def residu(dossier: Path, phase: str) -> list[tuple[str, str]]:
+    """Entrées du dossier `temporaires` d'une phase : (chemin relatif, sorte ou empreinte), sans suivre de lien."""
+    t = dossier / phase / "temporaires"
+    if not t.exists():
+        return []
+    sortie, defauts = entrees(t)
+    return [(r, sha_fichier(p) if s == "fichier" else s) for r, s, p in sortie] + [(d, "inconnu") for d in defauts]
+
+
+def ecarts_residu(l: "Ligne", dossier: Path, phase: str) -> list[str]:
+    """r8.1 point 2 : seul résidu admis, pour `*-pdf_temporaire.retrait` au crochet atteint en `1-action` : un dossier
+    `PageEdit-*` ne contenant que `merged.pdf` (fichier ordinaire), apparu en `1-action` et inchangé aux reprises.
+    Tout autre résidu est un écart, même symétrique."""
+    vu = residu(dossier, phase)
+    if not vu:
+        return []
+    atteint = "pdf_temporaire.retrait" in l.paire \
+        and champ(issue(dossier, "1-action"), "bras_atteint") not in (None, "0")
+    if not atteint or phase == "0-avant":
+        return ["dossier temporaire PageEdit-* laissé"]
+    dossiers = [r for r, s in vu if "/" not in r]
+    forme = len(dossiers) == 1 and re.fullmatch(r"PageEdit-" + UUID.pattern, dossiers[0]) \
+        and sorted(r for r, _ in vu) == sorted([dossiers[0], dossiers[0] + "/merged.pdf"]) \
+        and dict(vu).get(dossiers[0]) == "dossier" and len(dict(vu).get(dossiers[0] + "/merged.pdf", "")) == 64
+    if not forme:
+        return [f"résidu hors du seul merged.pdf admis : {sorted(r for r, _ in vu)}"]
+    if phase != "1-action" and vu != residu(dossier, "1-action"):
+        return ["résidu changé depuis 1-action"]
+    return []
+
+
+def ecarts_entete_releve(texte: str, sortie: Path) -> list[str]:
+    """r8.1 point 6 : l'en-tête de provenance du relevé égale celui de la série comparée (champs de base)."""
+    releve = dict(l[2:].split(" ", 1) for l in texte.splitlines() if l.startswith("# ") and " " in l[2:])
+    f = sortie / "provenance.txt"
+    serie = dict(l.split(" ", 1) for l in f.read_text(encoding="utf-8").splitlines()) if f.exists() else {}
+    return [f"en-tête du relevé {k}={releve.get(k)} ≠ série {serie.get(k)}"
+            for k in ("base", "commit_base", "arbre_base", "arbre_production_base", "harnais_base")
+            if releve.get(k) != serie.get(k)]
+
+
 def ecarts_enumeration(dossier: Path, attendues: set[str], modes: tuple[str, ...]) -> list[str]:
     """Inventaire = scénarios énumérés ; dossiers exactement ceux-là ; quatre phases exactes."""
     out, enumerees = [], []
@@ -971,13 +1114,39 @@ def ecarts_enumeration(dossier: Path, attendues: set[str], modes: tuple[str, ...
     out += [f"{dossier.name} : énuméré deux fois {c}" for c, n in Counter(enumerees).items() if n > 1]
     out += [f"{dossier.name} : énuméré hors inventaire {c}" for c in sorted(set(enumerees) - attendues)]
     out += [f"{dossier.name} : inventaire non énuméré {c}" for c in sorted(attendues - set(enumerees))]
-    dossiers = {p.name for p in dossier.iterdir() if p.is_dir()}
+    out += ecarts_liens(dossier)
+    dossiers = {p.name for p in dossier.iterdir() if stat.S_ISDIR(os.lstat(p).st_mode)}
     out += [f"{dossier.name} : dossier hors inventaire {c}" for c in sorted(dossiers - attendues)]
     out += [f"{dossier.name} : dossier absent {c}" for c in sorted(attendues - dossiers)]
     for c in sorted(dossiers & attendues):
         phases = {p.name for p in (dossier / c).iterdir()}
         if phases != set(PHASES):
             out.append(f"{c} : phases {sorted(phases)}")
+    return out
+
+
+def ecarts_liens(dossier: Path) -> list[str]:
+    """r8.1 point 5 (P1.3) : `lstat` de chaque composant **au-dessus** des arbres inventoriés (côté, scénario, phase,
+    `racine`, `temporaires`, fichiers de méta-données) ; un lien à ces niveaux est un écart, jamais suivi. Dans
+    `racine` et `temporaires`, un lien est une entrée typée comparée (`entrees`)."""
+    out = []
+    if stat.S_ISLNK(os.lstat(dossier).st_mode):
+        return [f"{dossier.name} : lien à la place du dossier de série"]
+    for scen in sorted(dossier.iterdir()):
+        if stat.S_ISLNK(os.lstat(scen).st_mode):
+            out.append(f"{dossier.name} : lien {scen.name}")
+            continue
+        if not stat.S_ISDIR(os.lstat(scen).st_mode):
+            continue
+        for ph in sorted(scen.iterdir()):
+            if stat.S_ISLNK(os.lstat(ph).st_mode):
+                out.append(f"{scen.name} : lien {ph.name}")
+                continue
+            if not stat.S_ISDIR(os.lstat(ph).st_mode):
+                continue
+            for meta in sorted(ph.iterdir()):
+                if stat.S_ISLNK(os.lstat(meta).st_mode):
+                    out.append(f"{scen.name}/{ph.name} : lien {meta.name}")
     return out
 
 
@@ -997,8 +1166,10 @@ def ecarts_e3_tete(l: Ligne, d_tete: Path, ref: dict, table: dict) -> list[str]:
         if nt is None:
             out.append(f"{phase} : flux E3 de tête qui n'étend pas la phase précédente")
             continue
-        retires = set(table.get((l.cle, phase), []))
-        attendu = [x for i, x in enumerate(nb or []) if i not in retires]
+        retires = set(table.get((l.cle, phase), []))  # (appel, position dans le sous-flux de l'appel), r8.1 point 1
+        nb = nb or []
+        places = sous_flux(nb, list(range(len(nb))))
+        attendu = [x for x, place in zip(nb, places) if place not in retires]
         if nt != attendu:
             out.append(f"{phase} : E3 {nt}, attendu {attendu} (base {nb}, retraits {sorted(retires)})")
     return out
@@ -1045,9 +1216,19 @@ def main() -> int:
     args = p.parse_args()
     cles = args.sous_ensemble.split(",") if args.sous_ensemble else None
     try:
+        if args.base != BASE_FIXE:
+            raise Panne(f"--base {args.base} : seule la base fixe {BASE_FIXE} est admise (P1.11)")
         acceptation, inventaire = lire_tsv(INVENTAIRE)
         _, obligations = lire_tsv(OBLIGATIONS)
         sortie = (args.sortie or Path(tempfile.mkdtemp(prefix="effets-pageshift-"))).resolve()
+        if not args.reference:
+            # r8.1 point 6 : relevé, retraits, harnais et base acceptés validés **avant** de jouer ou relire la tête.
+            texte0 = lire_l10(REFERENCE) if REFERENCE.exists() else ""
+            voulue0 = (f"base={args.base} harnais={empreinte_harnais(DEPOT, HARNAIS_BASE)} "
+                       f"reference={sha_fichier(REFERENCE) if REFERENCE.exists() else '-'} "
+                       f"retraits={empreinte_retraits(texte0)}")
+            if acceptation != voulue0:
+                raise Panne(f"acceptation T2 « {acceptation} » ≠ « {voulue0} » : tête non jouée")
         if args.comparer_seulement:
             ecarts = ecarts_provenance(sortie, args.base, not args.reference, cles)
         else:
@@ -1067,14 +1248,21 @@ def main() -> int:
                     ecarts += [f"{l.cle} {x}" for x in ecarts_profil(l, base / l.paire, "base")]
                     if l.section != "T":  # témoin du centre : contrôlé par `ecarts_tenue`
                         ecarts += [f"{l.cle} T1 {x}" for x in ecarts_temps1(l, base / l.paire)]
+            for l in lignes:
+                if (base / l.paire).is_dir():
+                    ecarts += ecarts_retraits_anonymes(l, base / l.paire)
             # Tenue aussi en sous-ensemble dès que les deux témoins y sont (mutants du collecteur, P1.6 b).
             if cles is None or {TEMOIN_CENTRE, TEMOIN_ORDRE} <= set(cles):
                 ecarts += ecarts_tenue(base)
-            prov = (sortie / "provenance.txt").read_text(encoding="utf-8").splitlines()
-            texte = ecrire_reference(base, lignes, ["# Relevé de base E4 L10 (temps 2, P1.11)"]
-                                     + [f"# {x}" for x in prov])
-            print(f"Relevé écrit : {REFERENCE.relative_to(DEPOT)} sha256={sha_fichier(REFERENCE)} "
-                  f"retraits={empreinte_retraits(texte)} harnais={empreinte_harnais(DEPOT, HARNAIS_BASE)}")
+            refus = porte_reference(cles, ecarts, acceptation)
+            if refus:
+                print("Relevé non écrit :", refus)
+            else:
+                prov = (sortie / "provenance.txt").read_text(encoding="utf-8").splitlines()
+                texte = ecrire_reference(base, lignes, ["# Relevé de base E4 L10 (temps 2, P1.11)"]
+                                         + [f"# {x}" for x in prov])
+                print(f"Relevé écrit : {REFERENCE.relative_to(DEPOT)} sha256={sha_fichier(REFERENCE)} "
+                      f"retraits={empreinte_retraits(texte)} harnais={empreinte_harnais(DEPOT, HARNAIS_BASE)}")
         else:
             texte = lire_l10(REFERENCE) if REFERENCE.exists() else ""
             octets = REFERENCE.read_bytes() if REFERENCE.exists() else b""  # empreinte du fichier versionné (encodé)
@@ -1082,6 +1270,7 @@ def main() -> int:
                       f"reference={hashlib.sha256(octets).hexdigest()} retraits={empreinte_retraits(texte)}")
             if acceptation != voulue:
                 ecarts.append(f"acceptation T2 « {acceptation} » ≠ « {voulue} »")
+            ecarts += ecarts_entete_releve(texte, sortie)
             ecarts += comparer(sortie, args.base, inventaire, cles)
     except Panne as e:
         print("PANNE", e)

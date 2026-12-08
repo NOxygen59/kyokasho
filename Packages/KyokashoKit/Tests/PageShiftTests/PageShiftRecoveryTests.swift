@@ -55,8 +55,14 @@ final class PageShiftRecoveryTests: XCTestCase {
         try FileManager.default.createDirectory(at: model.storage.root, withIntermediateDirectories: true)
         try writePDF(model.storage.url(for: doc.id), pages: 4)
         try FileManager.default.createDirectory(at: DocumentAnalysisService.folder.appendingPathComponent(doc.id), withIntermediateDirectories: true)
-        try await test(model, doc, root)
-        // E4 L10 r8 (P2.2) : tout essai L10 lit toutes les racines qu'il a créées ; aucune capture hors fabrique.
+        // r8.1 point 7 : silence de la préparation, juste avant le bloc d'essai.
+        if name.contains("testL10") { JourneyRecorder.shared.assertSilent("la préparation de la fixture") }
+        // E4 L10 r8 (P2.2) : tout essai L10 lit toutes les racines qu'il a créées ; aucune capture hors fabrique ;
+        // r8.1 : vérifié aussi quand l'essai lève, avant le désarmement.
+        do { try await test(model, doc, root) } catch {
+            if name.contains("testL10") { JourneyRecorder.shared.assertAllConsumed() }
+            throw error
+        }
         if name.contains("testL10") { JourneyRecorder.shared.assertAllConsumed() }
     }
 

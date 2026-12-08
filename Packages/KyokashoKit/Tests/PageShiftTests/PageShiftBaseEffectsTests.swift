@@ -183,7 +183,7 @@ extension PageShiftRecoveryTests {
     /// Résultat **au point de réception** d'un appel désigné (P1.10), jamais avalé sans trace.
     func effectOutcome<T>(_ role: String, _ body: () async throws -> T) async -> T? {
         do {
-            let value = try await body()
+            let value = try await EffectCall.$role.withValue(role) { try await body() }
             EffectNotes.shared.add("resultat \(role) retour \(type(of: value))(\(value))")
             return value
         } catch {
@@ -811,27 +811,58 @@ extension PageShiftRecoveryTests {
 
     // MARK: Instantanés
 
-    /// Dossiers de travail `PageEdit-*` apparus depuis le début du scénario (P1.9, interprétation déclarée : le dossier
-    /// temporaire du processus ne se change pas en cours de route ; ceux d'avant le scénario sont relevés puis ignorés).
-    @MainActor static var effectTemporaryBaseline: Set<String> = []
-    func effectTemporaryNames() -> Set<String> {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)) ?? []
-        return Set(names.filter { $0.hasPrefix("PageEdit-") })
+    /// r8.1 point 2 (P1.9, option ii) : `temporaryDirectory` ignore `TMPDIR` (mesuré), donc relevé des entrées
+    /// `PageEdit-*` du dossier temporaire du processus, **récursif**, au début du scénario et à chaque phase : chemin
+    /// relatif → type, taille, date de modification, SHA-256 des fichiers. Énumération ou lecture en échec : l'essai
+    /// échoue (`throw`), jamais `[]`. Limite déclarée : un fichier créé puis supprimé entre deux relevés n'est pas vu.
+    @MainActor static var effectTemporaryBaseline: [String: String] = [:]
+    func effectTemporaryFingerprints() throws -> [String: String] {
+        let fm = FileManager.default, top = fm.temporaryDirectory
+        var out: [String: String] = [:]
+        func visit(_ url: URL, _ rel: String) throws {
+            let a = try fm.attributesOfItem(atPath: url.path)
+            let type = a[.type] as? FileAttributeType
+            let size = (a[.size] as? NSNumber)?.int64Value ?? -1
+            let date = (a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? -1
+            var line = "\(type?.rawValue ?? "?") \(size) \(date)"
+            if type == .typeRegular {
+                line += " " + (try DocumentImporter.sha256(of: url))
+            } else if type == .typeDirectory {
+                for name in try fm.contentsOfDirectory(atPath: url.path).sorted() {
+                    try visit(url.appendingPathComponent(name), rel + "/" + name)
+                }
+            }
+            out[rel] = line
+        }
+        for name in try fm.contentsOfDirectory(atPath: top.path) where name.hasPrefix("PageEdit-") {
+            try visit(top.appendingPathComponent(name), name)
+        }
+        return out
     }
-    func effectTemporaries() -> [URL] {
-        effectTemporaryNames().subtracting(Self.effectTemporaryBaseline).sorted()
+    /// Dossiers `PageEdit-*` de premier niveau apparus depuis le début du scénario (copiés et comparés comme avant).
+    func effectTemporaries(_ now: [String: String]) -> [URL] {
+        let before = Set(Self.effectTemporaryBaseline.keys.filter { !$0.contains("/") })
+        return Set(now.keys.filter { !$0.contains("/") }).subtracting(before).sorted()
             .map { FileManager.default.temporaryDirectory.appendingPathComponent($0) }
+    }
+    /// Entrées présentes au début du scénario et modifiées ou disparues depuis (écart sauf égalité avec la base).
+    func effectTemporaryDrift(_ now: [String: String]) -> (changed: Int, gone: Int) {
+        var changed = 0, gone = 0
+        for (rel, print) in Self.effectTemporaryBaseline {
+            if let n = now[rel] { if n != print { changed += 1 } } else { gone += 1 }
+        }
+        return (changed, gone)
     }
 
     /// Une ligne E3 projetée (P1.6) : zone, niveau ; repli : étape, issue, cause, référence résolue par rôle.
-    func effectE3Line(_ entry: DiagnosticRecorder.Entry) -> String {
-        switch entry {
+    func effectE3Line(_ item: (call: String, entry: DiagnosticRecorder.Entry)) -> String {
+        switch item.entry {
         case .legacy(let level, let zone, let message):
-            return "ligne zone=\(zone) niveau=\(level.rawValue) \(message)"
+            return "appel=\(item.call) ligne zone=\(zone) niveau=\(level.rawValue) \(message)"
         case .typed(let e):
             let ref = e.ref.map { EffectHashes.shared.name(ofRef: $0.text) } ?? "aucune"
-            return "repli zone=\(e.zone.rawValue) niveau=\(e.level.rawValue) etape=\(e.step) issue=\(e.outcome.rawValue) "
-                + "cause=\(e.cause.text) ref=\(ref)"
+            return "appel=\(item.call) repli zone=\(e.zone.rawValue) niveau=\(e.level.rawValue) etape=\(e.step) "
+                + "issue=\(e.outcome.rawValue) cause=\(e.cause.text) ref=\(ref)"
         }
     }
 
@@ -841,7 +872,9 @@ extension PageShiftRecoveryTests {
         let dest = URL(fileURLWithPath: out).appendingPathComponent(name).appendingPathComponent(phase)
         try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: root, to: dest.appendingPathComponent("racine"))
-        let temporaries = effectTemporaries()
+        let fingerprints = try effectTemporaryFingerprints()
+        let temporaries = effectTemporaries(fingerprints)
+        let drift = effectTemporaryDrift(fingerprints)
         if !temporaries.isEmpty {
             let folder = dest.appendingPathComponent("temporaires")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -851,22 +884,25 @@ extension PageShiftRecoveryTests {
             "racine " + root.path,
             "erreur " + (thrown.map { "\(String(reflecting: type(of: $0))) \($0)" } ?? "aucune"),
             "message " + (model.storageRecoveryError ?? "aucun"),
-            "analyses_lancees \(DocumentScan.started.count - scans)",
+            "analyses_lancees \(DocumentScan.calls.count - scans)",
             "cause " + (thrown.map(effectRawCause) ?? "aucune"),
+            "temporaires_preexistants_modifies \(drift.changed)",
+            "temporaires_preexistants_disparus \(drift.gone)",
         ]
         if let hits { lines.append("bras_atteint \(hits)") }
         lines += EffectHits.shared.hooks.map { "bras_crochet \($0.0) \($0.1)" }
         if let opened { lines.append("ouvert " + opened) }
         // Relances de la phase, par document et avec l'état de réservation au moment de l'appel (P1.7).
-        for i in scans..<DocumentScan.started.count {
-            let id = URL(fileURLWithPath: DocumentScan.started[i]).deletingPathExtension().lastPathComponent
-            lines.append("relance \(EffectHashes.shared.name(ofId: id)) reservee=\(DocumentScan.startedWhileReserved[i] ? 1 : 0)")
+        for call in DocumentScan.calls[scans...] {
+            let name = EffectHashes.shared.name(ofId: call.documentId)
+            lines.append("relance \(name) reservee=\(call.reserved ? 1 : 0)")
+            lines.append("relance_url \(name) stockage=\(call.url == model.storage.url(for: call.documentId).path ? 1 : 0)")
         }
-        scans = DocumentScan.started.count
+        scans = DocumentScan.calls.count
         lines += EffectNotes.shared.take() + EffectMontages.shared.take()
         try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: dest.appendingPathComponent("issue.txt"))
         // Flux E3 cumulatif depuis le début du scénario, dans l'ordre d'admission (lignes héritées et replis mêlés).
-        let e3 = DiagnosticRecorder.shared.entries.map(effectE3Line)
+        let e3 = DiagnosticRecorder.shared.attributed.map(effectE3Line)
         try Data((e3.joined(separator: "\n") + "\n").utf8).write(to: dest.appendingPathComponent("e3.txt"))
         // Empreintes nommées par le harnais : porteurs même quand le fichier n'est plus là (source retirée, document
         // réécrit sous son identifiant d'origine). Le comparateur refuse toute empreinte sans porteur.
@@ -909,16 +945,28 @@ extension PageShiftRecoveryTests {
         try model.database.writer.write { try $0.execute(sql: "DROP TRIGGER IF EXISTS essaiPanne") }
     }
 
+    /// r8.1 point 4 (P1.2) : bras SQL crédité par le **type** `GRDB.DatabaseError`, le **code étendu**
+    /// `SQLITE_CONSTRAINT_TRIGGER` (1811, `RAISE(ABORT)` du déclencheur) et l'**écriture visée** (instruction SQL de
+    /// l'erreur sur la table `document`), jamais par le texte `essai`. La cible d'essai n'a pas GRDB : type par son nom
+    /// complet, champ `sql` par réflexion.
+    nonisolated func effectSQLArm(_ error: Error, statement: String) -> Bool {
+        let ns = error as NSError
+        let sql = Mirror(reflecting: error).children.first { $0.label == "sql" }.flatMap { $0.value as? String? } ?? nil
+        let upper = (sql ?? "").uppercased()
+        return String(reflecting: type(of: error)) == "GRDB.DatabaseError" && ns.domain == "GRDB.DatabaseError"
+            && ns.code == 1811 && upper.hasPrefix(statement.uppercased()) && upper.contains("\"DOCUMENT\"")
+    }
+
     /// Nom de l'identifiant ouvert (P1.7), relevé juste après l'action, avant les remises à zéro.
     func effectOpened(_ model: AppModel) -> String { model.openDocumentId.map { EffectHashes.shared.name(ofId: $0) } ?? "aucun" }
 
     /// Un scénario : instantané `0-avant` (après la préparation), action, puis deux reprises (lancement, « Réessayer »).
     /// Le bras agit pendant l'action, ou pendant la première reprise (`armsResume`). `bras_atteint` : déclenchements
-    /// réels comptés par le bras ; une garde compte seulement si l'action a reçu un refus ; un déclencheur SQL seulement
-    /// si l'erreur reçue porte le texte `essai` du déclencheur. `bras_crochet` : compte par
+    /// réels comptés par le bras ; une garde compte seulement si l'action a reçu un refus (avec montages discriminants et
+    /// résultat exact contrôlés à part) ; un déclencheur SQL par type, code étendu et écriture visée (r8.1 point 4). `bras_crochet` : compte par
     /// crochet de la phase.
     func runEffect(_ name: String, kind: EffectKind, arm a: EffectArm) async throws {
-        Self.effectTemporaryBaseline = effectTemporaryNames()
+        Self.effectTemporaryBaseline = try effectTemporaryFingerprints()
         try await withFixture { model, doc, root in
             _ = try seed(model, doc)
             EffectHashes.shared.reset()
@@ -928,14 +976,14 @@ extension PageShiftRecoveryTests {
             EffectHits.shared.reset()
             try await kind.setup(self, model, doc, root)
             DiagnosticRecorder.shared.reset()
-            var scans = DocumentScan.started.count
+            var scans = DocumentScan.calls.count
             try dumpEffects(name, "0-avant", model: model, root: root, thrown: nil, scans: &scans, hits: nil, opened: nil)
             let target = try kind.target(model, doc, root)
             EffectHits.shared.reset()
             func counted(_ thrown: Error?) -> Int {
                 switch a {
                 case .documentOpen, .backupInProgress: return thrown == nil ? 0 : 1
-                case .sqlFails: return thrown.map { "\($0)".contains("essai") ? 1 : 0 } ?? 0
+                case .sqlFails(let statement): return thrown.map { effectSQLArm($0, statement: statement) ? 1 : 0 } ?? 0
                 default: return EffectHits.shared.count
                 }
             }
@@ -1097,6 +1145,60 @@ extension PageShiftRecoveryTests {
         return { await doneB.wait() }
     }
 
+    /// Fenêtre de l'appel B (indices du flux), posée par la fixture aux bornes du vrai appel (r8.1 point 1).
+    @MainActor static var effectWindowBStore: Range<Int>?
+    var effectWindowB: Range<Int>? {
+        get { Self.effectWindowBStore }
+        set { Self.effectWindowBStore = newValue }
+    }
+
+    /// r8.1 point 1 : oracle **indépendant de la projection** (hors comparateur, des deux côtés) sur la vraie clé
+    /// `entrelacement-b-garde-son-journal-a-echoue-au-journal`. Fenêtre de B par les bornes du vrai appel, preuve
+    /// d'appel par son résultat capturé ; attendus : mode `sans`, exactement un `block` hérité dans la fenêtre de B,
+    /// étiqueté B ; mode `contexte`, aucune ligne héritée dans cette fenêtre ; partout, exactement un repli
+    /// `remplacement_journal_non_retire` hors de la fenêtre de B, étiqueté A, de référence A. Verdict écrit dans
+    /// `issue.txt` (`oracle_appel …`) et essai en échec sinon.
+    func effectAssertCallAttribution(docA: LibraryDocument) {
+        var faults: [String] = []
+        let items = DiagnosticRecorder.shared.attributed
+        let refA = DiagnosticCenter.shared.ref(docA.id).text
+        let called = EffectNotes.shared.peek().contains { $0.hasPrefix("resultat B ") }
+        if !called { faults.append("B jamais appelé") }
+        guard let window = effectWindowB else {
+            faults.append("fenêtre de B absente")
+            return effectOracleVerdict(faults)
+        }
+        effectWindowB = nil
+        let blocks = items.indices.filter { i in
+            if case .legacy(_, _, let m) = items[i].entry { m.hasPrefix("modification des pages à reprendre") } else { false }
+        }
+        let inB = blocks.filter { window.contains($0) }
+        if Self.effectsDriveWithContext {
+            if items.indices.contains(where: { i in
+                if case .legacy = items[i].entry { window.contains(i) } else { false } }) {
+                faults.append("ligne héritée dans la fenêtre de B en mode contexte")
+            }
+        } else if inB.count != 1 || inB.contains(where: { items[$0].call != "B" }) {
+            faults.append("block de B : \(inB.map { items[$0].call })")
+        }
+        let retrait = items.indices.filter { i in
+            if case .typed(let e) = items[i].entry { "\(e.step)" == "remplacement_journal_non_retire" } else { false }
+        }
+        if retrait.count != 1 { faults.append("replis de retrait : \(retrait.count)") }
+        for i in retrait {
+            guard case .typed(let e) = items[i].entry else { continue }
+            if window.contains(i) { faults.append("repli de retrait dans la fenêtre de B") }
+            if items[i].call != "A" { faults.append("repli de retrait sous l'appel \(items[i].call)") }
+            if e.ref?.text != refA { faults.append("repli de retrait : référence autre que A") }
+        }
+        effectOracleVerdict(faults)
+    }
+
+    func effectOracleVerdict(_ faults: [String]) {
+        EffectNotes.shared.add(faults.isEmpty ? "oracle_appel ok" : "oracle_appel echec " + faults.joined(separator: " ; "))
+        if !faults.isEmpty { XCTFail("oracle d'appel (r8.1 point 1) : " + faults.joined(separator: " ; ")) }
+    }
+
     func effectSources(_ root: URL, pagesB: Int) throws -> (PageShift.DriveReplacement, PageShift.DriveReplacement) {
         try driveSource(root, pages: 3, name: "drive-a.pdf", montage: "sources_a_b")
         try driveSource(root, pages: pagesB, name: "drive-b.pdf", montage: "sources_a_b")
@@ -1114,12 +1216,14 @@ extension PageShiftRecoveryTests {
                     model.onDrain = nil
                     PageShift.checkpoint = { name in if name == "database.after" {
                         montages.note("coupure.database.after", role: "B"); throw PowerLoss.simulated } }
+                    let debutB = DiagnosticRecorder.shared.entries.count // bornes du vrai appel B (r8.1 point 1)
                     _ = await t.effectOutcome("B") {
                         try await t.effectDrive(model, docB.id, planB, role: "B") {
                             try importer.replace(documentId: docB.id, withFileAt: planB.source, driveRevision: "rév. 2",
                                                  replacingInto: planB.newDocumentId)
                         }
                     }
+                    t.effectWindowB = debutB..<DiagnosticRecorder.shared.entries.count
                     PageShift.checkpoint = { name in if name == "journal.before" {
                         montages.note("coupure.journal.before", role: "A"); throw PowerLoss.simulated } }
                 }
@@ -1129,6 +1233,7 @@ extension PageShiftRecoveryTests {
                 _ = await t.effectOutcome("A") { try await t.effectDrive(model, docA.id, planA, role: "A") { 1 } }
                 PageShift.checkpoint = nil
                 PageShift.fault = nil
+                t.effectAssertCallAttribution(docA: docA)
             }),
             ("a-finit-le-journal-de-b", { t, model, docA, root in
                 let docB = try t.effectSecondDocument(model)
