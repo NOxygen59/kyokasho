@@ -218,8 +218,21 @@ class ComparateurPasse5(unittest.TestCase):
 
     def test_annule_apres_ecriture_du_journal_est_un_ecart(self):
         r = "action cause=annulee\n" + self.racine("pages_retrait_preparation annule")
-        self.assertTrue(self.e4("retrait-annulation" "@journal.after", {"1-action": r}, {"1-action": b"j", "2-reprise": b"j",
-                                                                                      "3-reprise": b"j"}))
+        defauts = self.e4("retrait-annulation" "@journal.after", {"1-action": r},
+                          {"1-action": b"j", "2-reprise": b"j", "3-reprise": b"j"})
+        self.assertTrue(any("annule : effets ou journal" in d for d in defauts), defauts)
+
+    def test_annule_apres_un_effet_sans_journal_est_un_ecart(self):
+        r = "action cause=annulee\n" + self.racine("pages_retrait_preparation annule")
+        self.assertEqual(self.e4("retrait-tache-annulee-x", {"1-action": r}), [], "aucun effet : annule admis")
+        d = Path(tempfile.mkdtemp(prefix="comparer-essai-")) / "retrait-tache-annulee-x"
+        for ph in comparer.PHASES:
+            (d / ph / "racine").mkdir(parents=True)
+            (d / ph / "e4.txt").write_text("action cause=aucune\n" if ph == "0-avant" else r)
+        (d / "1-action" / "issue.txt").write_text("cause Swift.CancellationError#1\n")
+        (d / "1-action" / "racine" / "modifie.txt").write_text("effet")
+        defauts = comparer.verifier_e4("retrait-tache-annulee-x", d)[1]
+        self.assertTrue(any("annule : effets ou journal" in x for x in defauts), defauts)
 
     def test_donnees_invalides_sur_une_erreur_de_lecture_est_un_ecart(self):
         r = "action cause=GRDB.DatabaseError#1\n" + self.racine("pages_retrait_document_change erreur cause=donnees-invalides")
