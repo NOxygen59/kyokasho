@@ -70,21 +70,46 @@ enum ScanSharpening {
 }
 enum FuriganaLayer { static func clearMemory() {} }
 enum ToneCache { static func clear() {} }
-/// Enregistreur du harnais (PLAN-DIAG-001 E3) : événements typés de `Diagnostics.failure` et anciennes lignes
-/// `Diagnostics.error`, séparés. Verrou : `failure` peut venir d'une écriture de base détachée (site 7).
+/// Enregistreur du harnais (PLAN-DIAG-001 E3) : **un seul flux**, dans l'ordre d'admission, des anciennes lignes
+/// `Diagnostics.error` (zone fermée, niveau) et des événements typés (`Diagnostics.failure`, et récepteur de
+/// `DiagnosticCenter.shared` quand le harnais d'effets le branche). `errors` et `events` en sont des vues. Verrou :
+/// `failure` peut venir d'une écriture de base détachée (site 7).
 final class DiagnosticRecorder: @unchecked Sendable {
     static let shared = DiagnosticRecorder()
+    enum Entry {
+        case legacy(level: DiagnosticLevel, zone: String, message: String)
+        case typed(DiagnosticEvent)
+    }
     private let lock = NSLock()
-    private var typed: [DiagnosticEvent] = []
-    private var legacy: [String] = []
-    var events: [DiagnosticEvent] { lock.withLock { typed } }
-    var errors: [String] { lock.withLock { legacy } }
-    func record(_ event: DiagnosticEvent) { lock.withLock { typed.append(event) } }
-    func record(error message: String) { lock.withLock { legacy.append(message) } }
-    func reset() { lock.withLock { typed.removeAll(); legacy.removeAll() } }
+    private var flow: [Entry] = []
+    var entries: [Entry] { lock.withLock { flow } }
+    var events: [DiagnosticEvent] { entries.compactMap { if case .typed(let e) = $0 { e } else { nil } } }
+    var errors: [String] { entries.compactMap { if case .legacy(_, _, let m) = $0 { m } else { nil } } }
+    func record(_ event: DiagnosticEvent) { lock.withLock { flow.append(.typed(event)) } }
+    func record(error message: String, area: String = "app") {
+        lock.withLock { flow.append(.legacy(level: .erreur, zone: DiagnosticZone.legacy(area).rawValue, message: message)) }
+    }
+    func reset() { lock.withLock { flow.removeAll() } }
+    /// Récepteur de production (`DiagnosticCenter.shared`) branché sur ce flux, une fois par processus (E4 L10 r8,
+    /// P1.11 a). `true` si le récepteur est celui de l'enregistreur ; `false` si un autre occupe déjà le centre.
+    static let centerSalt: UInt64 = 0x4B59_4C31_3052
+    private static let centerLock = NSLock()
+    nonisolated(unsafe) private static var centerOwned = false
+    nonisolated(unsafe) static var centerConnected = true // mutant « récepteur débranché » : faux, rien n'est branché
+    static func connectCenter() -> Bool {
+        centerLock.withLock {
+            if centerOwned { return true }
+            centerOwned = DiagnosticCenter.shared.install(sink: { event in
+                if DiagnosticRecorder.centerConnected { DiagnosticRecorder.shared.record(event) }
+            }, salt: centerSalt)
+            return centerOwned
+        }
+    }
 }
 enum Diagnostics {
-    static func error(_ message: String, _ area: String = "app") { DiagnosticRecorder.shared.record(error: message) }
+    static func error(_ message: String, _ area: String = "app") {
+        DiagnosticRecorder.shared.record(error: message, area: area)
+    }
     /// Même contrat que l'app : même fabrique, même filtre ; l'émission est remplacée par l'enregistreur.
     nonisolated static func failure(_ step: StaticString, zone: DiagnosticZone = .pages, error: Error, documentId: String?,
                                     once: Bool = false) {
@@ -94,8 +119,9 @@ enum Diagnostics {
         DiagnosticRecorder.shared.record(event)
     }
     static func log(_ message: @autoclosure () -> String, _ area: String = "app") {}
-    /// Même contrat que l'app (PLAN-DIAG-001, DEC-01) : domaine et numéro, jamais le message.
-    static func describe(_ error: Error) -> String { "\((error as NSError).domain)#\((error as NSError).code)" }
+    /// Même rendu que l'app (`App/Settings/Diagnostics.swift`) : réduction de production, jamais le message
+    /// (E4 L10 r8 : l'ancien rendu `NSError.domain#code` divergeait de l'app, ex. `autre#1`).
+    static func describe(_ error: Error) -> String { DiagnosticCause.from(error).text }
 }
 @MainActor final class LayoutRegionsCache {
     static let shared = LayoutRegionsCache()

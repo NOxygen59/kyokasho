@@ -388,6 +388,32 @@ class DiagnosticE4L10WiringTests(unittest.TestCase):
         self.assertNotIn("adoptRemoval", body(text, "    static func withDriveReplacement<T>("))
         self.assertNotIn("noteRemoval", code(DRIVE))
 
+    def test_archive_validation_precedes_save_without_a_data_site(self):
+        """L1 (contrat r8 P4) : `validateArchive(work, …)` est appelé avant `save`, sans site de données ni checkpoint
+        entre les deux ; son erreur reste une erreur de préparation (`testPreparationSiteIsNotCopyInvalid`)."""
+        prepare = body(code(PAGESHIFT), "    private static func prepareAndComplete(")
+        segment = prepare.split("try validateArchive(work, editId: p.transaction!, documentId: document.id)\n", 1)
+        self.assertEqual(len(segment), 2)
+        entre = segment[1].split("try save(p, context: context)", 1)[0]
+        self.assertEqual(entre.strip(), "p.sealedArchive = true")
+        self.assertNotIn("copieInvalide", segment[0].rsplit("let manifest", 1)[-1])
+
+    def test_capture_observer_is_set_only_by_tests_and_called_only_in_finish(self):
+        """Contrat r8 § 6 bis, P2.1 : l'observateur d'essai est `nil` en production, affecté seulement sous `Tests/`,
+        appelé une seule fois, **dans** `finish`, avant toute décision ; aucune relecture, attente ni checkpoint."""
+        journey = code(ROOT / "Packages/KyokashoKit/Sources/ReaderCore/PageMutationJourney.swift")
+        self.assertEqual(journey.count("testObserver"), 2, "déclaration + un appel")
+        self.assertIn("public static var testObserver: (@MainActor (PageMutationCapture) -> Void)?\n", journey)
+        finish = body(journey, "    public func finish(").split("{\n", 1)[1]
+        self.assertTrue(finish.lstrip().startswith("Self.testObserver?(PageMutationCapture("), finish[:120])
+        for interdit in ("await", "hit(", "fault", "attributesOfItem", "Data(contentsOf"):
+            self.assertNotIn(interdit, finish)
+        sources = [p for p in (ROOT / "App").rglob("*.swift")] + [
+            p for p in (ROOT / "Packages").rglob("*.swift") if "/Tests/" not in str(p) and "/.build/" not in str(p)]
+        for f in sources:
+            if f.name != "PageMutationJourney.swift":
+                self.assertNotIn("testObserver", code(f), str(f.relative_to(ROOT)))
+
 
 if __name__ == "__main__":
     unittest.main()

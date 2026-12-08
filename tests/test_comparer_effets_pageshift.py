@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 NOxygen59
-"""E4 L10 (R2 passage 2, constat 7) : le comparateur d'effets neutralise les identifiants tirés au hasard **sans**
-perdre leurs liens. Instantanés synthétiques : une association changée (carte vers un autre PDF valide, dossier
-rattaché à un autre identifiant) est un écart ; deux générations équivalentes ne le sont pas ; une collision de noms
-garde les deux contenus."""
+"""E4 L10 r8 (§ 6 bis P1) : témoins du comparateur d'effets. Identifiants neutralisés sans perdre leurs liens (R2
+passage 2, constat 7) ; liens symboliques, dossiers, racine exacte, schéma SQLite, identifiant ouvert, relances ;
+énumération et inventaire ; profils (compteurs par crochet, montages par phase et rôle, modes, temporaires, résultat
+par appel) ; flux E3 de tête contre le relevé et table des retraits dans les deux sens ; lecture des cellules de
+l'annexe. Chaque témoin fait échouer le comparateur sur une sortie fautive et le laisse vert sur la bonne."""
 from __future__ import annotations
 
 import hashlib
 import importlib.util
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -18,6 +20,8 @@ SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "comparer_effets_p
 spec = importlib.util.spec_from_file_location("comparer_effets_pageshift", SCRIPT)
 comparer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(comparer)
+c = comparer
+K = lambda cle: cle.replace("%40", "@")  # clé écrite `%40` dans le source (garde-fou anti-fuite, voir c.AROBASE)
 
 
 def pdf(contenu: str, date: str) -> bytes:
@@ -82,246 +86,295 @@ class ComparateurGardeLesLiens(unittest.TestCase):
         self.assertEqual(sum(len(v) for v in manifestes), 3, "aucun manifeste écrasé")
 
 
-class ComparateurPasse4(unittest.TestCase):
-    """R2 passage 3, constats 6b et 7 : empreintes jamais fusionnées, lignes SQL rangées par table, racines E4 exigées."""
 
-    def dossier(self) -> Path:
-        return Path(tempfile.mkdtemp(prefix="comparer-essai-"))
+PHASES = c.PHASES
+BLOC = "ligne zone=pages niveau=erreur modification des pages à reprendre : autre#1"
+SUSP = ("ligne zone=pages niveau=erreur Remplacement suspendu : nouvelle version PDF introuvable, "
+        "l'ancienne version est conservée.")
+REPLI_B = ("repli zone=pages niveau=erreur etape=brouillons_lecture issue=repli cause=NSCocoaErrorDomain#259 "
+           "ref=document-harnais")
+REPLI_R = ("repli zone=pages niveau=erreur etape=remplacement_journal_non_retire issue=repli "
+           "cause=NSCocoaErrorDomain#513 ref=document-harnais")
 
-    def lien_vers(self, cible: str, *, octets_cibles: bool = True) -> dict:
-        """Deux archives A et B (dossiers UUID) au même `original.pdf` (contenu équivalent, dates différentes),
-        distinguées par `nom.txt`. Le manifeste de A nomme l'empreinte de `cible`."""
-        phase = self.dossier() / "p"
-        empreintes = {}
-        for nom, date in (("A", "1"), ("B", "2")):
-            d = phase / "racine" / "PageShift" / str(uuid.uuid4())
-            d.mkdir(parents=True)
-            (d / "nom.txt").write_text(nom)
-            octets = pdf("même", date)
-            empreintes[nom] = hashlib.sha256(octets).hexdigest()
-            (d / "original.pdf").write_bytes(octets)
-            if nom == "A":
-                a = d
-        h = empreintes[cible] if octets_cibles else hashlib.sha256(pdf("même", "9")).hexdigest()
-        if not octets_cibles:  # octets exacts disparus, contenu équivalent connu par une autre phase
-            autre = self.dossier() / "autre"
-            (autre / "racine").mkdir(parents=True)
-            (autre / "racine" / "vieux.pdf").write_bytes(pdf("même", "9"))
-        (a / "manifest.json").write_text(f'{{"original":"{h}"}}')
-        phases = [phase] + ([autre] if not octets_cibles else [])
-        return comparer.Instantane(phase, comparer.registre(phases)).etat()
 
-    def test_lien_vers_un_contenu_equivalent_d_une_autre_archive_est_un_ecart(self):
-        self.assertEqual(self.lien_vers("A"), self.lien_vers("A"), "générations équivalentes égales")
-        self.assertNotEqual(self.lien_vers("A"), self.lien_vers("B"))
+def ligne(cle="retrait-nominal", paire=None, section="A", mode_base="sans", mode_tete="sans", roles="—",
+          atteinte="- 0 - -", montages="—", journal0="aucun", resultat="aucune erreur, aucun message, aucune ligne E3"):
+    return c.Ligne([section, f"`{cle}`", f"`{paire or cle}`", mode_base, mode_tete, roles, "`nominal`", atteinte,
+                    montages, journal0, resultat])
 
-    def test_manifeste_qui_cite_un_autre_fichier_equivalent_du_meme_dossier_est_un_ecart(self):
-        # Constat R2 passage 4 n° 7 : `original.pdf` et `merged.pdf` équivalents (dates seules différentes) dans la
-        # même archive ; le manifeste nomme `original.pdf` mais cite l'empreinte de `merged.pdf`.
-        def etat(cible: str) -> dict:
-            phase = self.dossier() / "p"
-            d = phase / "racine" / "PageShift" / str(uuid.uuid4())
-            d.mkdir(parents=True)
-            octets = {"original.pdf": pdf("même", "1"), "merged.pdf": pdf("même", "2")}
-            for nom, o in octets.items():
-                (d / nom).write_bytes(o)
-            h = hashlib.sha256(octets[cible]).hexdigest()
-            (d / "manifest.json").write_text(f'{{"originalHashes":{{"original.pdf":"{h}"}}}}')
-            return comparer.Instantane(phase).etat()
-        self.assertEqual(etat("original.pdf"), etat("original.pdf"))
-        self.assertNotEqual(etat("original.pdf"), etat("merged.pdf"))
 
-    def test_octets_exacts_disparus_est_un_ecart(self):
-        self.assertNotEqual(self.lien_vers("A"), self.lien_vers("A", octets_cibles=False))
+def ecrire(dossier: Path, phases: dict) -> Path:
+    """`phases` : {phase: {issue, e3, fichiers {rel: octets}, liens {rel: cible}, dossiers, temporaires}}."""
+    for p in PHASES:
+        d = dossier / p
+        racine = d / "racine"
+        racine.mkdir(parents=True, exist_ok=True)
+        x = phases.get(p, {})
+        issue = [f"racine /var/folders/x/page-shift-test-{dossier.name}"] + x.get(
+            "issue", ["erreur aucune", "message aucun", "analyses_lancees 0", "cause aucune", "ouvert aucun"])
+        if p == "1-action" and not any(l.startswith("bras_atteint") for l in issue):
+            issue.append("bras_atteint 0")
+        (d / "issue.txt").write_text("\n".join(issue) + "\n", encoding="utf-8")
+        (d / "e3.txt").write_text("".join(l + "\n" for l in x.get("e3", [])), encoding="utf-8")
+        (d / "empreintes.txt").write_text("", encoding="utf-8")
+        for rel, octets in x.get("fichiers", {}).items():
+            (racine / rel).parent.mkdir(parents=True, exist_ok=True)
+            (racine / rel).write_bytes(octets)
+        for rel, cible in x.get("liens", {}).items():
+            os.symlink(cible, racine / rel)
+        for rel in x.get("dossiers", []):
+            (racine / rel).mkdir(parents=True, exist_ok=True)
+        for rel in x.get("temporaires", []):
+            (d / "temporaires" / rel).mkdir(parents=True, exist_ok=True)
+    return dossier
 
-    def test_deux_generations_aux_octets_confondus_ou_non_sont_egales(self):
-        # Selon l'instant, deux générations datées à la seconde ont ou non les mêmes octets : sans effet.
-        def etat(meme_seconde: bool) -> dict:
-            phase = self.dossier() / "p"
-            (phase / "racine").mkdir(parents=True)
-            for nom, date in (("x.pdf", "1"), ("y.pdf", "1" if meme_seconde else "2")):
-                (phase / "racine" / nom).write_bytes(pdf("même", date))
-            h = hashlib.sha256(pdf("même", "1")).hexdigest()
-            (phase / "racine" / "ref.json").write_text(f'{{"y":"{hashlib.sha256((phase / "racine" / "y.pdf").read_bytes()).hexdigest()}"}}')
-            return comparer.Instantane(phase).etat()
-        self.assertEqual(etat(True), etat(False))
 
-    def test_empreinte_declaree_resolue_sans_fichier(self):
-        phase = self.dossier() / "1-action"
-        (phase / "racine").mkdir(parents=True)
-        (phase / "empreintes.txt").write_text("source:drive.pdf " + "b" * 64 + "\n")
-        inst = comparer.Instantane(phase, comparer.registre([phase]))
-        self.assertEqual(inst.final(inst.pre("b" * 64)), "d-source:drive.pdf@[]~octets-absents")
-        inst.pre("c" * 64)
-        self.assertEqual(inst.sans_porteur, {"c" * 64}, "empreinte sans porteur relevée (écart)")
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="comparer-essai-"))
 
-    def test_ligne_deplacee_entre_tables_de_meme_forme_est_un_ecart(self):
-        def etat(table: str) -> dict:
-            phase = self.dossier() / "p"
-            (phase / "racine").mkdir(parents=True)
-            con = sqlite3.connect(phase / "racine" / "a.sqlite")
-            con.execute("CREATE TABLE t1 (v TEXT)")
-            con.execute("CREATE TABLE t2 (v TEXT)")
-            con.execute(f"INSERT INTO {table} VALUES ('x')")
+    def etats(self, phases: dict, nom: str) -> list[dict]:
+        return c.scenario(ecrire(self.tmp / nom, phases))[0]
+
+    def differe(self, a: dict, b: dict, phase: str = "1-action") -> bool:
+        i = PHASES.index(phase)
+        return self.etats(a, "a" + str(id(a)))[i] != self.etats(b, "b" + str(id(b)))[i]
+
+
+class Fichiers(Base):
+    """P1.3, P1.4, P1.5, P1.7 : liens, dossiers, racine exacte, schéma, identifiant ouvert, relances."""
+
+    def test_temoin_identique(self):
+        x = {"1-action": {"fichiers": {"a.txt": b"x"}}}
+        self.assertFalse(self.differe(x, dict(x)))
+
+    def test_lien_symbolique_lien_casse_et_lien_vers_un_dossier(self):
+        (self.tmp / "cible").mkdir()
+        (self.tmp / "cible" / "f.txt").write_text("contenu")
+        fichier = {"1-action": {"fichiers": {"a.txt": b"x"}}}
+        lien = {"1-action": {"liens": {"a.txt": "ailleurs.txt"}}}
+        casse = {"1-action": {"liens": {"a.txt": "/inexistant"}}}
+        self.assertTrue(self.differe(fichier, lien))
+        self.assertTrue(self.differe(lien, casse))
+        etat = self.etats({"1-action": {"liens": {"d": str(self.tmp / "cible")}}}, "d")[1]
+        self.assertFalse(any("f.txt" in k for k in etat), "lien vers un dossier jamais suivi")
+
+    def test_dossier_vide(self):
+        self.assertTrue(self.differe({}, {"1-action": {"dossiers": ["vide"]}}))
+
+    def test_chemin_d_une_autre_racine_et_debut_de_composant(self):
+        def journal(chemin):
+            return {"1-action": {"fichiers": {"page-shift.json": ('{"sourcePath": "%s"}' % chemin).encode()}}}
+        # La racine du dump est `/var/folders/x/page-shift-test-<nom du dossier>` (voir `ecrire`).
+        a = self.etats(journal("/var/folders/x/page-shift-test-a/drive.pdf"), "a")[1]
+        b = self.etats(journal("/var/folders/x/page-shift-test-b/drive.pdf"), "b")[1]
+        self.assertEqual(a, b, "même chemin sous la racine exacte de chaque série")
+        autre = self.etats(journal("/var/folders/x/page-shift-test-zz/drive.pdf"), "c")[1]
+        self.assertNotEqual(a, autre, "chemin d'une autre racine laissé littéral")
+        debut = self.etats(journal("/var/folders/x/page-shift-test-dx/drive.pdf"), "d")[1]
+        self.assertNotEqual(a, debut, "préfixe qui n'est qu'un début de composant")
+
+    def test_schema_sqlite(self):
+        def base(nom, sql):
+            f = self.tmp / f"{nom}.sqlite"
+            con = sqlite3.connect(f)
+            con.executescript(sql)
             con.commit()
             con.close()
-            return comparer.Instantane(phase).etat()
-        self.assertNotEqual(etat("t1"), etat("t2"))
+            return {"1-action": {"fichiers": {"library.sqlite": f.read_bytes()}}}
+        self.assertTrue(self.differe(base("a", "CREATE TABLE t (x INTEGER);"),
+                                     base("b", "CREATE TABLE t (x INTEGER); CREATE INDEX i ON t(x);")))
 
-    def e4(self, nom: str, phases: dict[str, str], journal: dict[str, bytes] | None = None,
-           recue: str = "aucune") -> list[str]:
-        d = self.dossier() / nom
-        (d / "1-action").mkdir(parents=True)
-        (d / "1-action" / "issue.txt").write_text(f"cause {recue}\n")
-        courant = "action cause=aucune\n"  # le dump E4 est cumulatif : une phase non donnée reprend la précédente
-        for ph in comparer.PHASES:
-            (d / ph / "racine").mkdir(parents=True, exist_ok=True)
-            courant = phases.get(ph, courant)
-            (d / ph / "e4.txt").write_text(courant)
-            if journal and ph in journal:
-                (d / ph / "racine" / "page-shift.json").write_bytes(journal[ph])
-        return comparer.verifier_e4(nom, d)[1]
-
-    RACINE = "racine 0 videe=1 fermee=1 fins_en_trop=0\n  pages_retrait debut\n  pages_retrait succes pages=1\n"
-
-    def test_racine_exigee_absente_est_un_ecart(self):
-        self.assertEqual(self.e4("retrait-nominal", {"1-action": "action cause=aucune\n" + self.RACINE}), [])
-        self.assertTrue(self.e4("retrait-nominal", {}), "aucune racine à l'action : écart")
-
-    def test_lignes_inversees_sont_un_ecart(self):
-        inverse = "racine 0 videe=1 fermee=1 fins_en_trop=0\n  pages_retrait succes\n  pages_retrait debut\n"
-        self.assertTrue(self.e4("retrait-nominal", {"1-action": "action cause=aucune\n" + inverse}))
-
-    def test_succes_alors_que_l_action_a_leve_est_un_ecart(self):
-        self.assertTrue(self.e4("retrait-nominal", {"1-action": "action cause=ecriture\n" + self.RACINE}))
-
-    def test_journal_change_sous_reprise_requise_est_un_ecart(self):
-        reprise = ("racine 0 videe=1 fermee=1 fins_en_trop=0\n  pages_reprise debut\n"
-                   "  pages_reprise_echec erreur reprise_requise=1 cause=lecture\n")
-        phases = {"2-reprise": "action cause=aucune\n" + reprise, "3-reprise": "action cause=aucune\n" + reprise
-                  + reprise.replace("racine 0", "racine 1")}
-        a, b = b'{"stage":"cards"}', b'{"stage":"report"}'
-        journal = {"0-avant": a, "1-action": a, "2-reprise": a, "3-reprise": a}
-        self.assertEqual(self.e4("journal-ancien-cards", phases, journal), [])
-        journal["2-reprise"] = b
-        self.assertTrue(self.e4("journal-ancien-cards", phases, journal))
+    def test_identifiant_ouvert_et_relances(self):
+        def issue(*extra):
+            return {"1-action": {"issue": ["erreur aucune", "message aucun", "analyses_lancees 1", "cause aucune", *extra]}}
+        ref = issue("ouvert aucun", "relance document-harnais reservee=0")
+        self.assertTrue(self.differe(ref, issue("ouvert document-harnais", "relance document-harnais reservee=0")))
+        self.assertTrue(self.differe(ref, issue("ouvert aucun", "relance document-b reservee=0")))
+        self.assertTrue(self.differe(ref, issue("ouvert aucun", "relance document-harnais reservee=1")))
 
 
+class Inventaire(Base):
+    """P1.1 : énumération, dossiers, phases, obligations, annexe."""
 
-class ComparateurPasse5(unittest.TestCase):
-    """R2 passage 4, constat 6b : issues E4 exactes (annulation, garde de données, forme du succès, J, reprise) et
-    doublon E3 retiré, sur les contre-exemples du rapport."""
-    dossier = ComparateurPasse4.dossier
-    e4 = ComparateurPasse4.e4
+    def test_dossier_manquant_hors_inventaire_et_phase_en_trop(self):
+        d = self.tmp / "serie"
+        ecrire(d / "a", {})
+        ecrire(d / "b", {})
+        (d / "a" / "4-reprise").mkdir()
+        (d / "scenarios-sans.txt").write_text("a\nb\n")
+        e = c.ecarts_enumeration(d, {"a", "c"}, ("sans",))
+        self.assertTrue(any("dossier hors inventaire b" in x for x in e))
+        self.assertTrue(any("dossier absent c" in x for x in e))
+        self.assertTrue(any("a : phases" in x for x in e))
+        self.assertTrue(any("énuméré hors inventaire b" in x for x in e))
 
-    def racine(self, issue: str, etape: str = "pages_retrait") -> str:
-        return f"racine 0 videe=1 fermee=1 fins_en_trop=0\n  {etape} debut\n  {issue}\n"
-
-    def test_annule_apres_ecriture_du_journal_est_un_ecart(self):
-        r = "action cause=annulee\n" + self.racine("pages_retrait_preparation annule")
-        defauts = self.e4("retrait-annulation" "@journal.after", {"1-action": r},
-                          {"1-action": b"j", "2-reprise": b"j", "3-reprise": b"j"})
-        self.assertTrue(any("annule : effets ou journal" in d for d in defauts), defauts)
-
-    def test_annule_apres_un_effet_sans_journal_est_un_ecart(self):
-        r = "action cause=annulee\n" + self.racine("pages_retrait_preparation annule")
-        self.assertEqual(self.e4("retrait-tache-annulee-x", {"1-action": r}), [], "aucun effet : annule admis")
-        d = Path(tempfile.mkdtemp(prefix="comparer-essai-")) / "retrait-tache-annulee-x"
-        for ph in comparer.PHASES:
-            (d / ph / "racine").mkdir(parents=True)
-            (d / ph / "e4.txt").write_text("action cause=aucune\n" if ph == "0-avant" else r)
-        (d / "1-action" / "issue.txt").write_text("cause Swift.CancellationError#1\n")
-        (d / "1-action" / "racine" / "modifie.txt").write_text("effet")
-        defauts = comparer.verifier_e4("retrait-tache-annulee-x", d)[1]
-        self.assertTrue(any("annule : effets ou journal" in x for x in defauts), defauts)
-
-    def test_donnees_invalides_sur_une_erreur_de_lecture_est_un_ecart(self):
-        r = "action cause=GRDB.DatabaseError#1\n" + self.racine("pages_retrait_document_change erreur cause=donnees-invalides")
-        self.assertTrue(self.e4("retrait-garde-finale-fausse-x", {"1-action": r}, recue="GRDB.DatabaseError#1"))
-        self.assertEqual(self.e4("retrait-garde-finale-fausse-x", {"1-action": r.replace("action cause=GRDB.DatabaseError#1",
-                                                                             "action cause=autre#1")},
-                                 recue="Kyokasho.PageShift#1"), [])
-
-    def test_forme_du_succes_exigee(self):
-        bon = "action cause=aucune\n" + self.racine("drive_import succes nouveau=1", "drive_import")
-        self.assertEqual(self.e4("contexte-drive-neuf-nominal", {"1-action": bon}), [])
-        self.assertTrue(self.e4("contexte-drive-neuf-nominal", {"1-action": bon.replace("nouveau=1", "deja_present=1")}))
-
-    def test_journal_laisse_sans_reprise_requise_est_un_ecart(self):
-        r = "action cause=autre#1\n" + self.racine("pages_retrait_apres_journal erreur cause=autre#1")
-        j = {"1-action": b"j", "2-reprise": b"j", "3-reprise": b"j"}
-        self.assertTrue(any("sans reprise_requise" in d for d in self.e4("retrait-x-nominal", {"1-action": r}, j)))
-
-    def test_issue_exacte_de_la_table(self):
-        bon = "action cause=aucune\n" + self.racine("drive_import_finalisation_non_confirmee erreur cause=inconnue",
-                                                    "drive_import")
-        j = {"1-action": b"{"}
-        faux = bon.replace("erreur cause", "erreur reprise_requise=1 cause")
-        self.assertFalse(any("attendues" in d for d in self.e4("contexte-drive-journal-remplace-nominal", {"1-action": bon}, j)))
-        self.assertTrue(any("attendues" in d for d in self.e4("contexte-drive-journal-remplace-nominal", {"1-action": faux}, j)))
-
-    def test_succes_de_reprise_lu_dans_le_journal(self):
-        j3 = b'{"version":3,"stage":"db"}'
-        r = "action cause=aucune\n" + self.racine("pages_reprise succes v2=1", "pages_reprise")
-        self.assertTrue(self.e4("journal-x", {"2-reprise": r}, {"0-avant": j3, "1-action": j3}))
-        self.assertEqual(self.e4("journal-x", {"2-reprise": r.replace("v2=1", "v3=1")}, {"0-avant": j3, "1-action": j3}), [])
-
-    def test_doublon_e3_garde_est_un_ecart(self):
-        ligne = "ligne Remplacement suspendu : x"
-        base = [{"e3.txt": [""]}, {"e3.txt": [ligne]}, {"e3.txt": [ligne]}, {"e3.txt": [ligne]}]
-        etapes = [[], ["drive_import_apres_journal"], [], []]
-        self.assertEqual(comparer.ecarts_e3(base, [{"e3.txt": [""]}] * 4, etapes), [])
-        self.assertTrue(any("doublon" in d for d in comparer.ecarts_e3(base, base, etapes)))
+    def test_obligation_retiree_de_l_inventaire_et_en_plus_des_obligations(self):
+        a, b = ligne("x"), ligne("y")
+        self.assertEqual(c.ecarts_inventaire([a, b], [a, b], None), [])
+        self.assertTrue(c.ecarts_inventaire([a], [a, b], None), "retirée de l'inventaire et des sorties")
+        annexe = self.tmp / "annexe.md"
+        annexe.write_text("## A. Obligations\n" + "\n".join("| " + " | ".join(l.cellules[1:]) + " |" for l in (a, b))
+                          + "\n", encoding="utf-8")
+        self.assertEqual(c.ecarts_inventaire([a, b], [a, b], annexe), [])
+        self.assertTrue(c.ecarts_inventaire([a], [a], annexe), "retirée en plus des obligations : écart contre l'annexe")
 
 
-class ComparateurPreRevueP5(unittest.TestCase):
-    """Pré-revue adverse du passage 5 : issues des entrelacements, étape de l'issue (action et reprise), gardes
-    nommées, sur les injections du rapport."""
-    dossier = ComparateurPasse4.dossier
-    e4 = ComparateurPasse4.e4
-    racine = ComparateurPasse5.racine
-    PERTE = "cause=PageShiftTests.PageShiftRecoveryTests.PowerLoss#0"
+class Profil(Base):
+    """P1.1, P1.2, P1.9, P1.10 : compteurs, montages, modes, profils, temporaires, résultats par appel."""
 
-    def entrelacement(self, a: str, b: str) -> str:
-        return ("action cause=aucune\n" + self.racine(a, "drive_import")
-                + self.racine(b, "drive_import").replace("racine 0", "racine 1"))
+    def test_temoin_vert(self):
+        l = ligne(montages="`0:source_drive=1`")
+        d = ecrire(self.tmp / "s", {"0-avant": {"issue": ["erreur aucune", "montage -:source_drive 1"]}})
+        self.assertEqual(c.ecarts_profil(l, d, "base"), [])
 
-    def test_issue_d_un_entrelacement_est_exacte(self):
-        nom = "contexte-entrelacement-a-finit-le-journal-de-b"
-        b = f"drive_import_apres_journal erreur reprise_requise=1 {self.PERTE}"
-        bon = self.entrelacement("drive_import_finalisation_non_confirmee erreur cause=inconnue", b)
-        self.assertFalse(any("attendues" in d for d in self.e4(nom, {"1-action": bon})))
-        faux = self.entrelacement("drive_import succes remplace=1", b)
-        self.assertTrue(any("attendues" in d for d in self.e4(nom, {"1-action": faux})))
+    def test_bras_remis_a_zero_et_atteinte_d_un_autre_bras(self):
+        l = ligne(K("retrait-coupure%40database.after"), atteinte="- 1 - -")
+        zero = ecrire(self.tmp / "z", {"1-action": {"issue": ["bras_atteint 0"]}})
+        autre = ecrire(self.tmp / "o", {"1-action": {"issue": ["bras_atteint 1", "bras_crochet journal.after 1"]}})
+        bon = ecrire(self.tmp / "b", {"1-action": {"issue": ["bras_atteint 1", "bras_crochet database.after 1"]}})
+        self.assertTrue(c.ecarts_profil(l, zero, "base"))
+        self.assertTrue(c.ecarts_profil(l, autre, "base"))
+        self.assertEqual(c.ecarts_profil(l, bon, "base"), [])
 
-    def test_etape_fausse_sous_la_bonne_cause_est_un_ecart(self):
-        nom = "retrait-coupure" "@journal.before"
-        bon = f"action {self.PERTE}\n" + self.racine(f"pages_retrait_preparation erreur {self.PERTE}")
-        self.assertEqual(self.e4(nom, {"1-action": bon}, recue="PowerLoss#0"), [])
-        faux = bon.replace("pages_retrait_preparation", "pages_retrait_document_change")
-        self.assertTrue(any("étape pages_retrait_preparation" in d
-                            for d in self.e4(nom, {"1-action": faux}, recue="PowerLoss#0")))
+    def test_montage_supprime_au_mauvais_role_a_la_mauvaise_phase(self):
+        l = ligne("entrelacement-x", roles="A,B", montages="`1:A:coupure.journal.before=1`")
+        commun = ["bras_atteint 0", "mode A sans", "mode B sans", "resultat A retour Int(1)", "resultat B retour Int(1)"]
+        def d(nom, m1, m2=()):
+            return ecrire(self.tmp / nom, {"1-action": {"issue": commun + list(m1)}, "2-reprise": {"issue": list(m2)}})
+        self.assertEqual(c.ecarts_profil(l, d("ok", ["montage A:coupure.journal.before 1"]), "base"), [])
+        self.assertTrue(c.ecarts_profil(l, d("sup", []), "base"))
+        self.assertTrue(c.ecarts_profil(l, d("role", ["montage B:coupure.journal.before 1"]), "base"))
+        self.assertTrue(c.ecarts_profil(l, d("phase", [], ["montage A:coupure.journal.before 1"]), "base"))
 
-    def test_garde_operationnelle_echangee_est_un_ecart(self):
-        bon = "action cause=autre#1\n" + self.racine("pages_retrait_document_ouvert refus")
-        self.assertEqual(self.e4("retrait-garde-document-ouvert", {"1-action": bon}, recue="Kyokasho.PageShift#1"), [])
-        faux = bon.replace("document_ouvert", "sauvegarde_en_cours")
-        self.assertTrue(self.e4("retrait-garde-document-ouvert", {"1-action": faux}, recue="Kyokasho.PageShift#1"))
+    def test_mode_attendu_perdu_meme_paire_memes_sorties(self):
+        l = ligne("contexte-drive-nominal", paire="drive-nominal", mode_tete="contexte")
+        sans = ecrire(self.tmp / "s", {"1-action": {"issue": ["bras_atteint 0", "mode - sans"]}})
+        ctx = ecrire(self.tmp / "c", {"1-action": {"issue": ["bras_atteint 0", "mode - contexte"]}})
+        self.assertTrue(c.ecarts_profil(l, sans, "tete"))
+        self.assertEqual(c.ecarts_profil(l, ctx, "tete"), [])
 
-    def test_etape_sans_regle_est_un_ecart(self):
-        r = "action cause=autre#1\n" + self.racine("pages_retrait_apres_journal erreur cause=autre#1")
-        self.assertTrue(any("sans règle" in d for d in self.e4("retrait-inconnu-nominal", {"1-action": r},
-                                                               recue="Kyokasho.PageShift#1")))
+    def test_profil_de_journal_change_des_deux_cotes(self):
+        l = ligne("journal-v2-nominal", journal0="v=2 kind=insertion stage=prepared")
+        v3 = ecrire(self.tmp / "v3", {"0-avant": {"fichiers": {
+            "page-shift.json": b'{"version": 3, "kind": "insertion", "stage": "prepared"}'}}})
+        self.assertTrue(c.ecarts_profil(l, v3, "base"))
 
-    def test_etape_de_reprise_contre_le_journal_trouve(self):
-        def reprise(etape: str, journal: bytes) -> list[str]:
-            r = "action cause=aucune\n" + self.racine(f"{etape} erreur cause=autre#1", "pages_reprise")
-            return self.e4("journal-x", {"2-reprise": r}, {"0-avant": journal, "1-action": journal})
-        self.assertEqual(reprise("pages_reprise_journal_illisible", b"{"), [])
-        self.assertTrue(reprise("pages_reprise_echec", b"{"), "journal illisible classé autrement")
-        self.assertTrue(reprise("pages_reprise_journal_illisible", b'{"stage":"cards"}'))
-        self.assertTrue(reprise("pages_reprise_pdf_absent", b'{"version":3}'), "pdf_absent hors remplacement")
-        self.assertTrue(reprise("pages_reprise_journal_ambigu", b'{"version":3}'), "ambigu hors ancien journal")
+    def test_pdf_temporaire_laisse(self):
+        d = ecrire(self.tmp / "t", {"1-action": {"temporaires": ["PageEdit-00000000-0000-0000-0000-000000000000"]}})
+        self.assertTrue(any("PageEdit" in x for x in c.ecarts_profil(ligne(), d, "tete")))
+
+    def test_resultat_par_appel_une_entree_par_role(self):
+        l = ligne("entrelacement-x", roles="A,B")
+        un = ecrire(self.tmp / "u", {"1-action": {"issue": ["bras_atteint 0", "mode A sans", "mode B sans",
+                                                            "resultat A retour Int(1)"]}})
+        self.assertTrue(c.ecarts_profil(l, un, "base"))
+
+    def test_harnais_fatal_sans_adaptateur_en_contexte(self):
+        harnais = (c.DEPOT / c.ESSAIS / "PageShiftBaseEffectsTests.swift").read_text(encoding="utf-8")
+        self.assertEqual(harnais.count('fatalError("mode contexte sans EffectsHeadProbe")'), 2)
+
+
+class E3(Base):
+    """P1.6, P1.11 c : flux ordonné, table des retraits dans les deux sens."""
+
+    def ref(self, cle, phases_e3: dict) -> dict:
+        return {cle: {p: {"issue": [], "e3": phases_e3.get(p, [])} for p in PHASES}}
+
+    def tete(self, phases_e3: dict) -> Path:
+        return ecrire(self.tmp / f"t{len(list(self.tmp.iterdir()))}", {p: {"e3": e} for p, e in phases_e3.items()})
+
+    def test_regle_des_retraits_exces_et_oublis(self):
+        # Excès (doivent rester) : repli de retrait du marqueur ; `block` sans journal ; brouillons d'un ajout ;
+        # « Remplacement suspendu » en mode sans.
+        self.assertEqual(c.retraits("drive-journal-after-retrait-refuse", 1, [REPLI_R], False), [])
+        self.assertEqual(c.retraits("reprise-sans-journal-synchro-levee", 1, [BLOC], False), [])
+        self.assertEqual(c.retraits(K("ajout-panne259%40brouillons.lecture"), 1, [REPLI_B], False), [])
+        self.assertEqual(c.retraits("drive-pdf-absent-nominal", 1, [SUSP], False), [])
+        # Oublis (doivent être retirés).
+        self.assertEqual(c.retraits(K("retrait-coupure%40database.after"), 1, [BLOC], False), [0])
+        self.assertEqual(c.retraits("contexte-drive-pdf-absent-nominal", 1, [SUSP], False), [0])
+        self.assertEqual(c.retraits("reprise-repetee-refus", 3, [BLOC], True), [0])
+        self.assertEqual(c.retraits(K("retrait-panne259%40brouillons.lecture"), 1, [REPLI_B], False), [0])
+        self.assertEqual(c.retraits("reprise-synchronisation-levee-nominal", 1, [BLOC], True), [0])
+
+    def test_flux_de_tete_contre_le_releve(self):
+        l = ligne("contexte-entrelacement-x", paire="entrelacement-x", roles="A,B", mode_tete="contexte")
+        ref = self.ref("entrelacement-x", {p: [BLOC, REPLI_R] for p in PHASES[1:]})
+        table = {("contexte-entrelacement-x", "1-action"): [0]}
+        bon = self.tete({p: [REPLI_R] for p in PHASES[1:]})
+        self.assertEqual(c.ecarts_e3_tete(l, bon, ref, table), [])
+        self.assertTrue(c.ecarts_e3_tete(l, self.tete({p: [BLOC] for p in PHASES[1:]}), ref, table),
+                        "mauvais doublon retiré")
+        self.assertTrue(c.ecarts_e3_tete(l, self.tete({p: [REPLI_R, REPLI_R] for p in PHASES[1:]}), ref, table),
+                        "multiplicité")
+        ref2 = self.ref("entrelacement-x", {p: [REPLI_B, REPLI_R] for p in PHASES[1:]})
+        self.assertTrue(c.ecarts_e3_tete(l, self.tete({p: [REPLI_R, REPLI_B] for p in PHASES[1:]}), ref2, {}),
+                        "permutation")
+        perdue = self.tete({"1-action": [REPLI_R], "2-reprise": [], "3-reprise": []})
+        self.assertTrue(c.ecarts_e3_tete(l, perdue, ref, table), "ligne retirée entre phases")
+        self.assertTrue(c.ecarts_e3_tete(l, bon, ref, {}), "faux retrait hors racine")
+
+    def test_reference_de_l_autre_role_et_zone(self):
+        l = ligne("x")
+        ref = self.ref("x", {p: [REPLI_R] for p in PHASES[1:]})
+        autre = self.tete({p: [REPLI_R.replace("ref=document-harnais", "ref=document-b")] for p in PHASES[1:]})
+        zone = self.tete({p: [REPLI_R.replace("zone=pages", "zone=drive")] for p in PHASES[1:]})
+        self.assertTrue(c.ecarts_e3_tete(l, autre, ref, {}))
+        self.assertTrue(c.ecarts_e3_tete(l, zone, ref, {}))
+
+
+class ArobaseEncode(unittest.TestCase):
+    """Garde-fou anti-fuite (NOxygen59, 09/12/2026) : `@` écrit `%40` dans les trois fichiers `scripts/*_l10.txt`,
+    décodé à la lecture ; un `@` brut ou un `%40` déjà dans le texte à écrire arrête."""
+
+    def setUp(self):
+        self.f = Path(tempfile.mkdtemp(prefix="comparer-arobase-")) / "x_l10.txt"
+
+    def test_aller_retour_exact(self):
+        texte = K("A\t`a%40journal.after`\tm%4\n")
+        c.ecrire_l10(self.f, texte)
+        self.assertNotIn("@", self.f.read_text(encoding="utf-8"))
+        self.assertEqual(c.lire_l10(self.f), texte)
+
+    def test_arobase_brut_refuse(self):
+        self.f.write_text(K("`a%40journal.after`\n"), encoding="utf-8")
+        with self.assertRaises(c.Panne):
+            c.lire_l10(self.f)
+
+    def test_encodage_ambigu_refuse(self):
+        with self.assertRaises(c.Panne):
+            c.ecrire_l10(self.f, "a%40b\n")
+
+    def test_fichiers_versionnes_encodes(self):
+        for f in (c.INVENTAIRE, c.OBLIGATIONS, c.REFERENCE):
+            self.assertNotIn("@", f.read_text(encoding="utf-8"), f.name)
+            self.assertIn("@", c.lire_l10(f), f.name)
+
+
+class Temps1(Base):
+    """P1.11 : relevé de base contre l'annexe ; lecture des cellules de l'inventaire versionné."""
+
+    def test_lecture_des_cellules_de_l_inventaire(self):
+        _, inventaire = c.lire_tsv(c.INVENTAIRE)
+        self.assertEqual(len(inventaire), 743)
+        for l in inventaire:
+            if l.section != "T":
+                c.lire_resultat(l.resultat)
+
+    def test_e3_en_multiensemble_et_message(self):
+        repli = "repli zone=pages niveau=erreur etape=s issue=repli cause=C ref=document-harnais"
+        l = ligne("journal-x", resultat="`2` : erreur `aucune` cause `aucune` message « M » ; E3 base + « ligne X » / "
+                                        "« repli s repli cause=C »")
+        bon = ecrire(self.tmp / "b", {
+            "2-reprise": {"issue": ["erreur aucune", "message M", "cause aucune"],
+                          "e3": [repli, "ligne zone=pages niveau=erreur X"]},
+            "3-reprise": {"issue": ["erreur aucune", "message aucun", "cause aucune"],
+                          "e3": [repli, "ligne zone=pages niveau=erreur X"]}})
+        self.assertEqual(c.ecarts_temps1(l, bon), [])
+        faux = ecrire(self.tmp / "f", {"2-reprise": {"issue": ["erreur aucune", "message M", "cause aucune"],
+                                                     "e3": ["ligne zone=pages niveau=erreur X"]}})
+        self.assertTrue(c.ecarts_temps1(l, faux))
 
 
 if __name__ == "__main__":

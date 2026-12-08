@@ -56,6 +56,8 @@ final class PageShiftRecoveryTests: XCTestCase {
         try writePDF(model.storage.url(for: doc.id), pages: 4)
         try FileManager.default.createDirectory(at: DocumentAnalysisService.folder.appendingPathComponent(doc.id), withIntermediateDirectories: true)
         try await test(model, doc, root)
+        // E4 L10 r8 (P2.2) : tout essai L10 lit toutes les racines qu'il a créées ; aucune capture hors fabrique.
+        if name.contains("testL10") { JourneyRecorder.shared.assertAllConsumed() }
     }
 
     func writePDF(_ url: URL, pages: Int) throws {

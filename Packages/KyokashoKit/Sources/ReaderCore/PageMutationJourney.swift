@@ -171,12 +171,26 @@ public final class PageMutationContext {
     var capturedError: Error? { siteError }
 }
 
+/// Copie en lecture seule de ce que `finish` consomme (contrat r8 § 6 bis, P2.1), pour les essais seulement.
+public struct PageMutationCapture: Sendable, Equatable {
+    public let family: PageMutationFamily
+    /// Identité de l'objet `DiagnosticJourney` créé par la fabrique pour cette racine.
+    public let journey: ObjectIdentifier
+    public let proof: PageJournalProof?
+    public let observation: PageJournalObservation?
+    /// J attesté (`W` présent et marqueur lu avec le même numéro).
+    public let journalAttested: Bool
+}
+
 /// Racine L10 : seul propriétaire du `DiagnosticJourney` (§ 6). Possédée par `run`, `reconcile` ou `importFromDrive`,
 /// close une fois par `finish`, seule entrée terminale.
 @MainActor
 public final class PageMutationJourney {
     public typealias Make = @MainActor (DiagnosticZone, StaticString) -> DiagnosticJourney
     public nonisolated static let center: Make = { zone, step in DiagnosticJourney(zone, step) }
+    /// Observateur d'essai (P2.1) : `nil` en production, posé et retiré par chaque fixture ; appelé **dans** `finish`
+    /// avec ce que `finish` consomme. Aucune relecture, attente ni checkpoint.
+    public static var testObserver: (@MainActor (PageMutationCapture) -> Void)?
 
     public let family: PageMutationFamily
     let journey: DiagnosticJourney
@@ -190,6 +204,8 @@ public final class PageMutationJourney {
 
     /// Décide et clôt (règle unique, § 3 a). Une seule réduction de cause ; jamais `fail(step, error)`.
     public func finish(_ outcome: PageMutationOutcome, context c: PageMutationContext) {
+        Self.testObserver?(PageMutationCapture(family: family, journey: ObjectIdentifier(journey), proof: c.proof,
+                                               observation: c.observation, journalAttested: c.journalAttested))
         let resume = c.journalAttested ? [DiagnosticCount("reprise_requise", 1)] : []
         switch outcome {
         case .returnedPages:

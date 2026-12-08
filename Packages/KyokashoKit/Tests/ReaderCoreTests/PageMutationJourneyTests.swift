@@ -220,6 +220,15 @@ final class PageMutationJourneyTests: XCTestCase {
         }, "pages_reprise_synchronisation erreur \(permissionCause)")
     }
 
+    /// L1 (contrat r8 P4) : `validateArchive(work, …)` qui lève avant `save` n'a pas de site de données ; une erreur
+    /// générique avant le journal donne `F_preparation` avec la cause réduite, jamais `F_copie_invalide`.
+    func testPreparationSiteIsNotCopyInvalid() {
+        for (family, name) in [(PageMutationFamily.ajout, "ajout"), (.retrait, "retrait"), (.restauration, "restauration")] {
+            XCTAssertEqual(outcome(family, .thrown(produced)) { _ in }, "pages_\(name)_preparation erreur cause=autre#1")
+        }
+        XCTAssertEqual(outcome(.retrait, .thrown(permission)) { _ in }, "pages_retrait_preparation erreur \(permissionCause)")
+    }
+
     func testJAloneTogglesOnlyTheCounter() {
         let base = "pages_retrait_apres_journal erreur"
         let cases: [(PageJournalProof?, PageJournalObservation?, Bool)] = [
