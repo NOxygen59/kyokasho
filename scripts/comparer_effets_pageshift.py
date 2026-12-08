@@ -11,9 +11,9 @@ message de reprise, lectures IA lancées, bras réellement atteint, lignes E3 et
 Quatre instantanés par scénario : `0-avant` (après la préparation), action, reprise, seconde reprise.
 
 Normalisation **sans perdre les liens** (registre par scénario, tous instantanés confondus) : une empreinte SHA-256 est
-remplacée par le nom que le harnais lui a déclaré (`empreintes.txt` : document du harnais, sources Drive), sinon par
-l'étiquette de son fichier porteur (chemin masqué + contenu normalisé). Deux empreintes distinctes ne reçoivent jamais
-la même étiquette (suffixe `#k` dans l'ordre d'apparition) ; une empreinte sans porteur est un **écart**. Un UUID est
+remplacée par le nom que le harnais lui a déclaré (`empreintes.txt` : document du harnais, sources Drive), sinon par le
+contenu normalisé de son porteur, **plus ses liens dans l'instantané** : chemins qui portent ce contenu (UUID
+étiquetés) et présence des octets exacts. Une empreinte sans porteur est un **écart**. Un UUID est
 remplacé par une étiquette tirée de tous ses emplois dans l'instantané (chemins, contenus, colonnes SQL). Une ligne
 SQL est rangée sous fichier + table + colonnes. Dates, `guid` des cartes, ordre des clés JSON et dates des PDF sont
 neutralisés. Deux fichiers qui tombent sur le même nom normalisé sont gardés tous les deux (liste), jamais écrasés.
@@ -57,6 +57,7 @@ PHASES = ("0-avant", "1-action", "2-reprise", "3-reprise")
 
 UUID = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
 SHA = re.compile(r"\b[0-9a-f]{64}\b")
+JETON = re.compile(r"⟦([0-9a-f]{64})⟧")
 RACINE = re.compile(r"(?:file://)?/[^\s\"'<>]*?page-shift-test-[0-9A-Fa-f-]{36}")
 DATE_ISO = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?")
 DATE_NUM = re.compile(r"\b\d{9,10}\.\d+\b")
@@ -93,10 +94,13 @@ def fichiers_de(racine: Path) -> list[Path]:
 
 
 def registre(phases: list[Path]) -> dict[str, str]:
-    """Empreinte → étiquette, pour tout un scénario : nom déclaré par le harnais, sinon fichier porteur (chemin masqué
-    et contenu normalisé). Deux empreintes distinctes n'ont jamais la même étiquette."""
+    """Empreinte → identité, pour tout un scénario : nom déclaré par le harnais (`d-…`), sinon contenu normalisé de
+    son fichier porteur dans n'importe quelle phase (`c-…`). Le contenu, pas l'empreinte brute : deux générations d'un
+    même fichier ne diffèrent que par des dates à la seconde, et selon l'instant elles tombent ou non sur les mêmes
+    octets. Les liens sont gardés dans l'instantané (`Instantane.lien`) : chemins exacts qui portent ce contenu, et
+    présence des octets exacts. Une empreinte sans porteur ni nom est un écart."""
     declarees: dict[str, list[str]] = {}
-    porteurs: dict[str, set[str]] = {}
+    contenus: dict[str, str] = {}
     for phase in phases:
         f = phase / "empreintes.txt"
         for ligne in (f.read_text(encoding="utf-8").splitlines() if f.exists() else []):
@@ -107,16 +111,9 @@ def registre(phases: list[Path]) -> dict[str, str]:
         racine = phase / "racine"
         for fic in fichiers_de(racine) if racine.is_dir() else []:
             brut = fic.read_bytes()
-            chemin = UUID.sub("<uuid>", SHA.sub("<sha>", str(fic.relative_to(racine))))
-            porteurs.setdefault(hashlib.sha256(brut).hexdigest(), set()).add(
-                chemin + ":" + court(etiquette(fic, brut)))
-    vus: dict[str, int] = {}
-    sortie: dict[str, str] = {}
-    for sha in list(declarees) + [h for h in porteurs if h not in declarees]:
-        base = ("d-" + "+".join(sorted(declarees[sha]))) if sha in declarees else "f-" + court(
-            "|".join(sorted(porteurs[sha])).encode())
-        vus[base] = vus.get(base, 0) + 1
-        sortie[sha] = base if vus[base] == 1 else f"{base}#{vus[base]}"
+            contenus.setdefault(hashlib.sha256(brut).hexdigest(), "c-" + court(etiquette(fic, brut)))
+    sortie = dict(contenus)
+    sortie.update({h: "d-" + "+".join(sorted(n)) for h, n in declarees.items()})
     return sortie
 
 
@@ -129,6 +126,13 @@ class Instantane:
         self.fichiers = fichiers_de(self.racine)
         self.sha = sha if sha is not None else registre([phase])
         self.sans_porteur: set[str] = set()
+        # Liens dans cet instantané : chemins par contenu normalisé, chemins par octets exacts.
+        self.par_contenu: dict[str, list[str]] = {}
+        self.par_octets: dict[str, list[str]] = {}
+        for f in self.fichiers:
+            brut, rel = f.read_bytes(), str(f.relative_to(self.racine))
+            self.par_contenu.setdefault("c-" + court(etiquette(f, brut)), []).append(rel)
+            self.par_octets.setdefault(hashlib.sha256(brut).hexdigest(), []).append(rel)
         self.elements: list[tuple[str, str]] = []  # (contexte, texte avant étiquetage des UUID)
         self.etat_brut: dict[str, list] = {}
         self._lire()
@@ -143,9 +147,34 @@ class Instantane:
 
     def _sha(self, m: re.Match) -> str:
         if m.group(0) in self.sha:
-            return self.sha[m.group(0)]
+            return f"⟦{m.group(0)}⟧"  # jeton résolu en deux temps (identité, puis liens)
         self.sans_porteur.add(m.group(0))
         return "<sha-inconnu>"
+
+    def identite(self, s: str) -> str:
+        """Jetons d'empreinte → identité seule (sert à étiqueter les UUID sans circularité)."""
+        return JETON.sub(lambda m: self.sha[m.group(1)], s)
+
+    def masquer(self, chemins: list[str]) -> str:
+        return ",".join(sorted(UUID.sub(lambda m: self.uuid.get(m.group(0), "<uuid>"), SHA.sub("<sha>", c))
+                               for c in chemins))
+
+    def lien(self, h: str, dossier: str | None) -> str:
+        """Identité ; chemins qui portent ce contenu ici (UUID étiquetés, empreintes masquées) ; octets exacts : dans le
+        dossier même du fichier qui cite l'empreinte (`local`), sinon leurs chemins, sinon absents. Un lien vers une
+        copie équivalente d'une autre archive, ou des octets exacts disparus, changent l'étiquette. Deux générations
+        qui tombent ou non sur les mêmes octets (dates à la seconde) ne changent que des chemins hors du dossier cité :
+        au pire un faux écart, jamais un faux accord."""
+        ident = self.sha[h]
+        chemins = self.par_contenu.get(ident, []) if ident.startswith("c-") else self.par_octets.get(h, [])
+        exacts = self.par_octets.get(h, [])
+        if not exacts:
+            octets = "~octets-absents"
+        elif dossier is not None and any(str(Path(c).parent) == dossier for c in exacts):
+            octets = "!local"
+        else:
+            octets = f"!ailleurs[{self.masquer(exacts)}]"
+        return f"{ident}@[{self.masquer(chemins)}]{octets}"
 
     def contenu(self, donnees: bytes) -> str:
         try:
@@ -169,9 +198,10 @@ class Instantane:
             return self.pre(v)
         return v
 
-    def ajouter(self, cle: str, contexte: str, texte: str) -> None:
+    def ajouter(self, cle: str, contexte: str, texte: str, dossier: str | None = None) -> None:
+        """`dossier` : dossier (relatif, brut) du fichier qui porte le texte, pour situer ses liens d'empreinte."""
         self.elements.append((contexte, texte))
-        self.etat_brut.setdefault(cle, []).append(texte)
+        self.etat_brut.setdefault(cle, []).append((dossier, texte))
 
     def _lire(self) -> None:
         for nom in ("issue.txt", "e3.txt", "empreintes.txt"):
@@ -179,15 +209,16 @@ class Instantane:
                 self.ajouter(nom, nom, self.pre((self.phase / nom).read_text(encoding="utf-8")))
         for f in self.fichiers:
             chemin = self.pre(str(f.relative_to(self.racine)))
+            dossier = str(f.relative_to(self.racine).parent)
             self.elements.append(("chemin", chemin))
             donnees = f.read_bytes()
             if donnees[:16] == b"SQLite format 3\x00":
                 for table, ligne in self._sqlite(f):
-                    self.ajouter(f"{chemin}:{table}", f"sql:{UUID.sub('<uuid>', chemin)}:{table}", ligne)
+                    self.ajouter(f"{chemin}:{table}", f"sql:{UUID.sub('<uuid>', chemin)}:{table}", ligne, dossier)
             elif f.suffix == ".pdf":
-                self.ajouter(chemin, "pdf", "pdf:" + court(PDF_META.sub(b"", donnees)))
+                self.ajouter(chemin, "pdf", "pdf:" + court(PDF_META.sub(b"", donnees)), dossier)
             else:
-                self.ajouter(chemin, "fichier:" + UUID.sub("<uuid>", chemin), self.contenu(donnees))
+                self.ajouter(chemin, "fichier:" + UUID.sub("<uuid>", chemin), self.contenu(donnees), dossier)
 
     def _sqlite(self, chemin: Path):
         with tempfile.TemporaryDirectory() as tmp:
@@ -215,18 +246,19 @@ class Instantane:
         emplois: dict[str, list[str]] = {}
         for contexte, texte in self.elements:
             for u in set(UUID.findall(texte)):
-                masque = UUID.sub(lambda m: "<moi>" if m.group(0) == u else "<uuid>", texte)
+                masque = UUID.sub(lambda m: "<moi>" if m.group(0) == u else "<uuid>", self.identite(texte))
                 emplois.setdefault(u, []).append(contexte + "|" + masque)
         return {u: "u-" + court("\n".join(sorted(e)).encode()) for u, e in emplois.items()}
 
-    def final(self, s: str) -> str:
+    def final(self, s: str, dossier: str | None = None) -> str:
+        s = JETON.sub(lambda m: self.lien(m.group(1), dossier), s)
         return UUID.sub(lambda m: self.uuid.get(m.group(0), "<uuid>"), s)
 
     def etat(self) -> dict:
         etat: dict = {}
         for cle, textes in self.etat_brut.items():
             # Collision de noms normalisés : tous les contenus sont gardés, jamais écrasés.
-            etat.setdefault(self.final(cle), []).extend(self.final(t) for t in textes)
+            etat.setdefault(self.final(cle), []).extend(self.final(t, d) for d, t in textes)
         return {k: sorted(v) for k, v in etat.items()}
 
 

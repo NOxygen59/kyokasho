@@ -88,20 +88,54 @@ class ComparateurPasse4(unittest.TestCase):
     def dossier(self) -> Path:
         return Path(tempfile.mkdtemp(prefix="comparer-essai-"))
 
-    def test_deux_contenus_normalises_egaux_gardent_deux_etiquettes(self):
-        phase = self.dossier() / "0-avant"
-        (phase / "racine").mkdir(parents=True)
-        for nom, date in (("x.pdf", "1"), ("y.pdf", "2")):
-            (phase / "racine" / nom).write_bytes(pdf("même", date))
-        reg = comparer.registre([phase])
-        self.assertEqual(len(set(reg.values())), 2, "octets différents : deux étiquettes")
+    def lien_vers(self, cible: str, *, octets_cibles: bool = True) -> dict:
+        """Deux archives A et B (dossiers UUID) au même `original.pdf` (contenu équivalent, dates différentes),
+        distinguées par `nom.txt`. Le manifeste de A nomme l'empreinte de `cible`."""
+        phase = self.dossier() / "p"
+        empreintes = {}
+        for nom, date in (("A", "1"), ("B", "2")):
+            d = phase / "racine" / "PageShift" / str(uuid.uuid4())
+            d.mkdir(parents=True)
+            (d / "nom.txt").write_text(nom)
+            octets = pdf("même", date)
+            empreintes[nom] = hashlib.sha256(octets).hexdigest()
+            (d / "original.pdf").write_bytes(octets)
+            if nom == "A":
+                a = d
+        h = empreintes[cible] if octets_cibles else hashlib.sha256(pdf("même", "9")).hexdigest()
+        if not octets_cibles:  # octets exacts disparus, contenu équivalent connu par une autre phase
+            autre = self.dossier() / "autre"
+            (autre / "racine").mkdir(parents=True)
+            (autre / "racine" / "vieux.pdf").write_bytes(pdf("même", "9"))
+        (a / "manifest.json").write_text(f'{{"original":"{h}"}}')
+        phases = [phase] + ([autre] if not octets_cibles else [])
+        return comparer.Instantane(phase, comparer.registre(phases)).etat()
+
+    def test_lien_vers_un_contenu_equivalent_d_une_autre_archive_est_un_ecart(self):
+        self.assertEqual(self.lien_vers("A"), self.lien_vers("A"), "générations équivalentes égales")
+        self.assertNotEqual(self.lien_vers("A"), self.lien_vers("B"))
+
+    def test_octets_exacts_disparus_est_un_ecart(self):
+        self.assertNotEqual(self.lien_vers("A"), self.lien_vers("A", octets_cibles=False))
+
+    def test_deux_generations_aux_octets_confondus_ou_non_sont_egales(self):
+        # Selon l'instant, deux générations datées à la seconde ont ou non les mêmes octets : sans effet.
+        def etat(meme_seconde: bool) -> dict:
+            phase = self.dossier() / "p"
+            (phase / "racine").mkdir(parents=True)
+            for nom, date in (("x.pdf", "1"), ("y.pdf", "1" if meme_seconde else "2")):
+                (phase / "racine" / nom).write_bytes(pdf("même", date))
+            h = hashlib.sha256(pdf("même", "1")).hexdigest()
+            (phase / "racine" / "ref.json").write_text(f'{{"y":"{hashlib.sha256((phase / "racine" / "y.pdf").read_bytes()).hexdigest()}"}}')
+            return comparer.Instantane(phase).etat()
+        self.assertEqual(etat(True), etat(False))
 
     def test_empreinte_declaree_resolue_sans_fichier(self):
         phase = self.dossier() / "1-action"
         (phase / "racine").mkdir(parents=True)
         (phase / "empreintes.txt").write_text("source:drive.pdf " + "b" * 64 + "\n")
         inst = comparer.Instantane(phase, comparer.registre([phase]))
-        self.assertEqual(inst.pre("b" * 64), "d-source:drive.pdf")
+        self.assertEqual(inst.final(inst.pre("b" * 64)), "d-source:drive.pdf@[]~octets-absents")
         inst.pre("c" * 64)
         self.assertEqual(inst.sans_porteur, {"c" * 64}, "empreinte sans porteur relevée (écart)")
 
