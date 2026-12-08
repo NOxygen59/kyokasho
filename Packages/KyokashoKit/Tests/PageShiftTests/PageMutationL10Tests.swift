@@ -226,6 +226,58 @@ extension PageShiftRecoveryTests {
         }
     }
 
+    /// Renomme une table pour qu'une lecture SQL lève vraiment (synchrone : appelable depuis un point de contrôle).
+    func renameTable(_ model: AppModel, _ from: String, _ to: String) throws {
+        try model.database.writer.write { try $0.execute(sql: "ALTER TABLE \(from) RENAME TO \(to)") }
+    }
+
+    /// Constat R2 n° 4 : aux sites obligatoires, la **lecture qui lève** garde l'étape du site et sa cause réelle (jamais
+    /// `donnees-invalides`), contre la condition fausse déjà éprouvée.
+    func testL10ReadsThatThrowAtMandatorySitesKeepTheirRealCause() async throws {
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc)
+            // Garde finale de cohérence (retrait) : la relecture du document lève après la préparation.
+            PageShift.checkpoint = { name in if name == "build.after" { try self.renameTable(model, "document", "documentCache") } }
+            var thrown: Error?
+            do { try await PageShift.removePages(model, document: doc, pages: [0]) } catch { thrown = error }
+            PageShift.checkpoint = nil
+            try renameTable(model, "documentCache", "document")
+            let finalRead = try XCTUnwrap(thrown)
+            XCTAssertNotEqual(cause(finalRead), "cause=donnees-invalides")
+            XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait_document_change erreur \(cause(finalRead))"])
+            XCTAssertFalse(journalExists(root))
+            XCTAssertEqual(try model.database.document(id: doc.id)?.pageCount, 2)
+
+            // Plan de restauration relu : sa lecture lève après la préparation.
+            try await PageShift.removePages(model, document: doc, pages: [0])
+            let removed = try XCTUnwrap(model.database.document(id: doc.id))
+            let archive = try archiveId(model, doc)
+            PageShift.checkpoint = { name in if name == "build.after" { try self.renameTable(model, "pageEdit", "pageEditCache") } }
+            thrown = nil
+            do { try await PageShift.restorePages(model, document: removed, archiveId: archive) } catch { thrown = error }
+            PageShift.checkpoint = nil
+            try renameTable(model, "pageEditCache", "pageEdit")
+            let planRead = try XCTUnwrap(thrown)
+            XCTAssertNotEqual(cause(planRead), "cause=donnees-invalides")
+            XCTAssertEqual(lastRoot, ["pages_restauration debut", "pages_restauration_document_change erreur \(cause(planRead))"])
+            XCTAssertEqual(try model.database.document(id: doc.id)?.pageCount, 1, "rien restauré")
+
+            // Ancien journal : la lecture SQL du compte lève → `pages_reprise_echec`, cause réduite, J vrai.
+            let old = PageShift.Pending(documentId: doc.id, offset: 1, oldCount: 1, oldSize: removed.fileSize, newCount: 2,
+                                        newSize: 1, stage: "db")
+            try writePDF(model.storage.url(for: doc.id), pages: 1)
+            let bytes = try JSONEncoder().encode(old)
+            try bytes.write(to: markerURL)
+            try renameTable(model, "document", "documentCache")
+            PageShift.reconcile(model)
+            let sqlRead: Error = { do { _ = try model.database.document(id: doc.id); return CancellationError() } catch { return error } }()
+            try renameTable(model, "documentCache", "document")
+            XCTAssertEqual(lastRoot, ["pages_reprise debut", "pages_reprise_echec erreur reprise_requise=1 \(cause(sqlRead))"])
+            XCTAssertEqual(try Data(contentsOf: markerURL), bytes, "journal gardé, octets identiques")
+            assertNoLegacyDuplicate()
+        }
+    }
+
     // MARK: Pages : journal (E, J)
 
     func testL10JournalBeforeVersusAfterAndPhaseAfterJournal() async throws {
@@ -310,6 +362,56 @@ extension PageShiftRecoveryTests {
         }
     }
 
+    /// Constat R2 n° 5 : formes de succès produites par les **vraies** branches de la reprise (pas seulement la frontière).
+    func testL10ResumeFormsFromRealBranches() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            try await interruptedApply(model, doc, root, at: "journal.after")
+            var p = try journal(root)
+            p.version = 2
+            p.cardPages = p.cardTargets?.compactMapValues { $0 }
+            p.cardTargets = nil
+            p.mapping = nil
+            p.expectedLayoutVersion = nil
+            try writeJournal(p, root)
+            let restarted = try AppModel(root: root)
+            let before = JourneyRecorder.shared.made.count
+            for _ in 0..<3 { PageShift.reconcile(restarted) }
+            XCTAssertEqual(JourneyRecorder.shared.made.count, before + 1, "une racine, puis plus de journal")
+            XCTAssertEqual(lastRoot, ["pages_reprise debut", "pages_reprise succes v2=1"])
+            try verify(restarted, doc, card)
+        }
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc)
+            try model.database.shiftPages(documentId: doc.id, by: 2, pageCount: 4, fileSize: 9)
+            try marker(root, stage: "pdf")
+            PageShift.reconcile(model)
+            XCTAssertEqual(lastRoot, ["pages_reprise debut", "pages_reprise succes ancien_annule=1"])
+            XCTAssertEqual(try model.database.document(id: doc.id)?.pageCount, 2, "retour arrière appliqué")
+            XCTAssertFalse(journalExists(root))
+        }
+    }
+
+    /// Journal retiré par la vraie reprise, puis la vraie synchronisation des copies lève : ni succès ni reprise requise.
+    func testL10ResumeSynchronisationThrowingAfterRemoval() async throws {
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc)
+            PageShift.checkpoint = { name in if name == "database.after" { throw PowerLoss.simulated } }
+            await assertThrowsAsync({ try await PageShift.removePages(model, document: doc, pages: [0]) })
+            PageShift.checkpoint = { name in
+                if name == "complete.before" { try self.renameTable(model, "pageEdit", "pageEditCache") }
+            }
+            PageShift.reconcile(model)
+            PageShift.checkpoint = nil
+            let sync: Error = { do { _ = try model.database.pageEdit(id: "x"); return CancellationError() } catch { return error } }()
+            try renameTable(model, "pageEditCache", "pageEdit")
+            XCTAssertEqual(lastRoot, ["pages_reprise debut", "pages_reprise_synchronisation erreur \(cause(sync))"])
+            XCTAssertFalse(journalExists(root), "journal retiré avant la synchronisation")
+            XCTAssertNotNil(model.storageRecoveryError, "effet de `block` gardé")
+            assertNoLegacyDuplicate()
+        }
+    }
+
     func testL10ResumeOfReplacementSucceeds() async throws {
         try await withFixture { model, doc, root in
             _ = try seed(model, doc)
@@ -337,6 +439,44 @@ extension PageShiftRecoveryTests {
                 try importer.replace(documentId: doc.id, withFileAt: newPDF, driveRevision: "rév. 2",
                                      replacingInto: plan.newDocumentId, asideCorrections: PageShift.asideCorrections)
             }, ["drive_import debut", "drive_import succes remplace=1"])
+            XCTAssertFalse(journalExists(root))
+        }
+    }
+
+    /// Cours neuf ou déjà connu par empreinte : même enchaînement que `importFromDrive` (marque E avant `perform`, puis
+    /// `classify` + `finish`) autour du **vrai** `DocumentImporter.importFile`.
+    func newCourseImport(_ importer: DocumentImporter, _ source: URL, driveFileId: String?) -> [String] {
+        let index = JourneyRecorder.shared.made.count
+        let journey = PageMutationJourney(.drive, make: PageShift.makeJourney)
+        let context = PageMutationContext()
+        context.markWrites(.importStarted)
+        do {
+            let r = try importer.importFile(at: source, driveFileId: driveFileId, driveRevision: driveFileId.map { _ in "1" })
+            journey.finish(.returnedDrive(.classify(hadExisting: false, isNew: r.isNew, planned: false,
+                                                    completeReturned: context.completeReturned)), context: context)
+        } catch {
+            journey.finish(.thrown(error), context: context)
+        }
+        return JourneyRecorder.shared.root(index)
+    }
+
+    /// Constat R2 n° 5 : vrai importeur — neuf, puis déjà présent par empreinte ; puis panne **après** l'écriture réelle
+    /// de la révision dans un import non journalisé → `drive_import_apres_import`, révision écrite gardée.
+    func testL10DriveRealImporterFormsAndFailureAfterRevisionWrite() async throws {
+        try await withFixture { model, doc, root in
+            let importer = DocumentImporter(storage: model.storage, database: model.database)
+            let source = root.appendingPathComponent("drive-neuf.pdf")
+            try writePDF(source, pages: 3)
+            XCTAssertEqual(newCourseImport(importer, source, driveFileId: nil), ["drive_import debut", "drive_import succes nouveau=1"])
+            XCTAssertEqual(newCourseImport(importer, source, driveFileId: nil), ["drive_import debut", "drive_import succes deja_present=1"])
+            let id = try DocumentImporter.sha256(of: source)
+            XCTAssertNil(try model.database.document(id: id)?.driveFileId)
+            let loss = cause(PowerLoss.simulated)
+            assertRoot(await driveImport(model, documentId: id, replacement: nil) {
+                _ = try importer.importFile(at: source, driveFileId: "fichier-drive", driveRevision: "rév. 7")
+                throw PowerLoss.simulated
+            }, ["drive_import debut", "drive_import_apres_import erreur \(loss)"])
+            XCTAssertEqual(try model.database.document(id: id)?.driveRevision, "rév. 7", "révision écrite avant la panne")
             XCTAssertFalse(journalExists(root))
         }
     }
@@ -488,6 +628,146 @@ extension PageShiftRecoveryTests {
             XCTAssertTrue(try JSONDecoder().decode(PageShift.Pending.self, from: journalB).documentId == docB.id,
                           "le marqueur restant est celui de B")
         }
+    }
+
+    // MARK: Drive : entrelacements sur le vrai `PageShift` (contrat § 6)
+
+    /// B passe ses gardes pendant l'attente de A puis se gare dans sa propre attente ; A écrit son journal ; l'opération
+    /// de A relâche B (qui écrit le sien **par-dessus** et mène `operationB`), attend `resumeA` (par défaut : la fin de
+    /// B), puis exécute `operationA`. Le point de contrôle est remis à `nil` quand B finit.
+    func interleave(_ model: AppModel, docA: LibraryDocument, planA: PageShift.DriveReplacement,
+                    docB: LibraryDocument, planB: PageShift.DriveReplacement, resumeA: Latch? = nil,
+                    operationA: @escaping () async throws -> Int = { 1 },
+                    operationB: @escaping () async throws -> Int) async -> (a: [String], b: () async -> [String]) {
+        let parked = Latch(), release = Latch(), doneB = Latch()
+        var linesB: [String] = []
+        model.onDrain = {
+            model.onDrain = { model.onDrain = nil; parked.open(); await release.wait() }
+            Task { @MainActor in
+                linesB = await self.driveImport(model, documentId: docB.id, replacement: planB, operation: operationB)
+                PageShift.checkpoint = nil
+                doneB.open()
+            }
+            await parked.wait()
+        }
+        let linesA = await driveImport(model, documentId: docA.id, replacement: planA) {
+            release.open()
+            await (resumeA ?? doneB).wait()
+            return try await operationA()
+        }
+        return (linesA, { await doneB.wait(); return linesB })
+    }
+
+    func secondDocument(_ model: AppModel) throws -> LibraryDocument {
+        let docB = LibraryDocument(id: "document-b", title: "B", originalFileName: "b.pdf", pageCount: 2, fileSize: 1)
+        try model.database.save(docB)
+        try writePDF(model.storage.url(for: docB.id), pages: 2)
+        return docB
+    }
+
+    /// B écrit après A et lève à `database.after` (bascule SQL faite, journal de B gardé) ; A appelle `complete`, qui
+    /// finit le journal de B : retour normal de A **non confirmé**, jamais `remplace=1`, aucun compteur pour A.
+    func testL10DriveCompletingAnotherTransactionIsNotConfirmed() async throws {
+        try await withFixture { model, docA, root in
+            _ = try seed(model, docA)
+            let docB = try secondDocument(model)
+            let (planA, _) = try replacementPlan(root, pages: 3)
+            let (planB, newB) = try replacementPlan(root, pages: 5)
+            let modesDone = trackModeKeys(docB.id, planB.newDocumentId)
+            defer { modesDone() }
+            let importer = DocumentImporter(storage: model.storage, database: model.database)
+            let loss = cause(PowerLoss.simulated)
+            let (a, finishB) = await interleave(model, docA: docA, planA: planA, docB: docB, planB: planB) {
+                _ = try importer.replace(documentId: docB.id, withFileAt: newB, driveRevision: "rév. 2",
+                                             replacingInto: planB.newDocumentId, asideCorrections: PageShift.asideCorrections)
+                PageShift.checkpoint = { name in if name == "database.after" { throw PowerLoss.simulated } }
+                return 1
+            }
+            let b = await finishB()
+            XCTAssertEqual(b, ["drive_import debut", "drive_import_apres_journal erreur reprise_requise=1 \(loss)"])
+            XCTAssertEqual(a, ["drive_import debut", "drive_import_finalisation_non_confirmee erreur cause=inconnue"])
+            // Effets produits inchangés : A a fini le journal de B (course métier non corrigée par L10).
+            XCTAssertFalse(journalExists(root))
+            XCTAssertNil(try model.database.document(id: docB.id))
+            XCTAssertEqual(try model.database.document(id: planB.newDocumentId)?.pageCount, 5)
+            XCTAssertEqual(try model.database.document(id: docA.id)?.pageCount, 2, "A n'a rien basculé")
+            assertNoLegacyDuplicate()
+        }
+    }
+
+    /// B garé dans `operation` **avant** sa bascule SQL (ancienne ligne de B en base), nouveau PDF de B absent ; A appelle
+    /// `complete` sur le journal de B et tombe sur la garde PDF : erreur de phase de A, ni `pdf_absent`, ni ligne
+    /// héritée, ni constat tiré du retrait du journal de B (observé par A après ses propres branches).
+    func testL10DriveReachingAnotherJournalsMissingPDF() async throws {
+        try await withFixture { model, docA, root in
+            _ = try seed(model, docA)
+            let docB = try secondDocument(model)
+            let (planA, _) = try replacementPlan(root, pages: 3)
+            let (planB, newB) = try replacementPlan(root, pages: 5)
+            let resumeA = Latch(), resumeB = Latch()
+            let (a, finishB) = await interleave(model, docA: docA, planA: planA, docB: docB, planB: planB,
+                                                resumeA: resumeA) {
+                try FileManager.default.removeItem(at: newB)
+                resumeA.open()
+                await resumeB.wait()
+                return 1
+            }
+            XCTAssertEqual(a, ["drive_import debut", "drive_import_apres_journal erreur cause=autre#1"])
+            XCTAssertFalse(journalExists(root), "la garde PDF a retiré le journal de B")
+            resumeB.open()
+            let b = await finishB()
+            XCTAssertEqual(b, ["drive_import debut", "drive_import_finalisation_non_confirmee erreur cause=inconnue"])
+            XCTAssertEqual(try model.database.document(id: docB.id)?.pageCount, 2, "ancienne version de B conservée")
+            XCTAssertEqual(try model.database.document(id: docA.id)?.pageCount, 2)
+            assertNoLegacyDuplicate()
+        }
+    }
+
+    /// A a écrit (`W` présent) puis B écrit par-dessus et garde son journal ; l'opération de A lève et le retrait de A
+    /// échoue : le marqueur restant (celui de B) a un autre numéro → J **non attesté**, aucun compteur pour A.
+    func testL10DriveOwnProofReplacedByAnotherMarkerIsNotAttested() async throws {
+        try await withFixture { model, docA, root in
+            _ = try seed(model, docA)
+            let docB = try secondDocument(model)
+            let (planA, _) = try replacementPlan(root, pages: 3)
+            let (planB, newB) = try replacementPlan(root, pages: 5)
+            let modesDone = trackModeKeys(docB.id, planB.newDocumentId)
+            defer { modesDone() }
+            let importer = DocumentImporter(storage: model.storage, database: model.database)
+            let loss = cause(PowerLoss.simulated)
+            let (a, finishB) = await interleave(model, docA: docA, planA: planA, docB: docB, planB: planB,
+                                                operationA: {
+                _ = SiteHook.install("remplacement.retrait_journal") { throw self.cocoa(NSFileWriteNoPermissionError) }
+                throw PowerLoss.simulated
+            }) {
+                _ = try importer.replace(documentId: docB.id, withFileAt: newB, driveRevision: "rév. 2",
+                                             replacingInto: planB.newDocumentId, asideCorrections: PageShift.asideCorrections)
+                PageShift.checkpoint = { name in if name == "database.after" { throw PowerLoss.simulated } }
+                return 1
+            }
+            PageShift.fault = nil
+            let b = await finishB()
+            XCTAssertEqual(b, ["drive_import debut", "drive_import_apres_journal erreur reprise_requise=1 \(loss)"])
+            XCTAssertEqual(a, ["drive_import debut", "drive_import_apres_journal erreur \(loss)"])
+            XCTAssertTrue(journalExists(root), "marqueur de B gardé")
+            XCTAssertEqual(try JSONDecoder().decode(PageShift.Pending.self, from: Data(contentsOf: markerURL)).documentId,
+                           docB.id)
+        }
+    }
+}
+
+/// Verrou à ouverture unique pour ordonner deux tâches du `MainActor` sans attente active.
+@MainActor final class Latch {
+    private var isOpen = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    func open() {
+        isOpen = true
+        waiters.forEach { $0.resume() }
+        waiters = []
+    }
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiters.append($0) }
     }
 }
 

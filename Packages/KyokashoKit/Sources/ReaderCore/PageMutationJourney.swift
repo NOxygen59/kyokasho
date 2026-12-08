@@ -140,6 +140,20 @@ public final class PageMutationContext {
 
     public var journalObserved: Bool { observation != nil }
 
+    /// Résultat connu d'un retrait du marqueur **dans `complete`** (§ 3 a) : il ne devient un constat J que si la
+    /// reprise, propriétaire de ce journal, l'adopte. Drive l'ignore (le journal consommé peut être celui d'un autre)
+    /// et observe après ses propres branches de retrait.
+    public private(set) var removal: PageJournalObservation?
+
+    public func noteRemoval(_ o: PageJournalObservation) {
+        if removal == nil { removal = o }
+    }
+
+    /// Reprise seulement : transmet le résultat connu du retrait au constat J (le premier constat gagne toujours).
+    public func adoptRemoval() {
+        if let removal { noteJournalObservation(removal) }
+    }
+
     public func noteValidatedCount(_ n: Int) { validatedCount = n }
 
     /// Nombre d'avertissements du retour `[String]` réel (aucune chaîne transmise).

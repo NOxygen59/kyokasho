@@ -258,6 +258,32 @@ final class PageMutationJourneyTests: XCTestCase {
         XCTAssertFalse(c.dataGuardFalse)
     }
 
+    /// Constat R2 n° 1 : le retrait consommé par `complete` n'est un constat J que pour le propriétaire qui l'adopte
+    /// (reprise) ; non adopté (Drive), il ne fige rien et la lecture du propriétaire reste possible.
+    func testRemovalInsideCompleteBecomesJOnlyWhenAdopted() {
+        let drive = PageMutationContext()
+        drive.noteJournalProof(w)
+        drive.noteRemoval(.retire)
+        XCTAssertNil(drive.observation, "retrait d'un journal peut-être tiers : rien de figé")
+        XCTAssertFalse(drive.journalObserved)
+        drive.noteJournalObservation(.lu(numero: w))
+        XCTAssertTrue(drive.journalAttested, "le constat propre de Drive décide")
+
+        let reprise = PageMutationContext()
+        reprise.noteJournalProof(w)
+        reprise.noteRemoval(.dejaAbsent)
+        reprise.noteRemoval(.retire)
+        XCTAssertEqual(reprise.removal, .dejaAbsent, "premier résultat gardé")
+        reprise.adoptRemoval()
+        reprise.noteJournalObservation(.lu(numero: w))
+        XCTAssertEqual(reprise.observation, .dejaAbsent, "résultat connu du retrait avant toute lecture")
+        XCTAssertFalse(reprise.journalAttested)
+
+        let rien = PageMutationContext()
+        rien.adoptRemoval()
+        XCTAssertNil(rien.observation, "sans retrait connu : la lecture reste à faire")
+    }
+
     func testSecondFinishIsCountedNotEmitted() {
         let r = root(.ajout)
         let c = PageMutationContext()
@@ -294,9 +320,18 @@ final class PageMutationJourneyTests: XCTestCase {
             let okContext = PageMutationContext()
             okContext.noteValidatedCount(4)
             ok.finish(.returnedPages, context: okContext)
+            // Erreur portant toutes les sentinelles privées (contrat § 6) : titre, chemin, identifiant, UUID, empreinte,
+            // révision ; ainsi qu'une erreur captée au site (reprise) et une garde de données.
+            let secret = NSError(domain: "Kyokasho.PageShift", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Titre secret", NSFilePathErrorKey: "/var/mobile/secret/Kyokasho/page-shift.json",
+                "documentId": "document-secret", "transaction": "6F1C2A4E-0B7D-4C1E-9A55-3D2B1E7F8C90",
+                "hash": "c0ffeec0ffeec0ffeec0ffeec0ffeec0ffeec0ffeec0ffeec0ffeec0ffeec0ff", "revision": "rév. secrète"])
             for _ in 0..<3 {
-                PageMutationJourney(.drive, make: make).finish(.thrown(produced), context: PageMutationContext())
+                PageMutationJourney(.drive, make: make).finish(.thrown(secret), context: PageMutationContext())
             }
+            let reprise = PageMutationContext()
+            reprise.noteDataSite(.journalIllisible, error: secret)
+            PageMutationJourney(.reprise, make: make).finish(.thrown(secret), context: reprise)
             for j in box.all { XCTAssertTrue(j.flush()); XCTAssertTrue(j.isClosed); XCTAssertEqual(j.extraFinishes, 0) }
             let bytes = try store.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
             let text = try XCTUnwrap(String(data: bytes, encoding: .utf8))
@@ -306,7 +341,11 @@ final class PageMutationJourneyTests: XCTestCase {
             XCTAssertEqual(Set(errors.compactMap { ImportBatchTests.fields($0)?["op"] }).count, 3)
             XCTAssertEqual(rows.contains { $0.contains("pages_ajout") }, detailed, "succès et débuts seulement en détail")
             XCTAssertEqual(rows.contains { $0.contains("[info]") }, detailed)
-            for sentinel in ["Titre secret", "doc=", "parent="] { XCTAssertFalse(text.contains(sentinel), sentinel) }
+            for sentinel in ["Titre secret", "doc=", "parent=", "/var/mobile/secret", "page-shift.json", "document-secret",
+                             "6F1C2A4E", "c0ffee", "rév. secrète", "secret"] {
+                XCTAssertFalse(text.contains(sentinel), sentinel)
+            }
+            XCTAssertEqual(rows.filter { $0.contains("pages_reprise_journal_illisible") && $0.contains("[erreur]") }.count, 1)
         }
     }
 }

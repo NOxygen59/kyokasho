@@ -514,6 +514,9 @@ extension PageShiftRecoveryTests {
             PageShift.reconcile(try AppModel(root: root))
             XCTAssertEqual(hook.count("reprise.retrait_journal"), 1)
             XCTAssertTrue(steps.isEmpty)
+            // E4 L10 : « déjà absent » connu du retrait → J faux attesté, aucun compteur ; issue exacte de la racine.
+            XCTAssertEqual(lastRoot, ["pages_reprise debut", "pages_reprise_pdf_absent erreur cause=autre#1"])
+            assertNoLegacyDuplicate()
         }
     }
 

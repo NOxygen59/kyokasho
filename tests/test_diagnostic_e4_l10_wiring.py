@@ -50,6 +50,64 @@ BASE_EFFECTS = {
 }
 BASE_FUNCTION = {"    private static func shift(": "    private static func run("}
 
+# Constat R2 n° 3 : chaque région touchée est figée telle que livrée (lignes effectives, commentaires retirés) — sans
+# Git, donc aussi sur l'archive des mutants de test. Un retour anticipé, un appel ajouté ou déplacé change l'empreinte.
+REGIONS = {
+    PAGESHIFT: {
+        "    static func withDriveReplacement<T>(": "6e894a7ae33e78441918be5627e1276c78f670448363c02ce9affe74abe35f45",
+        "    private static func complete(": "8f0f83735b00f01c345cf3598f9ce0c99a6c87e892d713512deb56ce76f32f02",
+        "    private static func installFiles(": "18dcf111b00e80ae0283b1c2ceac94c320fbce574e89a07652f4fdada198f7ae",
+        "    private static func completeReplacement(": "09c0ff27abf67ebcec9b0c298aa80598e1a3531de73b588cf508894c9c310668",
+        "    static func reconcile(": "887082029e5073ccfc9c26241de400499cce2a8f707b6d279103011aa75e3bac",
+        "    private static func prepareAndComplete(": "5e68656ad4080f2a0c2d97302f9b83eb7e4dbdc1528ac72d2f7f1ee461dcd706",
+        "    private static func save(": "40f841219e3e7fa243297246fbb541439df35df2aa4787d261a153510d6a3ca8",
+        "    private static func shift(": "29f6c1c538c048d9895c4f1d6b3f6670fe33fee6ac7611a2c25d76a3530c2986",
+        "    private static func run(": "e07547d56943a4caacd6f7831d625e6a66bd14c478eeca76f3b36a4b86b5afdd",
+    },
+    DRIVE: {
+        "    func importFromDrive(url: URL": "6a7e80631c729955fdd887c890132eff27aa357ea7b23644030a0568adbc17ef",
+        "    private func importFromDrive(url: URL": "ad31a0a75d5b14dfa76cbf31efb82f3bc92a373bb0c832820e41a68d07bcec3c",
+    },
+}
+# Et l'écart à la base est exactement celui relu en revue (empreinte du diff unifié sans contexte), `installFiles`
+# compris (écart vide). Vérifié seulement avec Git.
+BASE_DELTAS = {
+    "    static func withDriveReplacement<T>(": "e7548c1a1ccc542d2b2a105e2243877f1a022ab02802a8cb3c49a7008d5aeaf4",
+    "    private static func complete(": "8fe57bc6e12049ede5e3f350519403897d099960f0e3f69d162917e552bfb4ce",
+    "    private static func installFiles(": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "    private static func completeReplacement(": "6c296ddf4613914945767b3dbee72d6d77ad1b7296e24d0c5a5cf5d7e402b661",
+    "    static func reconcile(": "338b8f44b6301d760a0592e076ce6ca56a9e070187ad4c6ac438200f85d2ed44",
+    "    private static func prepareAndComplete(": "718725e6c568f511b3e0cb0d5b24e91f3caf46e526b1bf1df8152163e03b0a3b",
+    "    private static func save(": "09c829efd530069596bf4b185005ae49d37d2d89ab1fd8c37aa47e8f129adbbd",
+    "    private static func shift(": "7021afad8c451291280fc56266a7445bf8522f1baa13d123f6c6f6dd912f249e",
+}
+DRIVE_DELTA = [
+    "-func importFromDrive(url: URL, file: GoogleDrive.File, language: OCRTargetLanguage? = nil) async throws {",
+    "-defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }",
+    "+private func importFromDrive(url: URL, file: GoogleDrive.File, language: OCRTargetLanguage?,",
+    "+context: PageMutationContext) async throws -> DriveImportForm {",
+    "+do {",
+    "+} catch {",
+    "+context.markCancellationSite()",
+    "+throw error",
+    "+}",
+    "-replacement: plan, operation: perform)",
+    "+replacement: plan, context: context, operation: perform)",
+    "+context.markWrites(.importStarted)",
+    "+return DriveImportForm.classify(hadExisting: existing != nil, isNew: result.isNew, planned: plan != nil,",
+    "+completeReturned: context.completeReturned)",
+]
+
+
+def digest(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def delta(base_lines, current_lines):
+    import difflib
+    return [x for x in difflib.unified_diff(base_lines, current_lines, lineterm="", n=0)
+            if not x.startswith(("---", "+++", "@@"))]
+
 
 def raw(path):
     return path.read_text(encoding="utf-8")
@@ -169,10 +227,11 @@ class DiagnosticE4L10WiringTests(unittest.TestCase):
             "context.markWrites(.reconcile)",
             "do {",
         ])
-        self.assertEqual(rec[-7:], [
+        self.assertEqual(rec[-8:], [
             "model.storageRecoveryError = nil",
             "journey.finish(.returnedReprise(form), context: context)",
             "} catch {",
+            "context.adoptRemoval()",
             "collectJournal(context)",
             "block(model, error, context: context)",
             "journey.finish(.thrown(error), context: context)",
@@ -181,7 +240,7 @@ class DiagnosticE4L10WiringTests(unittest.TestCase):
         self.assertIn("context.noteDataGuardFalse(.journalAmbigu)", rec)
         self.assertIn("context.noteDataGuardFalse(.basesIndisponibles)", rec)
         j = rec.index("try complete(p, model: model, context: context)")
-        self.assertEqual(rec[j + 1], "context.noteJournalObservation(.retire)")
+        self.assertEqual(rec[j + 1], "context.adoptRemoval()")
 
     def test_writes_marked_only_after_save_returns_never_from_ownership(self):
         text = code(PAGESHIFT)
@@ -296,6 +355,38 @@ class DiagnosticE4L10WiringTests(unittest.TestCase):
         ])
         self.assertEqual(drive.count("importFromDrive(url:"), 5, "deux déclarations, l'appel interne et les deux appelants existants")
         self.assertEqual(drive.count("language: language, context: context)"), 1, "corps appelé seulement par la racine")
+
+
+    def test_touched_regions_are_frozen_as_delivered(self):
+        for path, regions in REGIONS.items():
+            text = code(path)
+            for start, expected in regions.items():
+                self.assertEqual(digest("\n".join(lines(body(text, start)))), expected, f"{path.name} {start.strip()}")
+
+    def test_touched_regions_differ_from_base_only_by_the_reviewed_delta(self):
+        blob, drive_blob = git_blob("App/Library/PageShift.swift"), git_blob("App/Drive/DriveViews.swift")
+        if blob is None or drive_blob is None:
+            self.skipTest("Git ou la base indisponible : écart à la base non revérifié (empreintes des régions vérifiées)")
+        base, text = strip_swift_comments(blob.decode("utf-8")), code(PAGESHIFT)
+        for start, expected in BASE_DELTAS.items():
+            d = delta(lines(body(base, BASE_FUNCTION.get(start, start))), lines(body(text, start)))
+            self.assertEqual(digest("\n".join(d)), expected, start)
+        drive_base = strip_swift_comments(drive_blob.decode("utf-8"))
+        self.assertEqual(delta(lines(body(drive_base, "    func importFromDrive(url: URL")),
+                               lines(body(code(DRIVE), "    private func importFromDrive(url: URL"))), DRIVE_DELTA)
+
+    def test_journal_facts_have_a_single_owner(self):
+        text = code(PAGESHIFT)
+        # Constat R2 n° 2 : une seule confirmation, au retour réel de `complete`, sur notre transaction.
+        self.assertEqual(text.count("noteCompleteReturned"), 1)
+        self.assertEqual(text.count("if p.transaction == ownTransaction { context?.noteCompleteReturned() }"), 1)
+        # Constat R2 n° 1 : `complete` note un résultat de retrait, jamais un constat J ; seule la reprise l'adopte.
+        for start in ("    private static func complete(", "    private static func completeReplacement("):
+            self.assertNotIn("noteJournalObservation", body(text, start), start)
+        self.assertEqual(text.count("adoptRemoval()"), 2)
+        self.assertEqual(body(text, "    static func reconcile(").count("adoptRemoval()"), 2)
+        self.assertNotIn("adoptRemoval", body(text, "    static func withDriveReplacement<T>("))
+        self.assertNotIn("noteRemoval", code(DRIVE))
 
 
 if __name__ == "__main__":

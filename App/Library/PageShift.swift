@@ -856,7 +856,12 @@ enum PageShift {
         // Une lecture SQL échouée garde le journal au lieu de publier un cache vide comme un succès.
         PrintedPageNumbers.set(try model.database.printedNumbers())
         try hit("complete.before")
-        try fm.removeItem(at: marker) // Échec = journal conservé ; tout est rejouable.
+        // Échec = journal conservé ; tout est rejouable. E4 L10 : même erreur ; résultat noté pour la seule reprise.
+        do { try fm.removeItem(at: marker) } catch {
+            if isMissingFile(error) { context?.noteRemoval(.dejaAbsent) }
+            throw error
+        }
+        context?.noteRemoval(.retire)
         // Ajout et suppression : le workspace, hors Caches, reste une copie de secours identifiée par son UUID.
         // Restauration : les deux copies devenues inutiles partent maintenant (recette 68).
         discardAfterRestoration(p, model: model)
@@ -1057,12 +1062,12 @@ enum PageShift {
                 do {
                     try fault?("reprise.retrait_journal")
                     try fm.removeItem(at: marker)
-                    context?.noteJournalObservation(.retire)
+                    context?.noteRemoval(.retire)
                 } catch {
                     if !isMissingFile(error) {
                         Diagnostics.failure("reprise_journal_non_retire", error: error, documentId: p.documentId)
                     } else {
-                        context?.noteJournalObservation(.dejaAbsent)
+                        context?.noteRemoval(.dejaAbsent)
                     }
                 }
                 // E4 L10 : avec une racine, la panne est portée par son issue ; sans contexte, la ligne héritée reste.
@@ -1105,7 +1110,13 @@ enum PageShift {
         // après la levée (`resumeAIScanAfterReplacement`).
         OCRTargetLanguage.remap(from: p.documentId, to: newId)
         try hit("complete.before")
-        try fm.removeItem(at: marker) // Dernière étape : tout est rejouable tant que le journal reste.
+        // Dernière étape : tout est rejouable tant que le journal reste. E4 L10 : même erreur levée ; le résultat connu
+        // du retrait est noté pour la seule reprise (`adoptRemoval`).
+        do { try fm.removeItem(at: marker) } catch {
+            if isMissingFile(error) { context?.noteRemoval(.dejaAbsent) }
+            throw error
+        }
+        context?.noteRemoval(.retire)
     }
 
     /// N1 (revue R2) : relance de la lecture IA du nouveau PDF, **après** la levée de la
@@ -1548,7 +1559,7 @@ enum PageShift {
             let form: RepriseForm
             if p.version == 2 || p.version == 3 || p.kind == "replacement" {
                 try complete(p, model: model, context: context)
-                context.noteJournalObservation(.retire) // `complete` retire le journal à sa dernière étape.
+                context.adoptRemoval() // `complete` a retiré le journal à sa dernière étape : J faux attesté.
                 // N1 (revue R2) : la lecture IA du nouveau PDF est relancée après la levée de la
                 // réservation — `complete` vient de retirer le journal, dernier gardien.
                 if p.kind == "replacement" { resumeAIScanAfterReplacement(newId: p.newDocumentId, model: model) }
@@ -1569,13 +1580,18 @@ enum PageShift {
                     try model.database.shiftPages(documentId: p.documentId, by: -p.offset,
                                                   pageCount: p.oldCount, fileSize: p.oldSize, expectedPageCount: p.newCount)
                 }
-                try fm.removeItem(at: marker)
+                do { try fm.removeItem(at: marker) } catch {
+                    if isMissingFile(error) { context.noteRemoval(.dejaAbsent) }
+                    throw error
+                }
+                context.noteRemoval(.retire)
                 form = count == p.newCount ? .ancienAnnule : .ancienRien
             }
             model.storageRecoveryError = nil
             journey.finish(.returnedReprise(form), context: context)
         } catch {
-            collectJournal(context) // E4 L10 : J figé avant `block`, si le retrait n'a rien dit.
+            context.adoptRemoval() // E4 L10 : résultat connu du retrait d'abord, sinon une lecture avant `block`.
+            collectJournal(context)
             block(model, error, context: context)
             journey.finish(.thrown(error), context: context)
         }
