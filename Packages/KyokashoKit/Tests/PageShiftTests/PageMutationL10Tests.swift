@@ -226,6 +226,60 @@ extension PageShiftRecoveryTests {
         }
     }
 
+    /// Constat R2 passage 2 n° 4 : aux deux sites obligatoires, une lecture qui **aboutit** à une valeur fausse donne
+    /// `donnees-invalides` à l'étape du site, sans compteur et sans effet (contre la lecture qui lève, plus bas).
+    func testL10DataGuardsFalseByAReadThatSucceedsAtMandatorySites() async throws {
+        try await withFixture { model, doc, root in
+            _ = try seed(model, doc)
+            // Garde finale (retrait) : la relecture du document aboutit, mais le compte a changé pendant la préparation.
+            PageShift.checkpoint = { name in
+                if name == "build.after" {
+                    try self.setPageCount(model, doc.id, 7)
+                }
+            }
+            await assertThrowsAsync({ try await PageShift.removePages(model, document: doc, pages: [0]) })
+            PageShift.checkpoint = nil
+            XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait_document_change erreur cause=donnees-invalides"])
+            XCTAssertFalse(journalExists(root))
+            XCTAssertEqual(try model.database.document(id: doc.id)?.pageCount, 7, "seule la modification du test")
+            XCTAssertEqual(PDFDocument(url: model.storage.url(for: doc.id))?.pageCount, 2, "PDF intact")
+            try setPageCount(model, doc.id, 2)
+
+            // Plan de restauration relu : la lecture aboutit à un plan valide mais différent (une carte de plus).
+            try await PageShift.removePages(model, document: doc, pages: [0])
+            let removed = try XCTUnwrap(model.database.document(id: doc.id))
+            let archive = try archiveId(model, doc)
+            let before = try model.database.restorationPlan(documentId: doc.id, archiveId: archive)
+            PageShift.checkpoint = { name in
+                if name == "build.after" {
+                    try model.database.writer.write { db in
+                        let pageId = try XCTUnwrap(String.fetchOne(db, sql: "SELECT pageId FROM pageEditRow WHERE editId = ? LIMIT 1",
+                                                                   arguments: [archive]))
+                        try db.execute(sql: "INSERT INTO pageEditRow (editId, tableName, pageId, rowJSON) VALUES (?, 'card', ?, ?)",
+                                       arguments: [archive, pageId, Data(#"{"id":{"integer":{"_0":999}}}"#.utf8)])
+                    }
+                }
+            }
+            await assertThrowsAsync({ try await PageShift.restorePages(model, document: removed, archiveId: archive) })
+            PageShift.checkpoint = nil
+            let after = try model.database.restorationPlan(documentId: doc.id, archiveId: archive)
+            XCTAssertNotEqual(after, before, "plan valide mais différent")
+            XCTAssertNotNil(after.cards[999], "la lecture aboutit et voit la carte ajoutée")
+            XCTAssertEqual(lastRoot, ["pages_restauration debut",
+                                      "pages_restauration_document_change erreur cause=donnees-invalides"])
+            XCTAssertFalse(journalExists(root))
+            XCTAssertEqual(try model.database.document(id: doc.id)?.pageCount, 1, "rien restauré")
+            XCTAssertTrue(legacyLines.isEmpty)
+        }
+    }
+
+    /// Écriture SQL synchrone du harnais (hors du `write` asynchrone choisi dans un contexte `async`).
+    func setPageCount(_ model: AppModel, _ documentId: String, _ count: Int) throws {
+        try model.database.writer.write {
+            try $0.execute(sql: "UPDATE document SET pageCount = ? WHERE id = ?", arguments: [count, documentId])
+        }
+    }
+
     /// Renomme une table pour qu'une lecture SQL lève vraiment (synchrone : appelable depuis un point de contrôle).
     func renameTable(_ model: AppModel, _ from: String, _ to: String) throws {
         try model.database.writer.write { try $0.execute(sql: "ALTER TABLE \(from) RENAME TO \(to)") }
@@ -478,6 +532,60 @@ extension PageShiftRecoveryTests {
             }, ["drive_import debut", "drive_import_apres_import erreur \(loss)"])
             XCTAssertEqual(try model.database.document(id: id)?.driveRevision, "rév. 7", "révision écrite avant la panne")
             XCTAssertFalse(journalExists(root))
+        }
+    }
+
+    /// Pose (ou retire) un déclencheur SQL qui fait échouer la vraie écriture visée, sans toucher au code de l'app.
+    func failWrites(_ model: AppModel, on statement: String?, table: String = "document") throws {
+        try model.database.writer.write { db in
+            try db.execute(sql: "DROP TRIGGER IF EXISTS essaiPanne")
+            if let statement {
+                try db.execute(sql: "CREATE TRIGGER essaiPanne BEFORE \(statement) ON \(table) BEGIN SELECT RAISE(ABORT, 'essai'); END")
+            }
+        }
+    }
+
+    /// Constat R2 passage 2 n° 5 : les deux chemins de production **sans** montage hybride. Cours neuf : même
+    /// enchaînement que `importFromDrive` (E avant `perform`, vrai `importFile`, pas de `withDriveReplacement`), panne
+    /// réelle dans l'importeur. Cours existant, même PDF : vrai `replace` (empreinte = identifiant) dans le vrai
+    /// `withDriveReplacement` sans plan — succès `identique=1`, puis panne réelle de l'écriture de la révision.
+    func testL10DriveProductionPathsWithRealImporterFailures() async throws {
+        try await withFixture { model, _, root in
+            let importer = DocumentImporter(storage: model.storage, database: model.database)
+            let source = root.appendingPathComponent("drive-cours.pdf")
+            try writePDF(source, pages: 3)
+            let id = try DocumentImporter.sha256(of: source)
+
+            try failWrites(model, on: "INSERT")
+            let failed = newCourseImport(importer, source, driveFileId: "fichier-drive")
+            try failWrites(model, on: nil)
+            XCTAssertEqual(failed.count, 2)
+            XCTAssertEqual(failed.first, "drive_import debut")
+            XCTAssertTrue(failed.last?.hasPrefix("drive_import_apres_import erreur cause=") == true, "\(failed)")
+            XCTAssertFalse(failed.last?.contains("donnees-invalides") == true)
+            XCTAssertNil(try model.database.document(id: id), "rien en base")
+
+            XCTAssertEqual(newCourseImport(importer, source, driveFileId: "fichier-drive"),
+                           ["drive_import debut", "drive_import succes nouveau=1"])
+            let copy = root.appendingPathComponent("drive-meme.pdf")
+            try FileManager.default.copyItem(at: source, to: copy)
+            assertRoot(await driveImport(model, documentId: id, replacement: nil) {
+                try importer.replace(documentId: id, withFileAt: copy, driveRevision: "rév. 8", replacingInto: id)
+            }, ["drive_import debut", "drive_import succes identique=1"])
+            XCTAssertEqual(try model.database.document(id: id)?.driveRevision, "rév. 8")
+
+            try failWrites(model, on: "UPDATE")
+            var real: Error?
+            let got = await driveImport(model, documentId: id, replacement: nil) { () -> LibraryDocument in
+                do { return try importer.replace(documentId: id, withFileAt: copy, driveRevision: "rév. 9", replacingInto: id) }
+                catch { real = error; throw error }
+            }
+            try failWrites(model, on: nil)
+            let realError = try XCTUnwrap(real, "panne réelle dans replace")
+            assertRoot(got, ["drive_import debut", "drive_import_apres_import erreur \(cause(realError))"])
+            XCTAssertEqual(try model.database.document(id: id)?.driveRevision, "rév. 8", "révision non écrite")
+            XCTAssertFalse(journalExists(root))
+            XCTAssertTrue(legacyLines.isEmpty)
         }
     }
 

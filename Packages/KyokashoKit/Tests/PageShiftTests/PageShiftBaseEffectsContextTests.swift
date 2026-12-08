@@ -1,30 +1,54 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+@testable import DiagnosticKit
 import Foundation
 import ReaderCore
 import XCTest
 
-/// E4 lot L10 : le Drive de l'app passe un `PageMutationContext` ; ses effets sont comparés par
-/// `scripts/comparer_effets_pageshift.py` à ceux de la base `ea5c8fe` sans contexte (`drive-contexte-*` contre
-/// `drive-*`). Fichier propre à L10 : il n'est pas copié dans la base.
-extension PageShiftRecoveryTests {
+/// E4 lot L10 : ce que la base ne connaît pas, pour `scripts/comparer_effets_pageshift.py`. Fichier propre à L10 : il
+/// n'est pas copié dans la base. Il fournit l'issue E4 de chaque racine (fermeture, fins en trop, lignes) et le Drive
+/// **avec** contexte, comme `importFromDrive` (familles Drive et entrelacements rejoués sous `contexte-*`, comparés aux
+/// mêmes scénarios sans contexte de la base).
+extension PageShiftRecoveryTests: EffectsHeadProbe {
+    func dumpE4(_ dest: URL) throws {
+        let recorder = JourneyRecorder.shared
+        var lines: [String] = []
+        for (i, j) in recorder.made.enumerated() {
+            let flushed = j.flush()
+            lines.append("racine \(i) videe=\(flushed ? 1 : 0) fermee=\(j.isClosed ? 1 : 0) fins_en_trop=\(j.extraFinishes)")
+            for (e, _) in recorder.sink.all where e.op == j.op {
+                var parts = ["  \(e.step)", e.outcome.rawValue]
+                parts += e.counts.map { "\($0.name)=\($0.value)" }
+                if e.cause != .aucune { parts.append("cause=\(e.cause.text)") }
+                lines.append(parts.joined(separator: " "))
+            }
+        }
+        try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: dest.appendingPathComponent("e4.txt"))
+    }
+
+    func driveWithContext<T>(_ model: AppModel, documentId: String, replacement: PageShift.DriveReplacement?,
+                             operation: @escaping () async throws -> T) async throws -> T {
+        let journey = PageMutationJourney(.drive, make: PageShift.makeJourney)
+        let context = PageMutationContext()
+        do {
+            let value = try await PageShift.withDriveReplacement(model, documentId: documentId, replacement: replacement,
+                                                                 context: context, operation: operation)
+            journey.finish(.returnedDrive(.classify(hadExisting: true, isNew: false, planned: replacement != nil,
+                                                    completeReturned: context.completeReturned)), context: context)
+            return value
+        } catch {
+            journey.finish(.thrown(error), context: context)
+            throw error
+        }
+    }
+
     func testEffetsDriveAvecContexteComparesALaBase() async throws {
         guard ProcessInfo.processInfo.environment["KYOKASHO_EFFETS_DIR"] != nil else {
             throw XCTSkip("comparaison à la base : lancée par scripts/comparer_effets_pageshift.py")
         }
-        let drive = try XCTUnwrap(Self.effectKinds.first { $0.name == "drive" })
-        for a in EffectArm.all {
-            try await runEffect("drive-contexte-\(a.name)", setup: { try await drive.setup(self, $0, $1, $2) },
-                                act: { model, doc, root in
-                let plan = try self.drivePlan(root)
-                let importer = DocumentImporter(storage: model.storage, database: model.database)
-                try await PageShift.withDriveReplacement(model, documentId: doc.id, replacement: plan,
-                                                         context: PageMutationContext()) {
-                    try importer.replace(documentId: doc.id, withFileAt: plan.source, driveRevision: "rév. 2",
-                                         replacingInto: plan.newDocumentId)
-                }
-            }, arming: { self.arm(a, model: $0, doc: $1) })
-        }
+        Self.effectsDriveWithContext = true
+        defer { Self.effectsDriveWithContext = false }
+        try await runEffectsMatrix(prefix: "contexte-", driveOnly: true)
     }
 }
