@@ -543,6 +543,27 @@ class LiensEtNormalisation(Base):
         b = self.etats(js("texte: /ailleurs/2026-12-09T02:00:00/drive.pdf"), "tb")[1]
         self.assertNotEqual(a, b)
 
+    def test_chemin_apres_guillemet_et_racine_entiere(self):
+        """Passage 10, constat 2 : chemin extérieur après un guillemet (non JSON) littéral ; journal non JSON égal à la
+        racine entière projeté."""
+        def nj(v):
+            return {"1-action": {"fichiers": {"page-shift.json": v.encode()}}}
+        a = self.etats(nj('source:"/ailleurs/2026-12-09T01:00:00/drive.pdf"'), "ga")[1]
+        b = self.etats(nj('source:"/ailleurs/2026-12-09T02:00:00/drive.pdf"'), "gb")[1]
+        self.assertNotEqual(a, b)
+        a = self.etats(nj("/var/folders/x/page-shift-test-ra"), "ra")[1]
+        b = self.etats(nj("/var/folders/x/page-shift-test-rb"), "rb")[1]
+        self.assertEqual(a, b, "valeur entière égale à la racine : projetée")
+
+    def test_sortie_liee_refusee_sans_suivi(self):
+        """Passage 10, constat 1 : `jouer` teste le lien avant `exists` (cible vide jamais énumérée ni écrite)."""
+        cible = self.tmp / "cible"
+        cible.mkdir()
+        os.symlink(cible, self.tmp / "lien")
+        with self.assertRaises(c.Panne):
+            c.jouer(self.tmp, self.tmp / "lien", "h", None)
+        self.assertEqual(list(cible.iterdir()), [])
+
     def test_sous_arbre_mal_type_ou_illisible(self):
         """Passage 9, constat 2 : `temporaires` présent mais pas un dossier, ou sous-dossier illisible : défaut."""
         f = self.tmp / "temporaires"

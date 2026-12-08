@@ -69,7 +69,9 @@ DATES_SQL = frozenset({
     ("noteTemplate", "modifiedAt"), ("reviewLog", "reviewedAt"),
 })
 # Chemin absolu dans un texte non JSON (journal illisible) : protégé comme littéral s'il n'est pas sous la racine.
-CHEMIN = re.compile(r"(?<!\S)[^\s\"'<>,}\]]*/[^\s\"'<>,}\]]*")  # jeton entier contenant une barre oblique
+# Jeton entier contenant une barre oblique, délimité par un blanc, un guillemet ou une ponctuation de valeur
+# (passage 10 : `source:"/ailleurs/…"` est capturé dès le guillemet).
+CHEMIN = re.compile(r"(?<![^\s\"'=:(\[{<,])[^\s\"'<>,}\]]*/[^\s\"'<>,}\]]*")
 PDF_META = re.compile(rb"/(?:CreationDate|ModDate)\s*\([^)]*\)|/ID\s*\[[^\]]*\]")
 # Lignes héritées que § 3 remplace par une issue E4 dans une racine L10, et replis brouillons d'un retrait/restauration.
 BLOC = "modification des pages à reprendre"
@@ -439,7 +441,9 @@ class Instantane:
                 v = self.proteger_journal(v)
             t = json.dumps(self.nommes(v, dossier), sort_keys=True, ensure_ascii=False)
         except ValueError:
-            if journal:  # r8.1 point 5 (P1.4) : journal non JSON, chemins hors racine laissés littéraux aussi
+            # r8.1 point 5 (P1.4) : journal non JSON, chemins hors racine laissés littéraux aussi ; une valeur entière
+            # exactement égale à la racine reste projetable (contrat P1.4, passage 10).
+            if journal and t.strip() not in self.formes():
                 t = CHEMIN.sub(lambda m: self.jeton_non_json(m.group(0)), t)
         return self.pre(t, dates=dates)
 
@@ -509,7 +513,7 @@ class Instantane:
             copie = Path(tmp) / chemin.name
             for suffixe in ("", "-wal", "-shm"):
                 source = Path(str(chemin) + suffixe)
-                if source.exists() and stat.S_ISREG(os.lstat(source).st_mode):
+                if os.path.lexists(source) and stat.S_ISREG(os.lstat(source).st_mode):
                     shutil.copyfile(source, Path(str(copie) + suffixe))
             con = sqlite3.connect(copie)
             try:
@@ -1055,7 +1059,7 @@ def arbre_production(depot: Path) -> str:
 def jouer(copie: Path, sortie: Path, harnais: str, cles: list[str] | None) -> None:
     # r8.1 (passage 9, constat 1) : côté de série **neuf** et journal non lié, vérifiés avant toute écriture.
     journal_log = sortie.parent / f"{sortie.name}.log"
-    if sortie.exists() or sortie.is_symlink() or journal_log.exists() or journal_log.is_symlink():
+    if sortie.is_symlink() or journal_log.is_symlink() or sortie.exists() or journal_log.exists():
         raise Panne(f"sortie de génération non neuve : {sortie}")
     sortie.mkdir(parents=True)
     env = {**os.environ, "KYOKASHO_EFFETS_DIR": str(sortie), "KYOKASHO_EFFETS_HARNAIS": harnais}
@@ -1317,6 +1321,8 @@ def main() -> int:
         sortie = (args.sortie or Path(tempfile.mkdtemp(prefix="effets-pageshift-"))).absolute()
         global RACINE_SERIE
         RACINE_SERIE = sortie
+        if sortie.is_symlink():  # passage 10 : lien testé avant tout `exists`/`iterdir` (jamais suivi)
+            raise Panne(f"lien refusé : {sortie}")
         if not args.comparer_seulement and sortie.exists() and any(sortie.iterdir()):
             raise Panne(f"sortie de génération non neuve : {sortie}")
         if sortie.is_symlink() or (sortie / "provenance.txt").is_symlink():
