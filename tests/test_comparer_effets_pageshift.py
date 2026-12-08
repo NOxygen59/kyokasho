@@ -297,6 +297,12 @@ class Profil(Base):
         self.assertTrue(serie("plus", [u + "/autre.bin"]), "fichier supplémentaire")
         self.assertTrue(serie("deux", ["PageEdit-11111111-1111-1111-1111-111111111111/merged.pdf"]), "second dossier")
         self.assertTrue(serie("change", change=True), "résidu modifié aux reprises")
+        # Passage 7, constat 4 : disparition aux reprises (même symétrique) = écart.
+        d = ecrire(self.tmp / "disparu", {"1-action": {"issue": base + ["bras_atteint 1"]}})
+        f = d / "1-action" / "temporaires" / u / "merged.pdf"
+        f.parent.mkdir(parents=True)
+        f.write_bytes(b"pdf")
+        self.assertTrue([x for x in c.ecarts_profil(prevu, d, "tete") if "résidu" in x], "résidu disparu")
         self.assertEqual(len(c.RESIDU_ADMIS), 4)
         ajout = ligne(K("ajout-panne4%40pdf_temporaire.retrait"))
         d = ecrire(self.tmp / "ajout", {"1-action": {"issue": base + ["bras_atteint 1"], "temporaires": [u]}})
@@ -486,6 +492,17 @@ class LiensEtNormalisation(Base):
         self.assertIsNone(m.search("/z/var/folders/x/r/f"))
         self.assertIsNotNone(m.search('"file:///var/folders/x/r/f"'))
 
+    def test_racine_ancree_a_la_valeur_json(self):
+        """Passage 7, constat 6 : racine au milieu d'une valeur, ou suivie d'un espace : littérale."""
+        def journal(v):
+            return {"1-action": {"fichiers": {"page-shift.json": ('{"note": "%s"}' % v).encode()}}}
+        a = self.etats(journal("texte: /var/folders/x/page-shift-test-a/drive.pdf"), "a")[1]
+        b = self.etats(journal("texte: /var/folders/x/page-shift-test-b/drive.pdf"), "b")[1]
+        self.assertNotEqual(a, b, "racine au milieu d'une valeur : littérale")
+        a = self.etats(journal("/var/folders/x/page-shift-test-a autre"), "a2")[1]
+        b = self.etats(journal("/var/folders/x/page-shift-test-b autre"), "b2")[1]
+        self.assertNotEqual(a, b, "racine suivie d'un espace : littérale")
+
     def test_journal_non_json_chemin_hors_racine_litteral(self):
         def journal(chemin):
             return {"1-action": {"fichiers": {"page-shift.json": f"illisible {chemin} fin".encode()}}}
@@ -539,6 +556,19 @@ class PorteDuReleve(Base):
         (self.tmp / "provenance.txt").write_text("base ea5c8fe\ncommit_base x\n", encoding="utf-8")
         self.assertEqual(c.ecarts_entete_releve("# base ea5c8fe\n# commit_base x\n", self.tmp), [])
         self.assertTrue(c.ecarts_entete_releve("# base ea5c8fe\n# commit_base y\n", self.tmp))
+
+    def test_dump_incomplet_et_lien_avant_lecture(self):
+        """r8.1 (passage 7, constats 5 et 6) : `empreintes.txt` exigé avant publication ; lien refusé avant lecture."""
+        d = ecrire(self.tmp / "complet", {})
+        self.assertEqual(c.ecarts_dump_complet(d), [])
+        (d / "1-action" / "empreintes.txt").unlink()
+        self.assertTrue(c.ecarts_dump_complet(d))
+        v = ecrire(self.tmp / "vrai", {})
+        l = ecrire(self.tmp / "lie", {})
+        (l / "2-reprise").rename(self.tmp / "ancien")
+        os.symlink(v / "2-reprise", l / "2-reprise")
+        with self.assertRaises(c.Panne):
+            c.flux_e3(l, "2-reprise")
 
     def test_dump_absent_est_une_panne(self):
         with self.assertRaises(c.Panne):

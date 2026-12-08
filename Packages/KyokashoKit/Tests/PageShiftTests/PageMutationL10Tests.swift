@@ -89,6 +89,8 @@ import XCTest
             return []
         }
         let r = made[i]
+        XCTAssertFalse(consumed.contains(i), "racine \(i) relue : chaque racine est consommée une seule fois",
+                       file: file, line: line)
         consumed.insert(i)
         cursor = max(cursor, i + 1) // r8.1 point 7 : delta compté depuis la dernière racine lue
         XCTAssertTrue(r.journey.flush(), file: file, line: line)
@@ -224,7 +226,7 @@ extension PageShiftRecoveryTests {
             }
             try await PageShift.removePages(model, document: doc, pages: [0])
             // Racines lues une fois toutes closes, dans l'ordre de création : l'externe, puis l'interne.
-            let made = Array(JourneyRecorder.shared.roots().dropFirst(before))
+            let made = newRoots(since: before, 2)
             XCTAssertEqual(made, [["pages_retrait debut", "pages_retrait succes pages=1"],
                                   ["pages_retrait debut", "pages_retrait_operation_en_cours refus"]])
         }
@@ -489,7 +491,7 @@ extension PageShiftRecoveryTests {
                     _ = try? await PageShift.removePages(model, document: doc, pages: [0])
                 case "restauration":
                     try await PageShift.removePages(model, document: doc, pages: [0])
-                    _ = JourneyRecorder.shared.roots()
+                    XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait succes pages=1"], "préparation \(site)")
                     let two = try XCTUnwrap(model.database.document(id: doc.id))
                     let archive = try archiveId(model, doc)
                     PageShift.checkpoint = { count($0); try arm($0) }
@@ -498,7 +500,8 @@ extension PageShiftRecoveryTests {
                     // Journal v3 posé par une coupure après `save`, puis reprise coupée au crochet visé.
                     PageShift.checkpoint = { name in if name == "complete.before" { throw PowerLoss.simulated } }
                     _ = try? await PageShift.removePages(model, document: doc, pages: [0])
-                    _ = JourneyRecorder.shared.roots()
+                    XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait_apres_journal erreur reprise_requise=1 \(loss)"],
+                                   "préparation \(site)")
                     XCTAssertTrue(journalExists(root), "\(site) : journal à reprendre")
                     PageShift.checkpoint = { count($0); try arm($0) }
                     PageShift.reconcile(model)
@@ -591,15 +594,17 @@ extension PageShiftRecoveryTests {
             _ = try? await PageShift.removePages(model, document: try XCTUnwrap(model.database.document(id: doc.id)), pages: [0])
             PageShift.checkpoint = nil
             PageShift.reconcile(model)
-            _ = await driveImport(model, documentId: doc.id, replacement: nil) { 1 }
+            let pages = newRoots(since: 0, 5) // cinq racines Pages, lues avant l'import (qui lit la sienne)
+            let drive = await driveImport(model, documentId: doc.id, replacement: nil) { 1 }
             // r8.1 point 9 : un objet injecté hors fabrique (mutant) est retenu par `L10Retention` ; sa file est vidée
             // ici, avant le relevé, pour que l'absence soit prouvée par cette assertion et non par un retard de remise.
             L10Retention.flushAll()
             let outside = DiagnosticRecorder.shared.events.map { "\($0.step)" }
                 .filter { $0.hasPrefix("pages_") || $0.hasPrefix("drive_import") }
             XCTAssertEqual(outside, [], "aucune ligne L10 hors fabrique")
-            let roots = JourneyRecorder.shared.roots()
-            XCTAssertEqual(roots.count, 6, "cinq racines Pages et une Drive, toutes par la fabrique")
+            XCTAssertEqual(pages.count, 5, "cinq racines Pages, toutes par la fabrique")
+            XCTAssertEqual(drive, ["drive_import debut", "drive_import succes identique=1"], "une racine Drive par la fabrique")
+            XCTAssertEqual(JourneyRecorder.shared.made.count, 6)
         }
     }
 
@@ -682,9 +687,13 @@ extension PageShiftRecoveryTests {
                         try await PageShift.restorePages(model, document: current, archiveId: try archiveId(model, doc))
                     }
                 } catch { thrown = error }
-                let error = try XCTUnwrap(thrown, "\(family) : la vraie préparation lève")
+                let error = try XCTUnwrap(thrown, "\(family) : la vraie préparation lève") as NSError
                 XCTAssertFalse(passed, "\(family) : panne au retour de buildPDF, avant build.after")
-                XCTAssertEqual(lastRoot, ["pages_\(family) debut", "pages_\(family)_preparation erreur \(cause(error))"], family)
+                // Attendu indépendant (annexe B, garde de `buildPDF`) : texte exact et cause réduite `autre#1`.
+                XCTAssertEqual(error.domain, "Kyokasho.PageShift")
+                XCTAssertEqual(error.code, 1)
+                XCTAssertEqual(error.localizedDescription, "Le PDF du document a changé : aucune modification des pages.")
+                XCTAssertEqual(lastRoot, ["pages_\(family) debut", "pages_\(family)_preparation erreur cause=autre#1"], family)
                 XCTAssertFalse(journalExists(root), "\(family) : aucun journal")
             }
         }
@@ -989,29 +998,37 @@ extension PageShiftRecoveryTests {
             defer { modesDone() }
             let importer = DocumentImporter(storage: model.storage, database: model.database)
             let loss = cause(PowerLoss.simulated)
+            let start = JourneyRecorder.shared.made.count
+            var numberB: PageJournalProof?
+            var linesB: [String] = []
             model.onDrain = {
                 model.onDrain = nil
                 PageShift.checkpoint = { name in if name == "database.after" { throw PowerLoss.simulated } }
-                await self.driveImport(model, documentId: docB.id, replacement: planB) {
+                linesB = await self.driveImport(model, documentId: docB.id, replacement: planB) {
                     try importer.replace(documentId: docB.id, withFileAt: newB, driveRevision: "rév. 2",
                                          replacingInto: planB.newDocumentId, asideCorrections: PageShift.asideCorrections)
                 }
+                // Point maîtrisé : B a fini (journal gardé), A n'a pas encore repris.
+                numberB = try? self.markerNumber()
                 PageShift.checkpoint = { name in if name == "journal.before" { throw PowerLoss.simulated } }
             }
             let journalB: Data
             let hook = SiteHook.install("remplacement.retrait_journal") { throw self.cocoa(NSFileWriteNoPermissionError) }
-            await driveImport(model, documentId: docA.id, replacement: planA) { 1 }
+            let linesA = await driveImport(model, documentId: docA.id, replacement: planA) { 1 }
             PageShift.checkpoint = nil
             PageShift.fault = nil
             journalB = try Data(contentsOf: markerURL)
             // Racines A puis B, lues une fois closes.
-            let made = JourneyRecorder.shared.roots()
-            XCTAssertEqual(made.count, 2)
-            XCTAssertEqual(made.last, ["drive_import debut", "drive_import_apres_journal erreur reprise_requise=1 \(loss)"])
-            XCTAssertEqual(made.first, ["drive_import debut", "drive_import_preparation erreur \(loss)"])
+            XCTAssertEqual(JourneyRecorder.shared.made.count, start + 2)
+            XCTAssertEqual(linesB, ["drive_import debut", "drive_import_apres_journal erreur reprise_requise=1 \(loss)"])
+            XCTAssertEqual(linesA, ["drive_import debut", "drive_import_preparation erreur \(loss)"])
             XCTAssertEqual(hook.count("remplacement.retrait_journal"), 1)
             XCTAssertTrue(try JSONDecoder().decode(PageShift.Pending.self, from: journalB).documentId == docB.id,
                           "le marqueur restant est celui de B")
+            // W absent + numéro de B (A coupé avant son journal) : J faux pour A ; W de B + numéro de B : J vrai pour B.
+            let wB = try XCTUnwrap(numberB, "numéro de B échantillonné")
+            assertJ(start, proof: nil, observation: .lu(numero: wB), attested: false)
+            assertJ(start + 1, proof: wB, observation: .lu(numero: wB), attested: true)
         }
     }
 
@@ -1239,6 +1256,7 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(newRoots(since: index, 1),
                            [["pages_ajout debut", "pages_ajout_bases_indisponibles erreur cause=donnees-invalides"]])
             try await PageShift.removePages(model, document: doc, pages: [0])
+            XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait succes pages=1"], "action préparatoire")
             let removed = try XCTUnwrap(model.database.document(id: doc.id))
             let archive = try archiveId(model, doc)
             index = JourneyRecorder.shared.made.count
@@ -1250,7 +1268,6 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(try model.database.document(id: doc.id)?.pageCount, 1, "rien restauré")
             XCTAssertFalse(journalExists(root))
             XCTAssertTrue(legacyLines.isEmpty)
-            _ = JourneyRecorder.shared.roots()
             JourneyRecorder.shared.assertAllConsumed()
         }
     }
@@ -1297,7 +1314,7 @@ extension PageShiftRecoveryTests {
             XCTAssertTrue(journalExists(root))
             assertNoLegacyDuplicate()
             PageShift.reconcile(model)
-            _ = JourneyRecorder.shared.roots()
+            XCTAssertEqual(lastRoot, ["pages_reprise debut", "pages_reprise succes v3=1"], "reprise du journal laissé")
 
             let (plan, _) = try replacementPlan(root, pages: 3)
             index = JourneyRecorder.shared.made.count
@@ -1437,7 +1454,7 @@ extension PageShiftRecoveryTests {
             _ = try seed(model, doc)
             try await PageShift.removePages(model, document: doc, pages: [0])
             XCTAssertNoThrow(try archiveId(model, doc), "vraie copie de restauration")
-            _ = JourneyRecorder.shared.roots()
+            XCTAssertEqual(lastRoot, ["pages_retrait debut", "pages_retrait succes pages=1"], "action préparatoire")
             XCTAssertFalse(journalExists(root))
             model.openDocumentId = doc.id
             try renameTable(model, "pageEdit", "pageEditCache")

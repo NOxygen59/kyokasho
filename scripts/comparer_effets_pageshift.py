@@ -223,7 +223,9 @@ def entrees(racine: Path) -> tuple[list[tuple[str, str, Path]], list[str]]:
     """Parcours **sans suivi de lien** : (chemin relatif, type, chemin) pour fichier, lien, dossier (même vide).
     `-wal`/`-shm` réguliers d'une base SQLite identifiée : exclus (lus avec leur base). Type inconnu : écart."""
     sortie, defauts = [], []
-    if not racine.is_dir() or racine.is_symlink():
+    if racine.is_symlink():
+        return sortie, [f"lien à la place de {racine.name} : jamais suivi"]
+    if not racine.is_dir():
         return sortie, defauts
     for dossier, sous, fichiers in os.walk(racine, followlinks=False):
         for nom in sorted(sous + fichiers):
@@ -273,7 +275,7 @@ def etiquette(f: Path, brut: bytes) -> bytes:
 
 
 def racine_de(phase: Path) -> str | None:
-    f = phase / "issue.txt"
+    f = sans_lien(phase / "issue.txt")
     if not f.exists():
         return None
     m = re.search(r"^racine (.+)$", f.read_text(encoding="utf-8"), re.M)
@@ -318,7 +320,8 @@ class Instantane:
     def __init__(self, phase: Path, sha: dict[str, str] | None = None):
         self.phase = phase
         self.racine = phase / "racine"
-        self.motif = motif_racine(racine_de(phase))
+        self.racine_txt = racine_de(phase)
+        self.motif = motif_racine(self.racine_txt)
         self.sha = sha if sha is not None else registre([phase])
         self.sans_porteur: set[str] = set()
         self.defauts: list[str] = []
@@ -392,12 +395,23 @@ class Instantane:
             return [self.proteger_journal(x) for x in v]
         if isinstance(v, dict):
             return {k: self.proteger_journal(x) for k, x in v.items()}
-        if isinstance(v, str) and v.startswith(("/", "file://")) and not (self.motif and self.motif.match(v)):
+        # r8.1 (passage 7, constat 6) : une valeur n'est « sous la racine » que si elle **commence** par elle (valeur =
+        # racine, ou racine + `/`, aussi sous `/private` et `file://`) ; toute autre valeur qui contient un chemin absolu
+        # ou la racine ailleurs reste littérale.
+        if isinstance(v, str) and (v.startswith(("/", "file://")) or (self.motif and self.motif.search(v))) \
+                and not self.ancree(v):
             self.litteraux.append(v)
             return f"⟪{len(self.litteraux) - 1}⟫"
         return v
 
-    def contenu(self, donnees: bytes, dossier: str | None = None, journal: bool = False) -> str:
+    def ancree(self, v: str) -> bool:
+        if not self.racine_txt:
+            return False
+        formes = [self.racine_txt] + (["/private" + self.racine_txt] if self.racine_txt.startswith("/var/") else [])
+        formes += ["file://" + f for f in formes]
+        return any(v == f or v.startswith(f + "/") for f in formes)
+
+    def contenu(self, donnees: bytes, dossier: str | None = None, journal: bool = False, dates: bool = True) -> str:
         try:
             t = donnees.decode("utf-8")
         except UnicodeDecodeError:
@@ -410,7 +424,7 @@ class Instantane:
         except ValueError:
             if journal:  # r8.1 point 5 (P1.4) : journal non JSON, chemins hors racine laissés littéraux aussi
                 t = CHEMIN.sub(lambda m: self.proteger_journal(m.group(0)), t)
-        return self.pre(t)
+        return self.pre(t, dates=dates)
 
     def nommes(self, v, dossier: str | None):
         """Inventaire nom → empreinte : `⟨=⟩` si le fichier nommé du même dossier a exactement ces octets, `⟨≠⟩`
@@ -432,7 +446,7 @@ class Instantane:
         if colonne == "guid":
             return "<guid>"
         if isinstance(v, bytes):
-            return self.contenu(v)
+            return self.contenu(v, dates=False)  # BLOB SQL : aucune neutralisation de date hors `DATES_SQL`
         if isinstance(v, str):
             if (table, colonne) in DATES_SQL and DATE_ISO.fullmatch(v):
                 return "<date>"
@@ -518,6 +532,7 @@ class Instantane:
 
 def journal(dossier: Path, phase: str) -> bytes | None:
     f = dossier / phase / "racine" / "page-shift.json"
+    sans_lien(f.parent)
     return f.read_bytes() if f.exists() and stat.S_ISREG(os.lstat(f).st_mode) else None
 
 
@@ -541,9 +556,23 @@ def scenario(dossier: Path) -> tuple[list[dict], list[str]]:
 # ---------------------------------------------------------------------------------------------------------------------
 # Lecture des dumps
 
+def dossier_reel(p: Path) -> bool:
+    """Dossier sans suivi de lien (un lien vers un dossier n'en est jamais un)."""
+    return not p.is_symlink() and p.is_dir()
+
+
+def sans_lien(f: Path) -> Path:
+    """r8.1 (passage 7, constat 6) : refus **avant lecture** si le fichier, sa phase, son scénario ou son côté de série
+    est un lien (jamais suivi)."""
+    for p in (f, *list(f.parents)[:3]):
+        if p.is_symlink():
+            raise Panne(f"lien refusé avant lecture : {p}")
+    return f
+
+
 def issue(dossier: Path, phase: str) -> list[str]:
     """r8.1 point 6 : un fichier de dump absent est une panne, jamais un flux vide."""
-    f = dossier / phase / "issue.txt"
+    f = sans_lien(dossier / phase / "issue.txt")
     if not f.exists():
         raise Panne(f"dump absent : {f}")
     return f.read_text(encoding="utf-8").splitlines()
@@ -554,7 +583,7 @@ def champ(lignes: list[str], nom: str) -> str | None:
 
 
 def flux_e3(dossier: Path, phase: str) -> list[str]:
-    f = dossier / phase / "e3.txt"
+    f = sans_lien(dossier / phase / "e3.txt")
     if not f.exists():
         raise Panne(f"dump absent : {f}")
     return [l for l in f.read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -828,7 +857,7 @@ def ecarts_tenue(sortie: Path) -> list[str]:
                "suspendu" if SUSPENDU in x else "block" if BLOC in x else "autre") for x in neuves]
     if sortes != ["repli", "suspendu", "block"]:
         out.append(f"{TEMOIN_ORDRE} : ordre E3 {sortes}, attendu repli → suspendu → block")
-    for d in sorted(p for p in sortie.iterdir() if p.is_dir()):
+    for d in sorted(p for p in sortie.iterdir() if dossier_reel(p)):
         for x in flux_e3(d, "3-reprise"):
             if (r := E3_REPLI.match(x)):
                 zone_ok = r.group(1) == ("import" if d.name == TEMOIN_CENTRE else "pages")
@@ -1083,11 +1112,13 @@ def ecarts_residu(l: "Ligne", dossier: Path, phase: str) -> list[str]:
     `PageEdit-*` ne contenant que `merged.pdf` (fichier ordinaire), apparu en `1-action` et inchangé aux reprises.
     Tout autre résidu est un écart, même symétrique."""
     vu = residu(dossier, phase)
-    if not vu:
-        return []
     atteint = l.paire in RESIDU_ADMIS and champ(issue(dossier, "1-action"), "bras_atteint") == "1"
     if not atteint or phase == "0-avant":
-        return ["dossier temporaire PageEdit-* laissé"]
+        return ["dossier temporaire PageEdit-* laissé"] if vu else []
+    # r8.1 (passage 7, constat 4) : sous ce bras, le résidu est **exigé** à chaque phase après l'action ; sa
+    # disparition à une reprise est un écart, même symétrique.
+    if not vu:
+        return ["résidu merged.pdf attendu absent"]
     dossiers = [r for r, s in vu if "/" not in r]
     forme = len(dossiers) == 1 and re.fullmatch(r"PageEdit-" + UUID.pattern, dossiers[0]) \
         and sorted(r for r, _ in vu) == sorted([dossiers[0], dossiers[0] + "/merged.pdf"]) \
@@ -1097,6 +1128,21 @@ def ecarts_residu(l: "Ligne", dossier: Path, phase: str) -> list[str]:
     if phase != "1-action" and vu != residu(dossier, "1-action"):
         return ["résidu changé depuis 1-action"]
     return []
+
+
+def ecarts_dump_complet(d: Path) -> list[str]:
+    """r8.1 (passage 7, constat 5) : avant publication, chaque phase porte ses quatre pièces (`issue.txt`, `e3.txt`,
+    `empreintes.txt` réguliers, `racine` dossier), sans lien ; défauts de collecte du scénario (`scenario`)."""
+    out = []
+    for ph in PHASES:
+        for nom, sorte in (("issue.txt", "f"), ("e3.txt", "f"), ("empreintes.txt", "f"), ("racine", "d")):
+            p = d / ph / nom
+            ok = not p.is_symlink() and (p.is_file() if sorte == "f" else p.is_dir())
+            if not ok:
+                out.append(f"{ph} : pièce de dump absente ou liée {nom}")
+    if not out:
+        out += scenario(d)[1]
+    return out
 
 
 def ecarts_entete_releve(texte: str, sortie: Path) -> list[str]:
@@ -1189,7 +1235,7 @@ def comparer(sortie: Path, base_sha: str, inventaire: list[Ligne], cles: list[st
     out += ecarts_enumeration(tete, {l.cle for l in lignes}, ("sans", "contexte"))
     for l in lignes:
         db, dt = base / l.paire, tete / l.cle
-        if not db.is_dir() or not dt.is_dir() or l.paire not in ref:
+        if not dossier_reel(db) or not dossier_reel(dt) or l.paire not in ref:
             out.append(f"{l.cle} : absent (base, tête ou relevé)")
             continue
         # La base rejouée égale le relevé figé (sinon la série n'est pas celle qui a été acceptée).
@@ -1224,10 +1270,19 @@ def main() -> int:
             raise Panne(f"--base {args.base} : seule la base fixe {BASE_FIXE} est admise (P1.11)")
         acceptation, inventaire = lire_tsv(INVENTAIRE)
         _, obligations = lire_tsv(OBLIGATIONS)
-        sortie = (args.sortie or Path(tempfile.mkdtemp(prefix="effets-pageshift-"))).resolve()
+        sortie = (args.sortie or Path(tempfile.mkdtemp(prefix="effets-pageshift-"))).absolute()
+        if sortie.is_symlink() or (sortie / "provenance.txt").is_symlink():
+            raise Panne(f"lien refusé : {sortie}")
         if not args.reference:
             # r8.1 point 6 : relevé, retraits, harnais et base acceptés validés **avant** de jouer ou relire la tête.
             texte0 = lire_l10(REFERENCE) if REFERENCE.exists() else ""
+            entete = dict(l[2:].split(" ", 1) for l in texte0.splitlines() if l.startswith("# ") and " " in l[2:])
+            git = {"commit_base": git1(DEPOT, "rev-parse", f"{args.base}^{{commit}}"),
+                   "arbre_base": git1(DEPOT, "rev-parse", f"{args.base}^{{tree}}"),
+                   "arbre_production_base": arbre_attendu(DEPOT, args.base)}
+            faux = [k for k, v in git.items() if entete.get(k) != v]
+            if faux:
+                raise Panne(f"relevé : en-tête {faux} ≠ Git de {args.base} : tête non jouée")
             voulue0 = (f"base={args.base} harnais={empreinte_harnais(DEPOT, HARNAIS_BASE)} "
                        f"reference={sha_fichier(REFERENCE) if REFERENCE.exists() else '-'} "
                        f"retraits={empreinte_retraits(texte0)}")
@@ -1248,19 +1303,24 @@ def main() -> int:
             base = sortie / "base"
             ecarts += ecarts_enumeration(base, {l.paire for l in lignes}, ("sans",))
             for l in lignes:
-                if l.cle == l.paire and (base / l.paire).is_dir():
+                if l.cle == l.paire and dossier_reel(base / l.paire):
                     ecarts += [f"{l.cle} {x}" for x in ecarts_profil(l, base / l.paire, "base")]
                     if l.section != "T":  # témoin du centre : contrôlé par `ecarts_tenue`
                         ecarts += [f"{l.cle} T1 {x}" for x in ecarts_temps1(l, base / l.paire)]
             for l in lignes:
-                if (base / l.paire).is_dir():
+                if dossier_reel(base / l.paire):
                     ecarts += ecarts_retraits_anonymes(l, base / l.paire)
             # Tenue aussi en sous-ensemble dès que les deux témoins y sont (mutants du collecteur, P1.6 b).
             if cles is None or {TEMOIN_CENTRE, TEMOIN_ORDRE} <= set(cles):
                 ecarts += ecarts_tenue(base)
+            for l in lignes:
+                if l.cle == l.paire and dossier_reel(base / l.paire):
+                    ecarts += [f"{l.cle} {x}" for x in ecarts_dump_complet(base / l.paire)]
             refus = porte_reference(cles, ecarts, acceptation)
             if refus:
                 print("Relevé non écrit :", refus)
+                if cles is None:  # r8.1 (passage 7, constat 5) : un refus de publication n'est jamais un OK
+                    ecarts.append(f"relevé non écrit : {refus}")
             else:
                 prov = (sortie / "provenance.txt").read_text(encoding="utf-8").splitlines()
                 texte = ecrire_reference(base, lignes, ["# Relevé de base E4 L10 (temps 2, P1.11)"]
