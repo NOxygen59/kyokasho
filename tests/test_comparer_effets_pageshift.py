@@ -508,6 +508,8 @@ class PorteDuReleve(Base):
         self.assertIsNotNone(c.porte_reference(None, [], "base=ea5c8fe harnais=h reference=r retraits=t"))
 
     def test_commit_et_arbre_de_base_faux_refuses(self):
+        if not (c.DEPOT / ".git").exists():  # copie d'archive (campagne de mutants) : pas d'historique Git à lire
+            self.skipTest("copie sans .git : témoin joué dans le dépôt (verifier_tout)")
         commit = c.git1(c.DEPOT, "rev-parse", "ea5c8fe^{commit}")
         arbre = c.git1(c.DEPOT, "rev-parse", "ea5c8fe^{tree}")
         prod = c.arbre_attendu(c.DEPOT, c.BASE_FIXE)
