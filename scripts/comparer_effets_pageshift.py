@@ -8,16 +8,28 @@ puis le même fichier et `PageShiftBaseEffectsContextTests.swift` ici. Chaque sc
 (action, reprise, seconde reprise) : fichiers du dossier temporaire, bases SQLite lues table par table, PDF, journal,
 message de reprise, lectures IA lancées, bras réellement atteint, lignes E3 et (ici seulement) racines E4.
 
-Normalisation **sans perdre les liens** : une empreinte SHA-256 est remplacée par l'étiquette du fichier qui la porte
-(contenu normalisé), `<sha-inconnu>` sinon ; un UUID par une étiquette tirée de tous ses emplois dans l'instantané
-(chemins, contenus, colonnes SQL), si bien qu'une carte ou un dossier rattaché au mauvais identifiant change
-l'instantané. Dates, `guid` des cartes, ordre des clés JSON et dates des PDF sont neutralisés. Deux fichiers qui
-tombent sur le même nom normalisé sont gardés tous les deux (liste), jamais écrasés.
+Quatre instantanés par scénario : `0-avant` (après la préparation), action, reprise, seconde reprise.
 
-Règles : `contexte-X` (ici) est comparé à `X` (base). Lignes E3 : ici = base moins, au plus, les lignes que le contrat
-remplace par l'issue (« modification des pages à reprendre », « Remplacement suspendu », et en retrait/restauration les
-replis `brouillons_lecture` / `brouillons_illisibles`) ; aucune ligne en plus. Racines E4 (ici) : chacune vidée, close,
-sans fin en trop, une seule issue. Octets du journal : comparés d'une phase à la suivante dans la même exécution.
+Normalisation **sans perdre les liens** (registre par scénario, tous instantanés confondus) : une empreinte SHA-256 est
+remplacée par le nom que le harnais lui a déclaré (`empreintes.txt` : document du harnais, sources Drive), sinon par
+l'étiquette de son fichier porteur (chemin masqué + contenu normalisé). Deux empreintes distinctes ne reçoivent jamais
+la même étiquette (suffixe `#k` dans l'ordre d'apparition) ; une empreinte sans porteur est un **écart**. Un UUID est
+remplacé par une étiquette tirée de tous ses emplois dans l'instantané (chemins, contenus, colonnes SQL). Une ligne
+SQL est rangée sous fichier + table + colonnes. Dates, `guid` des cartes, ordre des clés JSON et dates des PDF sont
+neutralisés. Deux fichiers qui tombent sur le même nom normalisé sont gardés tous les deux (liste), jamais écrasés.
+
+Règles : `contexte-X` (ici) est comparé à `X` (base). Racines E4 (ici), par phase : nombre de racines nouvelles exigé
+(action : selon la famille ; reprise : une si le journal existait à la fin de la phase précédente, aucune sinon) ;
+chacune vidée, close, sans fin en trop, `debut` puis exactement une issue ; `succes` si et seulement si l'action n'a
+rien levé ; table § 3 du contrat (`issue_contre_action`) : garde opérationnelle `refus` sans cause, garde de données
+`donnees-invalides`, annulation non admissible `inconnue`, brouillons illisibles avec l'erreur injectée au site,
+finalisation non confirmée sur retour normal, sinon cause E4 = cause de l'erreur reçue ; `reprise_requise=1` ⇒ journal
+présent après la phase ; reprise `succes` ⇒ journal absent (ces deux-là pour une phase à racine unique). Lignes E3, par phase (différence avec la phase
+précédente) : ici = base moins, au plus, les lignes que le contrat remplace par l'issue, **seulement dans une phase qui
+a la racine correspondante** (« modification des pages à reprendre » : racine de pages ou de reprise ; « Remplacement
+suspendu » : racine Drive ou de reprise ; replis `brouillons_*` : racine de retrait/restauration à l'action) ; aucune
+ligne en plus. Journal : présent dans deux instantanés de suite, il doit garder ses octets quand la phase finit en
+`reprise_requise=1` (J) ; ailleurs, l'égalité de ses octets d'une phase à l'autre doit être la même qu'à la base.
 
 Usage : python3 -I scripts/comparer_effets_pageshift.py [--base ea5c8fe] [--sortie DOSSIER] [--comparer-seulement]
 Code 0 : effets identiques partout ; 1 : écarts (listés) ; 2 : panne de l'outil.
@@ -41,7 +53,7 @@ DEPOT = Path(__file__).resolve().parent.parent
 ESSAIS = Path("Packages/KyokashoKit/Tests/PageShiftTests")
 FICHIER = "PageShiftBaseEffectsTests.swift"
 FILTRE = "PageShiftRecoveryTests/testEffets"
-PHASES = ("1-action", "2-reprise", "3-reprise")
+PHASES = ("0-avant", "1-action", "2-reprise", "3-reprise")
 
 UUID = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
 SHA = re.compile(r"\b[0-9a-f]{64}\b")
@@ -49,7 +61,8 @@ RACINE = re.compile(r"(?:file://)?/[^\s\"'<>]*?page-shift-test-[0-9A-Fa-f-]{36}"
 DATE_ISO = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?")
 DATE_NUM = re.compile(r"\b\d{9,10}\.\d+\b")
 PDF_META = re.compile(rb"/(?:CreationDate|ModDate)\s*\([^)]*\)|/ID\s*\[[^\]]*\]")
-E3_REMPLACEES = ("ligne modification des pages à reprendre", "ligne Remplacement suspendu")
+E3_BLOC = "ligne modification des pages à reprendre"
+E3_DRIVE = "ligne Remplacement suspendu"
 E3_BROUILLONS = ("repli brouillons_lecture ", "repli brouillons_illisibles ")
 
 
@@ -75,18 +88,47 @@ def etiquette(f: Path, brut: bytes) -> bytes:
     return t.encode()
 
 
-class Instantane:
-    """Un instantané normalisé ; les étiquettes d'empreinte et d'UUID sont propres à cet instantané."""
+def fichiers_de(racine: Path) -> list[Path]:
+    return sorted(p for p in racine.rglob("*") if p.is_file() and not p.name.endswith(("-wal", "-shm")))
 
-    def __init__(self, phase: Path):
+
+def registre(phases: list[Path]) -> dict[str, str]:
+    """Empreinte → étiquette, pour tout un scénario : nom déclaré par le harnais, sinon fichier porteur (chemin masqué
+    et contenu normalisé). Deux empreintes distinctes n'ont jamais la même étiquette."""
+    declarees: dict[str, list[str]] = {}
+    porteurs: dict[str, set[str]] = {}
+    for phase in phases:
+        f = phase / "empreintes.txt"
+        for ligne in (f.read_text(encoding="utf-8").splitlines() if f.exists() else []):
+            if ligne.strip():
+                nom, sha = ligne.rsplit(" ", 1)
+                if nom not in declarees.setdefault(sha, []):
+                    declarees[sha].append(nom)
+        racine = phase / "racine"
+        for fic in fichiers_de(racine) if racine.is_dir() else []:
+            brut = fic.read_bytes()
+            chemin = UUID.sub("<uuid>", SHA.sub("<sha>", str(fic.relative_to(racine))))
+            porteurs.setdefault(hashlib.sha256(brut).hexdigest(), set()).add(
+                chemin + ":" + court(etiquette(fic, brut)))
+    vus: dict[str, int] = {}
+    sortie: dict[str, str] = {}
+    for sha in list(declarees) + [h for h in porteurs if h not in declarees]:
+        base = ("d-" + "+".join(sorted(declarees[sha]))) if sha in declarees else "f-" + court(
+            "|".join(sorted(porteurs[sha])).encode())
+        vus[base] = vus.get(base, 0) + 1
+        sortie[sha] = base if vus[base] == 1 else f"{base}#{vus[base]}"
+    return sortie
+
+
+class Instantane:
+    """Un instantané normalisé ; `sha` : registre du scénario (construit sur cet instantané seul s'il manque)."""
+
+    def __init__(self, phase: Path, sha: dict[str, str] | None = None):
         self.phase = phase
         self.racine = phase / "racine"
-        self.fichiers = sorted(p for p in self.racine.rglob("*")
-                               if p.is_file() and not p.name.endswith(("-wal", "-shm")))
-        self.sha: dict[str, str] = {}
-        for f in self.fichiers:
-            brut = f.read_bytes()
-            self.sha[hashlib.sha256(brut).hexdigest()] = "f-" + court(etiquette(f, brut))
+        self.fichiers = fichiers_de(self.racine)
+        self.sha = sha if sha is not None else registre([phase])
+        self.sans_porteur: set[str] = set()
         self.elements: list[tuple[str, str]] = []  # (contexte, texte avant étiquetage des UUID)
         self.etat_brut: dict[str, list] = {}
         self._lire()
@@ -95,9 +137,15 @@ class Instantane:
     def pre(self, s: str) -> str:
         """Racine, empreintes (étiquette du fichier porteur), dates ; les UUID restent pour l'étiquetage final."""
         s = RACINE.sub("<racine>", s)
-        s = SHA.sub(lambda m: self.sha.get(m.group(0), "<sha-inconnu>"), s)
+        s = SHA.sub(self._sha, s)
         s = DATE_ISO.sub("<date>", s)
         return DATE_NUM.sub("<date>", s)
+
+    def _sha(self, m: re.Match) -> str:
+        if m.group(0) in self.sha:
+            return self.sha[m.group(0)]
+        self.sans_porteur.add(m.group(0))
+        return "<sha-inconnu>"
 
     def contenu(self, donnees: bytes) -> str:
         try:
@@ -126,7 +174,7 @@ class Instantane:
         self.etat_brut.setdefault(cle, []).append(texte)
 
     def _lire(self) -> None:
-        for nom in ("issue.txt", "e3.txt"):
+        for nom in ("issue.txt", "e3.txt", "empreintes.txt"):
             if (self.phase / nom).exists():
                 self.ajouter(nom, nom, self.pre((self.phase / nom).read_text(encoding="utf-8")))
         for f in self.fichiers:
@@ -135,7 +183,7 @@ class Instantane:
             donnees = f.read_bytes()
             if donnees[:16] == b"SQLite format 3\x00":
                 for table, ligne in self._sqlite(f):
-                    self.ajouter(chemin, f"sql:{UUID.sub('<uuid>', chemin)}:{table}", ligne)
+                    self.ajouter(f"{chemin}:{table}", f"sql:{UUID.sub('<uuid>', chemin)}:{table}", ligne)
             elif f.suffix == ".pdf":
                 self.ajouter(chemin, "pdf", "pdf:" + court(PDF_META.sub(b"", donnees)))
             else:
@@ -156,8 +204,9 @@ class Instantane:
                 for t in tables:
                     cur = con.execute(f'SELECT * FROM "{t}"')
                     noms = [d[0] for d in cur.description]
+                    cle = f"{t}({','.join(noms)})"
                     for r in cur:
-                        sortie.append((t, repr(tuple(self.valeur(n, v) for n, v in zip(noms, r)))))
+                        sortie.append((cle, repr(tuple(self.valeur(n, v) for n, v in zip(noms, r)))))
                 return sortie
             finally:
                 con.close()
@@ -204,59 +253,151 @@ def produire(sortie: Path, base_sha: str) -> None:
         subprocess.run(["git", "-C", str(DEPOT), "worktree", "prune"], capture_output=True)
 
 
-def scenario(dossier: Path) -> list[dict]:
-    etats, precedent = [], None
+def journal(dossier: Path, phase: str) -> bytes | None:
+    f = dossier / phase / "racine" / "page-shift.json"
+    return f.read_bytes() if f.exists() else None
+
+
+def scenario(dossier: Path) -> tuple[list[dict], list[str]]:
+    """États normalisés des quatre phases et empreintes sans porteur (écarts)."""
+    sha = registre([dossier / p for p in PHASES])
+    etats, defauts, precedent = [], [], None
     for phase in PHASES:
-        etat = Instantane(dossier / phase).etat()
-        journal = dossier / phase / "racine" / "page-shift.json"
-        octets = journal.read_bytes() if journal.exists() else None
+        inst = Instantane(dossier / phase, sha)
+        etat = inst.etat()
+        defauts += [f"{phase} : empreinte sans porteur {h[:12]}" for h in sorted(inst.sans_porteur)]
+        octets = journal(dossier, phase)
         if precedent is not None and octets is not None:
             etat["journal_octets_identiques_a_la_phase_precedente"] = [str(int(octets == precedent))]
         precedent = octets
         etats.append(etat)
-    return etats
+    return etats, defauts
 
 
-def ecarts_e3(nom: str, base: list[str], tete: list[str]) -> list[str]:
-    lignes_b = [l for t in base for l in t.splitlines() if l.strip()]
-    lignes_t = [l for t in tete for l in t.splitlines() if l.strip()]
-    pages = nom.removeprefix("contexte-").startswith(("retrait-", "restauration-"))
-    manquantes = Counter(lignes_b) - Counter(lignes_t)
-    en_plus = Counter(lignes_t) - Counter(lignes_b)
-    def admise(l: str) -> bool:
-        return l.startswith(E3_REMPLACEES) or (pages and l.startswith(E3_BROUILLONS))
-    out = [f"E3 en plus : {l}" for l in en_plus]
-    out += [f"E3 manquante non admise : {l}" for l in manquantes if not admise(l)]
-    return out
+def lire_e4(f: Path) -> tuple[str, list[tuple[str, list[str]]]]:
+    """(cause attendue de l'action, [(en-tête, lignes)] de chaque racine dans l'ordre de création)."""
+    attendue, racines = "aucune", []
+    for ligne in f.read_text(encoding="utf-8").splitlines():
+        if ligne.startswith("action cause="):
+            attendue = ligne.removeprefix("action cause=")
+        elif ligne.startswith("racine "):
+            racines.append((ligne, []))
+        elif ligne.strip() and racines:
+            racines[-1][1].append(ligne.strip())
+    return attendue, racines
 
 
-def bloc_defauts(phase: str, bloc: list[str]) -> list[str]:
-    tete, lignes = bloc[0], bloc[1:]
-    issues = [l for l in lignes if l.split(" ")[1:2] != ["debut"]]
-    ok = "videe=1 fermee=1 fins_en_trop=0" in tete and len(lignes) == 2 and len(issues) == 1
-    return [] if ok else [f"{phase} E4 {tete} : {lignes}"]
+def racines_attendues(nom: str, phase: str, journal_avant: bool) -> int | None:
+    """Racines nouvelles exigées dans la phase ; `None` à `0-avant` (préparation : forme vérifiée, nombre libre)."""
+    if phase == "0-avant":
+        return None
+    if phase != "1-action":
+        return int(journal_avant)
+    n = nom.removeprefix("contexte-")
+    contexte = nom.startswith("contexte-")
+    if n.startswith("journal-") or n.startswith("reprise-retrait-") or n.startswith("reprise-drive-"):
+        return 0  # rien n'est appelé à l'action ; le bras agit à la reprise
+    if n.startswith("reprise-"):
+        return int(journal_avant)  # l'action est une reprise
+    if n.startswith("entrelacement-"):
+        return 2 if contexte else 0
+    if n.startswith("drive"):
+        return 1 if contexte else 0
+    return 1  # ajout, retrait, restauration
 
 
-def verifier_e4(dossier: Path) -> tuple[int, list[str]]:
-    racines, defauts = 0, []
+def issue_de(lignes: list[str]) -> list[str]:
+    return lignes[1].split(" ") if len(lignes) == 2 else []
+
+
+def verifier_e4(nom: str, dossier: Path) -> tuple[int, list[str], list[list[str]]]:
+    """Racines vérifiées, défauts, et pour chaque phase la liste des étapes d'issue des racines nouvelles."""
+    nombre, defauts, etapes, vues, octets_avant = 0, [], [], [], None
     for phase in PHASES:
         f = dossier / phase / "e4.txt"
         if not f.exists():
             defauts.append(f"{phase} : e4.txt absent")
+            etapes.append([])
             continue
-        bloc = None
-        for ligne in f.read_text(encoding="utf-8").splitlines():
-            if ligne.startswith("racine "):
-                if bloc:
-                    defauts += bloc_defauts(phase, bloc)
-                bloc = [ligne]
-                if phase == PHASES[-1]:
-                    racines += 1
-            elif ligne.strip() and bloc is not None:
-                bloc.append(ligne.strip())
-        if bloc:
-            defauts += bloc_defauts(phase, bloc)
-    return racines, defauts
+        attendue, racines = lire_e4(f)
+        if [r for r in racines[:len(vues)]] != vues:
+            defauts.append(f"{phase} E4 : racines des phases précédentes changées")
+        nouvelles = racines[len(vues):]
+        vues = racines
+        octets = journal(dossier, phase)
+        exige = racines_attendues(nom, phase, octets_avant is not None)
+        if exige is not None and len(nouvelles) != exige:
+            defauts.append(f"{phase} E4 : {len(nouvelles)} racine(s) nouvelle(s), {exige} exigée(s)")
+        etapes.append([])
+        for tete, lignes in nouvelles:
+            nombre += 1
+            issue = issue_de(lignes)
+            forme = ("videe=1 fermee=1 fins_en_trop=0" in tete and len(lignes) == 2
+                     and lignes[0].split(" ")[1:2] == ["debut"] and issue[1:2] != ["debut"])
+            if not forme:
+                defauts.append(f"{phase} E4 {tete} : {lignes}")
+                continue
+            etapes[-1].append(issue[0])
+            reprise_requise = "reprise_requise=1" in issue
+            cause = next((x.removeprefix("cause=") for x in issue if x.startswith("cause=")), "aucune")
+            seule = len(nouvelles) == 1  # entrelacements : journal et erreur non attribuables à une racine
+            if seule and reprise_requise and octets is None:
+                defauts.append(f"{phase} E4 {issue[0]} : reprise_requise=1 sans journal")
+            if seule and "reprise" in issue[0] and issue[1] == "succes" and octets is not None:
+                defauts.append(f"{phase} E4 {issue[0]} : reprise réussie, journal encore là")
+            if reprise_requise and octets_avant is not None and octets is not None and octets != octets_avant:
+                defauts.append(f"{phase} E4 {issue[0]} : journal gardé mais octets changés")
+            if phase == "1-action" and seule and "reprise" not in issue[0]:
+                defauts += [f"{phase} E4 {' '.join(issue)} : {d}" for d in issue_contre_action(nom, issue, cause, attendue)]
+        octets_avant = octets
+    return nombre, defauts, etapes
+
+
+def issue_contre_action(nom: str, issue: list[str], cause: str, attendue: str) -> list[str]:
+    """Contrat r7 § 3 : issue E4 de l'action contre l'erreur qu'elle a levée (`attendue`, cause réduite ici)."""
+    etape, sorte, leve = issue[0], issue[1], attendue != "aucune"
+    if etape.endswith("_finalisation_non_confirmee"):  # retour produit normal, motif explicite
+        return [] if not leve and sorte == "erreur" and cause == "inconnue" else ["finalisation non confirmée mal formée"]
+    if sorte == "succes":
+        return [] if not leve else ["succès alors que l'action a levé"]
+    if not leve:
+        return [f"{sorte} alors que l'action n'a rien levé"]
+    if sorte in ("refus", "info"):  # garde opérationnelle
+        return [] if cause == "aucune" else ["garde opérationnelle avec une cause"]
+    if sorte == "annule":
+        return [] if attendue == "annulee" else ["annulé sans annulation reçue"]
+    if cause == "donnees-invalides":  # garde de données fausse (marque au site)
+        return []
+    if attendue == "annulee":  # annulation hors cas admissible (journal écrit) : cause inconnue explicite
+        return [] if cause == "inconnue" else [f"annulation non admissible avec cause {cause}"]
+    if etape.endswith("_brouillons_illisibles"):  # erreur réelle captée au site, pas l'erreur affichée
+        m = re.search(r"panne(\d+)@", nom)
+        return [] if m and cause.endswith("#" + m.group(1)) else [f"brouillons : cause {cause} ≠ panne injectée"]
+    return [] if cause == attendue else [f"cause {cause}, erreur reçue {attendue}"]
+
+
+def lignes_e3(etat: dict) -> list[str]:
+    return [l for t in etat.get("e3.txt", []) for l in t.splitlines() if l.strip()]
+
+
+def ecarts_e3(base: list[dict], tete: list[dict], etapes: list[list[str]] | None) -> list[str]:
+    """Par phase, différence avec la phase précédente : ici = base moins les seules lignes que remplace une racine de
+    la même phase ; aucune ligne en plus. Sans E4 (scénario de base rejoué ici sans racine), aucune ligne retirée."""
+    out, prec_b, prec_t = [], Counter(), Counter()
+    for i, phase in enumerate(PHASES):
+        cb, ct = Counter(lignes_e3(base[i])), Counter(lignes_e3(tete[i]))
+        db, dt = cb - prec_b, ct - prec_t
+        prec_b, prec_t = cb, ct
+        noms = etapes[i] if etapes else []
+        pages = any(e.startswith("pages_") for e in noms)
+        drive = any(e.startswith("drive") or "reprise" in e for e in noms)
+        brouillons = phase == "1-action" and any(e.startswith(("pages_retrait", "pages_restauration")) for e in noms)
+        def admise(l: str) -> bool:
+            return ((l.startswith(E3_BLOC) and (pages or drive)) or (l.startswith(E3_DRIVE) and drive)
+                    or (l.startswith(E3_BROUILLONS) and brouillons))
+        out += [f"{phase} : E3 en plus : {l}" for l in dt - db]
+        out += [f"{phase} : E3 manquante non admise : {l}" for l in db - dt if not admise(l)]
+    return out
 
 
 def comparer(sortie: Path, base_sha: str) -> int:
@@ -272,20 +413,21 @@ def comparer(sortie: Path, base_sha: str) -> int:
         if not (tete / nom_tete).is_dir() or not (base / nom_base).is_dir():
             differents.append(f"{nom_tete} : absent d'un côté")
             continue
-        eb, et = scenario(base / nom_base), scenario(tete / nom_tete)
-        for phase, a, b in zip(PHASES, eb, et):
-            compares += 1
-            e3a, e3b = a.pop("e3.txt", []), b.pop("e3.txt", [])
-            e = [k for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)]
-            if e:
-                differents.append(f"{nom_tete} {phase} : {', '.join(e)}")
-            differents += [f"{nom_tete} {phase} : {x}" for x in ecarts_e3(nom_tete, e3a, e3b)]
-        n, defauts = verifier_e4(tete / nom_tete)
+        (eb, db), (et, dt) = scenario(base / nom_base), scenario(tete / nom_tete)
+        differents += [f"{nom_base} base {d}" for d in db] + [f"{nom_tete} {d}" for d in dt]
+        n, defauts, etapes = verifier_e4(nom_tete, tete / nom_tete)
         racines += n
         differents += [f"{nom_tete} : {d}" for d in defauts]
+        differents += [f"{nom_tete} {x}" for x in ecarts_e3(eb, et, etapes)]
+        for phase, a, b in zip(PHASES, eb, et):
+            compares += 1
+            e = [k for k in sorted(set(a) | set(b)) if k != "e3.txt" and a.get(k) != b.get(k)]
+            if e:
+                differents.append(f"{nom_tete} {phase} : {', '.join(e)}")
         if nom_tete == nom_base:
-            issue = (base / nom_base / "1-action" / "issue.txt").read_text(encoding="utf-8")
-            m = re.search(r"^bras_atteint (\d+)$", issue, re.M)
+            issues = "".join((base / nom_base / p / "issue.txt").read_text(encoding="utf-8")
+                             for p in ("1-action", "2-reprise"))
+            m = re.search(r"^bras_atteint (\d+)$", issues, re.M)
             if m and not re.search(r"-nominal$|^entrelacement-|^journal-", nom_base):
                 if m.group(1) == "0":
                     non_atteints.append(nom_base)

@@ -82,5 +82,76 @@ class ComparateurGardeLesLiens(unittest.TestCase):
         self.assertEqual(sum(len(v) for v in manifestes), 3, "aucun manifeste écrasé")
 
 
+class ComparateurPasse4(unittest.TestCase):
+    """R2 passage 3, constats 6b et 7 : empreintes jamais fusionnées, lignes SQL rangées par table, racines E4 exigées."""
+
+    def dossier(self) -> Path:
+        return Path(tempfile.mkdtemp(prefix="comparer-essai-"))
+
+    def test_deux_contenus_normalises_egaux_gardent_deux_etiquettes(self):
+        phase = self.dossier() / "0-avant"
+        (phase / "racine").mkdir(parents=True)
+        for nom, date in (("x.pdf", "1"), ("y.pdf", "2")):
+            (phase / "racine" / nom).write_bytes(pdf("même", date))
+        reg = comparer.registre([phase])
+        self.assertEqual(len(set(reg.values())), 2, "octets différents : deux étiquettes")
+
+    def test_empreinte_declaree_resolue_sans_fichier(self):
+        phase = self.dossier() / "1-action"
+        (phase / "racine").mkdir(parents=True)
+        (phase / "empreintes.txt").write_text("source:drive.pdf " + "b" * 64 + "\n")
+        inst = comparer.Instantane(phase, comparer.registre([phase]))
+        self.assertEqual(inst.pre("b" * 64), "d-source:drive.pdf")
+        inst.pre("c" * 64)
+        self.assertEqual(inst.sans_porteur, {"c" * 64}, "empreinte sans porteur relevée (écart)")
+
+    def test_ligne_deplacee_entre_tables_de_meme_forme_est_un_ecart(self):
+        def etat(table: str) -> dict:
+            phase = self.dossier() / "p"
+            (phase / "racine").mkdir(parents=True)
+            con = sqlite3.connect(phase / "racine" / "a.sqlite")
+            con.execute("CREATE TABLE t1 (v TEXT)")
+            con.execute("CREATE TABLE t2 (v TEXT)")
+            con.execute(f"INSERT INTO {table} VALUES ('x')")
+            con.commit()
+            con.close()
+            return comparer.Instantane(phase).etat()
+        self.assertNotEqual(etat("t1"), etat("t2"))
+
+    def e4(self, nom: str, phases: dict[str, str], journal: dict[str, bytes] | None = None) -> list[str]:
+        d = self.dossier() / nom
+        courant = "action cause=aucune\n"  # le dump E4 est cumulatif : une phase non donnée reprend la précédente
+        for ph in comparer.PHASES:
+            (d / ph / "racine").mkdir(parents=True)
+            courant = phases.get(ph, courant)
+            (d / ph / "e4.txt").write_text(courant)
+            if journal and ph in journal:
+                (d / ph / "racine" / "page-shift.json").write_bytes(journal[ph])
+        return comparer.verifier_e4(nom, d)[1]
+
+    RACINE = "racine 0 videe=1 fermee=1 fins_en_trop=0\n  pages_retrait debut\n  pages_retrait succes\n"
+
+    def test_racine_exigee_absente_est_un_ecart(self):
+        self.assertEqual(self.e4("retrait-nominal", {"1-action": "action cause=aucune\n" + self.RACINE}), [])
+        self.assertTrue(self.e4("retrait-nominal", {}), "aucune racine à l'action : écart")
+
+    def test_lignes_inversees_sont_un_ecart(self):
+        inverse = "racine 0 videe=1 fermee=1 fins_en_trop=0\n  pages_retrait succes\n  pages_retrait debut\n"
+        self.assertTrue(self.e4("retrait-nominal", {"1-action": "action cause=aucune\n" + inverse}))
+
+    def test_succes_alors_que_l_action_a_leve_est_un_ecart(self):
+        self.assertTrue(self.e4("retrait-nominal", {"1-action": "action cause=ecriture\n" + self.RACINE}))
+
+    def test_journal_change_sous_reprise_requise_est_un_ecart(self):
+        reprise = ("racine 0 videe=1 fermee=1 fins_en_trop=0\n  pages_reprise debut\n"
+                   "  pages_reprise_echec erreur reprise_requise=1 cause=lecture\n")
+        phases = {"2-reprise": "action cause=aucune\n" + reprise, "3-reprise": "action cause=aucune\n" + reprise
+                  + reprise.replace("racine 0", "racine 1")}
+        journal = {"0-avant": b"a", "1-action": b"a", "2-reprise": b"a", "3-reprise": b"a"}
+        self.assertEqual(self.e4("journal-ancien-cards", phases, journal), [])
+        journal["2-reprise"] = b"b"
+        self.assertTrue(self.e4("journal-ancien-cards", phases, journal))
+
+
 if __name__ == "__main__":
     unittest.main()

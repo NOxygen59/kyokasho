@@ -15,10 +15,13 @@ import XCTest
 /// `EffectsHeadProbe`, dont seule la copie de travail L10 fournit la conformité.
 @MainActor protocol EffectsHeadProbe: AnyObject {
     /// Racines E4 créées pendant le scénario : fermeture, fins en trop et lignes, écrites dans `dest/e4.txt`.
-    func dumpE4(_ dest: URL) throws
+    /// `thrown` : erreur reçue par l'action (cause E4 attendue sur sa racine).
+    func dumpE4(_ dest: URL, thrown: Error?) throws
     /// Même conclusion que `importFromDrive` : vrai `withDriveReplacement` **avec** contexte, puis racine `drive_import`.
     func driveWithContext<T>(_ model: AppModel, documentId: String, replacement: PageShift.DriveReplacement?,
                              operation: @escaping () async throws -> T) async throws -> T
+    /// Cours neuf ou déjà présent, comme `importFromDrive` sans cours existant : E avant `perform`, vrai importeur.
+    func newCourseWithContext(_ importer: DocumentImporter, _ source: URL) throws
 }
 
 /// Bras réellement atteints : compteur partagé avec la panne hors du fil principal.
@@ -29,6 +32,18 @@ final class EffectHits: @unchecked Sendable {
     func hit() { lock.withLock { n += 1 } }
     func reset() { lock.withLock { n = 0 } }
     var count: Int { lock.withLock { n } }
+}
+
+/// Empreintes déclarées par nom pendant un scénario (document du harnais, sources Drive).
+final class EffectHashes: @unchecked Sendable {
+    static let shared = EffectHashes()
+    private let lock = NSLock()
+    private var stored: [(name: String, sha: String)] = []
+    func declare(_ name: String, _ sha: String) {
+        lock.withLock { if !stored.contains(where: { $0 == (name, sha) }) { stored.append((name, sha)) } }
+    }
+    func reset() { lock.withLock { stored = [] } }
+    var all: [(name: String, sha: String)] { lock.withLock { stored } }
 }
 
 @MainActor final class EffectLatch {
@@ -90,8 +105,12 @@ extension PageShiftRecoveryTests {
         let name: String
         var drive = false
         var arms: [EffectArm] = EffectArm.all
+        /// Document visé par l'action (garde « document ouvert » posée sur lui, pas sur le document du harnais).
+        var target: (AppModel, LibraryDocument, URL) throws -> String = { _, doc, _ in doc.id }
+        /// Bras armé pendant la **première reprise** au lieu de l'action (journal laissé par `setup`).
+        var armsResume = false
         var setup: EffectStep = { _, _, _, _ in }
-        let act: EffectStep
+        var act: EffectStep = { _, _, _, _ in }
     }
 
     /// Appel Drive du scénario : sans contexte, ou avec contexte si le mode le demande et que la copie le fournit.
@@ -136,7 +155,9 @@ extension PageShiftRecoveryTests {
                 _ = try await t.effectDrive(model, doc.id, plan) { try FileManager.default.removeItem(at: plan.source) }
             }),
             // Même PDF (empreinte = identifiant) : vrai `replace` sans plan dans `withDriveReplacement`.
-            EffectKind(name: "drive-identique", drive: true, setup: { t, model, _, root in
+            EffectKind(name: "drive-identique", drive: true, arms: EffectArm.all + [.sqlFails("UPDATE")],
+                       target: { _, _, root in try DocumentImporter.sha256(of: root.appendingPathComponent("drive.pdf")) },
+                       setup: { t, model, _, root in
                 try t.driveSource(root, pages: 3)
                 let importer = DocumentImporter(storage: model.storage, database: model.database)
                 _ = try importer.importFile(at: root.appendingPathComponent("drive.pdf"), driveFileId: "fichier-drive",
@@ -150,23 +171,133 @@ extension PageShiftRecoveryTests {
                 }
             }),
             // Cours neuf, puis déjà présent par empreinte : l'app appelle l'importeur sans `withDriveReplacement`.
-            EffectKind(name: "drive-neuf", arms: EffectArm.importOnly, setup: { t, _, _, root in
+            EffectKind(name: "drive-neuf", drive: true, arms: EffectArm.importOnly, setup: { t, _, _, root in
                 try t.driveSource(root, pages: 3)
-            }, act: { _, model, _, root in
-                let importer = DocumentImporter(storage: model.storage, database: model.database)
-                _ = try importer.importFile(at: root.appendingPathComponent("drive.pdf"), driveFileId: "fichier-drive",
-                                            driveRevision: "1")
-            }),
-            EffectKind(name: "drive-deja-present", arms: EffectArm.importOnly, setup: { t, model, _, root in
+            }, act: { t, model, _, root in try t.effectNewCourse(model, root) }),
+            EffectKind(name: "drive-deja-present", drive: true, arms: EffectArm.importOnly, setup: { t, model, _, root in
                 try t.driveSource(root, pages: 3)
                 let importer = DocumentImporter(storage: model.storage, database: model.database)
                 _ = try importer.importFile(at: root.appendingPathComponent("drive.pdf"))
-            }, act: { _, model, _, root in
+            }, act: { t, model, _, root in try t.effectNewCourse(model, root) }),
+            // Journal de ce remplacement altéré pendant l'opération : corrompu sur place, disparu, remplacé.
+            EffectKind(name: "drive-journal-corrompu", drive: true, arms: [.nominal],
+                       setup: { t, _, _, root in try t.driveSource(root, pages: 3) }, act: { t, model, doc, root in
+                let plan = try t.drivePlan(root), marker = t.markerURL
+                _ = try await t.effectDrive(model, doc.id, plan) {
+                    let handle = try FileHandle(forWritingTo: marker)
+                    try handle.truncate(atOffset: 0)
+                    try handle.write(contentsOf: Data("{".utf8))
+                    try handle.close()
+                }
+            }),
+            EffectKind(name: "drive-journal-disparu", drive: true, arms: [.nominal],
+                       setup: { t, _, _, root in try t.driveSource(root, pages: 3) }, act: { t, model, doc, root in
+                let plan = try t.drivePlan(root), marker = t.markerURL
+                _ = try await t.effectDrive(model, doc.id, plan) { try FileManager.default.removeItem(at: marker) }
+            }),
+            EffectKind(name: "drive-journal-remplace", drive: true, arms: [.nominal],
+                       setup: { t, _, _, root in try t.driveSource(root, pages: 3) }, act: { t, model, doc, root in
+                let plan = try t.drivePlan(root), marker = t.markerURL
+                _ = try await t.effectDrive(model, doc.id, plan) { try Data("{".utf8).write(to: marker, options: .atomic) }
+            }),
+            // Gardes de données aux sites obligatoires : lecture qui aboutit à faux, lecture qui lève.
+            EffectKind(name: "retrait-garde-finale-fausse", arms: [.nominal], act: { t, model, doc, _ in
+                PageShift.checkpoint = { if $0 == "build.after" { try t.effectSetPageCount(model, doc.id, 7) } }
+                defer { PageShift.checkpoint = nil }
+                try await PageShift.removePages(model, document: doc, pages: [0])
+            }),
+            EffectKind(name: "retrait-lecture-finale-levee", arms: [.nominal], act: { t, model, doc, _ in
+                PageShift.checkpoint = { if $0 == "build.after" { try t.effectRename(model, "document", "documentCache") } }
+                defer { PageShift.checkpoint = nil; try? t.effectRename(model, "documentCache", "document") }
+                try await PageShift.removePages(model, document: doc, pages: [0])
+            }),
+            EffectKind(name: "restauration-plan-different", arms: [.nominal], setup: { _, model, doc, _ in
+                try await PageShift.removePages(model, document: doc, pages: [0])
+            }, act: { t, model, doc, _ in
+                let archive = try t.archiveId(model, doc)
+                PageShift.checkpoint = { if $0 == "build.after" { try t.effectExtraCard(model, archive) } }
+                defer { PageShift.checkpoint = nil }
+                let current = try XCTUnwrap(model.database.document(id: doc.id))
+                try await PageShift.restorePages(model, document: current, archiveId: archive)
+            }),
+            EffectKind(name: "restauration-lecture-plan-levee", arms: [.nominal], setup: { _, model, doc, _ in
+                try await PageShift.removePages(model, document: doc, pages: [0])
+            }, act: { t, model, doc, _ in
+                let archive = try t.archiveId(model, doc)
+                PageShift.checkpoint = { if $0 == "build.after" { try t.effectRename(model, "pageEdit", "pageEditCache") } }
+                defer { PageShift.checkpoint = nil; try? t.effectRename(model, "pageEditCache", "pageEdit") }
+                let current = try XCTUnwrap(model.database.document(id: doc.id))
+                try await PageShift.restorePages(model, document: current, archiveId: archive)
+            }),
+            // Reprises sous chaque bras : journal laissé par une coupure (retrait, puis remplacement Drive).
+            EffectKind(name: "reprise-retrait", armsResume: true, setup: { t, model, doc, _ in
+                PageShift.checkpoint = { if $0 == "database.after" { throw PowerLoss.simulated } }
+                defer { PageShift.checkpoint = nil }
+                _ = try? await PageShift.removePages(model, document: doc, pages: [0])
+            }),
+            EffectKind(name: "reprise-drive", armsResume: true, setup: { t, model, doc, root in
+                try t.driveSource(root, pages: 3)
+                let plan = try t.drivePlan(root)
                 let importer = DocumentImporter(storage: model.storage, database: model.database)
-                _ = try importer.importFile(at: root.appendingPathComponent("drive.pdf"), driveFileId: "fichier-drive",
-                                            driveRevision: "1")
+                PageShift.checkpoint = { if $0 == "cards.after" { throw PowerLoss.simulated } }
+                defer { PageShift.checkpoint = nil }
+                _ = try? await PageShift.withDriveReplacement(model, documentId: doc.id, replacement: plan) {
+                    try importer.replace(documentId: doc.id, withFileAt: plan.source, driveRevision: "rév. 2",
+                                         replacingInto: plan.newDocumentId)
+                }
+            }),
+            // Reprise : synchronisation qui lève après retrait du journal ; ancien journal dont la lecture SQL lève.
+            EffectKind(name: "reprise-synchronisation-levee", arms: [.nominal], setup: { t, model, doc, _ in
+                PageShift.checkpoint = { if $0 == "database.after" { throw PowerLoss.simulated } }
+                defer { PageShift.checkpoint = nil }
+                _ = try? await PageShift.removePages(model, document: doc, pages: [0])
+            }, act: { t, model, _, _ in
+                PageShift.checkpoint = { if $0 == "complete.before" { try t.effectRename(model, "pageEdit", "pageEditCache") } }
+                PageShift.reconcile(model)
+                PageShift.checkpoint = nil
+                try t.effectRename(model, "pageEditCache", "pageEdit")
+            }),
+            EffectKind(name: "reprise-ancien-journal-lecture-levee", arms: [.nominal], setup: { t, model, doc, root in
+                let removed = try XCTUnwrap(model.database.document(id: doc.id))
+                let old = PageShift.Pending(documentId: doc.id, offset: 1, oldCount: 1, oldSize: removed.fileSize,
+                                            newCount: 2, newSize: 1, stage: "db")
+                try t.writePDF(model.storage.url(for: doc.id), pages: 1)
+                try JSONEncoder().encode(old).write(to: t.markerURL)
+            }, act: { t, model, _, _ in
+                try t.effectRename(model, "document", "documentCache")
+                PageShift.reconcile(model)
+                try t.effectRename(model, "documentCache", "document")
             }),
         ]
+    }
+
+    func effectNewCourse(_ model: AppModel, _ root: URL) throws {
+        let importer = DocumentImporter(storage: model.storage, database: model.database)
+        let source = root.appendingPathComponent("drive.pdf")
+        if Self.effectsDriveWithContext, let probe = self as? EffectsHeadProbe {
+            try probe.newCourseWithContext(importer, source)
+        } else {
+            _ = try importer.importFile(at: source, driveFileId: "fichier-drive", driveRevision: "1")
+        }
+    }
+
+    /// Écritures SQL synchrones (appelables depuis un point de contrôle).
+    func effectRename(_ model: AppModel, _ from: String, _ to: String) throws {
+        try model.database.writer.write { try $0.execute(sql: "ALTER TABLE \(from) RENAME TO \(to)") }
+    }
+    func effectSetPageCount(_ model: AppModel, _ id: String, _ count: Int) throws {
+        try model.database.writer.write {
+            try $0.execute(sql: "UPDATE document SET pageCount = ? WHERE id = ?", arguments: [count, id])
+        }
+    }
+    /// Une carte de plus dans l'archive : le plan de restauration relu reste valide mais change.
+    func effectExtraCard(_ model: AppModel, _ archive: String) throws {
+        try model.database.writer.write { db in
+            guard let pageId = try String.fetchOne(db, sql: "SELECT pageId FROM pageEditRow WHERE editId = ? LIMIT 1",
+                                                   arguments: [archive]) else { return }
+            try db.execute(sql: "INSERT INTO pageEditRow (editId, tableName, pageId, rowJSON) VALUES (?, 'card', ?, ?)",
+                           arguments: [archive, pageId, Data(#"{"id":{"integer":{"_0":999}}}"#.utf8)])
+        }
     }
 
     func driveSource(_ root: URL, pages: Int, name: String = "drive.pdf") throws {
@@ -178,7 +309,9 @@ extension PageShiftRecoveryTests {
     func drivePlan(_ root: URL, name: String = "drive.pdf", pages: Int = 3) throws -> PageShift.DriveReplacement {
         let source = root.appendingPathComponent(name)
         let size = Int64(try source.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
-        return PageShift.DriveReplacement(source: source, newDocumentId: try DocumentImporter.sha256(of: source),
+        let sha = try DocumentImporter.sha256(of: source)
+        EffectHashes.shared.declare("source:" + name, sha)
+        return PageShift.DriveReplacement(source: source, newDocumentId: sha,
                                           pageCount: pages, fileSize: size, driveRevision: "rév. 2")
     }
 
@@ -192,6 +325,7 @@ extension PageShiftRecoveryTests {
             "erreur " + (thrown.map { "\(String(reflecting: type(of: $0))) \($0)" } ?? "aucune"),
             "message " + (model.storageRecoveryError ?? "aucun"),
             "analyses_lancees \(DocumentScan.started.count - scans)",
+            "cause " + (thrown.map { Diagnostics.describe($0) } ?? "aucune"),
         ]
         if let hits { lines.append("bras_atteint \(hits)") }
         try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: dest.appendingPathComponent("issue.txt"))
@@ -199,10 +333,14 @@ extension PageShiftRecoveryTests {
         let e3 = DiagnosticRecorder.shared.errors.map { "ligne \($0)" }
             + DiagnosticRecorder.shared.events.map { "repli \($0.step) \($0.outcome.rawValue) cause=\($0.cause.text)" }
         try Data((e3.joined(separator: "\n") + "\n").utf8).write(to: dest.appendingPathComponent("e3.txt"))
-        try (self as? EffectsHeadProbe)?.dumpE4(dest)
+        try (self as? EffectsHeadProbe)?.dumpE4(dest, thrown: thrown)
+        // Empreintes nommées par le harnais : porteurs même quand le fichier n'est plus là (source retirée, document
+        // réécrit sous son identifiant d'origine). Le comparateur refuse toute empreinte sans porteur.
+        let declared = EffectHashes.shared.all.map { "\($0.name) \($0.sha)" }
+        try Data((declared.joined(separator: "\n") + "\n").utf8).write(to: dest.appendingPathComponent("empreintes.txt"))
     }
 
-    func arm(_ arm: EffectArm, model: AppModel, doc: LibraryDocument) throws {
+    func arm(_ arm: EffectArm, model: AppModel, target: String) throws {
         let hits = EffectHits.shared
         switch arm {
         case .nominal: break
@@ -214,8 +352,8 @@ extension PageShiftRecoveryTests {
             PageShift.fault = { if $0 == site { hits.hit(); throw NSError(domain: NSCocoaErrorDomain, code: code) } }
         case .offActorFault(let code):
             PageShift.offActorFault.set { _ in hits.hit(); throw NSError(domain: NSCocoaErrorDomain, code: code) }
-        case .documentOpen: model.openDocumentId = doc.id; hits.hit()
-        case .backupInProgress: LibraryBackupService.inProgress = true; hits.hit()
+        case .documentOpen: model.openDocumentId = target // atteinte comptée au refus reçu, pas ici
+        case .backupInProgress: LibraryBackupService.inProgress = true
         case .sqlFails(let statement):
             try model.database.writer.write {
                 try $0.execute(sql: "CREATE TRIGGER essaiPanne BEFORE \(statement) ON document BEGIN SELECT RAISE(ABORT, 'essai'); END")
@@ -232,25 +370,39 @@ extension PageShiftRecoveryTests {
         try model.database.writer.write { try $0.execute(sql: "DROP TRIGGER IF EXISTS essaiPanne") }
     }
 
-    /// Un scénario : action sous le bras, puis deux reprises (lancement puis « Réessayer »), un instantané après chacune.
-    /// `bras_atteint` : nombre de fois où le bras a réellement agi (les déclencheurs SQL : erreur `essai` reçue).
-    func runEffect(_ name: String, arm a: EffectArm, setup: @escaping (AppModel, LibraryDocument, URL) async throws -> Void,
-                   act: @escaping (AppModel, LibraryDocument, URL) async throws -> Void) async throws {
+    /// Un scénario : instantané `0-avant` (après la préparation), action, puis deux reprises (lancement, « Réessayer »).
+    /// Le bras agit pendant l'action, ou pendant la première reprise (`armsResume`). `bras_atteint` : déclenchements
+    /// réels comptés par le bras ; une garde compte seulement si l'action a reçu un refus ; un déclencheur SQL seulement
+    /// si l'erreur `essai` est revenue.
+    func runEffect(_ name: String, kind: EffectKind, arm a: EffectArm) async throws {
         try await withFixture { model, doc, root in
             _ = try seed(model, doc)
-            try await setup(model, doc, root)
+            EffectHashes.shared.reset()
+            EffectHashes.shared.declare("document-harnais", doc.id)
+            try await kind.setup(self, model, doc, root)
             DiagnosticRecorder.shared.reset()
             let scans = DocumentScan.started.count
+            try dumpEffects(name, "0-avant", model: model, root: root, thrown: nil, scans: scans, hits: nil)
+            let target = try kind.target(model, doc, root)
             EffectHits.shared.reset()
-            try self.arm(a, model: model, doc: doc)
+            func counted(_ thrown: Error?) -> Int {
+                switch a {
+                case .documentOpen, .backupInProgress: return thrown == nil ? 0 : 1
+                case .sqlFails: return thrown.map { "\($0)".contains("essai") ? 1 : 0 } ?? 0
+                default: return EffectHits.shared.count
+                }
+            }
             var thrown: Error?
-            do { try await act(model, doc, root) } catch { thrown = error }
+            if !kind.armsResume { try self.arm(a, model: model, target: target) }
+            do { try await kind.act(self, model, doc, root) } catch { thrown = error }
             try disarm(model: model)
-            var hits = EffectHits.shared.count
-            if case .sqlFails = a, let thrown, "\(thrown)".contains("essai") { hits += 1 }
-            try dumpEffects(name, "1-action", model: model, root: root, thrown: thrown, scans: scans, hits: hits)
+            try dumpEffects(name, "1-action", model: model, root: root, thrown: thrown, scans: scans,
+                            hits: kind.armsResume ? nil : counted(thrown))
+            if kind.armsResume { try self.arm(a, model: model, target: target) }
             PageShift.reconcile(model)
-            try dumpEffects(name, "2-reprise", model: model, root: root, thrown: nil, scans: scans, hits: nil)
+            let resumeHits = kind.armsResume ? counted(nil) : nil
+            try disarm(model: model)
+            try dumpEffects(name, "2-reprise", model: model, root: root, thrown: nil, scans: scans, hits: resumeHits)
             PageShift.reconcile(model)
             try dumpEffects(name, "3-reprise", model: model, root: root, thrown: nil, scans: scans, hits: nil)
         }
@@ -260,14 +412,12 @@ extension PageShiftRecoveryTests {
     func runEffectsMatrix(prefix: String, driveOnly: Bool) async throws {
         for kind in Self.effectKinds where !driveOnly || kind.drive {
             for a in kind.arms {
-                try await runEffect("\(prefix)\(kind.name)-\(a.name)", arm: a,
-                                    setup: { try await kind.setup(self, $0, $1, $2) },
-                                    act: { try await kind.act(self, $0, $1, $2) })
+                try await runEffect("\(prefix)\(kind.name)-\(a.name)", kind: kind, arm: a)
             }
         }
         for (name, scenario) in effectInterleavings {
-            try await runEffect("\(prefix)entrelacement-\(name)", arm: .nominal, setup: { _, _, _ in },
-                                act: { try await scenario(self, $0, $1, $2) })
+            try await runEffect("\(prefix)entrelacement-\(name)", kind: EffectKind(name: name, arms: [.nominal], act: scenario),
+                                arm: .nominal)
         }
     }
 
@@ -279,21 +429,21 @@ extension PageShiftRecoveryTests {
         try await runEffectsMatrix(prefix: "", driveOnly: false)
         // Reprises seules, depuis un journal posé à la main.
         for stage in ["cards", "report", "files"] {
-            try await runEffect("journal-ancien-\(stage)", arm: .nominal,
-                                setup: { _, _, root in try self.marker(root, stage: stage) }, act: { _, _, _ in })
+            try await runEffect("journal-ancien-\(stage)", kind: EffectKind(name: stage, setup: { t, _, _, root in
+                try t.marker(root, stage: stage) }), arm: .nominal)
         }
-        try await runEffect("journal-illisible", arm: .nominal, setup: { _, _, root in
+        try await runEffect("journal-illisible", kind: EffectKind(name: "illisible", setup: { _, _, _, root in
             try Data("{".utf8).write(to: root.appendingPathComponent("page-shift.json"))
-        }, act: { _, _, _ in })
+        }), arm: .nominal)
         for absent in [false, true] {
-            try await runEffect("journal-remplacement\(absent ? "-pdf-absent" : "")", arm: .nominal, setup: { model, doc, root in
-                try self.driveSource(root, pages: 3)
-                let plan = try self.drivePlan(root)
+            try await runEffect("journal-remplacement\(absent ? "-pdf-absent" : "")", kind: EffectKind(name: "r", setup: { t, model, doc, root in
+                try t.driveSource(root, pages: 3)
+                let plan = try t.drivePlan(root)
                 let current = try XCTUnwrap(model.database.document(id: doc.id))
-                try self.writeReplacementJournal(root, oldId: doc.id, oldCount: current.pageCount,
-                                                 oldSize: current.fileSize, plan: plan)
+                try t.writeReplacementJournal(root, oldId: doc.id, oldCount: current.pageCount,
+                                              oldSize: current.fileSize, plan: plan)
                 if absent { try FileManager.default.removeItem(at: plan.source) }
-            }, act: { _, _, _ in })
+            }), arm: .nominal)
         }
     }
 

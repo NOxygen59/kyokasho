@@ -11,9 +11,9 @@ import XCTest
 /// **avec** contexte, comme `importFromDrive` (familles Drive et entrelacements rejoués sous `contexte-*`, comparés aux
 /// mêmes scénarios sans contexte de la base).
 extension PageShiftRecoveryTests: EffectsHeadProbe {
-    func dumpE4(_ dest: URL) throws {
+    func dumpE4(_ dest: URL, thrown: Error?) throws {
         let recorder = JourneyRecorder.shared
-        var lines: [String] = []
+        var lines = ["action cause=" + (thrown.map { DiagnosticCause.from($0).text } ?? "aucune")]
         for (i, j) in recorder.made.enumerated() {
             let flushed = j.flush()
             lines.append("racine \(i) videe=\(flushed ? 1 : 0) fermee=\(j.isClosed ? 1 : 0) fins_en_trop=\(j.extraFinishes)")
@@ -37,6 +37,20 @@ extension PageShiftRecoveryTests: EffectsHeadProbe {
             journey.finish(.returnedDrive(.classify(hadExisting: true, isNew: false, planned: replacement != nil,
                                                     completeReturned: context.completeReturned)), context: context)
             return value
+        } catch {
+            journey.finish(.thrown(error), context: context)
+            throw error
+        }
+    }
+
+    func newCourseWithContext(_ importer: DocumentImporter, _ source: URL) throws {
+        let journey = PageMutationJourney(.drive, make: PageShift.makeJourney)
+        let context = PageMutationContext()
+        context.markWrites(.importStarted)
+        do {
+            let r = try importer.importFile(at: source, driveFileId: "fichier-drive", driveRevision: "1")
+            journey.finish(.returnedDrive(.classify(hadExisting: false, isNew: r.isNew, planned: false,
+                                                    completeReturned: context.completeReturned)), context: context)
         } catch {
             journey.finish(.thrown(error), context: context)
             throw error
