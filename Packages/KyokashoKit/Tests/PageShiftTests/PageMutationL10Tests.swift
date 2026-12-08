@@ -60,6 +60,10 @@ import XCTest
     /// Lignes de la racine d'indice `i` seulement (les autres peuvent être encore ouvertes) : flux complet non filtré
     /// de **son** récepteur ; `op` de chaque ligne = `op` de l'objet (assertion, jamais clé de tri).
     func root(_ i: Int, file: StaticString = #filePath, line: UInt = #line) -> [String] {
+        guard made.indices.contains(i) else { // racine attendue jamais créée par la fabrique : échec, pas un plantage
+            XCTFail("racine \(i) absente (\(made.count) créées)", file: file, line: line)
+            return []
+        }
         let r = made[i]
         consumed.insert(i)
         XCTAssertTrue(r.journey.flush(), file: file, line: line)
@@ -80,6 +84,7 @@ import XCTest
 
     /// Capture P2.1 de la racine `i` (une seule par objet : `finish` est l'unique entrée terminale).
     func capture(_ i: Int, file: StaticString = #filePath, line: UInt = #line) -> PageMutationCapture? {
+        guard made.indices.contains(i) else { XCTFail("racine \(i) absente", file: file, line: line); return nil }
         let id = ObjectIdentifier(made[i].journey)
         let found = captures.filter { $0.journey == id }
         XCTAssertLessThanOrEqual(found.count, 1, "une capture par objet", file: file, line: line)
