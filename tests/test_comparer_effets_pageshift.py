@@ -555,6 +555,47 @@ class LiensEtNormalisation(Base):
         b = self.etats(nj("/var/folders/x/page-shift-test-rb"), "rb")[1]
         self.assertEqual(a, b, "valeur entière égale à la racine : projetée")
 
+    def test_journal_non_json_valeur_entiere(self):
+        """Passage 11, constat 1 : un journal non JSON est une seule valeur. Hors ancrage au début, littéral en bloc :
+        un blanc dans un chemin extérieur ne fait pas filtrer la date qui suit ; `source:"<racine>"` reste littéral."""
+        def nj(v):
+            return {"1-action": {"fichiers": {"page-shift.json": v.encode()}}}
+        a = self.etats(nj('source:"/ailleurs/Mon livre 2026-12-09T01:00:00.pdf"'), "ea")[1]
+        b = self.etats(nj('source:"/ailleurs/Mon livre 2026-12-09T02:00:00.pdf"'), "eb")[1]
+        self.assertNotEqual(a, b, "blanc dans la valeur : tout reste littéral")
+        a = self.etats(nj('source:"/var/folders/x/page-shift-test-sa"'), "sa")[1]
+        b = self.etats(nj('source:"/var/folders/x/page-shift-test-sb"'), "sb")[1]
+        self.assertNotEqual(a, b, "texte non JSON qui ne commence pas par la racine : littéral")
+        a = self.etats(nj("/var/folders/x/page-shift-test-pa/doc a.pdf"), "pa")[1]
+        b = self.etats(nj("/var/folders/x/page-shift-test-pb/doc a.pdf"), "pb")[1]
+        self.assertEqual(a, b, "texte entier qui commence par racine + / : projeté")
+
+    def test_main_sortie_liee_jamais_sondee(self):
+        """Passage 11, constat 2 : voie de génération (`main --sortie <lien>`) : refus sans aucun `exists`/`iterdir`
+        sur le lien (échouerait avec l'ancien ordre, même refusé ensuite)."""
+        import sys
+        from unittest import mock
+        cible = self.tmp / "cible"
+        cible.mkdir()
+        (cible / "x").write_text("x")
+        lien = (self.tmp / "lien").absolute()
+        os.symlink(cible, lien)
+        vrai_exists, vrai_iterdir = Path.exists, Path.iterdir
+        sondes = []
+        def exists(p, *a, **k):
+            if Path(p).absolute() == lien:
+                sondes.append("exists")
+            return vrai_exists(p, *a, **k)
+        def iterdir(p):
+            if Path(p).absolute() == lien:
+                sondes.append("iterdir")
+            return vrai_iterdir(p)
+        with mock.patch.object(sys, "argv", ["comparer", "--sortie", str(lien)]), \
+             mock.patch.object(Path, "exists", exists), mock.patch.object(Path, "iterdir", iterdir):
+            self.assertEqual(c.main(), 2)
+        self.assertEqual(sondes, [])
+        self.assertEqual(sorted(x.name for x in cible.iterdir()), ["x"])
+
     def test_sortie_liee_refusee_sans_suivi(self):
         """Passage 10, constat 1 : `jouer` teste le lien avant `exists` (cible vide jamais énumérée ni écrite)."""
         cible = self.tmp / "cible"
@@ -593,7 +634,7 @@ class LiensEtNormalisation(Base):
             return {"1-action": {"fichiers": {"page-shift.json": f"illisible {chemin} fin".encode()}}}
         a = self.etats(journal("/var/folders/x/page-shift-test-a/drive.pdf"), "a")[1]
         b = self.etats(journal("/var/folders/x/page-shift-test-b/drive.pdf"), "b")[1]
-        self.assertEqual(a, b)
+        self.assertNotEqual(a, b, "passage 11 : texte non JSON qui ne commence pas par la racine, littéral en bloc")
         x = self.etats(journal("/ailleurs/2026-12-09T01:00:00/drive.pdf"), "x")[1]
         y = self.etats(journal("/ailleurs/2026-12-09T02:00:00/drive.pdf"), "y")[1]
         self.assertNotEqual(x, y, "chemin hors racine sans filtre générique")

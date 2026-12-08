@@ -68,10 +68,6 @@ DATES_SQL = frozenset({
     ("card", "createdAt"), ("card", "due"), ("card", "modifiedAt"), ("deck", "createdAt"),
     ("noteTemplate", "modifiedAt"), ("reviewLog", "reviewedAt"),
 })
-# Chemin absolu dans un texte non JSON (journal illisible) : protégé comme littéral s'il n'est pas sous la racine.
-# Jeton entier contenant une barre oblique, délimité par un blanc, un guillemet ou une ponctuation de valeur
-# (passage 10 : `source:"/ailleurs/…"` est capturé dès le guillemet).
-CHEMIN = re.compile(r"(?<![^\s\"'=:(\[{<,])[^\s\"'<>,}\]]*/[^\s\"'<>,}\]]*")
 PDF_META = re.compile(rb"/(?:CreationDate|ModDate)\s*\([^)]*\)|/ID\s*\[[^\]]*\]")
 # Lignes héritées que § 3 remplace par une issue E4 dans une racine L10, et replis brouillons d'un retrait/restauration.
 BLOC = "modification des pages à reprendre"
@@ -413,14 +409,6 @@ class Instantane:
             return f"⟪{len(self.litteraux) - 1}⟫"
         return v
 
-    def jeton_non_json(self, v: str) -> str:
-        """Passage 8, constat 5 a : sans structure, seul un jeton qui **commence par racine + `/`** est sous la racine ;
-        un jeton égal à la racine (suivi d'un blanc) reste littéral, comme une valeur JSON « racine autre »."""
-        if any(v.startswith(f + "/") for f in self.formes()):
-            return v
-        self.litteraux.append(v)
-        return f"⟪{len(self.litteraux) - 1}⟫"
-
     def formes(self) -> list[str]:
         if not self.racine_txt:
             return []
@@ -441,10 +429,12 @@ class Instantane:
                 v = self.proteger_journal(v)
             t = json.dumps(self.nommes(v, dossier), sort_keys=True, ensure_ascii=False)
         except ValueError:
-            # r8.1 point 5 (P1.4) : journal non JSON, chemins hors racine laissés littéraux aussi ; une valeur entière
-            # exactement égale à la racine reste projetable (contrat P1.4, passage 10).
-            if journal and t.strip() not in self.formes():
-                t = CHEMIN.sub(lambda m: self.jeton_non_json(m.group(0)), t)
+            # r8.1 point 5 (P1.4), passage 11 : un journal non JSON n'a pas de champs ; le texte **entier** est la valeur.
+            # Ancré (égal à la racine, ou racine + `/` au début) : projeté ; sinon littéral en bloc, sans aucun filtre
+            # (ni découpage par blancs ou guillemets, ni dates, ni empreintes).
+            if journal and not self.ancree(t):
+                self.litteraux.append(t)
+                return f"⟪{len(self.litteraux) - 1}⟫"
         return self.pre(t, dates=dates)
 
     def nommes(self, v, dossier: str | None):
