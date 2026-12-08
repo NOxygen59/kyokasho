@@ -48,6 +48,7 @@ PRODUCTION = ("App", "Packages/KyokashoKit/Sources")
 INVENTAIRE = DEPOT / "scripts/inventaire_effets_l10.txt"
 OBLIGATIONS = DEPOT / "scripts/obligations_l10.txt"
 REFERENCE = DEPOT / "scripts/reference_base_l10.txt"
+CONSERVATION = frozenset({"reprise-repetee-refus"})  # journal conservé sans réécriture (P3, octets identiques)
 BASE_FIXE = "ea5c8fe"  # r8.1 point 6 : seule base admise (P1.11)
 ACCEPTATION = re.compile(r"base=ea5c8fe harnais=[0-9a-f]{64} reference=[0-9a-f]{64} retraits=[0-9a-f]{64}")
 FILTRE = "PageShiftRecoveryTests/testEffets"
@@ -298,7 +299,7 @@ def registre(phases: list[Path]) -> dict[str, str]:
     declarees: dict[str, list[str]] = {}
     contenus: dict[str, str] = {}
     for phase in phases:
-        f = phase / "empreintes.txt"
+        f = sans_lien(phase / "empreintes.txt", fichier=True)
         for ligne in (f.read_text(encoding="utf-8").splitlines() if f.exists() else []):
             if ligne.strip():
                 nom, sha = ligne.rsplit(" ", 1)
@@ -327,6 +328,7 @@ class Instantane:
         self.defauts: list[str] = []
         self.litteraux: list[str] = []
         self.entrees, d = entrees(self.racine)
+        self.fichiers = {rel for rel, sorte, _ in self.entrees if sorte == "fichier"}
         self.defauts += d
         self.temporaires: list[tuple[str, str, Path]] = []
         temp, d = entrees(phase / "temporaires")
@@ -404,12 +406,22 @@ class Instantane:
             return f"⟪{len(self.litteraux) - 1}⟫"
         return v
 
-    def ancree(self, v: str) -> bool:
+    def jeton_non_json(self, v: str) -> str:
+        """Passage 8, constat 5 a : sans structure, seul un jeton qui **commence par racine + `/`** est sous la racine ;
+        un jeton égal à la racine (suivi d'un blanc) reste littéral, comme une valeur JSON « racine autre »."""
+        if any(v.startswith(f + "/") for f in self.formes()):
+            return v
+        self.litteraux.append(v)
+        return f"⟪{len(self.litteraux) - 1}⟫"
+
+    def formes(self) -> list[str]:
         if not self.racine_txt:
-            return False
-        formes = [self.racine_txt] + (["/private" + self.racine_txt] if self.racine_txt.startswith("/var/") else [])
-        formes += ["file://" + f for f in formes]
-        return any(v == f or v.startswith(f + "/") for f in formes)
+            return []
+        f = [self.racine_txt] + (["/private" + self.racine_txt] if self.racine_txt.startswith("/var/") else [])
+        return f + ["file://" + x for x in f]
+
+    def ancree(self, v: str) -> bool:
+        return any(v == f or v.startswith(f + "/") for f in self.formes())
 
     def contenu(self, donnees: bytes, dossier: str | None = None, journal: bool = False, dates: bool = True) -> str:
         try:
@@ -423,7 +435,7 @@ class Instantane:
             t = json.dumps(self.nommes(v, dossier), sort_keys=True, ensure_ascii=False)
         except ValueError:
             if journal:  # r8.1 point 5 (P1.4) : journal non JSON, chemins hors racine laissés littéraux aussi
-                t = CHEMIN.sub(lambda m: self.proteger_journal(m.group(0)), t)
+                t = CHEMIN.sub(lambda m: self.jeton_non_json(m.group(0)), t)
         return self.pre(t, dates=dates)
 
     def nommes(self, v, dossier: str | None):
@@ -437,7 +449,7 @@ class Instantane:
         for k, x in v.items():
             if dossier is not None and isinstance(x, str) and SHA.fullmatch(x):
                 f = self.racine / dossier / k
-                regulier = f.exists() and stat.S_ISREG(os.lstat(f).st_mode)
+                regulier = str(Path(dossier) / k) in self.fichiers  # porteur inventorié, jamais à travers un lien
                 x += "⟨=⟩" if regulier and sha_fichier(f) == x else "⟨≠⟩"
             sortie[k] = self.nommes(x, dossier)
         return sortie
@@ -561,18 +573,28 @@ def dossier_reel(p: Path) -> bool:
     return not p.is_symlink() and p.is_dir()
 
 
-def sans_lien(f: Path) -> Path:
-    """r8.1 (passage 7, constat 6) : refus **avant lecture** si le fichier, sa phase, son scénario ou son côté de série
-    est un lien (jamais suivi)."""
-    for p in (f, *list(f.parents)[:3]):
+RACINE_SERIE: Path | None = None  # posée par `main` (sortie de la série) ; garde de lecture jusqu'à elle
+
+
+def sans_lien(f: Path, fichier: bool = False) -> Path:
+    """r8.1 (passages 7 et 8, constats 6 et 3) : refus **avant lecture**, de la racine de la série vers la feuille,
+    de tout composant lié (jamais suivi) ; `fichier` : la pièce, si elle existe, doit être un fichier ordinaire."""
+    chaine = [f, *f.parents]
+    if RACINE_SERIE is not None and RACINE_SERIE in chaine:
+        chaine = chaine[:chaine.index(RACINE_SERIE) + 1]
+    else:
+        chaine = chaine[:4]
+    for p in reversed(chaine):
         if p.is_symlink():
             raise Panne(f"lien refusé avant lecture : {p}")
+    if fichier and f.exists() and not stat.S_ISREG(os.lstat(f).st_mode):
+        raise Panne(f"pièce non ordinaire : {f}")
     return f
 
 
 def issue(dossier: Path, phase: str) -> list[str]:
     """r8.1 point 6 : un fichier de dump absent est une panne, jamais un flux vide."""
-    f = sans_lien(dossier / phase / "issue.txt")
+    f = sans_lien(dossier / phase / "issue.txt", fichier=True)
     if not f.exists():
         raise Panne(f"dump absent : {f}")
     return f.read_text(encoding="utf-8").splitlines()
@@ -583,7 +605,7 @@ def champ(lignes: list[str], nom: str) -> str | None:
 
 
 def flux_e3(dossier: Path, phase: str) -> list[str]:
-    f = sans_lien(dossier / phase / "e3.txt")
+    f = sans_lien(dossier / phase / "e3.txt", fichier=True)
     if not f.exists():
         raise Panne(f"dump absent : {f}")
     return [l for l in f.read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -677,6 +699,12 @@ def ecarts_profil(l: Ligne, dossier: Path, cote: str) -> list[str]:
         for nom in ("temporaires_preexistants_modifies", "temporaires_preexistants_disparus"):
             if champ(lignes, nom) != "0":
                 out.append(f"{phase} : {nom} {champ(lignes, nom)}")
+    # r8.1 (passage 8, constat 5 b) : conservation exigée **par série** (pas seulement l'accord entre séries) pour le
+    # journal refusé répété : mêmes octets du marqueur aux quatre phases.
+    if l.paire in CONSERVATION:
+        octets = [journal(dossier, ph) for ph in PHASES]
+        if None in octets or len(set(octets)) != 1:
+            out.append("journal conservé : octets du marqueur absents ou changés entre phases")
     if (p := profil_journal(dossier)) != l.journal0:
         out.append(f"0-avant : journal {p}, attendu {l.journal0}")
     return out
@@ -1065,7 +1093,7 @@ def produire(sortie: Path, base_sha: str, tete: bool, cles: list[str] | None) ->
 def ecarts_provenance(sortie: Path, base_sha: str, tete: bool, cles: list[str] | None) -> list[str]:
     """`--comparer-seulement` : une série dont l'en-tête ne correspond pas au harnais et à l'arbre actuels est refusée."""
     out = []
-    f = sortie / "provenance.txt"
+    f = sans_lien(sortie / "provenance.txt", fichier=True)
     prov = dict(l.split(" ", 1) for l in f.read_text(encoding="utf-8").splitlines()) if f.exists() else {}
     if prov.get("base") != base_sha:
         out.append(f"provenance : base {prov.get('base')}, attendue {base_sha}")
@@ -1085,7 +1113,7 @@ def ecarts_provenance(sortie: Path, base_sha: str, tete: bool, cles: list[str] |
     if prov.get("sous_ensemble") != (",".join(cles) if cles else "-"):
         out.append("provenance : sous-ensemble différent")
     for cote, mode in (("base", "sans"),) + ((("tete", "sans"), ("tete", "contexte")) if tete else ()):
-        s = sortie / cote / f"serie-{mode}.txt"
+        s = sans_lien(sortie / cote / f"serie-{mode}.txt", fichier=True)
         en_tete = dict(l.split(" ", 1) for l in s.read_text(encoding="utf-8").splitlines()) if s.exists() else {}
         if en_tete.get("harnais") != prov.get(f"harnais_{cote}") or en_tete.get("serie") != mode \
                 or en_tete.get("sous_ensemble") != ("1" if cles else "0"):
@@ -1158,13 +1186,15 @@ def ecarts_entete_releve(texte: str, sortie: Path) -> list[str]:
 def ecarts_enumeration(dossier: Path, attendues: set[str], modes: tuple[str, ...]) -> list[str]:
     """Inventaire = scénarios énumérés ; dossiers exactement ceux-là ; quatre phases exactes."""
     out, enumerees = [], []
+    liens = ecarts_liens(dossier)  # r8.1 (passage 8, constat 3) : aucune lecture d'une branche déclarée liée
+    if liens:
+        raise Panne("liens dans la série : " + " ; ".join(liens[:5]))
     for m in modes:
-        f = dossier / f"scenarios-{m}.txt"
+        f = sans_lien(dossier / f"scenarios-{m}.txt", fichier=True)
         enumerees += f.read_text(encoding="utf-8").split() if f.exists() else []
     out += [f"{dossier.name} : énuméré deux fois {c}" for c, n in Counter(enumerees).items() if n > 1]
     out += [f"{dossier.name} : énuméré hors inventaire {c}" for c in sorted(set(enumerees) - attendues)]
     out += [f"{dossier.name} : inventaire non énuméré {c}" for c in sorted(attendues - set(enumerees))]
-    out += ecarts_liens(dossier)
     dossiers = {p.name for p in dossier.iterdir() if stat.S_ISDIR(os.lstat(p).st_mode)}
     out += [f"{dossier.name} : dossier hors inventaire {c}" for c in sorted(dossiers - attendues)]
     out += [f"{dossier.name} : dossier absent {c}" for c in sorted(attendues - dossiers)]
@@ -1238,6 +1268,11 @@ def comparer(sortie: Path, base_sha: str, inventaire: list[Ligne], cles: list[st
         if not dossier_reel(db) or not dossier_reel(dt) or l.paire not in ref:
             out.append(f"{l.cle} : absent (base, tête ou relevé)")
             continue
+        # r8.1 (passage 8, constat 4) : pièces complètes des deux côtés avant toute consommation.
+        manquants = [f"{l.paire} base {x}" for x in ecarts_dump_complet(db)] + [f"{l.cle} {x}" for x in ecarts_dump_complet(dt)]
+        if manquants:
+            out += manquants
+            continue
         # La base rejouée égale le relevé figé (sinon la série n'est pas celle qui a été acceptée).
         for phase in PHASES:
             if [x for x in issue(db, phase) if not x.startswith("racine ")] != ref[l.paire][phase]["issue"] \
@@ -1271,6 +1306,8 @@ def main() -> int:
         acceptation, inventaire = lire_tsv(INVENTAIRE)
         _, obligations = lire_tsv(OBLIGATIONS)
         sortie = (args.sortie or Path(tempfile.mkdtemp(prefix="effets-pageshift-"))).absolute()
+        global RACINE_SERIE
+        RACINE_SERIE = sortie
         if sortie.is_symlink() or (sortie / "provenance.txt").is_symlink():
             raise Panne(f"lien refusé : {sortie}")
         if not args.reference:

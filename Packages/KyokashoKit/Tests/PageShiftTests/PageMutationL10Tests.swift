@@ -999,7 +999,7 @@ extension PageShiftRecoveryTests {
             let importer = DocumentImporter(storage: model.storage, database: model.database)
             let loss = cause(PowerLoss.simulated)
             let start = JourneyRecorder.shared.made.count
-            var numberB: PageJournalProof?
+            var numberB: PageJournalProof?, bytesB: Data?
             var linesB: [String] = []
             model.onDrain = {
                 model.onDrain = nil
@@ -1010,6 +1010,7 @@ extension PageShiftRecoveryTests {
                 }
                 // Point maîtrisé : B a fini (journal gardé), A n'a pas encore repris.
                 numberB = try? self.markerNumber()
+                bytesB = try? Data(contentsOf: self.markerURL)
                 PageShift.checkpoint = { name in if name == "journal.before" { throw PowerLoss.simulated } }
             }
             let journalB: Data
@@ -1027,6 +1028,7 @@ extension PageShiftRecoveryTests {
                           "le marqueur restant est celui de B")
             // W absent + numéro de B (A coupé avant son journal) : J faux pour A ; W de B + numéro de B : J vrai pour B.
             let wB = try XCTUnwrap(numberB, "numéro de B échantillonné")
+            XCTAssertEqual(journalB, try XCTUnwrap(bytesB), "octets du marqueur de B conservés depuis la fin de B")
             assertJ(start, proof: nil, observation: .lu(numero: wB), attested: false)
             assertJ(start + 1, proof: wB, observation: .lu(numero: wB), attested: true)
         }

@@ -503,6 +503,31 @@ class LiensEtNormalisation(Base):
         b = self.etats(journal("/var/folders/x/page-shift-test-b autre"), "b2")[1]
         self.assertNotEqual(a, b, "racine suivie d'un espace : littérale")
 
+    def test_jeton_non_json_egal_a_la_racine_litteral(self):
+        """Passage 8, constat 5 a : en non JSON, la racine suivie d'un blanc reste littérale."""
+        def journal(v):
+            return {"1-action": {"fichiers": {"page-shift.json": f"illisible {v} fin".encode()}}}
+        a = self.etats(journal("/var/folders/x/page-shift-test-a autre"), "a")[1]
+        b = self.etats(journal("/var/folders/x/page-shift-test-b autre"), "b")[1]
+        self.assertNotEqual(a, b)
+
+    def test_conservation_par_serie(self):
+        """Passage 8, constat 5 b : journal du refus répété conservé à l'identique dans chaque série."""
+        l = ligne("reprise-repetee-refus")
+        bon = ecrire(self.tmp / "bon", {p: {"fichiers": {"page-shift.json": b"J"}} for p in PHASES})
+        self.assertFalse([x for x in c.ecarts_profil(l, bon, "tete") if "conservé" in x])
+        faux = ecrire(self.tmp / "faux", {p: {"fichiers": {"page-shift.json": b"J" + p.encode()}} for p in PHASES})
+        self.assertTrue([x for x in c.ecarts_profil(l, faux, "tete") if "conservé" in x])
+
+    def test_lien_de_scenarios_refuse_avant_lecture(self):
+        """Passage 8, constat 3 : `scenarios-*.txt` lié refusé avant lecture ; branche liée jamais énumérée."""
+        serie = self.tmp / "base"
+        ecrire(serie / "retrait-nominal", {})
+        (self.tmp / "vrai.txt").write_text("retrait-nominal", encoding="utf-8")
+        os.symlink(self.tmp / "vrai.txt", serie / "scenarios-sans.txt")
+        with self.assertRaises(c.Panne):
+            c.ecarts_enumeration(serie, {"retrait-nominal"}, ("sans",))
+
     def test_journal_non_json_chemin_hors_racine_litteral(self):
         def journal(chemin):
             return {"1-action": {"fichiers": {"page-shift.json": f"illisible {chemin} fin".encode()}}}
@@ -569,6 +594,20 @@ class PorteDuReleve(Base):
         os.symlink(v / "2-reprise", l / "2-reprise")
         with self.assertRaises(c.Panne):
             c.flux_e3(l, "2-reprise")
+
+    def test_comparaison_de_tete_exige_les_pieces_des_deux_cotes(self):
+        """Passage 8, constat 4 : `empreintes.txt` et `racine` absents des deux côtés à une reprise = écart en voie tête."""
+        sortie = self.tmp / "serie"
+        for cote in ("base", "tete"):
+            d = ecrire(sortie / cote / "retrait-nominal", {})
+            (d / "2-reprise" / "empreintes.txt").unlink()
+            import shutil
+            shutil.rmtree(d / "2-reprise" / "racine")
+            (sortie / cote / "scenarios-sans.txt").write_text("retrait-nominal", encoding="utf-8")
+        (sortie / "tete" / "scenarios-contexte.txt").write_text("", encoding="utf-8")
+        _, inventaire = c.lire_tsv(c.INVENTAIRE)
+        e = c.comparer(sortie, c.BASE_FIXE, inventaire, ["retrait-nominal"])
+        self.assertTrue([x for x in e if "pièce de dump absente" in x and "empreintes.txt" in x], e[:5])
 
     def test_dump_absent_est_une_panne(self):
         with self.assertRaises(c.Panne):
