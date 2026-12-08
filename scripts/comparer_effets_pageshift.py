@@ -57,6 +57,24 @@ def court(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()[:12]
 
 
+def etiquette(f: Path, brut: bytes) -> bytes:
+    """Contenu qui nomme un fichier porteur d'empreinte : PDF sans dates ; texte (JSON trié) sans dates, racine, UUID
+    ni empreintes. Deux générations équivalentes d'un même fichier reçoivent la même étiquette."""
+    if f.suffix == ".pdf":
+        return PDF_META.sub(b"", brut)
+    try:
+        t = brut.decode("utf-8")
+    except UnicodeDecodeError:
+        return brut
+    try:
+        t = json.dumps(json.loads(t), sort_keys=True, ensure_ascii=False)
+    except ValueError:
+        pass
+    for motif, rempl in ((RACINE, "<racine>"), (UUID, "<uuid>"), (SHA, "<sha>"), (DATE_ISO, "<date>"), (DATE_NUM, "<date>")):
+        t = motif.sub(rempl, t)
+    return t.encode()
+
+
 class Instantane:
     """Un instantané normalisé ; les étiquettes d'empreinte et d'UUID sont propres à cet instantané."""
 
@@ -68,8 +86,7 @@ class Instantane:
         self.sha: dict[str, str] = {}
         for f in self.fichiers:
             brut = f.read_bytes()
-            propre = PDF_META.sub(b"", brut) if f.suffix == ".pdf" else brut
-            self.sha[hashlib.sha256(brut).hexdigest()] = "f-" + court(propre)
+            self.sha[hashlib.sha256(brut).hexdigest()] = "f-" + court(etiquette(f, brut))
         self.elements: list[tuple[str, str]] = []  # (contexte, texte avant étiquetage des UUID)
         self.etat_brut: dict[str, list] = {}
         self._lire()
