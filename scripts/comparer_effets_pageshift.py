@@ -1067,7 +1067,8 @@ def main() -> int:
                     ecarts += [f"{l.cle} {x}" for x in ecarts_profil(l, base / l.paire, "base")]
                     if l.section != "T":  # témoin du centre : contrôlé par `ecarts_tenue`
                         ecarts += [f"{l.cle} T1 {x}" for x in ecarts_temps1(l, base / l.paire)]
-            if cles is None:
+            # Tenue aussi en sous-ensemble dès que les deux témoins y sont (mutants du collecteur, P1.6 b).
+            if cles is None or {TEMOIN_CENTRE, TEMOIN_ORDRE} <= set(cles):
                 ecarts += ecarts_tenue(base)
             prov = (sortie / "provenance.txt").read_text(encoding="utf-8").splitlines()
             texte = ecrire_reference(base, lignes, ["# Relevé de base E4 L10 (temps 2, P1.11)"]
