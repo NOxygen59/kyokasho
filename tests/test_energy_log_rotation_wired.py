@@ -18,7 +18,13 @@ class EnergyLogRotationWiredTests(unittest.TestCase):
         # fonction fournie ; l'app y passe toujours `EnergyLog.rotated`.
         self.assertIn("{ EnergyLog.rotated($0, keeping: $1) }", source)
         store = (METER.parents[2] / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticStore.swift").read_text(encoding="utf-8")
-        self.assertIn("try? rotate(data, limit / 2).write(to: energy)", store)
+        # E5 lot A (revue Codex) : seul le suffixe utile de `limit / 2` octets est lu, puis passé à la coupe
+        # fournie et réécrit sur le descripteur contrôlé ; jamais de lecture entière du relevé.
+        self.assertIn("let keep = max(0, limit / 2)", store)
+        self.assertIn("Self.readSuffix(fd, stat: opened, limit: keep, readAt: readAt)", store)
+        self.assertIn("let rotated = rotate(tail, keep)", store)
+        self.assertIn("try handle.write(contentsOf: rotated)", store)
+        self.assertNotIn("Data(contentsOf: energy)", store)
         self.assertIsNone(re.search(r"data\.suffix\(limit / 2\)", source), "ancienne coupe au milieu d'une ligne")
 
     def test_samples_are_read_as_bytes(self):
