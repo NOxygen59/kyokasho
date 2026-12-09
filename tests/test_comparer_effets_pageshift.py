@@ -571,7 +571,7 @@ class LiensEtNormalisation(Base):
         self.assertEqual(a, b, "texte entier qui commence par racine + / : projeté")
 
     def test_racine_repetee_dans_valeur_ancree_litterale(self):
-        """Passage 12, constat 1 : dans une valeur ancrée (non JSON **et** champ JSON), seul le préfixe du début est
+        """Passages 12 et 13, constat 1 : dans une valeur ancrée (non JSON **et** champ JSON), seul le préfixe du début est
         projeté ; la racine répétée plus loin reste littérale (deux exécutions distinctes → écart)."""
         def nj(v):
             return {"1-action": {"fichiers": {"page-shift.json": v.encode()}}}
@@ -585,6 +585,17 @@ class LiensEtNormalisation(Base):
             a = self.etats(f(f"{r}{nom}c/nom tag=/ailleurs/fin.pdf"), nom + "c")[1]
             b = self.etats(f(f"{r}{nom}d/nom tag=/ailleurs/fin.pdf"), nom + "d")[1]
             self.assertEqual(a, b, nom + " : préfixe seul projeté, même suffixe")
+            # Passage 13, constat 1 : le reste est rendu à l'identique, sans marqueur ajouté.
+            a = self.etats(f(f"{r}{nom}e/ailleurs{r}{nom}e/fin.pdf"), nom + "e")[1]
+            b = self.etats(f(f"{r}{nom}f/ailleurs{r}{nom}e/fin.pdf"), nom + "f")[1]
+            self.assertEqual(a, b, nom + " : même suffixe, protégé d'un seul côté")
+            a = self.etats(f(f"{r}{nom}g/ailleurs{r}{nom}g/fin.pdf"), nom + "g")[1]
+            b = self.etats(f(f"{r}{nom}h/ailleurslit:{r}{nom}g/fin.pdf"), nom + "h")[1]
+            self.assertNotEqual(a, b, nom + " : suffixes différents, même avec « lit: »")
+            u = "0f8b6c1e-3c1a-4b8e-9a52-6a4c2d7e9b10"
+            a = self.etats(f(f"{r}{nom}i/ailleurs{r}{nom}i/{u}.pdf"), nom + "i")[1]
+            b = self.etats(f(f"{r}{nom}j/ailleurs{r}{nom}i/{u}.pdf"), nom + "j")[1]
+            self.assertEqual(a, b, nom + " : étiquette d'UUID indépendante du masquage")
 
     def test_main_sortie_liee_jamais_sondee(self):
         """Passage 11, constat 2 : voie de génération (`main --sortie <lien>`) : refus sans aucun `exists`/`iterdir`

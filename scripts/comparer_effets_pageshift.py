@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import sqlite3
 import stat
@@ -329,6 +330,10 @@ class Instantane:
         self.sans_porteur: set[str] = set()
         self.defauts: list[str] = []
         self.litteraux: list[str] = []
+        # Passage 13 : occurrences de la racine dans le reste d'une valeur ancrée, masquées pour `pre` et rendues
+        # **telles quelles** par `final()` (aucun marqueur ajouté) ; jeton à usage unique, introuvable dans les données.
+        self.bruts: list[str] = []
+        self.jeton_brut = "\ue000" + secrets.token_hex(8)
         self.entrees, d = entrees(self.racine)
         self.fichiers = {rel for rel, sorte, _ in self.entrees if sorte == "fichier"}
         self.defauts += d
@@ -415,13 +420,15 @@ class Instantane:
         f = max((f for f in self.formes() if v == f or v.startswith(f + "/")), key=len, default=None)
         if f is None:
             return v
+        if self.jeton_brut in v:
+            raise Panne("jeton de masquage présent dans les données")
         reste = v[len(f):]
         formes = sorted(self.formes(), key=len, reverse=True)
         motif = re.compile("|".join(re.escape(x) for x in formes))
 
         def garder(m: re.Match) -> str:
-            self.litteraux.append(m.group(0))
-            return f"⟪{len(self.litteraux) - 1}⟫"
+            self.bruts.append(m.group(0))
+            return f"{self.jeton_brut}:{len(self.bruts) - 1}\ue001"
 
         return "<racine>" + motif.sub(garder, reste)
 
@@ -542,14 +549,20 @@ class Instantane:
     def _etiqueter_uuid(self) -> dict[str, str]:
         emplois: dict[str, list[str]] = {}
         for contexte, texte in self.elements:
+            # Jeton de masquage aléatoire : jamais dans une empreinte ; le reste d'une valeur ancrée y entre tel quel.
+            texte = self.rendre_bruts(texte)
             for u in set(UUID.findall(texte)):
                 masque = UUID.sub(lambda m: "<moi>" if m.group(0) == u else "<uuid>", self.identite(texte))
                 emplois.setdefault(u, []).append(contexte + "|" + masque)
         return {u: "u-" + court("\n".join(sorted(e)).encode()) for u, e in emplois.items()}
 
+    def rendre_bruts(self, s: str) -> str:
+        return re.sub(re.escape(self.jeton_brut) + r":(\d+)\ue001", lambda m: self.bruts[int(m.group(1))], s)
+
     def final(self, s: str, dossier: str | None = None) -> str:
         s = JETON.sub(lambda m: self.lien(m.group(1), dossier), s)
         s = UUID.sub(lambda m: self.uuid.get(m.group(0), "<uuid>"), s)
+        s = self.rendre_bruts(s)
         return LITTERAL.sub(lambda m: "lit:" + self.litteraux[int(m.group(1))], s)
 
     def etat(self) -> dict:
