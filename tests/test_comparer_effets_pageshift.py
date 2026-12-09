@@ -570,6 +570,22 @@ class LiensEtNormalisation(Base):
         b = self.etats(nj("/var/folders/x/page-shift-test-pb/doc a.pdf"), "pb")[1]
         self.assertEqual(a, b, "texte entier qui commence par racine + / : projeté")
 
+    def test_racine_repetee_dans_valeur_ancree_litterale(self):
+        """Passage 12, constat 1 : dans une valeur ancrée (non JSON **et** champ JSON), seul le préfixe du début est
+        projeté ; la racine répétée plus loin reste littérale (deux exécutions distinctes → écart)."""
+        def nj(v):
+            return {"1-action": {"fichiers": {"page-shift.json": v.encode()}}}
+        def js(v):
+            return {"1-action": {"fichiers": {"page-shift.json": ('{"source": "%s"}' % v).encode()}}}
+        r = "/var/folders/x/page-shift-test-"
+        for f, nom in ((nj, "nj"), (js, "js")):
+            a = self.etats(f(f"{r}{nom}a/nom tag={r}{nom}a/fin.pdf"), nom + "a")[1]
+            b = self.etats(f(f"{r}{nom}b/nom tag={r}{nom}b/fin.pdf"), nom + "b")[1]
+            self.assertNotEqual(a, b, nom + " : racine répétée plus loin, littérale")
+            a = self.etats(f(f"{r}{nom}c/nom tag=/ailleurs/fin.pdf"), nom + "c")[1]
+            b = self.etats(f(f"{r}{nom}d/nom tag=/ailleurs/fin.pdf"), nom + "d")[1]
+            self.assertEqual(a, b, nom + " : préfixe seul projeté, même suffixe")
+
     def test_main_sortie_liee_jamais_sondee(self):
         """Passage 11, constat 2 : voie de génération (`main --sortie <lien>`) : refus sans aucun `exists`/`iterdir`
         sur le lien (échouerait avec l'ancien ordre, même refusé ensuite)."""

@@ -407,7 +407,23 @@ class Instantane:
         if isinstance(v, str) and "/" in v and not self.ancree(v):
             self.litteraux.append(v)
             return f"⟪{len(self.litteraux) - 1}⟫"
-        return v
+        return self.projeter(v) if isinstance(v, str) else v
+
+    def projeter(self, v: str) -> str:
+        """Passage 12 (P1.4) : seul le préfixe ancré au début de la valeur devient `<racine>` ; toute autre occurrence
+        d'une forme de la racine dans le reste reste littérale (jamais projetée par `pre`)."""
+        f = max((f for f in self.formes() if v == f or v.startswith(f + "/")), key=len, default=None)
+        if f is None:
+            return v
+        reste = v[len(f):]
+        formes = sorted(self.formes(), key=len, reverse=True)
+        motif = re.compile("|".join(re.escape(x) for x in formes))
+
+        def garder(m: re.Match) -> str:
+            self.litteraux.append(m.group(0))
+            return f"⟪{len(self.litteraux) - 1}⟫"
+
+        return "<racine>" + motif.sub(garder, reste)
 
     def formes(self) -> list[str]:
         if not self.racine_txt:
@@ -432,9 +448,11 @@ class Instantane:
             # r8.1 point 5 (P1.4), passage 11 : un journal non JSON n'a pas de champs ; le texte **entier** est la valeur.
             # Ancré (égal à la racine, ou racine + `/` au début) : projeté ; sinon littéral en bloc, sans aucun filtre
             # (ni découpage par blancs ou guillemets, ni dates, ni empreintes).
-            if journal and not self.ancree(t):
-                self.litteraux.append(t)
-                return f"⟪{len(self.litteraux) - 1}⟫"
+            if journal:
+                if not self.ancree(t):
+                    self.litteraux.append(t)
+                    return f"⟪{len(self.litteraux) - 1}⟫"
+                t = self.projeter(t)
         return self.pre(t, dates=dates)
 
     def nommes(self, v, dossier: str | None):
