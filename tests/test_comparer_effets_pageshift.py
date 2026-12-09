@@ -523,6 +523,24 @@ class LiensEtNormalisation(Base):
         self.assertTrue(self.differe(brute("m", '{"createdAt": {"text": {"_0": "%s", "x": 1}}}' % t1),
                                      brute("n", '{"createdAt": {"text": {"_0": "%s", "x": 2}}}' % t2)),
                         "passage 17 : autres membres de la cellule datée conservés")
+        # Passage 18 : décodage sans perte, sinon copie opaque.
+        self.assertTrue(self.differe(brute("q", '{"createdAt": {"text": {"_0": "%s", "x": 1, "x": 2}}}' % t1),
+                                     brute("r", '{"createdAt": {"text": {"_0": "%s", "x": 2}}}' % t1)), "clé doublée")
+        self.assertTrue(self.differe(brute("s", '{"v": {"real": {"_0": 0.10000000000000000001}}}'),
+                                     brute("t", '{"v": {"real": {"_0": 0.1}}}')), "décimal arrondi")
+        def blob(nom, octets):
+            f = self.tmp / f"{nom}.sqlite"
+            con = sqlite3.connect(f)
+            con.execute("CREATE TABLE pageEditRow (editId TEXT, tableName TEXT, rowJSON BLOB)")
+            con.execute("INSERT INTO pageEditRow VALUES ('e', 'bookmark', ?)", (octets,))
+            con.commit()
+            con.close()
+            return {"1-action": {"fichiers": {"kyokasho.sqlite": f.read_bytes()}}}
+        import base64
+        x = base64.b64decode("a" * 64)  # non UTF-8, base64 = 64 « a »
+        self.assertFalse(self.differe(blob("u", x), blob("v", x)), "BLOB identique : égal")
+        self.assertEqual(c.scenario(ecrire(self.tmp / "w", blob("w0", x)))[1], [], "aucune empreinte inventée")
+        self.assertTrue(self.differe(blob("x", x), blob("y", x + b"\xff")), "BLOB différent")
         self.assertFalse(self.differe(brute("o", '{"createdAt": {"text": {"_0": "%s", "x": 1}}}' % t1),
                                       brute("p", '{"createdAt": {"text": {"_0": "%s", "x": 1}}}' % t2)))
 
@@ -534,11 +552,11 @@ class LiensEtNormalisation(Base):
             d = ecrire(self.tmp / nom, {"1-action": {"fichiers": {"drive.pdf": pdf}, "issue": [
                 "erreur aucune", "message aucun", "analyses_lancees 0", "cause aucune", f"ouvert {sha}"]}})
             return [x for x in c.issue_relevee(d, "1-action") if x.startswith("ouvert")]
-        a = serie("pa", b"%PDF-1.4 page /CreationDate (D:20261208190820Z00'00') /ID [<65e6>]\n%%EOF\n")
-        b = serie("pb", b"%PDF-1.4 page /CreationDate (D:20261209023515Z00'00') /ID [<12b4>]\n%%EOF\n")
+        a = serie("pa", b"%PDF-1.3\n1 0 obj << /P (page) >> endobj /CreationDate (D:20261208190820Z00'00') /ID [<65e6>]\nstartxref\n9\n%%EOF\n")
+        b = serie("pb", b"%PDF-1.3\n1 0 obj << /P (page) >> endobj /CreationDate (D:20261209023515Z00'00') /ID [<12b4>]\nstartxref\n9\n%%EOF\n")
         self.assertEqual(a, b, "seules les métadonnées horodatées diffèrent")
         self.assertTrue(a[0].startswith("ouvert pdf-"))
-        z = serie("pc", b"%PDF-1.4 autre page /CreationDate (D:20261208190820Z00'00') /ID [<65e6>]\n%%EOF\n")
+        z = serie("pc", b"%PDF-1.3\n1 0 obj << /P (autre page) >> endobj /CreationDate (D:20261208190820Z00'00') /ID [<65e6>]\nstartxref\n9\n%%EOF\n")
         self.assertNotEqual(a, z, "contenu différent")
         # Passage 16 : sans PDF porteur (nom déclaré, ou autre fichier), l'empreinte reste brute.
         def declaree(nom, sha, fichiers):
@@ -558,6 +576,12 @@ class LiensEtNormalisation(Base):
         xb = declaree("df", hashlib.sha256(tb).hexdigest(), {"note.pdf": tb})
         self.assertEqual(xa, [f"ouvert {hashlib.sha256(ta).hexdigest()}"], "texte .pdf : brut")
         self.assertNotEqual(xa, xb)
+        # Passage 18 : faux porteur muni des marqueurs, mais sans structure PDF → brut.
+        fa, fb = b"%PDF-texte /CreationDate (A)\n%%EOF\n", b"%PDF-texte /CreationDate (B)\n%%EOF\n"
+        ya = declaree("dg", hashlib.sha256(fa).hexdigest(), {"note.txt": fa})
+        yb = declaree("dh", hashlib.sha256(fb).hexdigest(), {"note.txt": fb})
+        self.assertEqual(ya, [f"ouvert {hashlib.sha256(fa).hexdigest()}"])
+        self.assertNotEqual(ya, yb)
 
     def test_racine_ancree_au_debut(self):
         def journal(chemin):

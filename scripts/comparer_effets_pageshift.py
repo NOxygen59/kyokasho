@@ -70,6 +70,9 @@ DATES_SQL = frozenset({
     ("card", "createdAt"), ("card", "due"), ("card", "modifiedAt"), ("deck", "createdAt"),
     ("noteTemplate", "modifiedAt"), ("reviewLog", "reviewedAt"),
 })
+# Passage 18 : porteur PDF par sa structure : en-tête `%PDF-x.y` suivi d'une fin de ligne, au moins un objet
+# `n g obj`, un `startxref` suivi de son décalage, puis `%%EOF` en fin de fichier.
+PDF_STRUCTURE = re.compile(rb"%PDF-\d\.\d[\r\n].*?\d+ \d+ obj\b.*\bstartxref[\r\n]+\d+[\r\n]+%%EOF[\r\n]*", re.S)
 PDF_META = re.compile(rb"/(?:CreationDate|ModDate)\s*\([^)]*\)|/ID\s*\[[^\]]*\]")
 # Lignes héritées que § 3 remplace par une issue E4 dans une racine L10, et replis brouillons d'un retrait/restauration.
 BLOC = "modification des pages à reprendre"
@@ -80,6 +83,23 @@ RECONCILE_ACTION = {"reprise-bases-indisponibles-nominal", "reprise-synchronisat
                     "reprise-ancien-journal-lecture-levee-nominal", "reprise-sans-journal-synchro-levee"}
 TEMOIN_CENTRE = "temoin-centre-import-titres"
 TEMOIN_ORDRE = "journal-remplacement-pdf-absent-retrait-panne513%40reprise.retrait_journal".replace("%40", "@")  # voir AROBASE
+
+
+class Opaque:
+    """Valeur SQL comparée telle quelle, sans aucun filtre (passage 18)."""
+
+    def __init__(self, texte: str):
+        self.texte = texte
+
+
+def sans_doublon(paires: list) -> dict:
+    if len({k for k, _ in paires}) != len(paires):
+        raise ValueError("clé doublée")
+    return dict(paires)
+
+
+def refuser(x: str):
+    raise ValueError(f"valeur non conservée au décodage : {x}")
 
 
 class Panne(Exception):
@@ -488,7 +508,9 @@ class Instantane:
         il est alors nommé dans `dates_normalisees` : une valeur d'entrée ne peut jamais imiter une date neutralisée."""
         brut, table = ligne.get("rowJSON"), ligne.get("tableName")
         try:
-            v = json.loads(brut.decode("utf-8") if isinstance(brut, bytes) else brut)
+            # Passage 18 : décodage sans perte exigé (clé doublée, décimal, NaN/Infinity → copie opaque).
+            v = json.loads(brut.decode("utf-8") if isinstance(brut, bytes) else brut, object_pairs_hook=sans_doublon,
+                           parse_float=refuser, parse_constant=refuser)
             dates = []
             if isinstance(v, dict):
                 for f, cellule in v.items():
@@ -500,7 +522,8 @@ class Instantane:
             enveloppe = {"ligne": v, "dates_normalisees": sorted(dates)}
         except (TypeError, ValueError, UnicodeDecodeError):
             octets = brut if isinstance(brut, bytes) else str(brut).encode("utf-8")
-            enveloppe = {"illisible": base64.b64encode(octets).decode("ascii"), "type": type(brut).__name__}
+            ligne["rowJSON"] = Opaque(f"opaque:{type(brut).__name__}:" + base64.b64encode(octets).decode("ascii"))
+            return tuple(ligne[n] for n in noms)
         neuf = json.dumps(enveloppe, sort_keys=True, ensure_ascii=False)
         ligne["rowJSON"] = neuf.encode("utf-8") if isinstance(brut, bytes) else neuf
         return tuple(ligne[n] for n in noms)
@@ -570,7 +593,9 @@ class Instantane:
                     for r in cur:
                         if t == "pageEditRow":
                             r = self.copie_datee(dict(zip(noms, r)), noms)
-                        sortie.append((cle, repr(tuple(self.valeur(t, n, v) for n, v in zip(noms, r)))))
+                        # Passage 18 : une copie opaque (`Opaque`) n'est jamais refiltrée (dates, empreintes, racine).
+                        sortie.append((cle, repr(tuple(v.texte if isinstance(v, Opaque) else self.valeur(t, n, v)
+                                                       for n, v in zip(noms, r)))))
                 return sortie
             finally:
                 con.close()
@@ -678,7 +703,7 @@ def issue_relevee(dossier: Path, phase: str) -> list[str]:
                 if sorte == "fichier":
                     brut = fic.read_bytes()
                     # Passage 17 : porteur PDF par son contenu (en-tête et fin de fichier PDF), pas par son nom.
-                    if not (brut.startswith(b"%PDF-") and b"%%EOF" in brut[-1024:]):
+                    if not PDF_STRUCTURE.fullmatch(brut):
                         continue
                     pdf.setdefault(hashlib.sha256(brut).hexdigest(), "pdf-" + court(PDF_META.sub(b"", brut)))
     return [f"ouvert {pdf[m.group(1)]}" if (m := OUVERT_BRUT.match(x)) and m.group(1) in pdf else x for x in lignes]
