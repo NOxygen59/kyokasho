@@ -46,15 +46,27 @@ final class ModelSlotTests: XCTestCase {
         private var failures: [Int: Error] = [:]
         private var spare = Int.max
         var calls: [URL] { lock.withLock { urls } }
-        func gate(_ k: Int) -> Gate { lock.withLock { if let g = gates[k] { return g }; let g = Gate(); gates[k] = g; return g } }
+        func gate(_ k: Int) -> Gate { lock.withLock { gateLocked(k) } }
+        /// Sous le verrou : porte n° k, créée **ouverte** si le nettoyage est passé (`spare == 0`).
+        private func gateLocked(_ k: Int) -> Gate {
+            if let g = gates[k] { return g }
+            let g = Gate(); gates[k] = g
+            if k >= spare { g.open() }
+            return g
+        }
         /// Chargements inattendus (n° ≥ `k`) rendus tout de suite : un mutant fait échouer l'assertion visée, pas un blocage.
         func spareFrom(_ k: Int) { lock.withLock { spare = k } }
         /// Fin de test : tout chargement retenu ou à venir est relâché.
         func releaseAll() { let all: [Gate] = lock.withLock { spare = 0; return Array(gates.values) }; all.forEach { $0.open() } }
         func fail(_ k: Int, with error: Error) { lock.withLock { failures[k] = error } }
         func load(_ url: URL, _: Set<String>) async throws -> Box {
-            let (k, free): (Int, Bool) = lock.withLock { urls.append(url); return (urls.count - 1, urls.count - 1 >= spare) }
-            if !free { await gate(k).wait() }
+            // Décision et porte prises sous le même verrou que `releaseAll` : pas de porte fermée créée après le nettoyage.
+            let (k, held): (Int, Gate?) = lock.withLock {
+                urls.append(url)
+                let k = urls.count - 1
+                return (k, k >= spare ? nil : gateLocked(k))
+            }
+            if let held { await held.wait() }
             if let error = lock.withLock({ failures[k] }) { throw error }
             return Box(k)
         }
@@ -143,9 +155,9 @@ final class ModelSlotTests: XCTestCase {
         return try result.get()
     }
 
-    func settle(_ task: Task<Void, Never>?, _ what: String) async {
+    func settle(_ task: Task<Void, Never>?, _ what: String) async throws {
         guard let task else { return }
-        _ = try? await settle(Task<Void, Error> { await task.value }, what)
+        try await settle(Task<Void, Error> { await task.value }, what)
     }
 
     func acquire(_ slot: ModelSlot<Box>, _ dir: URL, _ what: String) async throws -> Box {
@@ -299,6 +311,7 @@ final class ModelSlotTests: XCTestCase {
             try await until("B lancé") { loader.calls.count == 2 }
             loader.gate(0).open()
             do { _ = try await settle(a, "A"); XCTFail("A doit lever") } catch {
+                if error is Blocked { throw error }
                 // Erreur rendue inchangée.
                 XCTAssertEqual((error as NSError).domain, (failure as NSError).domain)
                 XCTAssertEqual((error as NSError).code, (failure as NSError).code)
@@ -328,7 +341,7 @@ final class ModelSlotTests: XCTestCase {
         let a2 = Task { try await slot.acquire(directory: A, extraEOSTokens: []) }
         try await until("A2 lancé") { loader.calls.count == 3 }
         loader.gate(0).open()
-        do { _ = try await settle(a1, "A1"); XCTFail("A1 doit lever") } catch { XCTAssertEqual((error as NSError).code, 4) }
+        do { _ = try await settle(a1, "A1"); XCTFail("A1 doit lever") } catch { if error is Blocked { throw error }; XCTAssertEqual((error as NSError).code, 4) }
         let loading = await slot.status().loading
         XCTAssertEqual(loading, A, "entrée de A2 gardée")
         // Un nouvel appel pour A rejoint A2 (pas de quatrième chargement).
@@ -362,6 +375,7 @@ final class ModelSlotTests: XCTestCase {
         loader.gate(0).open()
         try await until("créateur retenu à la reprise") { resume.arrivals == 1 }
         do { _ = try await settle(joiner, "rejoint"); XCTFail("le rejoint doit lever") } catch {
+            if error is Blocked { throw error }
             XCTAssertEqual((error as NSError).domain, NSCocoaErrorDomain)
             XCTAssertEqual((error as NSError).code, 4)
         }
@@ -370,6 +384,7 @@ final class ModelSlotTests: XCTestCase {
         XCTAssertEqual(during, A, "entrée encore là tant que le créateur n'a pas repris")
         resume.open()
         do { _ = try await settle(creator, "créateur"); XCTFail("le créateur doit lever") } catch {
+            if error is Blocked { throw error }
             XCTAssertEqual((error as NSError).domain, NSCocoaErrorDomain)
             XCTAssertEqual((error as NSError).code, 4)
         }
@@ -393,6 +408,7 @@ final class ModelSlotTests: XCTestCase {
         loader.spareFrom(0)
         loader.fail(0, with: CancellationError())
         do { _ = try await acquire(slot, A, "A"); XCTFail("doit lever") } catch {
+            if error is Blocked { throw error }
             XCTAssertTrue(error is CancellationError)
         }
         try await assertJournals(rec, [["debut mlx_chargement", "annule mlx_chargement attentes=0"]])
@@ -407,7 +423,7 @@ final class ModelSlotTests: XCTestCase {
         try await until("A lancé") { loader.calls.count == 1 }
         caller.cancel()
         loader.gate(0).open()
-        do { _ = try await settle(caller, "appelant"); XCTFail("doit lever") } catch { XCTAssertEqual((error as NSError).code, 4) }
+        do { _ = try await settle(caller, "appelant"); XCTFail("doit lever") } catch { if error is Blocked { throw error }; XCTAssertEqual((error as NSError).code, 4) }
         // Classée sur l'erreur levée, jamais sur le drapeau d'annulation de l'appelant.
         try await assertJournals(rec, [["debut mlx_chargement", "erreur mlx_chargement cause=NSCocoaErrorDomain#4 attentes=0"]])
     }
@@ -418,7 +434,7 @@ final class ModelSlotTests: XCTestCase {
         let slot = makeSlot(loader, rec, sleep: sleep)
         loader.spareFrom(0)
         loader.fail(0, with: NSError(domain: NSCocoaErrorDomain, code: 4))
-        do { _ = try await acquire(slot, A, "A") } catch {}
+        do { _ = try await acquire(slot, A, "A") } catch { if error is Blocked { throw error } }
         // `release` du `catch` d'`acquire` : `clearCache`, puis minuteur programmé (users revenu à zéro).
         XCTAssertEqual(rec.effects.filter { $0 != "sleep" }, ["cacheLimit", "clearCache"])   // `sleep` : départ du minuteur
         let timer = await slot.idleTimerForTests
@@ -428,7 +444,7 @@ final class ModelSlotTests: XCTestCase {
         // Minuteur échu, slot vide : aucune décharge (ni `clearCache` ni ligne), à distinguer d'un minuteur jamais programmé.
         try await until("minuteur démarré") { sleep.arrivals == 1 }
         sleep.open()
-        await settle(timer, "minuteur")
+        try await settle(timer, "minuteur")
         XCTAssertEqual(rec.count("clearCache"), 1, "minuteur sur slot vide : pas de clearCache")
         // Demande sur slot vide : `unloadIfIdle` ne vide plus le cache ; `unload(directory:)` refuse ; `unload()` vide.
         await slot.unloadIfIdle()
@@ -472,13 +488,13 @@ final class ModelSlotTests: XCTestCase {
         let v3 = await slot.idleTimerForTests
         XCTAssertNil(v3)
         sleep.open()
-        await settle(cancelled, "minuteur annulé")
+        try await settle(cancelled, "minuteur annulé")
         let v4 = await slot.status().loaded
         XCTAssertEqual(v4, B, "minuteur annulé sans effet")
         // Minuteur échu : inactivité.
         await slot.release()
         let timer = await slot.idleTimerForTests
-        await settle(timer, "minuteur")
+        try await settle(timer, "minuteur")
         let afterTimer = try await releaseSteps(rec, 2)
         XCTAssertEqual(afterTimer, ["changement", "inactivite"])
         let v5 = await slot.status().loaded
@@ -515,12 +531,12 @@ final class ModelSlotTests: XCTestCase {
         try await until("second minuteur endormi") { sleeps.gate(1).arrivals == 1 }
         defer { sleeps.gate(0).open(); sleeps.gate(1).open() }   // aucune continuation laissée retenue
         sleeps.gate(0).open()
-        await settle(first, "premier minuteur")
+        try await settle(first, "premier minuteur")
         let kept = await slot.status().loaded
         XCTAssertEqual(kept, A, "minuteur annulé sans effet")
         XCTAssertEqual(rec.releases().count, 0)
         sleeps.gate(1).open()
-        await settle(second, "second minuteur")
+        try await settle(second, "second minuteur")
         let steps = try await releaseSteps(rec, 1)
         XCTAssertEqual(steps, ["inactivite"])
         try await assertJournals(rec, [["debut mlx_chargement", "succes mlx_chargement attentes=0"]])
@@ -537,6 +553,19 @@ final class ModelSlotTests: XCTestCase {
         XCTAssertEqual(journal.extraFinishes, 0)
         let got = try await trail(rec, journal.op)
         XCTAssertEqual(got, ["debut mlx_chargement", "succes mlx_chargement attentes=0"])
+    }
+
+    /// Témoin du harnais : chargement engagé puis nettoyage → il rend ; nettoyage puis chargement → il rend sans attendre.
+    func testLoaderReleaseAllFreesEngagedAndLaterLoads() async throws {
+        let loader = Loader()
+        let engaged = Task { try await loader.load(A, []) }
+        try await until("chargement engagé à sa porte") { loader.gate(0).arrivals == 1 }
+        loader.releaseAll()
+        let first = try await settle(engaged, "chargement engagé")
+        XCTAssertEqual(first.id, 0)
+        let later = try await settle(Task { try await loader.load(A, []) }, "chargement après le nettoyage")
+        XCTAssertEqual(later.id, 1)
+        XCTAssertEqual(loader.gate(1).arrivals, 0, "aucune attente après le nettoyage")
     }
 
     /// Porte de reprise absente par défaut : `GLMModel`, qui n'en passe pas, n'ajoute aucune suspension.
@@ -569,10 +598,10 @@ final class ModelSlotTests: XCTestCase {
         let secret = NSError(domain: "DossierSecret", code: 7, userInfo: [NSLocalizedDescriptionKey: "MessageSecret /tmp/DossierSecret-A"])
         loader.fail(0, with: secret)
         loader.gate(0).open()
-        do { _ = try await acquire(slot, A, "acquisition A") } catch {}
+        do { _ = try await acquire(slot, A, "acquisition A") } catch { if error is Blocked { throw error } }
         loader.fail(1, with: NSError(domain: NSCocoaErrorDomain, code: 4))
         loader.gate(1).open()
-        do { _ = try await acquire(slot, A, "acquisition A") } catch {}
+        do { _ = try await acquire(slot, A, "acquisition A") } catch { if error is Blocked { throw error } }
         loader.gate(2).open()
         _ = try await acquire(slot, A, "acquisition A")
         await slot.unload()
