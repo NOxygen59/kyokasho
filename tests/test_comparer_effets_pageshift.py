@@ -503,6 +503,9 @@ class LiensEtNormalisation(Base):
                                      base("d", t1, "bookmark", "title", t2)), "champ non listé : date littérale")
         self.assertTrue(self.differe(base("e", t1, "pageIdentity", "createdAt", t1),
                                      base("f", t1, "pageIdentity", "createdAt", t2)), "table non listée : littérale")
+        self.assertTrue(self.differe(base("g", t1, "bookmark", "createdAt", t1),
+                                     base("h", t1, "bookmark", "createdAt", "<date>")),
+                        "passage 16 : date normalisée distincte du texte littéral « <date> »")
 
     def test_ouvert_releve_par_identite_du_pdf(self):
         """Comparaison intégrale (09/12) : `ouvert <sha256>` relevé par l'identité de son porteur (PDF hors `PDF_META`)."""
@@ -515,9 +518,21 @@ class LiensEtNormalisation(Base):
         a = serie("pa", b"%PDF-1.4 page /CreationDate (D:20261208190820Z00'00') /ID [<65e6>]")
         b = serie("pb", b"%PDF-1.4 page /CreationDate (D:20261209023515Z00'00') /ID [<12b4>]")
         self.assertEqual(a, b, "seules les métadonnées horodatées diffèrent")
-        self.assertTrue(a[0].startswith("ouvert c-"))
+        self.assertTrue(a[0].startswith("ouvert pdf-"))
         z = serie("pc", b"%PDF-1.4 autre page /CreationDate (D:20261208190820Z00'00') /ID [<65e6>]")
         self.assertNotEqual(a, z, "contenu différent")
+        # Passage 16 : sans PDF porteur (nom déclaré, ou autre fichier), l'empreinte reste brute.
+        def declaree(nom, sha, fichiers):
+            d = ecrire(self.tmp / nom, {"1-action": {"fichiers": fichiers, "issue": [
+                "erreur aucune", "message aucun", "analyses_lancees 0", "cause aucune", f"ouvert {sha}"]}})
+            (d / "1-action" / "empreintes.txt").write_text(f"document {sha}\n", encoding="utf-8")
+            return [x for x in c.issue_relevee(d, "1-action") if x.startswith("ouvert")]
+        s1, s2 = "1" * 64, "2" * 64
+        self.assertEqual(declaree("da", s1, {}), [f"ouvert {s1}"], "nom déclaré sans PDF : brut")
+        self.assertNotEqual(declaree("db", s1, {}), declaree("dc", s2, {}))
+        t = b"texte 2026-12-09T01:00:00"
+        self.assertEqual(declaree("dd", hashlib.sha256(t).hexdigest(), {"note.txt": t}),
+                         [f"ouvert {hashlib.sha256(t).hexdigest()}"], "porteur non PDF : brut")
 
     def test_racine_ancree_au_debut(self):
         def journal(chemin):

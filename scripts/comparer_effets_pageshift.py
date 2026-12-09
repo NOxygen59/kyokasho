@@ -492,7 +492,9 @@ class Instantane:
                 texte = cellule.get("text") if isinstance(cellule, dict) else None
                 d = texte.get("_0") if isinstance(texte, dict) else None
                 if (table, f) in DATES_SQL and isinstance(d, str) and DATE_ISO.fullmatch(d):
-                    texte["_0"] = "<date>"
+                    # Passage 16 : cellule remplacée par une chaîne (jamais un objet typé comme les cellules de l'app) :
+                    # distincte d'un texte littéral « <date> ».
+                    v[f] = "⟨date normalisée⟩"
         neuf = json.dumps(v, sort_keys=True, ensure_ascii=False)
         ligne["rowJSON"] = neuf.encode("utf-8") if isinstance(brut, bytes) else neuf
         return tuple(ligne[n] for n in noms)
@@ -658,12 +660,19 @@ OUVERT_BRUT = re.compile(r"^ouvert ([0-9a-f]{64})$")
 def issue_relevee(dossier: Path, phase: str) -> list[str]:
     """Issue telle que relevée (sans `racine`). Comparaison intégrale (09/12) : `ouvert <sha256>` est l'empreinte des
     octets d'un PDF de harnais dont `PDF_META` varie d'une exécution à l'autre ; elle est remplacée par l'identité de
-    son porteur dans le registre du scénario (contenu hors `PDF_META`). Empreinte sans porteur : laissée brute (écart)."""
+    son porteur. Passage 16 : seul un **fichier `.pdf` réel** du scénario dont les octets ont exactement ce SHA compte
+    (jamais un nom déclaré ni un autre fichier) ; identité = octets hors `PDF_META`. Sans tel porteur : brute (écart)."""
     lignes = [x for x in issue(dossier, phase) if not x.startswith("racine ")]
     if not any(OUVERT_BRUT.match(x) for x in lignes):
         return lignes
-    reg = registre([dossier / p for p in PHASES])
-    return [f"ouvert {reg[m.group(1)]}" if (m := OUVERT_BRUT.match(x)) and m.group(1) in reg else x for x in lignes]
+    pdf: dict[str, str] = {}
+    for ph in PHASES:
+        for sous in ("racine", "temporaires"):
+            for _, sorte, fic in entrees(dossier / ph / sous)[0]:
+                if sorte == "fichier" and fic.suffix == ".pdf":
+                    brut = fic.read_bytes()
+                    pdf.setdefault(hashlib.sha256(brut).hexdigest(), "pdf-" + court(PDF_META.sub(b"", brut)))
+    return [f"ouvert {pdf[m.group(1)]}" if (m := OUVERT_BRUT.match(x)) and m.group(1) in pdf else x for x in lignes]
 
 
 def champ(lignes: list[str], nom: str) -> str | None:
