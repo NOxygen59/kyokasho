@@ -45,6 +45,9 @@ final class ModelSlotTests: XCTestCase {
         private var urls: [URL] = []
         private var failures: [Int: Error] = [:]
         private var spare = Int.max
+        private var hook: (@Sendable () async -> Void)?
+        /// Témoin du harnais : appelé après la décision de retenir un chargement, avant son attente.
+        func pauseAfterDecision(_ h: @escaping @Sendable () async -> Void) { lock.withLock { hook = h } }
         var calls: [URL] { lock.withLock { urls } }
         func gate(_ k: Int) -> Gate { lock.withLock { gateLocked(k) } }
         /// Sous le verrou : porte n° k, créée **ouverte** si le nettoyage est passé (`spare == 0`).
@@ -66,6 +69,7 @@ final class ModelSlotTests: XCTestCase {
                 let k = urls.count - 1
                 return (k, k >= spare ? nil : gateLocked(k))
             }
+            if held != nil, let hook = lock.withLock({ hook }) { await hook() }
             if let held { await held.wait() }
             if let error = lock.withLock({ failures[k] }) { throw error }
             return Box(k)
@@ -555,17 +559,21 @@ final class ModelSlotTests: XCTestCase {
         XCTAssertEqual(got, ["debut mlx_chargement", "succes mlx_chargement attentes=0"])
     }
 
-    /// Témoin du harnais : chargement engagé puis nettoyage → il rend ; nettoyage puis chargement → il rend sans attendre.
+    /// Témoin du harnais, ordre imposé : décision de retenir prise → nettoyage → arrivée à la porte ; le chargement
+    /// rend. Puis chargement après le nettoyage : il rend sans attendre.
     func testLoaderReleaseAllFreesEngagedAndLaterLoads() async throws {
-        let loader = Loader()
+        let loader = Loader(), pause = Gate()
+        cleanups.append { loader.releaseAll(); pause.open() }
+        loader.pauseAfterDecision { await pause.wait() }
         let engaged = Task { try await loader.load(A, []) }
-        try await until("chargement engagé à sa porte") { loader.gate(0).arrivals == 1 }
+        try await until("décision prise, attente pas encore commencée") { pause.arrivals == 1 }
         loader.releaseAll()
-        let first = try await settle(engaged, "chargement engagé")
+        pause.open()
+        let first = try await settle(engaged, "chargement engagé avant le nettoyage")
         XCTAssertEqual(first.id, 0)
         let later = try await settle(Task { try await loader.load(A, []) }, "chargement après le nettoyage")
         XCTAssertEqual(later.id, 1)
-        XCTAssertEqual(loader.gate(1).arrivals, 0, "aucune attente après le nettoyage")
+        XCTAssertEqual(pause.arrivals, 1, "aucune décision de retenir après le nettoyage")
     }
 
     /// Porte de reprise absente par défaut : `GLMModel`, qui n'en passe pas, n'ajoute aucune suspension.
