@@ -27,6 +27,7 @@ Code 0 : OK complet ; 1 : écarts (listés) ; 2 : panne de l'outil.
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -480,22 +481,27 @@ class Instantane:
 
     @staticmethod
     def copie_datee(ligne: dict, noms: list[str]) -> tuple:
-        """Comparaison intégrale (09/12) : `pageEditRow.rowJSON` recopie une ligne de `tableName` ; un champ `f` n'y est
-        neutralisé que si `(tableName, f)` est dans `DATES_SQL` et sa valeur une date entière (même liste fermée)."""
+        """Comparaison intégrale (09/12) : `pageEditRow.rowJSON` recopie une ligne de `tableName`. Passage 17 : projection
+        **injective** par enveloppe, appliquée à toute ligne : `{"ligne": …, "dates_normalisees": [champs]}` si le JSON
+        est lisible, `{"illisible": octets en base64}` sinon. Un champ `f` n'est neutralisé (seul `text._0`, autres
+        membres gardés) que si `(tableName, f)` ∈ `DATES_SQL`, la cellule a la forme `{"text": {"_0": <date ISO>}}`, et
+        il est alors nommé dans `dates_normalisees` : une valeur d'entrée ne peut jamais imiter une date neutralisée."""
         brut, table = ligne.get("rowJSON"), ligne.get("tableName")
         try:
             v = json.loads(brut.decode("utf-8") if isinstance(brut, bytes) else brut)
+            dates = []
+            if isinstance(v, dict):
+                for f, cellule in v.items():
+                    texte = cellule.get("text") if isinstance(cellule, dict) else None
+                    d = texte.get("_0") if isinstance(texte, dict) else None
+                    if (table, f) in DATES_SQL and isinstance(d, str) and DATE_ISO.fullmatch(d):
+                        texte["_0"] = "<date>"
+                        dates.append(f)
+            enveloppe = {"ligne": v, "dates_normalisees": sorted(dates)}
         except (TypeError, ValueError, UnicodeDecodeError):
-            return tuple(ligne[n] for n in noms)
-        if isinstance(v, dict):
-            for f, cellule in v.items():
-                texte = cellule.get("text") if isinstance(cellule, dict) else None
-                d = texte.get("_0") if isinstance(texte, dict) else None
-                if (table, f) in DATES_SQL and isinstance(d, str) and DATE_ISO.fullmatch(d):
-                    # Passage 16 : cellule remplacée par une chaîne (jamais un objet typé comme les cellules de l'app) :
-                    # distincte d'un texte littéral « <date> ».
-                    v[f] = "⟨date normalisée⟩"
-        neuf = json.dumps(v, sort_keys=True, ensure_ascii=False)
+            octets = brut if isinstance(brut, bytes) else str(brut).encode("utf-8")
+            enveloppe = {"illisible": base64.b64encode(octets).decode("ascii"), "type": type(brut).__name__}
+        neuf = json.dumps(enveloppe, sort_keys=True, ensure_ascii=False)
         ligne["rowJSON"] = neuf.encode("utf-8") if isinstance(brut, bytes) else neuf
         return tuple(ligne[n] for n in noms)
 
@@ -671,6 +677,9 @@ def issue_relevee(dossier: Path, phase: str) -> list[str]:
             for _, sorte, fic in entrees(dossier / ph / sous)[0]:
                 if sorte == "fichier" and fic.suffix == ".pdf":
                     brut = fic.read_bytes()
+                    # Passage 17 : porteur PDF par son contenu (en-tête et fin de fichier PDF), pas par son nom.
+                    if not (brut.startswith(b"%PDF-") and b"%%EOF" in brut[-1024:]):
+                        continue
                     pdf.setdefault(hashlib.sha256(brut).hexdigest(), "pdf-" + court(PDF_META.sub(b"", brut)))
     return [f"ouvert {pdf[m.group(1)]}" if (m := OUVERT_BRUT.match(x)) and m.group(1) in pdf else x for x in lignes]
 
