@@ -117,5 +117,20 @@ final class DiagnosticE5StateTests: XCTestCase {
         XCTAssertNil(store.diagnosticModelCounts()[.imported])
         try fm.removeItem(at: linkedFolder)
         XCTAssertEqual(store.diagnosticModelCounts()[.imported], 1)
+
+        // Passage 2 : `Models` lui-même en lien vers un dossier ordinaire et valide → inconnu, jamais lu ; et de bout
+        // en bout, le fichier partagé garde ses sections et dit `modeles_importes=inconnu`.
+        let linkedRoot = f.root.appendingPathComponent("inventaire-lien")
+        try fm.createSymbolicLink(at: linkedRoot, withDestinationURL: root)
+        let throughLink = ModelStore(root: linkedRoot).diagnosticModelCounts()
+        XCTAssertNil(throughLink[.imported])
+        let export = try E5ExportFixture(); defer { export.clean() }
+        let state = DiagnosticExportState(version: "9.1.0", build: "12", documents: 1, notes: 2, cards: 3,
+                                          freeBytes: 4096, models: throughLink)
+        let text = String(decoding: try export.payload(state).bytes, as: UTF8.self)
+        for expected in ["KYOKASHO-DIAGNOSTIC 1", "modeles_importes=inconnu", "documents_total_corbeille_incluse=1",
+                         "[journal_actuel]", "[journal_precedent]", "[batterie]"] {
+            XCTAssertTrue(text.contains(expected), expected)
+        }
     }
 }

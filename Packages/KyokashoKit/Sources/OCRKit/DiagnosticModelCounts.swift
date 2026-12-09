@@ -23,34 +23,42 @@ extension ModelStore {
     public static let diagnosticInfoByteLimit = 64 * 1024
 
     /// Même sens que `LocalModels.installedReport` (fiche absente : ignorée ; autre identifiant : masqué), mais bornée
-    /// pour l'export (revue R2 Codex E5B, B1) : dossier ou fiche non ordinaires, lien, fiche hors plafond, lecture ou
-    /// décodage ratés, annulation → `nil` (« inconnu »), jamais une lecture entière ni un blocage du partage.
+    /// pour l'export (revue R2 Codex E5B, B1, passages 1 et 2) : tout est ouvert depuis le descripteur de `Models`, sans
+    /// suivre de lien à aucun niveau ; dossier ou fiche non ordinaires, fiche hors plafond, lecture ou décodage ratés,
+    /// annulation → `nil` (« inconnu »), jamais une lecture entière ni un blocage du partage. Parcours incrémental.
     private func diagnosticImportedIDs() -> [String]? {
-        let names: [String]
-        do { names = try FileManager.default.contentsOfDirectory(atPath: root.path) } catch {
-            return DiagnosticFileError.isMissing(error) ? [] : nil
-        }
+        let base = open(root.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard base >= 0 else { return errno == ENOENT ? [] : nil }
+        guard let stream = fdopendir(base) else { close(base); return nil }
+        defer { closedir(stream) }   // ferme aussi `base`
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let limit = Self.diagnosticInfoByteLimit
         var ids: [String] = []
-        for name in names where name.hasPrefix(LocalModels.prefix) {
+        while true {
             guard !Task.isCancelled else { return nil }
-            let folder = root.appendingPathComponent(name, isDirectory: true)
-            var info = stat()
-            guard lstat(folder.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { return nil }
-            let fd = open(folder.appendingPathComponent(LocalModels.infoFile).path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            errno = 0
+            guard let entry = readdir(stream) else { return errno == 0 ? ids : nil }
+            var record = entry.pointee
+            let name = withUnsafeBytes(of: &record.d_name) {
+                String(decoding: $0.prefix(Int(record.d_namlen)), as: UTF8.self)
+            }
+            guard name.hasPrefix(LocalModels.prefix) else { continue }
+            let folder = openat(base, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard folder >= 0 else { return nil }
+            defer { close(folder) }
+            let fd = openat(folder, LocalModels.infoFile, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
             guard fd >= 0 else {
                 if errno == ENOENT { continue }
                 return nil
             }
             let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            var info = stat()
             guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= limit,
                   let data = try? handle.read(upToCount: limit + 1), data.count <= limit,
                   let decoded = try? decoder.decode(LocalModels.Info.self, from: data) else { return nil }
             if decoded.id == name { ids.append(decoded.id) }
         }
-        return ids
     }
 
     /// `fileExists` confondrait absence et refus d'accès. Ne renvoyer `false` que pour une absence constatée.
