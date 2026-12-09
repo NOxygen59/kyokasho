@@ -544,44 +544,28 @@ class LiensEtNormalisation(Base):
         self.assertFalse(self.differe(brute("o", '{"createdAt": {"text": {"_0": "%s", "x": 1}}}' % t1),
                                       brute("p", '{"createdAt": {"text": {"_0": "%s", "x": 1}}}' % t2)))
 
-    def test_ouvert_releve_par_identite_du_pdf(self):
-        """Comparaison intégrale (09/12) : `ouvert <sha256>` relevé par l'identité de son porteur (PDF hors `PDF_META`)."""
+    def test_ouvert_releve_par_relation_au_drive_pdf(self):
+        """Comparaison intégrale (09/12), passage 19 : `ouvert <sha256>` relevé comme relation au `racine/drive.pdf` de
+        la même phase ; tout autre SHA (autre fichier, autre phase, nom déclaré, absent) reste brut."""
         import hashlib
-        def serie(nom, pdf):
-            sha = hashlib.sha256(pdf).hexdigest()
-            d = ecrire(self.tmp / nom, {"1-action": {"fichiers": {"drive.pdf": pdf}, "issue": [
-                "erreur aucune", "message aucun", "analyses_lancees 0", "cause aucune", f"ouvert {sha}"]}})
-            return [x for x in c.issue_relevee(d, "1-action") if x.startswith("ouvert")]
-        a = serie("pa", b"%PDF-1.3\n1 0 obj << /P (page) >> endobj /CreationDate (D:20261208190820Z00'00') /ID [<65e6>]\nstartxref\n9\n%%EOF\n")
-        b = serie("pb", b"%PDF-1.3\n1 0 obj << /P (page) >> endobj /CreationDate (D:20261209023515Z00'00') /ID [<12b4>]\nstartxref\n9\n%%EOF\n")
-        self.assertEqual(a, b, "seules les métadonnées horodatées diffèrent")
-        self.assertTrue(a[0].startswith("ouvert pdf-"))
-        z = serie("pc", b"%PDF-1.3\n1 0 obj << /P (autre page) >> endobj /CreationDate (D:20261208190820Z00'00') /ID [<65e6>]\nstartxref\n9\n%%EOF\n")
-        self.assertNotEqual(a, z, "contenu différent")
-        # Passage 16 : sans PDF porteur (nom déclaré, ou autre fichier), l'empreinte reste brute.
-        def declaree(nom, sha, fichiers):
-            d = ecrire(self.tmp / nom, {"1-action": {"fichiers": fichiers, "issue": [
-                "erreur aucune", "message aucun", "analyses_lancees 0", "cause aucune", f"ouvert {sha}"]}})
-            (d / "1-action" / "empreintes.txt").write_text(f"document {sha}\n", encoding="utf-8")
-            return [x for x in c.issue_relevee(d, "1-action") if x.startswith("ouvert")]
-        s1, s2 = "1" * 64, "2" * 64
-        self.assertEqual(declaree("da", s1, {}), [f"ouvert {s1}"], "nom déclaré sans PDF : brut")
-        self.assertNotEqual(declaree("db", s1, {}), declaree("dc", s2, {}))
-        t = b"texte 2026-12-09T01:00:00"
-        self.assertEqual(declaree("dd", hashlib.sha256(t).hexdigest(), {"note.txt": t}),
-                         [f"ouvert {hashlib.sha256(t).hexdigest()}"], "porteur non PDF : brut")
-        # Passage 17 : un texte nommé `.pdf` n'est pas un porteur PDF (contenu, pas extension).
-        ta, tb = b"texte /CreationDate (A)", b"texte /CreationDate (B)"
-        xa = declaree("de", hashlib.sha256(ta).hexdigest(), {"note.pdf": ta})
-        xb = declaree("df", hashlib.sha256(tb).hexdigest(), {"note.pdf": tb})
-        self.assertEqual(xa, [f"ouvert {hashlib.sha256(ta).hexdigest()}"], "texte .pdf : brut")
-        self.assertNotEqual(xa, xb)
-        # Passage 18 : faux porteur muni des marqueurs, mais sans structure PDF → brut.
-        fa, fb = b"%PDF-texte /CreationDate (A)\n%%EOF\n", b"%PDF-texte /CreationDate (B)\n%%EOF\n"
-        ya = declaree("dg", hashlib.sha256(fa).hexdigest(), {"note.txt": fa})
-        yb = declaree("dh", hashlib.sha256(fb).hexdigest(), {"note.txt": fb})
-        self.assertEqual(ya, [f"ouvert {hashlib.sha256(fa).hexdigest()}"])
-        self.assertNotEqual(ya, yb)
+        def serie(nom, sha, fichiers, phase_fichiers="1-action", declare=False):
+            x = {"1-action": {"issue": ["erreur aucune", "message aucun", "analyses_lancees 0", "cause aucune",
+                                        f"ouvert {sha}"]}}
+            x.setdefault(phase_fichiers, {})["fichiers"] = fichiers
+            d = ecrire(self.tmp / nom, x)
+            if declare:
+                (d / "1-action" / "empreintes.txt").write_text(f"drive.pdf {sha}\n", encoding="utf-8")
+            return [l for l in c.issue_relevee(d, "1-action") if l.startswith("ouvert")]
+        pa, pb = b"%PDF A /CreationDate (1)", b"%PDF A /CreationDate (2)"
+        ha, hb = hashlib.sha256(pa).hexdigest(), hashlib.sha256(pb).hexdigest()
+        self.assertEqual(serie("a", ha, {"drive.pdf": pa}), ["ouvert sha256(racine/drive.pdf)"])
+        self.assertEqual(serie("a", ha, {"drive.pdf": pa}), serie("b", hb, {"drive.pdf": pb}), "relation des deux côtés")
+        self.assertEqual(serie("c", ha, {"drive.pdf": pb}), [f"ouvert {ha}"], "SHA d'autres octets : brut")
+        self.assertEqual(serie("d", ha, {"note.pdf": pa}), [f"ouvert {ha}"], "autre fichier : brut")
+        self.assertEqual(serie("e", ha, {"Documents/drive.pdf": pa}), [f"ouvert {ha}"], "autre chemin : brut")
+        self.assertEqual(serie("f", ha, {"drive.pdf": pa}, "0-avant"), [f"ouvert {ha}"], "autre phase : brut")
+        self.assertEqual(serie("g", ha, {}, declare=True), [f"ouvert {ha}"], "nom déclaré sans fichier : brut")
+        self.assertNotEqual(serie("h", ha, {}), serie("i", hb, {}), "absent : SHA bruts distincts")
 
     def test_racine_ancree_au_debut(self):
         def journal(chemin):

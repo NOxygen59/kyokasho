@@ -70,9 +70,6 @@ DATES_SQL = frozenset({
     ("card", "createdAt"), ("card", "due"), ("card", "modifiedAt"), ("deck", "createdAt"),
     ("noteTemplate", "modifiedAt"), ("reviewLog", "reviewedAt"),
 })
-# Passage 18 : porteur PDF par sa structure : en-tête `%PDF-x.y` suivi d'une fin de ligne, au moins un objet
-# `n g obj`, un `startxref` suivi de son décalage, puis `%%EOF` en fin de fichier.
-PDF_STRUCTURE = re.compile(rb"%PDF-\d\.\d[\r\n].*?\d+ \d+ obj\b.*\bstartxref[\r\n]+\d+[\r\n]+%%EOF[\r\n]*", re.S)
 PDF_META = re.compile(rb"/(?:CreationDate|ModDate)\s*\([^)]*\)|/ID\s*\[[^\]]*\]")
 # Lignes héritées que § 3 remplace par une issue E4 dans une racine L10, et replis brouillons d'un retrait/restauration.
 BLOC = "modification des pages à reprendre"
@@ -689,24 +686,18 @@ OUVERT_BRUT = re.compile(r"^ouvert ([0-9a-f]{64})$")
 
 
 def issue_relevee(dossier: Path, phase: str) -> list[str]:
-    """Issue telle que relevée (sans `racine`). Comparaison intégrale (09/12) : `ouvert <sha256>` est l'empreinte des
-    octets d'un PDF de harnais dont `PDF_META` varie d'une exécution à l'autre ; elle est remplacée par l'identité de
-    son porteur. Passages 16-17 : seul un **fichier PDF réel** (par son contenu, voir plus bas) du scénario dont les octets ont exactement ce SHA compte
-    (jamais un nom déclaré ni un autre fichier) ; identité = octets hors `PDF_META`. Sans tel porteur : brute (écart)."""
+    """Issue telle que relevée (sans `racine`). Comparaison intégrale (09/12) : `ouvert <sha256>` désigne le
+    `drive.pdf` que le harnais recrée à chaque exécution (`PDF_META` horodaté). Passage 19 : aucune reconnaissance de
+    contenu ; la ligne devient la **relation** `ouvert sha256(racine/drive.pdf)` seulement si le SHA relevé est
+    exactement celui des octets du fichier ordinaire `racine/drive.pdf` **de la même phase** (lu sans lien). Tout autre
+    SHA reste brut (écart). Le contenu de `drive.pdf` est comparé à part, par la règle PDF de l'état (`pdf:`)."""
     lignes = [x for x in issue(dossier, phase) if not x.startswith("racine ")]
     if not any(OUVERT_BRUT.match(x) for x in lignes):
         return lignes
-    pdf: dict[str, str] = {}
-    for ph in PHASES:
-        for sous in ("racine", "temporaires"):
-            for _, sorte, fic in entrees(dossier / ph / sous)[0]:
-                if sorte == "fichier":
-                    brut = fic.read_bytes()
-                    # Passage 17 : porteur PDF par son contenu (en-tête et fin de fichier PDF), pas par son nom.
-                    if not PDF_STRUCTURE.fullmatch(brut):
-                        continue
-                    pdf.setdefault(hashlib.sha256(brut).hexdigest(), "pdf-" + court(PDF_META.sub(b"", brut)))
-    return [f"ouvert {pdf[m.group(1)]}" if (m := OUVERT_BRUT.match(x)) and m.group(1) in pdf else x for x in lignes]
+    f = sans_lien(dossier / phase / "racine" / "drive.pdf", fichier=True)
+    sha = hashlib.sha256(f.read_bytes()).hexdigest() if f.exists() else None
+    return ["ouvert sha256(racine/drive.pdf)" if (m := OUVERT_BRUT.match(x)) and m.group(1) == sha else x
+            for x in lignes]
 
 
 def champ(lignes: list[str], nom: str) -> str | None:
