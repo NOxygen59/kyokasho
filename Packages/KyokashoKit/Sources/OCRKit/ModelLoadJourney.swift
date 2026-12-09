@@ -24,11 +24,15 @@ public final class ModelLoadJourney: @unchecked Sendable {
         let wants: DiagnosticJourney.Wants
         /// **Tests seulement** : reçoit chaque parcours de chargement créé (`nil` pour l'app).
         let created: (@Sendable (ModelLoadJourney) -> Void)?
+        /// **Tests seulement** : reçoit chaque parcours de libération, après sa conclusion (`nil` pour l'app).
+        let released: (@Sendable (DiagnosticJourney) -> Void)?
         public init(report: @escaping DiagnosticJourney.Report, wants: @escaping DiagnosticJourney.Wants,
-                    created: (@Sendable (ModelLoadJourney) -> Void)? = nil) {
+                    created: (@Sendable (ModelLoadJourney) -> Void)? = nil,
+                    released: (@Sendable (DiagnosticJourney) -> Void)? = nil) {
             self.report = report
             self.wants = wants
             self.created = created
+            self.released = released
         }
         /// Défaut de l'app : le centre de diagnostic.
         public static let app = Sink(report: DiagnosticJourney.center, wants: DiagnosticJourney.centerWants)
@@ -90,6 +94,7 @@ public final class ModelLoadJourney: @unchecked Sendable {
         case .demande: journey.step("demande")
         }
         journey.succeed("mlx_liberation")
+        sink.released?(journey)
     }
 
     private enum End { case kept, discarded, thrown(Error) }

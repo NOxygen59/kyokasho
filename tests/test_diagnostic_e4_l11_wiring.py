@@ -198,6 +198,14 @@ class DiagnosticE4L11WiringTests(unittest.TestCase):
             expected = rewrite(lines(body(base, base_start)), REWRITES[name], self, name)
             self.assertEqual(lines(body(slot, slot_start)), expected, name)
 
+    def test_resume_gate_absent_in_production(self):
+        slot = code(SLOT)
+        effects = lines(slot[slot.index("    struct Effects: Sendable {"):slot.index("\n    }\n", slot.index("    struct Effects"))])
+        self.assertEqual([l for l in effects if "resumeGate" in l],
+                         ["var resumeGate: (@Sendable () async -> Void)? = nil"], "défaut nil, seule déclaration")
+        self.assertEqual(slot.count("resumeGate"), 2, "déclaration et unique lecture")
+        self.assertNotIn("resumeGate", code(ENGINE), "la façade n'en passe pas")
+
     def test_nothing_between_task_creation_and_loading(self):
         mine = lines(body(code(SLOT), "    func container(directory: URL"))
         i = next(k for k, l in enumerate(mine) if l.startswith("let task = Task {"))
