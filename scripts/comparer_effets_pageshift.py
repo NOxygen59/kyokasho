@@ -65,7 +65,7 @@ DATE_NUM = re.compile(r"\b\d{9,10}\.\d+\b")
 # de base (dates texte ISO de GRDB ; aucune colonne flottante de date). Ailleurs dans SQL, aucune neutralisation de date.
 DATES_SQL = frozenset({
     ("bookmark", "createdAt"), ("document", "importedAt"), ("highlight", "createdAt"), ("inkDrawing", "updatedAt"),
-    ("ocrResult", "createdAt"), ("pageComment", "createdAt"), ("pageComment", "updatedAt"), ("pageEdit", "appliedAt"),
+    ("ocrResult", "createdAt"), ("pageComment", "createdAt"), ("pageComment", "updatedAt"), ("pageEdit", "appliedAt"), ("pageEdit", "purgedAt"),
     ("card", "createdAt"), ("card", "due"), ("card", "modifiedAt"), ("deck", "createdAt"),
     ("noteTemplate", "modifiedAt"), ("reviewLog", "reviewedAt"),
 })
@@ -478,6 +478,25 @@ class Instantane:
             sortie[k] = self.nommes(x, dossier)
         return sortie
 
+    @staticmethod
+    def copie_datee(ligne: dict, noms: list[str]) -> tuple:
+        """Comparaison intégrale (09/12) : `pageEditRow.rowJSON` recopie une ligne de `tableName` ; un champ `f` n'y est
+        neutralisé que si `(tableName, f)` est dans `DATES_SQL` et sa valeur une date entière (même liste fermée)."""
+        brut, table = ligne.get("rowJSON"), ligne.get("tableName")
+        try:
+            v = json.loads(brut.decode("utf-8") if isinstance(brut, bytes) else brut)
+        except (TypeError, ValueError, UnicodeDecodeError):
+            return tuple(ligne[n] for n in noms)
+        if isinstance(v, dict):
+            for f, cellule in v.items():
+                texte = cellule.get("text") if isinstance(cellule, dict) else None
+                d = texte.get("_0") if isinstance(texte, dict) else None
+                if (table, f) in DATES_SQL and isinstance(d, str) and DATE_ISO.fullmatch(d):
+                    texte["_0"] = "<date>"
+        neuf = json.dumps(v, sort_keys=True, ensure_ascii=False)
+        ligne["rowJSON"] = neuf.encode("utf-8") if isinstance(brut, bytes) else neuf
+        return tuple(ligne[n] for n in noms)
+
     def valeur(self, table: str, colonne: str, v):
         if colonne == "guid":
             return "<guid>"
@@ -541,6 +560,8 @@ class Instantane:
                     noms = [d[0] for d in cur.description]
                     cle = f"{t}({','.join(noms)})"
                     for r in cur:
+                        if t == "pageEditRow":
+                            r = self.copie_datee(dict(zip(noms, r)), noms)
                         sortie.append((cle, repr(tuple(self.valeur(t, n, v) for n, v in zip(noms, r)))))
                 return sortie
             finally:
@@ -629,6 +650,20 @@ def issue(dossier: Path, phase: str) -> list[str]:
     if not f.exists():
         raise Panne(f"dump absent : {f}")
     return f.read_text(encoding="utf-8").splitlines()
+
+
+OUVERT_BRUT = re.compile(r"^ouvert ([0-9a-f]{64})$")
+
+
+def issue_relevee(dossier: Path, phase: str) -> list[str]:
+    """Issue telle que relevée (sans `racine`). Comparaison intégrale (09/12) : `ouvert <sha256>` est l'empreinte des
+    octets d'un PDF de harnais dont `PDF_META` varie d'une exécution à l'autre ; elle est remplacée par l'identité de
+    son porteur dans le registre du scénario (contenu hors `PDF_META`). Empreinte sans porteur : laissée brute (écart)."""
+    lignes = [x for x in issue(dossier, phase) if not x.startswith("racine ")]
+    if not any(OUVERT_BRUT.match(x) for x in lignes):
+        return lignes
+    reg = registre([dossier / p for p in PHASES])
+    return [f"ouvert {reg[m.group(1)]}" if (m := OUVERT_BRUT.match(x)) and m.group(1) in reg else x for x in lignes]
 
 
 def champ(lignes: list[str], nom: str) -> str | None:
@@ -996,7 +1031,7 @@ def ecrire_reference(sortie_base: Path, inventaire: list[Ligne], entete: list[st
             lignes.append(f"cle {l.cle}")
             for phase in PHASES:
                 lignes.append(f"phase {phase}")
-                lignes += ["issue " + x for x in issue(d, phase) if not x.startswith("racine ")]
+                lignes += ["issue " + x for x in issue_relevee(d, phase)]
                 lignes += ["e3 " + x for x in flux_e3(d, phase)]
         precedent = flux_e3(d, "0-avant")
         for i, phase in enumerate(PHASES[1:], 1):
@@ -1310,7 +1345,7 @@ def comparer(sortie: Path, base_sha: str, inventaire: list[Ligne], cles: list[st
             continue
         # La base rejouée égale le relevé figé (sinon la série n'est pas celle qui a été acceptée).
         for phase in PHASES:
-            if [x for x in issue(db, phase) if not x.startswith("racine ")] != ref[l.paire][phase]["issue"] \
+            if issue_relevee(db, phase) != ref[l.paire][phase]["issue"] \
                     or flux_e3(db, phase) != ref[l.paire][phase]["e3"]:
                 out.append(f"{l.paire} {phase} : base rejouée ≠ relevé figé")
         out += [f"{l.cle} base {x}" for x in ecarts_profil(l, db, "base") if l.cle == l.paire]

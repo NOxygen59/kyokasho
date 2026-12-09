@@ -482,6 +482,43 @@ class LiensEtNormalisation(Base):
         self.assertTrue(self.differe(base("e", "2026-12-09 01:00:00.000", "t", 7e8),
                                      base("f", "2026-12-09 01:00:00.000", "t", 8e8)), "plus de plage de flottants")
 
+    def test_dates_de_purge_et_de_copie_de_ligne(self):
+        """Comparaison intégrale (09/12) : `pageEdit.purgedAt` listée ; dans `pageEditRow.rowJSON`, seul un champ dont
+        la paire `(tableName, champ)` est listée est neutralisé."""
+        def base(nom, purge, table, champ, quand):
+            f = self.tmp / f"{nom}.sqlite"
+            con = sqlite3.connect(f)
+            con.execute("CREATE TABLE pageEdit (id TEXT, purgedAt TEXT)")
+            con.execute("CREATE TABLE pageEditRow (editId TEXT, tableName TEXT, rowJSON BLOB)")
+            con.execute("INSERT INTO pageEdit VALUES ('e', ?)", (purge,))
+            ligne = '{"%s": {"text": {"_0": "%s"}}, "pageIndex": {"integer": {"_0": 0}}}' % (champ, quand)
+            con.execute("INSERT INTO pageEditRow VALUES ('e', ?, ?)", (table, ligne.encode()))
+            con.commit()
+            con.close()
+            return {"1-action": {"fichiers": {"kyokasho.sqlite": f.read_bytes()}}}
+        t1, t2 = "2026-12-09 01:00:00.001", "2026-12-09 02:00:00.002"
+        self.assertFalse(self.differe(base("a", t1, "bookmark", "createdAt", t1),
+                                      base("b", t2, "bookmark", "createdAt", t2)), "purgedAt et copie listées")
+        self.assertTrue(self.differe(base("c", t1, "bookmark", "title", t1),
+                                     base("d", t1, "bookmark", "title", t2)), "champ non listé : date littérale")
+        self.assertTrue(self.differe(base("e", t1, "pageIdentity", "createdAt", t1),
+                                     base("f", t1, "pageIdentity", "createdAt", t2)), "table non listée : littérale")
+
+    def test_ouvert_releve_par_identite_du_pdf(self):
+        """Comparaison intégrale (09/12) : `ouvert <sha256>` relevé par l'identité de son porteur (PDF hors `PDF_META`)."""
+        import hashlib
+        def serie(nom, pdf):
+            sha = hashlib.sha256(pdf).hexdigest()
+            d = ecrire(self.tmp / nom, {"1-action": {"fichiers": {"drive.pdf": pdf}, "issue": [
+                "erreur aucune", "message aucun", "analyses_lancees 0", "cause aucune", f"ouvert {sha}"]}})
+            return [x for x in c.issue_relevee(d, "1-action") if x.startswith("ouvert")]
+        a = serie("pa", b"%PDF-1.4 page /CreationDate (D:20261208190820Z00'00') /ID [<65e6>]")
+        b = serie("pb", b"%PDF-1.4 page /CreationDate (D:20261209023515Z00'00') /ID [<12b4>]")
+        self.assertEqual(a, b, "seules les métadonnées horodatées diffèrent")
+        self.assertTrue(a[0].startswith("ouvert c-"))
+        z = serie("pc", b"%PDF-1.4 autre page /CreationDate (D:20261208190820Z00'00') /ID [<65e6>]")
+        self.assertNotEqual(a, z, "contenu différent")
+
     def test_racine_ancree_au_debut(self):
         def journal(chemin):
             return {"1-action": {"fichiers": {"page-shift.json": ('{"sourcePath": "%s"}' % chemin).encode()}}}
