@@ -666,7 +666,7 @@ OUVERT_BRUT = re.compile(r"^ouvert ([0-9a-f]{64})$")
 def issue_relevee(dossier: Path, phase: str) -> list[str]:
     """Issue telle que relevée (sans `racine`). Comparaison intégrale (09/12) : `ouvert <sha256>` est l'empreinte des
     octets d'un PDF de harnais dont `PDF_META` varie d'une exécution à l'autre ; elle est remplacée par l'identité de
-    son porteur. Passage 16 : seul un **fichier `.pdf` réel** du scénario dont les octets ont exactement ce SHA compte
+    son porteur. Passages 16-17 : seul un **fichier PDF réel** (par son contenu, voir plus bas) du scénario dont les octets ont exactement ce SHA compte
     (jamais un nom déclaré ni un autre fichier) ; identité = octets hors `PDF_META`. Sans tel porteur : brute (écart)."""
     lignes = [x for x in issue(dossier, phase) if not x.startswith("racine ")]
     if not any(OUVERT_BRUT.match(x) for x in lignes):
@@ -675,7 +675,7 @@ def issue_relevee(dossier: Path, phase: str) -> list[str]:
     for ph in PHASES:
         for sous in ("racine", "temporaires"):
             for _, sorte, fic in entrees(dossier / ph / sous)[0]:
-                if sorte == "fichier" and fic.suffix == ".pdf":
+                if sorte == "fichier":
                     brut = fic.read_bytes()
                     # Passage 17 : porteur PDF par son contenu (en-tête et fin de fichier PDF), pas par son nom.
                     if not (brut.startswith(b"%PDF-") and b"%%EOF" in brut[-1024:]):
