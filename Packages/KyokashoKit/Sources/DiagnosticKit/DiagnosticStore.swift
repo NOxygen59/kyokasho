@@ -5,7 +5,7 @@ import Darwin
 import Foundation
 
 /// Fichiers de diagnostic d'un dossier (`Documents/Diagnostics` dans l'app, dossier temporaire dans les tests) :
-/// mise à l'écart DEC-07 comme condition d'accès, écriture du journal avec rotation DEC-06, partage, effacement et
+/// mise à l'écart DEC-07 comme condition d'accès, écriture du journal avec rotation DEC-06, lecture, effacement et
 /// poids. Réunion DIAG du 25/11 et revue R2 passage 3 : toutes les décisions sur les fichiers vivent ici pour être
 /// éprouvées sur de vrais fichiers.
 ///
@@ -152,13 +152,6 @@ public final class DiagnosticStore: @unchecked Sendable {
         } catch {
             return false
         }
-    }
-
-    /// Fichiers partageables : actifs existants, seulement si prêt. Les anciens fichiers mis à l'écart n'en font
-    /// jamais partie.
-    public func shareable() -> [URL] {
-        guard isReady else { return [] }
-        return [journal, previousJournal, energy].filter { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     /// Anciens fichiers mis à l'écart d'une famille (noms gérés seulement).

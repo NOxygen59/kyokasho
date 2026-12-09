@@ -482,7 +482,7 @@ final class ImportBatchTests: XCTestCase {
         XCTAssertEqual(journey.extraFinishes, 0); XCTAssertEqual(journey.lateChildren, 0)
         XCTAssertFalse(writes.all.isEmpty); XCTAssertTrue(writes.all.allSatisfy { $0 == "ok" }, "chaque écriture réussie")
 
-        let bytes = try store.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
+        let bytes = try Data(contentsOf: store.journal)
         let lines = try XCTUnwrap(String(data: bytes, encoding: .utf8)).split(separator: "\n").map(String.init)
         // Champs significatifs de chaque ligne (la durée `t` varie) ; comparaison de **tout** le fichier à l'ensemble
         // attendu, sans ordre entre opérations, sans ligne inconnue ni doublon.

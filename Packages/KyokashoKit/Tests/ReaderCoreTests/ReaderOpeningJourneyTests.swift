@@ -286,7 +286,7 @@ final class ReaderOpeningJourneyTests: XCTestCase {
             XCTAssertEqual(made.count, 2)
             for j in made { XCTAssertTrue(j.flush(), "remise finie"); XCTAssertEqual(j.extraFinishes, 0) }
 
-            let bytes = try store.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
+            let bytes = try Data(contentsOf: store.journal)
             let text = try XCTUnwrap(String(data: bytes, encoding: .utf8))
             let rows = text.split(separator: "\n").map(String.init)
             let decoded = rows.compactMap(ImportBatchTests.fields)

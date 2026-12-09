@@ -580,7 +580,7 @@ final class DiagnosticJourneyTests: XCTestCase {
         center.emit(.erreur, DiagnosticEvent.fallback("export_cartes_lecture", zone: .export, error: free, ref: nil))   // repli conservé
         for (_, j, _, _, _) in expected { guard j.flush() else { return XCTFail("remise non finie à temps") } }
         XCTAssertFalse(writes.get.isEmpty); XCTAssertTrue(writes.get.allSatisfy { $0 }, "chaque écriture réussie")
-        let bytes = try store.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
+        let bytes = try Data(contentsOf: store.journal)
         let lines = try XCTUnwrap(String(data: bytes, encoding: .utf8)).split(separator: "\n").map(String.init)
         for (path, j, step, outcome, cause) in expected {
             let mine = lines.filter { $0.contains("op=\(j.op.text) ") && !$0.contains("issue=debut") }

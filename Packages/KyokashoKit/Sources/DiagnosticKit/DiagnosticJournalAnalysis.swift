@@ -301,7 +301,7 @@ private struct JournalHeader {
 }
 
 /// L'ISO des écrivains contient un fuseau : on compare en temps absolu, sans dépendre de la langue ou du fuseau du Mac.
-private struct JournalDateParser {
+struct JournalDateParser {
     private let calendar: Calendar = {
         var value = Calendar(identifier: .gregorian)
         value.timeZone = TimeZone(secondsFromGMT: 0)!

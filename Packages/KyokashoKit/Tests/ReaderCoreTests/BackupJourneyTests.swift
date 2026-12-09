@@ -56,7 +56,7 @@ final class BackupJourneyTests: XCTestCase {
             XCTAssertEqual(object.extraFinishes, 0, "tentatives de fin en trop (objet \(i))", file: file, line: line)
         }
         XCTAssertEqual(writes.failures, 0, file: file, line: line)
-        let bytes = try diagnostics.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
+        let bytes = try Data(contentsOf: diagnostics.journal)
         let text = try XCTUnwrap(String(data: bytes, encoding: .utf8))
         XCTAssertEqual(ExportPreflightTests.leaks(in: text), [], "sentinelles écrites", file: file, line: line)
         var raw = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)

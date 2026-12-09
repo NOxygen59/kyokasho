@@ -1,6 +1,34 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Partager le diagnostic": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Share diagnostic report" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Partager le diagnostic" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "分享诊断报告" } }
+      }
+    },
+    "Diagnostic non partagé": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Diagnostic report not shared" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Diagnostic non partagé" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断报告未分享" } }
+      }
+    },
+    "Le fichier de diagnostic n’a pas pu être préparé ou présenté. Réessaie.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The diagnostic file couldn’t be prepared or shared. Try again." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le fichier de diagnostic n’a pas pu être préparé ou présenté. Réessaie." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法准备诊断文件或打开分享界面。请重试。" } }
+      }
+    },
+    "Les erreurs sont toujours notées. Pour demander de l’aide, partage le diagnostic filtré, pas les fichiers bruts. Rien ne part tout seul.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Errors are always logged. When asking for help, share the filtered diagnostic report, not the raw files. Nothing is sent automatically." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les erreurs sont toujours notées. Pour demander de l’aide, partage le diagnostic filtré, pas les fichiers bruts. Rien ne part tout seul." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "错误始终会被记录。寻求帮助时，请分享经过筛选的诊断报告，不要分享原始文件。应用不会自动发送任何内容。" } }
+      }
+    },
     "Aucun constat de session disponible.": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "No session report available." } },
@@ -6043,19 +6071,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review cards could not be opened. They stay on the iPad, but changes made now will not be kept: quit the app and share the diagnostic log."
+            "value": "Review cards could not be opened. They stay on the iPad, but changes made now will not be kept: quit the app, then use “Share diagnostic report” in Settings."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les cartes de révision n'ont pas pu être ouvertes. Elles restent sur l'iPad, mais les changements faits maintenant ne seront pas gardés : quitte l'app et partage le journal de diagnostic."
+            "value": "Les cartes de révision n'ont pas pu être ouvertes. Elles restent sur l'iPad, mais les changements faits maintenant ne seront pas gardés : quitte l'app, puis utilise « Partager le diagnostic » dans les réglages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法打开复习卡片。它们仍保存在 iPad 上，但现在所做的更改不会被保留：请退出应用并分享诊断日志。"
+            "value": "无法打开复习卡片。它们仍保存在 iPad 上，但现在所做的更改不会被保留：请退出应用，再在设置中使用“分享诊断报告”。"
           }
         }
       }
@@ -8282,46 +8310,46 @@
         }
       }
     },
-    "Fichiers de diagnostic volumineux (%@ Mo) : partage-les puis efface-les.": {
+    "Fichiers de diagnostic volumineux (%@ Mo).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Large diagnostic files (%@ MB): share them, then delete them."
+            "value": "Large diagnostic files (%@ MB)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fichiers de diagnostic volumineux (%@ Mo) : partage-les puis efface-les."
+            "value": "Fichiers de diagnostic volumineux (%@ Mo)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "诊断文件过大（%@ MB）：请先分享，再删除。"
+            "value": "诊断文件过大（%@ MB）。"
           }
         }
       }
     },
-    "Le journal et le relevé de batterie prennent de la place. « Partager le relevé et le journal » les envoie ensemble, puis « Effacer le journal » et « Effacer le relevé » les retirent." : {
+    "« Partager le diagnostic » crée une copie filtrée. Pour libérer de la place, efface le journal ou le relevé dans les réglages." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The journal and the battery log take up space. “Share the battery log and the journal” sends both together, then “Clear the log” and “Clear the record” remove them."
+            "value" : "“Share diagnostic report” creates a filtered copy. To free up space, clear the journal or the battery log in Settings."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le journal et le relevé de batterie prennent de la place. « Partager le relevé et le journal » les envoie ensemble, puis « Effacer le journal » et « Effacer le relevé » les retirent."
+            "value" : "« Partager le diagnostic » crée une copie filtrée. Pour libérer de la place, efface le journal ou le relevé dans les réglages."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "日志和电池记录会占用空间。“分享电池记录和日志”会把两者一起发送，然后用“清除日志”和“清除记录”移除。"
+            "value" : "“分享诊断报告”会生成经过筛选的副本。要释放空间，请在设置中清除日志或电池记录。"
           }
         }
       }
@@ -19001,19 +19029,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The dictionaries could not be opened. They remain on the iPad: quit the app and share the diagnostic log."
+            "value": "The dictionaries could not be opened. They remain on the iPad: quit the app, then use “Share diagnostic report” in Settings."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les dictionnaires n'ont pas pu être ouverts. Ils restent sur l'iPad : quitte l'app et partage le journal de diagnostic."
+            "value": "Les dictionnaires n'ont pas pu être ouverts. Ils restent sur l'iPad : quitte l'app, puis utilise « Partager le diagnostic » dans les réglages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法打开词典。它们仍保存在 iPad 上：请退出应用并分享诊断日志。"
+            "value": "无法打开词典。它们仍保存在 iPad 上：请退出应用，再在设置中使用“分享诊断报告”。"
           }
         }
       }
@@ -19023,19 +19051,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This document's annotations could not be read: the export was stopped so as not to produce an incomplete file. Share the diagnostic log."
+            "value": "This document's annotations could not be read: the export was stopped so as not to produce an incomplete file. Use “Share diagnostic report” in Settings."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les annotations de ce document n'ont pas pu être lues : l'export est arrêté pour ne pas produire un fichier incomplet. Partage le journal de diagnostic."
+            "value": "Les annotations de ce document n'ont pas pu être lues : l'export est arrêté pour ne pas produire un fichier incomplet. Utilise « Partager le diagnostic » dans les réglages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法读取此文档的批注：导出已停止，以免生成不完整的文件。请分享诊断日志。"
+            "value": "无法读取此文档的批注：导出已停止，以免生成不完整的文件。请在设置中使用“分享诊断报告”。"
           }
         }
       }
@@ -19045,19 +19073,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This document's cards could not be read. Share the diagnostic log."
+            "value": "This document's cards could not be read. Use “Share diagnostic report” in Settings."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les cartes de ce document n'ont pas pu être lues. Partage le journal de diagnostic."
+            "value": "Les cartes de ce document n'ont pas pu être lues. Utilise « Partager le diagnostic » dans les réglages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法读取此文档的卡片。请分享诊断日志。"
+            "value": "无法读取此文档的卡片。请在设置中使用“分享诊断报告”。"
           }
         }
       }
@@ -19067,19 +19095,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your settings could not be read: the default settings are being used. Share the diagnostic log."
+            "value": "Your settings could not be read: the default settings are being used. Use “Share diagnostic report” in Settings."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tes réglages n'ont pas pu être lus : les réglages par défaut sont utilisés. Partage le journal de diagnostic."
+            "value": "Tes réglages n'ont pas pu être lus : les réglages par défaut sont utilisés. Utilise « Partager le diagnostic » dans les réglages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法读取你的设置：正在使用默认设置。请分享诊断日志。"
+            "value": "无法读取你的设置：正在使用默认设置。请在设置中使用“分享诊断报告”。"
           }
         }
       }
@@ -19089,19 +19117,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An interrupted import could not be returned: your folder is kept inside the app, nothing is deleted. Share the diagnostic log."
+            "value": "An interrupted import could not be returned: your folder is kept inside the app, nothing is deleted. Use “Share diagnostic report” in Settings."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un import interrompu n'a pas pu être rendu : ton dossier reste gardé dans l'app, rien n'est effacé. Partage le journal de diagnostic."
+            "value": "Un import interrompu n'a pas pu être rendu : ton dossier reste gardé dans l'app, rien n'est effacé. Utilise « Partager le diagnostic » dans les réglages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法归还一次中断的导入：你的文件夹仍保存在应用中，没有删除任何内容。请分享诊断日志。"
+            "value": "无法归还一次中断的导入：你的文件夹仍保存在应用中，没有删除任何内容。请在设置中使用“分享诊断报告”。"
           }
         }
       }
@@ -19111,19 +19139,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An imported model could not be read: its files remain on the iPad. Share the diagnostic log."
+            "value": "An imported model could not be read: its files remain on the iPad. Use “Share diagnostic report” in Settings."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un modèle importé n'a pas pu être lu : ses fichiers restent sur l'iPad. Partage le journal de diagnostic."
+            "value": "Un modèle importé n'a pas pu être lu : ses fichiers restent sur l'iPad. Utilise « Partager le diagnostic » dans les réglages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法读取一个导入的模型：它的文件仍保存在 iPad 上。请分享诊断日志。"
+            "value": "无法读取一个导入的模型：它的文件仍保存在 iPad 上。请在设置中使用“分享诊断报告”。"
           }
         }
       }

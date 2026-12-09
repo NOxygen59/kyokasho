@@ -9,9 +9,8 @@ import ReaderCore
 import SwiftUI
 import UIKit
 
-/// Mode diagnostic : un journal texte (Documents/Diagnostics/journal.txt, visible dans l'app Fichiers) que
-/// l'utilisateur peut partager pour aider à corriger un bug. Les erreurs sont toujours notées ; le détail
-/// (chargement des modèles, durées, étapes de l'OCR) seulement si le mode est allumé.
+/// Mode diagnostic : un journal local (Documents/Diagnostics/journal.txt) et un export distinct, filtré.
+/// Les erreurs sont toujours notées ; le détail (chargement des modèles, durées, étapes de l'OCR) dépend du mode.
 enum Diagnostics {
     /// Niveau d'une ligne du journal : `info`, `alerte`, `erreur` (type commun avec le paquet, testé).
     typealias Level = DiagnosticLevel
@@ -37,7 +36,7 @@ enum Diagnostics {
     static var file: URL { folder.appendingPathComponent("journal.txt") }
     /// Journal précédent, gardé à la rotation (DEC-06 B).
     static var previousFile: URL { folder.appendingPathComponent("journal.1.txt") }
-    /// Décisions sur les fichiers (mise à l'écart, rotation, partage, effacement, poids), éprouvées dans DiagnosticKit.
+    /// Décisions sur les fichiers (mise à l'écart, rotation, capture, effacement, poids), éprouvées dans DiagnosticKit.
     static let store = DiagnosticStore(folder: folder)
 
 
@@ -185,12 +184,6 @@ enum Diagnostics {
         await store.readOnDisk { store.sizes() }
     }
 
-    /// Les fichiers de diagnostic qui existent, journal d'abord : un seul geste de partage (demande du 10/11/2026).
-    /// Le journal mis à l'écart (DEC-07) n'en fait jamais partie.
-    static func filesForSharing() async -> [URL] { await store.readOnDisk { store.shareable() } }
-    /// Relevé de batterie partageable, mêmes conditions.
-    static func shareableEnergy() async -> URL? { await filesForSharing().first { $0 == EnergyFile.url } }
-
     /// « Effacer le journal » : toutes les générations, ancien journal mis à l'écart compris (DEC-06, DEC-07).
     static func eraseJournal() {
         queue.sync {
@@ -206,12 +199,6 @@ enum Diagnostics {
         NotificationCenter.default.post(name: .diagnosticFilesChanged, object: nil)
     }
 
-    /// Attend les écritures déjà en file avant de lire ; aucun changement du fichier exporté.
-    static func snapshot() -> String {
-        guard filesReady else { return "" }
-        return queue.sync { DiagnosticLogSnapshot.read(from: file) }
-    }
-
     /// Fin du journal pour l'écran « Journal » (RET-045, #67). Lit sur la file du journal pour ne pas croiser une
     /// écriture ou une rotation ; à appeler hors du fil principal.
     static func tail() -> DiagnosticLogSnapshot.Tail {
@@ -224,6 +211,7 @@ enum Diagnostics {
     /// ne le contient pas). L'en-tête est réécrit à chaque lancement (demande du 10/11/2026) : c'est lui qui dit dans
     /// quelles conditions le journal a été produit.
     static func start() {
+        Task { await DiagnosticExportFiles.shared.purgeOrphans() }
         // Avant toute ligne : ancien journal mis à l'écart, puis récepteur des paquets branché (une seule fois, avant
         // la restauration de la bibliothèque appelée juste après par `KyokashoApp`).
         _ = migrateOldFiles()
@@ -250,8 +238,7 @@ enum Diagnostics {
         })
     }
 
-    /// Ligne d'en-tête d'un lancement, sans titre de document ni texte de page : le journal partageable ne doit
-    /// contenir que des conditions de mesure et des réglages.
+    /// Ligne locale d'en-tête d'un lancement, sans titre de document ni texte de page.
     private static func launchHeader(version: String, model: String, system: String, memoryMB: UInt64,
                                      battery: Double, brightness: Int) -> String {
         let defaults = UserDefaults.standard
@@ -333,8 +320,6 @@ extension Notification.Name {
 /// Réglages → Aide et informations → Aide au diagnostic.
 struct DiagnosticsSection: View {
     private struct Overview {
-        let shares: [URL]
-        let journal: URL?
         let lastSession: DiagnosticJournalAnalysis.SessionEvidence?
     }
 
@@ -366,16 +351,7 @@ struct DiagnosticsSection: View {
                 Button { showLog = true } label: {
                     Label("Voir le journal", systemImage: "doc.text.magnifyingglass")
                 }
-                let files = overview.value?.shares ?? []
-                if let journal = overview.value?.journal {
-                    ShareLink(item: journal) { Label("Partager le journal", systemImage: "square.and.arrow.up") }
-                }
-                // Un seul geste pour les deux fichiers (demande du 10/11/2026) : ils s'expliquent l'un par l'autre.
-                if !files.isEmpty {
-                    ShareLink(items: files) {
-                        Label("Partager le relevé et le journal", systemImage: "square.and.arrow.up.on.square")
-                    }
-                }
+                DiagnosticExportButton()
             } else {
                 // Mise à l'écart des anciens fichiers ratée (PLAN-DIAG-001, DEC-07) : ni journal, ni lecture, ni partage.
                 Label("Anciens diagnostics non isolés : aucun nouveau journal ni partage. Relance l'app pour réessayer.",
@@ -390,11 +366,7 @@ struct DiagnosticsSection: View {
                 // Bloqué (DEC-07) : aucune invitation à partager, ni ici ni par l'app Fichiers.
                 Text("D'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart : ne les partage pas, même depuis l'app Fichiers.")
             } else {
-                #if targetEnvironment(macCatalyst)
-                Text("Note dans un journal ce que fait l'app (chargement des modèles, durées, mémoire, erreurs) pour aider à corriger un bug. Les erreurs sont toujours notées. Le journal reste sur ce MacBook ; partage-le quand on te le demande. Rien ne part tout seul.")
-                #else
-                Text("Note dans un journal ce que fait l'app (chargement des modèles, durées, mémoire, erreurs) pour aider à corriger un bug. Les erreurs sont toujours notées. Le journal reste sur l'iPad (app Fichiers → Kyōkasho → Diagnostics) ; partage-le quand on te le demande. Rien ne part tout seul.")
-                #endif
+                Text("Les erreurs sont toujours notées. Pour demander de l’aide, partage le diagnostic filtré, pas les fichiers bruts. Rien ne part tout seul.")
             }
         }
         .sheet(isPresented: $showLog, onDismiss: refreshOverview) { DiagnosticLogView() }
@@ -463,10 +435,9 @@ extension DiagnosticsSection {
         guard !Task.isCancelled else { return }
         let ticket = overview.invalidate()
         let revision = Diagnostics.store.journalRevision
-        let files = await Diagnostics.filesForSharing()
         let launch = DiagnosticSessionController.shared.launchReport
         let history = launch == .none && Diagnostics.filesReady ? await Diagnostics.store.readJournal()?.latestSession : nil
-        overview.publish(.init(shares: files, journal: files.first { $0 == Diagnostics.file }, lastSession: history), for: ticket,
+        overview.publish(.init(lastSession: history), for: ticket,
                          sourceIsCurrent: revision == Diagnostics.store.journalRevision)
     }
 }

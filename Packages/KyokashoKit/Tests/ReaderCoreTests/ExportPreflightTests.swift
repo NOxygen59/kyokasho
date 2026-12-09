@@ -161,7 +161,7 @@ final class ExportPreflightTests: XCTestCase {
         guard journey.flush() else { return XCTFail("remise du parcours non finie à temps", file: file, line: line) }
         XCTAssertEqual(writes.failures, 0, file: file, line: line)
         XCTAssertEqual(journey.extraFinishes, extra, "tentatives de fin en trop", file: file, line: line)
-        let bytes = try diagnostics.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
+        let bytes = try Data(contentsOf: diagnostics.journal)
         let text = try XCTUnwrap(String(data: bytes, encoding: .utf8))
         XCTAssertEqual(Self.leaks(in: text), [], "sentinelles écrites", file: file, line: line)
         var raw = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)

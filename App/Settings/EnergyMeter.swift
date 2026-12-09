@@ -14,7 +14,7 @@ import UIKit
 ///
 /// Depuis le 10/11/2026, chaque ligne dit aussi **pourquoi** la minute coûte cher : processeur de l'app, écran allumé,
 /// état thermique en clair, teinte de page, modèles IA en mémoire, tâches IA, document (8 caractères d'identifiant au
-/// plus) et version. Jamais un titre de document, un texte de page ni une note : le fichier peut être partagé.
+/// plus) et version. Le fichier actif reste local : seule la projection Diagnostic E5 peut être partagée.
 @MainActor
 final class EnergyMeter {
     static let shared = EnergyMeter()
@@ -100,7 +100,7 @@ final class EnergyMeter {
         sample.screen = UIApplication.shared.applicationState == .active ? .active : .background
         sample.tone = model?.openDocumentId == nil ? "" : PageTone.current.rawValue
         sample.aiTasks = aiTasks
-        // 8 caractères au plus, et rien hors du lecteur : ce fichier peut être partagé.
+        // 8 caractères au plus, et rien hors du lecteur. La référence ne sort pas dans l'export.
         // Référence salée, pas un préfixe de l'empreinte du fichier (PLAN-DIAG-001, DEC-01).
         sample.document = model?.openDocumentId.map(Diagnostics.ref) ?? ""
         sample.appVersion = Self.version
@@ -112,7 +112,6 @@ final class EnergyMeter {
 
 /// Fichier du relevé, lu et écrit sur une seule file (jamais une lecture pendant une rotation), hors du fil principal.
 enum EnergyFile {
-    static var url: URL { Diagnostics.folder.appendingPathComponent("energie.csv") }
     private static var queue: DispatchQueue { Diagnostics.store.diskQueue }
     /// Au-delà, la seconde moitié est gardée (la ligne coupée est ignorée à la lecture). Réglé **au-dessus** du seuil
     /// d'alerte de 1 Mo (`DiagnosticFiles.energyRotationBytes`) : autrement, la bannière de taille ne resterait jamais.
@@ -156,11 +155,11 @@ struct EnergySummaryView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var report: Report?
-    @State private var shareURL: URL?
 
     var body: some View {
         NavigationStack {
             List {
+                if Diagnostics.filesReady { DiagnosticExportButton() }
                 if let report {
                     if report.activities.isEmpty {
                         Group {
@@ -221,20 +220,13 @@ struct EnergySummaryView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    if let energy = shareURL {
-                        ShareLink(item: energy) { Label("Partager", systemImage: "square.and.arrow.up") }
-                    }
-                }
             }
             .task { await loadReport() }
         }
     }
 
     private func loadReport() async {
-        let url = await Diagnostics.shareableEnergy()
         guard !Task.isCancelled else { return }
-        shareURL = url
         let result = await Task.detached(priority: .userInitiated) {
             let samples = await EnergyFile.samples()
             return Report(count: samples.count, activities: EnergyLog.summary(samples),

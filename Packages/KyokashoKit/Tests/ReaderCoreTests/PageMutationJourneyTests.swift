@@ -356,7 +356,7 @@ final class PageMutationJourneyTests: XCTestCase {
             reprise.noteDataSite(.journalIllisible, error: secret)
             PageMutationJourney(.reprise, make: make).finish(.thrown(secret), context: reprise)
             for j in box.all { XCTAssertTrue(j.flush()); XCTAssertTrue(j.isClosed); XCTAssertEqual(j.extraFinishes, 0) }
-            let bytes = try store.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
+            let bytes = try Data(contentsOf: store.journal)
             let text = try XCTUnwrap(String(data: bytes, encoding: .utf8))
             let rows = text.split(separator: "\n").map(String.init)
             let errors = rows.filter { $0.contains("drive_import_preparation") && $0.contains("[erreur]") }

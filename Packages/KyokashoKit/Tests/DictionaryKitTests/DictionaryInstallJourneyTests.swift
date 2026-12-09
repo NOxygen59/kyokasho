@@ -85,7 +85,7 @@ final class DictionaryInstallJourneyTests: XCTestCase {
             XCTAssertEqual(j.extraFinishes, 0, "fin en trop (racine \(i))", file: file, line: line)
         }
         XCTAssertEqual(journal.failures, 0, "écritures du journal", file: file, line: line)
-        let data = try journal.store.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
+        let data = try Data(contentsOf: journal.store.journal)
         let text = try XCTUnwrap(String(data: data, encoding: .utf8), file: file, line: line)
         XCTAssertEqual(sentinels.filter { text.contains($0) }, [], "sentinelles écrites", file: file, line: line)
         let want = expected.map { raw in

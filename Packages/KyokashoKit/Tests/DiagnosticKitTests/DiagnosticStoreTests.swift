@@ -22,6 +22,9 @@ final class DiagnosticStoreTests: XCTestCase {
     private func write(_ name: String, _ text: String) throws { try Data(text.utf8).write(to: folder.appendingPathComponent(name)) }
     private func read(_ name: String) -> String? { (try? Data(contentsOf: folder.appendingPathComponent(name))).map { String(decoding: $0, as: UTF8.self) } }
     private var names: Set<String> { Set((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []) }
+    private func capture(_ store: DiagnosticStore) -> DiagnosticExportCapture? {
+        store.diskQueue.sync { store.captureExport(energyByteLimit: 1000) }
+    }
 
     /// Mise à l'écart qui échoue sur un actif : rien n'est écrit, lu ni partagé, et aucun octet ne change.
     func testBlockedStoreNeverWritesRotatesOrShares() throws {
@@ -39,17 +42,17 @@ final class DiagnosticStoreTests: XCTestCase {
         XCTAssertEqual(names, before, "ni création, ni rotation, ni en-tête")
         XCTAssertEqual(read("energie.csv"), "SENTINELLE-MODELE", "ancien relevé intact, octet pour octet")
         XCTAssertEqual(read("journal-avant-diagnostics.txt"), "SENTINELLE-TITRE", "journal isolé malgré l'échec du relevé")
-        XCTAssertEqual(store.shareable(), [])
+        XCTAssertNil(capture(store))
     }
 
     /// Avant toute migration (état initial), même chose.
     func testStoreIsBlockedBeforeMigration() {
         XCTAssertFalse(store.appendJournal("x\n"))
         XCTAssertTrue(names.isEmpty)
-        XCTAssertEqual(store.shareable(), [])
+        XCTAssertNil(capture(store))
     }
 
-    func testReadyStoreWritesRotatesAndSharesOnlyActives() throws {
+    func testReadyStoreWritesRotatesAndCapturesOnlyActives() throws {
         try write("journal.txt", "ANCIEN")
         var recorded: [Int] = []
         XCTAssertEqual(store.migrate(storedRevision: 0) { recorded.append($0) }, .ready)
@@ -61,8 +64,10 @@ final class DiagnosticStoreTests: XCTestCase {
         let current = try XCTUnwrap(read("journal.txt"))
         XCTAssertTrue(current.contains("Rotation du journal"))
         XCTAssertTrue(current.hasSuffix("b\n"))
-        XCTAssertEqual(Set(store.shareable().map(\.lastPathComponent)), ["journal.txt", "journal.1.txt"],
-                       "jamais l'ancien journal mis à l'écart")
+        let captured = try XCTUnwrap(capture(store))
+        XCTAssertEqual(captured.current.bytes, Data(current.utf8))
+        XCTAssertEqual(captured.previous.bytes, Data((String(repeating: "a", count: 20) + "\n").utf8))
+        XCTAssertEqual(captured.battery.status, .absent)
     }
 
     func testEraseTouchesOnlyItsFamilyAndSizesCountIsolated() throws {
@@ -119,7 +124,10 @@ final class DiagnosticStoreTests: XCTestCase {
         let csv = try XCTUnwrap(read("energie.csv"))
         XCTAssertTrue(csv.hasSuffix("ligne3\n"))
         XCTAssertFalse(csv.hasPrefix("entête"), "rotation passée par la fonction fournie")
-        XCTAssertEqual(Set(store.shareable().map(\.lastPathComponent)), ["energie.csv"])
+        let captured = try XCTUnwrap(capture(store))
+        XCTAssertEqual(captured.battery.bytes, Data(csv.utf8))
+        XCTAssertEqual(captured.current.status, .absent)
+        XCTAssertEqual(captured.previous.status, .absent)
     }
 
     /// Relance réelle : un premier lancement bloqué (précédent issu d'une rotation non isolable), puis une nouvelle
@@ -140,7 +148,10 @@ final class DiagnosticStoreTests: XCTestCase {
         XCTAssertEqual(read("journal-avant-diagnostics-2.txt"), "ANCIEN-PRECEDENT")
         XCTAssertEqual(read("energie-avant-diagnostics.csv"), "ANCIEN-CSV")
         XCTAssertEqual(names.count, 3)
-        XCTAssertEqual(relaunched.shareable(), [])
+        let captured = try XCTUnwrap(capture(relaunched))
+        XCTAssertEqual(captured.current.status, .absent)
+        XCTAssertEqual(captured.previous.status, .absent)
+        XCTAssertEqual(captured.battery.status, .absent)
     }
 
     /// Un effacement qui échoue (dossier en lecture seule) ne débloque rien et ne perd rien.

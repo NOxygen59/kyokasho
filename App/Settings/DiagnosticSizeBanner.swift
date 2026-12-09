@@ -27,11 +27,11 @@ struct DiagnosticSizeBanner: View {
                         .font(Atelier.font(22)).foregroundStyle(Atelier.Tint.annotate)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Diagnostics.filesReady
-                             ? String(localized: "Fichiers de diagnostic volumineux (\(sizeText(warning)) Mo) : partage-les puis efface-les.")
+                             ? String(localized: "Fichiers de diagnostic volumineux (\(sizeText(warning)) Mo).")
                              : String(localized: "Anciens fichiers de diagnostic non isolés (\(sizeText(warning)) Mo) : ne les partage pas."))
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Atelier.textPrimary)
                         Text(Diagnostics.filesReady
-                             ? String(localized: "Le journal et le relevé de batterie prennent de la place. « Partager le relevé et le journal » les envoie ensemble, puis « Effacer le journal » et « Effacer le relevé » les retirent.")
+                             ? String(localized: "« Partager le diagnostic » crée une copie filtrée. Pour libérer de la place, efface le journal ou le relevé dans les réglages.")
                              : String(localized: "D'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart : ne les partage pas. « Effacer le journal » et « Effacer le relevé » les retirent."))
                             .font(.footnote).foregroundStyle(Atelier.textSecondary)
                     }

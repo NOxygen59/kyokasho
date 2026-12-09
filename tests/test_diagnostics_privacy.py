@@ -2,12 +2,16 @@
 # Copyright (c) 2026 NOxygen59
 """PLAN-DIAG-001, E1 (DEC-01) : aucune donnée personnelle n'entre dans le journal, le relevé de batterie ni la
 mémoire des dernières tâches. Garde du source : chaque appel au journal, même écrit sur plusieurs lignes, est relu
-et ne doit interpoler ni titre, ni chemin, ni nom de fichier, ni message d'erreur système, ni texte."""
+et ne doit interpoler ni titre, ni chemin, ni nom de fichier, ni message d'erreur système, ni texte.
+E5 B : seul l'export filtré rejoint la feuille de partage ; les étapes E4 restent reconnaissables."""
 import pathlib
 import re
 import unittest
 
+from test_diagnostic_appmodel_frozen import strip_swift_comments
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+KIT = "Packages/KyokashoKit/Sources"
 CALL = re.compile(r"(?:Diagnostics\.(?:log|error|alert|write|remember|measure|logCPU)|(?<![\w.])remember)\(")
 # Interpolations interdites dans un appel au journal (`\(…)`).
 FORBIDDEN = [
@@ -63,6 +67,34 @@ def interpolations(call):
         i = j
 
 
+def code(path):
+    return strip_swift_comments((ROOT / path).read_text(encoding="utf-8"))
+
+
+# Sélecteurs des points d'émission E4, pas une seconde copie du catalogue de partage. Les sélecteurs
+# spécifiques couvrent aussi les étapes passées par une variable, un tableau ou une fabrique.
+JOURNEY = r'(?:DiagnosticJourney\(\s*\.\w+\s*,|\.(?:child|step|succeed|refuse|fail|cancel)\(\s*)\s*"([a-z0-9_]+)"'
+E4_SITES = {
+    "L1 import": [("ReaderCore/ImportBatch.swift", JOURNEY), ("ReaderCore/ImportJourneyTally.swift", JOURNEY)],
+    "L2 export": [("ReaderCore/ExportJourneyConclusion.swift", JOURNEY),
+                  ("ReaderCore/ExportPreflight.swift", JOURNEY + r'|"(export_[a-z0-9_]+)"'),
+                  ("OCRKit/ExportDiagnosedReads.swift", r'\bfallback\("(export_ocr_[a-z0-9_]+)"')],
+    "L3 sauvegarde": [("ReaderCore/BackupJourney.swift", JOURNEY + r'|\bsink\.open\("([a-z0-9_]+)"'),
+                      ("App/Library/LibraryBackupService.swift", JOURNEY)],
+    "L4 OCR": [("OCRKit/OCRPageJourney.swift", JOURNEY)],
+    "L5 cartes": [("ReviewKit/ReviewDiagnosedOperations.swift", JOURNEY),
+                  ("ReviewKit/ReviewJourney.swift", JOURNEY + r'|\bmake\(\.cartes, "([a-z0-9_]+)"')],
+    "L6 dictionnaires": [("App/Dictionary/DictionaryCatalogService.swift", JOURNEY + r'|\bstage\s*(?:: StaticString)?\s*=\s*"([a-z0-9_]+)"|\bstep: "(dictionnaire_fourni)"'),
+                         ("App/Dictionary/DictionaryModel.swift", r'DictionaryOperations\.importFile\([^\n]+\bstep: "([a-z0-9_]+)"')],
+    "L7 lancement": [("ReaderCore/LaunchJourney.swift", JOURNEY)],
+    "L8 notes": [("ReaderCore/NoteJourney.swift", r'\b(?:make|fallback)\("([a-z0-9_]+)"'),
+                  ("ReaderCore/NoteReminderReconciler.swift", JOURNEY + r'|\b(?:make|failed)\("([a-z0-9_]+)"')],
+    "L9 lecteur": [("ReaderCore/ReaderOpeningJourney.swift", JOURNEY + r'|"(egalisation_[a-z0-9_]+)"')],
+    "L10 pages et Drive": [("ReaderCore/PageMutationJourney.swift", JOURNEY + r'|"((?:pages|drive)_[a-z0-9_]+)"')],
+    "L11 MLX": [("OCRKit/ModelLoadJourney.swift", JOURNEY)],
+}
+
+
 class DiagnosticsPrivacyTests(unittest.TestCase):
     def test_no_personal_data_is_interpolated_into_the_journal(self):
         problems = []
@@ -86,18 +118,14 @@ class DiagnosticsPrivacyTests(unittest.TestCase):
         core = (ROOT / "App/Settings/Diagnostics.swift").read_text(encoding="utf-8")
         # Récepteur des paquets branché au lancement, avant la restauration ; ancien journal mis à l'écart (DEC-07).
         self.assertIn("DiagnosticCenter.shared.install(sink: { receive($0) }, salt: referenceSalt())", core)
-        start = core.split("static func start() {", 1)[1]
         app = (ROOT / "App/KyokashoApp.swift").read_text(encoding="utf-8")
         self.assertLess(app.index("Diagnostics.start()"), app.index("LibraryBackupService.applyPendingRestoreOnce()"))
         # Zones fermées pour les anciennes lignes, journal précédent gardé (DEC-06), jamais l'ancien journal partagé.
         self.assertIn("let zone = DiagnosticZone.legacy(area)", core)
         store = (ROOT / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticStore.swift").read_text(encoding="utf-8")
         self.assertIn("rotated = (try? fm.moveItem(at: journal, to: previousJournal)) != nil", store)
-        sharing = core.split("static func filesForSharing() async -> [URL] {", 1)[1].splitlines()[0]
-        self.assertNotIn("isolatedFiles", sharing)
         self.assertIn("store.erase(.journal)", core)
-        # Mêmes fichiers dans l'app et dans le store.
-        self.assertIn('folder.appendingPathComponent("energie.csv")', (ROOT / "App/Settings/EnergyMeter.swift").read_text(encoding="utf-8"))
+        # Le relevé n'a plus d'URL parallèle côté app.
         self.assertIn('folder.appendingPathComponent("energie.csv")', store)
         # Noms en clair (garde DATA-02) identiques à ceux du paquet.
         policy = (ROOT / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticCenter.swift").read_text(encoding="utf-8")
@@ -113,7 +141,7 @@ class DiagnosticsPrivacyTests(unittest.TestCase):
         self.assertLess(start.index("_ = migrateOldFiles()"), start.index("write(launchHeader("))
         migration = (ROOT / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticFileMigration.swift").read_text(encoding="utf-8")
         self.assertNotIn("removeItem", migration)
-        operations = store_text = (ROOT / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticStore.swift").read_text(encoding="utf-8")
+        store_text = (ROOT / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticStore.swift").read_text(encoding="utf-8")
         operations = store_text.split("func fileSystemOperations(", 1)[1].split("\n    }\n", 1)[0]
         self.assertNotIn("removeItem", operations)
         self.assertNotIn("replaceItemAt", operations)
@@ -121,28 +149,51 @@ class DiagnosticsPrivacyTests(unittest.TestCase):
         self.assertIn("guard filesReady else { return }", enqueue)
         self.assertIn("private static func append(_ text: String) { store.appendJournal(text) }", core)
         self.assertIn("static var filesReady: Bool { store.isReady }", core)
-        self.assertIn("static func filesForSharing() async -> [URL] { await store.readOnDisk { store.shareable() } }", core)
         self.assertIn("store.erase(.journal)", core)
-        store = (ROOT / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticStore.swift").read_text(encoding="utf-8")
-        self.assertIn("guard isReady else { return false }", store)
-        self.assertIn("guard isReady else { return [] }", store)
+        self.assertIn("guard isReady else { return false }", store_text)
+        capture = code(f"{KIT}/DiagnosticKit/DiagnosticJournalCapture.swift")
+        export = capture.split("func captureExport(journalByteLimit:", 1)[1].split("\n    }", 1)[0]
+        self.assertLess(export.index("guard isReady else { return nil }"), export.index("openFolder()"))
+        for source in ("DiagnosticJournalPolicy.currentName", "DiagnosticJournalPolicy.previousName", "energy.lastPathComponent"):
+            self.assertIn(f"readSection({source}, in: directory, limit:", export)
+        self.assertEqual(export.count("readSection("), 3)
         self.assertIn('guard filesReady else { return .init(lines: [], omittedBytes: 0) }', core)
         energy = (ROOT / "App/Settings/EnergyMeter.swift").read_text(encoding="utf-8")
         append = energy.split("static func append(", 1)[1].split("static func samples", 1)[0]
         # Rejet dès l'arrivée, puis écriture par le store (revérifié sur la file, éprouvé sur vrais fichiers).
         self.assertLess(append.index("guard Diagnostics.filesReady else { return }"), append.index("queue.async"))
         self.assertIn("Diagnostics.store.appendEnergy(line, header: EnergyLog.header, limit: limit)", append)
-        # Trois partages : jamais une URL brute, toujours le contrôle commun.
+
+    def test_only_filtered_lease_enters_diagnostic_share_sheet(self):
+        core = code("App/Settings/Diagnostics.swift").split("private struct OvisReadingExportView", 1)[0]
+        energy = code("App/Settings/EnergyMeter.swift")
+        banner = code("App/Settings/DiagnosticSizeBanner.swift")
+        button = code("App/Settings/DiagnosticExportButton.swift")
+        store = code(f"{KIT}/DiagnosticKit/DiagnosticStore.swift")
+        for screen, count in ((core, 1), (energy, 1), (banner, 0)):
+            self.assertEqual(screen.count("DiagnosticExportButton()"), count)
+            self.assertNotRegex(screen, r"\b(?:ShareLink|ShareSheetPresenter|UIActivityViewController|ActivityShareSheet)\b")
         app = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "App").rglob("*.swift"))
-        self.assertNotIn("ShareLink(item: Diagnostics.file)", app)
-        self.assertNotIn("ShareLink(item: EnergyFile.url)", app)
-        self.assertIn("ShareLink(item: journal)", core)
-        self.assertIn("ShareLink(item: energy)", energy)
-        # Partage groupé : seulement depuis le contrôle commun.
-        self.assertIn("let files = await Diagnostics.filesForSharing()", core)
-        self.assertIn("let files = overview.value?.shares ?? []", core)
-        self.assertIn("ShareLink(items: files)", core)
-        self.assertNotIn("ShareLink(items: Diagnostics.", app)
+        self.assertNotRegex(app + store, r"\b(?:filesForSharing|shareableEnergy|shareableJournal|shareable)\s*\(")
+        self.assertNotRegex(app, r"\bEnergyFile\.url\b|\bDiagnostics\.(?:file|previousFile)\b")
+        self.assertEqual(button.count("UIActivityViewController(activityItems:"), 1)
+        self.assertIn("UIActivityViewController(activityItems: [lease.url]", button)
+        self.assertIn("guard let capture = await store.readOnDisk({ store.captureExport(", button)
+        self.assertIn("DiagnosticExportReport.render(capture, state: sources.read())", button)
+        self.assertLess(button.index("await DiagnosticExportFiles.shared.prepare(payload)"),
+                        button.index("present(lease, from: anchor)"))
+
+    def test_projection_covers_e4_emission_sites(self):
+        projection = code(f"{KIT}/DiagnosticKit/DiagnosticExportJournal.swift")
+        catalog = projection.split("static let steps: Set<String> = [", 1)[1].split("]", 1)[0]
+        allowed = set(re.findall(r'"([a-z0-9_]+)"', catalog))
+        for lot, sites in E4_SITES.items():
+            for path, selector in sites:
+                with self.subTest(lot=lot, path=path):
+                    source = code(path if path.startswith("App/") else f"{KIT}/{path}")
+                    steps = {word for m in re.finditer(selector, source) for word in m.groups() if word}
+                    self.assertTrue(steps, "aucune émission E4 détectée")
+                    self.assertEqual(sorted(steps - allowed), [], "étapes utiles omises par l'export")
 
     def test_cpu_thread_names_are_closed_labels(self):
         log = (ROOT / "Packages/KyokashoKit/Sources/ReaderCore/DiagnosticCPULog.swift").read_text(encoding="utf-8")

@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 NOxygen59
-"""BUG-004 (audit Fable) et revue DeepSeek D-07 (C2) : la coupe du relevé de batterie doit passer par
-`EnergyLog.rotated` (coupe au début d'une ligne, testée dans `EnergyLogRotationTests`) et la lecture par
-`EnergyLog.parse(Data)`. Ce contrôle lit la source de l'app, que `swift test` ne compile pas."""
+"""Relevé de batterie : rotation bornée, parseur du résumé distinct de la projection de partage (E5 B).
+Ce contrôle lit la source de l'app, que `swift test` ne compile pas."""
 
 import re
 import unittest
@@ -32,6 +31,15 @@ class EnergyLogRotationWiredTests(unittest.TestCase):
         # E5 lot A : lecture en octets, bornée, sur la file disque commune (plus de `Data(contentsOf:)` direct).
         self.assertIn("Diagnostics.store.captureEnergyForSummary(byteLimit: limit)", source)
         self.assertIn("return EnergyLog.parse(data)", source)
+
+    def test_export_uses_the_same_bound_without_the_summary_parser(self):
+        root = METER.parents[2]
+        button = (METER.parent / "DiagnosticExportButton.swift").read_text(encoding="utf-8")
+        projection = (root / "Packages/KyokashoKit/Sources/ReaderCore/DiagnosticExportBattery.swift").read_text(encoding="utf-8")
+        self.assertIn("store.captureExport(energyByteLimit: DiagnosticFiles.energyRotationBytes)", button)
+        self.assertIn("energyBudget: DiagnosticFiles.energyRotationBytes", projection)
+        self.assertNotIn("EnergyLog.parse(", projection)
+        self.assertNotIn("EnergyFile.samples()", button)
 
 
 if __name__ == "__main__":

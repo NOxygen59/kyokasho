@@ -95,7 +95,7 @@ final class ReviewJourneyTests: XCTestCase {
             XCTAssertEqual(j.extraFinishes, 0, "fin en trop (racine \(i))", file: file, line: line)
         }
         XCTAssertEqual(journal.failures, 0, "écritures du journal", file: file, line: line)
-        let data = try journal.store.shareable().map { try Data(contentsOf: $0) }.reduce(Data(), +)
+        let data = try Data(contentsOf: journal.store.journal)
         let text = try XCTUnwrap(String(data: data, encoding: .utf8), file: file, line: line)
         XCTAssertTrue(Data(text.utf8) == data, "décodage UTF-8 sans perte : le texte comparé est exactement les octets relus", file: file, line: line)
         XCTAssertEqual(sentinels.filter { text.contains($0) }, [], "sentinelles écrites", file: file, line: line)

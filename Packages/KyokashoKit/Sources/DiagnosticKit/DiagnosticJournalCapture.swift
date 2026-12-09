@@ -21,7 +21,32 @@ public struct DiagnosticJournalCapture: Sendable {
     let current: Section
 }
 
+/// Les trois entrées d'un export, jamais exposées comme URL ni utilisées par l'écran Journal.
+public struct DiagnosticExportCapture: Sendable {
+    let current, previous, battery: DiagnosticJournalCapture.Section
+}
+
 extension DiagnosticStore {
+    /// Coupure unique sur la file des deux écrivains. `nil` signifie que DEC-07 interdit tout export.
+    public func captureExport(energyByteLimit: Int) -> DiagnosticExportCapture? {
+        captureExport(journalByteLimit: DiagnosticJournalPolicy.rotationBytes, energyByteLimit: energyByteLimit)
+    }
+
+    func captureExport(journalByteLimit: Int, energyByteLimit: Int) -> DiagnosticExportCapture? {
+        dispatchPrecondition(condition: .onQueue(diskQueue))
+        precondition(journalByteLimit > 0 && energyByteLimit > 0)
+        guard isReady else { return nil }
+        let directory = openFolder()
+        guard directory >= 0 else {
+            let section = DiagnosticJournalCapture.Section(status: errno == ENOENT ? .absent : .unreadable)
+            return .init(current: section, previous: section, battery: section)
+        }
+        defer { close(directory) }
+        return .init(current: Self.readSection(DiagnosticJournalPolicy.currentName, in: directory, limit: journalByteLimit),
+                     previous: Self.readSection(DiagnosticJournalPolicy.previousName, in: directory, limit: journalByteLimit),
+                     battery: Self.readSection(energy.lastPathComponent, in: directory, limit: energyByteLimit))
+    }
+
     /// Octets pour le résumé Batterie existant, sans faire attendre les écrivains sur un CSV spécial ou surdimensionné.
     /// Ne prépare aucun fichier partageable ; le résumé ignore déjà son en-tête et accepte une fin de relevé.
     public func captureEnergyForSummary(byteLimit: Int) -> Data {
@@ -68,11 +93,18 @@ extension DiagnosticStore {
     }
 
     private static func readSection(_ name: String, in directory: Int32, limit: Int) -> DiagnosticJournalCapture.Section {
+        var entry = stat()
+        guard fstatat(directory, name, &entry, AT_SYMLINK_NOFOLLOW) == 0 else {
+            return .init(status: errno == ENOENT ? .absent : .unreadable)
+        }
+        // Un lien physique peut aussi donner un autre fichier à lire sous le nom attendu.
+        guard (entry.st_mode & S_IFMT) == S_IFREG, entry.st_nlink == 1 else { return .init(status: .unreadable) }
         let fd = openat(directory, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else { return .init(status: errno == ENOENT ? .absent : .unreadable) }
         defer { close(fd) }
         var before = stat()
-        guard fstat(fd, &before) == 0 else { return .init(status: .unreadable) }
+        guard fstat(fd, &before) == 0, before.st_dev == entry.st_dev, before.st_ino == entry.st_ino, before.st_nlink == 1
+        else { return .init(status: .unreadable) }
         return readSuffix(fd, stat: before, limit: limit)
     }
 
