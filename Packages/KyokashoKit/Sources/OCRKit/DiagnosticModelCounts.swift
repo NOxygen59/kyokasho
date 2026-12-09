@@ -54,7 +54,8 @@ extension ModelStore {
             }
             let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
             var info = stat()
-            guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= limit,
+            // Lien physique refusé (passage 3) : une autre entrée du même fichier pourrait être hors de `Models`.
+            guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1, info.st_size <= limit,
                   let data = try? handle.read(upToCount: limit + 1), data.count <= limit,
                   let decoded = try? decoder.decode(LocalModels.Info.self, from: data) else { return nil }
             if decoded.id == name { ids.append(decoded.id) }

@@ -118,6 +118,16 @@ final class DiagnosticE5StateTests: XCTestCase {
         try fm.removeItem(at: linkedFolder)
         XCTAssertEqual(store.diagnosticModelCounts()[.imported], 1)
 
+        // Passage 3 : fiche valide hors de `Models`, référencée par un lien physique → inconnu ; témoin ordinaire compté.
+        let outside = f.root.appendingPathComponent("fiche-exterieure.json")
+        try f.put(valid.replacingOccurrences(of: "local-fixture", with: "local-physique"), at: outside)
+        let hard = root.appendingPathComponent("local-physique", isDirectory: true)
+        try fm.createDirectory(at: hard, withIntermediateDirectories: false)
+        try fm.linkItem(at: outside, to: hard.appendingPathComponent("local.json"))
+        XCTAssertNil(store.diagnosticModelCounts()[.imported])
+        try fm.removeItem(at: hard)
+        XCTAssertEqual(store.diagnosticModelCounts()[.imported], 1)
+
         // Passage 2 : `Models` lui-même en lien vers un dossier ordinaire et valide → inconnu, jamais lu ; et de bout
         // en bout, le fichier partagé garde ses sections et dit `modeles_importes=inconnu`.
         let linkedRoot = f.root.appendingPathComponent("inventaire-lien")
