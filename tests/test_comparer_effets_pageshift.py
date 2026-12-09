@@ -596,6 +596,14 @@ class LiensEtNormalisation(Base):
             a = self.etats(f(f"{r}{nom}i/ailleurs{r}{nom}i/{u}.pdf"), nom + "i")[1]
             b = self.etats(f(f"{r}{nom}j/ailleurs{r}{nom}i/{u}.pdf"), nom + "j")[1]
             self.assertEqual(a, b, nom + " : étiquette d'UUID indépendante du masquage")
+            # Passage 14 : racines au format du harnais (`page-shift-test-<UUID>`), UUID dans le fragment masqué.
+            ua, ub = "0F8B6C1E-3C1A-4B8E-9A52-6A4C2D7E9B10", "1F8B6C1E-3C1A-4B8E-9A52-6A4C2D7E9B10"
+            a = self.etats(f(f"{r}{ua}/ailleurs{r}{ua}/fin.pdf"), ua)[1]
+            b = self.etats(f(f"{r}{ub}/ailleurs{r}{ua}/fin.pdf"), ub)[1]
+            self.assertEqual(a, b, nom + " : racine UUID, même suffixe protégé d'un seul côté")
+            uc = "2F8B6C1E-3C1A-4B8E-9A52-6A4C2D7E9B10"
+            b = self.etats(f(f"{r}{uc}/ailleurs{r}{ua}/autre.pdf"), uc)[1]
+            self.assertNotEqual(a, b, nom + " : racine UUID, suffixes différents")
 
     def test_main_sortie_liee_jamais_sondee(self):
         """Passage 11, constat 2 : voie de génération (`main --sortie <lien>`) : refus sans aucun `exists`/`iterdir`

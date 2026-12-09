@@ -561,8 +561,9 @@ class Instantane:
 
     def final(self, s: str, dossier: str | None = None) -> str:
         s = JETON.sub(lambda m: self.lien(m.group(1), dossier), s)
-        s = UUID.sub(lambda m: self.uuid.get(m.group(0), "<uuid>"), s)
+        # Passage 14 : texte brut rendu **avant** les étiquettes d'UUID, appliquées alors pareil des deux côtés.
         s = self.rendre_bruts(s)
+        s = UUID.sub(lambda m: self.uuid.get(m.group(0), "<uuid>"), s)
         return LITTERAL.sub(lambda m: "lit:" + self.litteraux[int(m.group(1))], s)
 
     def etat(self) -> dict:
