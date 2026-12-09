@@ -4,8 +4,9 @@
 """PLAN-DIAG-001 E4 lot L11 (`E4-L11-CONTRAT.md` r3 § 6) : forme du code autour du **vrai** `ModelSlot` et de la façade
 `GLMModel`, sur les instructions effectives (commentaires retirés). La décision (issues, motifs, § 5) est éprouvée en
 Swift (`ModelSlotTests`) ; ce contrôle garde ce que les tests ne voient pas : la production passe par le même slot, la
-façade n'a ni état ni décision ni porte de reprise, l'ordre des effets est celui de la base `cd4d082` aux seuls
-raccords nommés près, rien n'est suspendu entre la création de la tâche et la pose de `loading`, `status` et le
+façade (épinglée instruction par instruction) n'a ni état ni décision ni porte de reprise, les instructions du
+slot sont celles de la base `cd4d082` aux seuls blocs réécrits nommés (journal, génération, motif, porte, § 5, effets
+injectés), rien n'est suspendu entre la création de la tâche et la pose de `loading`, `status` et le
 minuteur restent d'un seul tenant dans le slot, aucune lecture `MLX.GPU` ajoutée, appelants inchangés."""
 
 import re
@@ -22,34 +23,6 @@ ENGINE = f"{KIT}/GLMOCREngine.swift"
 SLOT = f"{KIT}/ModelSlot.swift"
 CALLERS = [f"{KIT}/QwenChat.swift", f"{KIT}/OvisOCR2.swift", f"{KIT}/TermExtractor.swift"]
 
-# Effets et points de contrôle, dans l'ordre (MLX normalisé : `cacheLimit` → `prepare`, `MLX.GPU.clearCache` →
-# `clearCache`).
-EFFECT = re.compile(r"\.cancel\(\)|clearCache|prepare|loading = |loaded = |users \+= 1|users = max|"
-                    r"lastUse\[directory\] = |idleTask = |\breturn\b|\bthrow\b|Task \{|\bawait\b|"
-                    r"unloadIfIdle\(|unload\(|\brelease\(\)|\bguard\b")
-
-# Raccords admis dans le slot (journal, génération, motif interne, porte de reprise, § 5), chacun compté exactement.
-RACCORDS = {
-    "container": [
-        "loading.journal.joined()",
-        "loading?.journal.abandon(.remplace)",
-        "ModelLoadJourney.released(.changement, sink: effects.sink)",
-        "generation += 1",
-        "let generation = generation",
-        "let journal = ModelLoadJourney(effects.sink)",
-        "if let gate = effects.resumeGate { await gate() }",
-        "journal.discarded()",
-        "journal.succeeded()",
-        "journal.failed(error)",
-        "if loading?.generation == generation { loading = nil }",
-        "throw error",
-    ],
-    "unload": [
-        "loading?.journal.abandon(.libere)",
-        "ModelLoadJourney.released(motif, sink: effects.sink)",
-    ],
-}
-
 # Fonction : (début dans la base, début dans le slot).
 FUNCTIONS = {
     "container": ("    func container(directory: URL", "    func container(directory: URL"),
@@ -58,6 +31,103 @@ FUNCTIONS = {
     "unloadIfIdle": ("    func unloadIfIdle() {", "    func unloadIfIdle(motif:"),
     "unload": ("    func unload(directory: URL? = nil) {", "    func unload(directory: URL? = nil, motif:"),
 }
+
+# Seuls écarts admis entre les instructions de la base `cd4d082` et celles du slot (déplacement relu) : chaque bloc de la
+# base est remplacé, **une fois**, par son bloc du slot. Raccords : journal, génération, motif interne, porte de reprise
+# (`nil` en production), § 5 ; renommages : effets injectés (`MLX.GPU` → `effects`), champs nommés de `loading`.
+REWRITES = {
+    "container": [
+        (['func container(directory: URL, extraEOSTokens: Set<String> = ["<|endoftext|>", "<|user|>", "<|observation|>"]) async throws -> ModelContainer {'],
+         ["func container(directory: URL, extraEOSTokens: Set<String>) async throws -> Container {"]),
+        (["if let loading, loading.0 == directory { return try await loading.1.value }"],
+         ["if let loading, loading.dir == directory {", "loading.journal.joined()",
+          "return try await loading.task.value", "}"]),
+        (["loading?.1.cancel()"], ["loading?.journal.abandon(.remplace)", "loading?.task.cancel()"]),
+        (["if loaded != nil { loaded = nil; MLX.GPU.clearCache() }"],
+         ["if loaded != nil {", "loaded = nil", "ModelLoadJourney.released(.changement, sink: effects.sink)",
+          "effects.clearCache()", "}"]),
+        (["MLX.GPU.set(cacheLimit: 256 * 1024 * 1024)"],
+         ["effects.prepare()", "generation += 1", "let generation = generation",
+          "let journal = ModelLoadJourney(effects.sink)", "let load = effects.load"]),
+        (["let task = Task {", "try await VLMModelFactory.shared.loadContainer(",
+          "from: LocalOnly(), using: TransformersTokenizerLoader(),",
+          "configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))", "}"],
+         ["let task = Task { try await load(directory, extraEOSTokens) }"]),
+        (["loading = (directory, task)"], ["loading = (directory, task, journal, generation)"]),
+        (["let container = try await task.value",
+          "guard loading?.0 == directory, !task.isCancelled else { return container }",
+          "loading = nil", "loaded = (directory, container)", "return container"],
+         ["let result: Result<Container, Error>",
+          "do { result = .success(try await task.value) } catch { result = .failure(error) }",
+          "if let gate = effects.resumeGate { await gate() }",
+          "switch result {", "case .success(let container):",
+          "guard loading?.generation == generation, !task.isCancelled else {", "journal.discarded()",
+          "return container", "}", "loading = nil", "loaded = (directory, container)", "journal.succeeded()",
+          "return container", "case .failure(let error):", "journal.failed(error)",
+          "if loading?.generation == generation { loading = nil }", "throw error", "}"]),
+    ],
+    "acquire": [
+        (["func acquire(directory: URL, extraEOSTokens: Set<String>) async throws -> ModelContainer {"],
+         ["func acquire(directory: URL, extraEOSTokens: Set<String>) async throws -> Container {"]),
+    ],
+    "release": [
+        (["MLX.GPU.clearCache()"], ["effects.clearCache()"]),
+        (["idleTask = Task {", "try? await Task.sleep(for: Self.idleDelay)"],
+         ["let sleep = effects.idleSleep", "idleTask = Task {", "await sleep()"]),
+        (["self.unloadIfIdle()"], ["self.unloadIfIdle(motif: .inactivite)"]),
+    ],
+    "unloadIfIdle": [
+        (["func unloadIfIdle() {"], ["func unloadIfIdle(motif: ModelLoadJourney.Release = .demande) {"]),
+        (["unload()"], ["unload(motif: motif)"]),
+    ],
+    "unload": [
+        (["func unload(directory: URL? = nil) {"],
+         ["func unload(directory: URL? = nil, motif: ModelLoadJourney.Release = .demande) {"]),
+        (["if let directory, loaded?.0 != directory, loading?.0 != directory { return }"],
+         ["if let directory, loaded?.0 != directory, loading?.dir != directory { return }"]),
+        (["loading?.1.cancel()"], ["loading?.journal.abandon(.libere)", "loading?.task.cancel()"]),
+        (["loaded = nil", "MLX.GPU.clearCache()"],
+         ["if loaded != nil {", "loaded = nil", "ModelLoadJourney.released(motif, sink: effects.sink)", "}",
+          "effects.clearCache()"]),
+    ],
+}
+
+# Façade entière, instruction par instruction (hors `using` et `read`, comparés à la base) : aucun état, aucune
+# décision, aucun saut ajouté, aucune porte de reprise ; effets MLX de la base passés tels quels.
+FACADE_HEAD = [
+    "final class GLMModel: Sendable {",
+    "static let shared = GLMModel()",
+    "static let idleDelay: Duration = .seconds(45)",
+    "private let slot = ModelSlot<ModelContainer>(effects: .init(",
+    "load: { directory, extraEOSTokens in",
+    "try await VLMModelFactory.shared.loadContainer(",
+    "from: LocalOnly(), using: TransformersTokenizerLoader(),",
+    "configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))",
+    "},",
+    "prepare: { MLX.GPU.set(cacheLimit: 256 * 1024 * 1024) },",
+    "clearCache: { MLX.GPU.clearCache() },",
+    "idleSleep: { try? await Task.sleep(for: GLMModel.idleDelay) },",
+    "gpu: {",
+    "#if targetEnvironment(simulator)",
+    "(0, 0)",
+    "#else",
+    "(MLX.GPU.activeMemory / 1_048_576, MLX.GPU.cacheMemory / 1_048_576)",
+    "#endif",
+    "},",
+    "sink: .app))",
+    'func container(directory: URL, extraEOSTokens: Set<String> = ["<|endoftext|>", "<|user|>", "<|observation|>"]) async throws -> ModelContainer {',
+    "try await slot.container(directory: directory, extraEOSTokens: extraEOSTokens)",
+    "}",
+]
+FACADE_TAIL = [
+    "func acquire(directory: URL, extraEOSTokens: Set<String>) async throws -> ModelContainer {",
+    "try await slot.acquire(directory: directory, extraEOSTokens: extraEOSTokens)",
+    "}",
+    "func release() async { await slot.release() }",
+    "func unloadIfIdle() async { await slot.unloadIfIdle() }",
+    "func status() async -> AIModelStatus { await slot.status() }",
+    "func unload(directory: URL? = nil) async { await slot.unload(directory: directory) }",
+]
 
 
 def raw(path):
@@ -77,14 +147,14 @@ def lines(text):
     return [l.strip() for l in text.splitlines() if l.strip()]
 
 
-def normalize(text):
-    return (text.replace("MLX.GPU.set(cacheLimit: 256 * 1024 * 1024)", "prepare()")
-            .replace("MLX.GPU.clearCache()", "clearCache()")
-            .replace("effects.prepare()", "prepare()").replace("effects.clearCache()", "clearCache()"))
-
-
-def effects(text):
-    return EFFECT.findall(normalize(text))
+def rewrite(base_lines, pairs, test, name):
+    out = list(base_lines)
+    for old, new in pairs:
+        hits = [i for i in range(len(out) - len(old) + 1) if out[i:i + len(old)] == old]
+        test.assertEqual(len(hits), 1, f"{name} : bloc de base {old[0]!r} trouvé une fois")
+        if len(hits) == 1:
+            out[hits[0]:hits[0] + len(old)] = new
+    return out
 
 
 def git_text(path):
@@ -104,39 +174,29 @@ class DiagnosticE4L11WiringTests(unittest.TestCase):
     def test_glmmodel_is_a_stateless_facade_forwarding_to_the_slot(self):
         text = code(ENGINE)
         self.assertNotIn("actor GLMModel", text)
-        f = facade(text)
-        for name in ("loaded", "loading", "users", "idleTask", "lastUse", "generation", "resumeGate", "journal"):
-            self.assertIsNone(re.search(rf"\b{name}\b", f), f"pas de {name} dans la façade")
-        self.assertEqual(re.findall(r"\bvar\b", f), [], "aucun état mutable")
-        self.assertEqual(f.count("ModelSlot<ModelContainer>(effects:"), 1)
-        self.assertIn("sink: .app))", f)
-        forwards = {
-            "func container(": "try await slot.container(directory: directory, extraEOSTokens: extraEOSTokens)",
-            "func acquire(": "try await slot.acquire(directory: directory, extraEOSTokens: extraEOSTokens)",
-            "func release() async": "await slot.release()",
-            "func unloadIfIdle() async": "await slot.unloadIfIdle()",
-            "func status() async": "await slot.status()",
-            "func unload(directory: URL? = nil) async": "await slot.unload(directory: directory)",
-        }
-        for start, call in forwards.items():
-            nxt = f[f.index(start):].split("\n\n")[0]
-            self.assertIn(call, nxt, start)
-            self.assertEqual(len([l for l in lines(nxt) if "slot." in l]), 1, f"{start} : un seul appel au slot")
-            self.assertNotIn("if ", nxt, f"{start} : aucune décision")
+        f = lines(facade(text))
+        n = len(FACADE_HEAD)
+        self.assertEqual(f[:n], FACADE_HEAD)
+        i = f.index(FACADE_TAIL[0])
+        self.assertEqual(f[i:i + len(FACADE_TAIL)], FACADE_TAIL)
+        base = git_text(ENGINE)
+        if base is None:
+            self.skipTest("Git ou la base indisponible")
+        b = lines(strip_swift_comments(base))
+        # `using` (entre la tête et la queue) et `read` (après la queue) : identiques à la base.
+        u0 = b.index(f[n]); self.assertEqual(f[n:i], b[u0:u0 + (i - n)], "using inchangé")
+        r = f[i + len(FACADE_TAIL):]
+        r0 = b.index(r[0]); self.assertEqual(r, b[r0:r0 + len(r)], "read inchangé")
 
-    def test_slot_effect_order_matches_base_modulo_named_raccords(self):
+    def test_slot_statements_match_base_modulo_named_rewrites(self):
         base = git_text(ENGINE)
         if base is None:
             self.skipTest("Git ou la base indisponible")
         base = strip_swift_comments(base)
         slot = code(SLOT)
         for name, (base_start, slot_start) in FUNCTIONS.items():
-            mine = lines(body(slot, slot_start))
-            for raccord in RACCORDS.get(name, []):
-                self.assertEqual(mine.count(raccord), 1, f"{name} : raccord {raccord!r}, ligne entière, une fois")
-                mine.remove(raccord)
-            mine = "\n".join(mine)
-            self.assertEqual(effects(mine), effects(body(base, base_start)), name)
+            expected = rewrite(lines(body(base, base_start)), REWRITES[name], self, name)
+            self.assertEqual(lines(body(slot, slot_start)), expected, name)
 
     def test_nothing_between_task_creation_and_loading(self):
         mine = lines(body(code(SLOT), "    func container(directory: URL"))

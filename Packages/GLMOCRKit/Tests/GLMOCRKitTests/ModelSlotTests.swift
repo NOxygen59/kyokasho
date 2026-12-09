@@ -44,12 +44,15 @@ final class ModelSlotTests: XCTestCase {
         private var gates: [Int: Gate] = [:]
         private var urls: [URL] = []
         private var failures: [Int: Error] = [:]
+        private var spare = Int.max
         var calls: [URL] { lock.withLock { urls } }
         func gate(_ k: Int) -> Gate { lock.withLock { if let g = gates[k] { return g }; let g = Gate(); gates[k] = g; return g } }
+        /// Chargements inattendus (n° ≥ `k`) rendus tout de suite : un mutant fait échouer l'assertion visée, pas un blocage.
+        func spareFrom(_ k: Int) { lock.withLock { spare = k } }
         func fail(_ k: Int, with error: Error) { lock.withLock { failures[k] = error } }
         func load(_ url: URL, _: Set<String>) async throws -> Box {
-            let k: Int = lock.withLock { urls.append(url); return urls.count - 1 }
-            await gate(k).wait()
+            let (k, free): (Int, Bool) = lock.withLock { urls.append(url); return (urls.count - 1, urls.count - 1 >= spare) }
+            if !free { await gate(k).wait() }
             if let error = lock.withLock({ failures[k] }) { throw error }
             return Box(k)
         }
@@ -103,6 +106,47 @@ final class ModelSlotTests: XCTestCase {
         }
     }
 
+    struct Blocked: Error {}
+
+    /// Une seule reprise de la continuation (le premier de la tâche ou du délai).
+    final class Once<T>: @unchecked Sendable {
+        let lock = NSLock(); var c: CheckedContinuation<Result<T, Error>?, Never>?
+        init(_ c: CheckedContinuation<Result<T, Error>?, Never>) { self.c = c }
+        func resume(_ r: Result<T, Error>?) { lock.withLock { defer { c = nil }; return c }?.resume(returning: r) }
+    }
+
+    /// Résultat d'une tâche, borné à 5 s : un blocage échoue nommé au lieu d'arrêter la suite.
+    func settle<T: Sendable>(_ task: Task<T, Error>, _ what: String) async throws -> T {
+        let result: Result<T, Error>? = await withCheckedContinuation { c in
+            let once = Once(c)
+            Task { once.resume(await task.result) }
+            Task { try? await Task.sleep(nanoseconds: 5_000_000_000); once.resume(nil) }
+        }
+        guard let result else { XCTFail("blocage : \(what)"); throw Blocked() }
+        return try result.get()
+    }
+
+    func settle(_ task: Task<Void, Never>?, _ what: String) async {
+        guard let task else { return }
+        _ = try? await settle(Task<Void, Error> { await task.value }, what)
+    }
+
+    func acquire(_ slot: ModelSlot<Box>, _ dir: URL, _ what: String) async throws -> Box {
+        try await settle(Task { try await slot.acquire(directory: dir, extraEOSTokens: []) }, what)
+    }
+
+    /// Chaque objet créé, dans l'ordre de création : issue réservée, aucune issue ou étape en trop, suite remise exacte.
+    func assertJournals(_ rec: Record, _ expected: [[String]], file: StaticString = #filePath, line: UInt = #line) async {
+        let journals = rec.journals
+        XCTAssertEqual(journals.count, expected.count, "objets créés", file: file, line: line)
+        for (j, want) in zip(journals, expected) {
+            XCTAssertTrue(j.isClosed, "issue réservée", file: file, line: line)
+            XCTAssertEqual(j.extraFinishes, 0, "extraFinishes", file: file, line: line)
+            let got = await trail(rec, j)
+            XCTAssertEqual(got, want, file: file, line: line)
+        }
+    }
+
     /// Suite des événements remis pour l'objet, attendue jusqu'à son issue.
     func trail(_ rec: Record, _ j: ModelLoadJourney) async -> [String] {
         await until("issue remise") { rec.events(j.op).contains { ![.debut, .etape].contains($0.outcome) } }
@@ -123,15 +167,12 @@ final class ModelSlotTests: XCTestCase {
     func testCacheHitCreatesNothing() async throws {
         let loader = Loader(), rec = Record()
         let slot = makeSlot(loader, rec)
-        loader.gate(0).open()
-        let first = try await slot.acquire(directory: A, extraEOSTokens: [])
-        let second = try await slot.acquire(directory: A, extraEOSTokens: [])
-        XCTAssertTrue(first === second)
-        XCTAssertEqual(loader.calls, [A])
-        XCTAssertEqual(rec.journals.count, 1)
-        let trail = await trail(rec, rec.journals[0])
-        XCTAssertEqual(trail, ["debut mlx_chargement", "succes mlx_chargement attentes=0"])
-        XCTAssertEqual(rec.journals[0].extraFinishes, 0)
+        loader.spareFrom(0)
+        let first = try await acquire(slot, A, "premier")
+        let second = try await acquire(slot, A, "second (cache)")
+        XCTAssertTrue(first === second, "même conteneur")
+        XCTAssertEqual(loader.calls, [A], "chargeur non rappelé")
+        await assertJournals(rec, [["debut mlx_chargement", "succes mlx_chargement attentes=0"]])
     }
 
     // MARK: - Rejoints
@@ -139,6 +180,7 @@ final class ModelSlotTests: XCTestCase {
     func testJoinerWokenBeforeCreatorDoesNotConclude() async throws {
         let loader = Loader(), rec = Record(), resume = Gate()
         let slot = makeSlot(loader, rec, resume: resume)
+        loader.spareFrom(1)
         let creator = Task { try await slot.acquire(directory: A, extraEOSTokens: []) }
         await until("chargeur appelé") { loader.calls.count == 1 }
         let joiners = (0..<3).map { _ in Task { try await slot.acquire(directory: A, extraEOSTokens: []) } }
@@ -147,17 +189,14 @@ final class ModelSlotTests: XCTestCase {
         loader.gate(0).open()
         await until("créateur retenu à la reprise") { resume.arrivals == 1 }
         var got: [Box] = []
-        for joiner in joiners { got.append(try await joiner.value) }
+        for joiner in joiners { got.append(try await settle(joiner, "rejoint")) }
         // Les rejoints ont rendu, l'issue de l'objet n'est pas réservée : ils ne concluent pas.
-        XCTAssertFalse(journal.isClosed)
+        XCTAssertFalse(journal.isClosed, "issue non réservée quand les rejoints rendent")
         resume.open()
-        let mine = try await creator.value
+        let mine = try await settle(creator, "créateur")
         XCTAssertTrue(got.allSatisfy { $0 === mine })
-        let trail = await trail(rec, journal)
-        XCTAssertEqual(trail, ["debut mlx_chargement", "etape attente", "succes mlx_chargement attentes=3"])
-        XCTAssertEqual(journal.extraFinishes, 0)
-        XCTAssertEqual(rec.journals.count, 1)
         XCTAssertEqual(loader.calls, [A])
+        await assertJournals(rec, [["debut mlx_chargement", "etape attente", "succes mlx_chargement attentes=3"]])
     }
 
     // MARK: - Abandons
@@ -165,6 +204,7 @@ final class ModelSlotTests: XCTestCase {
     func testReplacedTasksReturnInReverseOrder() async throws {
         let loader = Loader(), rec = Record()
         let slot = makeSlot(loader, rec)
+        loader.spareFrom(3)
         let a1 = Task { try await slot.acquire(directory: A, extraEOSTokens: []) }
         await until("A1 lancé") { loader.calls.count == 1 }
         let b = Task { try await slot.acquire(directory: B, extraEOSTokens: []) }
@@ -172,23 +212,21 @@ final class ModelSlotTests: XCTestCase {
         let a2 = Task { try await slot.acquire(directory: A, extraEOSTokens: []) }
         await until("A2 lancé") { loader.calls.count == 3 }
         loader.gate(2).open()
-        let a2Box = try await a2.value
+        let a2Box = try await settle(a2, "A2")
         loader.gate(1).open()
-        let bBox = try await b.value
+        let bBox = try await settle(b, "B")
         loader.gate(0).open()
-        let a1Box = try await a1.value
+        let a1Box = try await settle(a1, "A1")
         // Résultats rendus inchangés : chacun reçoit le conteneur de sa tâche.
         XCTAssertEqual([a1Box.id, bBox.id, a2Box.id], [0, 1, 2])
-        let j = rec.journals
-        XCTAssertEqual(j.count, 3)
-        let t0 = await trail(rec, j[0]), t1 = await trail(rec, j[1]), t2 = await trail(rec, j[2])
-        XCTAssertEqual(t0, ["debut mlx_chargement", "annule mlx_chargement remplace=1 attentes=0"])
-        XCTAssertEqual(t1, ["debut mlx_chargement", "annule mlx_chargement remplace=1 attentes=0"])
-        XCTAssertEqual(t2, ["debut mlx_chargement", "succes mlx_chargement attentes=0"])
-        XCTAssertTrue(j.allSatisfy { $0.extraFinishes == 0 })
+        await assertJournals(rec, [
+            ["debut mlx_chargement", "annule mlx_chargement remplace=1 attentes=0"],
+            ["debut mlx_chargement", "annule mlx_chargement remplace=1 attentes=0"],
+            ["debut mlx_chargement", "succes mlx_chargement attentes=0"],
+        ])
         // L'ancien A1 n'est pas remis dans `loaded` : A2 est gardé (nouvel appel = cache, pas de chargement).
-        let again = try await slot.acquire(directory: A, extraEOSTokens: [])
-        XCTAssertTrue(again === a2Box)
+        let again = try await acquire(slot, A, "A (cache)")
+        XCTAssertTrue(again === a2Box, "A2 gardé, pas l'ancien A1")
         XCTAssertEqual(loader.calls.count, 3)
         XCTAssertEqual(rec.releases().count, 0)
     }
@@ -196,20 +234,22 @@ final class ModelSlotTests: XCTestCase {
     func testUnloadTargetsLoadingTaskThatStillReturns() async throws {
         let loader = Loader(), rec = Record()
         let slot = makeSlot(loader, rec)
+        loader.spareFrom(2)
         let a = Task { try await slot.acquire(directory: A, extraEOSTokens: []) }
         await until("A lancé") { loader.calls.count == 1 }
         await slot.unload(directory: A)
         let b = Task { try await slot.acquire(directory: B, extraEOSTokens: []) }
         await until("B lancé") { loader.calls.count == 2 }
         loader.gate(0).open()
-        let aBox = try await a.value
-        XCTAssertEqual(aBox.id, 0)
+        let aBox = try await settle(a, "A")
+        XCTAssertEqual(aBox.id, 0, "conteneur rendu à l'appelant malgré l'abandon")
         loader.gate(1).open()
-        _ = try await b.value
-        let t0 = await trail(rec, rec.journals[0]), t1 = await trail(rec, rec.journals[1])
+        _ = try await settle(b, "B")
         // Motif fixé au premier abandon (`libere`), jamais réécrit par la demande de B.
-        XCTAssertEqual(t0, ["debut mlx_chargement", "annule mlx_chargement libere=1 attentes=0"])
-        XCTAssertEqual(t1, ["debut mlx_chargement", "succes mlx_chargement attentes=0"])
+        await assertJournals(rec, [
+            ["debut mlx_chargement", "annule mlx_chargement libere=1 attentes=0"],
+            ["debut mlx_chargement", "succes mlx_chargement attentes=0"],
+        ])
         let status = await slot.status()
         XCTAssertEqual(status.loaded, B)
         XCTAssertEqual(rec.releases().count, 0)   // `unload` sans modèle gardé : pas de ligne…
@@ -220,24 +260,27 @@ final class ModelSlotTests: XCTestCase {
         for failure in [NSError(domain: NSCocoaErrorDomain, code: 4) as Error, CancellationError()] {
             let loader = Loader(), rec = Record()
             let slot = makeSlot(loader, rec)
+            loader.spareFrom(2)
             loader.fail(0, with: failure)
             let a = Task { try await slot.acquire(directory: A, extraEOSTokens: []) }
             await until("A lancé") { loader.calls.count == 1 }
             let b = Task { try await slot.acquire(directory: B, extraEOSTokens: []) }
             await until("B lancé") { loader.calls.count == 2 }
             loader.gate(0).open()
-            do { _ = try await a.value; XCTFail("A doit lever") } catch {
+            do { _ = try await settle(a, "A"); XCTFail("A doit lever") } catch {
                 // Erreur rendue inchangée.
                 XCTAssertEqual((error as NSError).domain, (failure as NSError).domain)
                 XCTAssertEqual((error as NSError).code, (failure as NSError).code)
             }
-            let t0 = await trail(rec, rec.journals[0])
-            XCTAssertEqual(t0, ["debut mlx_chargement", "annule mlx_chargement remplace=1 attentes=0"])
             // L'échec de l'ancienne tâche n'efface pas l'entrée de la nouvelle (génération).
             let loading = await slot.status().loading
-            XCTAssertEqual(loading, B)
+            XCTAssertEqual(loading, B, "entrée de B gardée")
             loader.gate(1).open()
-            _ = try await b.value
+            _ = try await settle(b, "B")
+            await assertJournals(rec, [
+                ["debut mlx_chargement", "annule mlx_chargement remplace=1 attentes=0"],
+                ["debut mlx_chargement", "succes mlx_chargement attentes=0"],
+            ])
         }
     }
 
@@ -245,6 +288,7 @@ final class ModelSlotTests: XCTestCase {
     func testFailureOfOldTaskKeepsSameDirectoryEntry() async throws {
         let loader = Loader(), rec = Record()
         let slot = makeSlot(loader, rec)
+        loader.spareFrom(3)
         loader.fail(0, with: NSError(domain: NSCocoaErrorDomain, code: 4))
         let a1 = Task { try await slot.acquire(directory: A, extraEOSTokens: []) }
         await until("A1 lancé") { loader.calls.count == 1 }
@@ -253,104 +297,116 @@ final class ModelSlotTests: XCTestCase {
         let a2 = Task { try await slot.acquire(directory: A, extraEOSTokens: []) }
         await until("A2 lancé") { loader.calls.count == 3 }
         loader.gate(0).open()
-        do { _ = try await a1.value; XCTFail("A1 doit lever") } catch { XCTAssertEqual((error as NSError).code, 4) }
+        do { _ = try await settle(a1, "A1"); XCTFail("A1 doit lever") } catch { XCTAssertEqual((error as NSError).code, 4) }
         let loading = await slot.status().loading
-        XCTAssertEqual(loading, A)
+        XCTAssertEqual(loading, A, "entrée de A2 gardée")
         // Un nouvel appel pour A rejoint A2 (pas de quatrième chargement).
         let joiner = Task { try await slot.acquire(directory: A, extraEOSTokens: []) }
-        await until("rejoint de A2 compté") { rec.journals[2].waitsForTests == 1 }
+        await until("rejoint de A2 compté") { rec.journals.count == 3 && rec.journals[2].waitsForTests == 1 }
         loader.gate(1).open(); loader.gate(2).open()
-        _ = try await b.value
-        let mine = try await a2.value, joined = try await joiner.value
+        _ = try await settle(b, "B")
+        let mine = try await settle(a2, "A2"), joined = try await settle(joiner, "rejoint")
         XCTAssertTrue(mine === joined)
-        XCTAssertEqual(loader.calls.count, 3)
-        let t0 = await trail(rec, rec.journals[0]), t2 = await trail(rec, rec.journals[2])
-        XCTAssertEqual(t0, ["debut mlx_chargement", "annule mlx_chargement remplace=1 attentes=0"])
-        XCTAssertEqual(t2, ["debut mlx_chargement", "etape attente", "succes mlx_chargement attentes=1"])
+        XCTAssertEqual(loader.calls.count, 3, "pas de quatrième chargement")
+        await assertJournals(rec, [
+            ["debut mlx_chargement", "annule mlx_chargement remplace=1 attentes=0"],
+            ["debut mlx_chargement", "annule mlx_chargement remplace=1 attentes=0"],
+            ["debut mlx_chargement", "etape attente", "succes mlx_chargement attentes=1"],
+        ])
     }
 
     // MARK: - Échecs et § 5
 
+    /// Rejoint réveillé avant le créateur sur le chemin d'erreur (porte de reprise), puis appel suivant (§ 5).
     func testFailureWithJoinerThenNewTask() async throws {
-        let loader = Loader(), rec = Record()
-        let slot = makeSlot(loader, rec)
+        let loader = Loader(), rec = Record(), resume = Gate()
+        let slot = makeSlot(loader, rec, resume: resume)
+        loader.spareFrom(2)
         loader.fail(0, with: NSError(domain: NSCocoaErrorDomain, code: 4))
         let creator = Task { try await slot.acquire(directory: A, extraEOSTokens: []) }
         await until("A lancé") { loader.calls.count == 1 }
         let joiner = Task { try await slot.acquire(directory: A, extraEOSTokens: []) }
-        await until("rejoint compté") { rec.journals.first?.waitsForTests == 1 }
+        let journal = rec.journals[0]
+        await until("rejoint compté") { journal.waitsForTests == 1 }
         loader.gate(0).open()
-        for t in [creator, joiner] {
-            do { _ = try await t.value; XCTFail("doit lever") } catch { XCTAssertEqual((error as NSError).code, 4) }
+        await until("créateur retenu à la reprise") { resume.arrivals == 1 }
+        do { _ = try await settle(joiner, "rejoint"); XCTFail("le rejoint doit lever") } catch {
+            XCTAssertEqual((error as NSError).domain, NSCocoaErrorDomain)
+            XCTAssertEqual((error as NSError).code, 4)
         }
-        let t0 = await trail(rec, rec.journals[0])
-        XCTAssertEqual(t0, ["debut mlx_chargement", "etape attente", "erreur mlx_chargement cause=NSCocoaErrorDomain#4 attentes=1"])
-        XCTAssertEqual(rec.journals[0].extraFinishes, 0)
+        XCTAssertFalse(journal.isClosed, "issue non réservée quand le rejoint lève")
+        let during = await slot.status().loading
+        XCTAssertEqual(during, A, "entrée encore là tant que le créateur n'a pas repris")
+        resume.open()
+        do { _ = try await settle(creator, "créateur"); XCTFail("le créateur doit lever") } catch {
+            XCTAssertEqual((error as NSError).code, 4)
+        }
         let status = await slot.status()
-        XCTAssertNil(status.loading)   // § 5 : plus « en chargement… »
+        XCTAssertNil(status.loading, "§ 5 : plus « en chargement… »")
         XCTAssertNil(status.loaded)
         // Appel suivant : nouvelle tâche, nouveau chargement, nouvel objet.
         loader.gate(1).open()
-        let box = try await slot.acquire(directory: A, extraEOSTokens: [])
+        let box = try await acquire(slot, A, "appel suivant")
         XCTAssertEqual(box.id, 1)
         XCTAssertEqual(loader.calls, [A, A])
-        XCTAssertEqual(rec.journals.count, 2)
-        let t1 = await trail(rec, rec.journals[1])
-        XCTAssertEqual(t1, ["debut mlx_chargement", "succes mlx_chargement attentes=0"])
+        await assertJournals(rec, [
+            ["debut mlx_chargement", "etape attente", "erreur mlx_chargement cause=NSCocoaErrorDomain#4 attentes=1"],
+            ["debut mlx_chargement", "succes mlx_chargement attentes=0"],
+        ])
     }
 
     func testAttestedCancellationWithoutAbandon() async throws {
         let loader = Loader(), rec = Record()
         let slot = makeSlot(loader, rec)
+        loader.spareFrom(0)
         loader.fail(0, with: CancellationError())
-        loader.gate(0).open()
-        do { _ = try await slot.acquire(directory: A, extraEOSTokens: []); XCTFail("doit lever") } catch {
+        do { _ = try await acquire(slot, A, "A"); XCTFail("doit lever") } catch {
             XCTAssertTrue(error is CancellationError)
         }
-        let t0 = await trail(rec, rec.journals[0])
-        XCTAssertEqual(t0, ["debut mlx_chargement", "annule mlx_chargement attentes=0"])
+        await assertJournals(rec, [["debut mlx_chargement", "annule mlx_chargement attentes=0"]])
     }
 
     func testRealFailureOnCancelledCallerIsAnError() async throws {
         let loader = Loader(), rec = Record()
         let slot = makeSlot(loader, rec)
+        loader.spareFrom(1)
         loader.fail(0, with: NSError(domain: NSCocoaErrorDomain, code: 4))
         let caller = Task { try await slot.acquire(directory: A, extraEOSTokens: []) }
         await until("A lancé") { loader.calls.count == 1 }
         caller.cancel()
         loader.gate(0).open()
-        do { _ = try await caller.value; XCTFail("doit lever") } catch { XCTAssertEqual((error as NSError).code, 4) }
-        let t0 = await trail(rec, rec.journals[0])
+        do { _ = try await settle(caller, "appelant"); XCTFail("doit lever") } catch { XCTAssertEqual((error as NSError).code, 4) }
         // Classée sur l'erreur levée, jamais sur le drapeau d'annulation de l'appelant.
-        XCTAssertEqual(t0, ["debut mlx_chargement", "erreur mlx_chargement cause=NSCocoaErrorDomain#4 attentes=0"])
+        await assertJournals(rec, [["debut mlx_chargement", "erreur mlx_chargement cause=NSCocoaErrorDomain#4 attentes=0"]])
     }
 
     /// § 5, conséquences B4 : après l'échec, `release` vide le cache et programme le minuteur ; slot vide ensuite.
     func testFailureConsequences() async throws {
         let loader = Loader(), rec = Record(), sleep = Gate()
         let slot = makeSlot(loader, rec, sleep: sleep)
+        loader.spareFrom(0)
         loader.fail(0, with: NSError(domain: NSCocoaErrorDomain, code: 4))
-        loader.gate(0).open()
-        do { _ = try await slot.acquire(directory: A, extraEOSTokens: []) } catch {}
+        do { _ = try await acquire(slot, A, "A") } catch {}
         // `release` du `catch` d'`acquire` : `clearCache`, puis minuteur programmé (users revenu à zéro).
         XCTAssertEqual(rec.effects.filter { $0 != "sleep" }, ["cacheLimit", "clearCache"])   // `sleep` : départ du minuteur
         let timer = await slot.idleTimerForTests
-        XCTAssertNotNil(timer)
+        XCTAssertNotNil(timer, "minuteur programmé après l'échec")
         let status = await slot.status()
         XCTAssertNil(status.loading)
         // Minuteur échu, slot vide : aucune décharge (ni `clearCache` ni ligne), à distinguer d'un minuteur jamais programmé.
-        await until("minuteur démarré") { rec.count("sleep") == 1 }
+        await until("minuteur démarré") { sleep.arrivals == 1 }
         sleep.open()
-        await timer?.value
-        XCTAssertEqual(rec.count("clearCache"), 1)
+        await settle(timer, "minuteur")
+        XCTAssertEqual(rec.count("clearCache"), 1, "minuteur sur slot vide : pas de clearCache")
         // Demande sur slot vide : `unloadIfIdle` ne vide plus le cache ; `unload(directory:)` refuse ; `unload()` vide.
         await slot.unloadIfIdle()
-        XCTAssertEqual(rec.count("clearCache"), 1)
+        XCTAssertEqual(rec.count("clearCache"), 1, "unloadIfIdle sur slot vide")
         await slot.unload(directory: A)
-        XCTAssertEqual(rec.count("clearCache"), 1)
+        XCTAssertEqual(rec.count("clearCache"), 1, "unload(directory:) refusé")
         await slot.unload()
-        XCTAssertEqual(rec.count("clearCache"), 2)
+        XCTAssertEqual(rec.count("clearCache"), 2, "unload() vide le cache")
         XCTAssertEqual(rec.releases().count, 0)
+        await assertJournals(rec, [["debut mlx_chargement", "erreur mlx_chargement cause=NSCocoaErrorDomain#4 attentes=0"]])
     }
 
     // MARK: - Libérations
@@ -358,20 +414,20 @@ final class ModelSlotTests: XCTestCase {
     func testReleaseReasons() async throws {
         let loader = Loader(), rec = Record(), sleep = Gate()
         let slot = makeSlot(loader, rec, sleep: sleep)
-        (0..<3).forEach { loader.gate($0).open() }
+        loader.spareFrom(0)
         // Changement : A gardé, B demandé.
-        _ = try await slot.acquire(directory: A, extraEOSTokens: [])
-        _ = try await slot.acquire(directory: B, extraEOSTokens: [])
+        _ = try await acquire(slot, A, "A")
+        _ = try await acquire(slot, B, "B")
         let afterChange = await releaseSteps(rec, 1)
         XCTAssertEqual(afterChange, ["changement"])
         // Garde `users` : deux lectures en cours, demande refusée.
         await slot.unloadIfIdle()
         let v1 = await slot.status().loaded
-        XCTAssertEqual(v1, B)
+        XCTAssertEqual(v1, B, "garde users")
         // `unload(directory:)` non correspondant : rien.
         await slot.unload(directory: A)
         let v2 = await slot.status().loaded
-        XCTAssertEqual(v2, B)
+        XCTAssertEqual(v2, B, "unload(directory:) non correspondant")
         await slot.release()
         let pending = await slot.idleTimerForTests
         XCTAssertNil(pending)   // une lecture reste : pas de minuteur
@@ -379,23 +435,23 @@ final class ModelSlotTests: XCTestCase {
         // Minuteur annulé par une nouvelle acquisition : il ne décharge pas.
         let cancelled = await slot.idleTimerForTests
         XCTAssertNotNil(cancelled)
-        _ = try await slot.acquire(directory: B, extraEOSTokens: [])
+        _ = try await acquire(slot, B, "B (cache)")
         let v3 = await slot.idleTimerForTests
         XCTAssertNil(v3)
         sleep.open()
-        await cancelled?.value
+        await settle(cancelled, "minuteur annulé")
         let v4 = await slot.status().loaded
-        XCTAssertEqual(v4, B)
+        XCTAssertEqual(v4, B, "minuteur annulé sans effet")
         // Minuteur échu : inactivité.
         await slot.release()
         let timer = await slot.idleTimerForTests
-        await timer?.value
+        await settle(timer, "minuteur")
         let afterTimer = await releaseSteps(rec, 2)
         XCTAssertEqual(afterTimer, ["changement", "inactivite"])
         let v5 = await slot.status().loaded
         XCTAssertNil(v5)
         // Demande.
-        _ = try await slot.acquire(directory: A, extraEOSTokens: [])
+        _ = try await acquire(slot, A, "A de nouveau")
         await slot.unload()
         let afterRequest = await releaseSteps(rec, 3)
         XCTAssertEqual(afterRequest, ["changement", "demande", "inactivite"])
@@ -404,27 +460,33 @@ final class ModelSlotTests: XCTestCase {
         for op in ops {
             XCTAssertEqual(rec.events(op).map(\.outcome), [.debut, .etape, .succes])
         }
+        XCTAssertEqual(loader.calls, [A, B, A])
+        await assertJournals(rec, Array(repeating: ["debut mlx_chargement", "succes mlx_chargement attentes=0"], count: 3))
     }
 
     /// Minuteur annulé alors que le slot est de nouveau inoccupé (acquisition puis retour) : l'ancien ne décharge pas.
     func testCancelledTimerFiringWhileIdleDoesNotUnload() async throws {
         let loader = Loader(), rec = Record(), sleeps = Sleeps()
         let slot = makeSlot(loader, rec, sleeps: sleeps)
-        loader.gate(0).open()
-        _ = try await slot.acquire(directory: A, extraEOSTokens: [])
+        loader.spareFrom(0)
+        _ = try await acquire(slot, A, "A")
         await slot.release()
         let first = await slot.idleTimerForTests
-        _ = try await slot.acquire(directory: A, extraEOSTokens: [])
+        // Barrière : le premier minuteur est dans son sommeil (porte 0) avant la nouvelle acquisition.
+        await until("premier minuteur endormi") { sleeps.gate(0).arrivals == 1 }
+        _ = try await acquire(slot, A, "A (cache)")
         await slot.release()
         let second = await slot.idleTimerForTests
         XCTAssertNotNil(first); XCTAssertNotNil(second)
+        await until("second minuteur endormi") { sleeps.gate(1).arrivals == 1 }
+        defer { sleeps.gate(0).open(); sleeps.gate(1).open() }   // aucune continuation laissée retenue
         sleeps.gate(0).open()
-        await first?.value
+        await settle(first, "premier minuteur")
         let kept = await slot.status().loaded
-        XCTAssertEqual(kept, A)
+        XCTAssertEqual(kept, A, "minuteur annulé sans effet")
         XCTAssertEqual(rec.releases().count, 0)
         sleeps.gate(1).open()
-        await second?.value
+        await settle(second, "second minuteur")
         let steps = await releaseSteps(rec, 1)
         XCTAssertEqual(steps, ["inactivite"])
     }
@@ -444,13 +506,14 @@ final class ModelSlotTests: XCTestCase {
     func testStatusReadsStateAndProbe() async throws {
         let loader = Loader(), rec = Record()
         let slot = makeSlot(loader, rec)
-        loader.gate(0).open()
-        _ = try await slot.acquire(directory: A, extraEOSTokens: [])
+        loader.spareFrom(0)
+        let before = Date()
+        _ = try await acquire(slot, A, "A")
         let s = await slot.status()
         XCTAssertEqual(s.loaded, A)
         XCTAssertTrue(s.inUse)
         XCTAssertEqual([s.gpuActiveMB, s.gpuCacheMB], [7, 3])
-        XCTAssertNotNil(s.lastUse[A])
+        XCTAssertGreaterThanOrEqual(s.lastUse[A] ?? .distantPast, before, "dernier usage = maintenant")
     }
 
     // MARK: - Rendu exact
@@ -461,12 +524,12 @@ final class ModelSlotTests: XCTestCase {
         let secret = NSError(domain: "DossierSecret", code: 7, userInfo: [NSLocalizedDescriptionKey: "MessageSecret /tmp/DossierSecret-A"])
         loader.fail(0, with: secret)
         loader.gate(0).open()
-        do { _ = try await slot.acquire(directory: A, extraEOSTokens: []) } catch {}
+        do { _ = try await acquire(slot, A, "acquisition A") } catch {}
         loader.fail(1, with: NSError(domain: NSCocoaErrorDomain, code: 4))
         loader.gate(1).open()
-        do { _ = try await slot.acquire(directory: A, extraEOSTokens: []) } catch {}
+        do { _ = try await acquire(slot, A, "acquisition A") } catch {}
         loader.gate(2).open()
-        _ = try await slot.acquire(directory: A, extraEOSTokens: [])
+        _ = try await acquire(slot, A, "acquisition A")
         await slot.unload()
         await until("lignes remises") { rec.events.filter { ![.debut, .etape].contains($0.outcome) }.count == 4 }
         let lines = rec.events.map { e -> String in
