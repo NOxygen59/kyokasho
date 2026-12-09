@@ -58,7 +58,7 @@ public struct DiagnosticJournalAnalysis: Sendable {
         public let incomplete: Bool
         /// Lignes retenues dont la date est inconnue : impossibles à situer dans l'une ou l'autre fenêtre.
         public let undated: Int
-        /// Lignes datées dans la fenêtre auxquelles il manque un niveau ou une zone reconnue.
+        /// Lignes datées dans la fenêtre : UTF-8 invalide, niveau manquant ou zone non reconnue.
         public let unclassified: Int
     }
 
@@ -143,7 +143,7 @@ public struct DiagnosticJournalAnalysis: Sendable {
                 let text: String
                 if let valid, !clipped { text = valid }
                 else { text = String(decoding: lineBytes.prefix(Self.previewBytes), as: UTF8.self) }
-                let head = JournalHeader(text, dates: dates, intact: valid != nil && !clipped)
+                let head = JournalHeader(text, dates: dates, validUTF8: valid != nil, previewTruncated: clipped)
                 short.add(head, damaged: valid == nil, lastEventDate: lastEventDate)
                 long.add(head, damaged: valid == nil, lastEventDate: lastEventDate)
                 // Rotation/pertes sont horodatées à l'écriture, alors que l'événement suivant a déjà été émis.
@@ -243,11 +243,12 @@ private struct JournalHeader {
     var rotation = false
     var controlNote: Bool { loss || rotation }
 
-    init(_ line: String, dates: JournalDateParser, intact: Bool) {
+    init(_ line: String, dates: JournalDateParser, validUTF8: Bool, previewTruncated: Bool) {
         var rest = line[...]
         let stamp = rest.prefix { $0 != " " && $0 != "\t" }
         date = dates.parse(stamp)
-        guard let date, !stamp.isEmpty else { return }
+        // L'aperçu de remplacement permet de situer la ligne, mais ne peut fournir ni classement ni constat.
+        guard let date, validUTF8 else { return }
         rest = rest.dropFirst(stamp.count).drop(while: Self.space)
         guard let token = Self.bracket(&rest), let level = DiagnosticLevel(rawValue: token) else { return }
         self.level = level
@@ -259,7 +260,7 @@ private struct JournalHeader {
         if known == .journal {
             loss = rest.hasPrefix("Lignes perdues : ")
             rotation = rest.hasPrefix("Rotation du journal : l'ancien (") && rest.hasSuffix(" est dans journal.1.txt")
-        } else if known == .diagnostic, intact {
+        } else if known == .diagnostic, !previewTruncated {
             session = Self.sessionEvidence(rest, date: date)
         }
     }

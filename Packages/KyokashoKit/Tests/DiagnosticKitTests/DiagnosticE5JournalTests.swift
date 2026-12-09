@@ -128,15 +128,61 @@ final class DiagnosticE5JournalTests: XCTestCase {
         XCTAssertTrue(unrecognized.incomplete)
         XCTAssertEqual(unrecognized.errors, [.init(id: .unrecognized, count: 1)])
 
-        var invalid = Data((anchor + "2026-01-02T11:15:00Z [info] [app] ").utf8)
-        invalid.append(contentsOf: [0xFF, 10])
-        try invalid.write(to: fixture.store.journal)
-        let damaged = try fixture.read()
-        XCTAssertTrue(damaged.summary(.hour).incomplete)
-        XCTAssertTrue(damaged.summary(.hour).errors.isEmpty)
-        XCTAssertEqual(damaged.page().rows.last?.text.last, "�")
         try fixture.write("")
         XCTAssertEqual(try fixture.read().currentStatus, .empty)
+    }
+
+    func testInvalidUTF8IsVisibleButNeitherCountedNorIndexed() throws {
+        let fixture = try E5Fixture()
+        defer { fixture.cleanup() }
+        fixture.ready()
+        let anchor = "2026-01-01T12:00:00Z [info] [app] début\n"
+        let older = "2026-01-02T10:30:00Z [erreur] [app] abîmée "
+        let recent = "2026-01-02T11:15:00Z [erreur] [app] abîmée "
+        let valid = "2026-01-02T11:16:00Z [erreur] [app] attestée"
+        try fixture.write(anchor + valid + "\n")
+        let clean = try fixture.read()
+        XCTAssertFalse(clean.summary(.hour).incomplete)
+        XCTAssertFalse(clean.summary(.day).incomplete)
+
+        let invalidSuffix = Data([0xFF, 10])
+        let mixed = Data((anchor + older).utf8) + invalidSuffix + Data(recent.utf8) + invalidSuffix + Data((valid + "\n").utf8)
+        try mixed.write(to: fixture.store.journal)
+        let journal = try fixture.read()
+        let expectedErrors: [DiagnosticJournalAnalysis.ErrorCount] = [.init(id: .known(.app), count: 1)]
+        let windows: [(DiagnosticJournalAnalysis.Window, Int)] = [(.hour, 1), (.day, 2)]
+        for (window, unclassified) in windows {
+            let summary = journal.summary(window)
+            XCTAssertEqual(summary.errors, expectedErrors)
+            XCTAssertEqual(summary.undated, 0)
+            XCTAssertEqual(summary.unclassified, unclassified)
+            XCTAssertTrue(summary.incomplete)
+        }
+        XCTAssertEqual(journal.page().rows.map(\.text), [String(anchor.dropLast()), older + "�", recent + "�", valid])
+        XCTAssertEqual(journal.page(filter: .init(level: .erreur)).rows.map(\.text), [valid])
+        XCTAssertEqual(journal.page(filter: .init(zone: .known(.app))).rows.map(\.text), [String(anchor.dropLast()), valid])
+        XCTAssertEqual(journal.page(filter: .init(level: .erreur, zone: .known(.app))).rows.map(\.text), [valid])
+    }
+
+    func testGiantValidLineKeepsClassifiedPreviewButCannotSupplySessionEvidence() throws {
+        let fixture = try E5Fixture()
+        defer { fixture.cleanup() }
+        fixture.ready()
+        let head = "2026-01-02T11:30:00Z [alerte] [diagnostic] étape=session_precedente_non_cloturee issue=etape generation=2"
+        let preview = head + String(repeating: " ", count: 4_096 - head.utf8.count)
+        let filter = DiagnosticJournalAnalysis.Filter(level: .alerte, zone: .known(.diagnostic))
+        // Le même texte, livré comme ligne entière, est bien un constat. Coupé, il ne prouve rien sur le corps complet.
+        try fixture.write(preview + "\n")
+        XCTAssertNotNil(try fixture.read().latestSession)
+        try fixture.write(preview + String(repeating: " ", count: 8_192) + "age_s=42\n")
+        let journal = try fixture.read()
+        let row = try XCTUnwrap(journal.page(filter: filter).rows.first)
+        XCTAssertEqual(journal.currentStatus, .available, "la ligne entière, LF compris, a été lue")
+        XCTAssertEqual(row.text.utf8.count, 4_096)
+        XCTAssertEqual(row.text, preview)
+        XCTAssertTrue(row.previewTruncated, "commande la mention « Aperçu de ligne coupé »")
+        XCTAssertEqual(journal.summary(.day).unclassified, 0)
+        XCTAssertNil(journal.latestSession)
     }
 
     func testLatestRetainedSessionDoesNotTurnUnknownIntoCrash() throws {
@@ -266,6 +312,41 @@ final class DiagnosticE5StoreTests: XCTestCase {
         XCTAssertTrue(summary().isEmpty)
     }
 
+    func testEnergyAppendRejectsFIFOAndSymlinkWithoutTouchingTheTarget() async throws {
+        let fixture = try E5Fixture()
+        defer { fixture.cleanup() }
+        fixture.ready()
+        let store = fixture.store
+        let target = store.folder.appendingPathComponent("témoin.csv")
+        let unchanged = Data("hors du relevé\n".utf8)
+        try unchanged.write(to: target)
+        try FileManager.default.createSymbolicLink(at: store.energy, withDestinationURL: target)
+        let rejectedLink = await store.readOnDisk {
+            !store.appendEnergy("mesure", header: "entête", limit: 1) { _, _ in
+                XCTFail("le lien ne doit pas déclencher de rotation")
+                return Data()
+            }
+        }
+        XCTAssertTrue(rejectedLink)
+        XCTAssertEqual(try Data(contentsOf: target), unchanged)
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: store.energy.path), target.path)
+        try FileManager.default.removeItem(at: store.energy)
+        XCTAssertEqual(mkfifo(store.energy.path, 0o600), 0)
+
+        let completed = expectation(description: "append refuse le FIFO sans lecteur")
+        store.diskQueue.async {
+            defer { completed.fulfill() }
+            XCTAssertFalse(store.appendEnergy("mesure", header: "entête", limit: 1) { _, _ in
+                XCTFail("le FIFO ne doit pas déclencher de rotation")
+                return Data()
+            })
+            var entry = stat()
+            XCTAssertEqual(lstat(store.energy.path, &entry), 0)
+            XCTAssertEqual(entry.st_mode & S_IFMT, S_IFIFO)
+        }
+        await fulfillment(of: [completed], timeout: 5)
+    }
+
     func testSnapshotSerializesWithBothWritersAndRotation() async throws {
         let fixture = try E5Fixture()
         defer { fixture.cleanup() }
@@ -274,37 +355,59 @@ final class DiagnosticE5StoreTests: XCTestCase {
         let line1 = "2026-01-02T10:00:00Z [info] [app] précédent\n"
         let line2 = "2026-01-02T11:00:00Z [erreur] [pages] avant capture\n"
         let line3 = "2026-01-02T11:30:00Z [erreur] [pages] après capture\n"
+        let header = "date,batterie"
+        let retained = Data("récente,80\n".utf8)
+        let expectedTail = Data([0xA8, 10]) + retained // le suffixe commence au deuxième octet du « è »
+        let oversized = Data((header + "\n" + String(repeating: "x", count: 16_384) + "è\n").utf8) + retained
+        try oversized.write(to: store.energy)
+        let energyAtCapture = Data((header + "\n").utf8) + retained + Data("avant,79\n".utf8)
         let admitted = DispatchSemaphore(value: 0)
+        let captured = expectation(description: "capture après les deux rotations")
+        let written = expectation(description: "écriture journal admise après la capture")
         store.diskQueue.async {
             guard admitted.wait(timeout: .now() + 5) == .success else { XCTFail("barrière non libérée"); return }
             XCTAssertTrue(store.appendJournal(line1))
-            XCTAssertTrue(store.appendEnergy("ancien", header: "témoin", limit: 1) { _, _ in Data() })
             XCTAssertTrue(store.appendJournal(line2, rotationBytes: 1, now: fixture.now))
-            XCTAssertTrue(store.appendEnergy("avant", header: "témoin", limit: 1) { data, _ in
-                XCTAssertEqual(String(decoding: data, as: UTF8.self), "témoin\nancien\n")
-                return Data("témoin\n".utf8)
+            var bytesRead = 0
+            XCTAssertTrue(store.appendEnergy("avant,79", header: header, limit: expectedTail.count * 2, readAt: {
+                fd, buffer, count, offset in
+                XCTAssertEqual(offset, off_t(oversized.count - expectedTail.count + bytesRead))
+                XCTAssertEqual(count, expectedTail.count - bytesRead)
+                let transferred = pread(fd, buffer, count, offset)
+                if transferred > 0 { bytesRead += transferred }
+                return transferred
+            }) { data, keep in
+                XCTAssertEqual(keep, expectedTail.count)
+                XCTAssertEqual(data, expectedTail)
+                // Même contrat que EnergyLog.rotated : conserver après le premier LF et réémettre l'en-tête.
+                let tail = data.suffix(keep)
+                let start = tail.firstIndex(of: 10).map { $0 + 1 } ?? tail.endIndex
+                return Data((header + "\n").utf8) + tail[start...]
             })
+            XCTAssertEqual(bytesRead, expectedTail.count)
         }
-        let sample: (DiagnosticJournalCapture, Data?) = await withCheckedContinuation { continuation in
-            store.diskQueue.async {
-                continuation.resume(returning: (store.captureJournal { fixture.now }, try? Data(contentsOf: store.energy)))
-            }
-            store.diskQueue.async {
-                XCTAssertTrue(store.appendJournal(line3))
-                XCTAssertTrue(store.appendEnergy("après", header: "témoin", limit: 1_000) { _, _ in Data() })
-            }
-            admitted.signal()
+        store.diskQueue.async {
+            defer { captured.fulfill() }
+            let snapshot = store.captureJournal { fixture.now }
+            XCTAssertEqual(snapshot.previous.bytes, Data(line1.utf8))
+            let current = String(decoding: snapshot.current.bytes, as: UTF8.self)
+            XCTAssertTrue(current.contains("Rotation du journal"))
+            XCTAssertTrue(current.hasSuffix(line2))
+            XCTAssertFalse(current.contains(line3))
+            XCTAssertEqual(try? Data(contentsOf: store.energy), energyAtCapture)
         }
-        let snapshot = try DiagnosticJournalAnalysis(sample.0)
-        XCTAssertEqual(snapshot.page().rows.count, 3)
-        XCTAssertEqual(snapshot.page().rows.first?.text, String(line1.dropLast()))
-        XCTAssertEqual(snapshot.page().rows.first?.id.source, .previous)
-        XCTAssertTrue(try XCTUnwrap(snapshot.page().rows.dropFirst().first).text.contains("Rotation du journal"))
-        XCTAssertEqual(snapshot.page().rows.last?.text, String(line2.dropLast()))
-        XCTAssertEqual(sample.1, Data("témoin\navant\n".utf8))
-        let after = try XCTUnwrap(try fixture.read().page().rows.last)
-        XCTAssertEqual(after.text, String(line3.dropLast()))
-        let finalEnergy = await store.readOnDisk { try? Data(contentsOf: store.energy) }
-        XCTAssertEqual(finalEnergy, Data("témoin\navant\naprès\n".utf8))
+        store.diskQueue.async {
+            defer { written.fulfill() }
+            XCTAssertTrue(store.appendJournal(line3))
+            let after = store.captureJournal { fixture.now }
+            XCTAssertTrue(String(decoding: after.current.bytes, as: UTF8.self).hasSuffix(line2 + line3))
+            XCTAssertTrue(store.appendEnergy("après,78", header: header, limit: 1_000) { _, _ in
+                XCTFail("sous le seuil, pas de rotation")
+                return Data()
+            })
+            XCTAssertEqual(try? Data(contentsOf: store.energy), energyAtCapture + Data("après,78\n".utf8))
+        }
+        admitted.signal() // capture et écriture déjà admises derrière Batterie, sans délai fixe
+        await fulfillment(of: [captured, written], timeout: 5, enforceOrder: true)
     }
 }

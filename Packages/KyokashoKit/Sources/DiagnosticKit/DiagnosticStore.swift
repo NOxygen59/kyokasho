@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import Darwin
 import Foundation
 
 /// Fichiers de diagnostic d'un dossier (`Documents/Diagnostics` dans l'app, dossier temporaire dans les tests) :
@@ -91,24 +92,66 @@ public final class DiagnosticStore: @unchecked Sendable {
         return true
     }
 
-    /// Ajoute une ligne au relevé de batterie : création avec `header`, rotation par `rotate` au-delà de `limit`
-    /// octets. Rien si pas prêt (revue R2 passage 4 : l'écrivain du relevé éprouvé comme celui du journal).
+    /// Ajoute une ligne au relevé de batterie : création avec `header` ou rotation avec le seul suffixe de `limit / 2`
+    /// octets. Appeler sur `diskQueue`. Renvoie `false` si bloqué, fichier non ordinaire ou échec disque.
     @discardableResult
     public func appendEnergy(_ line: String, header: String, limit: Int, rotate: (Data, Int) -> Data) -> Bool {
+        appendEnergy(line, header: header, limit: limit, readAt: pread, rotate: rotate)
+    }
+
+    /// Même chemin d'écriture, avec la primitive de lecture observable par les tests de rotation.
+    func appendEnergy(_ line: String, header: String, limit: Int,
+                      readAt: (Int32, UnsafeMutableRawPointer, Int, off_t) -> Int, rotate: (Data, Int) -> Data) -> Bool {
         guard isReady else { return false }
-        let fm = FileManager.default
-        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        if let size = Self.size(energy), size > limit, let data = try? Data(contentsOf: energy) {
-            try? rotate(data, limit / 2).write(to: energy)
-        }
-        if let handle = try? FileHandle(forWritingTo: energy) {
-            handle.seekToEndOfFile()
-            handle.write(Data((line + "\n").utf8))
-            try? handle.close()
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let directory = openFolder()
+        guard directory >= 0 else { return false }
+        defer { close(directory) }
+
+        let name = energy.lastPathComponent
+        var entry = stat()
+        let exists = fstatat(directory, name, &entry, AT_SYMLINK_NOFOLLOW) == 0
+        if exists {
+            guard (entry.st_mode & S_IFMT) == S_IFREG else { return false }
         } else {
-            try? Data((header + "\n" + line + "\n").utf8).write(to: energy)
+            guard errno == ENOENT else { return false }
         }
-        return true
+
+        // Une entrée remplacée entre le contrôle et l'ouverture ne peut ni bloquer (FIFO) ni rediriger l'écriture.
+        let flags = O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC
+        let fd = exists ? openat(directory, name, flags) : openat(directory, name, flags | O_CREAT | O_EXCL, mode_t(0o666))
+        guard fd >= 0 else { return false }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var opened = stat()
+        guard fstat(fd, &opened) == 0, (opened.st_mode & S_IFMT) == S_IFREG,
+              !exists || (opened.st_dev == entry.st_dev && opened.st_ino == entry.st_ino) else { return false }
+
+        do {
+            if !exists {
+                try handle.write(contentsOf: Data((header + "\n").utf8))
+            } else if opened.st_size > limit {
+                let keep = max(0, limit / 2)
+                let tail: Data
+                if keep == 0 {
+                    tail = Data()
+                } else {
+                    let section = Self.readSuffix(fd, stat: opened, limit: keep, readAt: readAt)
+                    guard section.status == .truncated else { return false }
+                    tail = section.bytes
+                }
+                // Même budget et même coupe au premier LF. Réécrire le descripteur contrôlé, jamais rouvrir le nom.
+                let rotated = rotate(tail, keep)
+                try handle.seek(toOffset: 0)
+                try handle.write(contentsOf: rotated)
+                try handle.truncate(atOffset: UInt64(rotated.count))
+            }
+            _ = try handle.seekToEnd()
+            try handle.write(contentsOf: Data((line + "\n").utf8))
+            return true
+        } catch {
+            return false
+        }
     }
 
     /// Fichiers partageables : actifs existants, seulement si prêt. Les anciens fichiers mis à l'écart n'en font

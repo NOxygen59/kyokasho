@@ -62,7 +62,8 @@ extension DiagnosticStore {
                      current: Self.readSection(DiagnosticJournalPolicy.currentName, in: directory, limit: byteLimit))
     }
 
-    private func openFolder() -> Int32 {
+    /// Ancre les accès par nom dans un dossier ouvert sans suivre un lien au nom Diagnostics.
+    func openFolder() -> Int32 {
         open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
     }
 
@@ -71,9 +72,16 @@ extension DiagnosticStore {
         guard fd >= 0 else { return .init(status: errno == ENOENT ? .absent : .unreadable) }
         defer { close(fd) }
         var before = stat()
-        guard fstat(fd, &before) == 0, (before.st_mode & S_IFMT) == S_IFREG, before.st_size >= 0 else {
-            return .init(status: .unreadable)
-        }
+        guard fstat(fd, &before) == 0 else { return .init(status: .unreadable) }
+        return readSuffix(fd, stat: before, limit: limit)
+    }
+
+    /// Lit au plus `limit` octets d'un fichier ordinaire déjà ouvert, sans déplacer sa position d'écriture.
+    /// `readAt` permet de mesurer les lectures réelles en test ; le chemin normal appelle `pread`.
+    static func readSuffix(_ fd: Int32, stat before: stat, limit: Int,
+                           readAt: (Int32, UnsafeMutableRawPointer, Int, off_t) -> Int = pread)
+        -> DiagnosticJournalCapture.Section {
+        guard (before.st_mode & S_IFMT) == S_IFREG, before.st_size >= 0 else { return .init(status: .unreadable) }
         guard before.st_size > 0 else { return .init(status: .empty) }
         let count = Int(min(Int64(limit), before.st_size))
         let offset = before.st_size - Int64(count)
@@ -82,7 +90,7 @@ extension DiagnosticStore {
             guard let base = buffer.baseAddress else { return false }
             var read = 0
             while read < count {
-                let n = pread(fd, base.advanced(by: read), count - read, offset + Int64(read))
+                let n = readAt(fd, base.advanced(by: read), count - read, offset + Int64(read))
                 if n < 0 && errno == EINTR { continue }
                 guard n > 0 else { return false }
                 read += n
@@ -94,7 +102,7 @@ extension DiagnosticStore {
         guard complete, fstat(fd, &after) == 0, after.st_size == before.st_size,
               after.st_mtimespec.tv_sec == before.st_mtimespec.tv_sec,
               after.st_mtimespec.tv_nsec == before.st_mtimespec.tv_nsec else { return .init(status: .unreadable) }
-        // Le découpage en lignes est fait hors file : si le début est coupé, la première ligne est sacrifiée.
+        // Le lecteur reçoit le suffixe brut et décide où reprendre à une frontière de ligne.
         return .init(status: offset > 0 ? .truncated : .available, bytes: bytes, offset: offset)
     }
 }
