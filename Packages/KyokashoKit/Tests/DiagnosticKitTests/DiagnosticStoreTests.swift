@@ -12,7 +12,9 @@ final class DiagnosticStoreTests: XCTestCase {
     private let fm = FileManager.default
 
     override func setUpWithError() throws {
-        folder = fm.temporaryDirectory.appendingPathComponent("diag-\(UUID().uuidString)", isDirectory: true)
+        let temporary = ProcessInfo.processInfo.environment["TMPDIR"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? fm.temporaryDirectory
+        folder = temporary.appendingPathComponent("diag-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         store = DiagnosticStore(folder: folder)
     }
@@ -24,6 +26,16 @@ final class DiagnosticStoreTests: XCTestCase {
     private var names: Set<String> { Set((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []) }
     private func capture(_ store: DiagnosticStore) -> DiagnosticExportCapture? {
         store.diskQueue.sync { store.captureExport(energyByteLimit: 1000) }
+    }
+
+    private func erase(_ family: DiagnosticFileMigration.Family) -> Bool {
+        store.diskQueue.sync { store.erase(family) }
+    }
+
+    private func appendEnergy(_ line: String, limit: Int) -> Bool {
+        store.diskQueue.sync {
+            store.appendEnergy(line, generation: store.energyRevision, header: "entête", limit: limit, rotate: rotateHalf)
+        }
     }
 
     /// Mise à l'écart qui échoue sur un actif : rien n'est écrit, lu ni partagé, et aucun octet ne change.
@@ -79,9 +91,9 @@ final class DiagnosticStoreTests: XCTestCase {
         try write("autre-fichier.txt", "ÉTRANGER")
         XCTAssertEqual(store.sizes().journal, 10)
         XCTAssertEqual(store.sizes().energy, 5)
-        store.erase(.journal)
+        XCTAssertTrue(erase(.journal))
         XCTAssertEqual(names, ["energie.csv", "energie-avant-diagnostics.csv", "autre-fichier.txt"])
-        store.erase(.energy)
+        XCTAssertTrue(erase(.energy))
         XCTAssertEqual(names, ["autre-fichier.txt"])
         XCTAssertEqual(read("autre-fichier.txt"), "ÉTRANGER")
         XCTAssertFalse(store.isReady, "effacer ne débloque rien")
@@ -109,7 +121,7 @@ final class DiagnosticStoreTests: XCTestCase {
         ops.move = { _, _ in false }
         XCTAssertEqual(store.migrate(storedRevision: 0, operations: ops) { _ in XCTFail() }, .blocked)
         XCTAssertFalse(store.appendJournal("x\n", rotationBytes: 1))
-        XCTAssertFalse(store.appendEnergy("1,2,3", header: "entête", limit: 1, rotate: rotateHalf))
+        XCTAssertFalse(appendEnergy("1,2,3", limit: 1))
         XCTAssertEqual(names, ["journal.txt", "journal.1.txt"], "ni rotation, ni relevé créé")
         XCTAssertEqual(read("journal.1.txt"), "SENTINELLE-PRECEDENT")
         XCTAssertEqual(read("journal.txt"), String(repeating: "T", count: 50))
@@ -117,10 +129,10 @@ final class DiagnosticStoreTests: XCTestCase {
 
     func testReadyEnergyWriterCreatesWithHeaderAndRotates() throws {
         XCTAssertEqual(store.migrate(storedRevision: 0) { _ in }, .ready)
-        XCTAssertTrue(store.appendEnergy("ligne1", header: "entête", limit: 20, rotate: rotateHalf))
+        XCTAssertTrue(appendEnergy("ligne1", limit: 20))
         XCTAssertEqual(read("energie.csv"), "entête\nligne1\n")
-        XCTAssertTrue(store.appendEnergy("ligne2-plus-longue", header: "entête", limit: 20, rotate: rotateHalf))
-        XCTAssertTrue(store.appendEnergy("ligne3", header: "entête", limit: 20, rotate: rotateHalf))
+        XCTAssertTrue(appendEnergy("ligne2-plus-longue", limit: 20))
+        XCTAssertTrue(appendEnergy("ligne3", limit: 20))
         let csv = try XCTUnwrap(read("energie.csv"))
         XCTAssertTrue(csv.hasSuffix("ligne3\n"))
         XCTAssertFalse(csv.hasPrefix("entête"), "rotation passée par la fonction fournie")
@@ -162,7 +174,7 @@ final class DiagnosticStoreTests: XCTestCase {
         XCTAssertEqual(store.migrate(storedRevision: 0, operations: ops) { _ in }, .blocked)
         try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
         defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
-        store.erase(.journal)
+        XCTAssertFalse(erase(.journal))
         XCTAssertEqual(read("journal.txt"), "x")
         XCTAssertFalse(store.isReady)
     }

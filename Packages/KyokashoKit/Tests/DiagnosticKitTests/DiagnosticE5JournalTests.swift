@@ -312,17 +312,18 @@ final class DiagnosticE5StoreTests: XCTestCase {
         XCTAssertTrue(summary().isEmpty)
     }
 
-    func testEnergyAppendRejectsFIFOAndSymlinkWithoutTouchingTheTarget() async throws {
+    func testEnergyAppendRejectsFIFOAndLinksWithoutTouchingTheTarget() async throws {
         let fixture = try E5Fixture()
         defer { fixture.cleanup() }
         fixture.ready()
         let store = fixture.store
         let target = store.folder.appendingPathComponent("témoin.csv")
         let unchanged = Data("hors du relevé\n".utf8)
+        let generation = store.energyRevision
         try unchanged.write(to: target)
         try FileManager.default.createSymbolicLink(at: store.energy, withDestinationURL: target)
         let rejectedLink = await store.readOnDisk {
-            !store.appendEnergy("mesure", header: "entête", limit: 1) { _, _ in
+            !store.appendEnergy("mesure", generation: generation, header: "entête", limit: 1) { _, _ in
                 XCTFail("le lien ne doit pas déclencher de rotation")
                 return Data()
             }
@@ -331,12 +332,22 @@ final class DiagnosticE5StoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: target), unchanged)
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: store.energy.path), target.path)
         try FileManager.default.removeItem(at: store.energy)
+        try FileManager.default.linkItem(at: target, to: store.energy)
+        let rejectedHardLink = await store.readOnDisk {
+            !store.appendEnergy("mesure", generation: generation, header: "entête", limit: 1) { _, _ in
+                XCTFail("le lien physique ne doit pas déclencher de rotation")
+                return Data()
+            }
+        }
+        XCTAssertTrue(rejectedHardLink)
+        XCTAssertEqual(try Data(contentsOf: target), unchanged)
+        try FileManager.default.removeItem(at: store.energy)
         XCTAssertEqual(mkfifo(store.energy.path, 0o600), 0)
 
         let completed = expectation(description: "append refuse le FIFO sans lecteur")
         store.diskQueue.async {
             defer { completed.fulfill() }
-            XCTAssertFalse(store.appendEnergy("mesure", header: "entête", limit: 1) { _, _ in
+            XCTAssertFalse(store.appendEnergy("mesure", generation: generation, header: "entête", limit: 1) { _, _ in
                 XCTFail("le FIFO ne doit pas déclencher de rotation")
                 return Data()
             })
@@ -369,7 +380,7 @@ final class DiagnosticE5StoreTests: XCTestCase {
             XCTAssertTrue(store.appendJournal(line1))
             XCTAssertTrue(store.appendJournal(line2, rotationBytes: 1, now: fixture.now))
             var bytesRead = 0
-            XCTAssertTrue(store.appendEnergy("avant,79", header: header, limit: expectedTail.count * 2, readAt: {
+            XCTAssertTrue(store.appendEnergy("avant,79", generation: store.energyRevision, header: header, limit: expectedTail.count * 2, readAt: {
                 fd, buffer, count, offset in
                 XCTAssertEqual(offset, off_t(oversized.count - expectedTail.count + bytesRead))
                 XCTAssertEqual(count, expectedTail.count - bytesRead)
@@ -401,7 +412,7 @@ final class DiagnosticE5StoreTests: XCTestCase {
             XCTAssertTrue(store.appendJournal(line3))
             let after = store.captureJournal { fixture.now }
             XCTAssertTrue(String(decoding: after.current.bytes, as: UTF8.self).hasSuffix(line2 + line3))
-            XCTAssertTrue(store.appendEnergy("après,78", header: header, limit: 1_000) { _, _ in
+            XCTAssertTrue(store.appendEnergy("après,78", generation: store.energyRevision, header: header, limit: 1_000) { _, _ in
                 XCTFail("sous le seuil, pas de rotation")
                 return Data()
             })

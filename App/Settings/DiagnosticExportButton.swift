@@ -22,7 +22,7 @@ struct DiagnosticExportButton: View {
             Label("Partager le diagnostic", systemImage: "square.and.arrow.up")
         }
         .background(DiagnosticShareAnchorView(anchor: anchor).allowsHitTesting(false))
-        .disabled(share.busy || !Diagnostics.filesReady)
+        .disabled(share.busy || share.eraseUnavailable || !Diagnostics.filesReady)
         .onDisappear { share.cancelPreparation(from: anchor) }
         .alert("Diagnostic non partagé", isPresented: $failed) {
             Button("OK", role: .cancel) {}
@@ -75,16 +75,18 @@ private struct DiagnosticShareAnchorView: UIViewRepresentable {
 
 /// Un seul partage pour l'app, même avec plusieurs fenêtres. Une disparition du bouton ne révoque pas une URL déjà
 /// livrée à UIKit : seuls la fin d'activité ou le retour du délégué de présentation rendent le bail.
-@MainActor private final class DiagnosticShareCoordinator: NSObject, ObservableObject, UIPopoverPresentationControllerDelegate {
+@MainActor final class DiagnosticShareCoordinator: NSObject, ObservableObject, UIPopoverPresentationControllerDelegate {
     static let shared = DiagnosticShareCoordinator()
     @Published private(set) var busy = false
+    /// Contrairement à `busy`, laisse effacer pendant une préparation qui n'a pas livré d'URL à UIKit.
+    @Published private(set) var eraseUnavailable = false
     private weak var preparingFrom: DiagnosticShareAnchor?
     private var preparation: Task<Void, Never>?
     private weak var activity: UIActivityViewController?
     private var delivery: DiagnosticExportFiles.Lease?
 
-    func start(from anchor: DiagnosticShareAnchor, sources: DiagnosticExportSources, onFailure: @escaping () -> Void) {
-        guard !busy, Diagnostics.filesReady else { return }
+    fileprivate func start(from anchor: DiagnosticShareAnchor, sources: DiagnosticExportSources, onFailure: @escaping () -> Void) {
+        guard !busy, !eraseUnavailable, Diagnostics.filesReady else { return }
         busy = true
         preparingFrom = anchor
         preparation = Task { [weak anchor] in
@@ -100,7 +102,8 @@ private struct DiagnosticShareAnchorView: UIViewRepresentable {
                 let payload = try await withTaskCancellationHandler(operation: { try await worker.value },
                                                                     onCancel: { worker.cancel() })
                 let lease = try await DiagnosticExportFiles.shared.prepare(payload)
-                guard !Task.isCancelled, let anchor, present(lease, from: anchor) else {
+                guard !Task.isCancelled, !eraseUnavailable, lease.isCurrent,
+                      let anchor, present(lease, from: anchor) else {
                     await DiagnosticExportFiles.shared.finish(lease)
                     throw ShareError.unavailable
                 }
@@ -116,8 +119,17 @@ private struct DiagnosticShareAnchorView: UIViewRepresentable {
         }
     }
 
-    func cancelPreparation(from anchor: DiagnosticShareAnchor) {
+    fileprivate func cancelPreparation(from anchor: DiagnosticShareAnchor) {
         if preparingFrom === anchor { preparation?.cancel() }
+    }
+
+    /// Le test et la fermeture de la porte sont dans le même tour de l'acteur principal, avant toute suspension.
+    func erase(_ family: DiagnosticFileMigration.Family) async -> DiagnosticExportFiles.EraseResult? {
+        guard !eraseUnavailable, activity?.presentingViewController == nil else { return nil }
+        eraseUnavailable = true
+        defer { eraseUnavailable = false }
+        preparation?.cancel()
+        return await Diagnostics.eraseUnshared(family)
     }
 
     private func present(_ lease: DiagnosticExportFiles.Lease, from anchor: DiagnosticShareAnchor) -> Bool {
@@ -137,9 +149,13 @@ private struct DiagnosticShareAnchorView: UIViewRepresentable {
         } else {
             controller.presentationController?.delegate = self
         }
+        eraseUnavailable = true
         presenter.present(controller, animated: true)
         // UIKit peut refuser une présentation concurrente. Ne pas retenir de bail s'il n'y a pas de présentation.
-        guard controller.presentingViewController != nil else { return false }
+        guard controller.presentingViewController != nil else {
+            eraseUnavailable = false
+            return false
+        }
         activity = controller
         delivery = lease
         return true
@@ -161,10 +177,11 @@ private struct DiagnosticShareAnchorView: UIViewRepresentable {
     private func finishDelivery(id: UUID) {
         guard let lease = delivery, lease.id == id else { return }
         delivery = nil
-        activity = nil
+        // Référence faible : l'action d'effacement vérifie aussi que UIKit a terminé la fermeture effective.
         Task {
             await DiagnosticExportFiles.shared.finish(lease)
             busy = false
+            eraseUnavailable = false
         }
     }
 

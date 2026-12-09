@@ -26,7 +26,7 @@ final class EnergyMeter {
     private var observer: NSObjectProtocol?
     /// Relevé précédent : sert au pourcentage de processeur depuis la dernière ligne. `nil` au lancement, et le temps
     /// de calcul cumulé qui repart de zéro est détecté par `EnergyLog.cpuPercent`.
-    private var previous: EnergySample?
+    private var previous: (generation: UUID, sample: EnergySample)?
 
     /// Au lancement : reprend le relevé s'il était allumé.
     func attach(_ model: AppModel) {
@@ -86,6 +86,7 @@ final class EnergyMeter {
     }
 
     private func record() async {
+        let generation = Diagnostics.store.energyRevision
         let device = UIDevice.current
         var usage = rusage()
         getrusage(RUSAGE_SELF, &usage)
@@ -96,7 +97,7 @@ final class EnergyMeter {
                                   lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
                                   brightness: Double(UIScreen.main.brightness), cpuSeconds: cpu,
                                   memoryMB: Diagnostics.footprintMB(), activity: activity())
-        sample.cpuPercent = EnergyLog.cpuPercent(previous: previous, sample)
+        sample.cpuPercent = EnergyLog.cpuPercent(previous: previous?.generation == generation ? previous?.sample : nil, sample)
         sample.screen = UIApplication.shared.applicationState == .active ? .active : .background
         sample.tone = model?.openDocumentId == nil ? "" : PageTone.current.rawValue
         sample.aiTasks = aiTasks
@@ -104,9 +105,11 @@ final class EnergyMeter {
         // Référence salée, pas un préfixe de l'empreinte du fichier (PLAN-DIAG-001, DEC-01).
         sample.document = model?.openDocumentId.map(Diagnostics.ref) ?? ""
         sample.appVersion = Self.version
-        sample.loadedModels = loadedModels(await GLMOCREngine.status())
-        previous = sample
-        EnergyFile.append(EnergyLog.line(sample))
+        let status = await GLMOCREngine.status()
+        guard Diagnostics.store.energyRevision == generation else { return }
+        sample.loadedModels = loadedModels(status)
+        previous = (generation, sample)
+        EnergyFile.append(EnergyLog.line(sample), generation: generation)
     }
 }
 
@@ -117,13 +120,13 @@ enum EnergyFile {
     /// d'alerte de 1 Mo (`DiagnosticFiles.energyRotationBytes`) : autrement, la bannière de taille ne resterait jamais.
     private static let limit = DiagnosticFiles.energyRotationBytes
 
-    static func append(_ line: String) {
+    static func append(_ line: String, generation: UUID) {
         // Rejeté dès l'arrivée si la mise à l'écart n'a pas réussi, puis revérifié sur la file (revue R2 passage 3).
         guard Diagnostics.filesReady else { return }
         queue.async {
             // Revérifié dans le store sur la file ; trop gros : on garde la seconde moitié, à partir du début d'une
             // ligne (`EnergyLog.rotated`).
-            Diagnostics.store.appendEnergy(line, header: EnergyLog.header, limit: limit) { EnergyLog.rotated($0, keeping: $1) }
+            Diagnostics.store.appendEnergy(line, generation: generation, header: EnergyLog.header, limit: limit) { EnergyLog.rotated($0, keeping: $1) }
         }
     }
 
@@ -131,13 +134,6 @@ enum EnergyFile {
         guard Diagnostics.filesReady else { return [] }
         let data = await Diagnostics.store.readOnDisk { Diagnostics.store.captureEnergyForSummary(byteLimit: limit) }
         return EnergyLog.parse(data)
-    }
-
-    static func erase() {
-        queue.sync {
-            // Effacement explicite (geste de l'utilisateur) : relevé actuel et anciens relevés mis à l'écart.
-            Diagnostics.store.erase(.energy)
-        }
     }
 }
 
@@ -155,6 +151,7 @@ struct EnergySummaryView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var report: Report?
+    @State private var refreshID = UUID()
 
     var body: some View {
         NavigationStack {
@@ -221,19 +218,26 @@ struct EnergySummaryView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
             }
-            .task { await loadReport() }
+            .task(id: refreshID) { await loadReport() }
+            .onReceive(NotificationCenter.default.publisher(for: .diagnosticEnergyErased)) { _ in
+                report = nil
+                refreshID = UUID()
+            }
         }
     }
 
     private func loadReport() async {
         guard !Task.isCancelled else { return }
+        let ticket = refreshID
+        let generation = Diagnostics.store.energyRevision
         let result = await Task.detached(priority: .userInitiated) {
             let samples = await EnergyFile.samples()
             return Report(count: samples.count, activities: EnergyLog.summary(samples),
                           bands: EnergyLog.brightnessSummary(samples),
                           sessions: Array(EnergyLog.sessions(samples).prefix(30)))
         }.value
-        if !Task.isCancelled { report = result }
+        guard !Task.isCancelled, ticket == refreshID, generation == Diagnostics.store.energyRevision else { return }
+        report = result
     }
 
     private func rate(_ value: Double?) -> String {

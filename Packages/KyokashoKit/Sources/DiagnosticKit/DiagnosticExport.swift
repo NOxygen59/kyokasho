@@ -6,7 +6,11 @@ import Foundation
 /// Seules des données reconstruites par la projection E5 peuvent devenir un fichier de partage.
 public struct DiagnosticExportPayload: Sendable {
     public let bytes: Data
-    fileprivate init(_ bytes: Data) { self.bytes = bytes }
+    let generation: DiagnosticExportGeneration
+    fileprivate init(_ bytes: Data, generation: DiagnosticExportGeneration) {
+        self.bytes = bytes
+        self.generation = generation
+    }
 }
 
 /// Agrégats non personnels ; `nil` signifie inconnu et n'est jamais transformé en zéro.
@@ -93,7 +97,7 @@ package enum DiagnosticExport {
         bytes += try section("journal_actuel", capture.current, budget: remaining, project: journal.project)
         bytes += try section("journal_precedent", capture.previous, budget: journalBudget, project: journal.project)
         bytes += try section("batterie", capture.battery, budget: energyBudget, header: batteryHeader, project: battery)
-        return DiagnosticExportPayload(bytes)
+        return DiagnosticExportPayload(bytes, generation: capture.generation)
     }
 
     enum ExportError: Error { case budget }

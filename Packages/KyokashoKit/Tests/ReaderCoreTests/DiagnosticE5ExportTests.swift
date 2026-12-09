@@ -257,6 +257,171 @@ final class DiagnosticE5ExportTests: XCTestCase {
         do { _ = try await restarted.prepare(payload); XCTFail("ne pas suivre un dossier lié") } catch {}
         XCTAssertEqual(try String(contentsOf: otherFile, encoding: .utf8), "VOISIN")
     }
+
+    func testEraseFamiliesIsolatedNamesAndPartialFailure() async throws {
+        let f = try E5ExportFixture(ready: false); defer { f.clean() }
+        let store = f.store
+        let files = DiagnosticExportFiles(temporaryDirectory: f.root)
+        func entry(_ name: String) -> URL { store.folder.appendingPathComponent(name) }
+        // Oracle indépendant de l'implémentation : tous les noms DEC-07, y compris le dernier.
+        let journalNames = ["journal.txt", "journal.1.txt", "journal-avant-diagnostics.txt"]
+            + (2...20).map { "journal-avant-diagnostics-\($0).txt" }
+        let energyNames = ["energie.csv", "energie-avant-diagnostics.csv"]
+            + (2...20).map { "energie-avant-diagnostics-\($0).csv" }
+        let blocked = entry("journal-avant-diagnostics-2.txt")
+        let symbolic = entry("journal-avant-diagnostics-3.txt")
+        let physical = entry("journal-avant-diagnostics-4.txt")
+        let special = entry("journal-avant-diagnostics-5.txt")
+        let refused = Set([blocked, symbolic, physical, special].map(\.lastPathComponent))
+        let neighbor = entry("journal-avant-diagnostics-21.txt")
+        let marker = f.root.appendingPathComponent("session.json")
+        for name in journalNames + energyNames where !refused.contains(name) { try f.put(name, at: entry(name)) }
+        try fm.createDirectory(at: blocked, withIntermediateDirectories: false)
+        let child = blocked.appendingPathComponent("voisin.txt")
+        try f.put("ENFANT", at: child)
+        try f.put("VOISIN", at: neighbor)
+        try f.put("MARQUEUR", at: marker)
+        try fm.createSymbolicLink(at: symbolic, withDestinationURL: neighbor)
+        try fm.linkItem(at: neighbor, to: physical)
+        XCTAssertEqual(mkfifo(special.path, 0o600), 0)
+
+        let partial = await files.eraseUnshared(.journal, in: store)
+        XCTAssertEqual(partial?.familyComplete, false)
+        XCTAssertEqual(partial?.privateCopyComplete, true, "un temporaire absent n'est pas un échec")
+        XCTAssertFalse(store.isReady, "DEC-07 reste bloqué")
+        for name in journalNames {
+            XCTAssertEqual(fm.fileExists(atPath: entry(name).path), refused.contains(name), name)
+        }
+        for name in energyNames { XCTAssertEqual(try String(contentsOf: entry(name), encoding: .utf8), name) }
+        XCTAssertEqual(try String(contentsOf: child, encoding: .utf8), "ENFANT")
+        XCTAssertEqual(try String(contentsOf: neighbor, encoding: .utf8), "VOISIN")
+        XCTAssertEqual(try String(contentsOf: marker, encoding: .utf8), "MARQUEUR")
+
+        // Dégager les seules entrées adverses du test, puis réessayer sur les mêmes noms et les absences.
+        for (index, url) in [blocked, symbolic, physical, special].enumerated() {
+            try fm.moveItem(at: url, to: f.root.appendingPathComponent("obstacle-\(index)"))
+        }
+        let retried = await files.eraseUnshared(.journal, in: store)
+        XCTAssertEqual(retried?.familyComplete, true)
+        let energy = await files.eraseUnshared(.energy, in: store)
+        XCTAssertEqual(energy?.familyComplete, true)
+        XCTAssertEqual(Set(try fm.contentsOfDirectory(atPath: store.folder.path)), [neighbor.lastPathComponent])
+        XCTAssertEqual(try String(contentsOf: neighbor, encoding: .utf8), "VOISIN")
+        XCTAssertEqual(try String(contentsOf: marker, encoding: .utf8), "MARQUEUR")
+        XCTAssertFalse(store.isReady)
+
+        // Le nom Diagnostics lui-même ne doit pas rediriger l'effacement vers le dossier déplacé.
+        try f.put("À CONSERVER", at: store.journal)
+        let other = f.root.appendingPathComponent("dossier-voisin", isDirectory: true)
+        try fm.moveItem(at: store.folder, to: other)
+        let absent = await files.eraseUnshared(.journal, in: store)
+        XCTAssertEqual(absent?.familyComplete, true)
+        try fm.createSymbolicLink(at: store.folder, withDestinationURL: other)
+        let linked = await files.eraseUnshared(.journal, in: store)
+        XCTAssertEqual(linked?.familyComplete, false)
+        XCTAssertEqual(try String(contentsOf: other.appendingPathComponent("journal.txt"), encoding: .utf8), "À CONSERVER")
+    }
+
+    func testEraseInvalidatesOldPendingSampleAndPreparedExport() async throws {
+        let f = try E5ExportFixture(); defer { f.clean() }
+        let store = f.store
+        let files = DiagnosticExportFiles(temporaryDirectory: f.root)
+        let journal = E5ExportFixture.row("lancement", zone: .app)
+        let admitted = "2026-01-02T11:59:58Z,0.900,0,0,0,0.40,12.00,256,Lecture"
+        let pending = "2026-01-02T11:59:59Z,0.800,0,0,0,0.40,13.00,256,Lecture"
+        let fresh = "2026-01-02T12:00:00Z,0.700,0,0,0,0.40,14.00,256,Lecture"
+        try f.put(journal, at: store.journal)
+        let release = AsyncStream<Void>.makeStream()
+        let started = AsyncStream<Void>.makeStream()
+        let pendingJob = Task {
+            let generation = store.energyRevision
+            started.continuation.yield(())
+            started.continuation.finish()
+            for await _ in release.stream { break }
+            return await store.readOnDisk {
+                store.appendEnergy(pending, generation: generation, header: EnergyLog.header, limit: DiagnosticFiles.energyRotationBytes) {
+                    EnergyLog.rotated($0, keeping: $1)
+                }
+            }
+        }
+        defer { release.continuation.finish(); pendingJob.cancel() }
+        for await _ in started.stream { break }
+
+        let before = await store.readOnDisk {
+            store.appendEnergy(admitted, generation: store.energyRevision, header: EnergyLog.header, limit: DiagnosticFiles.energyRotationBytes) {
+                EnergyLog.rotated($0, keeping: $1)
+            }
+        }
+        XCTAssertTrue(before)
+        let inFlight = try f.capture()
+        XCTAssertEqual(inFlight.battery.bytes, Data((EnergyLog.header + "\n" + admitted + "\n").utf8))
+        let prepared = try await files.prepare(f.payload())
+        XCTAssertTrue(prepared.isCurrent)
+        let original = try Data(contentsOf: prepared.url)
+        let savedCopy = f.root.appendingPathComponent("copie-volontaire.txt")
+        try fm.copyItem(at: prepared.url, to: savedCopy)
+        let staging = prepared.url.deletingLastPathComponent().appendingPathComponent(".diagnostic.pending")
+        let neighbor = staging.deletingLastPathComponent().appendingPathComponent("voisin.txt")
+        try f.put("TEMPORAIRE", at: staging)
+        try f.put("VOISIN", at: neighbor)
+
+        let erased = await files.eraseUnshared(.energy, in: store)
+        XCTAssertEqual(erased?.familyComplete, true)
+        XCTAssertEqual(erased?.privateCopyComplete, true)
+        XCTAssertFalse(prepared.isCurrent)
+        XCTAssertFalse(fm.fileExists(atPath: prepared.url.path))
+        XCTAssertFalse(fm.fileExists(atPath: staging.path))
+        XCTAssertEqual(try Data(contentsOf: savedCopy), original)
+        XCTAssertEqual(try String(contentsOf: neighbor, encoding: .utf8), "VOISIN")
+        release.continuation.yield(())
+        let staleAppend = await pendingJob.value
+        XCTAssertFalse(staleAppend)
+        XCTAssertFalse(fm.fileExists(atPath: store.energy.path), "la mesure en vol ne recrée pas le relevé")
+        let stalePayload = try DiagnosticExportReport.render(inFlight, state: E5ExportFixture.state)
+        do { _ = try await files.prepare(stalePayload); XCTFail("la capture d'avant la coupure ne peut plus être préparée") } catch {}
+        XCTAssertFalse(fm.fileExists(atPath: prepared.url.path))
+
+        let after = await store.readOnDisk {
+            store.appendEnergy(fresh, generation: store.energyRevision, header: EnergyLog.header, limit: DiagnosticFiles.energyRotationBytes) {
+                EnergyLog.rotated($0, keeping: $1)
+            }
+        }
+        XCTAssertTrue(after)
+        let payload = try f.payload()
+        let newLease = try await files.prepare(payload)
+        let text = try String(contentsOf: newLease.url, encoding: .utf8)
+        XCTAssertTrue(text.contains("étape=lancement") && text.contains(",0.700,"))
+        XCTAssertFalse(text.contains(",0.900,") || text.contains(",0.800,"))
+        let oldRelease = await files.finish(prepared)
+        XCTAssertFalse(oldRelease, "l'annulation tardive ne retire pas le nouveau bail")
+        let generation = store.energyRevision
+        let journalErased = await files.eraseUnshared(.journal, in: store)
+        XCTAssertEqual(journalErased?.familyComplete, true)
+        XCTAssertFalse(newLease.isCurrent, "les deux familles révoquent l'export commun")
+        XCTAssertEqual(store.energyRevision, generation, "effacer le journal n'invalide pas un relevé Batterie")
+        XCTAssertEqual(try String(contentsOf: store.energy, encoding: .utf8), EnergyLog.header + "\n" + fresh + "\n")
+    }
+
+    func testEraseReportsAndRetriesPrivateCopyFailure() async throws {
+        let f = try E5ExportFixture(); defer { f.clean() }
+        let files = DiagnosticExportFiles(temporaryDirectory: f.root)
+        try f.put("À retirer", at: f.store.journal)
+        let lease = try await files.prepare(f.payload())
+        let savedCopy = f.root.appendingPathComponent("copie-volontaire.txt")
+        let data = try Data(contentsOf: lease.url)
+        try fm.moveItem(at: lease.url, to: savedCopy)
+        try fm.createDirectory(at: lease.url, withIntermediateDirectories: false)
+        let first = await files.eraseUnshared(.journal, in: f.store)
+        XCTAssertEqual(first?.familyComplete, true)
+        XCTAssertEqual(first?.privateCopyComplete, false)
+        XCTAssertFalse(lease.isCurrent)
+        XCTAssertFalse(fm.fileExists(atPath: f.store.journal.path))
+        try fm.moveItem(at: lease.url, to: f.root.appendingPathComponent("obstacle"))
+        let retry = await files.eraseUnshared(.journal, in: f.store)
+        XCTAssertEqual(retry?.familyComplete, true)
+        XCTAssertEqual(retry?.privateCopyComplete, true)
+        XCTAssertEqual(try Data(contentsOf: savedCopy), data)
+    }
 }
 
 final class DiagnosticE5StoreTests: XCTestCase {
@@ -281,7 +446,7 @@ final class DiagnosticE5StoreTests: XCTestCase {
         store.diskQueue.async {
             XCTAssertEqual(gate.wait(timeout: .now() + 5), .success)
             XCTAssertTrue(store.appendJournal(pre, rotationBytes: 1))
-            XCTAssertTrue(store.appendEnergy(before, header: EnergyLog.header, limit: 1) { EnergyLog.rotated($0, keeping: $1) })
+            XCTAssertTrue(store.appendEnergy(before, generation: store.energyRevision, header: EnergyLog.header, limit: 1) { EnergyLog.rotated($0, keeping: $1) })
         }
         // Soumettre la capture entre les écrivains, pas seulement lancer une tâche qui pourrait être planifiée après.
         store.diskQueue.async {
@@ -289,7 +454,7 @@ final class DiagnosticE5StoreTests: XCTestCase {
         }
         store.diskQueue.async {
             XCTAssertTrue(store.appendJournal(post, rotationBytes: 1))
-            XCTAssertTrue(store.appendEnergy(after, header: EnergyLog.header, limit: 1) { EnergyLog.rotated($0, keeping: $1) })
+            XCTAssertTrue(store.appendEnergy(after, generation: store.energyRevision, header: EnergyLog.header, limit: 1) { EnergyLog.rotated($0, keeping: $1) })
         }
         gate.signal()
         let later = String(decoding: try f.payload().bytes, as: UTF8.self)

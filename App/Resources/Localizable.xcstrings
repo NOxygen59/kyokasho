@@ -874,24 +874,24 @@
         }
       }
     },
-    "D'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart : ne les partage pas. « Effacer le journal » et « Effacer le relevé » les retirent.": {
+    "D'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart : ne les partage pas. Pour tenter de les retirer, efface le journal ou le relevé dans les réglages.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some old diagnostic files could not be set aside: do not share them. “Clear the log” and “Clear the record” remove them."
+            "value": "Some old diagnostic files could not be set aside: do not share them. To try to remove them, clear the log or the battery record in Settings."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "D'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart : ne les partage pas. « Effacer le journal » et « Effacer le relevé » les retirent."
+            "value": "D'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart : ne les partage pas. Pour tenter de les retirer, efface le journal ou le relevé dans les réglages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "部分旧诊断文件未能隔离：请勿分享。“清除日志”和“清除记录”可将其删除。"
+            "value": "部分旧诊断文件未能隔离：请勿分享。要尝试删除这些文件，请在设置中清除日志或电池记录。"
           }
         }
       }
@@ -8174,28 +8174,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "未知"
-          }
-        }
-      }
-    },
-    "Partager le relevé et le journal": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share the battery log and the journal"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Partager le relevé et le journal"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分享电池记录和日志"
           }
         }
       }
@@ -24278,6 +24256,116 @@
           "stringUnit": {
             "state": "translated",
             "value": "清除 OCR 缓存并标记需重做的分析？"
+          }
+        }
+      }
+    },
+    "Effacement incomplet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deletion incomplete"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacement incomplet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能完全清除"
+          }
+        }
+      }
+    },
+    "Le journal courant, le précédent et les anciens journaux isolés seront effacés. De nouvelles traces peuvent apparaître.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The current log, the previous log and older quarantined logs will be deleted. New entries may appear."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le journal courant, le précédent et les anciens journaux isolés seront effacés. De nouvelles traces peuvent apparaître."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前日志、上一份日志和已隔离的旧日志都将被删除。之后可能会出现新的日志条目。"
+          }
+        }
+      }
+    },
+    "Le relevé de batterie et les anciens relevés isolés seront effacés. Si le relevé reste activé, de nouvelles mesures peuvent apparaître.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The battery record and older quarantined records will be deleted. New measurements may appear if recording stays on."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le relevé de batterie et les anciens relevés isolés seront effacés. Si le relevé reste activé, de nouvelles mesures peuvent apparaître."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电池记录和已隔离的旧记录将被删除。如果记录功能仍处于开启状态，可能会出现新的测量数据。"
+          }
+        }
+      }
+    },
+    "Le journal ou la copie privée du diagnostic n’a pas pu être entièrement effacé. Réessaie avec « Effacer le journal ».": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The log or the private diagnostic copy could not be completely deleted. Try “Clear the log” again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le journal ou la copie privée du diagnostic n’a pas pu être entièrement effacé. Réessaie avec « Effacer le journal »."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能完全删除日志或诊断文件的私有副本。请再次选择“清除日志”。"
+          }
+        }
+      }
+    },
+    "Le relevé ou la copie privée du diagnostic n’a pas pu être entièrement effacé. Réessaie avec « Effacer le relevé ».": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The battery record or the private diagnostic copy could not be completely deleted. Try “Clear the record” again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le relevé ou la copie privée du diagnostic n’a pas pu être entièrement effacé. Réessaie avec « Effacer le relevé »."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能完全删除电池记录或诊断文件的私有副本。请再次选择“清除记录”。"
           }
         }
       }

@@ -9,7 +9,7 @@ import SwiftUI
 /// disparaît d'elle-même dès que les deux fichiers repassent sous les seuils (bouton « Effacer » de l'aide au
 /// diagnostic) : c'est `DiagnosticFiles.warning`, fonction pure testée, qui décide, et cette vue ne fait qu'afficher.
 ///
-/// Les tailles sont relues à l'apparition, au retour dans l'app et après un effacement : rien ne tourne en fond.
+/// Les tailles sont relues à l'apparition, au retour dans l'app et après un effacement même incomplet.
 struct DiagnosticSizeBanner: View {
     @State private var warning: DiagnosticFiles.Warning?
     @State private var refreshID = UUID()
@@ -32,7 +32,7 @@ struct DiagnosticSizeBanner: View {
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Atelier.textPrimary)
                         Text(Diagnostics.filesReady
                              ? String(localized: "« Partager le diagnostic » crée une copie filtrée. Pour libérer de la place, efface le journal ou le relevé dans les réglages.")
-                             : String(localized: "D'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart : ne les partage pas. « Effacer le journal » et « Effacer le relevé » les retirent."))
+                             : String(localized: "D'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart : ne les partage pas. Pour tenter de les retirer, efface le journal ou le relevé dans les réglages."))
                             .font(.footnote).foregroundStyle(Atelier.textSecondary)
                     }
                     Spacer(minLength: 8)

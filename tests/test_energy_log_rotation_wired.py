@@ -32,6 +32,15 @@ class EnergyLogRotationWiredTests(unittest.TestCase):
         self.assertIn("Diagnostics.store.captureEnergyForSummary(byteLimit: limit)", source)
         self.assertIn("return EnergyLog.parse(data)", source)
 
+    def test_battery_measurement_keeps_its_generation_across_the_status_await(self):
+        source = METER.read_text(encoding="utf-8")
+        record = source.split("private func record() async {", 1)[1].split("\n    }", 1)[0]
+        self.assertLess(record.index("let generation = Diagnostics.store.energyRevision"), record.index("await GLMOCREngine.status()"))
+        self.assertRegex(record, r"(?s)await GLMOCREngine.status\(\)\s*guard Diagnostics.store.energyRevision == generation else \{ return \}.*previous = \(generation, sample\).*EnergyFile.append\(EnergyLog.line\(sample\), generation: generation\)")
+        self.assertIn("previous?.generation == generation ? previous?.sample : nil", record)
+        store = (METER.parents[2] / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticStore.swift").read_text(encoding="utf-8")
+        self.assertRegex(store, r"dispatchPrecondition\(condition: \.onQueue\(diskQueue\)\)\s*guard isReady, generation == energyRevision else \{ return false \}")
+
     def test_export_uses_the_same_bound_without_the_summary_parser(self):
         root = METER.parents[2]
         button = (METER.parent / "DiagnosticExportButton.swift").read_text(encoding="utf-8")

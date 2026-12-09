@@ -124,7 +124,13 @@ class DiagnosticsPrivacyTests(unittest.TestCase):
         self.assertIn("let zone = DiagnosticZone.legacy(area)", core)
         store = (ROOT / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticStore.swift").read_text(encoding="utf-8")
         self.assertIn("rotated = (try? fm.moveItem(at: journal, to: previousJournal)) != nil", store)
-        self.assertIn("store.erase(.journal)", core)
+        erase = code(f"{KIT}/DiagnosticKit/DiagnosticStore.swift").split("func erase(_ family:", 1)[1].split("\n    }", 1)[0]
+        self.assertIn("DiagnosticFileMigration.actives.filter { $0.family == family }", erase)
+        self.assertIn("actives + DiagnosticFileMigration.isolatedNames(family)", erase)
+        self.assertIn("fstatat(directory, name, &entry, AT_SYMLINK_NOFOLLOW)", erase)
+        self.assertIn("entry.st_nlink == 1", erase)
+        self.assertIn("unlinkat(directory, name, 0)", erase)
+        self.assertNotRegex(erase, r"contentsOfDirectory|removeItem|isReady\s*=")
         # Le relevé n'a plus d'URL parallèle côté app.
         self.assertIn('folder.appendingPathComponent("energie.csv")', store)
         # Noms en clair (garde DATA-02) identiques à ceux du paquet.
@@ -149,7 +155,7 @@ class DiagnosticsPrivacyTests(unittest.TestCase):
         self.assertIn("guard filesReady else { return }", enqueue)
         self.assertIn("private static func append(_ text: String) { store.appendJournal(text) }", core)
         self.assertIn("static var filesReady: Bool { store.isReady }", core)
-        self.assertIn("store.erase(.journal)", core)
+        self.assertIn("await DiagnosticExportFiles.shared.eraseUnshared(family, in: store)", core)
         self.assertIn("guard isReady else { return false }", store_text)
         capture = code(f"{KIT}/DiagnosticKit/DiagnosticJournalCapture.swift")
         export = capture.split("func captureExport(journalByteLimit:", 1)[1].split("\n    }", 1)[0]
@@ -162,7 +168,7 @@ class DiagnosticsPrivacyTests(unittest.TestCase):
         append = energy.split("static func append(", 1)[1].split("static func samples", 1)[0]
         # Rejet dès l'arrivée, puis écriture par le store (revérifié sur la file, éprouvé sur vrais fichiers).
         self.assertLess(append.index("guard Diagnostics.filesReady else { return }"), append.index("queue.async"))
-        self.assertIn("Diagnostics.store.appendEnergy(line, header: EnergyLog.header, limit: limit)", append)
+        self.assertIn("Diagnostics.store.appendEnergy(line, generation: generation, header: EnergyLog.header, limit: limit)", append)
 
     def test_only_filtered_lease_enters_diagnostic_share_sheet(self):
         core = code("App/Settings/Diagnostics.swift").split("private struct OvisReadingExportView", 1)[0]
@@ -182,6 +188,7 @@ class DiagnosticsPrivacyTests(unittest.TestCase):
         self.assertIn("DiagnosticExportReport.render(capture, state: sources.read())", button)
         self.assertLess(button.index("await DiagnosticExportFiles.shared.prepare(payload)"),
                         button.index("present(lease, from: anchor)"))
+        self.assertIn("lease.isCurrent", button)
 
     def test_projection_covers_e4_emission_sites(self):
         projection = code(f"{KIT}/DiagnosticKit/DiagnosticExportJournal.swift")

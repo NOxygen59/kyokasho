@@ -10,14 +10,16 @@ import Foundation
 /// éprouvées sur de vrais fichiers.
 ///
 /// En production, les opérations disque synchrones s'appellent sur `diskQueue`. Les métadonnées en mémoire
-/// (`isReady`, `journalRevision`) sont lisibles de partout, sans attendre une opération disque.
+/// (`isReady` et les générations) sont lisibles de partout, sans attendre une opération disque.
 public final class DiagnosticStore: @unchecked Sendable {
     public let folder: URL
     /// Point d'ordre commun aux deux écrivains et aux captures. Ne pas faire de `sync` depuis cette file.
     public let diskQueue = DispatchQueue(label: "fr.noxygen59.kyokasho.diagnostics", qos: .utility)
     private let lock = NSLock()
     private var ready = false
-    private var revision = UUID()
+    private var journalGeneration = UUID()
+    private var energyGeneration = UUID()
+    private var exportGeneration = UUID()
 
     public init(folder: URL) { self.folder = folder }
 
@@ -29,7 +31,15 @@ public final class DiagnosticStore: @unchecked Sendable {
     public var isReady: Bool { lock.withLock { ready } }
 
     /// Invalide toute capture antérieure à un essai d'effacement du journal, même partiel.
-    public var journalRevision: UUID { lock.withLock { revision } }
+    public var journalRevision: UUID { lock.withLock { journalGeneration } }
+
+    /// Jeton d'une mesure Batterie : à prendre avant son calcul, puis à revérifier sur la file avant l'ajout.
+    public var energyRevision: UUID { lock.withLock { energyGeneration } }
+
+    /// Vérifie la provenance d'une copie filtrée sans bloquer l'acteur principal sur le disque.
+    func allowsExport(_ revision: UUID) -> Bool { lock.withLock { ready && exportGeneration == revision } }
+
+    var exportRevision: UUID { lock.withLock { exportGeneration } }
 
     /// Opérations réelles : présence (une erreur d'accès n'est pas une absence) et déplacement sans remplacement.
     public func fileSystemOperations(_ fm: FileManager = .default) -> DiagnosticFileMigration.Operations {
@@ -93,16 +103,17 @@ public final class DiagnosticStore: @unchecked Sendable {
     }
 
     /// Ajoute une ligne au relevé de batterie : création avec `header` ou rotation avec le seul suffixe de `limit / 2`
-    /// octets. Appeler sur `diskQueue`. Renvoie `false` si bloqué, fichier non ordinaire ou échec disque.
+    /// octets. Sur `diskQueue` : refuse une ancienne génération, un fichier non ordinaire ou un échec disque.
     @discardableResult
-    public func appendEnergy(_ line: String, header: String, limit: Int, rotate: (Data, Int) -> Data) -> Bool {
-        appendEnergy(line, header: header, limit: limit, readAt: pread, rotate: rotate)
+    public func appendEnergy(_ line: String, generation: UUID, header: String, limit: Int, rotate: (Data, Int) -> Data) -> Bool {
+        appendEnergy(line, generation: generation, header: header, limit: limit, readAt: pread, rotate: rotate)
     }
 
     /// Même chemin d'écriture, avec la primitive de lecture observable par les tests de rotation.
-    func appendEnergy(_ line: String, header: String, limit: Int,
+    func appendEnergy(_ line: String, generation: UUID, header: String, limit: Int,
                       readAt: (Int32, UnsafeMutableRawPointer, Int, off_t) -> Int, rotate: (Data, Int) -> Data) -> Bool {
-        guard isReady else { return false }
+        dispatchPrecondition(condition: .onQueue(diskQueue))
+        guard isReady, generation == energyRevision else { return false }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let directory = openFolder()
         guard directory >= 0 else { return false }
@@ -124,7 +135,7 @@ public final class DiagnosticStore: @unchecked Sendable {
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         defer { try? handle.close() }
         var opened = stat()
-        guard fstat(fd, &opened) == 0, (opened.st_mode & S_IFMT) == S_IFREG,
+        guard fstat(fd, &opened) == 0, (opened.st_mode & S_IFMT) == S_IFREG, opened.st_nlink == 1,
               !exists || (opened.st_dev == entry.st_dev && opened.st_ino == entry.st_ino) else { return false }
 
         do {
@@ -159,12 +170,32 @@ public final class DiagnosticStore: @unchecked Sendable {
         DiagnosticFileMigration.isolatedNames(family).map { folder.appendingPathComponent($0) }
     }
 
-    /// Effacement **explicite** d'une famille (geste de l'utilisateur), possible même bloqué. Ne touche que les noms
-    /// gérés ; un échec ne débloque rien.
-    public func erase(_ family: DiagnosticFileMigration.Family) {
-        let actives = family == .journal ? [journal, previousJournal] : [energy]
-        for url in actives + isolated(family) { try? FileManager.default.removeItem(at: url) }
-        if family == .journal { lock.withLock { revision = UUID() } }
+    /// Effacement explicite sur la file disque commune. `false` signifie qu'au moins un retrait n'est pas confirmé.
+    /// La coupure invalide d'abord les anciennes lectures/mesures de la famille et tout export, même en cas d'échec.
+    /// Un dossier absent est déjà effacé ; l'effacement ne modifie jamais l'état DEC-07.
+    @discardableResult
+    func erase(_ family: DiagnosticFileMigration.Family) -> Bool {
+        dispatchPrecondition(condition: .onQueue(diskQueue))
+        lock.withLock {
+            exportGeneration = UUID()
+            if family == .journal { journalGeneration = UUID() } else { energyGeneration = UUID() }
+        }
+        let directory = openFolder()
+        guard directory >= 0 else { return errno == ENOENT }
+        defer { close(directory) }
+        let actives = DiagnosticFileMigration.actives.filter { $0.family == family }.map(\.name)
+        var complete = true
+        for name in actives + DiagnosticFileMigration.isolatedNames(family) {
+            var entry = stat()
+            if fstatat(directory, name, &entry, AT_SYMLINK_NOFOLLOW) != 0 {
+                if errno != ENOENT { complete = false }
+                continue
+            }
+            // Ni suivi de lien ni suppression récursive : un dossier homonyme peut contenir d'autres données.
+            guard (entry.st_mode & S_IFMT) == S_IFREG, entry.st_nlink == 1 else { complete = false; continue }
+            if unlinkat(directory, name, 0) != 0, errno != ENOENT { complete = false }
+        }
+        return complete
     }
 
     /// Poids local de chaque famille (actifs et anciens fichiers mis à l'écart).

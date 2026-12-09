@@ -24,6 +24,14 @@ public struct DiagnosticJournalCapture: Sendable {
 /// Les trois entrées d'un export, jamais exposées comme URL ni utilisées par l'écran Journal.
 public struct DiagnosticExportCapture: Sendable {
     let current, previous, battery: DiagnosticJournalCapture.Section
+    let generation: DiagnosticExportGeneration
+}
+
+/// Suit la coupure jusqu'au bail, sans garder les octets bruts dans le fichier préparé ou la feuille UIKit.
+struct DiagnosticExportGeneration: Sendable {
+    let store: DiagnosticStore
+    let revision: UUID
+    var isCurrent: Bool { store.allowsExport(revision) }
 }
 
 extension DiagnosticStore {
@@ -36,15 +44,17 @@ extension DiagnosticStore {
         dispatchPrecondition(condition: .onQueue(diskQueue))
         precondition(journalByteLimit > 0 && energyByteLimit > 0)
         guard isReady else { return nil }
+        let generation = DiagnosticExportGeneration(store: self, revision: exportRevision)
         let directory = openFolder()
         guard directory >= 0 else {
             let section = DiagnosticJournalCapture.Section(status: errno == ENOENT ? .absent : .unreadable)
-            return .init(current: section, previous: section, battery: section)
+            return .init(current: section, previous: section, battery: section, generation: generation)
         }
         defer { close(directory) }
         return .init(current: Self.readSection(DiagnosticJournalPolicy.currentName, in: directory, limit: journalByteLimit),
                      previous: Self.readSection(DiagnosticJournalPolicy.previousName, in: directory, limit: journalByteLimit),
-                     battery: Self.readSection(energy.lastPathComponent, in: directory, limit: energyByteLimit))
+                     battery: Self.readSection(energy.lastPathComponent, in: directory, limit: energyByteLimit),
+                     generation: generation)
     }
 
     /// Octets pour le résumé Batterie existant, sans faire attendre les écrivains sur un CSV spécial ou surdimensionné.

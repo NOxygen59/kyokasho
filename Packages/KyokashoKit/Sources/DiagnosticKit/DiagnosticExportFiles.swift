@@ -12,15 +12,31 @@ public actor DiagnosticExportFiles {
     public struct Lease: Identifiable, Sendable {
         public let id: UUID
         public let url: URL
-        fileprivate init(url: URL) { self.id = UUID(); self.url = url }
+        private let generation: DiagnosticExportGeneration
+
+        /// Dernière vérification sur l'acteur principal, juste avant de présenter sans `await`.
+        public var isCurrent: Bool { generation.isCurrent }
+
+        fileprivate init(url: URL, generation: DiagnosticExportGeneration) {
+            self.id = UUID()
+            self.url = url
+            self.generation = generation
+        }
     }
 
-    private enum Failure: Error { case busy, unavailable }
+    /// Aucun chemin ni message système ne sort du service. Les deux retraits sont tentés indépendamment.
+    public struct EraseResult: Sendable {
+        public let familyComplete: Bool
+        public let privateCopyComplete: Bool
+    }
+
+    private enum Failure: Error { case busy, stale, unavailable }
     private static let directory = "KyokashoDiagnosticExport"
     private static let destination = "diagnostic.txt"
     private static let staging = ".diagnostic.pending"
     private let temporaryDirectory: URL
     private var active: UUID?
+    private var erasing = false
 
     init(temporaryDirectory: URL) { self.temporaryDirectory = temporaryDirectory }
 
@@ -38,7 +54,8 @@ public actor DiagnosticExportFiles {
     /// N'expose l'URL qu'après fermeture et renommage atomique dans le dossier privé.
     public func prepare(_ payload: DiagnosticExportPayload) throws -> Lease {
         try Task.checkCancellation()
-        guard active == nil else { throw Failure.busy }
+        guard !erasing, active == nil else { throw Failure.busy }
+        guard payload.generation.isCurrent else { throw Failure.stale }
         guard let directory = try openDirectory(create: true) else { throw Failure.unavailable }
         defer { close(directory) }
         guard Self.purge(in: directory) else { throw Failure.unavailable }
@@ -51,13 +68,24 @@ public actor DiagnosticExportFiles {
             try Task.checkCancellation()
             guard renameat(directory, Self.staging, directory, Self.destination) == 0 else { throw Failure.unavailable }
             let lease = Lease(url: temporaryDirectory.appendingPathComponent(Self.directory, isDirectory: true)
-                .appendingPathComponent(Self.destination))
+                .appendingPathComponent(Self.destination), generation: payload.generation)
             active = lease.id
             return lease
         } catch {
             _ = Self.purge(in: directory)
             throw error
         }
+    }
+
+    /// Le coordinateur UIKit doit exclure une présentation (y compris pendant la libération du bail) jusqu'au retour.
+    /// Aucune nouvelle préparation n'entre pendant la coupure ; un bail préparé mais non livré est révoqué.
+    public func eraseUnshared(_ family: DiagnosticFileMigration.Family, in store: DiagnosticStore) async -> EraseResult? {
+        guard !erasing else { return nil }
+        erasing = true
+        defer { erasing = false }
+        let familyComplete = await store.readOnDisk { store.erase(family) }
+        active = nil
+        return EraseResult(familyComplete: familyComplete, privateCopyComplete: purgeOrphans())
     }
 
     /// Seul le bail courant peut libérer le fichier. Un retrait raté reste à rejouer, pas un bail bloqué.

@@ -184,14 +184,16 @@ enum Diagnostics {
         await store.readOnDisk { store.sizes() }
     }
 
-    /// « Effacer le journal » : toutes les générations, ancien journal mis à l'écart compris (DEC-06, DEC-07).
-    static func eraseJournal() {
-        queue.sync {
-            // Effacement explicite (geste de l'utilisateur), possible même bloqué : la famille du journal seulement.
-            store.erase(.journal)
+    /// Appelé par le coordinateur de partage après confirmation et exclusion de la présentation UIKit.
+    @MainActor static func eraseUnshared(_ family: DiagnosticFileMigration.Family) async -> DiagnosticExportFiles.EraseResult? {
+        guard let result = await DiagnosticExportFiles.shared.eraseUnshared(family, in: store) else { return nil }
+        switch family {
+        case .journal: NotificationCenter.default.post(name: .diagnosticJournalErased, object: nil)
+        case .energy: NotificationCenter.default.post(name: .diagnosticEnergyErased, object: nil)
         }
-        NotificationCenter.default.post(name: .diagnosticJournalErased, object: nil)
+        // Les retraits réussis changent les tailles même si d'autres entrées sont restées en place.
         postSizeChange()
+        return result
     }
 
     /// Les fichiers ont changé (effacement, coupe) : la bannière de taille se remet à jour.
@@ -315,6 +317,7 @@ enum Diagnostics {
 extension Notification.Name {
     static let diagnosticFilesChanged = Notification.Name("fr.noxygen59.kyokasho.diagnosticFilesChanged")
     static let diagnosticJournalErased = Notification.Name("fr.noxygen59.kyokasho.diagnosticJournalErased")
+    static let diagnosticEnergyErased = Notification.Name("fr.noxygen59.kyokasho.diagnosticEnergyErased")
 }
 
 /// Réglages → Aide et informations → Aide au diagnostic.
@@ -358,7 +361,7 @@ struct DiagnosticsSection: View {
                       systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.secondary)
             }
-            Button("Effacer le journal", role: .destructive, action: Diagnostics.eraseJournal)
+            DiagnosticEraseButton(family: .journal)
         } header: {
             Text("Diagnostic")
         } footer: {
@@ -379,7 +382,7 @@ struct DiagnosticsSection: View {
             if Diagnostics.filesReady {
                 Button { showEnergy = true } label: { Label("Voir le résumé", systemImage: "battery.75") }
             }
-            Button("Effacer le relevé", role: .destructive, action: eraseEnergy)
+            DiagnosticEraseButton(family: .energy)
         } header: {
             Text("Batterie")
         } footer: {
@@ -426,10 +429,6 @@ extension DiagnosticsSection {
         refreshID = UUID()
     }
 
-    private func eraseEnergy() {
-        EnergyFile.erase()
-        Diagnostics.postSizeChange()
-    }
 
     private func loadOverview() async {
         guard !Task.isCancelled else { return }
@@ -439,6 +438,56 @@ extension DiagnosticsSection {
         let history = launch == .none && Diagnostics.filesReady ? await Diagnostics.store.readJournal()?.latestSession : nil
         overview.publish(.init(lastSession: history), for: ticket,
                          sourceIsCurrent: revision == Diagnostics.store.journalRevision)
+    }
+}
+
+/// Les deux actions confirment la famille ; un retrait incomplet ne retire jamais le bouton de réessai.
+private struct DiagnosticEraseButton: View {
+    let family: DiagnosticFileMigration.Family
+    @ObservedObject private var share = DiagnosticShareCoordinator.shared
+    @State private var confirm = false
+    @State private var incomplete = false
+
+    private var title: LocalizedStringKey {
+        family == .journal ? "Effacer le journal" : "Effacer le relevé"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button(title, role: .destructive) { confirm = true }
+                .disabled(share.eraseUnavailable)
+                .confirmationDialog(title, isPresented: $confirm, titleVisibility: .visible) {
+                    Button(title, role: .destructive) { Task { await erase() } }
+                    Button("Annuler", role: .cancel) {}
+                } message: {
+                    switch family {
+                    case .journal:
+                        Text("Le journal courant, le précédent et les anciens journaux isolés seront effacés. De nouvelles traces peuvent apparaître.")
+                    case .energy:
+                        Text("Le relevé de batterie et les anciens relevés isolés seront effacés. Si le relevé reste activé, de nouvelles mesures peuvent apparaître.")
+                    }
+                }
+            if incomplete { incompleteNotice }
+        }
+    }
+
+    // L'avis reste visible auprès du bouton, même si le dialogue de confirmation est encore en train de se fermer.
+    private var incompleteNotice: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("Effacement incomplet", systemImage: "exclamationmark.triangle")
+            if family == .journal {
+                Text("Le journal ou la copie privée du diagnostic n’a pas pu être entièrement effacé. Réessaie avec « Effacer le journal ».")
+            } else {
+                Text("Le relevé ou la copie privée du diagnostic n’a pas pu être entièrement effacé. Réessaie avec « Effacer le relevé ».")
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+    }
+
+    @MainActor private func erase() async {
+        guard let result = await share.erase(family) else { return }
+        incomplete = !result.familyComplete || !result.privateCopyComplete
     }
 }
 

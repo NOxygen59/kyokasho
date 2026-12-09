@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 NOxygen59
 
-"""PLAN-DIAG-001 E5 A et B : raccords que les tests du paquet ne peuvent pas exercer dans SwiftUI."""
+"""PLAN-DIAG-001 E5 : raccords que les tests du paquet ne peuvent pas exercer dans SwiftUI et UIKit."""
 
 import json
 from pathlib import Path
@@ -43,6 +43,15 @@ B_SCOPE = {
                         "ImportBatchTests", "PageMutationJourneyTests", "ReaderOpeningJourneyTests"),
     "ReviewKitTests": ("ReviewJourneyTests",),
 }.items() for name in names}
+C_BASE = "65b4bf5"
+C_SCOPE = {
+    "App/Resources/Localizable.xcstrings", f"{APP}/DiagnosticExportButton.swift", f"{APP}/DiagnosticSizeBanner.swift",
+    f"{APP}/Diagnostics.swift", f"{APP}/EnergyMeter.swift", f"{KIT}/DiagnosticJournalCapture.swift",
+    f"{KIT}/DiagnosticStore.swift", f"{KIT}/DiagnosticExport.swift", f"{KIT}/DiagnosticExportFiles.swift",
+    f"{PACKAGE}/Tests/DiagnosticKitTests/DiagnosticE5JournalTests.swift", f"{PACKAGE}/Tests/DiagnosticKitTests/DiagnosticStoreTests.swift",
+    f"{PACKAGE}/Tests/ReaderCoreTests/DiagnosticE5ExportTests.swift", "docs/PLAN-DIRECTEUR.md", "docs/DEBOGAGE.md",
+    "tests/test_diagnostics_privacy.py", "tests/test_energy_log_rotation_wired.py", TEST,
+}
 # Les gardes E4 continuent de vérifier leurs empreintes ; comparer aussi les fichiers entiers à la base E5 A.
 FROZEN = {
     "App/AppModel.swift", "App/KyokashoApp.swift", "App/Library/AddPagesView.swift", "App/Library/RemovePagesView.swift",
@@ -111,6 +120,16 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertFalse(paths - B_SCOPE, sorted(paths - B_SCOPE))
         self.assertIn(f"{APP}/DiagnosticExportButton.swift", paths)
 
+    def test_c_paths_and_gels(self):
+        intro = git("log", "--format=%H", "-1", "-Sdef test_c_paths_and_gels(", "--", TEST).decode().strip()
+        revisions = (intro + "^", intro) if intro else (C_BASE,)
+        diff = git("diff", "--name-only", "--no-renames", "-z", *revisions, "--")
+        if not intro:
+            diff += git("ls-files", "--others", "--exclude-standard", "-z")
+        paths = set(diff.decode().split("\0")) - {""}
+        self.assertFalse(paths - C_SCOPE, sorted(paths - C_SCOPE))
+        self.assertIn(f"{KIT}/DiagnosticStore.swift", paths)
+
     def test_redraw_only_reads_memory_and_tasks_use_the_real_reader(self):
         log = code(f"{APP}/DiagnosticLogView.swift")
         core = code(f"{APP}/Diagnostics.swift")
@@ -128,7 +147,7 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertIn("lines(journal.page(filter: filter, index: pageIndex))", rendered[0])
         self.assertIn(".task(id: refreshID) { await load() }", rendered[0])
         self.assertIn(".task(id: refreshID) { await loadOverview() }", rendered[1])
-        self.assertIn(".task { await loadReport() }", rendered[2])
+        self.assertIn(".task(id: refreshID) { await loadReport() }", rendered[2])
         self.assertIn(".task(id: refreshID) { await loadWarning() }", rendered[3])
         load = block(log, "private func load() async {")
         self.assertIn("await Diagnostics.store.readJournal()", load)
@@ -155,14 +174,15 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertIn("if accepted && sync {", enqueue)
         self.assertIn("work.wait()", enqueue)
         self.assertIn("queue.sync", block(core, "private static func migrateOldFiles()"))
-        self.assertIn("queue.sync", block(core, "static func eraseJournal()"))
+        files = code(f"{KIT}/DiagnosticExportFiles.swift")
+        self.assertIn("await store.readOnDisk { store.erase(family) }", block(files, "public func eraseUnshared("))
         self.assertIn("queue.sync", block(core, "static func tail()"))
         self.assertIn("await store.readOnDisk { store.sizes() }", core)
         self.assertIn("queue.async", block(energy, "static func append(_ line:"))
         self.assertIn("Diagnostics.store.appendEnergy", block(energy, "static func append(_ line:"))
         self.assertIn("await Diagnostics.store.readOnDisk { Diagnostics.store.captureEnergyForSummary(byteLimit: limit) }",
                       block(energy, "static func samples()"))
-        self.assertIn("queue.sync", block(energy, "static func erase()"))
+        self.assertNotIn("static func erase()", energy)
         self.assertIn("diskQueue.async { continuation.resume(returning: read()) }", read)
         load = block(read, "public func readJournal()")
         self.assertLess(load.index("await readOnDisk { self.captureJournal() }"), load.index("Task.detached("))
@@ -177,20 +197,70 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertIn("await DiagnosticExportFiles.shared.purgeOrphans()", block(core, "static func start()"))
         button = code(f"{APP}/DiagnosticExportButton.swift")
         start = block(button, "func start(from anchor:")
-        self.assertIn("guard !busy, Diagnostics.filesReady else { return }", start)
+        self.assertIn("guard !busy, !eraseUnavailable, Diagnostics.filesReady else { return }", start)
         self.assertLess(start.index("await store.readOnDisk({ store.captureExport("), start.index("Task.detached("))
         self.assertLess(start.index("Task.detached("), start.index("sources.read()"))
-        self.assertRegex(start, r"(?s)guard !Task.isCancelled, let anchor, present\(lease, from: anchor\) else \{\s*await DiagnosticExportFiles.shared.finish\(lease\)")
+        self.assertRegex(start, r"(?s)guard !Task.isCancelled, !eraseUnavailable, lease.isCurrent,\s*let anchor, present\(lease, from: anchor\) else \{\s*await DiagnosticExportFiles.shared.finish\(lease\)")
         present = block(button, "private func present(")
         self.assertIn("controller.completionWithItemsHandler", present)
         self.assertIn("self?.finishDelivery(id: lease.id)", present)
-        self.assertIn("guard controller.presentingViewController != nil else { return false }", present)
+        self.assertRegex(present, r"guard controller.presentingViewController != nil else \{\s*eraseUnavailable = false\s*return false")
         self.assertIn("dismissed(presentationController)", block(button, "func presentationControllerDidDismiss("))
         self.assertIn("dismissed(popoverPresentationController)", block(button, "func popoverPresentationControllerDidDismissPopover("))
         self.assertIn("await DiagnosticExportFiles.shared.finish(lease)", block(button, "private func finishDelivery("))
         self.assertIn(".onDisappear { share.cancelPreparation(from: anchor) }", button)
         self.assertNotIn("finish", block(button, "func cancelPreparation("))
         self.assertNotRegex(button, r"\b(?:Timer|sleep|asyncAfter)\b")
+
+    def test_c_only_confirmed_erase_passes_the_share_gate_and_reloads(self):
+        core = code(f"{APP}/Diagnostics.swift")
+        settings, confirmation = core.split("private struct DiagnosticEraseButton: View {", 1)
+        for family in ("journal", "energy"):
+            self.assertIn(f"DiagnosticEraseButton(family: .{family})", settings)
+        actions = block(confirmation, "var body: some View {")
+        self.assertIn("Button(title, role: .destructive) { confirm = true }", actions)
+        self.assertIn(".disabled(share.eraseUnavailable)", actions)
+        self.assertRegex(actions, r"\.confirmationDialog\(title, isPresented: \$confirm[^\n]+\{\s*Button\(title, role: \.destructive\) \{ Task \{ await erase\(\) \} \}")
+        self.assertIn('Button("Annuler", role: .cancel) {}', actions)
+        self.assertIn("if incomplete { incompleteNotice }", actions)
+        self.assertIn('Label("Effacement incomplet",', block(confirmation, "private var incompleteNotice:"))
+        self.assertRegex(block(confirmation, "private func erase() async"),
+                         r"await share.erase\(family\).*\n\s*incomplete = !result.familyComplete \|\| !result.privateCopyComplete")
+        share = code(f"{APP}/DiagnosticExportButton.swift")
+        erase = block(share, "func erase(_ family:")
+        self.assertRegex(erase, r"guard !eraseUnavailable, activity\?\.presentingViewController == nil else \{ return nil \}\s*eraseUnavailable = true\s*defer \{ eraseUnavailable = false \}\s*preparation\?\.cancel\(\)\s*return await Diagnostics.eraseUnshared\(family\)")
+        self.assertRegex(block(share, "private func present("), r"eraseUnavailable = true\s*presenter.present\(")
+        self.assertRegex(block(share, "private func finishDelivery("), r"await DiagnosticExportFiles.shared.finish\(lease\)\s*busy = false\s*eraseUnavailable = false")
+        self.assertNotIn("activity = nil", block(share, "private func finishDelivery("))
+        self.assertEqual(share.count("Diagnostics.eraseUnshared("), 1)
+        refresh = block(core, "static func eraseUnshared(")
+        self.assertIn("await DiagnosticExportFiles.shared.eraseUnshared(family, in: store)", refresh)
+        self.assertNotRegex(refresh, r"familyComplete|privateCopyComplete|queue\.sync")
+        for notification in ("diagnosticJournalErased", "diagnosticEnergyErased", "postSizeChange()"):
+            self.assertLess(refresh.index(notification), refresh.index("return result"))
+        energy = code(f"{APP}/EnergyMeter.swift")
+        self.assertIn(".publisher(for: .diagnosticEnergyErased)", energy)
+        self.assertIn("ticket == refreshID, generation == Diagnostics.store.energyRevision", block(energy, "private func loadReport("))
+        banner = code(f"{APP}/DiagnosticSizeBanner.swift")
+        self.assertIn(".publisher(for: .diagnosticFilesChanged)) { _ in refresh() }", banner)
+
+    def test_c_confirmation_and_partial_failure_keys_are_localized(self):
+        core = code(f"{APP}/Diagnostics.swift").split("private struct DiagnosticEraseButton: View {", 1)[1]
+        core = core.split("private struct OvisReadingExportView:", 1)[0]
+        banner = code(f"{APP}/DiagnosticSizeBanner.swift")
+        catalog = json.loads((ROOT / "App/Resources/Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+        keys = re.findall(r'(?:Text|Button|Label)\("([^"\\]+)"', core)
+        keys += re.findall(r'"(Effacer le (?:journal|relevé))"', block(core, "private var title:"))
+        keys += re.findall(r'String\(localized: "(D\'anciens fichiers[^"\\]+)"', banner)
+        self.assertIn("Effacer le journal", keys)
+        self.assertIn("Effacer le relevé", keys)
+        self.assertIn("Effacement incomplet", keys)
+        self.assertNotIn("Partager le relevé et le journal", catalog)
+        for key in sorted(set(keys)):
+            with self.subTest(key=key):
+                self.assertEqual(set(catalog[key]["localizations"]), set(LANGUAGES))
+                for lang in LANGUAGES:
+                    self.assertTrue(catalog[key]["localizations"][lang]["stringUnit"]["value"])
 
     def test_b_catalogue_keys_are_used_in_the_three_languages(self):
         button = code(f"{APP}/DiagnosticExportButton.swift")
