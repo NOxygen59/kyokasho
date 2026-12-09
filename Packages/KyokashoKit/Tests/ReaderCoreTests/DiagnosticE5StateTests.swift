@@ -85,5 +85,37 @@ final class DiagnosticE5StateTests: XCTestCase {
         try fm.createDirectory(at: unreadable, withIntermediateDirectories: false)
         try f.put("PAS_DU_JSON", at: unreadable.appendingPathComponent("local.json"))
         XCTAssertNil(store.diagnosticModelCounts()[.imported])
+        try fm.removeItem(at: unreadable)
+
+        // Revue R2 Codex E5B, B1 : fiche valide comptée ; fiche hors plafond, fiche ou dossier en lien → inconnu,
+        // le reste de l'état restant connu.
+        let valid = #"{"id":"local-fixture","name":"Synthétique","modelType":"qwen3_5","size":1,"importedAt":"2026-12-10T00:00:00Z"}"#
+        try fm.createDirectory(at: unreadable, withIntermediateDirectories: false)
+        try f.put(valid, at: unreadable.appendingPathComponent("local.json"))
+        XCTAssertEqual(store.diagnosticModelCounts()[.imported], 1)
+
+        let oversize = root.appendingPathComponent("local-geante", isDirectory: true)
+        try fm.createDirectory(at: oversize, withIntermediateDirectories: false)
+        // JSON valide rembourré : sans plafond il serait décodé et compté.
+        let padded = valid.replacingOccurrences(of: "local-fixture", with: "local-geante")
+            + String(repeating: " ", count: ModelStore.diagnosticInfoByteLimit)
+        try f.put(padded, at: oversize.appendingPathComponent("local.json"))
+        let big = store.diagnosticModelCounts()
+        XCTAssertNil(big[.imported])
+        XCTAssertEqual(big[.ocr], 1)
+        try fm.removeItem(at: oversize)
+
+        let linkedFile = root.appendingPathComponent("local-lien", isDirectory: true)
+        try fm.createDirectory(at: linkedFile, withIntermediateDirectories: false)
+        try fm.createSymbolicLink(at: linkedFile.appendingPathComponent("local.json"),
+                                  withDestinationURL: unreadable.appendingPathComponent("local.json"))
+        XCTAssertNil(store.diagnosticModelCounts()[.imported])
+        try fm.removeItem(at: linkedFile)
+
+        let linkedFolder = root.appendingPathComponent("local-dossier-lien")
+        try fm.createSymbolicLink(at: linkedFolder, withDestinationURL: unreadable)
+        XCTAssertNil(store.diagnosticModelCounts()[.imported])
+        try fm.removeItem(at: linkedFolder)
+        XCTAssertEqual(store.diagnosticModelCounts()[.imported], 1)
     }
 }
