@@ -4357,7 +4357,7 @@ issue cause Kyokasho.PageShift#1
 issue temporaires_preexistants_modifies 0
 issue temporaires_preexistants_disparus 0
 issue bras_atteint 1
-issue ouvert c-7cedd1943a11
+issue ouvert pdf-7cedd1943a11
 issue mode - sans
 issue montage -:garde.document_ouvert.posee 1
 phase 2-reprise
