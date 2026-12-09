@@ -23,7 +23,9 @@ class EnergyLogRotationWiredTests(unittest.TestCase):
 
     def test_samples_are_read_as_bytes(self):
         source = METER.read_text(encoding="utf-8")
-        self.assertIn("EnergyLog.parse((try? Data(contentsOf: url)) ?? Data())", source)
+        # E5 lot A : lecture en octets, bornée, sur la file disque commune (plus de `Data(contentsOf:)` direct).
+        self.assertIn("Diagnostics.store.captureEnergyForSummary(byteLimit: limit)", source)
+        self.assertIn("return EnergyLog.parse(data)", source)
 
 
 if __name__ == "__main__":
