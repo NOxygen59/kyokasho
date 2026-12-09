@@ -12,6 +12,7 @@ import SwiftUI
 /// Les tailles sont relues à l'apparition, au retour dans l'app et après un effacement : rien ne tourne en fond.
 struct DiagnosticSizeBanner: View {
     @State private var warning: DiagnosticFiles.Warning?
+    @State private var refreshID = UUID()
     @State private var showHelp = false
     @Environment(\.scenePhase) private var scenePhase
     /// Lu pour être redessiné quand la palette change, comme les autres bannières de la bibliothèque.
@@ -45,7 +46,7 @@ struct DiagnosticSizeBanner: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: warning != nil)
-        .onAppear(perform: refresh)
+        .task(id: refreshID) { await loadWarning() }
         .onChange(of: scenePhase) { if $0 == .active { refresh() } }
         .onReceive(NotificationCenter.default.publisher(for: .diagnosticFilesChanged)) { _ in refresh() }
         .sheet(isPresented: $showHelp, onDismiss: refresh) {
@@ -61,8 +62,12 @@ struct DiagnosticSizeBanner: View {
         String(format: "%.1f", warning.megabytes)
     }
 
-    private func refresh() {
-        let sizes = Diagnostics.diagnosticSizes()
+    private func refresh() { refreshID = UUID() }
+
+    private func loadWarning() async {
+        let ticket = refreshID
+        let sizes = await Diagnostics.diagnosticSizes()
+        guard !Task.isCancelled, ticket == refreshID else { return }
         warning = DiagnosticFiles.warning(journalBytes: sizes.journal, energyBytes: sizes.energy)
     }
 }

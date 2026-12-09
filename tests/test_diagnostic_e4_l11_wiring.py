@@ -18,6 +18,7 @@ from test_diagnostic_appmodel_frozen import strip_swift_comments
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "cd4d082"
+DELIVERED = "febe9d266ec3bf43c6ae51907bb35ad44755b359"
 KIT = "Packages/GLMOCRKit/Sources/GLMOCRKit"
 ENGINE = f"{KIT}/GLMOCREngine.swift"
 SLOT = f"{KIT}/ModelSlot.swift"
@@ -248,10 +249,12 @@ class DiagnosticE4L11WiringTests(unittest.TestCase):
             if base is None:
                 self.skipTest("Git ou la base indisponible")
             self.assertEqual(raw(path), base, path)
-        out = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", BASE, "--", "App"],
+        # La promesse « aucun fichier App » porte sur le lot L11, pas sur les lots qui le suivent.
+        out = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", BASE, DELIVERED, "--", "App"],
                              capture_output=True, text=True)
-        if out.returncode == 0:
-            self.assertEqual(out.stdout.strip(), "", "aucun fichier de l'app modifié")
+        if out.returncode != 0:
+            self.skipTest("Git ou la livraison L11 indisponible")
+        self.assertEqual(out.stdout.strip(), "", "aucun fichier de l'app modifié par L11")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,279 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Aucun constat de session disponible.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No session report available." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucun constat de session disponible." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有可用的会话记录。" } }
+      }
+    },
+    "Aucune erreur retenue dans cette fenêtre.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No retained errors in this time window." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucune erreur retenue dans cette fenêtre." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "此时间范围内没有保留的错误。" } }
+      }
+    },
+    "Aucune ligne à afficher.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No lines to show." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucune ligne à afficher." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有可显示的日志行。" } }
+      }
+    },
+    "Alerte": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Warning" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Alerte" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "警告" } }
+      }
+    },
+    "Aperçu de ligne coupé": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Line preview shortened" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aperçu de ligne coupé" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "此行仅显示部分内容" } }
+      }
+    },
+    "Constat du %@": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Detected on %@" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Constat du %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "检测时间：%@" } }
+      }
+    },
+    "Couverture incomplète": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Incomplete coverage" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Couverture incomplète" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "覆盖范围不完整" } }
+      }
+    },
+    "Dernière heure": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Past hour" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Dernière heure" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "过去一小时" } }
+      }
+    },
+    "Dernières 24 h": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Past 24 hours" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Dernières 24 h" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "过去 24 小时" } }
+      }
+    },
+    "Dernière session non clôturée conservée": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Most recent retained unclosed session" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Dernière session non clôturée conservée" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "最近一次有记录的未关闭会话" } }
+      }
+    },
+    "Erreurs retenues par zone": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Retained errors by category" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Erreurs retenues par zone" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "按类别统计保留的错误" } }
+      }
+    },
+    "Fenêtre du bilan": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Summary time window" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fenêtre du bilan" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "统计时间范围" } }
+      }
+    },
+    "Fichier absent": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "File missing" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fichier absent" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "文件不存在" } }
+      }
+    },
+    "Fichier illisible": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "File unreadable" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fichier illisible" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "文件无法读取" } }
+      }
+    },
+    "Fichier lu": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "File read" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fichier lu" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "文件已读取" } }
+      }
+    },
+    "Fichier vide": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "File empty" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fichier vide" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "文件为空" } }
+      }
+    },
+    "Filtres des lignes": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Log filters" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Filtres des lignes" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "日志筛选" } }
+      }
+    },
+    "Information": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Info" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Information" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "信息" } }
+      }
+    },
+    "Journal courant": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Current log" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Journal courant" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "当前日志" } }
+      }
+    },
+    "Journal précédent": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Previous log" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Journal précédent" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "上一份日志" } }
+      }
+    },
+    "Le bilan porte sur les lignes encore lisibles, pas sur toutes les erreurs survenues. Les filtres ci-dessous ne changent pas le bilan.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The summary covers the lines still readable, not every error that occurred. The filters below do not affect the summary." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le bilan porte sur les lignes encore lisibles, pas sur toutes les erreurs survenues. Les filtres ci-dessous ne changent pas le bilan." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "统计仅涵盖仍可读取的日志，不代表发生过的所有错误。下方的筛选条件不会影响统计。" } }
+      }
+    },
+    "Lecture bloquée": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reading blocked" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lecture bloquée" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "日志读取已阻止" } }
+      }
+    },
+    "Lecture tronquée": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Log only partly read" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lecture tronquée" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "仅部分读取日志" } }
+      }
+    },
+    "Lignes du journal": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Log lines" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lignes du journal" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "日志行" } }
+      }
+    },
+    "Lignes non classables dans la fenêtre": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Unclassifiable lines in this time window" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lignes non classables dans la fenêtre" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "此时间范围内无法分类的日志行" } }
+      }
+    },
+    "Lignes sans date fiable (tout le journal lu)": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Lines without a reliable timestamp (across both logs)" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lignes sans date fiable (tout le journal lu)" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "时间戳不可靠的日志行（所有已读取的日志）" } }
+      }
+    },
+    "Mémoire du dernier état (Mo) : %lld": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Memory at last recorded state (MB): %lld" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Mémoire du dernier état (Mo) : %lld" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "上次记录的内存用量（MB）：%lld" } }
+      }
+    },
+    "Mémoire du dernier état : inconnue": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Memory at last recorded state: unknown" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Mémoire du dernier état : inconnue" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "上次记录的内存用量：未知" } }
+      }
+    },
+    "Niveau": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Level" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Niveau" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "级别" } }
+      }
+    },
+    "Page %lld sur %lld": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Page %lld of %lld" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Page %lld sur %lld" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "第 %lld 页，共 %lld 页" } }
+      }
+    },
+    "Plus anciennes": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Older" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Plus anciennes" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "较早的日志" } }
+      }
+    },
+    "Plus récentes": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Newer" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Plus récentes" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "较新的日志" } }
+      }
+    },
+    "Sans zone reconnue": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No recognized category" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Sans zone reconnue" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "类别未识别" } }
+      }
+    },
+    "Session précédente non clôturée": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Previous session did not close" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Session précédente non clôturée" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "上一次会话未关闭" } }
+      }
+    },
+    "Toutes": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "All" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Toutes" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全部" } }
+      }
+    },
+    "Travaux suivis : inconnus": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tracked tasks: unknown" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Travaux suivis : inconnus" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "跟踪的任务：未知" } }
+      }
+    },
+    "Zone": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Category" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Zone" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "类别" } }
+      }
+    },
+    "Âge du dernier état à la détection (s) : %lld": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Age of last recorded state when detected (s): %lld" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Âge du dernier état à la détection (s) : %lld" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "检测时距上次记录的时间（秒）：%lld" } }
+      }
+    },
+    "Âge du dernier état à la détection : inconnu": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Age of last recorded state when detected: unknown" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Âge du dernier état à la détection : inconnu" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "检测时距上次记录的时间：未知" } }
+      }
+    },
     "Diagnostics et sécurité": {
       "localizations": {
         "en": {

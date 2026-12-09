@@ -93,7 +93,7 @@ class DiagnosticsPrivacyTests(unittest.TestCase):
         self.assertIn("let zone = DiagnosticZone.legacy(area)", core)
         store = (ROOT / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticStore.swift").read_text(encoding="utf-8")
         self.assertIn("rotated = (try? fm.moveItem(at: journal, to: previousJournal)) != nil", store)
-        sharing = core.split("static func filesForSharing() -> [URL] {", 1)[1].split("\n    }", 1)[0]
+        sharing = core.split("static func filesForSharing() async -> [URL] {", 1)[1].splitlines()[0]
         self.assertNotIn("isolatedFiles", sharing)
         self.assertIn("store.erase(.journal)", core)
         # Mêmes fichiers dans l'app et dans le store.
@@ -121,7 +121,7 @@ class DiagnosticsPrivacyTests(unittest.TestCase):
         self.assertIn("guard filesReady else { return }", enqueue)
         self.assertIn("private static func append(_ text: String) { store.appendJournal(text) }", core)
         self.assertIn("static var filesReady: Bool { store.isReady }", core)
-        self.assertIn("static func filesForSharing() -> [URL] { store.shareable() }", core)
+        self.assertIn("static func filesForSharing() async -> [URL] { await store.readOnDisk { store.shareable() } }", core)
         self.assertIn("store.erase(.journal)", core)
         store = (ROOT / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticStore.swift").read_text(encoding="utf-8")
         self.assertIn("guard isReady else { return false }", store)
@@ -139,7 +139,8 @@ class DiagnosticsPrivacyTests(unittest.TestCase):
         self.assertIn("ShareLink(item: journal)", core)
         self.assertIn("ShareLink(item: energy)", energy)
         # Partage groupé : seulement depuis le contrôle commun.
-        self.assertIn("let files = Diagnostics.filesForSharing()", core)
+        self.assertIn("let files = await Diagnostics.filesForSharing()", core)
+        self.assertIn("let files = overview.value?.shares ?? []", core)
         self.assertIn("ShareLink(items: files)", core)
         self.assertNotIn("ShareLink(items: Diagnostics.", app)
 

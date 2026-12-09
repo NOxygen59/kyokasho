@@ -113,7 +113,7 @@ final class EnergyMeter {
 /// Fichier du relevé, lu et écrit sur une seule file (jamais une lecture pendant une rotation), hors du fil principal.
 enum EnergyFile {
     static var url: URL { Diagnostics.folder.appendingPathComponent("energie.csv") }
-    private static let queue = DispatchQueue(label: "fr.noxygen59.kyokasho.energy")
+    private static var queue: DispatchQueue { Diagnostics.store.diskQueue }
     /// Au-delà, la seconde moitié est gardée (la ligne coupée est ignorée à la lecture). Réglé **au-dessus** du seuil
     /// d'alerte de 1 Mo (`DiagnosticFiles.energyRotationBytes`) : autrement, la bannière de taille ne resterait jamais.
     private static let limit = DiagnosticFiles.energyRotationBytes
@@ -128,9 +128,10 @@ enum EnergyFile {
         }
     }
 
-    static func samples() -> [EnergySample] {
+    static func samples() async -> [EnergySample] {
         guard Diagnostics.filesReady else { return [] }
-        return queue.sync { EnergyLog.parse((try? Data(contentsOf: url)) ?? Data()) }
+        let data = await Diagnostics.store.readOnDisk { Diagnostics.store.captureEnergyForSummary(byteLimit: limit) }
+        return EnergyLog.parse(data)
     }
 
     static func erase() {
@@ -155,6 +156,7 @@ struct EnergySummaryView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var report: Report?
+    @State private var shareURL: URL?
 
     var body: some View {
         NavigationStack {
@@ -220,20 +222,26 @@ struct EnergySummaryView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
-                    if let energy = Diagnostics.shareableEnergy {
+                    if let energy = shareURL {
                         ShareLink(item: energy) { Label("Partager", systemImage: "square.and.arrow.up") }
                     }
                 }
             }
-            .task {
-                let samples = await Task.detached { EnergyFile.samples() }.value
-                report = await Task.detached(priority: .userInitiated) {
-                    Report(count: samples.count, activities: EnergyLog.summary(samples),
-                           bands: EnergyLog.brightnessSummary(samples),
-                           sessions: Array(EnergyLog.sessions(samples).prefix(30)))
-                }.value
-            }
+            .task { await loadReport() }
         }
+    }
+
+    private func loadReport() async {
+        let url = await Diagnostics.shareableEnergy()
+        guard !Task.isCancelled else { return }
+        shareURL = url
+        let result = await Task.detached(priority: .userInitiated) {
+            let samples = await EnergyFile.samples()
+            return Report(count: samples.count, activities: EnergyLog.summary(samples),
+                          bands: EnergyLog.brightnessSummary(samples),
+                          sessions: Array(EnergyLog.sessions(samples).prefix(30)))
+        }.value
+        if !Task.isCancelled { report = result }
     }
 
     private func rate(_ value: Double?) -> String {

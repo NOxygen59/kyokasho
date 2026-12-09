@@ -6,13 +6,17 @@ import Foundation
 /// Fichiers de diagnostic d'un dossier (`Documents/Diagnostics` dans l'app, dossier temporaire dans les tests) :
 /// mise à l'écart DEC-07 comme condition d'accès, écriture du journal avec rotation DEC-06, partage, effacement et
 /// poids. Réunion DIAG du 25/11 et revue R2 passage 3 : toutes les décisions sur les fichiers vivent ici pour être
-/// éprouvées sur de vrais fichiers ; l'app n'ajoute que sa file d'écriture et ses écrans.
+/// éprouvées sur de vrais fichiers.
 ///
-/// À appeler depuis une seule file d'écriture (celle du journal de l'app) ; l'état « prêt » est lisible de partout.
+/// En production, les opérations disque synchrones s'appellent sur `diskQueue`. Les métadonnées en mémoire
+/// (`isReady`, `journalRevision`) sont lisibles de partout, sans attendre une opération disque.
 public final class DiagnosticStore: @unchecked Sendable {
     public let folder: URL
+    /// Point d'ordre commun aux deux écrivains et aux captures. Ne pas faire de `sync` depuis cette file.
+    public let diskQueue = DispatchQueue(label: "fr.noxygen59.kyokasho.diagnostics", qos: .utility)
     private let lock = NSLock()
     private var ready = false
+    private var revision = UUID()
 
     public init(folder: URL) { self.folder = folder }
 
@@ -22,6 +26,9 @@ public final class DiagnosticStore: @unchecked Sendable {
 
     /// Vrai seulement après une mise à l'écart réussie (ou déjà faite) : sinon ni écriture, ni lecture, ni partage.
     public var isReady: Bool { lock.withLock { ready } }
+
+    /// Invalide toute capture antérieure à un essai d'effacement du journal, même partiel.
+    public var journalRevision: UUID { lock.withLock { revision } }
 
     /// Opérations réelles : présence (une erreur d'accès n'est pas une absence) et déplacement sans remplacement.
     public func fileSystemOperations(_ fm: FileManager = .default) -> DiagnosticFileMigration.Operations {
@@ -121,6 +128,7 @@ public final class DiagnosticStore: @unchecked Sendable {
     public func erase(_ family: DiagnosticFileMigration.Family) {
         let actives = family == .journal ? [journal, previousJournal] : [energy]
         for url in actives + isolated(family) { try? FileManager.default.removeItem(at: url) }
+        if family == .journal { lock.withLock { revision = UUID() } }
     }
 
     /// Poids local de chaque famille (actifs et anciens fichiers mis à l'écart).

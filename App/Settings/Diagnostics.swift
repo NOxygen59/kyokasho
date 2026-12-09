@@ -41,7 +41,7 @@ enum Diagnostics {
     static let store = DiagnosticStore(folder: folder)
 
 
-    private static let queue = DispatchQueue(label: "fr.noxygen59.kyokasho.diagnostics")
+    private static var queue: DispatchQueue { store.diskQueue }
     /// Lignes en attente d'écriture et lignes perdues faute de place (file bornée, PLAN-DIAG-001 E1).
     private static let pendingLock = NSLock()
     nonisolated(unsafe) private static var pending = 0
@@ -121,13 +121,7 @@ enum Diagnostics {
     private static func enqueue(_ line: String, sync: Bool, diagnosticOnly: Bool) {
         // Mise à l'écart pas faite ou ratée : la ligne est jetée (aucune écriture dans un ancien fichier).
         guard filesReady else { return }
-        let accepted: Bool = pendingLock.withLock {
-            guard sync || pending < DiagnosticJournalPolicy.maxPendingLines else { dropped += 1; return false }
-            pending += 1
-            return true
-        }
-        guard accepted else { return }
-        let work = {
+        let work = DispatchWorkItem {
             let lost: Int = pendingLock.withLock { pending -= 1; defer { dropped = 0 }; return dropped }
             guard !diagnosticOnly || enabled else { return }
             var text = line + "\n"
@@ -139,7 +133,18 @@ enum Diagnostics {
             }
             append(text)
         }
-        if sync { queue.sync(execute: work) } else { queue.async(execute: work) }
+        let accepted: Bool = pendingLock.withLock {
+            guard sync || pending < DiagnosticJournalPolicy.maxPendingLines else { dropped += 1; return false }
+            pending += 1
+            // La soumission est le point d'admission ; elle a lieu avant de libérer le verrou de comptage.
+            queue.async(execute: work)
+            return true
+        }
+        if accepted && sync {
+            // L'arrêt fatal doit toujours attendre sa ligne, sans garder le verrou de comptage.
+            dispatchPrecondition(condition: .notOnQueue(queue))
+            work.wait()
+        }
     }
 
     /// Écrit en fin de journal (rotation à 5 Mo, DEC-06 B) ; rien si la mise à l'écart n'a pas réussi. Sur la file.
@@ -176,18 +181,15 @@ enum Diagnostics {
 
 
     /// Tailles lues pour la bannière de taille : journal et relevé de batterie.
-    static func diagnosticSizes() -> (journal: Int, energy: Int) {
-        store.sizes()
+    static func diagnosticSizes() async -> (journal: Int, energy: Int) {
+        await store.readOnDisk { store.sizes() }
     }
 
     /// Les fichiers de diagnostic qui existent, journal d'abord : un seul geste de partage (demande du 10/11/2026).
     /// Le journal mis à l'écart (DEC-07) n'en fait jamais partie.
-    static func filesForSharing() -> [URL] { store.shareable() }
-
-    /// Journal partageable seul, s'il existe et si la mise à l'écart a réussi.
-    static var shareableJournal: URL? { filesForSharing().first { $0 == file } }
+    static func filesForSharing() async -> [URL] { await store.readOnDisk { store.shareable() } }
     /// Relevé de batterie partageable, mêmes conditions.
-    static var shareableEnergy: URL? { filesForSharing().first { $0 == EnergyFile.url } }
+    static func shareableEnergy() async -> URL? { await filesForSharing().first { $0 == EnergyFile.url } }
 
     /// « Effacer le journal » : toutes les générations, ancien journal mis à l'écart compris (DEC-06, DEC-07).
     static func eraseJournal() {
@@ -195,6 +197,7 @@ enum Diagnostics {
             // Effacement explicite (geste de l'utilisateur), possible même bloqué : la famille du journal seulement.
             store.erase(.journal)
         }
+        NotificationCenter.default.post(name: .diagnosticJournalErased, object: nil)
         postSizeChange()
     }
 
@@ -324,16 +327,26 @@ enum Diagnostics {
 /// L'utilisateur vient d'effacer un fichier de diagnostic : la bannière de taille se remet à jour sans attendre.
 extension Notification.Name {
     static let diagnosticFilesChanged = Notification.Name("fr.noxygen59.kyokasho.diagnosticFilesChanged")
+    static let diagnosticJournalErased = Notification.Name("fr.noxygen59.kyokasho.diagnosticJournalErased")
 }
 
 /// Réglages → Aide et informations → Aide au diagnostic.
 struct DiagnosticsSection: View {
+    private struct Overview {
+        let shares: [URL]
+        let journal: URL?
+        let lastSession: DiagnosticJournalAnalysis.SessionEvidence?
+    }
+
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(Diagnostics.enabledKey) private var enabled = false
     @AppStorage(DiagnosticMetricKit.enabledKey) private var metricKit = false
     @AppStorage(EnergyMeter.enabledKey) private var energy = false
     @State private var showLog = false
     @State private var showEnergy = false
     @State private var showReadingExport = false
+    @State private var overview = DiagnosticReadState<Overview>()
+    @State private var refreshID = UUID()
 
     var body: some View {
         Section {
@@ -353,11 +366,11 @@ struct DiagnosticsSection: View {
                 Button { showLog = true } label: {
                     Label("Voir le journal", systemImage: "doc.text.magnifyingglass")
                 }
-                if let journal = Diagnostics.shareableJournal {
+                let files = overview.value?.shares ?? []
+                if let journal = overview.value?.journal {
                     ShareLink(item: journal) { Label("Partager le journal", systemImage: "square.and.arrow.up") }
                 }
                 // Un seul geste pour les deux fichiers (demande du 10/11/2026) : ils s'expliquent l'un par l'autre.
-                let files = Diagnostics.filesForSharing()
                 if !files.isEmpty {
                     ShareLink(items: files) {
                         Label("Partager le relevé et le journal", systemImage: "square.and.arrow.up.on.square")
@@ -369,7 +382,7 @@ struct DiagnosticsSection: View {
                       systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.secondary)
             }
-            Button("Effacer le journal", role: .destructive) { Diagnostics.eraseJournal() }
+            Button("Effacer le journal", role: .destructive, action: Diagnostics.eraseJournal)
         } header: {
             Text("Diagnostic")
         } footer: {
@@ -384,17 +397,17 @@ struct DiagnosticsSection: View {
                 #endif
             }
         }
-        .sheet(isPresented: $showLog) { DiagnosticLogView() }
+        .sheet(isPresented: $showLog, onDismiss: refreshOverview) { DiagnosticLogView() }
+        .task(id: refreshID) { await loadOverview() }
+        .onChange(of: scenePhase) { if $0 == .active { refreshOverview() } }
+        .onReceive(NotificationCenter.default.publisher(for: .diagnosticFilesChanged)) { _ in refreshOverview() }
         Section {
             Toggle("Relevé de batterie", isOn: $energy)
                 .onChange(of: energy) { EnergyMeter.shared.setEnabled($0) }
             if Diagnostics.filesReady {
                 Button { showEnergy = true } label: { Label("Voir le résumé", systemImage: "battery.75") }
             }
-            Button("Effacer le relevé", role: .destructive) {
-                EnergyFile.erase()
-                Diagnostics.postSizeChange()
-            }
+            Button("Effacer le relevé", role: .destructive, action: eraseEnergy)
         } header: {
             Text("Batterie")
         } footer: {
@@ -408,7 +421,7 @@ struct DiagnosticsSection: View {
             #endif
             }
         }
-        .sheet(isPresented: $showEnergy) { EnergySummaryView() }
+        .sheet(isPresented: $showEnergy, onDismiss: refreshOverview) { EnergySummaryView() }
         Section {
             Button { showReadingExport = true } label: {
                 Label("Extraire les lectures OvisOCR2 d'un document", systemImage: "doc.plaintext")
@@ -423,26 +436,38 @@ struct DiagnosticsSection: View {
 }
 
 extension DiagnosticsSection {
-    /// Constat du lancement (PLAN-DIAG-001, E2a) : session précédente non clôturée, ou état inconnu. Jamais
-    /// « plantage » ni cause.
+    /// Le constat en mémoire reste prioritaire ; le chargement disque ne relit pas le marqueur E2.
     @ViewBuilder var sessionReport: some View {
-        switch DiagnosticSessionController.shared.launchReport {
-        case .none:
-            EmptyView()
-        case .notClosed(let age, _, _):
-            if let age {
-                Label(String(localized: "Session précédente non clôturée, il y a \(max(1, age / 60)) min."), systemImage: "clock.badge.exclamationmark")
-            } else {
-                Label("Session précédente non clôturée (âge inconnu).", systemImage: "clock.badge.exclamationmark")
-            }
-        case .unknown:
-            Label("État de la session précédente inconnu.", systemImage: "questionmark.circle")
+        let launch = DiagnosticSessionController.shared.launchReport
+        if launch != .none || overview.value != nil || !Diagnostics.filesReady {
+            DiagnosticSessionSummary(session: .init(launchReport: launch, retained: overview.value?.lastSession))
         }
         // E2b : détail temporaire du journal (le réglage « Mode diagnostic » ne change pas).
         if let window = DiagnosticSessionController.shared.detailWindow, window.isActive(at: Date()) {
             Label(String(localized: "Journal détaillé automatiquement jusqu'à \(window.until.formatted(date: .abbreviated, time: .shortened))."),
                   systemImage: "doc.text.magnifyingglass")
         }
+    }
+
+    private func refreshOverview() {
+        overview.invalidate()
+        refreshID = UUID()
+    }
+
+    private func eraseEnergy() {
+        EnergyFile.erase()
+        Diagnostics.postSizeChange()
+    }
+
+    private func loadOverview() async {
+        guard !Task.isCancelled else { return }
+        let ticket = overview.invalidate()
+        let revision = Diagnostics.store.journalRevision
+        let files = await Diagnostics.filesForSharing()
+        let launch = DiagnosticSessionController.shared.launchReport
+        let history = launch == .none && Diagnostics.filesReady ? await Diagnostics.store.readJournal()?.latestSession : nil
+        overview.publish(.init(shares: files, journal: files.first { $0 == Diagnostics.file }, lastSession: history), for: ticket,
+                         sourceIsCurrent: revision == Diagnostics.store.journalRevision)
     }
 }
 
@@ -525,57 +550,5 @@ private struct OvisReadingExportView: View {
                 Diagnostics.error("extraction des lectures : \(Diagnostics.describe(error))", "diagnostic")
             }
         }
-    }
-}
-
-/// La feuille possède son état : la première lecture se fait après sa présentation, pas dans le parent.
-/// Instantané explicite, sans suivi périodique ni changement de la position de lecture.
-struct DiagnosticLogView: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var tail: DiagnosticLogSnapshot.Tail?
-
-    /// Seule la fin du journal est lue, hors du fil principal, et affichée ligne par ligne dans une liste paresseuse :
-    /// un journal de 2 Mo dans un seul `Text` mettait plus de 30 s à s'ouvrir (RET-045, #67).
-    var body: some View {
-        NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    if let tail {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            if tail.omittedBytes > 0 {
-                                Text("Fin du journal seulement (\(tail.lines.count) dernières lignes). « Partager le journal » transmet le fichier complet.")
-                                    .font(.footnote).foregroundStyle(.secondary).padding(.bottom, 8)
-                            }
-                            ForEach(tail.lines.indices, id: \.self) { index in
-                                Text(tail.lines[index]).font(.system(size: 11, design: .monospaced))
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .textSelection(.enabled)
-                                    .id(index)
-                            }
-                        }
-                        .padding()
-                    } else {
-                        ProgressView("Chargement du journal…").padding(.top, 40)
-                    }
-                }
-                // Les lignes les plus récentes sont en bas : y aller dès le chargement.
-                .onChange(of: tail) { tail in
-                    if let last = tail?.lines.indices.last { proxy.scrollTo(last, anchor: .bottom) }
-                }
-            }
-            .navigationTitle("Journal")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Actualiser") { Task { await load() } }
-                }
-                ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } }
-            }
-            .task { await load() }
-        }
-    }
-
-    private func load() async {
-        tail = await Task.detached(priority: .userInitiated) { Diagnostics.tail() }.value
     }
 }
