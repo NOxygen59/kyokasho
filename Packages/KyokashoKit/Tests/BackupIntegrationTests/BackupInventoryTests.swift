@@ -69,6 +69,8 @@ extension BackupRoundTripTests {
         "Packages/KyokashoKit/Sources/ReaderCore/LibraryBackup.swift": ("sauvegarde complète (#51) : temporaire tmp/BackupWrite-<UUID>/ (copies des bases, relecture check/)",
                                                                         ["BackupWrite-\\(UUID().uuidString)", "check", "db-\\(index).sqlite"]),
         // PLAN-DIAG-001 E2a : état de session (session.json), exclu de la sauvegarde système et des archives.
+        "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticExportFiles.swift": ("diagnostic partagé (E5) : temporaire tmp/KyokashoDiagnosticExport/diagnostic.txt, rendu à la fin du partage, purgé au lancement",
+                                                                                  []),
         "App/Settings/DiagnosticSessionController.swift": ("diagnostic : Application Support/KyokashoDiagnosticState/session.json (hors sauvegarde)",
                                                            ["KyokashoDiagnosticState"]),
         // Anciens fichiers mis à l'écart (DEC-07) : noms de `DiagnosticFileMigration.isolatedNames`, même dossier.

@@ -190,7 +190,8 @@ final class OCRPageJourneyTests: XCTestCase {
             XCTAssertEqual(object.extraFinishes, 0, "fins en trop (objet \(i))", file: file, line: line)
         }
         XCTAssertEqual(writes.failures, 0, file: file, line: line)
-        let bytes = try Data(contentsOf: diagnostics.journal)
+        // Aucun parcours ouvert : le journal peut ne pas exister (l'ancienne lecture de partage le tenait pour vide).
+        let bytes = FileManager.default.fileExists(atPath: diagnostics.journal.path) ? try Data(contentsOf: diagnostics.journal) : Data()
         let text = try XCTUnwrap(String(data: bytes, encoding: .utf8))
         XCTAssertEqual(Self.sentinels.filter { text.contains($0) }, [], "sentinelles écrites", file: file, line: line)
         var raw = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
