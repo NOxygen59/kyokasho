@@ -19,6 +19,10 @@ class ReaderRotationKeepsPageTests(unittest.TestCase):
         self.assertIn("self.fitToPage()", body)
         self.assertIn("self.go(to: viewport.page)", body)
         self.assertLess(body.index("self.fitToPage()"), body.index("self.go(to: viewport.page)"))
+        # Seul le défilement continu saute ; le mode paginé garde sa page et n'est pas touché.
+        guard = body.index(".singlePageContinuous")
+        self.assertLess(guard, body.index("self.go(to: viewport.page)"))
+        self.assertIn(".twoUpContinuous", body)
 
 
 if __name__ == "__main__":
