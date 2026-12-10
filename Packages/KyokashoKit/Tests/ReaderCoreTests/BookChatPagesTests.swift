@@ -65,4 +65,13 @@ final class BookChatPagesTests: XCTestCase {
         XCTAssertEqual(BookChatPages.pages(in: "page 53 à la 54", pageCount: 100, label: label), [60, 61])
         XCTAssertEqual(BookChatPages.pages(in: "page 500", pageCount: 100, label: label), [])
     }
+
+    /// Relecture GLM (1.6.9) : « pi » n'est pas un renvoi de page ; « p18 », « p. iv » et « page iv » le restent.
+    func testPiIsNotAPage() {
+        XCTAssertEqual(BookChatPages.labels(in: "c'est quoi pi ?"), [])
+        XCTAssertEqual(BookChatPages.labels(in: "que vaut pi au carré, p. 5 et pi ?"), ["5"])
+        XCTAssertEqual(BookChatPages.labels(in: "voir p18"), ["18"])
+        XCTAssertEqual(BookChatPages.labels(in: "voir p 18"), ["18"])
+        XCTAssertEqual(BookChatPages.labels(in: "voir p. iv et page ix"), ["iv", "ix"])
+    }
 }
