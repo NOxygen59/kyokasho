@@ -379,7 +379,15 @@ final class ThemeManager: ObservableObject {
     private var textSizeObservers: [NSObjectProtocol] = []
 
     private func applyTextSizeIfIdle() {
-        guard textSizePending, documentSpace == nil, !Self.sheetPresented else { return }
+        guard textSizePending, documentSpace == nil else { return }
+        // Feuille ouverte : aucune notification commune à leur fermeture ; on revient voir chaque seconde, et
+        // seulement tant qu'une taille attend (revue Codex, passage 2 : Notes fermée, tailles mélangées sinon).
+        guard !Self.sheetPresented else {
+            Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in
+                Task { @MainActor in self?.applyTextSizeIfIdle() }
+            }
+            return
+        }
         textSizePending = false
         applyAppearance()
     }
