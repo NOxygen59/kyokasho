@@ -49,13 +49,15 @@
 >
 > **Dernier instantané vérifié : 27 octobre 2026, après la recette 1.3.2.** `main` à `738dceb7fd09ccfcb1b9feb454c1d695d2658d9d` (fusion de #59), avant la fusion de cette mise à jour (#62). Les PR #8 à #10, #25, #27 à #33 et #56 à #59 sont fusionnées. Le [registre des retours iPad](RETOURS-IPAD.md) contient **RET-001 à RET-042** et fait foi. La build locale **1.3.2 (42)**, non publiée, source `bfd4312` (= `main` `242be8f` + version/build), `.tipa` SHA-256 `8276afe1fe819acdc423a76241016115eaa111987c96f01c565a0385885f8f6e` a été validée par NOxygen59 **avec limites** : RET-010, RET-011 et RET-012 **confirmés iPad** (Issues #13, #14, #15 fermées) ; deux nouveaux retours ouverts, RET-041/[#60](https://github.com/NOxygen59/kyokasho/issues/60) et RET-042/[#61](https://github.com/NOxygen59/kyokasho/issues/61). **Aucune release publiée.** **GitHub Actions reste désactivé** (CI-0). Ne pas considérer cet instantané comme actuel sans interroger GitHub.
 
-## 0. Rôles et méthode au 10/11/2026
+## 0. Rôles et méthode au 01/12/2026
 
 **Qui fait quoi.** NOxygen59 décide, tranche et fait les essais sur l'iPad ; il ne code pas. **Claude** planifie,
-code (dont tout le travail sensible, niveau R2), vérifie et reprend le travail des autres agents. **DeepSeek 4.1 Flash**
-et **GLM 5.3 Flash** (via Hermes) analysent, relisent et peuvent coder **seulement** dans une copie de travail dédiée
-(branche `agents/<sujet>`), relue et testée par Claude avant reprise. **Codex** et **Qwen** sont mis de côté jusqu'à
-nouvel ordre ; une revue de niveau R2 faite sans Codex est notée « revue R2 sans Codex ».
+code (par défaut tout le travail sensible, niveau R2), vérifie et reprend le travail des autres agents. **Codex** (réintégré
+le 19/11/2026) fait la revue R2 indépendante de chaque étape sensible. **GLM 5.3 Flash** fait la relecture finale du
+diff entier avant chaque push et chaque candidate. **DeepSeek** analyse. Un agent externe ne code que dans une copie
+de travail dédiée (branche `agents/<sujet>`), dans les limites d'`AGENTS.md`, relue et testée par Claude avant reprise ;
+aucun agent ne relit un diff qu'il a écrit. Qwen et Gemini ne sont plus
+utilisés.
 
 **Méthode.** Plan d'attaque approuvé par NOxygen59 avant tout gros chantier ; niveaux de risque R0 à R3 (R0
 documentation et outillage sans effet sur l'app, R1 correctif local et testé, R2 données, concurrence, mémoire,
@@ -63,7 +65,7 @@ C/C++, dépendances et forks, CI, sécurité et suppressions de code, R3 changem
 d'architecture) ; une recette après chaque étape ; avenant écrit si le périmètre change ; deux FAIL structurels
 déclenchent une analyse de dérive écrite avant de continuer.
 
-**Écart à signaler, non résolu ici.** Le lot décrit au § 3 bis est la pointe `76cd371` de la branche locale
+**Écart à signaler (relevé historique du 10/11/2026 ; depuis, `76cd371` est entré dans `main`, voir § 8).** Le lot décrit au § 3 bis est la pointe `76cd371` de la branche locale
 `claude/ipad-tableau-mesures` ; `main` lu sur le Mac de travail est à `48fff3a`. Aucun push ni fusion de ce lot n'est
 constaté par cette note : la pointe locale n'est pas `main`.
 
@@ -251,7 +253,12 @@ Une anomalie critique démontrée peut modifier cet ordre, avec justification en
 
 **État au 25/11/2026 :** `main` = `3705bf3` (v1.6.5). Branche `claude/reprendre-themes` (poussée, pas de PR, jamais essayée sur l'iPad) : cinq thèmes (Genkō, Riso, Shōwa, Kokuban, Contour), ✕ rouge et pastille bleue de Reprendre, livre rouvert qui revient dans Reprendre, ONNX Runtime pris dans le miroir `NOxygen59/onnxruntime-swift-package-manager` (le dépôt de Microsoft renvoie 404), garde simulateur pour MLX. Mesures SSH sur la 1.6.5 : aucun menu du lecteur ne le retient, le cache des dictionnaires ne fuit pas (empreinte iOS 58 Mo livre fermé). Simulateur iPad Pro 12,9" (M1) sous iOS 17.0.1, piloté par AXe : en Split View, le lecteur déborde de sa fenêtre à 639 points de large (Bibliothèque, page précédente, numéro de page, Étudier hors écran) ; à 981 points rien ne déborde mais l'onglet du livre perd son titre. **Fenêtres étroites (plan `PLAN-FENETRES-001` et avenant `AV-FENETRES-001` approuvés le 25/11, option A partout) :** la cause mesurée est la barre du bas, coupée au bord du panneau d'étude flottant (216 pt restants pour ≈ 385 de partie fixe à 678 pt) ; tout le chrome s'élargissait et se centrait. Correctif : sous 760 pt, le panneau flottant s'arrête au-dessus de la barre du bas et ne dépasse plus la fenêtre ; barres choisies à la largeur par `ReaderBarLayout` (ReaderCore, testé) : titre de l'onglet jamais vide puis pastille, autres livres dans « +N », Rechercher et Signet puis IA et navigateur rangés dans « … » ; navigateur à côté proposé seulement au-dessus de 853 pt. Simulateur, Split View ½ (678 pt), panneau fermé : tous les boutons dans la fenêtre. **Non vérifié :** panneau ouvert en fenêtre étroite et ⅓ (les touchers simulés ne passent pas en Split View), fenêtre libre du tweak, iOS 16, mémoire (lecteur libéré). **Suite :** recette iPad, puis candidate sur demande de NOxygen59.
 
-**État au 24/11/2026 :** recette 1.6.4 (116) 12/14 corrigée sur `claude/refonte-ui` : lecteur fermé de nouveau libéré (`ViewThatFits` retiré des barres du lecteur, 12/12 mesurés sur l'iPad par SSH), recherche OCR et IA, retours d'usage (onglets à la dernière page, mise en page IA, import de même nom, Reprendre repliable). Candidate **1.6.5 (126) « Correctifs de la refonte »** et release GitHub v1.6.5 sur demande de NOxygen59. Fusion vers `main` : sur accord.
+**État au 24/11/2026 (historique) :** recette 1.6.4 (116) 12/14 corrigée sur `claude/refonte-ui` : lecteur fermé de nouveau libéré (`ViewThatFits` retiré des barres du lecteur, 12/12 mesurés sur l'iPad par SSH), recherche OCR et IA, retours d'usage (onglets à la dernière page, mise en page IA, import de même nom, Reprendre repliable). Candidate **1.6.5 (126) « Correctifs de la refonte »** et release GitHub v1.6.5 sur demande de NOxygen59. Fusion vers `main` : sur accord.
+
+**Relevé GitHub du 01/12/2026 (historique) :** `main` = `3705bf3` (v1.6.5) ; PR #91 et #100 **fusionnées** ; aucune PR ouverte ;
+Issue Diagnostics #98 ouverte ; Actions désactivé. Branches de travail : `claude/diag` (Diagnostics E3 poussée, E4 en
+cours en local) et `claude/instructions` (ce rangement des rôles, fusion sur accord). Une fusion n'est pas une
+validation sur iPad. Les paragraphes datés ci-dessous et en tête de fichier sont des relevés historiques.
 
 **État au 23/11/2026 (relevé de cette note, sur le Mac de travail) :**
 
@@ -292,7 +299,7 @@ Une anomalie critique démontrée peut modifier cet ordre, avec justification en
 - 07/11/2026, branche locale `claude/ipad-tableau-mesures` (non publiée) : reconstruction de l'OCR des pages PDF (plan `PLAN-RECONSTRUCTION-OCR-PDF-5ec3952`, décisions D1 à D7 de NOxygen59). Étape 1 (`d87e048`) : règle unique `OCRSelectionPolicy`. Étape 1 bis (revue Codex de `d87e048`, R1 à R3) : état versionné `OCRPageSelection`, adoption unique `adoptOCR` dans le lecteur, priorité des corrections (D7) en Auto. Tests Mac et compilation simulateur seulement ; non testé iPad. Étape 2 (08/11) : `store` gardé par la génération des pages, cache plus ancien que l'affichage refusé, file `ensureOCR` et tâche de page posée uniques, double page rafraîchie. Restent : étapes 3 à 5 (réglages, cartes, recherche, document entier, analyse, export).
 - Actions désactivé ; aucune release ; dépendances/forks MLX inchangés ; aucune donnée personnelle manipulée.
 
-**Une seule séquence recommandée :** à la reprise des publications (purge de l'historique Git par GitHub Support), décision de NOxygen59 sur la PR DATA-02 (#83, tests et documentation seulement ; revue de Codex favorable après corrections, puis auto-relecture en deux passes de Claude, Codex n'étant plus disponible) ; la restauration réelle sur iPad (niveau B de QA-02) reste bloquée sans accords distincts. Une seule Issue et une seule PR à la fois ; aucune manipulation de la bibliothèque personnelle.
+**Une seule séquence recommandée (historique d'octobre, plus en vigueur) :** à la reprise des publications (purge de l'historique Git par GitHub Support), décision de NOxygen59 sur la PR DATA-02 (#83, tests et documentation seulement ; revue de Codex favorable après corrections, puis auto-relecture en deux passes de Claude, Codex n'étant plus disponible) ; la restauration réelle sur iPad (niveau B de QA-02) reste bloquée sans accords distincts. Une seule Issue et une seule PR à la fois ; aucune manipulation de la bibliothèque personnelle.
 
 **Question standard de reprise :** « Lis `AGENTS.md`, `docs/PLAN-DIRECTEUR.md` et `docs/RETOURS-IPAD.md`, compare avec GitHub actuellement, puis indique l'état vérifié, les blocages et une seule prochaine action ; ne fusionne ni ne publie sans mon accord. »
 

@@ -3,7 +3,7 @@
 
 # Documentation de Kyōkasho
 
-Ce dossier a organisé la reprise du projet à partir de **v1.3, build 40** (base historique ; version courante : 1.5.9). L'audit du 25 octobre 2026 porte sur le commit `16d2dd89e4cb811b0bc956ef2a225431ed83864a`, dont le code applicatif correspond à v1.3 (`7fb7362`). Ce n'est pas une nouvelle version de l'application.
+Ce dossier a organisé la reprise du projet à partir de **v1.3, build 40** (base historique ; version courante au 01/12/2026 : 1.6.5). L'audit du 25 octobre 2026 porte sur le commit `16d2dd89e4cb811b0bc956ef2a225431ed83864a`, dont le code applicatif correspond à v1.3 (`7fb7362`). Ce n'est pas une nouvelle version de l'application.
 
 ## Choisir son point d'entrée
 

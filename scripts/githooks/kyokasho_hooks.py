@@ -122,13 +122,33 @@ def commit_msg(message_file):
     return refuse(problems) if problems else 0
 
 
+def final_review_verdict(text):
+    """Verdict d'un rapport de relecture finale, ou `None` s'il est ambigu ou incomplet.
+
+    Revue Codex du 01/12/2026 (n° 6a, passages 3 et 4). Toute ligne qui contient `VERDICT :` compte, titres `#` et
+    citations compris : il en faut **une seule**, et c'est la première ligne utile (titres `#` sautés), exactement
+    `VERDICT : OK` ou `VERDICT : BLOQUANT`. La dernière ligne non vide, telle quelle (sans espace autour), est exactement
+    `FIN DU RAPPORT <AGENT>`. Même règle que `verdict_strict()` de `outils/revue_finale.py` dans le pont.
+    """
+    lines = [l for l in text.splitlines() if l.strip()]
+    verdicts = [l for l in lines if re.search(r"VERDICT\s*:", l)]
+    body = [l for l in lines if not l.lstrip().startswith("#")]
+    if len(verdicts) != 1 or not body or body[0] != verdicts[0]:
+        return None
+    if not re.fullmatch(r"FIN DU RAPPORT [A-Z0-9]+", lines[-1]):
+        return None
+    found = re.fullmatch(r"VERDICT : (OK|BLOQUANT)", verdicts[0])
+    return found.group(1) if found else None
+
+
 def final_review_ok(sha):
-    """La relecture finale de ce commit existe et conclut `VERDICT : OK`."""
+    """La relecture finale de ce commit existe et conclut sans ambiguïté `VERDICT : OK`."""
     report = REVIEWS / f"REVUE-FINALE-{sha[:7]}.md"
     if not report.is_file():
         return f"aucune relecture finale pour {sha[:7]} ({report})"
-    if not re.search(r"^\s*VERDICT\s*:\s*OK\b", report.read_text(encoding="utf-8"), re.M):
-        return f"la relecture finale de {sha[:7]} ne conclut pas « VERDICT : OK » ({report})"
+    if final_review_verdict(report.read_text(encoding="utf-8")) != "OK":
+        return (f"la relecture finale de {sha[:7]} ne conclut pas sans ambiguïté « VERDICT : OK » "
+                f"(un seul verdict en première ligne, « FIN DU RAPPORT » en dernière ligne) ({report})")
     return None
 
 
@@ -145,8 +165,8 @@ def pre_push(stdin):
         print("Kyōkasho — push refusé : relecture finale par un autre modèle manquante.", file=sys.stderr)
         for problem in problems:
             print("  - " + problem, file=sys.stderr)
-        print("Lancer : python3 ~/Documents/Codex/Kyokasho-Pont/outils/revue_finale.py --base <sha publié>",
-              file=sys.stderr)
+        print("Lancer : python3 -I ~/Documents/Codex/Kyokasho-Pont/outils/revue_finale.py --base <sha publié>"
+              " --head <sha> --agent glm --in <copie de travail>", file=sys.stderr)
         return 1
     return 0
 
