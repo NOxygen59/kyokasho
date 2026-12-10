@@ -73,7 +73,11 @@ final class RepetitionDetectorTests: XCTestCase {
                                                  return page == 2 ? String(repeating: "の", count: 100) : nil
                                              }, corrected: { _ in false })
         XCTAssertEqual(result.unreadable, 1)
+        XCTAssertEqual(result.examined, 2)
         XCTAssertEqual(result.loops.map(\.page), [2])
+        // Revue Codex B1 (passage 2) : rien à examiner n'est pas « aucune boucle ».
+        XCTAssertEqual(RepetitionDetector.scan(pageCount: 3, readers: ["ovis"], ocrReader: "ovis", read: { _, _ in nil },
+                                               corrected: { _ in false }).examined, 0)
     }
 
     /// Revue Codex B2 : une correction écrite pendant la lecture d'Ovis écarte ce résultat, pas les traductions.
@@ -86,5 +90,16 @@ final class RepetitionDetectorTests: XCTestCase {
                                                  return loop
                                              }, corrected: { _ in correctedNow })
         XCTAssertEqual(result.loops.first?.sources.map(\.reader), ["fr"])
+    }
+
+    /// Revue Codex B2 (passage 2) : une page corrigée après son examen perd sa lecture Ovis à la publication.
+    func testPublishedScanDropsReadingsCorrectedLater() {
+        let loop = String(repeating: "の", count: 100)
+        let scan = RepetitionDetector.scan(pageCount: 2, readers: ["ovis", "fr"], ocrReader: "ovis",
+                                           read: { page, reader in reader == "ovis" || page == 0 ? loop : nil },
+                                           corrected: { _ in false })
+        let published = scan.dropping(reader: "ovis", where: { $0 == 0 || $0 == 1 })
+        XCTAssertEqual(published.loops.map(\.page), [0])
+        XCTAssertEqual(published.loops.first?.sources.map(\.reader), ["fr"])
     }
 }

@@ -1,6 +1,27 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Ce texte n'existe plus : relance la recherche.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This text no longer exists: run the search again." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ce texte n'existe plus : relance la recherche." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "此文本已不存在：请重新搜索。" } }
+      }
+    },
+    "Ce texte n'a pas pu être lu.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This text could not be read." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ce texte n'a pas pu être lu." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法读取此文本。" } }
+      }
+    },
+    "Aucun texte à examiner : lance d'abord l'analyse du document.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No text to examine: run the document analysis first." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucun texte à examiner : lance d'abord l'analyse du document." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有可检查的文本：请先运行文档分析。" } }
+      }
+    },
     "Chercher les boucles": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Find loops" } },

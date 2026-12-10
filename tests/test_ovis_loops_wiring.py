@@ -22,6 +22,11 @@ class OvisLoopsWiringTests(unittest.TestCase):
         self.assertIn("try DocumentAITextStore.rawRead(documentId: document.id, reader: $1, page: $0)", SECTION)
         self.assertIn("corrected: { DocumentAITextStore.hasCorrection(documentId: document.id, page: $0) }", SECTION)
 
+    def test_preview_thumbnail_and_full_text(self):
+        # AV-BOUCLES-01 : miniature du cache existant, texte entier relu à la demande, erreur journalisée.
+        self.assertIn("FilmstripCell(thumbnails: model.thumbnails", SECTION)
+        self.assertIn('Diagnostics.failure("boucles_texte_lecture", zone: .analyse', SECTION)
+
     def test_diagnostic_journey_has_one_end_per_path(self):
         self.assertIn('DiagnosticJourney(.analyse, "boucles_recherche"', SECTION)
         self.assertIn('journey.cancel("boucles_recherche")', SECTION)
