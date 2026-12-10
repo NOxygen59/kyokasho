@@ -210,6 +210,9 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertIn("presenter.transitionCoordinator == nil", block(button, "private static func presentationContext("))
         self.assertRegex(present, r"activity = controller\s*delivery = Delivery\(lease: lease, onRefusal: onRefusal\)\s*eraseUnavailable = true\s*presenter\.present\(controller, animated: true\) \{")
         self.assertNotRegex(present, r"presentingViewController|DiagnosticExportFiles\.shared\.finish\(")
+        # Revue R2 passage 2 (G1) : la branche qui confie l'URL à UIKit rend `true`, sinon l'appelant retire le fichier.
+        self.assertEqual(re.findall(r"\breturn (true|false)\b", present), ["false", "true"])
+        self.assertRegex(present, r"(?s)presenter\.present\(controller, animated: true\) \{(?:(?!\n        \}).)*\n        \}\n        return true\n    \}\n?$")
         self.assertRegex(present, r"guard let self, let controller, self.delivery\?\.lease\.id == id else \{ return \}\s*self.delivery\?\.onRefusal = nil")
         self.assertIn("controller.completionWithItemsHandler", present)
         self.assertIn("self?.finishDelivery(id: id)", present)
@@ -267,6 +270,19 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertIn("@Published private(set) var incompleteErases: Set<DiagnosticFileMigration.Family> = []", share)
         erase = block(share, "func erase(_ family:")
         self.assertRegex(erase, r"guard let result = await Diagnostics.eraseUnshared\(family\) else \{ return \}\s*if result.familyComplete, result.privateCopyComplete \{\s*incompleteErases.remove\(family\)\s*\} else \{\s*incompleteErases.insert\(family\)")
+        # Revue R2 passage 2 (G2) : un refus ne touche pas l'avis ; seule la famille demandée change. Corps exact.
+        expected = (
+            "func erase(_ family: DiagnosticFileMigration.Family) async { "
+            "guard !eraseUnavailable, !activityIsVisible else { return } "
+            "eraseUnavailable = true defer { eraseUnavailable = false } preparation?.cancel() "
+            "guard let result = await Diagnostics.eraseUnshared(family) else { return } "
+            "if result.familyComplete, result.privateCopyComplete { incompleteErases.remove(family) } "
+            "else { incompleteErases.insert(family) } }"
+        )
+        self.assertEqual(" ".join(erase.split()), expected)
+        self.assertEqual(re.findall(r"incompleteErases[.\s]*\w*", share),
+                         ["incompleteErases", "incompleteErases.remove", "incompleteErases.insert"])
+        self.assertNotRegex(code(f"{APP}/Diagnostics.swift"), r"incompleteErases\.(?!contains\()")
 
     def test_c_confirmation_and_partial_failure_keys_are_localized(self):
         core = code(f"{APP}/Diagnostics.swift").split("private struct DiagnosticEraseButton: View {", 1)[1]
