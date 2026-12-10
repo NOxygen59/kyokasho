@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import GLMOCRKit
 import OCRKit
 import ReaderCore
@@ -224,6 +225,10 @@ struct QwenChatView: View {
                     .foregroundStyle(.red)
                     .disabled(answering != nil || loading || storageError || (messages.isEmpty && (document == nil || conversations.count < 2)))
                     .accessibilityLabel("Supprimer cette conversation")
+                // AV-CHAT-01 : toute la conversation affichée, en fichier Markdown, par la feuille de partage d'iOS.
+                Button { exportConversation() } label: { Image(systemName: "square.and.arrow.up").font(.body) }
+                    .disabled(answering != nil || messages.isEmpty)
+                    .accessibilityLabel("Exporter cette conversation")
                 TextField(loading ? String(localized: "Chargement du modèle…") : ready ? String(localized: "Ta question") : String(localized: "Modèle indisponible"), text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .textFieldStyle(.roundedBorder)
@@ -778,15 +783,20 @@ struct QwenChatView: View {
         messages.append(.init(role: .assistant, text: ""))
         save()
         let index = messages.count - 1
+        // Règle diagnostic (02/12/2026) : un parcours par question, une seule issue ; jamais la question ni la réponse.
+        let journey = document.map { DiagnosticJourney(.chat, "chat_livre", ref: DiagnosticCenter.shared.ref($0.id)) }
+            ?? DiagnosticJourney(.chat, "chat_libre")
         answering = Task {
             let start = Date()
+            var counts: [DiagnosticCount] = []
             do {
                 if let document {
                     await chat.reset()
-                    // Une nouvelle question cherche dans le livre par ses propres termes. Seule une vraie
-                    // relance peut utiliser le dernier échange pour lever une référence comme « ça ».
+                    // Une question cherche dans le livre par ses propres termes. PLAN-CHAT-LIVRE-001 E2 (DEC-01) : dans
+                    // une même conversation, le dernier échange est toujours donné, comme contexte et pas comme source
+                    // (avant, seules six formules de relance le donnaient : « et le sol ? » repartait de zéro).
                     let previous = Array(messages.dropLast(2).suffix(2))
-                    let followUp = Self.isFollowUp(prompt)
+                    let followUp = !previous.isEmpty
                     let requestedPages = DocumentKnowledge.explicitPages(prompt, document: document)
                     var passages = await Task.detached(priority: .userInitiated) {
                         DocumentKnowledge.passages(for: document, question: prompt, japaneseTerms: "")
@@ -794,7 +804,7 @@ struct QwenChatView: View {
                     if requestedPages.isEmpty && (passages.first?.score ?? 0) < 2 {
                         var terms = ""
                         let lastExchange = followUp ? previous.map { $0.text }.joined(separator: "\n").prefix(500) : ""
-                        let lookup = "Question actuelle : \(prompt)\n\(lastExchange.isEmpty ? "" : "Dernier échange pour résoudre les pronoms seulement : \(lastExchange)\n")Donne uniquement 3 à 8 mots-clés japonais pour retrouver la réponse dans le manuel. Aucun commentaire."
+                        let lookup = "Question actuelle : \(prompt)\n\(lastExchange.isEmpty ? "" : "Dernier échange, pour comprendre de quoi parle la question : \(lastExchange)\n")Donne uniquement 3 à 8 mots-clés japonais pour retrouver la réponse dans le manuel. Aucun commentaire."
                         for try await chunk in chat.stream(lookup) {
                             terms += chunk
                         }
@@ -803,6 +813,16 @@ struct QwenChatView: View {
                         passages = await Task.detached(priority: .userInitiated) {
                             DocumentKnowledge.passages(for: document, question: prompt, japaneseTerms: searchTerms)
                         }.value
+                    }
+                    // E2 : sans page nommée ni passage net, la question reste sur les pages de la réponse précédente
+                    // (« Oui mais je comprends pas comment c'est fait » après l'ALC p. 25 partait sur la p. 21).
+                    if requestedPages.isEmpty, (passages.first?.score ?? 0) < 2,
+                       let earlier = previous.last(where: { $0.role == .assistant }) {
+                        let pages = Array(citedLinks(earlier, document: document).pages.prefix(BookChatPages.maxPages))
+                        let kept = await Task.detached(priority: .userInitiated) {
+                            pages.compactMap { DocumentKnowledge.pagePassage(document, page: $0) }
+                        }.value
+                        if !kept.isEmpty { passages = kept; counts.append(DiagnosticCount("fil_pages", kept.count)) }
                     }
                     // Recette 1.5.6 (5.3) : rien trouvé par mots-clés → la page affichée (sinon la dernière lue) sert
                     // d'extrait ; l'IA sait ainsi sur quel document et quelle page on l'interroge.
@@ -825,14 +845,23 @@ struct QwenChatView: View {
                         messages[index].layoutVersion = (try? database?.layoutVersion(documentId: document.id)) ?? 0
                     } else {
                         let report = DocumentAnalysisService.shared.report(for: document.id)
-                        let sources: String = passages.map { passage in
+                        // E4 (DEC-03) : la traduction française déjà faite de chaque page, quand elle existe (absence normale).
+                        let translations = passages.map { DocumentAITextStore.read(documentId: document.id, reader: "fr", page: $0.page) }
+                        counts += [DiagnosticCount("pages_demandees", requestedPages.count), DiagnosticCount("extraits", passages.count),
+                                   DiagnosticCount("traductions", translations.compactMap { $0 }.count)]
+                        let sources: String = zip(passages, translations).map { passage, french in
                             let checked = report?.pages[passage.page]
                             let confidence = checked.map { $0.lines > $0.unchecked
                                 ? "Concordance des lectures OCR : \(Int($0.reliability * 100)) %."
                                 : "Lecture non recoupée." } ?? "Lecture OvisOCR2 non recoupée."
-                            return "[p. \(document.pageLabel(passage.page))] \(confidence)\n\(passage.text)"
+                            return BookChatPrompt.source(label: document.pageLabel(passage.page), confidence: confidence,
+                                                         japanese: passage.text, french: french, pages: passages.count)
                         }.joined(separator: "\n\n")
-                        let context = BookChatPrompt.context(sources: sources, title: document.title)
+                        var context = BookChatPrompt.context(sources: sources, title: document.title)
+                        if let terms = BookChatPrompt.glossaryTerms(in: sources, question: prompt, glossary: DomainLexicon.shared.glossary,
+                                                                    knownReadings: DomainLexicon.shared.readings) {
+                            context += "\n\n" + terms
+                        }
                         for try await chunk in chat.stream(question, context: context) { messages[index].text += chunk }
                         // T2 (10/11) : seules les pages réellement citées par la réponse sont listées et ouvrables.
                         // Revue D-07 (F5) : la page affichée donnée en repli (score 0) n'est listée que si la réponse la cite.
@@ -843,6 +872,10 @@ struct QwenChatView: View {
                         if !cited.isEmpty {
                             messages[index].text += "\n\n" + String(localized: "Pages consultées : ") + cited.map { "p. \(document.pageLabel($0))" }.joined(separator: ", ")
                         }
+                        // E1 (DEC-04) : plus de pages demandées que la mémoire du modèle n'en permet, dit sans détour.
+                        if requestedPages.count > BookChatPages.maxPages {
+                            messages[index].text += "\n\n" + String(localized: "Seules les \(BookChatPages.maxPages) premières pages demandées ont été lues : pose une autre question pour la suite.")
+                        }
                         messages[index].pages = cited
                         messages[index].layoutVersion = (try? database?.layoutVersion(documentId: document.id)) ?? 0
                     }
@@ -851,14 +884,35 @@ struct QwenChatView: View {
                 }
                 Diagnostics.remember("chat", String(localized: "✓ réponse en \(String(format: "%.1f", Date().timeIntervalSince(start))) s"))
                 lastDuration = Date().timeIntervalSince(start)
+                _ = journey.succeed("chat_reponse", counts: counts)
             } catch is CancellationError {
+                _ = journey.cancel("chat_reponse")
             } catch {
+                _ = journey.fail("chat_reponse", error)
                 self.error = error.localizedDescription
                 Diagnostics.remember("chat", String(localized: "✗ réponse : \(Diagnostics.describe(error))"))
             }
             if messages[index].text.isEmpty { messages[index].text = String(localized: "(pas de réponse)") }
             answering = nil
             save()
+        }
+    }
+
+    /// Fichier temporaire de l'app (jamais la bibliothèque) : le système le nettoie, la feuille de partage le copie.
+    private func exportConversation() {
+        let title = conversations.first { $0.id == selectedConversation }?.title ?? "Chat"
+        let text = ChatExport.markdown(title: title, document: document?.title, date: Date(),
+                                       turns: messages.map { .init(fromUser: $0.role == .user, text: $0.text) })
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(ChatExport.fileName(title: title))
+        // Règle diagnostic : un parcours par export ; succès = fichier écrit et feuille de partage ouverte.
+        let journey = DiagnosticJourney(.chat, "chat_export", ref: document.map { DiagnosticCenter.shared.ref($0.id) })
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            ShareSheetPresenter.present([url])
+            _ = journey.succeed("chat_export", counts: [DiagnosticCount("messages", messages.count)])
+        } catch {
+            _ = journey.fail("chat_export_ecriture", error)
+            self.error = error.localizedDescription
         }
     }
 
@@ -882,12 +936,6 @@ struct QwenChatView: View {
         try? JSONEncoder().encode(conversations).write(to: bookFile, options: .atomic)
     }
 
-    private static func isFollowUp(_ question: String) -> Bool {
-        let lower = question.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return ["et ça", "et cela", "ce point", "cette partie", "comment ça", "qu'en est-il"].contains {
-            lower.hasPrefix($0)
-        }
-    }
 }
 
 /// Feuille de partage d'iOS présentée sur le contrôleur visible le plus haut (fenêtre OCR, feuilles empilées) :

@@ -1,6 +1,20 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Exporter cette conversation": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Export this conversation" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Exporter cette conversation" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "导出此对话" } }
+      }
+    },
+    "Seules les %lld premières pages demandées ont été lues : pose une autre question pour la suite.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Only the first %lld requested pages were read: ask another question for the rest." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Seules les %lld premières pages demandées ont été lues : pose une autre question pour la suite." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "只读取了所请求的前 %lld 页：请再提一个问题查看其余部分。" } }
+      }
+    },
     "Journal de diagnostic lisible": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Readable diagnostic log" } },

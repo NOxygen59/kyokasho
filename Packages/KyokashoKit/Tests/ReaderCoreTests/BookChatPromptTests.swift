@@ -64,4 +64,45 @@ final class BookChatPromptTests: XCTestCase {
         // Citation précise : seulement elle.
         XCTAssertEqual(BookChatPrompt.listedPages(in: "[p. 10]", passages: passages), [9])
     }
+
+    /// PLAN-CHAT-LIVRE-001 E3 : consigne « cours », plus de « le document ne contient pas ».
+    func testContextAsksForALessonWithoutDenial() {
+        let context = BookChatPrompt.context(sources: "[p. 3] Lecture non recoupée.\n…", title: "Manuel")
+        XCTAssertTrue(context.contains("Explique comme un professeur"))
+        XCTAssertTrue(context.contains("vocabulaire important (terme japonais, lecture, sens en français)"))
+        XCTAssertTrue(context.contains("sans écrire que le document « ne contient pas »"))
+        XCTAssertFalse(context.contains("Si une information manque"), "invitation à dire « manque » revenue")
+        XCTAssertTrue(context.contains("le japonais fait foi"))
+    }
+
+    /// E4 : traduction jointe, budget partagé, japonais seul sans traduction.
+    func testSourceBlockSharesBudget() {
+        let japanese = String(repeating: "あ", count: 10_000), french = String(repeating: "x", count: 10_000)
+        let one = BookChatPrompt.source(label: "53", confidence: "Lecture non recoupée.", japanese: japanese, french: french, pages: 1)
+        XCTAssertTrue(one.hasPrefix("[p. 53] Lecture non recoupée.\n"))
+        XCTAssertEqual(one.filter { $0 == "あ" }.count, 3_500)
+        XCTAssertEqual(one.filter { $0 == "x" }.count, 2_500)
+        let four = BookChatPrompt.source(label: "53", confidence: "", japanese: japanese, french: french, pages: 4)
+        XCTAssertEqual(four.filter { $0 == "あ" }.count, 2_100)
+        XCTAssertEqual(four.filter { $0 == "x" }.count, 1_400)
+        let alone = BookChatPrompt.source(label: "53", confidence: "", japanese: japanese, french: "  ", pages: 4)
+        XCTAssertEqual(alone.filter { $0 == "あ" }.count, 3_500)
+        XCTAssertFalse(alone.contains("Traduction"))
+        XCTAssertLessThanOrEqual(4 * four.count, BookChatPrompt.sourceBudget + 400)
+    }
+
+    /// E4 : sens du lexique pour les termes présents dans les extraits.
+    func testGlossaryTermsFromExtracts() throws {
+        let glossary = [("ピン支持", "appui articulé"), ("支持", "appui"), ("段板", "giron"), ("壁", "mur")]
+        let text = try XCTUnwrap(BookChatPrompt.glossaryTerms(in: "[p. 53] ピン支持、段板の仕上げ", question: "escaliers p. 53",
+                                                              glossary: glossary, knownReadings: ["段板": "だんいた"]))
+        XCTAssertTrue(text.contains("ピン支持 = appui articulé"))
+        XCTAssertTrue(text.contains("段板 (だんいた) = giron"))
+        XCTAssertFalse(text.contains("壁"))
+        XCTAssertLessThan(try XCTUnwrap(text.range(of: "ピン支持")).lowerBound, try XCTUnwrap(text.range(of: "支持 = appui,")).lowerBound)
+        XCTAssertNil(BookChatPrompt.glossaryTerms(in: "[p. 1] 壁", question: "c'est quoi 壁 ?", glossary: glossary))
+        let many = (0..<40).map { ("語\($0)", "sens") }
+        let capped = BookChatPrompt.glossaryTerms(in: many.map(\.0).joined(), question: "", glossary: many) ?? ""
+        XCTAssertEqual(capped.components(separatedBy: " = sens").count - 1, 25)
+    }
 }
