@@ -44,6 +44,13 @@ public enum DictionaryCatalog {
                      role: .names, language: .english,
                      indexURL: URL(string: "https://github.com/yomidevs/jmdict-yomitan/releases/latest/download/JMnedict.json")!,
                      approxBytes: 11_500_000, license: String(localized: "CC BY-SA 4.0 (EDRDG)", bundle: .main), titlePrefix: "JMnedict", recommended: false),
+        // PLAN-DICO-FR-001 (NOxygen59, 10/12/2026) : définitions des mots français touchés dans une traduction.
+        CatalogEntry(id: "wiktionnaire-fr", name: String(localized: "Wiktionnaire (français → français)", bundle: .main),
+                     summary: String(localized: "Définitions des mots français : touche un mot de la traduction pour savoir ce qu'il veut dire. Gros fichier (1,2 Go une fois installé).", bundle: .main),
+                     role: .general, language: .french,
+                     indexURL: URL(string: "https://huggingface.co/datasets/daxida/wty-release/resolve/main/latest/index/wty-fr-fr-index.json")!,
+                     approxBytes: 77_000_000, license: String(localized: "CC BY-SA (contributeurs du Wiktionnaire, via kaikki.org)", bundle: .main),
+                     titlePrefix: "wty-fr-fr", recommended: false),
         CatalogEntry(id: "kanjidic-fr", name: String(localized: "KANJIDIC (français)", bundle: .main), summary: String(localized: "Fiche de chaque kanji : lectures on et kun, sens en français, traits.", bundle: .main),
                      role: .kanji, language: .french,
                      indexURL: URL(string: "https://github.com/yomidevs/jmdict-yomitan/releases/latest/download/KANJIDIC_french.json")!,

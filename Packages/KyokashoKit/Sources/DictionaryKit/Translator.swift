@@ -192,6 +192,65 @@ public final class Translator: @unchecked Sendable {
         try search(text, options: options, full: true)
     }
 
+    /// Définitions d'un mot **français** touché (PLAN-DICO-FR-001) : seulement dans les dictionnaires que `options`
+    /// laisse, sans déclinaison japonaise. Une forme fléchie (« maisons », « allait ») renvoie une fois à son mot de
+    /// base, dont les définitions sont montrées avec la forme reconnue (`inflectionRules` : « pluriel »…).
+    public func findFrenchTerms(_ text: String, options: LookupOptions = LookupOptions()) throws -> [TermResult] {
+        guard let word = FrenchLookup.firstWord(text), let (dictionaries, enabled) = try searchScope(options) else { return [] }
+        let forms = FrenchLookup.candidates(word)
+        var direct: [TermRow] = []
+        var lemmas: [String: [String]] = [:] // mot de base → étiquettes de la forme touchée
+        var lemmaOrder: [String] = []
+        for row in try database.terms(matching: forms, dictionaryIds: enabled) {
+            if let targets = FrenchLookup.redirects(row.glossary) {
+                for target in targets {
+                    if lemmas[target.lemma] == nil { lemmaOrder.append(target.lemma) }
+                    lemmas[target.lemma, default: []].append(contentsOf: target.labels.map(FrenchLookup.label).filter {
+                        !(lemmas[target.lemma] ?? []).contains($0)
+                    })
+                }
+            } else {
+                direct.append(row)
+            }
+        }
+        let based = lemmas.isEmpty ? [] : try database.terms(matching: lemmaOrder, dictionaryIds: enabled)
+            .filter { FrenchLookup.redirects($0.glossary) == nil }
+
+        // Une page par mot : d'abord la forme exacte touchée, puis ses mots de base, dans l'ordre des formes essayées.
+        var order: [String] = []
+        var rowsByExpression: [String: [TermRow]] = [:]
+        for row in direct.sorted(by: { (forms.firstIndex(of: $0.expression) ?? .max) < (forms.firstIndex(of: $1.expression) ?? .max) })
+            + based.sorted(by: { (lemmaOrder.firstIndex(of: $0.expression) ?? .max) < (lemmaOrder.firstIndex(of: $1.expression) ?? .max) }) {
+            if rowsByExpression[row.expression] == nil { order.append(row.expression) }
+            rowsByExpression[row.expression, default: []].append(row)
+        }
+        let isDirect = Set(direct.map(\.expression))
+        var tagsByDictionary: [Int64: [String: TagRow]] = [:]
+        func resolve(_ names: String, dictionaryId: Int64) -> [TagRow] {
+            if tagsByDictionary[dictionaryId] == nil { tagsByDictionary[dictionaryId] = (try? database.tags(dictionaryId: dictionaryId)) ?? [:] }
+            return names.split(separator: " ").map { name in
+                tagsByDictionary[dictionaryId]?[String(name)] ?? TagRow(name: String(name), category: "", order: 0, notes: "", score: 0)
+            }
+        }
+        let results = order.prefix(options.maxResults).map { expression -> TermResult in
+            let rows = (rowsByExpression[expression] ?? []).sorted {
+                let p0 = dictionaries[$0.dictionaryId]?.priority ?? 0, p1 = dictionaries[$1.dictionaryId]?.priority ?? 0
+                return p0 != p1 ? p0 < p1 : $0.score > $1.score
+            }
+            let definitions = rows.map { row in
+                TermResult.Definition(dictionaryId: row.dictionaryId, dictionaryTitle: dictionaries[row.dictionaryId]?.title ?? "?",
+                                      tags: resolve(row.definitionTags, dictionaryId: row.dictionaryId),
+                                      termTags: resolve(row.termTags, dictionaryId: row.dictionaryId),
+                                      rules: row.rules.split(separator: " ").map(String.init),
+                                      glossaryJSON: row.glossary, score: row.score, sequence: row.sequence)
+            }
+            return TermResult(expression: expression, reading: rows.first?.reading ?? "", matchedText: word,
+                              inflectionRules: isDirect.contains(expression) ? [] : (lemmas[expression] ?? []),
+                              definitions: definitions, frequencies: [], pitches: [], ipa: [])
+        }
+        return Array(results)
+    }
+
     /// Toutes les formes de base candidates de `raw`, mémorisées : le découpage repasse sans cesse sur les mêmes textes.
     private func deinflections(of raw: String) -> [Deinflection] {
         if let known = deinflectionMemo[raw] { return known }

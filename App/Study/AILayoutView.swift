@@ -190,8 +190,13 @@ struct AILayoutView: View {
                      url: URL, page: Int) async -> String {
         let blocks = AILayout.blocks(markdown)
         func text(_ s: String) async -> String {
-            // Français : texte simplement échappé (pas de dictionnaire japonais au toucher).
-            if french { return "<span lang=\"\(Self.translationLanguage)\">\(FuriganaTextView.escape(s))</span>" }
+            // Traduction : pas de dictionnaire japonais au toucher. En français, chaque mot ouvre sa définition dans le
+            // dictionnaire français → français (PLAN-DICO-FR-001) ; une autre langue reste du texte simple.
+            if french {
+                let language = Self.translationLanguage
+                let inner = language == "fr" ? FuriganaTextView.frenchMarkup(s) : FuriganaTextView.escape(s)
+                return "<span lang=\"\(language)\">\(inner)</span>"
+            }
             var result = ""
             for part in FormulaMarkup.parts(s) {
                 switch part {

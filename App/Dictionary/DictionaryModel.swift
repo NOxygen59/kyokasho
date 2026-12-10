@@ -66,6 +66,19 @@ final class DictionaryModel: ObservableObject {
     var lookupOptions: LookupOptions {
         var options = profile.lookup
         options.excludedDictionaryIds.formUnion(BundledLexicon.excludedDictionaryIds(in: dictionaries, language: BundledLexicon.selectedLanguage))
+        // Le dictionnaire français → français ne répond qu'aux mots français (`frenchLookupOptions`), jamais au japonais,
+        // ni à la recherche par début de mot ou au Lexique (PLAN-DICO-FR-001).
+        options.excludedDictionaryIds.formUnion(FrenchLookup.dictionaryIds(in: dictionaries))
+        return options
+    }
+
+    /// Réglages d'une recherche française : seuls les dictionnaires français → français, s'ils sont installés et activés
+    /// dans le profil ; `nil` sans eux (le mot touché passe alors par la recherche habituelle).
+    var frenchLookupOptions: LookupOptions? {
+        let french = FrenchLookup.dictionaryIds(in: dictionaries).subtracting(profile.lookup.excludedDictionaryIds)
+        guard !french.isEmpty else { return nil }
+        var options = profile.lookup
+        options.excludedDictionaryIds = Set(dictionaries.compactMap(\.id)).subtracting(french)
         return options
     }
 
@@ -179,6 +192,13 @@ final class DictionaryModel: ObservableObject {
 
     func lookup(_ text: String) async -> [TermResult] {
         guard let translator else { return [] }
+        // Un mot français touché (traduction, définition en français) va au dictionnaire français → français s'il est là.
+        if FrenchLookup.isFrenchQuery(text), let options = frenchLookupOptions {
+            return await Task.detached(priority: .userInitiated) {
+                DictionaryOperations.findTerms(translator, text, options: options,
+                                               find: { try $0.findFrenchTerms($1, options: $2) }) // E3 site 12, PLAN-DICO-FR-001
+            }.value
+        }
         let options = lookupOptions
         return await Task.detached(priority: .userInitiated) {
             DictionaryOperations.findTerms(translator, text, options: options) // E3 site 12

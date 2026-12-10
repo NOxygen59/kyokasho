@@ -920,10 +920,9 @@ struct StudyTextTab: View {
                 }
             }
             if let shown {
-                Text(shown)
-                    .font(Atelier.font(15))
-                    .foregroundStyle(Atelier.textPrimary)
-                    .textSelection(.enabled)
+                // Chaque mot français ouvre sa définition (dictionnaire français → français, PLAN-DICO-FR-001), dans la
+                // même bulle que le japonais. Le bouton ci-dessus copie toujours toute la traduction.
+                TranslationWordsView(text: shown, hoverReset: hoverReset) { handleLookup($0) }
                 Text("DeepL").font(.caption2).foregroundStyle(Atelier.textTertiary)
             } else if let translateError {
                 Text(translateError).font(.footnote).foregroundStyle(Atelier.textSecondary)
@@ -1471,5 +1470,20 @@ struct OCRLineEditor: View {
             reader.correctOCRLines(changes, ifStill: original, source: source)
         }
         dismiss()
+    }
+}
+
+/// Traduction DeepL dont chaque mot est touchable (PLAN-DICO-FR-001) : mêmes événements et même bulle que le texte
+/// japonais (`RubyWebView`), hauteur suivie pour s'insérer dans le panneau.
+private struct TranslationWordsView: View {
+    let text: String
+    var hoverReset = 0
+    var onLookup: (PanelLookupEvent) -> Void
+    @State private var height: CGFloat = 40
+
+    var body: some View {
+        RubyWebView(html: FuriganaTextView.page("<div class=\"deepl\" lang=\"fr\">\(FuriganaTextView.frenchMarkup(text))</div>"),
+                    height: $height, hoverReset: hoverReset, onLookup: onLookup)
+            .frame(height: height)
     }
 }

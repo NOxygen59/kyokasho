@@ -448,10 +448,13 @@ public struct GlossaryRenderer: Sendable {
           const r=document.caretRangeFromPoint(e.clientX,e.clientY);
           if(!r||r.startContainer.nodeType!==3)return;
           let p=r.startContainer.parentElement;while(p){if(p.tagName==='RT')return;p=p.parentElement}
-          const text=textAfter(r.startContainer,r.startOffset,20);
+          // Mot français (lettre latine touchée) : la recherche part du début du mot, pas du milieu (PLAN-DICO-FR-001).
+          let o=r.startOffset;const tx=r.startContainer.textContent,L=/[A-Za-z\\u00C0-\\u024F\\u1E00-\\u1EFF]/;
+          if(L.test(tx[o]||'')){while(o>0&&(L.test(tx[o-1])||(o>1&&/['\\u2019-]/.test(tx[o-1])&&L.test(tx[o-2]))))o--}
+          const text=textAfter(r.startContainer,o,20);
           if(!text.trim())return;
           document.querySelectorAll('.tapped').forEach(n=>{n.replaceWith(document.createTextNode(n.textContent))});
-          try{const rr=document.createRange();rr.setStart(r.startContainer,r.startOffset);rr.setEnd(r.startContainer,Math.min(r.startOffset+1,r.startContainer.length));const s=document.createElement('span');s.className='tapped';rr.surroundContents(s)}catch(_){}
+          try{const rr=document.createRange();rr.setStart(r.startContainer,o);rr.setEnd(r.startContainer,Math.min(o+1,r.startContainer.length));const s=document.createElement('span');s.className='tapped';rr.surroundContents(s)}catch(_){}
           post({type:'lookup',text:text,x:e.clientX,y:e.clientY});
         });
         })();
