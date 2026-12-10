@@ -157,7 +157,10 @@ struct LookupPopup: View {
 
     /// Premier mot trouvé, s'il n'a que des définitions anglaises (traduction française possible).
     private var englishTerm: TermResult? {
+        // Une définition du dictionnaire français → français est déjà en français : pas de traduction DeepL à proposer
+        // (le repérage de l'anglais, par lettres ASCII, la prendrait pour de l'anglais ; PLAN-DICO-FR-001).
         guard let term = session.currentTerms.first,
+              !FrenchLookup.isFrenchMonolingual(title: term.definitions.first?.dictionaryTitle ?? ""),
               DefinitionTranslations.isEnglish(DefinitionTranslations.source(term)) else { return nil }
         return term
     }

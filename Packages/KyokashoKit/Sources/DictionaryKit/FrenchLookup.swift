@@ -92,7 +92,9 @@ public enum FrenchLookup {
 
     /// Étiquette grammaticale en français (le convertisseur les écrit en anglais) ; inconnue : laissée telle quelle.
     public static func label(_ tag: String) -> String {
-        tag.split(separator: " ").map { labels[String($0)] ?? String($0) }.joined(separator: " ")
+        tag.split(separator: " ").map { word in
+            word.split(separator: "/", omittingEmptySubsequences: false).map { labels[String($0)] ?? String($0) }.joined(separator: "/")
+        }.joined(separator: " ")
     }
 
     // MARK: Détails

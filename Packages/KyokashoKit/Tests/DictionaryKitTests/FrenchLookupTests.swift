@@ -79,6 +79,7 @@ final class FrenchLookupTests: XCTestCase {
         XCTAssertTrue(FrenchLookup.isFrenchMonolingual(title: "wty-fr-fr"))
         XCTAssertTrue(FrenchLookup.isFrenchMonolingual(title: "kty-fr-fr [2025.08.12]"))
         XCTAssertFalse(FrenchLookup.isFrenchMonolingual(title: "JMdict (French) [2026-10-28]"))
+        XCTAssertEqual(FrenchLookup.label("present imperative/indicative"), "présent impératif/indicatif")
         XCTAssertNil(FrenchLookup.redirects(#"["Bâtiment."]"#))
         XCTAssertNil(FrenchLookup.redirects(#"[{"type":"structured-content","content":"x"}]"#))
     }
