@@ -36,6 +36,90 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "每个问题最多处理 %lld 页：其余部分请再提一个问题。" } }
       }
     },
+    "Ce texte n'existe plus : relance la recherche.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This text no longer exists: run the search again." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ce texte n'existe plus : relance la recherche." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "此文本已不存在：请重新搜索。" } }
+      }
+    },
+    "Ce texte n'a pas pu être lu.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This text could not be read." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ce texte n'a pas pu être lu." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法读取此文本。" } }
+      }
+    },
+    "Aucun texte à examiner : lance d'abord l'analyse du document.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No text to examine: run the document analysis first." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucun texte à examiner : lance d'abord l'analyse du document." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有可检查的文本：请先运行文档分析。" } }
+      }
+    },
+    "Chercher les boucles": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Find loops" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chercher les boucles" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "查找循环" } }
+      }
+    },
+    "Aucune boucle détectée.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No loop detected." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucune boucle détectée." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "未检测到循环。" } }
+      }
+    },
+    "Recherche incomplète : %lld texte(s) illisible(s).": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Incomplete search: %lld unreadable text(s)." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Recherche incomplète : %lld texte(s) illisible(s)." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "搜索不完整：%lld 个文本无法读取。" } }
+      }
+    },
+    "motif répété": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "repeated pattern" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "motif répété" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重复片段" } }
+      }
+    },
+    "ligne répétée": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "repeated line" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "ligne répétée" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重复行" } }
+      }
+    },
+    "Pages en boucle": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Looping pages" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Pages en boucle" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "循环页面" } }
+      }
+    },
+    "Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Finds pages where OvisOCR2 or the translation repeated the same word or sentence. The reading of pages corrected by hand is not examined." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "查找 OvisOCR2 或翻译重复同一个词或同一句话的页面。手动修正过的页面不检查其识别结果。" } }
+      }
+    },
+    "Traduction anglaise": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "English translation" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Traduction anglaise" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "英语翻译" } }
+      }
+    },
+    "%@, %@ : « %@ »": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%1$@, %2$@: “%3$@”" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "%@, %@ : « %@ »" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%1$@，%2$@：“%3$@”" } }
+      }
+    },
     "Journal de diagnostic lisible": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Readable diagnostic log" } },
