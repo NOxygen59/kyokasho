@@ -914,7 +914,7 @@ struct QwenChatView: View {
                     // E1 (DEC-04) : plus de pages demandées que la mémoire du modèle n'en permet, dit sans détour
                     // (seulement si des pages ont été lues : sinon le refus parle déjà).
                     if request.truncated && !refused {
-                        notices.append(String(localized: "Seules les \(BookChatPages.maxPages) premières pages demandées ont été lues : pose une autre question pour la suite."))
+                        notices.append(String(localized: "Au plus \(BookChatPages.maxPages) pages sont traitées par question : pose une autre question pour la suite."))
                     }
                     if !notices.isEmpty { messages[index].text += "\n\n" + notices.joined(separator: "\n") }
                 } else {
@@ -982,7 +982,10 @@ struct QwenChatView: View {
         let asked = ShareSheetPresenter.present([url], onPresented: {
             journey.succeed("chat_export", counts: [DiagnosticCount("messages", count)])
         }, onReleased: {
-            journey.fail("chat_export_presentation", cause: .inconnue)
+            // Revue Codex B6 (passage 3) : message seulement si la feuille n'a jamais été affichée (première issue).
+            if journey.fail("chat_export_presentation", cause: .inconnue) {
+                error = String(localized: "La feuille de partage n'a pas pu s'ouvrir. Réessaie.")
+            }
             cleanUp()
         })
         guard asked else {

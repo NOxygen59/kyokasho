@@ -29,11 +29,11 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "导出此对话" } }
       }
     },
-    "Seules les %lld premières pages demandées ont été lues : pose une autre question pour la suite.": {
+    "Au plus %lld pages sont traitées par question : pose une autre question pour la suite.": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Only the first %lld requested pages were read: ask another question for the rest." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Seules les %lld premières pages demandées ont été lues : pose une autre question pour la suite." } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "只读取了所请求的前 %lld 页：请再提一个问题查看其余部分。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "At most %lld pages are handled per question: ask another question for the rest." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Au plus %lld pages sont traitées par question : pose une autre question pour la suite." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "每个问题最多处理 %lld 页：其余部分请再提一个问题。" } }
       }
     },
     "Journal de diagnostic lisible": {

@@ -61,8 +61,8 @@ class BookChatWiringTests(unittest.TestCase):
         # Revue Codex B6 : succès seulement dans le rappel de présentation de UIKit.
         self.assertIn('onPresented: {\n            journey.succeed("chat_export"', export)
         self.assertIn('journey.refuse("chat_export_sans_fenetre")', export)
-        self.assertIn('journey.fail("chat_export_presentation", cause: .inconnue)\n            cleanUp()', export)
         self.assertIn("objc_setAssociatedObject(controller, &lifetimeKey, lifetime", VIEW)
+        self.assertIn('if journey.fail("chat_export_presentation", cause: .inconnue) {', export)
 
     def test_stop_never_reports_success(self):
         send = self.send()
