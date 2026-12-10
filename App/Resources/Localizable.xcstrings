@@ -57,6 +57,83 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有可检查的文本：请先运行文档分析。" } }
       }
     },
+    "Chat du livre et boucles d'Ovis": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Book chat and Ovis loops" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chat du livre et boucles d'Ovis" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "书籍对话与 Ovis 循环" } }
+      }
+    },
+    "Chat d'un livre : « p. 53 à 55 » lit les pages demandées, la question suivante garde le fil, la réponse explique comme un cours et s'appuie aussi sur la traduction française des pages.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Book chat: “p. 53 to 55” reads the requested pages, the next question keeps the thread, answers explain like a lesson and also use the French translation of the pages." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chat d'un livre : « p. 53 à 55 » lit les pages demandées, la question suivante garde le fil, la réponse explique comme un cours et s'appuie aussi sur la traduction française des pages." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "书籍对话：“第53到55页”会读取所请求的页面，下一个问题延续上下文，回答像讲课一样解释，并参考页面的法语翻译。" } }
+      }
+    },
+    "Chat : « Exporter cette conversation » enregistre le chat en Markdown vers Fichiers ou une autre app.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Chat: “Export this conversation” saves the chat as Markdown to Files or another app." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chat : « Exporter cette conversation » enregistre le chat en Markdown vers Fichiers ou une autre app." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "对话：“导出此对话”将对话以 Markdown 保存到“文件”或其他应用。" } }
+      }
+    },
+    "Analyse d'un document : « Chercher les boucles » liste les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase, avec la miniature de la page et le texte entier.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Document analysis: “Find loops” lists pages where OvisOCR2 or the translation repeated the same word or sentence, with the page thumbnail and the full text." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Analyse d'un document : « Chercher les boucles » liste les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase, avec la miniature de la page et le texte entier." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "文档分析：“查找循环”列出 OvisOCR2 或翻译重复同一个词或同一句话的页面，并显示页面缩略图和完整文本。" } }
+      }
+    },
+    "Fenêtre texte OCR : à gauche ou à droite, d'un toucher sur les icônes de sa barre (aussi dans Réglages).": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "OCR text window: left or right, with one tap on the icons in its bar (also in Settings)." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fenêtre texte OCR : à gauche ou à droite, d'un toucher sur les icônes de sa barre (aussi dans Réglages)." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "OCR 文本窗口：轻点其栏中的图标即可放在左侧或右侧（也可在设置中选择）。" } }
+      }
+    },
+    "Le texte de l'app suit la taille de texte d'iOS, jusqu'au premier cran Accessibilité.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The app's text follows the iOS text size, up to the first Accessibility step." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le texte de l'app suit la taille de texte d'iOS, jusqu'au premier cran Accessibilité." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "应用文字跟随 iOS 的文字大小，最高到第一档辅助功能大小。" } }
+      }
+    },
+    "Dictionnaires : toucher un mot français cherche dans le dictionnaire français.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Dictionaries: tapping a French word looks it up in the French dictionary." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Dictionnaires : toucher un mot français cherche dans le dictionnaire français." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "词典：轻点法语单词会在法语词典中查找。" } }
+      }
+    },
+    "Lecteur : en défilement continu, tourner l'iPad garde la page lue.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reader: in continuous scrolling, rotating the iPad keeps the page you are reading." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lecteur : en défilement continu, tourner l'iPad garde la page lue." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "阅读器：在连续滚动模式下旋转 iPad 会保持当前阅读的页面。" } }
+      }
+    },
+    "Moniteur : les chiffres ne font plus bouger la barre.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Monitor: the numbers no longer make the bar move." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Moniteur : les chiffres ne font plus bouger la barre." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "监视器：数字变化不再使栏移动。" } }
+      }
+    },
+    "Sauvegarde partagée : la copie temporaire est retirée après usage.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Shared backup: the temporary copy is removed after use." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Sauvegarde partagée : la copie temporaire est retirée après usage." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "共享备份：临时副本在使用后会被移除。" } }
+      }
+    },
+    "Diagnostic : un effacement refusé est expliqué.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Diagnostics: a refused erase is explained." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Diagnostic : un effacement refusé est expliqué." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断：拒绝清除时会说明原因。" } }
+      }
+    },
     "Chercher les boucles": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Find loops" } },

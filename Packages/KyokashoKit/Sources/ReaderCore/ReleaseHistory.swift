@@ -9,6 +9,18 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Release GitHub v1.6.8 (10/12/2026).
+        ReleaseNotes("1.6.8", "2026-12-10", published: true, String(localized: "Journal de diagnostic lisible", bundle: .main), added: [
+                String(localized: "Réglages → Diagnostic → « Voir le journal » : bilan des erreurs par zone (dernière heure ou 24 h) et filtres par niveau et par zone.", bundle: .main),
+                String(localized: "Diagnostic : « Partager le diagnostic » prépare une copie nettoyée du journal et du relevé, jamais les fichiers bruts.", bundle: .main),
+                String(localized: "Diagnostic : le journal suit aussi l'installation d'un dictionnaire, le lancement de l'app, les notes et rappels, l'ouverture d'un livre, les modifications de pages et le modèle d'IA local.", bundle: .main),
+            ], fixed: [
+                String(localized: "Diagnostic : effacer le journal ou le relevé demande une confirmation.", bundle: .main),
+                String(localized: "Import : la question « Livre, manuel ou manga ? » ne se perd plus ; un livre déjà à la corbeille est signalé au lieu d'être rouvert.", bundle: .main),
+                String(localized: "Dictionnaire : toucher ✓ dit « Déjà dans tes cartes » au lieu de chercher « ✓ ».", bundle: .main),
+                String(localized: "Export : un export fermé ou raté ne laisse plus de fichiers temporaires.", bundle: .main),
+                String(localized: "Vignettes : après un ajout, un retrait de pages ou une restauration, les nouvelles pages ne restent plus grises jusqu'à la relance.", bundle: .main),
+            ]),
         // Candidate locale, sans release GitHub.
         ReleaseNotes("1.6.7", "2026-12-02", published: false, String(localized: "Diagnostics et sécurité", bundle: .main), added: [
                 String(localized: "Diagnostic : le journal dit maintenant si un import, un export, une sauvegarde, une lecture OCR, un ajout de cartes ou une réponse de révision a réussi, échoué ou été annulé, et pourquoi.", bundle: .main),
