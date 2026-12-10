@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import Foundation
+
+/// Repère une lecture IA « partie en boucle » (PLAN-OVIS-BOUCLES-001, DEC-01 A) : le même bloc de caractères répété à la
+/// suite jusqu'à la limite de longueur, ou la même ligne répétée. Fonction pure, sans IA : même texte, même réponse.
+/// Travaille en caractères (le japonais n'a pas d'espaces). Les seuils sont réglés sur des exemples inventés tant que
+/// DEC-06 (exemples réels) n'est pas fourni ; une fausse alerte reste possible, d'où le choix laissé à l'utilisateur.
+public enum RepetitionDetector {
+    public enum Signal: String, Sendable, Equatable {
+        /// Un bloc de 1 à 60 caractères répété d'affilée.
+        case motif
+        /// Une même ligne présente plusieurs fois.
+        case ligne
+    }
+
+    public struct Finding: Sendable, Equatable {
+        public let signal: Signal
+        /// Court extrait de la répétition (40 caractères au plus), pour juger d'un coup d'œil.
+        public let excerpt: String
+    }
+
+    static let maxBlock = 60
+    /// Couverture minimale d'un motif répété : en dessous, c'est une répétition ordinaire (« ははは », « ……… »).
+    static let minCoverage = 40
+    static let minLineLength = 4
+    static let minLineRepeats = 4
+
+    /// Copies d'affilée exigées : plus il est court, plus un bloc se répète naturellement (« ーー », « 々 »).
+    static func minRepeats(blockLength: Int) -> Int { blockLength <= 3 ? 8 : 5 }
+
+    /// Premier signal trouvé (motif d'abord), ou nil si le texte ne boucle pas.
+    public static func find(in text: String) -> Finding? {
+        motif(in: Array(text)) ?? line(in: text)
+    }
+
+    /// Un bloc ne compte que s'il porte du texte : une suite de tirets, de barres de tableau, de points ou de « ー »
+    /// est de la mise en forme, jamais une boucle.
+    static func carriesText(_ block: ArraySlice<Character>) -> Bool {
+        block.contains { $0.isLetter && $0 != "ー" && $0 != "ｰ" }
+    }
+
+    static func motif(in chars: [Character]) -> Finding? {
+        guard chars.count >= minCoverage else { return nil }
+        for length in 1...min(maxBlock, chars.count / 2) {
+            // `run` = nombre de positions consécutives où chars[i] == chars[i + length] : une suite de `run` égalités
+            // couvre `run + length` caractères, soit `run / length + 1` copies du bloc.
+            var run = 0
+            for i in 0..<(chars.count - length) {
+                if chars[i] == chars[i + length] {
+                    run += 1
+                    let copies = run / length + 1, start = i + 1 - run
+                    if copies >= minRepeats(blockLength: length), run + length >= minCoverage,
+                       carriesText(chars[start..<start + length]) {
+                        let block = String(chars[start..<start + length])
+                        return Finding(signal: .motif, excerpt: String(String(repeating: block, count: 3).prefix(40)))
+                    }
+                } else {
+                    run = 0
+                }
+            }
+        }
+        return nil
+    }
+
+    static func line(in text: String) -> Finding? {
+        var counts: [String: Int] = [:]
+        for raw in text.split(whereSeparator: \.isNewline) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard line.count >= minLineLength, carriesText(ArraySlice(Array(line))) else { continue }
+            counts[line, default: 0] += 1
+            if counts[line] == minLineRepeats { return Finding(signal: .ligne, excerpt: String(line.prefix(40))) }
+        }
+        return nil
+    }
+
+    /// Page en boucle : numéro (index), puis ce qui boucle, dans l'ordre lecture, traductions.
+    public struct PageLoop: Sendable, Equatable {
+        public let page: Int
+        /// Lecteur en boucle (`ovisocr2`, `fr`, `en`) et son signal.
+        public let sources: [(reader: String, finding: Finding)]
+
+        public static func == (a: PageLoop, b: PageLoop) -> Bool {
+            a.page == b.page && a.sources.map(\.reader) == b.sources.map(\.reader) && a.sources.map(\.finding) == b.sources.map(\.finding)
+        }
+    }
+
+    /// Parcourt toutes les pages d'un document (lecture seule). `read(page, lecteur)` rend le texte enregistré ou nil ;
+    /// la lecture d'une page corrigée à la main (`corrected`) n'est pas examinée (DEC-04 : jamais relue par Ovis), ses
+    /// traductions le sont. `cancelled` arrête le parcours entre deux pages.
+    public static func scan(pageCount: Int, readers: [String], ocrReader: String,
+                            read: (Int, String) -> String?, corrected: (Int) -> Bool,
+                            cancelled: () -> Bool = { false }) -> [PageLoop] {
+        var loops: [PageLoop] = []
+        for page in 0..<pageCount {
+            if cancelled() { break }
+            var sources: [(reader: String, finding: Finding)] = []
+            for reader in readers where !(reader == ocrReader && corrected(page)) {
+                if let text = read(page, reader), let finding = find(in: text) { sources.append((reader, finding)) }
+            }
+            if !sources.isEmpty { loops.append(PageLoop(page: page, sources: sources)) }
+        }
+        return loops
+    }
+}

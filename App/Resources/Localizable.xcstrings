@@ -1,6 +1,48 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Chercher les boucles": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Find loops" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chercher les boucles" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "查找循环" } }
+      }
+    },
+    "Aucune page en boucle.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No looping page." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucune page en boucle." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有循环的页面。" } }
+      }
+    },
+    "Pages en boucle": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Looping pages" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Pages en boucle" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "循环页面" } }
+      }
+    },
+    "Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Finds pages where OvisOCR2 or the translation repeated the same word or sentence. The reading of pages corrected by hand is not examined." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "查找 OvisOCR2 或翻译重复同一个词或同一句话的页面。手动修正过的页面不检查其识别结果。" } }
+      }
+    },
+    "Traduction anglaise": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "English translation" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Traduction anglaise" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "英语翻译" } }
+      }
+    },
+    "%@ : « %@ »": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%1$@: “%2$@”" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "%@ : « %@ »" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%1$@：“%2$@”" } }
+      }
+    },
     "Journal de diagnostic lisible": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Readable diagnostic log" } },

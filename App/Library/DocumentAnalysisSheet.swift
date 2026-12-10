@@ -49,6 +49,7 @@ struct DocumentAnalysisSheet: View {
                     startSection
                 }
                 ovisCorrectionsSection
+                OvisLoopsSection(document: document)
                 if let error = service.lastError { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
             }
             .navigationTitle("Analyse · \(document.title)")
