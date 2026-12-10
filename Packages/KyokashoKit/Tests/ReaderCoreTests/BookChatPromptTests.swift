@@ -57,8 +57,9 @@ final class BookChatPromptTests: XCTestCase {
 
     func testListedPagesFallback() {
         let passages = [(page: 4, label: "5"), (page: 9, label: "10")]
-        // Prose sans [p. N], appuyée sur le manuel : les extraits restent listés.
-        XCTAssertEqual(BookChatPrompt.listedPages(in: "Comme le dit la page 5, …", passages: passages), [4, 9])
+        // Prose « la page 5 » : reconnue (revue D-07) ; l'extrait non cité n'est plus listé (revue Codex B2).
+        XCTAssertEqual(BookChatPrompt.listedPages(in: "Comme le dit la page 5, …", passages: passages), [4])
+        XCTAssertEqual(BookChatPrompt.listedPages(in: "Réponse sans référence.", passages: passages), [])
         // Explication générale : aucune page.
         XCTAssertEqual(BookChatPrompt.listedPages(in: "\(BookChatPrompt.generalMarker) …", passages: passages), [])
         // Citation précise : seulement elle.
@@ -70,7 +71,7 @@ final class BookChatPromptTests: XCTestCase {
         let context = BookChatPrompt.context(sources: "[p. 3] Lecture non recoupée.\n…", title: "Manuel")
         XCTAssertTrue(context.contains("Explique comme un professeur"))
         XCTAssertTrue(context.contains("vocabulaire important (terme japonais, lecture, sens en français)"))
-        XCTAssertTrue(context.contains("sans écrire que le document « ne contient pas »"))
+        XCTAssertTrue(context.contains("sans jamais écrire que le document « ne"))
         XCTAssertFalse(context.contains("Si une information manque"), "invitation à dire « manque » revenue")
         XCTAssertTrue(context.contains("le japonais fait foi"))
     }
@@ -104,5 +105,22 @@ final class BookChatPromptTests: XCTestCase {
         let many = (0..<40).map { ("語\($0)", "sens") }
         let capped = BookChatPrompt.glossaryTerms(in: many.map(\.0).joined(), question: "", glossary: many) ?? ""
         XCTAssertEqual(capped.components(separatedBy: " = sens").count - 1, 25)
+    }
+
+    /// Revue Codex B3/B9 : consignes cohérentes avec et sans extrait, fil hors des sources, lexique borné.
+    func testLessonAndThreadInBothContexts() {
+        let general = BookChatPrompt.generalContext(title: "Manuel", dialogue: "Utilisateur : l'isolation des murs ?")
+        XCTAssertTrue(general.contains("Explique comme un professeur"))
+        XCTAssertTrue(general.contains("ne traitent pas ce point"))
+        XCTAssertTrue(general.hasSuffix("Utilisateur : l'isolation des murs ?"))
+        let context = BookChatPrompt.context(sources: "[p. 3] …", title: "Manuel", dialogue: "Utilisateur : murs")
+        XCTAssertTrue(context.hasSuffix("[p. 3] …"))
+        XCTAssertLessThan(try XCTUnwrap(context.range(of: "Utilisateur : murs")).lowerBound,
+                          try XCTUnwrap(context.range(of: "Extraits :")).lowerBound)
+        XCTAssertFalse(BookChatPrompt.context(sources: "x", title: "M").contains("Dernier échange"))
+        let long = [("段板仕上材料", String(repeating: "s", count: 5_000))] + (0..<40).map { ("語\($0)", String(repeating: "m", count: 200)) }
+        let block = BookChatPrompt.glossaryTerms(in: long.map(\.0).joined(), question: "", glossary: long) ?? ""
+        XCTAssertLessThanOrEqual(block.count, BookChatPrompt.glossaryBudget)
+        XCTAssertTrue(block.contains("段板仕上材料 = " + String(repeating: "s", count: 80)))
     }
 }

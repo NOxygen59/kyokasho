@@ -255,10 +255,16 @@ struct QwenChatView: View {
                 ToolbarItem(placement: .secondaryAction) { HStack { tasksMenu; settingsButton } }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
-                        answering?.cancel()
-                        messages = []
-                        save()
-                        Task { await chat.reset() }
+                        // Revue Codex B4 : la réponse en cours écrit encore dans `messages[index]` ; on attend sa fin
+                        // (rapide après l'annulation) avant de vider la conversation.
+                        let old = answering
+                        old?.cancel()
+                        Task {
+                            await old?.value
+                            messages = []
+                            save()
+                            await chat.reset()
+                        }
                     } label: { Label("Nouvelle conversation", systemImage: "square.and.pencil") }
                     .disabled(loading)
                 }
@@ -789,6 +795,8 @@ struct QwenChatView: View {
         answering = Task {
             let start = Date()
             var counts: [DiagnosticCount] = []
+            // Page demandée introuvable ou pas encore lue : message affiché, issue `refus` (revue Codex B5).
+            var refused = false
             do {
                 if let document {
                     await chat.reset()
@@ -796,59 +804,78 @@ struct QwenChatView: View {
                     // une même conversation, le dernier échange est toujours donné, comme contexte et pas comme source
                     // (avant, seules six formules de relance le donnaient : « et le sol ? » repartait de zéro).
                     let previous = Array(messages.dropLast(2).suffix(2))
-                    let followUp = !previous.isEmpty
-                    let requestedPages = DocumentKnowledge.explicitPages(prompt, document: document)
+                    let request = DocumentKnowledge.pageRequest(prompt, document: document)
                     var passages = await Task.detached(priority: .userInitiated) {
                         DocumentKnowledge.passages(for: document, question: prompt, japaneseTerms: "")
                     }.value
-                    if requestedPages.isEmpty && (passages.first?.score ?? 0) < 2 {
+                    // Revue Codex B4 : chaque attente peut finir après « Arrêter » ; jamais de succès après un arrêt.
+                    try Task.checkCancellation()
+                    if !request.explicit && (passages.first?.score ?? 0) < 2 {
                         var terms = ""
-                        let lastExchange = followUp ? previous.map { $0.text }.joined(separator: "\n").prefix(500) : ""
+                        let lastExchange = previous.map { $0.text }.joined(separator: "\n").prefix(500)
                         let lookup = "Question actuelle : \(prompt)\n\(lastExchange.isEmpty ? "" : "Dernier échange, pour comprendre de quoi parle la question : \(lastExchange)\n")Donne uniquement 3 à 8 mots-clés japonais pour retrouver la réponse dans le manuel. Aucun commentaire."
                         for try await chunk in chat.stream(lookup) {
                             terms += chunk
                         }
+                        try Task.checkCancellation()
                         await chat.reset()
                         let searchTerms = String(terms.prefix(120))
                         passages = await Task.detached(priority: .userInitiated) {
                             DocumentKnowledge.passages(for: document, question: prompt, japaneseTerms: searchTerms)
                         }.value
+                        try Task.checkCancellation()
                     }
                     // E2 : sans page nommée ni passage net, la question reste sur les pages de la réponse précédente
                     // (« Oui mais je comprends pas comment c'est fait » après l'ALC p. 25 partait sur la p. 21).
-                    if requestedPages.isEmpty, (passages.first?.score ?? 0) < 2,
+                    if !request.explicit, (passages.first?.score ?? 0) < 2,
                        let earlier = previous.last(where: { $0.role == .assistant }) {
                         let pages = Array(citedLinks(earlier, document: document).pages.prefix(BookChatPages.maxPages))
                         let kept = await Task.detached(priority: .userInitiated) {
                             pages.compactMap { DocumentKnowledge.pagePassage(document, page: $0) }
                         }.value
+                        try Task.checkCancellation()
                         if !kept.isEmpty { passages = kept; counts.append(DiagnosticCount("fil_pages", kept.count)) }
                     }
                     // Recette 1.5.6 (5.3) : rien trouvé par mots-clés → la page affichée (sinon la dernière lue) sert
                     // d'extrait ; l'IA sait ainsi sur quel document et quelle page on l'interroge.
-                    if passages.isEmpty && requestedPages.isEmpty {
+                    if passages.isEmpty && !request.explicit {
                         let shown = focusPage.flatMap { label in (0..<document.pageCount).first { document.pageLabel($0) == label } }
                             ?? document.lastPageIndex
                         let open = await Task.detached(priority: .userInitiated) { DocumentKnowledge.pagePassage(document, page: shown) }.value
+                        try Task.checkCancellation()
                         passages = open.map { [$0] } ?? []
                     }
-                    let dialogue = followUp ? previous.map { ($0.role == .user ? "Utilisateur : " : "Assistant : ") + $0.text }.joined(separator: "\n").prefix(800) : ""
-                    let question = dialogue.isEmpty ? prompt : "Dernier échange (contexte, pas une source) :\n\(dialogue)\nQuestion actuelle : \(prompt)"
-                    if passages.isEmpty && !requestedPages.isEmpty {
-                        messages[index].text = String(localized: "La page demandée n'a pas encore de lecture OvisOCR2 disponible. Relance sa lecture dans l'onglet Texte, puis réessaie.")
+                    // Le dernier échange va dans le contexte, pas dans la question : les indices du lexique de QwenChat
+                    // restent calculés sur la seule question (revue Codex B9).
+                    let dialogue = String(previous.map { ($0.role == .user ? "Utilisateur : " : "Assistant : ") + $0.text }.joined(separator: "\n").prefix(800))
+                    // Revue Codex B1 : une page nommée mais introuvable, pas encore lue ou au-delà du plafond est dite.
+                    var notices: [String] = []
+                    if !request.missing.isEmpty {
+                        notices.append(String(localized: "Pages introuvables dans ce document : \(request.missing.prefix(5).map { "p. \($0)" }.joined(separator: ", ")). Vérifie le numéro imprimé sur la page."))
+                    }
+                    counts.append(DiagnosticCount("pages_demandees", request.pages.count))
+                    if passages.isEmpty && request.explicit {
+                        refused = true
+                        messages[index].text = request.pages.isEmpty
+                            ? notices.removeFirst()
+                            : String(localized: "La page demandée n'a pas encore de lecture OvisOCR2 disponible. Relance sa lecture dans l'onglet Texte, puis réessaie.")
                     } else if passages.isEmpty {
                         // T2 (10/11) : aucune page du livre ne correspond ; l'IA répond avec ses connaissances
                         // générales en le signalant, au lieu de refuser.
-                        for try await chunk in chat.stream(question, context: BookChatPrompt.generalContext(title: document.title)) { messages[index].text += chunk }
+                        for try await chunk in chat.stream(prompt, context: BookChatPrompt.generalContext(title: document.title, dialogue: dialogue)) { messages[index].text += chunk }
                         // Revue D-07 : réponse sans page, mais liée à la version actuelle (pas de mention « liens retirés »).
                         messages[index].pages = []
                         messages[index].layoutVersion = (try? database?.layoutVersion(documentId: document.id)) ?? 0
                     } else {
+                        let unread = request.pages.filter { page in !passages.contains { $0.page == page } }
+                        if !unread.isEmpty {
+                            notices.append(String(localized: "Pas encore de lecture OvisOCR2 pour : \(unread.map { "p. \(document.pageLabel($0))" }.joined(separator: ", ")). Relance sa lecture dans l'onglet Texte."))
+                        }
                         let report = DocumentAnalysisService.shared.report(for: document.id)
-                        // E4 (DEC-03) : la traduction française déjà faite de chaque page, quand elle existe (absence normale).
-                        let translations = passages.map { DocumentAITextStore.read(documentId: document.id, reader: "fr", page: $0.page) }
-                        counts += [DiagnosticCount("pages_demandees", requestedPages.count), DiagnosticCount("extraits", passages.count),
-                                   DiagnosticCount("traductions", translations.compactMap { $0 }.count)]
+                        // E4 (DEC-03) : la traduction française déjà faite de chaque page, quand elle existe.
+                        let translations = passages.map { DocumentAITextStore.readTranslation(documentId: document.id, language: "fr", page: $0.page) }
+                        counts += [DiagnosticCount("extraits", passages.count),
+                                   DiagnosticCount("traductions", translations.filter { !($0 ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count)]
                         let sources: String = zip(passages, translations).map { passage, french in
                             let checked = report?.pages[passage.page]
                             let confidence = checked.map { $0.lines > $0.unchecked
@@ -857,12 +884,12 @@ struct QwenChatView: View {
                             return BookChatPrompt.source(label: document.pageLabel(passage.page), confidence: confidence,
                                                          japanese: passage.text, french: french, pages: passages.count)
                         }.joined(separator: "\n\n")
-                        var context = BookChatPrompt.context(sources: sources, title: document.title)
+                        var context = BookChatPrompt.context(sources: sources, title: document.title, dialogue: dialogue)
                         if let terms = BookChatPrompt.glossaryTerms(in: sources, question: prompt, glossary: DomainLexicon.shared.glossary,
                                                                     knownReadings: DomainLexicon.shared.readings) {
                             context += "\n\n" + terms
                         }
-                        for try await chunk in chat.stream(question, context: context) { messages[index].text += chunk }
+                        for try await chunk in chat.stream(prompt, context: context) { messages[index].text += chunk }
                         // T2 (10/11) : seules les pages réellement citées par la réponse sont listées et ouvrables.
                         // Revue D-07 (F5) : la page affichée donnée en repli (score 0) n'est listée que si la réponse la cite.
                         let given = passages.map { (page: $0.page, label: document.pageLabel($0.page)) }
@@ -872,19 +899,27 @@ struct QwenChatView: View {
                         if !cited.isEmpty {
                             messages[index].text += "\n\n" + String(localized: "Pages consultées : ") + cited.map { "p. \(document.pageLabel($0))" }.joined(separator: ", ")
                         }
-                        // E1 (DEC-04) : plus de pages demandées que la mémoire du modèle n'en permet, dit sans détour.
-                        if requestedPages.count > BookChatPages.maxPages {
-                            messages[index].text += "\n\n" + String(localized: "Seules les \(BookChatPages.maxPages) premières pages demandées ont été lues : pose une autre question pour la suite.")
-                        }
                         messages[index].pages = cited
                         messages[index].layoutVersion = (try? database?.layoutVersion(documentId: document.id)) ?? 0
                     }
+                    // E1 (DEC-04) : plus de pages demandées que la mémoire du modèle n'en permet, dit sans détour.
+                    if request.truncated {
+                        notices.append(String(localized: "Seules les \(BookChatPages.maxPages) premières pages demandées ont été lues : pose une autre question pour la suite."))
+                    }
+                    if !notices.isEmpty { messages[index].text += "\n\n" + notices.joined(separator: "\n") }
                 } else {
                     for try await chunk in chat.stream(prompt) { messages[index].text += chunk }
                 }
+                try Task.checkCancellation()
                 Diagnostics.remember("chat", String(localized: "✓ réponse en \(String(format: "%.1f", Date().timeIntervalSince(start))) s"))
                 lastDuration = Date().timeIntervalSince(start)
-                _ = journey.succeed("chat_reponse", counts: counts)
+                if refused {
+                    _ = journey.refuse("chat_sans_lecture", counts: counts)
+                } else if messages[index].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    _ = journey.fail("chat_reponse_vide", cause: .inconnue, counts: counts)
+                } else {
+                    _ = journey.succeed("chat_reponse", counts: counts)
+                }
             } catch is CancellationError {
                 _ = journey.cancel("chat_reponse")
             } catch {
@@ -898,21 +933,56 @@ struct QwenChatView: View {
         }
     }
 
-    /// Fichier temporaire de l'app (jamais la bibliothèque) : le système le nettoie, la feuille de partage le copie.
+    /// AV-CHAT-01 : toute la conversation affichée (chat du livre ou chat libre, « exporter un chat donné ») en
+    /// Markdown, dans un fichier temporaire de l'app (jamais la bibliothèque), par la feuille de partage d'iOS.
     private func exportConversation() {
         let title = conversations.first { $0.id == selectedConversation }?.title ?? "Chat"
         let text = ChatExport.markdown(title: title, document: document?.title, date: Date(),
                                        turns: messages.map { .init(fromUser: $0.role == .user, text: $0.text) })
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(ChatExport.fileName(title: title))
-        // Règle diagnostic : un parcours par export ; succès = fichier écrit et feuille de partage ouverte.
-        let journey = DiagnosticJourney(.chat, "chat_export", ref: document.map { DiagnosticCenter.shared.ref($0.id) })
+        // Revue Codex B8 : un dossier par export (deux chats au même titre ne partagent jamais un fichier), retiré à la
+        // fermeture de la feuille ou si elle ne s'ouvre pas.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ChatExport-\(UUID().uuidString)", isDirectory: true)
+        let url = folder.appendingPathComponent(ChatExport.fileName(title: title))
+        let documentId = document?.id
+        // Règle diagnostic : un parcours par export, une seule issue ; ni titre, ni texte, ni nom de fichier.
+        let journey = DiagnosticJourney(.chat, "chat_export", ref: documentId.map { DiagnosticCenter.shared.ref($0) })
+        let cleanUp = {
+            do {
+                try FileManager.default.removeItem(at: folder)
+            } catch where !DiagnosticFileError.isMissing(error) {
+                Diagnostics.failure("chat_export_nettoyage", zone: .chat, error: error, documentId: documentId)
+            } catch {
+                // Dossier déjà retiré (deux fermetures) : absence normale, silencieuse.
+            }
+        }
         do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try text.write(to: url, atomically: true, encoding: .utf8)
-            ShareSheetPresenter.present([url])
-            _ = journey.succeed("chat_export", counts: [DiagnosticCount("messages", messages.count)])
         } catch {
-            _ = journey.fail("chat_export_ecriture", error)
+            journey.fail("chat_export_ecriture", error)
             self.error = error.localizedDescription
+            cleanUp()
+            return
+        }
+        let count = messages.count
+        let unavailable = String(localized: "La feuille de partage n'a pas pu s'ouvrir. Réessaie.")
+        // Revue Codex B6 : succès = feuille réellement affichée (rappel de UIKit), pas seulement demandée.
+        let asked = ShareSheetPresenter.present([url], onPresented: {
+            journey.succeed("chat_export", counts: [DiagnosticCount("messages", count)])
+        }, onClosed: cleanUp)
+        guard asked else {
+            journey.refuse("chat_export_sans_fenetre")
+            cleanUp()
+            error = unavailable
+            return
+        }
+        // Présentation demandée mais jamais affichée (une autre feuille déjà ouverte, par exemple) : le parcours ne
+        // reste pas sans fin. Une seule issue par parcours : sans effet si la feuille s'est affichée entre-temps.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            if journey.fail("chat_export_presentation", cause: .inconnue) {
+                cleanUp()
+                error = unavailable
+            }
         }
     }
 
@@ -941,20 +1011,24 @@ struct QwenChatView: View {
 /// Feuille de partage d'iOS présentée sur le contrôleur visible le plus haut (fenêtre OCR, feuilles empilées) :
 /// `ShareLink` et une feuille SwiftUI ne s'ouvraient pas depuis le panneau intégré.
 enum ShareSheetPresenter {
-    @MainActor
-    static func present(_ items: [Any]) {
+    /// Présente la feuille de partage ; renvoie false si aucune fenêtre active ne peut la présenter. `onPresented` :
+    /// rappel de UIKit une fois la feuille affichée ; `onClosed` : feuille fermée, partage fait ou non.
+    @MainActor @discardableResult
+    static func present(_ items: [Any], onPresented: (() -> Void)? = nil, onClosed: (() -> Void)? = nil) -> Bool {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
                 .first(where: { $0.activationState == .foregroundActive }),
-              var top = scene.windows.first(where: \.isKeyWindow)?.rootViewController else { return }
+              var top = scene.windows.first(where: \.isKeyWindow)?.rootViewController else { return false }
         while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
         let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, _, _, _ in onClosed?() }
         // iPad : la feuille s'ancre au centre de l'écran visible (pas de bouton UIKit à viser).
         if let popover = controller.popoverPresentationController {
             popover.sourceView = top.view
             popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1)
             popover.permittedArrowDirections = []
         }
-        top.present(controller, animated: true)
+        top.present(controller, animated: true) { onPresented?() }
+        return true
     }
 }
 

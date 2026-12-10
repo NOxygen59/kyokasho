@@ -9,8 +9,9 @@ import Foundation
 public enum BookChatPages {
     /// Plafond de pages lues pour une question (DEC-04) : au-delà, la demande ne tient plus dans la mémoire du modèle.
     public static let maxPages = 4
-    /// Un intervalle plus long est lu comme deux pages isolées (faute de frappe probable, pas 300 pages à déplier).
-    static let maxRangeSpan = 200
+    /// Libellés relevés au plus : un intervalle « 1 à 900 » n'est déplié que jusque-là (la demande dépasse de toute
+    /// façon le plafond, ce que `Request.truncated` dit à l'utilisateur).
+    static let labelCap = 20
 
     private static let number = #"(\d+|[ivxlcdm]+)\b"#
     private static let anchor = try! NSRegularExpression(pattern: #"(?i)\b(?:p\.?\s*|pages?\s+)"# + number)
@@ -22,7 +23,11 @@ public enum BookChatPages {
     /// Libellés demandés, dans l'ordre et sans doublon, intervalles de nombres dépliés (« 53 à 55 » → 53, 54, 55).
     public static func labels(in question: String) -> [String] {
         var labels: [String] = []
-        func add(_ label: String) { if !labels.contains(where: { $0.caseInsensitiveCompare(label) == .orderedSame }) { labels.append(label) } }
+        var capped = false
+        func add(_ label: String) {
+            guard labels.count < labelCap else { capped = true; return }
+            if !labels.contains(where: { $0.caseInsensitiveCompare(label) == .orderedSame }) { labels.append(label) }
+        }
         let whole = question as NSString
         for match in anchor.matches(in: question, range: NSRange(location: 0, length: whole.length)) {
             var previous = whole.substring(with: match.range(at: 1))
@@ -36,8 +41,8 @@ public enum BookChatPages {
                 // Un chiffre romain ne suit qu'un chiffre romain : « page 3 a mis… » n'ajoute pas de page « mi ».
                 guard Int(label) != nil || Int(previous) == nil else { break }
                 if rangeWords.contains(separator) || separator.hasPrefix("jusqu"),
-                   let low = Int(previous), let high = Int(label), high > low, high - low <= maxRangeSpan {
-                    for page in (low + 1)...high { add(String(page)) }
+                   let low = Int(previous), let high = Int(label), high > low {
+                    for page in (low + 1)...high where !capped { add(String(page)) }
                 } else {
                     add(label)
                 }
@@ -48,13 +53,34 @@ public enum BookChatPages {
         return labels
     }
 
-    /// Index des pages demandées (dans l'ordre), d'après les libellés affichés du document (`label(index)`).
-    public static func pages(in question: String, pageCount: Int, label: (Int) -> String) -> [Int] {
-        var pages: [Int] = []
-        for wanted in labels(in: question) {
-            if let page = (0..<pageCount).first(where: { label($0).caseInsensitiveCompare(wanted) == .orderedSame }),
-               !pages.contains(page) { pages.append(page) }
+    /// Demande de pages d'une question (revue Codex B1) : rien ne disparaît sans être dit.
+    public struct Request: Equatable, Sendable {
+        /// La question nomme des pages : la recherche libre ne la remplace jamais.
+        public var explicit: Bool
+        /// Index trouvés, dans l'ordre, `maxPages` au plus.
+        public var pages: [Int]
+        /// Libellés nommés qui n'existent pas dans le document.
+        public var missing: [String]
+        /// Plus de pages demandées que le plafond : seules les premières sont lues.
+        public var truncated: Bool
+    }
+
+    public static func request(in question: String, pageCount: Int, label: (Int) -> String) -> Request {
+        let wanted = labels(in: question)
+        var found: [Int] = [], missing: [String] = []
+        for name in wanted {
+            if let page = (0..<pageCount).first(where: { label($0).caseInsensitiveCompare(name) == .orderedSame }) {
+                if !found.contains(page) { found.append(page) }
+            } else {
+                missing.append(name)
+            }
         }
-        return pages
+        return Request(explicit: !wanted.isEmpty, pages: Array(found.prefix(maxPages)), missing: missing,
+                       truncated: found.count > maxPages || wanted.count >= labelCap)
+    }
+
+    /// Index des pages demandées (dans l'ordre, `maxPages` au plus).
+    public static func pages(in question: String, pageCount: Int, label: (Int) -> String) -> [Int] {
+        request(in: question, pageCount: pageCount, label: label).pages
     }
 }

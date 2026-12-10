@@ -17,13 +17,20 @@ class BookChatWiringTests(unittest.TestCase):
         return re.search(r"private func send\(\) \{.*?\n    \}\n", VIEW, re.S).group(0)
 
     def test_pages_come_from_the_range_parser(self):
-        self.assertIn("BookChatPages.pages(in: question, pageCount: document.pageCount, label: document.pageLabel)", KNOWLEDGE)
+        self.assertIn("BookChatPages.request(in: question, pageCount: document.pageCount, label: document.pageLabel)", KNOWLEDGE)
         self.assertNotIn("NSRegularExpression", KNOWLEDGE)
-        self.assertIn("requestedPages.count > BookChatPages.maxPages", self.send())
+        send = self.send()
+        self.assertIn("let request = DocumentKnowledge.pageRequest(prompt, document: document)", send)
+        self.assertIn("if request.truncated {", send)
+        self.assertIn("request.missing", send)
+        # Revue Codex B1 : une question qui nomme des pages ne tombe jamais dans la recherche libre.
+        self.assertIn("if request.explicit {", KNOWLEDGE)
+        self.assertIn("!request.explicit && (passages.first?.score ?? 0) < 2", send)
 
     def test_thread_is_always_kept_in_a_conversation(self):
         send = self.send()
-        self.assertIn("let followUp = !previous.isEmpty", send)
+        self.assertIn("BookChatPrompt.context(sources: sources, title: document.title, dialogue: dialogue)", send)
+        self.assertIn("chat.stream(prompt, context: context)", send)
         self.assertNotIn("isFollowUp", VIEW)
         # Les pages de la réponse précédente servent quand la question n'en trouve pas de nettes.
         self.assertIn("citedLinks(earlier, document: document).pages.prefix(BookChatPages.maxPages)", send)
@@ -31,7 +38,7 @@ class BookChatWiringTests(unittest.TestCase):
 
     def test_french_translation_and_lexicon_reach_the_model(self):
         send = self.send()
-        self.assertIn('DocumentAITextStore.read(documentId: document.id, reader: "fr", page: $0.page)', send)
+        self.assertIn('DocumentAITextStore.readTranslation(documentId: document.id, language: "fr", page: $0.page)', send)
         self.assertIn("BookChatPrompt.source(label:", send)
         self.assertIn("BookChatPrompt.glossaryTerms(in: sources, question: prompt, glossary: DomainLexicon.shared.glossary", send)
 
@@ -39,7 +46,8 @@ class BookChatWiringTests(unittest.TestCase):
         self.assertIn("Button { exportConversation() }", VIEW)
         export = re.search(r"private func exportConversation\(\) \{.*?\n    \}\n", VIEW, re.S).group(0)
         self.assertIn("FileManager.default.temporaryDirectory", export)
-        self.assertIn("ShareSheetPresenter.present([url])", export)
+        self.assertIn('"ChatExport-\\(UUID().uuidString)"', export)
+        self.assertIn("onClosed: cleanUp", export)
 
     def test_diagnostic_journeys(self):
         send = self.send()
@@ -49,6 +57,20 @@ class BookChatWiringTests(unittest.TestCase):
         self.assertIn('journey.fail("chat_reponse", error)', send)
         export = re.search(r"private func exportConversation\(\) \{.*?\n    \}\n", VIEW, re.S).group(0)
         self.assertIn('journey.fail("chat_export_ecriture", error)', export)
+        # Revue Codex B6 : succès seulement dans le rappel de présentation de UIKit.
+        self.assertIn('onPresented: {\n            journey.succeed("chat_export"', export)
+        self.assertIn('journey.refuse("chat_export_sans_fenetre")', export)
+        self.assertIn('journey.fail("chat_export_presentation", cause: .inconnue)', export)
+
+    def test_stop_never_reports_success(self):
+        send = self.send()
+        # Revue Codex B4/B5 : contrôle d'annulation avant toute issue, refus et réponse vide distingués du succès.
+        tail = send[send.index("Diagnostics.remember(\"chat\", String(localized: \"✓"):]
+        self.assertIn("try Task.checkCancellation()\n                Diagnostics.remember", send)
+        self.assertLess(tail.index('journey.refuse("chat_sans_lecture"'), tail.index('journey.succeed("chat_reponse"'))
+        self.assertIn('journey.fail("chat_reponse_vide", cause: .inconnue', tail)
+        self.assertGreaterEqual(send.count("try Task.checkCancellation()"), 5)
+        self.assertIn("await old?.value\n                            messages = []", VIEW)
 
 
 if __name__ == "__main__":

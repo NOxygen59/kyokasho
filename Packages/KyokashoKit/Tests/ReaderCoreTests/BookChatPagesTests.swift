@@ -35,9 +35,26 @@ final class BookChatPagesTests: XCTestCase {
         XCTAssertEqual(BookChatPages.labels(in: "page 3 a mis du temps"), ["3"])
     }
 
-    func testInvertedOrHugeRangeIsTwoPages() {
+    func testInvertedRangeIsTwoPagesAndHugeRangeIsCapped() {
         XCTAssertEqual(BookChatPages.labels(in: "page 54 à 53"), ["54", "53"])
-        XCTAssertEqual(BookChatPages.labels(in: "page 1 à 900"), ["1", "900"])
+        XCTAssertEqual(BookChatPages.labels(in: "page 1 à 900"), (1...20).map(String.init))
+    }
+
+    /// Revue Codex B1 : pages introuvables, plafond et demande explicite toujours signalés.
+    func testRequestKeepsEverythingVisible() {
+        let label: (Int) -> String = { String($0 + 1) }
+        let huge = BookChatPages.request(in: "page 1 à 900", pageCount: 1000, label: label)
+        XCTAssertEqual(huge.pages, [0, 1, 2, 3])
+        XCTAssertTrue(huge.truncated)
+        let five = BookChatPages.request(in: "pages 10 à 14", pageCount: 100, label: label)
+        XCTAssertEqual(five.pages, [9, 10, 11, 12])
+        XCTAssertTrue(five.truncated)
+        let unknown = BookChatPages.request(in: "page 500 et 3", pageCount: 100, label: label)
+        XCTAssertEqual(unknown, .init(explicit: true, pages: [2], missing: ["500"], truncated: false))
+        let none = BookChatPages.request(in: "page 500", pageCount: 100, label: label)
+        XCTAssertTrue(none.explicit)
+        XCTAssertEqual(none.pages, [])
+        XCTAssertFalse(BookChatPages.request(in: "et le sol ?", pageCount: 100, label: label).explicit)
     }
 
     func testMappingToIndexesUsesLabels() {
