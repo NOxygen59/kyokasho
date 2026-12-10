@@ -209,9 +209,10 @@ struct ReaderScreen: View {
                 .clipped()
                 .overlay(alignment: .bottomLeading) {
                     // Moniteur fixé puis pastilles IA (#47) ; plus de moniteur flottant à déplacer.
-                    // Fenêtre posée à gauche en portrait : les pastilles passent à sa droite.
+                    // Fenêtre posée à gauche en portrait : les pastilles passent à sa droite, même règle que la bande des
+                    // pages (pas en fenêtre étroite, où la fenêtre flotte au-dessus des barres ; relecture GLM 2df0ffc).
                     ActivityDock(showsMonitor: false)
-                        .padding(.leading, Atelier.gap + (panelOnLeft && docked == .study && !dockable ? panelWidth + Atelier.gap : 0))
+                        .padding(.leading, Atelier.gap + (panelOnLeft && docked == .study && !dockable && !floatsOverBars ? panelWidth + Atelier.gap : 0))
                         .padding(.bottom, chromeVisible && filmstripVisible && !reader.isDrawing ? 120 : Atelier.gap)
                 }
                 .animation(.easeOut(duration: 0.18), value: chromeVisible)
@@ -1312,7 +1313,7 @@ struct ReaderScreen: View {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { reservedSide = side }
-        Diagnostics.log("Colonne de droite : \(side.map { "\($0)" } ?? "libérée") (relayout PDFKit)", "panneau")
+        Diagnostics.log("Colonne \(panelOnLeft ? "de gauche" : "de droite") : \(side.map { "\($0)" } ?? "libérée") (relayout PDFKit)", "panneau")
     }
 
     /// Le panneau possède réellement sa colonne : PDFKit ne peut pas le recouvrir lors d'une navigation par la
