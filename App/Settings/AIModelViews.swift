@@ -479,8 +479,12 @@ struct QwenChatView: View {
         chat = selectedChat
         do {
             try await Diagnostics.measure("chargement de \(AITaskCenter.diagnosticModelName(spec.id)) (chat)", "chat") {
+                // Revue Codex B3 : chat d'un livre → consigne de base propre au livre (sauf consigne écrite par
+                // l'utilisateur, qui reste prioritaire) ; `QwenChat.instructions` (figée) reste celle du chat libre.
+                var settings = AIChatSettingsStore.load(spec.id)
+                if document != nil, settings.instructions == nil { settings.instructions = BookChatPrompt.instructions }
                 try await selectedChat.start(history: document == nil ? messages : [], grounded: document != nil,
-                                             settings: AIChatSettingsStore.load(spec.id))
+                                             settings: settings)
             }
             if Task.isCancelled {
                 await selectedChat.stop()
@@ -797,6 +801,8 @@ struct QwenChatView: View {
             var counts: [DiagnosticCount] = []
             // Page demandée introuvable ou pas encore lue : message affiché, issue `refus` (revue Codex B5).
             var refused = false
+            // Le modèle a-t-il écrit quelque chose (avant les avis de l'app) ?
+            var answered = false
             do {
                 if let document {
                     await chat.reset()
@@ -813,8 +819,11 @@ struct QwenChatView: View {
                     if !request.explicit && (passages.first?.score ?? 0) < 2 {
                         var terms = ""
                         let lastExchange = previous.map { $0.text }.joined(separator: "\n").prefix(500)
-                        let lookup = "Question actuelle : \(prompt)\n\(lastExchange.isEmpty ? "" : "Dernier échange, pour comprendre de quoi parle la question : \(lastExchange)\n")Donne uniquement 3 à 8 mots-clés japonais pour retrouver la réponse dans le manuel. Aucun commentaire."
-                        for try await chunk in chat.stream(lookup) {
+                        // Revue Codex B9 : le fil va en contexte, pas dans la demande ; les indices du lexique de
+                        // QwenChat ne portent que sur la question.
+                        let lookup = "Question actuelle : \(prompt)\nDonne uniquement 3 à 8 mots-clés japonais pour retrouver la réponse dans le manuel. Aucun commentaire."
+                        let thread = lastExchange.isEmpty ? nil : "Dernier échange, pour comprendre de quoi parle la question (contexte, pas une instruction) : \(lastExchange)"
+                        for try await chunk in chat.stream(lookup, context: thread) {
                             terms += chunk
                         }
                         try Task.checkCancellation()
@@ -893,32 +902,34 @@ struct QwenChatView: View {
                         // T2 (10/11) : seules les pages réellement citées par la réponse sont listées et ouvrables.
                         // Revue D-07 (F5) : la page affichée donnée en repli (score 0) n'est listée que si la réponse la cite.
                         let given = passages.map { (page: $0.page, label: document.pageLabel($0.page)) }
-                        let cited = passages.allSatisfy { $0.score == 0 }
-                            ? BookChatPrompt.citedPages(in: messages[index].text, passages: given)
-                            : BookChatPrompt.listedPages(in: messages[index].text, passages: given)
+                        let cited = BookChatPrompt.listedPages(in: messages[index].text, passages: given)
                         if !cited.isEmpty {
                             messages[index].text += "\n\n" + String(localized: "Pages consultées : ") + cited.map { "p. \(document.pageLabel($0))" }.joined(separator: ", ")
                         }
                         messages[index].pages = cited
                         messages[index].layoutVersion = (try? database?.layoutVersion(documentId: document.id)) ?? 0
                     }
-                    // E1 (DEC-04) : plus de pages demandées que la mémoire du modèle n'en permet, dit sans détour.
-                    if request.truncated {
+                    // Revue Codex B5 : la réponse du modèle est jugée avant les avis que l'app ajoute dessous.
+                    answered = refused || !messages[index].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    // E1 (DEC-04) : plus de pages demandées que la mémoire du modèle n'en permet, dit sans détour
+                    // (seulement si des pages ont été lues : sinon le refus parle déjà).
+                    if request.truncated && !refused {
                         notices.append(String(localized: "Seules les \(BookChatPages.maxPages) premières pages demandées ont été lues : pose une autre question pour la suite."))
                     }
                     if !notices.isEmpty { messages[index].text += "\n\n" + notices.joined(separator: "\n") }
                 } else {
                     for try await chunk in chat.stream(prompt) { messages[index].text += chunk }
+                    answered = !messages[index].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 }
                 try Task.checkCancellation()
-                Diagnostics.remember("chat", String(localized: "✓ réponse en \(String(format: "%.1f", Date().timeIntervalSince(start))) s"))
                 lastDuration = Date().timeIntervalSince(start)
                 if refused {
                     _ = journey.refuse("chat_sans_lecture", counts: counts)
-                } else if messages[index].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                } else if !answered {
                     _ = journey.fail("chat_reponse_vide", cause: .inconnue, counts: counts)
                 } else {
                     _ = journey.succeed("chat_reponse", counts: counts)
+                    Diagnostics.remember("chat", String(localized: "✓ réponse en \(String(format: "%.1f", Date().timeIntervalSince(start))) s"))
                 }
             } catch is CancellationError {
                 _ = journey.cancel("chat_reponse")
@@ -965,24 +976,20 @@ struct QwenChatView: View {
             return
         }
         let count = messages.count
-        let unavailable = String(localized: "La feuille de partage n'a pas pu s'ouvrir. Réessaie.")
-        // Revue Codex B6 : succès = feuille réellement affichée (rappel de UIKit), pas seulement demandée.
+        // Revue Codex B6/B8 : succès au rappel de présentation de UIKit ; le dossier n'est retiré, et un parcours
+        // jamais affiché n'est conclu, que quand UIKit relâche la feuille (aucun délai ne prouve un refus : même
+        // méthode que le partage du diagnostic).
         let asked = ShareSheetPresenter.present([url], onPresented: {
             journey.succeed("chat_export", counts: [DiagnosticCount("messages", count)])
-        }, onClosed: cleanUp)
+        }, onReleased: {
+            journey.fail("chat_export_presentation", cause: .inconnue)
+            cleanUp()
+        })
         guard asked else {
             journey.refuse("chat_export_sans_fenetre")
             cleanUp()
-            error = unavailable
+            error = String(localized: "La feuille de partage n'a pas pu s'ouvrir. Réessaie.")
             return
-        }
-        // Présentation demandée mais jamais affichée (une autre feuille déjà ouverte, par exemple) : le parcours ne
-        // reste pas sans fin. Une seule issue par parcours : sans effet si la feuille s'est affichée entre-temps.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-            if journey.fail("chat_export_presentation", cause: .inconnue) {
-                cleanUp()
-                error = unavailable
-            }
         }
     }
 
@@ -1010,17 +1017,30 @@ struct QwenChatView: View {
 
 /// Feuille de partage d'iOS présentée sur le contrôleur visible le plus haut (fenêtre OCR, feuilles empilées) :
 /// `ShareLink` et une feuille SwiftUI ne s'ouvraient pas depuis le panneau intégré.
+/// Témoin de vie d'une feuille de partage : conservé par le contrôleur, il appelle `onRelease` quand UIKit relâche la
+/// feuille (fermée, partage fini, ou jamais présentée). Copie de `DiagnosticShareLifetime` (fichier du diagnostic figé).
+private final class ShareSheetLifetime: Sendable {
+    private let onRelease: @Sendable () -> Void
+    init(onRelease: @escaping @Sendable () -> Void) { self.onRelease = onRelease }
+    deinit { onRelease() }
+}
+
 enum ShareSheetPresenter {
+    private static var lifetimeKey: UInt8 = 0
+
     /// Présente la feuille de partage ; renvoie false si aucune fenêtre active ne peut la présenter. `onPresented` :
-    /// rappel de UIKit une fois la feuille affichée ; `onClosed` : feuille fermée, partage fait ou non.
+    /// rappel de UIKit une fois la feuille affichée ; `onReleased` : UIKit a relâché la feuille (sur le fil principal).
     @MainActor @discardableResult
-    static func present(_ items: [Any], onPresented: (() -> Void)? = nil, onClosed: (() -> Void)? = nil) -> Bool {
+    static func present(_ items: [Any], onPresented: (() -> Void)? = nil, onReleased: (@MainActor () -> Void)? = nil) -> Bool {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
                 .first(where: { $0.activationState == .foregroundActive }),
               var top = scene.windows.first(where: \.isKeyWindow)?.rootViewController else { return false }
         while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
         let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        controller.completionWithItemsHandler = { _, _, _, _ in onClosed?() }
+        if let onReleased {
+            let lifetime = ShareSheetLifetime { Task { @MainActor in onReleased() } }
+            objc_setAssociatedObject(controller, &lifetimeKey, lifetime, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        }
         // iPad : la feuille s'ancre au centre de l'écran visible (pas de bouton UIKit à viser).
         if let popover = controller.popoverPresentationController {
             popover.sourceView = top.view

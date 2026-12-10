@@ -21,7 +21,7 @@ class BookChatWiringTests(unittest.TestCase):
         self.assertNotIn("NSRegularExpression", KNOWLEDGE)
         send = self.send()
         self.assertIn("let request = DocumentKnowledge.pageRequest(prompt, document: document)", send)
-        self.assertIn("if request.truncated {", send)
+        self.assertIn("if request.truncated && !refused {", send)
         self.assertIn("request.missing", send)
         # Revue Codex B1 : une question qui nomme des pages ne tombe jamais dans la recherche libre.
         self.assertIn("if request.explicit {", KNOWLEDGE)
@@ -47,7 +47,8 @@ class BookChatWiringTests(unittest.TestCase):
         export = re.search(r"private func exportConversation\(\) \{.*?\n    \}\n", VIEW, re.S).group(0)
         self.assertIn("FileManager.default.temporaryDirectory", export)
         self.assertIn('"ChatExport-\\(UUID().uuidString)"', export)
-        self.assertIn("onClosed: cleanUp", export)
+        self.assertIn("onReleased: {", export)
+        self.assertNotIn("asyncAfter", export)
 
     def test_diagnostic_journeys(self):
         send = self.send()
@@ -60,15 +61,21 @@ class BookChatWiringTests(unittest.TestCase):
         # Revue Codex B6 : succès seulement dans le rappel de présentation de UIKit.
         self.assertIn('onPresented: {\n            journey.succeed("chat_export"', export)
         self.assertIn('journey.refuse("chat_export_sans_fenetre")', export)
-        self.assertIn('journey.fail("chat_export_presentation", cause: .inconnue)', export)
+        self.assertIn('journey.fail("chat_export_presentation", cause: .inconnue)\n            cleanUp()', export)
+        self.assertIn("objc_setAssociatedObject(controller, &lifetimeKey, lifetime", VIEW)
 
     def test_stop_never_reports_success(self):
         send = self.send()
         # Revue Codex B4/B5 : contrôle d'annulation avant toute issue, refus et réponse vide distingués du succès.
-        tail = send[send.index("Diagnostics.remember(\"chat\", String(localized: \"✓"):]
-        self.assertIn("try Task.checkCancellation()\n                Diagnostics.remember", send)
+        tail = send[send.index("try Task.checkCancellation()\n                lastDuration"):]
+        self.assertIn("try Task.checkCancellation()\n                lastDuration", send)
+        # Revue Codex B5 (passage 2) : réponse jugée avant les avis de l'app ; ✓ seulement en cas de succès.
+        self.assertLess(send.index("answered = refused ||"), send.index("if !notices.isEmpty"))
+        self.assertLess(tail.index('journey.succeed("chat_reponse"'), tail.index("✓ réponse"))
         self.assertLess(tail.index('journey.refuse("chat_sans_lecture"'), tail.index('journey.succeed("chat_reponse"'))
         self.assertIn('journey.fail("chat_reponse_vide", cause: .inconnue', tail)
+        self.assertIn("settings.instructions = BookChatPrompt.instructions", VIEW)
+        self.assertIn("chat.stream(lookup, context: thread)", send)
         self.assertGreaterEqual(send.count("try Task.checkCancellation()"), 5)
         self.assertIn("await old?.value\n                            messages = []", VIEW)
 

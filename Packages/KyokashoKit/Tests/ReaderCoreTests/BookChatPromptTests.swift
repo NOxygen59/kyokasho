@@ -57,8 +57,9 @@ final class BookChatPromptTests: XCTestCase {
 
     func testListedPagesFallback() {
         let passages = [(page: 4, label: "5"), (page: 9, label: "10")]
-        // Prose « la page 5 » : reconnue (revue D-07) ; l'extrait non cité n'est plus listé (revue Codex B2).
-        XCTAssertEqual(BookChatPrompt.listedPages(in: "Comme le dit la page 5, …", passages: passages), [4])
+        // Revue Codex B2 : ni prose, ni mention négative, ni extrait seulement proposé ; les crochets seulement.
+        XCTAssertEqual(BookChatPrompt.listedPages(in: "Comme le dit la page 5, …", passages: passages), [])
+        XCTAssertEqual(BookChatPrompt.listedPages(in: "La page 10 ne sert pas ici. D'après [p. 5], …", passages: passages), [4])
         XCTAssertEqual(BookChatPrompt.listedPages(in: "Réponse sans référence.", passages: passages), [])
         // Explication générale : aucune page.
         XCTAssertEqual(BookChatPrompt.listedPages(in: "\(BookChatPrompt.generalMarker) …", passages: passages), [])
@@ -122,5 +123,14 @@ final class BookChatPromptTests: XCTestCase {
         let block = BookChatPrompt.glossaryTerms(in: long.map(\.0).joined(), question: "", glossary: long) ?? ""
         XCTAssertLessThanOrEqual(block.count, BookChatPrompt.glossaryBudget)
         XCTAssertTrue(block.contains("段板仕上材料 = " + String(repeating: "s", count: 80)))
+    }
+
+    /// Revue Codex B3 : consigne de base du livre cohérente avec la consigne de chaque question.
+    func testBookInstructionsAllowMixedAnswers() {
+        let base = BookChatPrompt.instructions
+        XCTAssertFalse(base.contains("appuie chaque affirmation"))
+        XCTAssertTrue(base.contains("cite [p. N] ce qui vient d'un extrait"))
+        XCTAssertTrue(base.contains("n'écris jamais que le document ne contient pas"))
+        XCTAssertTrue(base.contains("renvoie uniquement ces mots-clés"), "la recherche de mots-clés passe par la même session")
     }
 }

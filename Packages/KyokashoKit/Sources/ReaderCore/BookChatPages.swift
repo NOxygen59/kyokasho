@@ -23,9 +23,8 @@ public enum BookChatPages {
     /// Libellés demandés, dans l'ordre et sans doublon, intervalles de nombres dépliés (« 53 à 55 » → 53, 54, 55).
     public static func labels(in question: String) -> [String] {
         var labels: [String] = []
-        var capped = false
         func add(_ label: String) {
-            guard labels.count < labelCap else { capped = true; return }
+            guard labels.count < labelCap else { return }
             if !labels.contains(where: { $0.caseInsensitiveCompare(label) == .orderedSame }) { labels.append(label) }
         }
         let whole = question as NSString
@@ -42,7 +41,11 @@ public enum BookChatPages {
                 guard Int(label) != nil || Int(previous) == nil else { break }
                 if rangeWords.contains(separator) || separator.hasPrefix("jusqu"),
                    let low = Int(previous), let high = Int(label), high > low {
-                    for page in (low + 1)...high where !capped { add(String(page)) }
+                    // Revue Codex B1 (passage 2) : on sort de la boucle au plafond, quelle que soit la borne haute.
+                    for page in (low + 1)...high {
+                        add(String(page))
+                        if labels.count >= labelCap { break }
+                    }
                 } else {
                     add(label)
                 }

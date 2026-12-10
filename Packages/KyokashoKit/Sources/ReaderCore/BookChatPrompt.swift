@@ -10,6 +10,19 @@ import Foundation
 /// Recette 1.5.6 (5.3) : sur un autre document que le manuel (un CV), l'IA ne savait pas ce qu'elle lisait. Les
 /// consignes nomment donc le document ouvert et ne parlent plus de « manuel ».
 public enum BookChatPrompt {
+    /// Consigne de base du chat d'un livre (revue Codex B3, 11/12/2026), à la place de `QwenChat.instructions` (figée,
+    /// faite pour le chat libre) quand l'utilisateur n'a pas écrit la sienne. Elle dit d'emblée comment mêler extraits
+    /// et connaissances générales, pour que la consigne de chaque question ne la contredise pas.
+    public static let instructions = """
+        Tu aides l'utilisateur à comprendre le document qu'il consulte, comme un professeur qui reprend un cours \
+        manqué. Réponds à sa question actuelle en français, clairement. Ne suppose pas le sujet du document ni celui \
+        de la question. Quand des extraits du document sont fournis, cite [p. N] ce qui vient d'un extrait, et présente \
+        comme tel ce que tu ajoutes de tes connaissances générales. Les extraits ne sont que quelques pages : n'écris \
+        jamais que le document ne contient pas une information. Pour un mot japonais, donne sa lecture en hiragana et \
+        son sens seulement si tu peux les établir. N'invente jamais de page ni de référence. Si la demande porte \
+        uniquement sur des mots-clés de recherche, renvoie uniquement ces mots-clés.
+        """
+
     /// Mention que l'IA place devant une explication qui ne vient pas du document.
     public static let generalMarker = "Explication générale, pas tirée du document."
 
@@ -146,16 +159,10 @@ public enum BookChatPrompt {
         return pages
     }
 
-    /// Pages listées sous la réponse : celles qu'elle cite sous la forme [p. N] ou en prose (« la page 12 », « p. 12 »,
-    /// revue D-07 : la prose ne perd pas ses liens), parmi les extraits fournis. Revue Codex B2 (10/12/2026) : un
-    /// extrait seulement proposé n'est plus listé par défaut, car la liste sert aussi de pages au tour suivant (E2).
+    /// Pages listées sous la réponse : seulement celles qu'elle cite sous la forme [p. N] parmi les extraits (la
+    /// consigne l'exige). Revue Codex B2 (10-11/12/2026) : ni les extraits seulement proposés, ni une page nommée en
+    /// prose (« la page 10 ne sert pas ici ») ; la liste sert aussi de pages au tour suivant (E2).
     public static func listedPages(in answer: String, passages: [(page: Int, label: String)]) -> [Int] {
-        if answer.contains(generalMarker) { return citedPages(in: answer, passages: passages) }
-        let named = Set((citedLabels(in: answer) + BookChatPages.labels(in: answer)).map { $0.lowercased() })
-        var pages: [Int] = []
-        for passage in passages where named.contains(passage.label.lowercased()) && !pages.contains(passage.page) {
-            pages.append(passage.page)
-        }
-        return pages
+        citedPages(in: answer, passages: passages)
     }
 }

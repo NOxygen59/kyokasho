@@ -38,6 +38,8 @@ final class BookChatPagesTests: XCTestCase {
     func testInvertedRangeIsTwoPagesAndHugeRangeIsCapped() {
         XCTAssertEqual(BookChatPages.labels(in: "page 54 à 53"), ["54", "53"])
         XCTAssertEqual(BookChatPages.labels(in: "page 1 à 900"), (1...20).map(String.init))
+        // Borne haute énorme : le parcours s'arrête au plafond (sinon des milliards de tours).
+        XCTAssertEqual(BookChatPages.labels(in: "page 1 à 9000000000000000000").count, 20)
     }
 
     /// Revue Codex B1 : pages introuvables, plafond et demande explicite toujours signalés.
