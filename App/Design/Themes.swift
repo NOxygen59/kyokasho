@@ -368,16 +368,26 @@ final class ThemeManager: ObservableObject {
         documentSpace = space
         refreshEffectiveTheme()
         // Lecteur fermé (`AppModel.openDocumentId` à nil) : la taille de texte changée pendant la lecture s'applique.
-        if space == nil, textSizePending { textSizePending = false; applyAppearance() }
+        if space == nil { applyTextSizeIfIdle() }
     }
 
-    /// Taille de texte d'iOS changée pendant que le lecteur est ouvert : la reconstruction de la racine recréerait le
-    /// lecteur (PDF rechargé), on l'applique donc à sa fermeture (P-2).
+    /// Taille de texte d'iOS changée, pas encore appliquée. Reconstruire la racine recrée le lecteur (PDF rechargé) et
+    /// ferme toute feuille ouverte (Réglages, tableau de bord, notes…) : on attend un écran sans livre ni feuille, puis
+    /// on réessaie à la fermeture du livre, des Réglages (`applyAppearance`) ou au retour dans l'app (P-2, revue Codex).
+    /// `documentSpace` suit la même condition que l'affichage du lecteur (`showsReader`, document présent).
     private var textSizePending = false
-    private var textSizeObserver: NSObjectProtocol?
+    private var textSizeObservers: [NSObjectProtocol] = []
 
-    private func textSizeDidChange() {
-        if documentSpace == nil { applyAppearance() } else { textSizePending = true }
+    private func applyTextSizeIfIdle() {
+        guard textSizePending, documentSpace == nil, !Self.sheetPresented else { return }
+        textSizePending = false
+        applyAppearance()
+    }
+
+    /// Une feuille, une alerte ou un plein écran est présenté par-dessus la racine.
+    private static var sheetPresented: Bool {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+            .contains { $0.rootViewController?.presentedViewController != nil }
     }
 
     private func refreshEffectiveTheme() {
@@ -429,9 +439,18 @@ final class ThemeManager: ObservableObject {
         refreshEffectiveTheme()
         AppStyle.current = style
         appliedAppearance = appearanceRevision
-        textSizeObserver = NotificationCenter.default.addObserver(
-            forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in Task { @MainActor in self?.textSizeDidChange() } }
+        // Créé une seule fois (`@StateObject` de l'app) : les observateurs vivent autant que l'app. Plusieurs
+        // notifications au même plafond ne reconstruisent rien (`applyAppearance` compare la révision).
+        textSizeObservers = [
+            NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil,
+                                                   queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.textSizePending = true; self?.applyTextSizeIfIdle() }
+            },
+            NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil,
+                                                   queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.applyTextSizeIfIdle() }
+            },
+        ]
     }
 
     /// Choisir un style applique aussi sa palette proposée (décision du 29/10/2026) ; une autre palette peut être

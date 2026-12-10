@@ -25,13 +25,15 @@ class DynamicTypeWiringTests(unittest.TestCase):
         design = re.search(r"func atelierFontDesign\(\).*?\n    \}", ATELIER, re.S).group(0)
         self.assertEqual(design.count("dynamicTypeSize(...DynamicTypeSize.accessibility1)"), 2)
 
-    def test_size_change_rebuilds_after_reader_closes(self):
+    def test_size_change_waits_for_reader_and_sheets(self):
         self.assertIn("UIContentSizeCategory.didChangeNotification", THEMES)
         self.assertIn('"|" + Atelier.textSizeCategory.rawValue', THEMES)
-        change = re.search(r"private func textSizeDidChange\(\) \{.*?\n    \}", THEMES, re.S).group(0)
-        self.assertIn("if documentSpace == nil { applyAppearance() } else { textSizePending = true }", change)
+        idle = re.search(r"private func applyTextSizeIfIdle\(\) \{.*?\n    \}", THEMES, re.S).group(0)
+        self.assertIn("guard textSizePending, documentSpace == nil, !Self.sheetPresented else { return }", idle)
+        self.assertIn("rootViewController?.presentedViewController != nil", THEMES)
+        self.assertIn("UIApplication.didBecomeActiveNotification", THEMES)
         show = re.search(r"func showDocument\(in space: LibrarySpace\?\) \{.*?\n    \}", THEMES, re.S).group(0)
-        self.assertIn("if space == nil, textSizePending { textSizePending = false; applyAppearance() }", show)
+        self.assertIn("if space == nil { applyTextSizeIfIdle() }", show)
 
     def test_library_header_never_truncates_buttons(self):
         header = re.search(r"private var newHeader: some View \{.*?if currentFolder == nil", LIBRARY, re.S).group(0)
