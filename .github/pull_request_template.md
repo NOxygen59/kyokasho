@@ -26,6 +26,7 @@
 
 - [ ] Tests de régression ajoutés pour chaque correction (ou impossibilité expliquée)
 - [ ] Code significatif documenté (noms, DocC, invariants, concurrence, mémoire, persistance)
+- [ ] Nouvelle opération importante : parcours de diagnostic ouvert et erreurs rattrapées signalées, sans donnée personnelle (ou sans objet)
 - [ ] Aucun PDF, modèle, dictionnaire, secret ou journal personnel ajouté
 - [ ] Aucun workflow, déclencheur, artefact, cache ou service payant ajouté ou activé (politique « Zéro dépense »)
 

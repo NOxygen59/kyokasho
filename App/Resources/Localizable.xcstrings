@@ -1,6 +1,41 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Pages introuvables dans ce document : %@. Vérifie le numéro imprimé sur la page.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Pages not found in this document: %@. Check the number printed on the page." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Pages introuvables dans ce document : %@. Vérifie le numéro imprimé sur la page." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "本文档中找不到这些页：%@。请核对页面上印的页码。" } }
+      }
+    },
+    "Pas encore de lecture OvisOCR2 pour : %@. Relance sa lecture dans l'onglet Texte.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No OvisOCR2 reading yet for: %@. Run its reading again in the Text tab." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Pas encore de lecture OvisOCR2 pour : %@. Relance sa lecture dans l'onglet Texte." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "尚无 OvisOCR2 识别结果：%@。请在“文本”标签中重新识别。" } }
+      }
+    },
+    "La feuille de partage n'a pas pu s'ouvrir. Réessaie.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The share sheet could not open. Try again." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "La feuille de partage n'a pas pu s'ouvrir. Réessaie." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法打开共享面板。请重试。" } }
+      }
+    },
+    "Exporter cette conversation": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Export this conversation" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Exporter cette conversation" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "导出此对话" } }
+      }
+    },
+    "Au plus %lld pages sont traitées par question : pose une autre question pour la suite.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "At most %lld pages are handled per question: ask another question for the rest." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Au plus %lld pages sont traitées par question : pose une autre question pour la suite." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "每个问题最多处理 %lld 页：其余部分请再提一个问题。" } }
+      }
+    },
     "Journal de diagnostic lisible": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Readable diagnostic log" } },

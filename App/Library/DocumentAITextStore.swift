@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import Foundation
 import OCRKit
 
@@ -64,6 +65,19 @@ enum DocumentAITextStore {
         // Une traduction (français, anglais) n'est pas du japonais : jamais normalisée comme tel.
         return !AIPageFile.translationReaders.contains(reader) && OCRTargetLanguage.forDocument(documentId) == .japanese
             ? JapaneseOCRText.normalize(text) : text
+    }
+
+    /// Traduction d'une page pour le chat du livre (PLAN-CHAT-LIVRE-001 E4, revue Codex B5) : fichier absent = page
+    /// pas traduite, silencieux ; toute autre erreur (permission, texte illisible) est signalée, sans chemin ni texte.
+    static func readTranslation(documentId: String, language: String, page: Int) -> String? {
+        do {
+            return try String(contentsOf: url(documentId: documentId, reader: language, page: page), encoding: .utf8)
+        } catch {
+            if !DiagnosticFileError.isMissing(error) {
+                Diagnostics.failure("chat_traduction_lecture", zone: .chat, error: error, documentId: documentId, once: true)
+            }
+            return nil
+        }
     }
 
     static func write(_ text: String, documentId: String, reader: String, page: Int) throws {
