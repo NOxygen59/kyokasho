@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import GLMOCRKit
 import OCRKit
 import ReaderCore
@@ -13,7 +14,7 @@ import UIKit
 ///
 /// Depuis le 10/11/2026, chaque ligne dit aussi **pourquoi** la minute coûte cher : processeur de l'app, écran allumé,
 /// état thermique en clair, teinte de page, modèles IA en mémoire, tâches IA, document (8 caractères d'identifiant au
-/// plus) et version. Jamais un titre de document, un texte de page ni une note : le fichier peut être partagé.
+/// plus) et version. Le fichier actif reste local : seule la projection Diagnostic E5 peut être partagée.
 @MainActor
 final class EnergyMeter {
     static let shared = EnergyMeter()
@@ -25,7 +26,7 @@ final class EnergyMeter {
     private var observer: NSObjectProtocol?
     /// Relevé précédent : sert au pourcentage de processeur depuis la dernière ligne. `nil` au lancement, et le temps
     /// de calcul cumulé qui repart de zéro est détecté par `EnergyLog.cpuPercent`.
-    private var previous: EnergySample?
+    private var previous: (generation: UUID, sample: EnergySample)?
 
     /// Au lancement : reprend le relevé s'il était allumé.
     func attach(_ model: AppModel) {
@@ -56,7 +57,7 @@ final class EnergyMeter {
     /// ici, seulement le nom du modèle ou le type d'action.
     private func activity() -> String {
         var parts: [String] = []
-        let models = Set(AITaskCenter.shared.jobs.map { $0.modelId.map(AITaskCenter.modelName) ?? "IA" }).sorted()
+        let models = Set(AITaskCenter.shared.jobs.map { $0.modelId.map(AITaskCenter.diagnosticModelName) ?? "IA" }).sorted()
         if !models.isEmpty { parts.append("IA : " + models.joined(separator: " + ")) }
         if DocumentAnalysisService.shared.progress != nil { parts.append("Analyse du document") }
         if parts.isEmpty { parts.append(model?.openDocumentId != nil ? "Lecture" : "Bibliothèque ou réglages") }
@@ -74,7 +75,8 @@ final class EnergyMeter {
         guard let loaded = status.loaded else { return "" }
         let specs: [(ModelSpec, String)] = [(.ovisocr2, "OvisOCR2"), (.glmocr, "GLM-OCR"),
                                             (.qwen3vl4b, "Qwen3-VL"), (.qwen35chat4b, "Qwen3.5")]
-            + LocalModels.specs().map { ($0, $0.title) }   // modèles importés (PLAN-MODLOC-001, E3)
+            // Modèles importés (PLAN-MODLOC-001, E3) : jamais nommés dans le relevé (PLAN-DIAG-001, DEC-01).
+            + LocalModels.specs().map { ($0, "modèle importé") }
         return specs.filter { ModelStore.shared.directory($0.0) == loaded }.map(\.1).joined(separator: "+")
     }
 
@@ -84,6 +86,7 @@ final class EnergyMeter {
     }
 
     private func record() async {
+        let generation = Diagnostics.store.energyRevision
         let device = UIDevice.current
         var usage = rusage()
         getrusage(RUSAGE_SELF, &usage)
@@ -94,53 +97,43 @@ final class EnergyMeter {
                                   lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
                                   brightness: Double(UIScreen.main.brightness), cpuSeconds: cpu,
                                   memoryMB: Diagnostics.footprintMB(), activity: activity())
-        sample.cpuPercent = EnergyLog.cpuPercent(previous: previous, sample)
+        sample.cpuPercent = EnergyLog.cpuPercent(previous: previous?.generation == generation ? previous?.sample : nil, sample)
         sample.screen = UIApplication.shared.applicationState == .active ? .active : .background
         sample.tone = model?.openDocumentId == nil ? "" : PageTone.current.rawValue
         sample.aiTasks = aiTasks
-        // 8 caractères au plus, et rien hors du lecteur : ce fichier peut être partagé.
-        sample.document = model?.openDocumentId.map { String($0.prefix(EnergyLog.documentPrefix)) } ?? ""
+        // 8 caractères au plus, et rien hors du lecteur. La référence ne sort pas dans l'export.
+        // Référence salée, pas un préfixe de l'empreinte du fichier (PLAN-DIAG-001, DEC-01).
+        sample.document = model?.openDocumentId.map(Diagnostics.ref) ?? ""
         sample.appVersion = Self.version
-        sample.loadedModels = loadedModels(await GLMOCREngine.status())
-        previous = sample
-        EnergyFile.append(EnergyLog.line(sample))
+        let status = await GLMOCREngine.status()
+        guard Diagnostics.store.energyRevision == generation else { return }
+        sample.loadedModels = loadedModels(status)
+        previous = (generation, sample)
+        EnergyFile.append(EnergyLog.line(sample), generation: generation)
     }
 }
 
 /// Fichier du relevé, lu et écrit sur une seule file (jamais une lecture pendant une rotation), hors du fil principal.
 enum EnergyFile {
-    static var url: URL { Diagnostics.folder.appendingPathComponent("energie.csv") }
-    private static let queue = DispatchQueue(label: "fr.noxygen59.kyokasho.energy")
+    private static var queue: DispatchQueue { Diagnostics.store.diskQueue }
     /// Au-delà, la seconde moitié est gardée (la ligne coupée est ignorée à la lecture). Réglé **au-dessus** du seuil
     /// d'alerte de 1 Mo (`DiagnosticFiles.energyRotationBytes`) : autrement, la bannière de taille ne resterait jamais.
     private static let limit = DiagnosticFiles.energyRotationBytes
 
-    static func append(_ line: String) {
-        let file = url
+    static func append(_ line: String, generation: UUID) {
+        // Rejeté dès l'arrivée si la mise à l'écart n'a pas réussi, puis revérifié sur la file (revue R2 passage 3).
+        guard Diagnostics.filesReady else { return }
         queue.async {
-            let fm = FileManager.default
-            try? fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            if let size = (try? fm.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.intValue, size > limit,
-               let data = try? Data(contentsOf: file) {
-                // Trop gros : on garde la seconde moitié, à partir du début d'une ligne (`EnergyLog.rotated`).
-                try? EnergyLog.rotated(data, keeping: limit / 2).write(to: file)
-            }
-            if let handle = try? FileHandle(forWritingTo: file) {
-                handle.seekToEndOfFile()
-                handle.write(Data((line + "\n").utf8))
-                try? handle.close()
-            } else {
-                try? Data((EnergyLog.header + "\n" + line + "\n").utf8).write(to: file)
-            }
+            // Revérifié dans le store sur la file ; trop gros : on garde la seconde moitié, à partir du début d'une
+            // ligne (`EnergyLog.rotated`).
+            Diagnostics.store.appendEnergy(line, generation: generation, header: EnergyLog.header, limit: limit) { EnergyLog.rotated($0, keeping: $1) }
         }
     }
 
-    static func samples() -> [EnergySample] {
-        queue.sync { EnergyLog.parse((try? Data(contentsOf: url)) ?? Data()) }
-    }
-
-    static func erase() {
-        queue.sync { try? FileManager.default.removeItem(at: url) }
+    static func samples() async -> [EnergySample] {
+        guard Diagnostics.filesReady else { return [] }
+        let data = await Diagnostics.store.readOnDisk { Diagnostics.store.captureEnergyForSummary(byteLimit: limit) }
+        return EnergyLog.parse(data)
     }
 }
 
@@ -158,10 +151,12 @@ struct EnergySummaryView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var report: Report?
+    @State private var refreshID = UUID()
 
     var body: some View {
         NavigationStack {
             List {
+                if Diagnostics.filesReady { DiagnosticExportButton() }
                 if let report {
                     if report.activities.isEmpty {
                         Group {
@@ -222,19 +217,27 @@ struct EnergySummaryView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    ShareLink(item: EnergyFile.url) { Label("Partager", systemImage: "square.and.arrow.up") }
-                }
             }
-            .task {
-                let samples = await Task.detached { EnergyFile.samples() }.value
-                report = await Task.detached(priority: .userInitiated) {
-                    Report(count: samples.count, activities: EnergyLog.summary(samples),
-                           bands: EnergyLog.brightnessSummary(samples),
-                           sessions: Array(EnergyLog.sessions(samples).prefix(30)))
-                }.value
+            .task(id: refreshID) { await loadReport() }
+            .onReceive(NotificationCenter.default.publisher(for: .diagnosticEnergyErased)) { _ in
+                report = nil
+                refreshID = UUID()
             }
         }
+    }
+
+    private func loadReport() async {
+        guard !Task.isCancelled else { return }
+        let ticket = refreshID
+        let generation = Diagnostics.store.energyRevision
+        let result = await Task.detached(priority: .userInitiated) {
+            let samples = await EnergyFile.samples()
+            return Report(count: samples.count, activities: EnergyLog.summary(samples),
+                          bands: EnergyLog.brightnessSummary(samples),
+                          sessions: Array(EnergyLog.sessions(samples).prefix(30)))
+        }.value
+        guard !Task.isCancelled, ticket == refreshID, generation == Diagnostics.store.energyRevision else { return }
+        report = result
     }
 
     private func rate(_ value: Double?) -> String {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import GLMOCRKit
 import OCRKit
 import PDFKit
@@ -50,13 +51,9 @@ enum DocumentExport {
         var usesPages: Bool { self != .original && self != .cards && self != .package }
     }
 
-    /// Ce qu'il faut lire dans la base, pris sur le fil principal (la base est partagée).
-    struct Annotations: Sendable {
-        var highlights: [Highlight] = []
-        var comments: [PageComment] = []
-        var ink: [Int: Data] = [:]
-        var ocr: [Int: OCRPage] = [:]
-    }
+    /// Ce qu'il faut lire dans la base, pris sur le fil principal (la base est partagée). Type et lecture dans le paquet
+    /// (`ExportReads.annotations`, PLAN-DIAG-001 E3 tranche 6) : une lecture de la base qui échoue arrête l'export.
+    typealias Annotations = ExportAnnotations
 
     /// Échec déjà expliqué à l'utilisateur (revue DeepSeek #11) : l'export des cartes repart de ce qui a été lu sur le
     /// fil principal ; si ces cartes ont disparu entre-temps (écran d'export rouvert, cartes supprimées), le message
@@ -80,33 +77,16 @@ enum DocumentExport {
         return cleaned.isEmpty ? "Kyokasho" : String(cleaned.prefix(80))
     }
 
-    static func annotations(_ database: AppDatabase, documentId: String, pages: ClosedRange<Int>) -> Annotations {
-        var a = Annotations()
-        a.highlights = ((try? database.highlights(documentId: documentId)) ?? []).filter { pages.contains($0.pageIndex) }
-        a.comments = ((try? database.comments(documentId: documentId)) ?? []).filter { pages.contains($0.pageIndex) }
-        for page in pages {
-            if let ink = try? database.inkDrawing(documentId: documentId, pageIndex: page) { a.ink[page] = ink.data }
-        }
-        // OCR le plus récent de chaque page (corrections à la main comprises).
-        let records = ((try? database.ocrResults(documentId: documentId)) ?? []).filter { pages.contains($0.pageIndex) }
-        for record in records.sorted(by: { $0.createdAt < $1.createdAt }) {
-            if let page = try? JSONDecoder().decode(OCRPage.self, from: record.json), !page.lines.isEmpty {
-                a.ocr[record.pageIndex] = page
-            }
-        }
-        return a
-    }
-
     // MARK: PDF annoté / images
 
     /// Dessine les annotations d'une page dans le repère PDF de la page (y vers le haut), après
     /// `context.concatenate(page.transform(for: .cropBox))`.
-    static func drawAnnotations(page index: Int, _ a: Annotations, in ctx: CGContext) {
+    static func drawAnnotations(page index: Int, _ a: Annotations, documentId: String, in ctx: CGContext) {
         for h in a.highlights where h.pageIndex == index {
             ctx.setFillColor(h.color.uiColor.withAlphaComponent(0.35).cgColor)
             for r in h.rects { ctx.fill(CGRect(x: r.x, y: r.y, width: r.width, height: r.height)) }
         }
-        if let data = a.ink[index], let drawing = try? PKDrawing(data: data), !drawing.strokes.isEmpty {
+        if let data = a.ink[index], let drawing = ExportReads.drawing(data, documentId: documentId), !drawing.strokes.isEmpty {
             // Encre en repère de page ; l'image de PencilKit a l'axe y vers le bas : retournée pour le repère PDF.
             let rect = drawing.bounds.insetBy(dx: -2, dy: -2)
             let image = drawing.image(from: rect, scale: 3)
@@ -157,10 +137,10 @@ enum DocumentExport {
         // la préparation a échoué, l'export s'arrête avec un message au lieu de décaler les annotations.
         let pages = (0..<original.pageCount).compactMap { original.page(at: $0) }
         let heights = pages.map { PageEqualization.displayedHeight(box: $0.bounds(for: .cropBox), rotation: $0.rotation) }
-        let stored = (try? database.equalizationReference(documentId: documentId)).flatMap { $0 }.map { CGFloat($0) }
+        let stored = ExportReads.equalizationReference(database, documentId: documentId).map { CGFloat($0) }
         if let common = stored ?? PageEqualization.commonHeight(heights),
            heights.contains(where: { PageEqualization.factor(height: $0, common: common) != nil }) {
-            Diagnostics.error("export : pages égalisées indisponibles pour \(documentId)", "export")
+            // E4 lot L2 : cet échec devient l'issue du parcours d'export (étape `export_egalisation`), réservée une seule fois.
             throw ExportPreparationFailed()
         }
         return original
@@ -198,7 +178,7 @@ enum DocumentExport {
             page.draw(with: .cropBox, to: ctx)
             ctx.saveGState()
             ctx.concatenate(page.transform(for: .cropBox))
-            drawAnnotations(page: index, a, in: ctx)
+            drawAnnotations(page: index, a, documentId: documentId, in: ctx)
             ctx.restoreGState()
             ctx.endPage()
             progress(k + 1)
@@ -261,7 +241,7 @@ enum DocumentExport {
                     ctx.scaleBy(x: scale, y: -scale)
                     page.draw(with: .cropBox, to: ctx)
                     ctx.concatenate(page.transform(for: .cropBox))
-                    drawAnnotations(page: index, a, in: ctx)
+                    drawAnnotations(page: index, a, documentId: documentId, in: ctx)
                 }
                 let name = String(format: "p%04d", index + 1) + (labels[index].map { "-\($0)" } ?? "") + ".png"
                 try image.pngData()?.write(to: folder.appendingPathComponent(baseName(name)))
@@ -290,7 +270,7 @@ enum DocumentExport {
         for index in pages {
             let label = labels[index] ?? String(index + 1)
             out += String(localized: "\n---\n\n## Page \(label)\n\n")
-            if let ai = try? String(contentsOf: aiFile(index), encoding: .utf8), !ai.isEmpty {
+            if let ai = ExportReads.text(aiFile(index), step: "export_lecture_ia_illisible", documentId: documentId), !ai.isEmpty {
                 // Images de la mise en page IA : leurs coordonnées n'ont pas de sens hors de l'app.
                 out += ai.replacingOccurrences(of: "<img[^>]*>", with: "", options: .regularExpression) + "\n"
             } else if let ocr = a.ocr[index] {
@@ -298,11 +278,12 @@ enum DocumentExport {
             } else {
                 out += String(localized: "_(page pas encore lue)_\n")
             }
-            if let fr = try? String(contentsOf: frenchFile(index), encoding: .utf8), !fr.isEmpty {
+            if let fr = ExportReads.text(frenchFile(index), step: "export_traduction_fr_illisible", documentId: documentId), !fr.isEmpty {
                 out += String(localized: "\n### Traduction\n\n") + fr.replacingOccurrences(of: "<img[^>]*>", with: "", options: .regularExpression) + "\n"
             }
             // Traduction anglaise, si la page en a une (en plus ou à la place de la française).
-            if let englishFile, let en = try? String(contentsOf: englishFile(index), encoding: .utf8), !en.isEmpty {
+            if let englishFile, let en = ExportReads.text(englishFile(index), step: "export_traduction_en_illisible", documentId: documentId),
+               !en.isEmpty {
                 out += String(localized: "\n### Translation (English)\n\n") + en.replacingOccurrences(of: "<img[^>]*>", with: "", options: .regularExpression) + "\n"
             }
             let highlights = a.highlights.filter { $0.pageIndex == index && !$0.text.isEmpty }
@@ -335,6 +316,8 @@ struct DocumentExportSheet: View {
     /// Export en cours (annulé si la feuille se ferme) et son numéro : un résultat d'un export remplacé est ignoré.
     @State private var task: Task<Void, Never>?
     @State private var run = UUID()
+    /// E4 lot L2 : préparation dont la fenêtre a été fermée (sert seulement au diagnostic : `succes` ou `export_ferme`).
+    @State private var closedRun: UUID?
 
     var body: some View {
         NavigationStack {
@@ -393,9 +376,9 @@ struct DocumentExportSheet: View {
             }
             .navigationTitle("Exporter « \(document.title) »")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { closedRun = run; dismiss() } } }
             .onAppear { last = max(1, document.pageCount) }
-            .onDisappear { task?.cancel() }
+            .onDisappear { closedRun = run; task?.cancel() }
             .onChange(of: first) { _ in result = nil }
             .onChange(of: last) { _ in result = nil }
         }
@@ -407,23 +390,52 @@ struct DocumentExportSheet: View {
         task?.cancel()
         run = UUID()
         let runId = run, doc = document, source = model.storage.url(for: document.id)
+        // PLAN-DIAG-001 E4 lot L2 (`E4-CONTRAT-v5.md` § 3) : un parcours par « Préparer le fichier », issue réservée une seule fois.
+        let journey = DiagnosticJourney(.export, "export", ref: DiagnosticCenter.shared.ref(doc.id))
         let pages = (first - 1)...(max(first, last) - 1)
         let name = DocumentExport.baseName(doc.title)
         let labels = Dictionary(uniqueKeysWithValues: pages.map { ($0, doc.pageLabel($0)) })
         let format = format
         // Lu ici (base et cartes partagées avec l'app), écrit hors du fil principal.
-        let rotations = ((try? model.database.pageTransforms(documentId: doc.id)) ?? [:]).mapValues(\.rotation)
-        let annotations = format == .annotated || format == .images || format == .markdown
-            ? DocumentExport.annotations(model.database, documentId: doc.id, pages: pages) : DocumentExport.Annotations()
+        let rotations = ExportReads.pageTransforms(model.database, documentId: doc.id).mapValues(\.rotation)
+        // Une lecture de la base qui échoue arrête l'export ici, avant tout fichier (AV-DIAG-007, choix de NOxygen59) :
+        // sinon le fichier sortirait sans surlignages, notes, encre ou texte, sans rien dire.
+        let annotations: DocumentExport.Annotations
+        // Lectures préalables déplacées dans `ReaderCore/ExportPreflight` (E4 option A, A3, AV-DIAG-013) : l'écran
+        // garde ses messages ; une seule issue est réservée, et les replis captés gardent leur niveau.
+        let forward: ExportPreflight.Capture = { DiagnosticCenter.shared.emit($0.level, $0) }
+        if format == .annotated || format == .images || format == .markdown {
+            switch ExportPreflight.annotations(journey: journey, forward: forward, read: { capture in
+                try ExportReads.annotations(model.database, documentId: doc.id, pages: pages, report: capture)
+            }) {
+            case .ready(let read): annotations = read
+            case .stopped:
+                self.error = String(localized: "Les annotations de ce document n'ont pas pu être lues : l'export est arrêté pour ne pas produire un fichier incomplet. Partage le journal de diagnostic.")
+                return
+            case .silent, .refusedNoTemplate, .refusedNoCard: return
+            }
+        } else {
+            annotations = DocumentExport.Annotations()
+        }
         var cards: (cards: [StudyCard], template: NoteTemplate, mediaRoot: URL)?
         if format == .cards {
-            guard let template = review.defaultTemplate, let templateId = template.id else {
-                error = String(localized: "Aucun modèle de carte."); return
+            // Modèle par défaut **et** son identifiant, sinon refus sans lecture (comme avant).
+            let picked = review.defaultTemplate.flatMap { template in template.id.map { (template, $0) } }
+            switch ExportPreflight.cards(journey: journey, hasTemplate: picked != nil, forward: forward, read: { capture in
+                guard let picked else { preconditionFailure("ExportPreflight.cards ne lit pas sans modèle") }
+                return try ReviewStoreReads.exportCards(review.store, documentId: doc.id, templateId: picked.1,
+                                                        report: capture)
+            }) {
+            case .ready(let list):
+                guard let picked else { preconditionFailure("cartes rendues sans modèle") }
+                cards = (list, picked.0, review.store.mediaRoot)
+            case .refusedNoTemplate: error = String(localized: "Aucun modèle de carte."); return
+            case .stopped:
+                error = String(localized: "Les cartes de ce document n'ont pas pu être lues. Partage le journal de diagnostic.")
+                return
+            case .refusedNoCard: error = String(localized: "Aucune carte créée depuis ce document."); return
+            case .silent: return
             }
-            let list = ((try? review.store.cards(limit: 1_000_000)) ?? [])
-                .filter { $0.templateId == templateId && $0.sourceDocumentId == doc.id }
-            guard !list.isEmpty else { error = String(localized: "Aucune carte créée depuis ce document."); return }
-            cards = (list, template, review.store.mediaRoot)
         }
         // Paquet complet : valeurs de l'app lues ici, fichier écrit hors du fil principal.
         let database = model.database
@@ -440,8 +452,11 @@ struct DocumentExportSheet: View {
             let report: @Sendable (Int) -> Void = { n in
                 Task { @MainActor in if run == runId, working != nil { working = (n, total) } }
             }
+            // D-6 (amendement du 10/12/2026) : dossier de ce run, effacé plus bas s'il ne peut plus être partagé.
+            var made: URL?
             let outcome = Result<URL, Error> {
                 let folder = try DocumentExport.folder()
+                made = folder
                 switch format {
                 case .original:
                     let url = folder.appendingPathComponent(name + ".pdf")
@@ -480,7 +495,18 @@ struct DocumentExportSheet: View {
                     return url
                 }
             }
+            let madeFolder = made
             await MainActor.run {
+                // E4 lot L2 : l'ancien parcours finit toujours (remplacé, fermé, panne, adopté) ; jamais le nouveau.
+                var failure: Error?
+                if case .failure(let e) = outcome { failure = e }
+                ExportJourneyConclusion.decide(replaced: run != runId, closed: closedRun == runId, error: failure,
+                                               preparationFailed: failure is DocumentExport.ExportPreparationFailed).close(journey)
+                // D-6 : remplacé, fermé ou en échec, ce dossier ne sera jamais partagé ; effacé hors du fil principal.
+                if let madeFolder, run != runId || closedRun == runId || failure != nil {
+                    Task.detached { try? FileManager.default.removeItem(at: madeFolder) }
+                }
+                if closedRun == runId { return }  // D-6 : fenêtre fermée, son fichier n'est jamais proposé.
                 guard run == runId else { return }
                 working = nil
                 switch outcome {

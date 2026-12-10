@@ -136,40 +136,37 @@ public struct AIModelStatus: Sendable {
 }
 
 /// Modèle chargé à la demande (chargement ≈ quelques secondes), libéré après `idleDelay` sans lecture.
-actor GLMModel {
+/// Façade sans isolation propre (E4 L11) : l'état et les décisions sont dans l'acteur `ModelSlot` ; ici, seulement les
+/// effets MLX et la transmission directe de chaque appel.
+final class GLMModel: Sendable {
     static let shared = GLMModel()
     /// Sans lecture pendant ce temps, le modèle est libéré (≈ 1,5 à 3 Go rendus à l'iPad).
     static let idleDelay: Duration = .seconds(45)
-    private var loaded: (URL, ModelContainer)?
-    /// Lectures en cours : jamais de libération pour inactivité tant qu'il y en a une.
-    private var users = 0
-    private var idleTask: Task<Void, Never>?
-    /// Dernière utilisation de chaque modèle (page de chaque IA dans les Réglages).
-    private var lastUse: [URL: Date] = [:]
-    /// Chargement en cours : un second appel pour le même modèle attend celui-ci (jamais deux chargements).
-    private var loading: (URL, Task<ModelContainer, Error>)?
-
-    /// Un seul modèle en mémoire à la fois (GLM-OCR ou OvisOCR2) : changer de dossier libère l'autre.
-    func container(directory: URL, extraEOSTokens: Set<String> = ["<|endoftext|>", "<|user|>", "<|observation|>"]) async throws -> ModelContainer {
-        if let loaded, loaded.0 == directory { return loaded.1 }
-        if let loading, loading.0 == directory { return try await loading.1.value }
-        loading?.1.cancel()
-        if loaded != nil { loaded = nil; MLX.GPU.clearCache() }
-        // Mémoire GPU de travail limitée : l'iPad garde de la place pour le reste de l'app.
-        MLX.GPU.set(cacheLimit: 256 * 1024 * 1024)
-        let task = Task {
+    private let slot = ModelSlot<ModelContainer>(effects: .init(
+        load: { directory, extraEOSTokens in
             try await VLMModelFactory.shared.loadContainer(
                 from: LocalOnly(), using: TransformersTokenizerLoader(),
                 // Fin de réponse GLM : <|endoftext|> (59246) et <|user|> (59253), cf. `eos_token_id` du modèle.
                 configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))
-        }
-        loading = (directory, task)
-        let container = try await task.value
-        // Pendant le chargement, un autre modèle a pu être demandé ou la mémoire libérée : on ne garde pas celui-ci.
-        guard loading?.0 == directory, !task.isCancelled else { return container }
-        loading = nil
-        loaded = (directory, container)
-        return container
+        },
+        // Mémoire GPU de travail limitée : l'iPad garde de la place pour le reste de l'app.
+        prepare: { MLX.GPU.set(cacheLimit: 256 * 1024 * 1024) },
+        clearCache: { MLX.GPU.clearCache() },
+        idleSleep: { try? await Task.sleep(for: GLMModel.idleDelay) },
+        gpu: {
+            #if targetEnvironment(simulator)
+            // Le simulateur n'a pas de Metal pour MLX : lire sa mémoire fait planter l'app au lancement (abort dans
+            // `mlx::core::metal::Device`). Le simulateur sert aux tests d'interface ; l'IA locale se teste sur l'iPad.
+            (0, 0)
+            #else
+            (MLX.GPU.activeMemory / 1_048_576, MLX.GPU.cacheMemory / 1_048_576)
+            #endif
+        },
+        sink: .app))
+
+    /// Un seul modèle en mémoire à la fois (GLM-OCR ou OvisOCR2) : changer de dossier libère l'autre.
+    func container(directory: URL, extraEOSTokens: Set<String> = ["<|endoftext|>", "<|user|>", "<|observation|>"]) async throws -> ModelContainer {
+        try await slot.container(directory: directory, extraEOSTokens: extraEOSTokens)
     }
 
     /// Prête le modèle à `body` le temps d'une lecture : compté comme utilisé, puis cache GPU vidé et libération
@@ -188,47 +185,17 @@ actor GLMModel {
     }
 
     func acquire(directory: URL, extraEOSTokens: Set<String>) async throws -> ModelContainer {
-        users += 1
-        lastUse[directory] = Date()
-        idleTask?.cancel()
-        idleTask = nil
-        do { return try await container(directory: directory, extraEOSTokens: extraEOSTokens) } catch {
-            release()
-            throw error
-        }
+        try await slot.acquire(directory: directory, extraEOSTokens: extraEOSTokens)
     }
 
-    func release() {
-        users = max(0, users - 1)
-        // Mémoire de travail de la lecture (images, cache clé-valeur) rendue tout de suite.
-        MLX.GPU.clearCache()
-        guard users == 0 else { return }
-        idleTask?.cancel()
-        idleTask = Task {
-            try? await Task.sleep(for: Self.idleDelay)
-            guard !Task.isCancelled else { return }
-            self.unloadIfIdle()
-        }
-    }
+    func release() async { await slot.release() }
 
-    func unloadIfIdle() {
-        guard users == 0, loaded != nil || loading != nil else { return }
-        unload()
-    }
+    func unloadIfIdle() async { await slot.unloadIfIdle() }
 
-    func status() -> AIModelStatus {
-        AIModelStatus(loaded: loaded?.0, loading: loading?.0, inUse: users > 0, lastUse: lastUse,
-                      gpuActiveMB: MLX.GPU.activeMemory / 1_048_576, gpuCacheMB: MLX.GPU.cacheMemory / 1_048_576)
-    }
+    func status() async -> AIModelStatus { await slot.status() }
 
     /// Libère le modèle (tous, ou seulement s'il s'agit de `directory`).
-    func unload(directory: URL? = nil) {
-        if let directory, loaded?.0 != directory, loading?.0 != directory { return }
-        loading?.1.cancel()
-        loading = nil
-        loaded = nil
-        MLX.GPU.clearCache()
-    }
+    func unload(directory: URL? = nil) async { await slot.unload(directory: directory) }
 
     /// Une ligne d'image → texte (décodage glouton, température 0).
     static func read(_ image: CGImage, container: ModelContainer, maxTokens: Int) async throws -> String {

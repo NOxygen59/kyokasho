@@ -16,6 +16,14 @@ struct KyokashoApp: App {
         UNUserNotificationCenter.current().delegate = NoteNotificationDelegate.shared
         // Avant tout : journal de diagnostic et gestionnaire d'erreurs MLX (message noté avant un arrêt).
         Diagnostics.start()
+        // PLAN-DIAG-001 E2a : session du processus (constat « non clôturée » du lancement précédent, puis suivi).
+        DiagnosticSessionController.shared.install()
+        // PLAN-DIAG-001 E2e : sonde du fil principal, en mode diagnostic seulement (DEC-03 A).
+        DiagnosticMainThreadMonitor.updateActivation()
+        // PLAN-DIAG-001 E2f : MetricKit seulement si l'essai a été allumé dans Réglages › Diagnostic.
+        DiagnosticMetricKit.apply()
+        // E4 L7 : racine du lancement, après le centre et avant la restauration ; reprise et fermée par AppModel.init.
+        LaunchJourney.begin()
         // Restauration préparée (#51) : appliquée avant que la moindre base soit ouverte.
         LibraryBackupService.applyPendingRestoreOnce()
         // Avant toute lecture du fond des pages (`@AppStorage`, `PageTone.current`) : valeurs retirées remplacées.
@@ -58,15 +66,18 @@ struct KyokashoApp: App {
                     }
                 }
                 #endif
-                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
-                    Diagnostics.alert("mémoire basse : caches et modèles libérés (empreinte \(Int(Diagnostics.footprintMB())) Mo)", "mémoire")
-                    model.thumbnails.trim()
-                    ONNXEngines.unload()
-                    PDFPool.release()
-                    ScanSharpening.clearMemory()
-                    FuriganaLayer.clearMemory()
-                    ToneCache.clear()
-                    Task { await GLMOCREngine.unload() }
+                .onAppear {
+                    // PLAN-DIAG-001 E2c : un seul observateur de la pression mémoire pour le processus (et non un par
+                    // fenêtre) ; empreinte relevée avant les libérations, qui restent les mêmes, une fois par alerte.
+                    DiagnosticSessionController.shared.installMemoryObserver { [weak model] in
+                        model?.thumbnails.trim()
+                        ONNXEngines.unload()
+                        PDFPool.release()
+                        ScanSharpening.clearMemory()
+                        FuriganaLayer.clearMemory()
+                        ToneCache.clear()
+                        Task { await GLMOCREngine.unload() }
+                    }
                 }
         }
     }
@@ -82,6 +93,11 @@ struct RootView: View {
     @State private var retryingStorage = false
     /// N4 (revue R2) : confirmation avant de mettre un journal refusé de côté.
     @State private var confirmingAside = false
+
+    /// Seulement sur l'accueil ; sur l'écran de reprise ou pendant une lecture, la question reste en file.
+    private var showsCategoryQuestion: Bool {
+        !showsReader && model.storageRecoveryError == nil && !model.categoryQuestions.isEmpty
+    }
 
     private var showsReader: Bool {
         guard model.storageRecoveryError == nil, let id = model.openDocumentId else { return false }
@@ -142,7 +158,7 @@ struct RootView: View {
         // Tâches IA toujours en cours ; le moniteur de la bibliothèque est ancré à droite de la liste (recette 63).
         .overlay(alignment: .bottomLeading) { ActivityDock(showsMonitor: false).padding(Atelier.gap) }
         .allowsHitTesting(!showsReader)
-        .accessibilityHidden(showsReader)
+        .accessibilityHidden(showsReader || showsCategoryQuestion)
         .task { AppUpdate.shared.checkAtLaunch(); MorphologyService.shared.loadIfInstalled(); EnergyMeter.shared.attach(model) }
         .overlay {
             // Différer visite et nouveautés pendant la lecture sans démonter la bibliothèque.
@@ -175,10 +191,15 @@ struct RootView: View {
                 }
             }
         }
+        .overlay { if showsCategoryQuestion { CategoryQuestionCard().atelierFontDesign() } }
+        .overlay(alignment: .top) { if showsReader { CategoryQuestionNotice().atelierFontDesign() } }
         // Permanente et non fermable : un seul ancrage, au-dessus des bannières propres à chaque écran.
+        // Posée après la question de catégorie, donc hors de son voile : neutralisée à part.
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.storageRecoveryError == nil {
                 DiagnosticSizeBanner()
+                    .allowsHitTesting(!showsCategoryQuestion)
+                    .accessibilityHidden(showsCategoryQuestion)
             }
         }
         .onAppear {
@@ -253,7 +274,7 @@ private enum MacInitialWindow {
         restrictions.minimumSize = appSize
         restrictions.maximumSize = appSize
         scene.requestGeometryUpdate(.Mac(systemFrame: frame)) { error in
-            Diagnostics.error("fenêtre Mac : \(error.localizedDescription)", "app")
+            Diagnostics.error("fenêtre Mac : \(Diagnostics.describe(error))", "app")
         }
         try? await Task.sleep(nanoseconds: 500_000_000)
         restrictions.minimumSize = minimum

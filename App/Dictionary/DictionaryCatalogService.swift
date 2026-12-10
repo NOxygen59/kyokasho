@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import DictionaryKit
 import Foundation
 import Network
@@ -67,21 +68,26 @@ final class DictionaryCatalogService: ObservableObject {
         let report: @Sendable (Phase) -> Void = { phase in
             Task { @MainActor in if self.generation == run, self.working?.id == entry.id { self.working = (entry.id, phase) } }
         }
+        // E4 L6 : une racine par dictionnaire ; l'issue d'un échec ou d'une annulation porte l'étape atteinte.
+        let journey = DiagnosticJourney(.dictionnaire, "dictionnaire_catalogue")
         task = Task { [weak self] in
+            var stage: StaticString = "catalogue_index"
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("DictionaryDownload-\(UUID().uuidString)", isDirectory: true)
-            defer { try? FileManager.default.removeItem(at: folder) }
+            defer { DictionaryOperations.removeTemporary(folder) } // E3 site 21
             do {
                 let (indexData, _) = try await URLSession.shared.data(from: entry.indexURL)
                 let index = try YomitanIndex.decode(indexData)
                 guard let download = index.downloadUrl, download.scheme == "https" else {
                     throw URLError(.badURL)
                 }
+                stage = "catalogue_telechargement"
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let zip = folder.appendingPathComponent("\(entry.id).zip")
                 try await Self.download(download, to: zip, expected: entry.approxBytes) { fraction in
                     report(.download(fraction))
                 }
                 try Task.checkCancellation()
+                stage = "catalogue_import"
                 self?.working = (entry.id, .importing(0))
                 var last = Date.distantPast
                 let importing = Task.detached(priority: .userInitiated) {
@@ -99,25 +105,32 @@ final class DictionaryCatalogService: ObservableObject {
                 }
                 // Mise à jour : l'ancienne version part, la nouvelle prend sa place dans l'ordre.
                 if let previous, let oldId = previous.id, previous.title != index.title {
-                    try? await Task.detached { try database.deleteDictionary(id: oldId) }.value
+                    _ = await Task.detached { // E3 site 22 : nouvelle version gardée, installation poursuivie
+                        DictionaryOperations.delete(database, id: oldId, step: "catalogue_ancienne_version_non_retiree")
+                    }.value
                     model.reload()
                     var list = model.dictionaries
                     if let new = list.firstIndex(where: { $0.title == index.title }) {
                         let item = list.remove(at: new)
                         list.insert(item, at: min(previous.priority, list.count))
-                        try? database.setOrder(list.compactMap(\.id))
+                        DictionaryOperations.setOrder(database, list.compactMap(\.id), step: "catalogue_ordre_non_enregistre") // E3 site 23
                     }
                 }
+                journey.succeed("dictionnaire_catalogue", counts: [DiagnosticCount("remplace", previous == nil ? 0 : 1)])
                 self?.updates[entry.id] = nil
-                Diagnostics.log("dictionnaires : « \(index.title) » installé depuis le catalogue", "dictionnaire")
+                Diagnostics.log("dictionnaires : un dictionnaire du catalogue installé", "dictionnaire")
             } catch is CancellationError {
+                journey.cancel(stage)
             } catch DictionaryImporter.ImportError.cancelled {
                 // Import arrêté par « Annuler » : l'importeur a retiré ce qu'il avait commencé, pas une erreur.
+                journey.cancel(stage)
             } catch let error as URLError where error.code == .cancelled {
                 // Téléchargement arrêté par « Annuler » : pas une erreur.
+                journey.cancel(stage)
             } catch {
+                journey.fail(stage, error)
                 self?.errors[entry.id] = error.localizedDescription
-                Diagnostics.log("dictionnaires : échec « \(entry.name) » — \(error.localizedDescription)", "dictionnaire")
+                Diagnostics.log("dictionnaires : échec d'un dictionnaire du catalogue — \(Diagnostics.describe(error))", "dictionnaire")
             }
             model.reload()
             model.applyFirstLanguage()
@@ -133,7 +146,7 @@ final class DictionaryCatalogService: ObservableObject {
     }
 
     /// Version du lexique fourni dans le paquet (`nil` : app construite sans lui). Lue une fois.
-    static let bundledRevision: String? = BundledLexicon.url().flatMap { try? BundledLexicon.revision(of: $0) }
+    static let bundledRevision: String? = BundledLexicon.url().flatMap { DictionaryOperations.bundledRevision(of: $0) } // E3 site 24
 
     func installedBundled(in model: DictionaryModel) -> DictionaryInfo? {
         model.dictionaries.first { $0.title == BundledLexicon.title }
@@ -151,17 +164,17 @@ final class DictionaryCatalogService: ObservableObject {
             do {
                 var last = Date.distantPast
                 let info = try await Task.detached(priority: .userInitiated) {
-                    try DictionaryImporter(database: database).importDictionary(at: zip) { p in
+                    try DictionaryOperations.importFile(zip, into: database, step: "dictionnaire_fourni") { p in // E4 L6
                         guard Date().timeIntervalSince(last) > 0.1 || p.fraction >= 1 else { return }
                         last = Date()
                         Task { @MainActor in self?.working = (id, .importing(p.fraction)) }
                     }
                 }.value
-                Diagnostics.log("dictionnaires : « \(info.title) » (\(info.revision)) installé depuis l'app", "dictionnaire")
+                Diagnostics.log("dictionnaires : lexique fourni installé", "dictionnaire")
             } catch is CancellationError {
             } catch {
                 self?.errors[id] = error.localizedDescription
-                Diagnostics.log("dictionnaires : échec du lexique fourni — \(error.localizedDescription)", "dictionnaire")
+                Diagnostics.log("dictionnaires : échec du lexique fourni — \(Diagnostics.describe(error))", "dictionnaire")
             }
             model.reload()
             model.applyFirstLanguage()
@@ -297,16 +310,12 @@ final class DictionaryCatalogService: ObservableObject {
 
     /// Index publiés des dictionnaires installés ; `reached` : au moins un site a répondu.
     private func publishedUpdates(model: DictionaryModel) async -> (found: [String: YomitanIndex], reached: Bool) {
-        var found: [String: YomitanIndex] = [:]
-        var reached = false
-        for entry in DictionaryCatalog.entries {
-            guard let installed = installed(entry, in: model),
-                  let (data, _) = try? await URLSession.shared.data(from: entry.indexURL),
-                  let index = try? YomitanIndex.decode(data) else { continue }
-            reached = true
-            if index.isNewer(thanInstalledTitle: installed.title, revision: installed.revision) { found[entry.id] = index }
-        }
-        return (found, reached)
+        // E3 sites 25 et 26 (DictionaryKit) : même boucle, sur l'acteur principal ; échec réseau → pas de décodage ;
+        // JSON illisible → entrée sautée ; `reached` seulement après un index décodé.
+        await DictionaryOperations.publishedUpdates(DictionaryCatalog.entries.map { entry in
+            DictionaryOperations.UpdateCandidate(id: entry.id, indexURL: entry.indexURL,
+                                                 installed: { [weak self] in self?.installed(entry, in: model).map { ($0.title, $0.revision) } })
+        })
     }
 
     /// Lit les index publiés des dictionnaires installés depuis le catalogue (sur demande seulement).
@@ -331,9 +340,7 @@ final class DictionaryCatalogService: ObservableObject {
         defer { session.finishTasksAndInvalidate() }
         let (temp, response) = try await session.download(from: url)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
-        let size = (try? FileManager.default.attributesOfItem(atPath: temp.path)[.size] as? Int64) ?? 0
-        guard size > 0, size < max(expected, 1_000_000) * 4 else { throw URLError(.cannotDecodeContentData) }
-        try FileManager.default.moveItem(at: temp, to: target)
+        try DictionaryOperations.acceptDownload(temp, to: target, expected: expected) // E3 site 27 : même décision, puis déplacement
     }
 
     private final class ProgressDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {

@@ -3,22 +3,60 @@
 
 import CoreGraphics
 import CryptoKit
+import DiagnosticKit
 import Foundation
+
+/// Replis de l'import et du stockage devenus visibles (PLAN-DIAG-001 E3 tranche 3, inventaire
+/// `E3-T3-INVENTAIRE-IMPORT-v2.md`) : l'événement est construit avec l'erreur du `catch`, admis par le filtre si le site
+/// est plafonné, puis transmis. Aucun titre, nom de fichier ni chemin : seulement l'étape, la cause et, si l'identifiant
+/// est déjà en main, sa référence salée.
+enum ImportDiagnostics {
+    typealias Report = @Sendable (DiagnosticEvent) -> Void
+    typealias Fault = @Sendable (String) throws -> Void
+    static let center: Report = { DiagnosticCenter.shared.emit(.erreur, $0) }
+
+    static func fallback(_ step: StaticString, _ zone: DiagnosticZone, _ error: Error, ref documentId: String?,
+                         filter: DiagnosticOnceFilter?, report: Report) {
+        let event = DiagnosticEvent.fallback(step, zone: zone, error: error, ref: documentId.map { DiagnosticCenter.shared.ref($0) })
+        if let filter, !filter.admit(step, event.cause) { return }
+        report(event)
+    }
+}
 
 /// Emplacement des PDF importés : `<racine>/<sha256>.pdf`. Les fichiers ne sont jamais modifiés.
 public struct DocumentStorage: Sendable {
     public let root: URL
+    /// E3 : point d'injection et récepteur réservés aux tests (nil et centre de diagnostic dans l'app), plafond partagé
+    /// par lancement pour les sites lus en boucle.
+    let fault: ImportDiagnostics.Fault?
+    let report: ImportDiagnostics.Report
+    let filter: DiagnosticOnceFilter
 
     public init(root: URL) {
+        self.init(root: root, fault: nil, report: ImportDiagnostics.center, filter: .shared)
+    }
+
+    init(root: URL, fault: ImportDiagnostics.Fault?, report: @escaping ImportDiagnostics.Report, filter: DiagnosticOnceFilter) {
         self.root = root
+        self.fault = fault
+        self.report = report
+        self.filter = filter
     }
 
     public func url(for documentId: String) -> URL {
         root.appendingPathComponent(documentId).appendingPathExtension("pdf")
     }
 
+    /// Retrait du PDF d'un document. Déjà absent : silence ; échec réel : le PDF reste, une ligne (E3 site 1).
     public func remove(documentId: String) {
-        try? FileManager.default.removeItem(at: url(for: documentId))
+        do {
+            try fault?("stockage.retrait")
+            try FileManager.default.removeItem(at: url(for: documentId))
+        } catch {
+            if !DiagnosticFileError.isMissing(error) {
+                ImportDiagnostics.fallback("stockage_pdf_non_efface", .bibliotheque, error, ref: documentId, filter: nil, report: report)
+            }
+        }
     }
 
     /// Fichiers d'un import interrompu par un arrêt brutal (`<UUID>.partial`, `<UUID>.page`). Seuls ces noms privés, assez
@@ -27,13 +65,37 @@ public struct DocumentStorage: Sendable {
     public func removeAbandonedTemporaries(olderThan age: TimeInterval = 3600, now: Date = Date()) -> Int {
         let fm = FileManager.default
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey]
-        guard let files = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: Array(keys)) else { return 0 }
+        let files: [URL]
+        do { // E3 site 2 : racine absente = rien à nettoyer
+            try fault?("import.temporaires_liste")
+            files = try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: Array(keys))
+        } catch {
+            if !DiagnosticFileError.isMissing(error) {
+                ImportDiagnostics.fallback("import_temporaires_liste", .importation, error, ref: nil, filter: nil, report: report)
+            }
+            return 0
+        }
         var removed = 0
         for file in files where ["partial", "page"].contains(file.pathExtension)
             && UUID(uuidString: file.deletingPathExtension().lastPathComponent) != nil {
-            guard let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true,
-                  let date = values.contentModificationDate, now.timeIntervalSince(date) >= age else { continue }
-            if (try? fm.removeItem(at: file)) != nil { removed += 1 }
+            let values: URLResourceValues
+            do { // E3 site 3, plafonné : fichier sauté
+                try fault?("import.temporaire_attributs")
+                values = try file.resourceValues(forKeys: keys)
+            } catch {
+                ImportDiagnostics.fallback("import_temporaire_attributs", .importation, error, ref: nil, filter: filter, report: report)
+                continue
+            }
+            guard values.isRegularFile == true, let date = values.contentModificationDate, now.timeIntervalSince(date) >= age else { continue }
+            do { // E3 site 4, plafonné : fichier gardé, non compté ; déjà absent = silence
+                try fault?("import.temporaire_retrait")
+                try fm.removeItem(at: file)
+                removed += 1
+            } catch {
+                if !DiagnosticFileError.isMissing(error) {
+                    ImportDiagnostics.fallback("import_temporaire_non_efface", .importation, error, ref: nil, filter: filter, report: report)
+                }
+            }
         }
         return removed
     }
@@ -64,10 +126,20 @@ public struct ImportResult: Equatable, Sendable {
 public struct DocumentImporter: Sendable {
     public let storage: DocumentStorage
     public let database: AppDatabase
+    /// E3 : point d'injection et récepteur réservés aux tests (nil et centre de diagnostic dans l'app).
+    let fault: ImportDiagnostics.Fault?
+    let report: ImportDiagnostics.Report
 
     public init(storage: DocumentStorage, database: AppDatabase) {
+        self.init(storage: storage, database: database, fault: nil, report: ImportDiagnostics.center)
+    }
+
+    init(storage: DocumentStorage, database: AppDatabase, fault: ImportDiagnostics.Fault?,
+         report: @escaping ImportDiagnostics.Report) {
         self.storage = storage
         self.database = database
+        self.fault = fault
+        self.report = report
     }
 
     /// Empreinte SHA-256 du fichier, lu par blocs de 1 Mo.
@@ -88,9 +160,21 @@ public struct DocumentImporter: Sendable {
     /// lecture par les attributs évite de confondre « taille inconnue » et « PDF illisible ».
     /// `0` : le fichier n'est pas accessible du tout (les gardes des appelants concluront).
     public static func fileSize(of url: URL) -> Int64 {
-        if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 { return Int64(size) }
-        if let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber {
-            return attributes.int64Value
+        fileSize(of: url, firstValue: { try $0.resourceValues(forKeys: [.fileSizeKey]).fileSize },
+                 attributes: { try FileManager.default.attributesOfItem(atPath: $0) }, report: ImportDiagnostics.center)
+    }
+
+    /// Même calcul, appels injectables pour les tests (E3 site 7). Première voie indisponible : seconde voie, conçue
+    /// ainsi (silence) ; seconde voie absente : 0, silence ; seconde voie en vraie panne : 0 et une ligne.
+    static func fileSize(of url: URL, firstValue: (URL) throws -> Int?, attributes: (String) throws -> [FileAttributeKey: Any],
+                         report: ImportDiagnostics.Report) -> Int64 {
+        if let size = try? firstValue(url), size > 0 { return Int64(size) }
+        do {
+            if let value = try attributes(url.path)[.size] as? NSNumber { return value.int64Value }
+        } catch {
+            if !DiagnosticFileError.isMissing(error) {
+                ImportDiagnostics.fallback("taille_fichier_lecture", .importation, error, ref: nil, filter: nil, report: report)
+            }
         }
         return 0
     }
@@ -144,7 +228,15 @@ public struct DocumentImporter: Sendable {
         let baseName = (fileName as NSString).deletingPathExtension
         // Retour d'usage du 24/11/2026 : deux PDF différents de même nom (« Images — Photo 1 ») se confondaient dans la
         // bibliothèque. Un titre déjà pris reçoit « (2) », « (3) »… ; rien n'est jamais remplacé (identifiant = contenu).
-        let taken = Set((try? database.allDocuments())?.map(\.title) ?? [])
+        let existingTitles: [String]
+        do { // E3 site 8 : lecture impossible = aucun titre pris (repli d'origine)
+            try fault?("import.titres")
+            existingTitles = try database.allDocuments().map(\.title)
+        } catch {
+            ImportDiagnostics.fallback("import_titres_lecture_base", .importation, error, ref: hash, filter: nil, report: report)
+            existingTitles = []
+        }
+        let taken = Set(existingTitles)
         let title = Self.uniqueTitle(preferFileNameTitle ? baseName : (metadataTitle ?? baseName), taken: taken)
 
         try FileManager.default.createDirectory(at: storage.root, withIntermediateDirectories: true)
@@ -155,7 +247,7 @@ public struct DocumentImporter: Sendable {
             try FileManager.default.copyItem(at: source, to: temp)
             try FileManager.default.moveItem(at: temp, to: destination)
         }
-        let size = (try? FileManager.default.attributesOfItem(atPath: destination.path)[.size] as? NSNumber)?.int64Value ?? 0
+        let size = destinationSize(destination, point: "import.taille", step: "import_taille_lecture", ref: hash) // E3 site 9
         let document = LibraryDocument(id: hash, title: title, originalFileName: fileName, pageCount: pageCount,
                                 fileSize: size, driveFileId: driveFileId, driveRevision: driveRevision)
         try database.save(document)
@@ -194,7 +286,7 @@ public struct DocumentImporter: Sendable {
             try FileManager.default.copyItem(at: source, to: temp)
             try FileManager.default.moveItem(at: temp, to: destination)
         }
-        let size = (try? FileManager.default.attributesOfItem(atPath: destination.path)[.size] as? NSNumber)?.int64Value ?? 0
+        let size = destinationSize(destination, point: "remplacement.taille", step: "remplacement_taille_lecture", ref: hash) // E3 site 10
         var updated = old
         updated.id = hash
         updated.pageCount = pageCount
@@ -204,6 +296,23 @@ public struct DocumentImporter: Sendable {
         try database.rekeyDocument(from: oldId, to: updated, asideCorrections: asideCorrections, asideInk: asideInk)
         storage.remove(documentId: oldId)
         return updated
+    }
+
+    /// Taille du PDF de destination (copié à l'instant, ou déjà présent) ; 0 si la lecture lève (repli d'origine), avec une
+    /// ligne : son absence n'est pas normale. Taille non numérique sans exception : 0, silence.
+    private func destinationSize(_ destination: URL, point: String, step: StaticString, ref: String) -> Int64 {
+        do {
+            try fault?(point)
+            return Self.sizeValue(try FileManager.default.attributesOfItem(atPath: destination.path))
+        } catch {
+            ImportDiagnostics.fallback(step, .importation, error, ref: ref, filter: nil, report: report)
+            return 0
+        }
+    }
+
+    /// Taille lue dans des attributs : `.size` absente ou non numérique → 0, sans erreur (repli d'origine des sites 9-10).
+    static func sizeValue(_ attributes: [FileAttributeKey: Any]) -> Int64 {
+        (attributes[.size] as? NSNumber)?.int64Value ?? 0
     }
 
     /// Supprime le document, ses annotations (cascade) et son fichier.

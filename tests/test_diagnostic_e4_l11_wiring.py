@@ -1,0 +1,261 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 NOxygen59
+
+"""PLAN-DIAG-001 E4 lot L11 (`E4-L11-CONTRAT.md` r3 § 6) : forme du code autour du **vrai** `ModelSlot` et de la façade
+`GLMModel`, sur les instructions effectives (commentaires retirés). La décision (issues, motifs, § 5) est éprouvée en
+Swift (`ModelSlotTests`) ; ce contrôle garde ce que les tests ne voient pas : la production passe par le même slot, la
+façade (épinglée instruction par instruction) n'a ni état ni décision ni porte de reprise, les instructions du
+slot sont celles de la base `cd4d082` aux seuls blocs réécrits nommés (journal, génération, motif, porte, § 5, effets
+injectés), rien n'est suspendu entre la création de la tâche et la pose de `loading`, `status` et le
+minuteur restent d'un seul tenant dans le slot, aucune lecture `MLX.GPU` ajoutée, appelants inchangés."""
+
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+from test_diagnostic_appmodel_frozen import strip_swift_comments
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = "cd4d082"
+DELIVERED = "febe9d266ec3bf43c6ae51907bb35ad44755b359"
+KIT = "Packages/GLMOCRKit/Sources/GLMOCRKit"
+ENGINE = f"{KIT}/GLMOCREngine.swift"
+SLOT = f"{KIT}/ModelSlot.swift"
+CALLERS = [f"{KIT}/QwenChat.swift", f"{KIT}/OvisOCR2.swift", f"{KIT}/TermExtractor.swift"]
+
+# Fonction : (début dans la base, début dans le slot).
+FUNCTIONS = {
+    "container": ("    func container(directory: URL", "    func container(directory: URL"),
+    "acquire": ("    func acquire(directory:", "    func acquire(directory:"),
+    "release": ("    func release() {", "    func release() {"),
+    "unloadIfIdle": ("    func unloadIfIdle() {", "    func unloadIfIdle(motif:"),
+    "unload": ("    func unload(directory: URL? = nil) {", "    func unload(directory: URL? = nil, motif:"),
+}
+
+# Seuls écarts admis entre les instructions de la base `cd4d082` et celles du slot (déplacement relu) : chaque bloc de la
+# base est remplacé, **une fois**, par son bloc du slot. Raccords : journal, génération, motif interne, porte de reprise
+# (`nil` en production), § 5 ; renommages : effets injectés (`MLX.GPU` → `effects`), champs nommés de `loading`.
+REWRITES = {
+    "container": [
+        (['func container(directory: URL, extraEOSTokens: Set<String> = ["<|endoftext|>", "<|user|>", "<|observation|>"]) async throws -> ModelContainer {'],
+         ["func container(directory: URL, extraEOSTokens: Set<String>) async throws -> Container {"]),
+        (["if let loading, loading.0 == directory { return try await loading.1.value }"],
+         ["if let loading, loading.dir == directory {", "loading.journal.joined()",
+          "return try await loading.task.value", "}"]),
+        (["loading?.1.cancel()"], ["loading?.journal.abandon(.remplace)", "loading?.task.cancel()"]),
+        (["if loaded != nil { loaded = nil; MLX.GPU.clearCache() }"],
+         ["if loaded != nil {", "loaded = nil", "ModelLoadJourney.released(.changement, sink: effects.sink)",
+          "effects.clearCache()", "}"]),
+        (["MLX.GPU.set(cacheLimit: 256 * 1024 * 1024)"],
+         ["effects.prepare()", "generation += 1", "let generation = generation",
+          "let journal = ModelLoadJourney(effects.sink)", "let load = effects.load"]),
+        (["let task = Task {", "try await VLMModelFactory.shared.loadContainer(",
+          "from: LocalOnly(), using: TransformersTokenizerLoader(),",
+          "configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))", "}"],
+         ["let task = Task { try await load(directory, extraEOSTokens) }"]),
+        (["loading = (directory, task)"], ["loading = (directory, task, journal, generation)"]),
+        (["let container = try await task.value",
+          "guard loading?.0 == directory, !task.isCancelled else { return container }",
+          "loading = nil", "loaded = (directory, container)", "return container"],
+         ["let result: Result<Container, Error>",
+          "do { result = .success(try await task.value) } catch { result = .failure(error) }",
+          "if let gate = effects.resumeGate { await gate() }",
+          "switch result {", "case .success(let container):",
+          "guard loading?.generation == generation, !task.isCancelled else {", "journal.discarded()",
+          "return container", "}", "loading = nil", "loaded = (directory, container)", "journal.succeeded()",
+          "return container", "case .failure(let error):", "journal.failed(error)",
+          "if loading?.generation == generation { loading = nil }", "throw error", "}"]),
+    ],
+    "acquire": [
+        (["func acquire(directory: URL, extraEOSTokens: Set<String>) async throws -> ModelContainer {"],
+         ["func acquire(directory: URL, extraEOSTokens: Set<String>) async throws -> Container {"]),
+    ],
+    "release": [
+        (["MLX.GPU.clearCache()"], ["effects.clearCache()"]),
+        (["idleTask = Task {", "try? await Task.sleep(for: Self.idleDelay)"],
+         ["let sleep = effects.idleSleep", "idleTask = Task {", "await sleep()"]),
+        (["self.unloadIfIdle()"], ["self.unloadIfIdle(motif: .inactivite)"]),
+    ],
+    "unloadIfIdle": [
+        (["func unloadIfIdle() {"], ["func unloadIfIdle(motif: ModelLoadJourney.Release = .demande) {"]),
+        (["unload()"], ["unload(motif: motif)"]),
+    ],
+    "unload": [
+        (["func unload(directory: URL? = nil) {"],
+         ["func unload(directory: URL? = nil, motif: ModelLoadJourney.Release = .demande) {"]),
+        (["if let directory, loaded?.0 != directory, loading?.0 != directory { return }"],
+         ["if let directory, loaded?.0 != directory, loading?.dir != directory { return }"]),
+        (["loading?.1.cancel()"], ["loading?.journal.abandon(.libere)", "loading?.task.cancel()"]),
+        (["loaded = nil", "MLX.GPU.clearCache()"],
+         ["if loaded != nil {", "loaded = nil", "ModelLoadJourney.released(motif, sink: effects.sink)", "}",
+          "effects.clearCache()"]),
+    ],
+}
+
+# Façade entière, instruction par instruction (hors `using` et `read`, comparés à la base) : aucun état, aucune
+# décision, aucun saut ajouté, aucune porte de reprise ; effets MLX de la base passés tels quels.
+FACADE_HEAD = [
+    "final class GLMModel: Sendable {",
+    "static let shared = GLMModel()",
+    "static let idleDelay: Duration = .seconds(45)",
+    "private let slot = ModelSlot<ModelContainer>(effects: .init(",
+    "load: { directory, extraEOSTokens in",
+    "try await VLMModelFactory.shared.loadContainer(",
+    "from: LocalOnly(), using: TransformersTokenizerLoader(),",
+    "configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))",
+    "},",
+    "prepare: { MLX.GPU.set(cacheLimit: 256 * 1024 * 1024) },",
+    "clearCache: { MLX.GPU.clearCache() },",
+    "idleSleep: { try? await Task.sleep(for: GLMModel.idleDelay) },",
+    "gpu: {",
+    "#if targetEnvironment(simulator)",
+    "(0, 0)",
+    "#else",
+    "(MLX.GPU.activeMemory / 1_048_576, MLX.GPU.cacheMemory / 1_048_576)",
+    "#endif",
+    "},",
+    "sink: .app))",
+    'func container(directory: URL, extraEOSTokens: Set<String> = ["<|endoftext|>", "<|user|>", "<|observation|>"]) async throws -> ModelContainer {',
+    "try await slot.container(directory: directory, extraEOSTokens: extraEOSTokens)",
+    "}",
+]
+FACADE_TAIL = [
+    "func acquire(directory: URL, extraEOSTokens: Set<String>) async throws -> ModelContainer {",
+    "try await slot.acquire(directory: directory, extraEOSTokens: extraEOSTokens)",
+    "}",
+    "func release() async { await slot.release() }",
+    "func unloadIfIdle() async { await slot.unloadIfIdle() }",
+    "func status() async -> AIModelStatus { await slot.status() }",
+    "func unload(directory: URL? = nil) async { await slot.unload(directory: directory) }",
+]
+
+
+def raw(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def code(path):
+    return strip_swift_comments(raw(path))
+
+
+def body(text, start):
+    i = text.index(start)
+    return text[i:text.index("\n    }\n", i)]
+
+
+def lines(text):
+    return [l.strip() for l in text.splitlines() if l.strip()]
+
+
+def rewrite(base_lines, pairs, test, name):
+    out = list(base_lines)
+    for old, new in pairs:
+        hits = [i for i in range(len(out) - len(old) + 1) if out[i:i + len(old)] == old]
+        test.assertEqual(len(hits), 1, f"{name} : bloc de base {old[0]!r} trouvé une fois")
+        if len(hits) == 1:
+            out[hits[0]:hits[0] + len(old)] = new
+    return out
+
+
+def git_text(path):
+    try:
+        out = subprocess.run(["git", "-C", str(ROOT), "show", f"{BASE}:{path}"], capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return out.decode("utf-8")
+
+
+def facade(text):
+    i = text.index("final class GLMModel: Sendable {")
+    return text[i:text.index("\n}\n", i)]
+
+
+class DiagnosticE4L11WiringTests(unittest.TestCase):
+    def test_glmmodel_is_a_stateless_facade_forwarding_to_the_slot(self):
+        text = code(ENGINE)
+        self.assertNotIn("actor GLMModel", text)
+        f = lines(facade(text))
+        n = len(FACADE_HEAD)
+        self.assertEqual(f[:n], FACADE_HEAD)
+        i = f.index(FACADE_TAIL[0])
+        self.assertEqual(f[i:i + len(FACADE_TAIL)], FACADE_TAIL)
+        base = git_text(ENGINE)
+        if base is None:
+            self.skipTest("Git ou la base indisponible")
+        b = lines(strip_swift_comments(base))
+        # `using` (entre la tête et la queue) et `read` (après la queue) : identiques à la base.
+        u0 = b.index(f[n]); self.assertEqual(f[n:i], b[u0:u0 + (i - n)], "using inchangé")
+        r = f[i + len(FACADE_TAIL):]
+        r0 = b.index(r[0]); self.assertEqual(r, b[r0:r0 + len(r)], "read inchangé")
+
+    def test_slot_statements_match_base_modulo_named_rewrites(self):
+        base = git_text(ENGINE)
+        if base is None:
+            self.skipTest("Git ou la base indisponible")
+        base = strip_swift_comments(base)
+        slot = code(SLOT)
+        for name, (base_start, slot_start) in FUNCTIONS.items():
+            expected = rewrite(lines(body(base, base_start)), REWRITES[name], self, name)
+            self.assertEqual(lines(body(slot, slot_start)), expected, name)
+
+    def test_resume_gate_absent_in_production(self):
+        slot = code(SLOT)
+        effects = lines(slot[slot.index("    struct Effects: Sendable {"):slot.index("\n    }\n", slot.index("    struct Effects"))])
+        self.assertEqual([l for l in effects if "resumeGate" in l],
+                         ["var resumeGate: (@Sendable () async -> Void)? = nil"], "défaut nil, seule déclaration")
+        self.assertEqual(slot.count("resumeGate"), 2, "déclaration et unique lecture")
+        self.assertNotIn("resumeGate", code(ENGINE), "la façade n'en passe pas")
+
+    def test_nothing_between_task_creation_and_loading(self):
+        mine = lines(body(code(SLOT), "    func container(directory: URL"))
+        i = next(k for k, l in enumerate(mine) if l.startswith("let task = Task {"))
+        self.assertEqual(mine[i], "let task = Task { try await load(directory, extraEOSTokens) }")
+        self.assertTrue(mine[i + 1].startswith("loading = (directory, task, journal, generation)"))
+        self.assertEqual(mine[i - 1], "let load = effects.load")
+        self.assertEqual(mine[i - 2], "let journal = ModelLoadJourney(effects.sink)")
+
+    def test_status_acquire_release_and_timer_stay_in_one_slot_body(self):
+        slot = code(SLOT)
+        status = lines(body(slot, "    func status() -> AIModelStatus {"))
+        self.assertEqual(status[1], "let gpu = effects.gpu()")
+        self.assertNotIn("await", " ".join(status))
+        release = lines(body(slot, "    func release() {"))
+        k = release.index("guard !Task.isCancelled else { return }")
+        self.assertEqual(release[k + 1], "self.unloadIfIdle(motif: .inactivite)")
+        self.assertNotIn("GLMModel", " ".join(release))
+        acquire = lines(body(slot, "    func acquire(directory:"))
+        self.assertIn("release()", acquire)
+        self.assertNotIn("await release()", " ".join(acquire))
+        self.assertTrue(slot.lstrip().startswith("import Foundation"))
+        self.assertIn("actor ModelSlot<Container: Sendable> {", slot)
+        self.assertNotIn("MLX", slot.replace("MLX ", "").replace("sans MLX", ""))
+
+    def test_no_new_gpu_read_and_probe_keeps_simulator_guard(self):
+        text = code(ENGINE)
+        self.assertEqual(text.count("MLX.GPU.activeMemory"), 1)
+        self.assertEqual(text.count("MLX.GPU.cacheMemory"), 1)
+        gpu = text[text.index("gpu: {"):text.index("sink: .app")]
+        self.assertIn("#if targetEnvironment(simulator)", gpu)
+        self.assertLess(gpu.index("(0, 0)"), gpu.index("#else"))
+        self.assertGreater(gpu.index("MLX.GPU.activeMemory"), gpu.index("#else"))
+        base = git_text(ENGINE)
+        if base is not None:
+            self.assertLessEqual(text.count("MLX.GPU."), strip_swift_comments(base).count("MLX.GPU."))
+
+    def test_callers_unchanged(self):
+        for path in CALLERS:
+            base = git_text(path)
+            if base is None:
+                self.skipTest("Git ou la base indisponible")
+            self.assertEqual(raw(path), base, path)
+        # La promesse « aucun fichier App » porte sur le lot L11, pas sur les lots qui le suivent.
+        out = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", BASE, DELIVERED, "--", "App"],
+                             capture_output=True, text=True)
+        if out.returncode != 0:
+            self.skipTest("Git ou la livraison L11 indisponible")
+        self.assertEqual(out.stdout.strip(), "", "aucun fichier de l'app modifié par L11")
+
+
+if __name__ == "__main__":
+    unittest.main()

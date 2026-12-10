@@ -53,7 +53,11 @@ class ReaderOverlayWiringTests(unittest.TestCase):
         root = source("KyokashoApp.swift")
         self.assertEqual(root.count("DiagnosticSizeBanner()"), 1)
         self.assertNotIn("DiagnosticSizeBanner()", source("Reader/DocumentTabsBar.swift"))
-        self.assertRegex(root, r"\.zIndex\(1\)\s*\}\s*\}\s*\}\s*(?://[^\n]*\n\s*)*"
+        self.assertRegex(root, r"\.zIndex\(1\)\s*\}\s*\}\s*\}\s*"
+                               # AV-DIAG-016 : seuls la question de catégorie et son avis s'intercalent, au-dessus du lecteur.
+                               r"\.overlay \{ if showsCategoryQuestion \{[^\n]*\n\s*"
+                               r"\.overlay\(alignment: \.top\) \{ if showsReader \{ CategoryQuestionNotice[^\n]*\n\s*"
+                               r"(?://[^\n]*\n\s*)*"
                                r"\.safeAreaInset\(edge: \.top, spacing: 0\)\s*\{\s*"
                                r"if model\.storageRecoveryError == nil \{\s*DiagnosticSizeBanner\(\)")
 
@@ -62,7 +66,7 @@ class ReaderOverlayWiringTests(unittest.TestCase):
         self.assertRegex(root, r"NavigationStack\s*\{\s*LibraryView\(\)")
         before_reader = root.split("if showsReader {", 1)[0]
         self.assertIn(".allowsHitTesting(!showsReader)", before_reader)
-        self.assertIn(".accessibilityHidden(showsReader)", before_reader)
+        self.assertIn(".accessibilityHidden(showsReader || showsCategoryQuestion)", before_reader)
         self.assertRegex(before_reader, r"if !showsReader\s*\{[^{}]*\.modifier\(IntroPresenter\(")
 
     def test_library_button_closes_explicitly_and_reader_still_cleans_up(self):

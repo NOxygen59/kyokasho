@@ -1,6 +1,964 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Journal de diagnostic lisible": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Readable diagnostic log" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Journal de diagnostic lisible" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "可读的诊断日志" } }
+      }
+    },
+    "Réglages → Diagnostic → « Voir le journal » : bilan des erreurs par zone (dernière heure ou 24 h) et filtres par niveau et par zone.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Settings → Diagnostics → “View log”: error summary by area (last hour or 24 h) and filters by level and area." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réglages → Diagnostic → « Voir le journal » : bilan des erreurs par zone (dernière heure ou 24 h) et filtres par niveau et par zone." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "设置 → 诊断 →“查看日志”：按区域汇总错误（最近一小时或 24 小时），并可按级别和区域筛选。" } }
+      }
+    },
+    "Diagnostic : « Partager le diagnostic » prépare une copie nettoyée du journal et du relevé, jamais les fichiers bruts.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Diagnostics: “Share diagnostic report” prepares a cleaned copy of the log and readings, never the raw files." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Diagnostic : « Partager le diagnostic » prépare une copie nettoyée du journal et du relevé, jamais les fichiers bruts." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断：“分享诊断报告”会生成日志和记录的清理副本，绝不分享原始文件。" } }
+      }
+    },
+    "Diagnostic : le journal suit aussi l'installation d'un dictionnaire, le lancement de l'app, les notes et rappels, l'ouverture d'un livre, les modifications de pages et le modèle d'IA local.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Diagnostics: the log now also follows dictionary installs, app launch, notes and reminders, opening a book, page changes and the local AI model." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Diagnostic : le journal suit aussi l'installation d'un dictionnaire, le lancement de l'app, les notes et rappels, l'ouverture d'un livre, les modifications de pages et le modèle d'IA local." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断：日志现在也记录词典安装、应用启动、笔记与提醒、打开书籍、页面修改以及本地 AI 模型。" } }
+      }
+    },
+    "Diagnostic : effacer le journal ou le relevé demande une confirmation.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Diagnostics: clearing the log or the readings asks for confirmation." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Diagnostic : effacer le journal ou le relevé demande une confirmation." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断：清除日志或记录前会请求确认。" } }
+      }
+    },
+    "Import : la question « Livre, manuel ou manga ? » ne se perd plus ; un livre déjà à la corbeille est signalé au lieu d'être rouvert.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Import: the “Book, textbook or manga?” question is no longer lost; a book already in the trash is reported instead of being reopened." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Import : la question « Livre, manuel ou manga ? » ne se perd plus ; un livre déjà à la corbeille est signalé au lieu d'être rouvert." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "导入：“书籍、教科书还是漫画？”的提问不再丢失；已在回收站中的书会给出提示，而不是被重新打开。" } }
+      }
+    },
+    "Dictionnaire : toucher ✓ dit « Déjà dans tes cartes » au lieu de chercher « ✓ ».": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Dictionary: tapping ✓ says “Already in your cards” instead of searching for “✓”." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Dictionnaire : toucher ✓ dit « Déjà dans tes cartes » au lieu de chercher « ✓ »." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "词典：点按 ✓ 会显示“已在你的卡片中”，而不是搜索“✓”。" } }
+      }
+    },
+    "Export : un export fermé ou raté ne laisse plus de fichiers temporaires.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Export: a closed or failed export no longer leaves temporary files behind." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Export : un export fermé ou raté ne laisse plus de fichiers temporaires." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "导出：关闭或失败的导出不再留下临时文件。" } }
+      }
+    },
+    "Vignettes : après un ajout, un retrait de pages ou une restauration, les nouvelles pages ne restent plus grises jusqu'à la relance.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Thumbnails: after adding or removing pages, or a restore, new pages no longer stay grey until the app restarts." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Vignettes : après un ajout, un retrait de pages ou une restauration, les nouvelles pages ne restent plus grises jusqu'à la relance." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "缩略图：添加或删除页面、或恢复备份后，新页面不再一直显示为灰色，直到重新启动。" } }
+      }
+    },
+    "Partager le diagnostic": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Share diagnostic report" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Partager le diagnostic" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "分享诊断报告" } }
+      }
+    },
+    "Diagnostic non partagé": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Diagnostic report not shared" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Diagnostic non partagé" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断报告未分享" } }
+      }
+    },
+    "Le fichier de diagnostic n’a pas pu être préparé ou présenté. Réessaie.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The diagnostic file couldn’t be prepared or shared. Try again." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le fichier de diagnostic n’a pas pu être préparé ou présenté. Réessaie." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法准备诊断文件或打开分享界面。请重试。" } }
+      }
+    },
+    "Les erreurs sont toujours notées. Pour demander de l’aide, partage le diagnostic filtré, pas les fichiers bruts. Rien ne part tout seul.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Errors are always logged. When asking for help, share the filtered diagnostic report, not the raw files. Nothing is sent automatically." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les erreurs sont toujours notées. Pour demander de l’aide, partage le diagnostic filtré, pas les fichiers bruts. Rien ne part tout seul." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "错误始终会被记录。寻求帮助时，请分享经过筛选的诊断报告，不要分享原始文件。应用不会自动发送任何内容。" } }
+      }
+    },
+    "Aucun constat de session disponible.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No session report available." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucun constat de session disponible." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有可用的会话记录。" } }
+      }
+    },
+    "Aucune erreur retenue dans cette fenêtre.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No retained errors in this time window." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucune erreur retenue dans cette fenêtre." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "此时间范围内没有保留的错误。" } }
+      }
+    },
+    "Aucune ligne à afficher.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No lines to show." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucune ligne à afficher." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有可显示的日志行。" } }
+      }
+    },
+    "Alerte": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Warning" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Alerte" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "警告" } }
+      }
+    },
+    "Aperçu de ligne coupé": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Line preview shortened" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aperçu de ligne coupé" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "此行仅显示部分内容" } }
+      }
+    },
+    "Constat du %@": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Detected on %@" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Constat du %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "检测时间：%@" } }
+      }
+    },
+    "Couverture incomplète": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Incomplete coverage" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Couverture incomplète" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "覆盖范围不完整" } }
+      }
+    },
+    "Dernière heure": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Past hour" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Dernière heure" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "过去一小时" } }
+      }
+    },
+    "Dernières 24 h": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Past 24 hours" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Dernières 24 h" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "过去 24 小时" } }
+      }
+    },
+    "Dernière session non clôturée conservée": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Most recent retained unclosed session" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Dernière session non clôturée conservée" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "最近一次有记录的未关闭会话" } }
+      }
+    },
+    "Erreurs retenues par zone": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Retained errors by category" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Erreurs retenues par zone" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "按类别统计保留的错误" } }
+      }
+    },
+    "Fenêtre du bilan": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Summary time window" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fenêtre du bilan" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "统计时间范围" } }
+      }
+    },
+    "Fichier absent": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "File missing" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fichier absent" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "文件不存在" } }
+      }
+    },
+    "Fichier illisible": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "File unreadable" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fichier illisible" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "文件无法读取" } }
+      }
+    },
+    "Fichier lu": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "File read" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fichier lu" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "文件已读取" } }
+      }
+    },
+    "Fichier vide": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "File empty" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fichier vide" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "文件为空" } }
+      }
+    },
+    "Filtres des lignes": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Log filters" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Filtres des lignes" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "日志筛选" } }
+      }
+    },
+    "Information": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Info" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Information" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "信息" } }
+      }
+    },
+    "Journal courant": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Current log" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Journal courant" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "当前日志" } }
+      }
+    },
+    "Journal précédent": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Previous log" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Journal précédent" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "上一份日志" } }
+      }
+    },
+    "Le bilan porte sur les lignes encore lisibles, pas sur toutes les erreurs survenues. Les filtres ci-dessous ne changent pas le bilan.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The summary covers the lines still readable, not every error that occurred. The filters below do not affect the summary." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le bilan porte sur les lignes encore lisibles, pas sur toutes les erreurs survenues. Les filtres ci-dessous ne changent pas le bilan." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "统计仅涵盖仍可读取的日志，不代表发生过的所有错误。下方的筛选条件不会影响统计。" } }
+      }
+    },
+    "Lecture bloquée": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reading blocked" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lecture bloquée" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "日志读取已阻止" } }
+      }
+    },
+    "Lecture tronquée": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Log only partly read" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lecture tronquée" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "仅部分读取日志" } }
+      }
+    },
+    "Lignes du journal": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Log lines" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lignes du journal" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "日志行" } }
+      }
+    },
+    "Lignes non classables dans la fenêtre": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Unclassifiable lines in this time window" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lignes non classables dans la fenêtre" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "此时间范围内无法分类的日志行" } }
+      }
+    },
+    "Lignes sans date fiable (tout le journal lu)": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Lines without a reliable timestamp (across both logs)" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lignes sans date fiable (tout le journal lu)" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "时间戳不可靠的日志行（所有已读取的日志）" } }
+      }
+    },
+    "Mémoire du dernier état (Mo) : %lld": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Memory at last recorded state (MB): %lld" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Mémoire du dernier état (Mo) : %lld" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "上次记录的内存用量（MB）：%lld" } }
+      }
+    },
+    "Mémoire du dernier état : inconnue": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Memory at last recorded state: unknown" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Mémoire du dernier état : inconnue" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "上次记录的内存用量：未知" } }
+      }
+    },
+    "Niveau": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Level" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Niveau" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "级别" } }
+      }
+    },
+    "Page %lld sur %lld": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Page %lld of %lld" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Page %lld sur %lld" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "第 %lld 页，共 %lld 页" } }
+      }
+    },
+    "Plus anciennes": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Older" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Plus anciennes" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "较早的日志" } }
+      }
+    },
+    "Plus récentes": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Newer" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Plus récentes" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "较新的日志" } }
+      }
+    },
+    "Sans zone reconnue": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No recognized category" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Sans zone reconnue" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "类别未识别" } }
+      }
+    },
+    "Session précédente non clôturée": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Previous session did not close" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Session précédente non clôturée" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "上一次会话未关闭" } }
+      }
+    },
+    "Toutes": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "All" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Toutes" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全部" } }
+      }
+    },
+    "Travaux suivis : inconnus": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tracked tasks: unknown" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Travaux suivis : inconnus" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "跟踪的任务：未知" } }
+      }
+    },
+    "Zone": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Category" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Zone" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "类别" } }
+      }
+    },
+    "Âge du dernier état à la détection (s) : %lld": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Age of last recorded state when detected (s): %lld" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Âge du dernier état à la détection (s) : %lld" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "检测时距上次记录的时间（秒）：%lld" } }
+      }
+    },
+    "Âge du dernier état à la détection : inconnu": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Age of last recorded state when detected: unknown" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Âge du dernier état à la détection : inconnu" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "检测时距上次记录的时间：未知" } }
+      }
+    },
+    "Diagnostics et sécurité": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics and safety"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics et sécurité"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断与安全"
+          }
+        }
+      }
+    },
+    "Diagnostic : le journal dit maintenant si un import, un export, une sauvegarde, une lecture OCR, un ajout de cartes ou une réponse de révision a réussi, échoué ou été annulé, et pourquoi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics: the journal now says whether an import, export, backup, OCR reading, card addition or review answer succeeded, failed or was cancelled, and why."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostic : le journal dit maintenant si un import, un export, une sauvegarde, une lecture OCR, un ajout de cartes ou une réponse de révision a réussi, échoué ou été annulé, et pourquoi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断：日志现在会记录导入、导出、备份、OCR 识别、添加卡片或复习作答是成功、失败还是取消，以及原因。"
+          }
+        }
+      }
+    },
+    "Diagnostic : quand le mode diagnostic est allumé, les blocages de l'écran sont notés.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics: when diagnostic mode is on, screen freezes are recorded."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostic : quand le mode diagnostic est allumé, les blocages de l'écran sont notés."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断：开启诊断模式时，会记录界面卡顿。"
+          }
+        }
+      }
+    },
+    "Un message s'affiche quand les réglages, les dictionnaires, un modèle importé ou les cartes à exporter ne peuvent pas être lus, ou quand une carte ne peut pas être enregistrée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A message is shown when settings, dictionaries, an imported model or cards to export cannot be read, or when a card cannot be saved."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un message s'affiche quand les réglages, les dictionnaires, un modèle importé ou les cartes à exporter ne peuvent pas être lus, ou quand une carte ne peut pas être enregistrée."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当设置、词典、已导入的模型或要导出的卡片无法读取，或卡片无法保存时，会显示提示。"
+          }
+        }
+      }
+    },
+    "Restauration : elle n'est préparée qu'après vérification de la copie de sécurité dans ton dossier ; sinon rien n'est remplacé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore: it is only prepared after the safety copy in your folder has been verified; otherwise nothing is replaced."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restauration : elle n'est préparée qu'après vérification de la copie de sécurité dans ton dossier ; sinon rien n'est remplacé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复：只有在验证文件夹中的安全副本后才会准备恢复；否则不会替换任何内容。"
+          }
+        }
+      }
+    },
+    "Modification des pages : des brouillons illisibles ne sont plus pris pour absents, donc plus écrasés.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page changes: unreadable drafts are no longer treated as missing, so they are no longer overwritten."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modification des pages : des brouillons illisibles ne sont plus pris pour absents, donc plus écrasés."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面修改：无法读取的草稿不再被当作不存在，因此不会再被覆盖。"
+          }
+        }
+      }
+    },
+    "Export : si les annotations ne peuvent pas être lues, il s'arrête avec un message au lieu de produire un fichier incomplet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export: if annotations cannot be read, it stops with a message instead of producing an incomplete file."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export : si les annotations ne peuvent pas être lues, il s'arrête avec un message au lieu de produire un fichier incomplet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出：如果无法读取批注，会停止并显示提示，而不是生成不完整的文件。"
+          }
+        }
+      }
+    },
+    "Thèmes : les fonds dessinés s'affichent aussi dans la nouvelle présentation, y compris celui de Riso.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Themes: drawn backgrounds also appear in the new layout, including Riso's."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thèmes : les fonds dessinés s'affichent aussi dans la nouvelle présentation, y compris celui de Riso."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题：手绘背景在新版界面中也会显示，包括 Riso。"
+          }
+        }
+      }
+    },
+    "Thèmes, fenêtres et diagnostics": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Themes, windows and diagnostics"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thèmes, fenêtres et diagnostics"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题、窗口和诊断"
+          }
+        }
+      }
+    },
+    "Cinq nouveaux thèmes : Genkō, Riso, Shōwa, Kokuban et Contour, chacun avec son fond dessiné.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Five new themes: Genkō, Riso, Shōwa, Kokuban and Contour, each with its own drawn background."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cinq nouveaux thèmes : Genkō, Riso, Shōwa, Kokuban et Contour, chacun avec son fond dessiné."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "五个新主题：Genkō、Riso、Shōwa、Kokuban 和 Contour，各有手绘背景。"
+          }
+        }
+      }
+    },
+    "Fenêtres étroites (Split View, fenêtre libre) : les barres du lecteur s'adaptent, le panneau d'étude ne les cache plus, et les boutons qui ne tiennent pas passent dans « … ».": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Narrow windows (Split View, free window): the reader bars adapt, the study panel no longer covers them, and buttons that do not fit move into “…”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fenêtres étroites (Split View, fenêtre libre) : les barres du lecteur s'adaptent, le panneau d'étude ne les cache plus, et les boutons qui ne tiennent pas passent dans « … »."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "窄窗口（分屏、自由窗口）：阅读器工具栏自动适应，学习面板不再遮挡，放不下的按钮移入“…”。"
+          }
+        }
+      }
+    },
+    "Diagnostic : après un arrêt inattendu, « Session précédente non clôturée » s'affiche, et le journal est détaillé pendant 24 h ; travaux en cours, alertes mémoire et chaleur y sont notés.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics: after an unexpected stop, “Previous session not closed” is shown and the journal is detailed for 24 h; ongoing work, memory warnings and heat are recorded."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostic : après un arrêt inattendu, « Session précédente non clôturée » s'affiche, et le journal est détaillé pendant 24 h ; travaux en cours, alertes mémoire et chaleur y sont notés."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断：意外停止后会显示“上一次会话未正常结束”，日志详细记录 24 小时；并记录进行中的任务、内存警告和发热状态。"
+          }
+        }
+      }
+    },
+    "Diagnostic : essai des rapports d'iOS (MetricKit), à allumer dans Réglages → Diagnostic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics: trial of iOS reports (MetricKit), to turn on in Settings → Diagnostics."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostic : essai des rapports d'iOS (MetricKit), à allumer dans Réglages → Diagnostic."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断：试用 iOS 报告（MetricKit），可在“设置 → 诊断”中开启。"
+          }
+        }
+      }
+    },
+    "Journal de diagnostic : plus aucun titre de livre, chemin, texte ni message d'erreur brut ; l'ancien journal est mis à l'écart et n'est jamais partagé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostic journal: no more book titles, paths, text or raw error messages; the old journal is set aside and never shared."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Journal de diagnostic : plus aucun titre de livre, chemin, texte ni message d'erreur brut ; l'ancien journal est mis à l'écart et n'est jamais partagé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断日志：不再包含书名、路径、文本或原始错误信息；旧日志被隔离，永不分享。"
+          }
+        }
+      }
+    },
+    "Reprendre : ✕ rouge tant que l'onglet est ouvert, pastille bleue quand la rangée est repliée, et un livre rouvert revient dans la rangée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume: red ✕ while the tab is open, blue dot when the row is collapsed, and a reopened book comes back to the row."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre : ✕ rouge tant que l'onglet est ouvert, pastille bleue quand la rangée est repliée, et un livre rouvert revient dans la rangée."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续阅读：标签页打开时显示红色 ✕，折叠时显示蓝点，重新打开的书会回到这一行。"
+          }
+        }
+      }
+    },
+    "Onglet du livre : son titre ne disparaît plus quand la place manque.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book tab: its title no longer disappears when space is short."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onglet du livre : son titre ne disparaît plus quand la place manque."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "书籍标签：空间不足时标题不再消失。"
+          }
+        }
+      }
+    },
+    "Rapports d'iOS (MetricKit, essai)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS reports (MetricKit, trial)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rapports d'iOS (MetricKit, essai)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS 报告（MetricKit，试用）"
+          }
+        }
+      }
+    },
+    "Journal détaillé automatiquement jusqu'à %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Journal automatically detailed until %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Journal détaillé automatiquement jusqu'à %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日志自动详细记录至 %@。"
+          }
+        }
+      }
+    },
+    "Session précédente non clôturée, il y a %lld min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous session not closed, %lld min ago."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session précédente non clôturée, il y a %lld min."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一次会话未正常结束，%lld 分钟前。"
+          }
+        }
+      }
+    },
+    "Session précédente non clôturée (âge inconnu).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous session not closed (age unknown)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session précédente non clôturée (âge inconnu)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一次会话未正常结束（时间未知）。"
+          }
+        }
+      }
+    },
+    "État de la session précédente inconnu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous session state unknown."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "État de la session précédente inconnu."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一次会话状态未知。"
+          }
+        }
+      }
+    },
+    "Ce que fait chaque IA maintenant, puis les tâches en cours et terminées. Le journal de diagnostic est suspendu : d'anciens fichiers n'ont pas pu être mis à l'écart.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What each AI is doing now, then running and finished tasks. The diagnostic journal is paused: some old files could not be set aside."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que fait chaque IA maintenant, puis les tâches en cours et terminées. Le journal de diagnostic est suspendu : d'anciens fichiers n'ont pas pu être mis à l'écart."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个 AI 当前的工作，以及进行中和已完成的任务。诊断日志已暂停：部分旧文件未能隔离。"
+          }
+        }
+      }
+    },
+    "Relevé suspendu : d'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart. Ne les partage pas, même depuis l'app Fichiers.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record paused: some old diagnostic files could not be set aside. Do not share them, not even from the Files app."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relevé suspendu : d'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart. Ne les partage pas, même depuis l'app Fichiers."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记录已暂停：部分旧诊断文件未能隔离。请勿分享，即使在“文件”应用中也不要分享。"
+          }
+        }
+      }
+    },
+    "D'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart : ne les partage pas, même depuis l'app Fichiers.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some old diagnostic files could not be set aside: do not share them, not even from the Files app."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart : ne les partage pas, même depuis l'app Fichiers."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分旧诊断文件未能隔离：请勿分享，即使在“文件”应用中也不要分享。"
+          }
+        }
+      }
+    },
+    "Anciens fichiers de diagnostic non isolés (%@ Mo) : ne les partage pas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Old diagnostic files not isolated (%@ MB): do not share them."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciens fichiers de diagnostic non isolés (%@ Mo) : ne les partage pas."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧诊断文件未隔离（%@ MB）：请勿分享。"
+          }
+        }
+      }
+    },
+    "Anciens diagnostics non isolés : aucun nouveau journal ni partage. Relance l'app pour réessayer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Old diagnostics not isolated: no new journal and no sharing. Relaunch the app to try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciens diagnostics non isolés : aucun nouveau journal ni partage. Relance l'app pour réessayer."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧诊断文件尚未隔离：不会写入新日志，也无法分享。请重新启动应用再试。"
+          }
+        }
+      }
+    },
+    "D'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart : ne les partage pas. Pour tenter de les retirer, efface le journal ou le relevé dans les réglages.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some old diagnostic files could not be set aside: do not share them. To try to remove them, clear the log or the battery record in Settings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart : ne les partage pas. Pour tenter de les retirer, efface le journal ou le relevé dans les réglages."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分旧诊断文件未能隔离：请勿分享。要尝试删除这些文件，请在设置中清除日志或电池记录。"
+          }
+        }
+      }
+    },
     "Ajouter aux cartes": {
       "localizations": {
         "fr": {
@@ -5176,19 +6134,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review cards could not be opened. They stay on the iPad, but changes made now will not be kept: quit the app and share the diagnostic log."
+            "value": "Review cards could not be opened. They stay on the iPad, but changes made now will not be kept: quit the app, then use “Share diagnostic report” in Settings."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les cartes de révision n'ont pas pu être ouvertes. Elles restent sur l'iPad, mais les changements faits maintenant ne seront pas gardés : quitte l'app et partage le journal de diagnostic."
+            "value": "Les cartes de révision n'ont pas pu être ouvertes. Elles restent sur l'iPad, mais les changements faits maintenant ne seront pas gardés : quitte l'app, puis utilise « Partager le diagnostic » dans les réglages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法打开复习卡片。它们仍保存在 iPad 上，但现在所做的更改不会被保留：请退出应用并分享诊断日志。"
+            "value": "无法打开复习卡片。它们仍保存在 iPad 上，但现在所做的更改不会被保留：请退出应用，再在设置中使用“分享诊断报告”。"
           }
         }
       }
@@ -7283,28 +8241,6 @@
         }
       }
     },
-    "Partager le relevé et le journal": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share the battery log and the journal"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Partager le relevé et le journal"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分享电池记录和日志"
-          }
-        }
-      }
-    },
     "Par activité": {
       "localizations": {
         "en": {
@@ -7415,46 +8351,46 @@
         }
       }
     },
-    "Fichiers de diagnostic volumineux (%@ Mo) : partage-les puis efface-les.": {
+    "Fichiers de diagnostic volumineux (%@ Mo).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Large diagnostic files (%@ MB): share them, then delete them."
+            "value": "Large diagnostic files (%@ MB)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fichiers de diagnostic volumineux (%@ Mo) : partage-les puis efface-les."
+            "value": "Fichiers de diagnostic volumineux (%@ Mo)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "诊断文件过大（%@ MB）：请先分享，再删除。"
+            "value": "诊断文件过大（%@ MB）。"
           }
         }
       }
     },
-    "Le journal et le relevé de batterie prennent de la place. « Partager le relevé et le journal » les envoie ensemble, puis « Effacer le journal » et « Effacer le relevé » les retirent." : {
+    "« Partager le diagnostic » crée une copie filtrée. Pour libérer de la place, efface le journal ou le relevé dans les réglages." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The journal and the battery log take up space. “Share the battery log and the journal” sends both together, then “Clear the log” and “Clear the record” remove them."
+            "value" : "“Share diagnostic report” creates a filtered copy. To free up space, clear the journal or the battery log in Settings."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le journal et le relevé de batterie prennent de la place. « Partager le relevé et le journal » les envoie ensemble, puis « Effacer le journal » et « Effacer le relevé » les retirent."
+            "value" : "« Partager le diagnostic » crée une copie filtrée. Pour libérer de la place, efface le journal ou le relevé dans les réglages."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "日志和电池记录会占用空间。“分享电池记录和日志”会把两者一起发送，然后用“清除日志”和“清除记录”移除。"
+            "value" : "“分享诊断报告”会生成经过筛选的副本。要释放空间，请在设置中清除日志或电池记录。"
           }
         }
       }
@@ -18041,6 +18977,226 @@
         }
       }
     },
+    "La copie de sécurité n'a pas pu être vérifiée dans ton dossier de sauvegarde : rien n'a été remplacé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The safety copy could not be verified in your backup folder: nothing was replaced."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La copie de sécurité n'a pas pu être vérifiée dans ton dossier de sauvegarde : rien n'a été remplacé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法在你的备份文件夹中确认安全副本：未替换任何内容。"
+          }
+        }
+      }
+    },
+    "Une restauration est prête : ferme puis rouvre l'app avant une nouvelle sauvegarde.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A restore is ready: close and reopen the app before a new backup."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une restauration est prête : ferme puis rouvre l'app avant une nouvelle sauvegarde."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复已就绪：请先关闭并重新打开应用，再进行新的备份。"
+          }
+        }
+      }
+    },
+    "La carte n'a pas pu être enregistrée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The card could not be saved."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La carte n'a pas pu être enregistrée."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存这张卡片。"
+          }
+        }
+      }
+    },
+    "Le dictionnaire n'a pas pu être supprimé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The dictionary could not be deleted."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le dictionnaire n'a pas pu être supprimé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法删除该词典。"
+          }
+        }
+      }
+    },
+    "Les dictionnaires n'ont pas pu être ouverts. Ils restent sur l'iPad : quitte l'app et partage le journal de diagnostic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The dictionaries could not be opened. They remain on the iPad: quit the app, then use “Share diagnostic report” in Settings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les dictionnaires n'ont pas pu être ouverts. Ils restent sur l'iPad : quitte l'app, puis utilise « Partager le diagnostic » dans les réglages."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开词典。它们仍保存在 iPad 上：请退出应用，再在设置中使用“分享诊断报告”。"
+          }
+        }
+      }
+    },
+    "Les annotations de ce document n'ont pas pu être lues : l'export est arrêté pour ne pas produire un fichier incomplet. Partage le journal de diagnostic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This document's annotations could not be read: the export was stopped so as not to produce an incomplete file. Use “Share diagnostic report” in Settings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les annotations de ce document n'ont pas pu être lues : l'export est arrêté pour ne pas produire un fichier incomplet. Utilise « Partager le diagnostic » dans les réglages."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取此文档的批注：导出已停止，以免生成不完整的文件。请在设置中使用“分享诊断报告”。"
+          }
+        }
+      }
+    },
+    "Les cartes de ce document n'ont pas pu être lues. Partage le journal de diagnostic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This document's cards could not be read. Use “Share diagnostic report” in Settings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les cartes de ce document n'ont pas pu être lues. Utilise « Partager le diagnostic » dans les réglages."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取此文档的卡片。请在设置中使用“分享诊断报告”。"
+          }
+        }
+      }
+    },
+    "Tes réglages n'ont pas pu être lus : les réglages par défaut sont utilisés. Partage le journal de diagnostic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your settings could not be read: the default settings are being used. Use “Share diagnostic report” in Settings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes réglages n'ont pas pu être lus : les réglages par défaut sont utilisés. Utilise « Partager le diagnostic » dans les réglages."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取你的设置：正在使用默认设置。请在设置中使用“分享诊断报告”。"
+          }
+        }
+      }
+    },
+    "Un import interrompu n'a pas pu être rendu : ton dossier reste gardé dans l'app, rien n'est effacé. Partage le journal de diagnostic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An interrupted import could not be returned: your folder is kept inside the app, nothing is deleted. Use “Share diagnostic report” in Settings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un import interrompu n'a pas pu être rendu : ton dossier reste gardé dans l'app, rien n'est effacé. Utilise « Partager le diagnostic » dans les réglages."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法归还一次中断的导入：你的文件夹仍保存在应用中，没有删除任何内容。请在设置中使用“分享诊断报告”。"
+          }
+        }
+      }
+    },
+    "Un modèle importé n'a pas pu être lu : ses fichiers restent sur l'iPad. Partage le journal de diagnostic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An imported model could not be read: its files remain on the iPad. Use “Share diagnostic report” in Settings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un modèle importé n'a pas pu être lu : ses fichiers restent sur l'iPad. Utilise « Partager le diagnostic » dans les réglages."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取一个导入的模型：它的文件仍保存在 iPad 上。请在设置中使用“分享诊断报告”。"
+          }
+        }
+      }
+    },
     "Choisis le modèle dans le chat. Il se charge à l'ouverture et se décharge en quittant la conversation.": {
       "localizations": {
         "en": {
@@ -23163,6 +24319,116 @@
           "stringUnit": {
             "state": "translated",
             "value": "清除 OCR 缓存并标记需重做的分析？"
+          }
+        }
+      }
+    },
+    "Effacement incomplet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deletion incomplete"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacement incomplet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能完全清除"
+          }
+        }
+      }
+    },
+    "Le journal courant, le précédent et les anciens journaux isolés seront effacés. De nouvelles traces peuvent apparaître.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The current log, the previous log and older quarantined logs will be deleted. New entries may appear."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le journal courant, le précédent et les anciens journaux isolés seront effacés. De nouvelles traces peuvent apparaître."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前日志、上一份日志和已隔离的旧日志都将被删除。之后可能会出现新的日志条目。"
+          }
+        }
+      }
+    },
+    "Le relevé de batterie et les anciens relevés isolés seront effacés. Si le relevé reste activé, de nouvelles mesures peuvent apparaître.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The battery record and older quarantined records will be deleted. New measurements may appear if recording stays on."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le relevé de batterie et les anciens relevés isolés seront effacés. Si le relevé reste activé, de nouvelles mesures peuvent apparaître."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电池记录和已隔离的旧记录将被删除。如果记录功能仍处于开启状态，可能会出现新的测量数据。"
+          }
+        }
+      }
+    },
+    "Le journal ou la copie privée du diagnostic n’a pas pu être entièrement effacé. Réessaie avec « Effacer le journal ».": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The log or the private diagnostic copy could not be completely deleted. Try “Clear the log” again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le journal ou la copie privée du diagnostic n’a pas pu être entièrement effacé. Réessaie avec « Effacer le journal »."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能完全删除日志或诊断文件的私有副本。请再次选择“清除日志”。"
+          }
+        }
+      }
+    },
+    "Le relevé ou la copie privée du diagnostic n’a pas pu être entièrement effacé. Réessaie avec « Effacer le relevé ».": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The battery record or the private diagnostic copy could not be completely deleted. Try “Clear the record” again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le relevé ou la copie privée du diagnostic n’a pas pu être entièrement effacé. Réessaie avec « Effacer le relevé »."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能完全删除电池记录或诊断文件的私有副本。请再次选择“清除记录”。"
           }
         }
       }
@@ -45387,6 +46653,226 @@
         }
       }
     },
+    "Genkō (cahier de kanji)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genkō (kanji notebook)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genkō (cahier de kanji)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "稿纸（汉字练习本）"
+          }
+        }
+      }
+    },
+    "Riso (affiche imprimée)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riso (printed poster)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riso (affiche imprimée)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "孔版（印刷海报）"
+          }
+        }
+      }
+    },
+    "Shōwa (kissaten rétro)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shōwa (retro kissaten)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shōwa (kissaten rétro)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "昭和（复古咖啡馆）"
+          }
+        }
+      }
+    },
+    "Kokuban (tableau de classe)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokuban (classroom board)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kokuban (tableau de classe)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黑板（教室）"
+          }
+        }
+      }
+    },
+    "Contour (kanji en relief)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contour (kanji in relief)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contour (kanji en relief)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等高线（浮雕汉字）"
+          }
+        }
+      }
+    },
+    "Feuille d'exercice · cases vertes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Practice sheet · green squares"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feuille d'exercice · cases vertes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "练习纸 · 绿色方格"
+          }
+        }
+      }
+    },
+    "Trame rose et bleue · impression décalée": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pink and blue halftone · offset print"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trame rose et bleue · impression décalée"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粉蓝网点 · 错位印刷"
+          }
+        }
+      }
+    },
+    "Café des années 70 · moutarde et avocat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1970s café · mustard and avocado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Café des années 70 · moutarde et avocat"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "七十年代咖啡馆 · 芥末黄与牛油果绿"
+          }
+        }
+      }
+    },
+    "Tableau vert · craies de couleur": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Green board · coloured chalk"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tableau vert · craies de couleur"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "绿色黑板 · 彩色粉笔"
+          }
+        }
+      }
+    },
+    "Bleu nuit · kanji en courbes de niveau": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Midnight blue · kanji in contour lines"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bleu nuit · kanji en courbes de niveau"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "午夜蓝 · 等高线汉字"
+          }
+        }
+      }
+    },
     "Sakura (nuit de printemps)": {
       "localizations": {
         "en": {
@@ -51921,6 +53407,28 @@
         }
       }
     },
+    "Une question sur un import t'attend sur l'accueil.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A question about an import is waiting on the home screen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une question sur un import t'attend sur l'accueil."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主页上有一个关于导入的问题等你回答。"
+          }
+        }
+      }
+    },
     "Une modification précédente des pages doit être reprise avant de modifier les documents.": {
       "localizations": {
         "en": {
@@ -55767,6 +57275,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "《%@》已在资料库中：已取消导入。"
+          }
+        }
+      }
+    },
+    "« %@ » était dans la corbeille : rien n'a été importé pour ce fichier. S'il y est encore, ouvre la corbeille et touche « Restaurer » pour le retrouver avec ses notes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” was in the trash: nothing was imported for this file. If it is still there, open the trash and tap “Restore” to get it back with its notes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » était dans la corbeille : rien n'a été importé pour ce fichier. S'il y est encore, ouvre la corbeille et touche « Restaurer » pour le retrouver avec ses notes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "《%@》当时在废纸篓中：未导入此文件。如果它仍在那里，请打开废纸篓并轻点“恢复”，即可连同笔记一起找回。"
           }
         }
       }

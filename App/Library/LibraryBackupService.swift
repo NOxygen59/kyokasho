@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import GRDB
 import ReaderCore
 import SwiftUI
@@ -24,10 +25,8 @@ enum LibraryBackupService {
     /// Dossier choisi dans Fichiers (iCloud Drive, Google Drive…), ou `nil`.
     static var folder: URL? {
         guard let data = UserDefaults.standard.data(forKey: bookmarkKey) else { return nil }
-        var stale = false
-        guard let url = try? URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale) else { return nil }
-        if stale, let fresh = try? url.bookmarkData() { UserDefaults.standard.set(fresh, forKey: bookmarkKey) }
-        return url
+        // E3 sites 1 et 2 (ReaderCore) : même résolution et même renouvellement, repli journalisé et plafonné.
+        return LibraryBackupHousekeeping.resolveFolder(bookmark: data, store: { UserDefaults.standard.set($0, forKey: bookmarkKey) })
     }
 
     static func setFolder(_ url: URL) throws {
@@ -55,11 +54,9 @@ enum LibraryBackupService {
         if let dictionaries = model.dictionary.database {
             databases.append(("kyokasho/Dictionaries/dictionaries.sqlite", dictionaries.writer))
         }
-        func count(_ writer: any DatabaseWriter, _ table: String) -> Int {
-            (try? writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM \(table)") }) ?? 0
-        }
-        let models = ((try? FileManager.default.contentsOfDirectory(atPath: kyokasho.appendingPathComponent("Models").path)) ?? [])
-            .filter { !$0.hasPrefix(".") }.sorted()
+        // E3 sites 3 et 4 (ReaderCore) : mêmes lectures, même repli (0, liste vide).
+        func count(_ writer: any DatabaseWriter, _ table: String) -> Int { LibraryBackupHousekeeping.count(writer, table: table) }
+        let models = LibraryBackupHousekeeping.modelNames(in: kyokasho.appendingPathComponent("Models"))
         return LibraryBackup.Source(
             databases: databases,
             folders: [("kyokasho", kyokasho), ("analysis", DocumentAnalysisService.folder)],
@@ -74,7 +71,9 @@ enum LibraryBackupService {
 
     // MARK: Sauvegarder
 
-    struct Result { let url: URL; let inChosenFolder: Bool; let removed: Int }
+    /// `verifiedSHA256` (R-3) : empreinte de l'archive **déjà vérifiée en entier** (`LibraryBackup.write`), relevée avant la
+    /// copie quand l'appelant la demande (`fingerprint`) ; sert à reconnaître la copie relue dans le dossier choisi.
+    struct Result { let url: URL; let inChosenFolder: Bool; let removed: Int; var verifiedSHA256: String? = nil }
 
     /// Sauvegarde en cours : refuse de lancer une IA, une analyse, une modification de pages ou l'import d'un paquet
     /// pendant la copie (revue Codex de e777c68 : un seul contrôle avant la copie ne suffisait pas).
@@ -85,8 +84,30 @@ enum LibraryBackupService {
     @MainActor
     /// `step` (recette 1.5.6, 4.2) : avancement affiché, sur le fil principal — fraction des fichiers écrits, puis
     /// `nil` avec un libellé pour la vérification et la copie, qui ne se mesurent pas.
-    static func backup(_ model: AppModel, step: @escaping @MainActor (Double?, String) -> Void = { _, _ in }) async throws -> Result {
+    /// E4 L3 (`E4-L3-CONTRAT.md`) : enveloppe du parcours `sauvegarde` (ou `sauvegarde_securite`, enfant de `parent`) ;
+    /// ouvert avant toute garde, corps appelé une fois, même résultat ou même erreur relancée. Rien d'autre ne change.
+    static func backup(_ model: AppModel, fingerprint: Bool = false, parent: DiagnosticJourney? = nil,
+                       step: @escaping @MainActor (Double?, String) -> Void = { _, _ in }) async throws -> Result {
+        let journey = BackupJourney.backup(parent: parent)
+        do {
+            let result = try await performBackup(model, fingerprint: fingerprint, journey: journey, step: step)
+            BackupJourney.backedUp(journey, inChosenFolder: result.inChosenFolder, removed: result.removed)
+            return result
+        } catch {
+            BackupJourney.backupFailed(journey, error: error)
+            throw error
+        }
+    }
+
+    @MainActor
+    private static func performBackup(_ model: AppModel, fingerprint: Bool, journey: DiagnosticJourney,
+                                      step: @escaping @MainActor (Double?, String) -> Void) async throws -> Result {
         guard !inProgress else { throw fail(String(localized: "Une sauvegarde est déjà en cours.")) }
+        // R-3 : une restauration est programmée. Une nouvelle sauvegarde pourrait retirer, par la rotation, la copie de
+        // sécurité sur laquelle elle s'appuie : refus jusqu'au redémarrage (qui applique la restauration).
+        guard !FileManager.default.fileExists(atPath: LibraryRestore.markerURL(support: support).path) else {
+            throw fail(String(localized: "Une restauration est prête : ferme puis rouvre l'app avant une nouvelle sauvegarde."))
+        }
         guard PageShift.pendingDocumentId == nil, model.storageRecoveryError == nil else {
             throw fail(String(localized: "Une modification des pages doit être reprise avant de sauvegarder."))
         }
@@ -130,24 +151,27 @@ enum LibraryBackupService {
                     }
                 }
             }.value
+            journey.step("archive") // E4 L3 : archive écrite et relue en entier
         } catch {
-            try? fm.removeItem(at: work)
+            LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface_echec") // E3 site 5
             throw error
         }
         UserDefaults.standard.set(Date(), forKey: lastBackupKey)
         guard let folder else {
-            Diagnostics.log("sauvegarde : \(name) prête à partager", "sauvegarde")
+            Diagnostics.log("sauvegarde : prête à partager", "sauvegarde") // AV4-04 : sans nom de fichier
             return Result(url: zip, inChosenFolder: false, removed: 0)
         }
         let access = folder.startAccessingSecurityScopedResource()
         defer { if access { folder.stopAccessingSecurityScopedResource() } }
         let target = folder.appendingPathComponent(name)
+        let verified = fingerprint ? try DocumentImporter.sha256(of: zip) : nil // R-3 : archive déjà vérifiée en entier
         step(nil, String(localized: "Copie dans « \(folder.lastPathComponent) »…"))
         try fm.copyItem(at: zip, to: target)
-        try? fm.removeItem(at: work)
-        let removed = (try? LibraryBackup.rotate(in: folder, keep: keep).count) ?? 0
-        Diagnostics.log("sauvegarde : \(name) écrite, \(removed) ancienne(s) effacée(s)", "sauvegarde")
-        return Result(url: target, inChosenFolder: true, removed: removed)
+        journey.step("copie") // E4 L3 : copiée dans le dossier choisi (avant la rotation)
+        LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface") // E3 site 6
+        let removed = LibraryBackupHousekeeping.rotate(in: folder, keep: keep) // E3 site 7
+        Diagnostics.log("sauvegarde : écrite, \(removed) ancienne(s) effacée(s)", "sauvegarde") // AV4-04 : sans nom
+        return Result(url: target, inChosenFolder: true, removed: removed, verifiedSHA256: verified)
     }
 
     // MARK: Restaurer
@@ -186,10 +210,11 @@ enum LibraryBackupService {
         } catch {
             restoreBlocked = true
             restoreMessage = String(localized: "Restauration inachevée : rien n'a été effacé. Ferme puis rouvre l'app. (\(error.localizedDescription))")
-            Diagnostics.error("restauration : \(error.localizedDescription)", "sauvegarde")
+            Diagnostics.error("restauration : \(Diagnostics.describe(error))", "sauvegarde")
             return
         }
-        Diagnostics.write("restauration de \(marker.backupName)…", level: .info, area: "sauvegarde", sync: true)
+        // Le nom de l'archive peut avoir été choisi par l'utilisateur dans Fichiers : jamais dans le journal (B-NOMS).
+        Diagnostics.write("restauration d'une sauvegarde…", level: .info, area: "sauvegarde", sync: true)
         do {
             let bundle = Bundle.main.bundleIdentifier ?? ""
             let current = UserDefaults.standard.persistentDomain(forName: bundle) ?? [:]
@@ -205,15 +230,29 @@ enum LibraryBackupService {
         } catch {
             restoreBlocked = true
             restoreMessage = String(localized: "Restauration inachevée : rien n'a été effacé. Ferme puis rouvre l'app pour la reprendre. (\(error.localizedDescription))")
-            Diagnostics.error("restauration : \(error.localizedDescription)", "sauvegarde")
+            Diagnostics.error("restauration : \(Diagnostics.describe(error))", "sauvegarde")
         }
     }
 
     struct Prepared: Identifiable { let id: String; let name: String; let manifest: LibraryBackup.Manifest }
 
     /// Étape 1 (rien de modifié) : vérifier et extraire la sauvegarde dans le dossier de préparation.
+    /// E4 L3 : enveloppe du parcours `restauration_verification` (même résultat ou même erreur relancée).
     @MainActor
     static func verifyRestore(from file: URL) async throws -> Prepared {
+        let journey = BackupJourney.verification()
+        do {
+            let prepared = try await performVerifyRestore(from: file)
+            journey.succeed("restauration_verification")
+            return prepared
+        } catch {
+            BackupJourney.close(journey, "restauration_verification", error: error)
+            throw error
+        }
+    }
+
+    @MainActor
+    private static func performVerifyRestore(from file: URL) async throws -> Prepared {
         guard !FileManager.default.fileExists(atPath: LibraryRestore.markerURL(support: support).path) else {
             throw fail(String(localized: "Une restauration est déjà prête : ferme puis rouvre l'app."))
         }
@@ -227,32 +266,58 @@ enum LibraryBackupService {
                 return try LibraryBackup.open(file, into: staging)
             }.value
         } catch {
-            try? FileManager.default.removeItem(at: staging)
+            LibraryBackupHousekeeping.removeTemporary(staging, step: "restauration_preparation_non_effacee_ouverture") // E3 site 8
             throw error
         }
         return Prepared(id: id, name: file.lastPathComponent, manifest: manifest)
     }
 
-    /// Étape 2, après accord : sauvegarde de sécurité de l'état actuel (obligatoire, dans le dossier choisi), puis
-    /// marqueur. La restauration s'applique au prochain lancement de l'app.
+    /// Étape 2, après accord : sauvegarde de sécurité de l'état actuel (obligatoire, dans le dossier choisi), vérifiée
+    /// sur place (R-3), puis marqueur. La restauration s'applique au prochain lancement de l'app.
+    /// E4 L3 : enveloppe du parcours `restauration_confirmation`, parent de la copie de sécurité ; succès = marqueur
+    /// écrit (restauration programmée, pas appliquée). Même résultat ou même erreur relancée.
     @MainActor
     static func confirmRestore(_ model: AppModel, _ prepared: Prepared) async throws -> Result {
+        let journey = BackupJourney.confirmation()
+        do {
+            let safety = try await performConfirmRestore(model, prepared, journey: journey)
+            journey.succeed("restauration_confirmation")
+            return safety
+        } catch {
+            BackupJourney.close(journey, "restauration_confirmation", error: error)
+            throw error
+        }
+    }
+
+    @MainActor
+    private static func performConfirmRestore(_ model: AppModel, _ prepared: Prepared, journey: DiagnosticJourney) async throws -> Result {
         let staging = LibraryRestore.stagingURL(support: support, id: prepared.id)
         do {
             guard folder != nil else { throw fail(String(localized: "Choisis d'abord un dossier de sauvegarde : la copie de sécurité y sera écrite.")) }
-            let safety = try await backup(model)
+            let safety = try await backup(model, fingerprint: true, parent: journey)
+            // R-3 : aucun marqueur sans copie de sécurité **réellement** dans le dossier choisi, relue après la rotation
+            // (signet relu, fichier présent, même empreinte que l'archive vérifiée). Sinon refus : rien n'est remplacé.
+            let refused = fail(String(localized: "La copie de sécurité n'a pas pu être vérifiée dans ton dossier de sauvegarde : rien n'a été remplacé."))
+            guard safety.inChosenFolder, let chosen = folder else { throw refused }
+            let access = chosen.startAccessingSecurityScopedResource()
+            let ready = LibraryRestore.safetyCopyIsReady(at: safety.url, inChosenFolder: safety.inChosenFolder,
+                                                         expectedSHA256: safety.verifiedSHA256)
+            if access { chosen.stopAccessingSecurityScopedResource() }
+            guard ready else { throw refused }
             _ = try LibraryRestore.writeMarker(support: support, id: prepared.id, backupName: prepared.name)
-            Diagnostics.log("sauvegarde : restauration de \(prepared.name) prête, sécurité \(safety.url.lastPathComponent)", "sauvegarde")
+            Diagnostics.log("sauvegarde : restauration prête, copie de sécurité faite", "sauvegarde")
             return safety
         } catch {
-            try? FileManager.default.removeItem(at: staging)
+            LibraryBackupHousekeeping.removeTemporary(staging, step: "restauration_preparation_non_effacee_confirmation") // E3 site 9
             throw error
         }
     }
 
     /// Préparation abandonnée : dossier de préparation effacé.
     static func discardRestore(_ prepared: Prepared) {
-        try? FileManager.default.removeItem(at: LibraryRestore.stagingURL(support: support, id: prepared.id))
+        LibraryBackupHousekeeping.removeTemporary(LibraryRestore.stagingURL(support: support, id: prepared.id),
+                                                  step: "restauration_preparation_non_effacee_abandon") // E3 site 10
+        BackupJourney.abandoned() // E4 L3 : après la tentative d'effacement, quel qu'en soit le résultat
     }
 
     private static func fail(_ text: String) -> NSError {

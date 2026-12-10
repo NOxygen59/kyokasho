@@ -22,12 +22,17 @@ final class ReviewModel: ObservableObject {
     @Published var settings: ReviewSettings {
         didSet {
             guard settings != oldValue else { return }
-            try? appDatabase.setStoredValue(settings, forKey: "review.settings")
+            // E3 site 1 (ReaderCore) : échec → rien n'est écrit, comme avant, et une ligne.
+            appDatabase.saveSetting(settings, forKey: "review.settings", step: "cartes_reglages_non_enregistres", zone: .cartes)
             refresh()
         }
     }
 
     enum AddResult: Equatable { case added, duplicate, failed }
+
+    /// Canal d'erreur affiché par l'app (`AppModel.lastError`), posé par `AppModel` : seul l'échec d'écriture d'une carte
+    /// l'utilise (classe (c), AV-DIAG-005 AV5-03).
+    var onError: ((String) -> Void)?
 
     init(appDatabase: AppDatabase) {
         self.appDatabase = appDatabase
@@ -41,23 +46,26 @@ final class ReviewModel: ObservableObject {
             persistentStorageAvailable = true
         } else {
             // Revue DeepSeek Cartes E1 (n°3) : jamais en silence. Rien n'est effacé sur le disque ; l'accueil le dit.
-            if let openError { Diagnostics.error("base des cartes illisible : \(openError.localizedDescription)", "cartes") }
+            if let openError { Diagnostics.error("base des cartes illisible : \(Diagnostics.describe(openError))", "cartes") }
             store = try! ReviewStore.inMemory()
             persistentStorageAvailable = false
         }
-        settings = (try? appDatabase.storedValue(ReviewSettings.self, forKey: "review.settings")) ?? ReviewSettings()
+        // E3 site 2 (ReaderCore) : clé absente → défaut en silence ; lecture ou JSON illisible → défaut et une ligne.
+        settings = appDatabase.loadSetting(ReviewSettings.self, forKey: "review.settings", default: ReviewSettings(),
+                                           step: "cartes_reglages_illisibles", zone: .cartes)
         refresh()
     }
 
     func refresh() {
-        decks = (try? store.decks()) ?? []
-        templates = (try? store.templates()) ?? []
-        counts = (try? store.counts(settings: settings)) ?? ReviewStore.Counts()
+        // E3 sites 3 à 5 (ReviewKit) : mêmes lectures, mêmes replis, une ligne par lancement et par cause.
+        decks = ReviewStoreReads.decks(store)
+        templates = ReviewStoreReads.templates(store)
+        counts = ReviewStoreReads.counts(store, settings: settings)
     }
 
     /// Met à jour `keys` pour une liste de mots affichés dans le dictionnaire.
     func loadKeys(_ candidates: [String]) {
-        let found = (try? store.existingKeys(candidates)) ?? []
+        let found = ReviewStoreReads.existingKeys(store, candidates) // E3 site 6
         keys.formUnion(found)
     }
 
@@ -77,7 +85,8 @@ final class ReviewModel: ObservableObject {
     func add(_ term: TermResult, sentence: String?, source: String?, image: Data?, documentId: String?, page: Int?,
              dictionary: DictionaryModel) -> String? {
         let key = StudyCard.key(expression: term.expression, reading: term.reading)
-        if keys.contains(key) || pending.contains(key) || (try? store.card(key: key)) != nil {
+        if keys.contains(key) || pending.contains(key)
+            || ReviewStoreReads.cardExists(store, key: key, step: "cartes_doublon_lecture") { // E3 site 7
             keys.insert(key)
             return String(localized: "Déjà dans tes cartes")
         }
@@ -116,29 +125,36 @@ final class ReviewModel: ObservableObject {
     func addCard(term: TermResult, sentence: String?, source: String?, imageData: Data?, audio: (Data, String)?,
                  documentId: String?, page: Int?) -> AddResult {
         let key = StudyCard.key(expression: term.expression, reading: term.reading)
-        if keys.contains(key) || (try? store.card(key: key)) != nil {
+        if keys.contains(key) {
             keys.insert(key)
             return .duplicate
         }
-        guard let deckId = defaultDeckId, let template = defaultTemplate, let templateId = template.id else { return .failed }
-        var fields = CardFields.make(term: term, sentence: sentence, source: source)
-        if settings.includeImage, let imageData, let name = try? store.addMedia(imageData, extension: "jpg") {
-            fields["Image"] = "<img src=\"\(name)\">"
+        // E3 sites 8 à 11 (ReviewKit) : même ordre qu'avant — doublon en base, garde paquet/modèle, image, audio, carte.
+        let template = defaultTemplate
+        switch ReviewCardWriter.write(store: store, key: key,
+                                      makeFields: { CardFields.make(term: term, sentence: sentence, source: source) },
+                                      deckId: defaultDeckId, templateId: template?.id,
+                                      image: settings.includeImage ? imageData : nil,
+                                      audio: settings.includeAudio ? audio : nil, tags: ["kyokasho"],
+                                      documentId: documentId, page: page) {
+        case .duplicate:
+            keys.insert(key)
+            return .duplicate
+        case .noDeckOrTemplate:
+            return .failed
+        case .writeFailed:
+            onError?(String(localized: "La carte n'a pas pu être enregistrée.")) // classe (c)
+            return .failed
+        case .added(let card):
+            keys.insert(key)
+            if settings.sendToAnkiMobile, let template,
+               let url = AnkiExport.ankiMobileURL(fields: card.fields, fieldNames: template.fieldNames,
+                                                  noteType: settings.ankiMobileNoteType, deck: settings.ankiMobileDeck,
+                                                  tags: card.tags) {
+                UIApplication.shared.open(url)
+            }
+            refresh()
+            return .added
         }
-        if settings.includeAudio, let (data, ext) = audio, let name = try? store.addMedia(data, extension: ext) {
-            fields["Audio"] = "[sound:\(name)]"
-        }
-        let card = StudyCard(deckId: deckId, templateId: templateId, key: key, fields: fields,
-                             tags: ["kyokasho"], sourceDocumentId: documentId, sourcePage: page)
-        guard (try? store.add(card)) != nil else { return .failed }
-        keys.insert(key)
-        if settings.sendToAnkiMobile,
-           let url = AnkiExport.ankiMobileURL(fields: fields, fieldNames: template.fieldNames,
-                                              noteType: settings.ankiMobileNoteType, deck: settings.ankiMobileDeck,
-                                              tags: card.tags) {
-            UIApplication.shared.open(url)
-        }
-        refresh()
-        return .added
     }
 }

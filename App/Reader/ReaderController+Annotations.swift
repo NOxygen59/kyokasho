@@ -17,18 +17,20 @@ extension ReaderController {
     func newNote() {
         let note = PageComment(documentId: document.id, pageIndex: focusSource, body: "")
         notes.append(note)
-        model.persist { try $0.save(note) }
+        model.persist(conclusion: NoteJourney.begin(.creation)) { try $0.save(note) }
         openNote = note
     }
 
-    /// Enregistre une note modifiée (texte, dessin ou ancre) et met son ancre à jour sur la page.
-    func saveNote(_ note: PageComment) {
+    /// Enregistre une note modifiée (texte, dessin ou ancre) et met son ancre à jour sur la page. `creation` : vrai
+    /// seulement pour les appels qui fabriquent une **nouvelle** note (« Ajouter » du panneau d'étude, chat) — marqué à
+    /// l'appel, jamais déduit de la présence en mémoire (E4 L8 : racine `note_creation` au lieu de `note_enregistrement`).
+    func saveNote(_ note: PageComment, creation: Bool = false) {
         var note = note
         note.updatedAt = Date()
         let old = notes.first { $0.id == note.id }
         if let i = notes.firstIndex(where: { $0.id == note.id }) { notes[i] = note } else { notes.append(note) }
         if openNote?.id == note.id { openNote = note }
-        model.persist { try $0.save(note) }
+        model.persist(conclusion: NoteJourney.begin(creation ? .creation : .enregistrement)) { [note] in try $0.save(note) }
         // Pastille refaite seulement si l'ancre a bougé (pas à chaque mot tapé).
         if let pdf, old?.anchorRect != note.anchorRect || old?.pageIndex != note.pageIndex {
             if let old { removeAnchor(old, in: pdf) }
@@ -41,7 +43,7 @@ extension ReaderController {
         if openNote?.id == note.id { openNote = nil }
         if placingAnchorFor?.id == note.id { placingAnchorFor = nil }
         if let pdf { removeAnchor(note, in: pdf) }
-        model.persist { try $0.deleteComment(id: note.id) }
+        model.persist(conclusion: NoteJourney.begin(.suppression)) { try $0.deleteComment(id: note.id) }
         model.refreshNotesAfterPendingWrites()
     }
 

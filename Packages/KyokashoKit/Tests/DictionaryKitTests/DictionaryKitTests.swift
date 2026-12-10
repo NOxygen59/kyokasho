@@ -268,6 +268,18 @@ final class DictionaryKitTests: XCTestCase {
         XCTAssertTrue(k.contains("ショウ"))
     }
 
+    /// Recette 1.6.7, ligne 12 : toucher ✓ (mot déjà en carte) cherchait « ✓ » ; il suit maintenant le chemin de ＋,
+    /// où l'app répond « Déjà dans tes cartes ».
+    func testAddedCardButtonFollowsAddPath() throws {
+        let results = try translator.findTerms("照明")
+        var renderer = GlossaryRenderer(inflectionName: { $0 })
+        renderer.options.canAddCards = true
+        renderer.addedTermIds = [try XCTUnwrap(results.first).id]
+        let html = renderer.page(terms: results, dictionaries: [])
+        XCTAssertTrue(html.contains("<button class=\"btn done\" data-index=\"0\""))
+        XCTAssertTrue(html.contains("t.closest('.btn.card,.btn.done');if(card){post({type:'card',index:parseInt(card.dataset.index)})"))
+    }
+
     func testInflectedRendering() throws {
         let results = try translator.findTerms("食べた")
         let html = GlossaryRenderer(inflectionName: { [translator] in translator!.inflectionName($0) })
