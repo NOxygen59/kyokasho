@@ -235,6 +235,13 @@ class DiagnosticE5WiringTests(unittest.TestCase):
                                   r"withExtendedLifetime\(lifetime\) \{\s*_ = Task \{ @MainActor in self\?\.finishDelivery\(id: id\) \}\s*\}\s*\}")
         opened = present.split("presenter.present(controller, animated: true) {", 1)[1]
         self.assertNotRegex(opened, r"finishDelivery\(|presentationReleased\(|\.finish\(")
+        # Revue R2 lot 1 passage 1 : un helper appelé à l'ouverture passerait ; corps exact du rappel de présentation,
+        # et dans tout le fichier, seulement les appels connus (déclaration + 3 appels ; déclaration + 1 appel).
+        self.assertRegex(present, r"presenter\.present\(controller, animated: true\) \{ \[weak self, weak controller\] in\s*"
+                                  r"guard let self, let controller, self\.delivery\?\.lease\.id == id else \{ return \}\s*"
+                                  r"self\.delivery\?\.onRefusal = nil\s*controller\.presentationController\?\.delegate = self\s*\}\s*return true")
+        self.assertEqual(len(re.findall(r"finishDelivery\(", button)), 4)
+        self.assertEqual(len(re.findall(r"presentationReleased\(", button)), 2)
         self.assertIn("deinit { onRelease() }", button)
         released = block(button, "private func presentationReleased(")
         self.assertIn("guard let delivery, delivery.lease.id == id else { return }", released)
