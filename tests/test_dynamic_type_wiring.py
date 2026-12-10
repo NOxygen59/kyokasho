@@ -19,7 +19,7 @@ class DynamicTypeWiringTests(unittest.TestCase):
         self.assertIn("scaled(size)", font)
         self.assertIn("UIFontMetrics.default.scaledValue", ATELIER)
         self.assertIn("min(UIApplication.shared.preferredContentSizeCategory, .accessibilityMedium)", ATELIER)
-        self.assertIn("static var mono: Font { .system(size: scaled(13)", ATELIER)
+        self.assertIn("static var mono: Font { font(13, weight: .medium, design: .monospaced) }", ATELIER)
 
     def test_same_cap_for_native_text_styles(self):
         design = re.search(r"func atelierFontDesign\(\).*?\n    \}", ATELIER, re.S).group(0)

@@ -1590,7 +1590,7 @@ struct DocumentCard: View {
                 }
                 .frame(height: 4)
                 Text("\(document.pageLabel(document.lastPageIndex))/\(document.pageLabel(document.pageCount - 1))")
-                    .font(.system(size: Atelier.scaled(11), weight: .semibold, design: .monospaced)).foregroundStyle(Atelier.textTertiary)
+                    .font(Atelier.font(11, weight: .semibold, design: .monospaced)).foregroundStyle(Atelier.textTertiary)
             }
             AnalysisProgressLine(documentId: document.id)
         }
@@ -1765,7 +1765,7 @@ struct FolderCard: View {
             Text(name).font(Atelier.font(15, weight: .semibold)).lineLimit(2)
                 .foregroundStyle(Atelier.textPrimary)
             Text(documents.count == 1 ? String(localized: "1 document") : String(localized: "\(documents.count) documents"))
-                .font(.system(size: Atelier.scaled(11), weight: .semibold, design: .monospaced)).foregroundStyle(Atelier.textTertiary)
+                .font(Atelier.font(11, weight: .semibold, design: .monospaced)).foregroundStyle(Atelier.textTertiary)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(documents.count == 1 ? String(localized: "Dossier \(name), 1 document")

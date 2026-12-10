@@ -157,7 +157,7 @@ struct TemplateEditorView: View {
                 }
                 .pickerStyle(.segmented)
                 TextEditor(text: side == 0 ? $template.front : side == 1 ? $template.back : $template.css)
-                    .font(.system(size: Atelier.scaled(14), design: .monospaced))
+                    .font(Atelier.font(14, design: .monospaced))
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .scrollContentBackground(.hidden)

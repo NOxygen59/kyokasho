@@ -73,8 +73,10 @@ enum Atelier {
 
     /// Police de l'interface : taille d'origine mise à l'échelle de la taille de texte d'iOS, famille du style
     /// (`AppStyle.fontDesign`). Le texte de la page (panneau OCR, taille choisie dans les réglages) n'en dépend pas.
-    static func font(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: scaled(size), weight: weight, design: AppStyle.current.fontDesign)
+    /// `design` absent : famille du style ; donné (chasse fixe, arrondie) : famille voulue, même taille suivie (P-2).
+    static func font(_ size: CGFloat, weight: Font.Weight = .regular, design: Font.Design? = nil) -> Font {
+        let size = scaled(size), design = design ?? AppStyle.current.fontDesign
+        return .system(size: size, weight: weight, design: design)
     }
     static func display(_ size: CGFloat) -> Font {
         switch AppStyle.current.id {
@@ -86,7 +88,7 @@ enum Atelier {
     }
     /// Petites étiquettes en capitales espacées, style plan d'architecte.
     static var label: Font { font(11, weight: .semibold).width(.expanded) }
-    static var mono: Font { .system(size: scaled(13), weight: .medium, design: .monospaced) }
+    static var mono: Font { font(13, weight: .medium, design: .monospaced) }
     /// `Font.custom(_:size:)` suit déjà la taille de texte d'iOS (relative à `.body`) : rien à ajouter.
     static let jp = Font.custom("HiraginoSans-W3", size: 17)
 }

@@ -174,7 +174,7 @@ struct DocumentAnalysisSheet: View {
         Section {
             HStack {
                 Text("\(report.reliabilityPercent, specifier: "%.1f") %")
-                    .font(.system(size: Atelier.scaled(34), weight: .bold, design: .rounded))
+                    .font(Atelier.font(34, weight: .bold, design: .rounded))
                     .foregroundStyle(report.reliability > 0.97 ? .green : report.reliability > 0.9 ? .orange : .red)
                 VStack(alignment: .leading) {
                     Text("lignes confirmées par au moins deux lectures").font(.footnote)
