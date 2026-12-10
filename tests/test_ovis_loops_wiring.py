@@ -18,13 +18,17 @@ class OvisLoopsWiringTests(unittest.TestCase):
     def test_search_only_reads(self):
         for forbidden in (".write(", "removeItem", "writeCorrection", "removeTranslation", "DocumentAnalysisService.shared.start"):
             self.assertNotIn(forbidden, SECTION)
-        self.assertIn("DocumentAITextStore.read(documentId: document.id, reader: $1, page: $0)", SECTION)
+        # Revue Codex B2 : texte brut du lecteur, jamais la correction à la main.
+        self.assertIn("try DocumentAITextStore.rawRead(documentId: document.id, reader: $1, page: $0)", SECTION)
         self.assertIn("corrected: { DocumentAITextStore.hasCorrection(documentId: document.id, page: $0) }", SECTION)
 
     def test_diagnostic_journey_has_one_end_per_path(self):
         self.assertIn('DiagnosticJourney(.analyse, "boucles_recherche"', SECTION)
         self.assertIn('journey.cancel("boucles_recherche")', SECTION)
         self.assertIn('journey.succeed("boucles_recherche"', SECTION)
+        # Revue Codex B1 : un texte illisible ferme le parcours en erreur, jamais en succès.
+        self.assertIn('journey.fail("boucles_lecture", cause: .lecture', SECTION)
+        self.assertIn("if found.unreadable > 0", SECTION)
         self.assertIn("onCancel: { scan.cancel() }", SECTION)
 
 

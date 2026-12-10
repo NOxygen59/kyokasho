@@ -11,7 +11,7 @@ import SwiftUI
 /// recherche. La relecture des pages (étape 2) n'est pas encore là.
 struct OvisLoopsSection: View {
     let document: LibraryDocument
-    @State private var loops: [RepetitionDetector.PageLoop]?
+    @State private var result: RepetitionDetector.Scan?
     @State private var searching: Task<Void, Never>?
 
     var body: some View {
@@ -20,15 +20,19 @@ struct OvisLoopsSection: View {
                 .disabled(searching != nil)
             if searching != nil {
                 ProgressView()
-            } else if let loops {
-                if loops.isEmpty {
-                    Text("Aucune page en boucle.").foregroundStyle(.secondary)
+            } else if let result {
+                // Revue Codex B1 : une recherche qui n'a pas pu tout lire ne se dit jamais complète.
+                if result.unreadable > 0 {
+                    Text("Recherche incomplète : \(result.unreadable) texte(s) illisible(s).").foregroundStyle(.orange)
+                } else if result.loops.isEmpty {
+                    Text("Aucune boucle détectée.").foregroundStyle(.secondary)
                 }
-                ForEach(loops, id: \.page) { loop in
+                ForEach(result.loops, id: \.page) { loop in
                     VStack(alignment: .leading, spacing: 4) {
                         Text("p. \(document.pageLabel(loop.page))").font(.headline)
                         ForEach(loop.sources, id: \.reader) { source in
-                            Text("\(Self.name(source.reader)) : « \(source.finding.excerpt) »")
+                            // Revue Codex A5 : le type de signal, l'extrait seul pouvant ne pas montrer la répétition.
+                            Text("\(Self.name(source.reader)), \(Self.name(source.finding.signal)) : « \(source.finding.excerpt) »")
                                 .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                         }
                     }
@@ -50,6 +54,13 @@ struct OvisLoopsSection: View {
         }
     }
 
+    static func name(_ signal: RepetitionDetector.Signal) -> String {
+        switch signal {
+        case .motif: String(localized: "motif répété")
+        case .ligne: String(localized: "ligne répétée")
+        }
+    }
+
     private func search() {
         let document = document
         // Règle diagnostic (02/12/2026, RACCORDEMENT-DIAGNOSTIC) : un parcours par recherche ; compteurs seulement.
@@ -59,8 +70,9 @@ struct OvisLoopsSection: View {
             let scan = Task.detached(priority: .userInitiated) {
                 RepetitionDetector.scan(
                     pageCount: document.pageCount, readers: [ModelSpec.ovisocr2.id, "fr", "en"], ocrReader: ModelSpec.ovisocr2.id,
-                    // Fichier absent = page pas encore lue ou traduite : absence normale, silencieuse.
-                    read: { DocumentAITextStore.read(documentId: document.id, reader: $1, page: $0) },
+                    // Fichier absent = page pas encore lue ou traduite : absence normale, silencieuse. Texte brut
+                    // du lecteur, jamais la correction à la main (revue Codex B2).
+                    read: { try DocumentAITextStore.rawRead(documentId: document.id, reader: $1, page: $0) },
                     corrected: { DocumentAITextStore.hasCorrection(documentId: document.id, page: $0) },
                     cancelled: { Task.isCancelled })
             }
@@ -68,9 +80,13 @@ struct OvisLoopsSection: View {
             if Task.isCancelled {
                 _ = journey.cancel("boucles_recherche")
             } else {
-                loops = found
-                _ = journey.succeed("boucles_recherche", counts: [DiagnosticCount("pages", document.pageCount),
-                                                                    DiagnosticCount("suspectes", found.count)])
+                result = found
+                let counts = [DiagnosticCount("pages", document.pageCount), DiagnosticCount("suspectes", found.loops.count)]
+                if found.unreadable > 0 {
+                    _ = journey.fail("boucles_lecture", cause: .lecture, counts: counts + [DiagnosticCount("illisibles", found.unreadable)])
+                } else {
+                    _ = journey.succeed("boucles_recherche", counts: counts)
+                }
             }
             searching = nil
         }

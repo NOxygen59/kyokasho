@@ -54,13 +54,37 @@ final class RepetitionDetectorTests: XCTestCase {
         let files: [String: String] = ["0-ovis": loop, "0-fr": clean, "1-ovis": loop, "1-fr": "Texte. " + String(repeating: "Encore une fois. ", count: 10),
                                        "2-ovis": clean, "3-fr": loop]
         let found = RepetitionDetector.scan(pageCount: 4, readers: ["ovis", "fr", "en"], ocrReader: "ovis",
-                                            read: { files["\($0)-\($1)"] }, corrected: { $0 == 1 })
+                                            read: { files["\($0)-\($1)"] }, corrected: { $0 == 1 }).loops
         XCTAssertEqual(found.map(\.page), [0, 1, 3])
         XCTAssertEqual(found[0].sources.map(\.reader), ["ovis"])
         XCTAssertEqual(found[1].sources.map(\.reader), ["fr"], "lecture corrigée à la main non examinée")
         XCTAssertEqual(found[2].sources.map(\.reader), ["fr"])
         var calls = 0
         XCTAssertEqual(RepetitionDetector.scan(pageCount: 4, readers: ["ovis"], ocrReader: "ovis", read: { _, _ in loop },
-                                               corrected: { _ in false }, cancelled: { calls += 1; return calls > 2 }).count, 2)
+                                               corrected: { _ in false }, cancelled: { calls += 1; return calls > 2 }).loops.count, 2)
+    }
+
+    /// Revue Codex B1 : un texte illisible est compté, jamais pris pour une page sans boucle.
+    func testScanCountsUnreadableTexts() {
+        struct Broken: Error {}
+        let result = RepetitionDetector.scan(pageCount: 3, readers: ["ovis", "fr"], ocrReader: "ovis",
+                                             read: { page, reader in
+                                                 if page == 1 && reader == "fr" { throw Broken() }
+                                                 return page == 2 ? String(repeating: "の", count: 100) : nil
+                                             }, corrected: { _ in false })
+        XCTAssertEqual(result.unreadable, 1)
+        XCTAssertEqual(result.loops.map(\.page), [2])
+    }
+
+    /// Revue Codex B2 : une correction écrite pendant la lecture d'Ovis écarte ce résultat, pas les traductions.
+    func testScanDropsReadingCorrectedMeanwhile() {
+        let loop = String(repeating: "の", count: 100)
+        var correctedNow = false
+        let result = RepetitionDetector.scan(pageCount: 1, readers: ["ovis", "fr"], ocrReader: "ovis",
+                                             read: { _, reader in
+                                                 if reader == "ovis" { correctedNow = true }
+                                                 return loop
+                                             }, corrected: { _ in correctedNow })
+        XCTAssertEqual(result.loops.first?.sources.map(\.reader), ["fr"])
     }
 }

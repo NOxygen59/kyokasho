@@ -8,11 +8,32 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "查找循环" } }
       }
     },
-    "Aucune page en boucle.": {
+    "Aucune boucle détectée.": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "No looping page." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Aucune page en boucle." } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有循环的页面。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "No loop detected." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucune boucle détectée." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "未检测到循环。" } }
+      }
+    },
+    "Recherche incomplète : %lld texte(s) illisible(s).": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Incomplete search: %lld unreadable text(s)." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Recherche incomplète : %lld texte(s) illisible(s)." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "搜索不完整：%lld 个文本无法读取。" } }
+      }
+    },
+    "motif répété": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "repeated pattern" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "motif répété" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重复片段" } }
+      }
+    },
+    "ligne répétée": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "repeated line" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "ligne répétée" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重复行" } }
       }
     },
     "Pages en boucle": {
@@ -36,11 +57,11 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "英语翻译" } }
       }
     },
-    "%@ : « %@ »": {
+    "%@, %@ : « %@ »": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "%1$@: “%2$@”" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "%@ : « %@ »" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%1$@：“%2$@”" } }
+        "en": { "stringUnit": { "state": "translated", "value": "%1$@, %2$@: “%3$@”" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "%@, %@ : « %@ »" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%1$@，%2$@：“%3$@”" } }
       }
     },
     "Journal de diagnostic lisible": {

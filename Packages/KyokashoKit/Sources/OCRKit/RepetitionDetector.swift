@@ -86,21 +86,33 @@ public enum RepetitionDetector {
         }
     }
 
-    /// Parcourt toutes les pages d'un document (lecture seule). `read(page, lecteur)` rend le texte enregistré ou nil ;
-    /// la lecture d'une page corrigée à la main (`corrected`) n'est pas examinée (DEC-04 : jamais relue par Ovis), ses
-    /// traductions le sont. `cancelled` arrête le parcours entre deux pages.
+    /// Résultat d'un parcours : pages suspectes, et textes présents mais illisibles (recherche alors incomplète).
+    public struct Scan: Sendable {
+        public let loops: [PageLoop]
+        public let unreadable: Int
+    }
+
+    /// Parcourt toutes les pages d'un document (lecture seule). `read(page, lecteur)` rend le texte brut enregistré par
+    /// ce lecteur, nil s'il n'existe pas (absence normale), ou lève s'il est illisible (compté, jamais pris pour une page
+    /// saine : revue Codex B1). La lecture d'une page corrigée à la main (`corrected`) n'est pas examinée (DEC-04 : jamais
+    /// relue par Ovis), ses traductions le sont ; `corrected` est revu après la lecture, pour une correction écrite
+    /// entre-temps (revue Codex B2). `cancelled` arrête le parcours entre deux pages.
     public static func scan(pageCount: Int, readers: [String], ocrReader: String,
-                            read: (Int, String) -> String?, corrected: (Int) -> Bool,
-                            cancelled: () -> Bool = { false }) -> [PageLoop] {
+                            read: (Int, String) throws -> String?, corrected: (Int) -> Bool,
+                            cancelled: () -> Bool = { false }) -> Scan {
         var loops: [PageLoop] = []
+        var unreadable = 0
         for page in 0..<pageCount {
             if cancelled() { break }
             var sources: [(reader: String, finding: Finding)] = []
             for reader in readers where !(reader == ocrReader && corrected(page)) {
-                if let text = read(page, reader), let finding = find(in: text) { sources.append((reader, finding)) }
+                let text: String?
+                do { text = try read(page, reader) } catch { unreadable += 1; continue }
+                guard let text, let finding = find(in: text), !(reader == ocrReader && corrected(page)) else { continue }
+                sources.append((reader, finding))
             }
             if !sources.isEmpty { loops.append(PageLoop(page: page, sources: sources)) }
         }
-        return loops
+        return Scan(loops: loops, unreadable: unreadable)
     }
 }
