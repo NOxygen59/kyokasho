@@ -50,6 +50,20 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "词典：点按 ✓ 会显示“已在你的卡片中”，而不是搜索“✓”。" } }
       }
     },
+    "Effacement non lancé": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Deletion not started" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Effacement non lancé" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "未开始删除" } }
+      }
+    },
+    "Un partage du diagnostic est ouvert, peut-être dans une autre fenêtre, ou un effacement est déjà en cours. Ferme la fenêtre de partage, puis réessaie.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "A diagnostic share is open, perhaps in another window, or a deletion is already running. Close the share sheet, then try again." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Un partage du diagnostic est ouvert, peut-être dans une autre fenêtre, ou un effacement est déjà en cours. Ferme la fenêtre de partage, puis réessaie." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断分享已打开（可能在另一个窗口中），或删除已在进行。请关闭分享窗口后重试。" } }
+      }
+    },
     "Export : un export fermé ou raté ne laisse plus de fichiers temporaires.": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Export: a closed or failed export no longer leaves temporary files behind." } },

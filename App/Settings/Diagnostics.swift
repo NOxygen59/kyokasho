@@ -446,6 +446,8 @@ private struct DiagnosticEraseButton: View {
     let family: DiagnosticFileMigration.Family
     @ObservedObject private var share = DiagnosticShareCoordinator.shared
     @State private var confirm = false
+    /// D-1 : la dernière confirmation a été refusée ; effacé dès qu'on touche de nouveau le bouton.
+    @State private var refused = false
 
     private var title: LocalizedStringKey {
         family == .journal ? "Effacer le journal" : "Effacer le relevé"
@@ -453,10 +455,10 @@ private struct DiagnosticEraseButton: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Button(title, role: .destructive) { confirm = true }
+            Button(title, role: .destructive) { refused = false; confirm = true }
                 .disabled(share.eraseUnavailable)
                 .confirmationDialog(title, isPresented: $confirm, titleVisibility: .visible) {
-                    Button(title, role: .destructive) { Task { await share.erase(family) } }
+                    Button(title, role: .destructive) { Task { refused = !(await share.erase(family)) } }
                     Button("Annuler", role: .cancel) {}
                 } message: {
                     switch family {
@@ -467,7 +469,17 @@ private struct DiagnosticEraseButton: View {
                     }
                 }
             if share.incompleteErases.contains(family) { incompleteNotice }
+            if refused { refusedNotice }
         }
+    }
+
+    private var refusedNotice: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("Effacement non lancé", systemImage: "hand.raised")
+            Text("Un partage du diagnostic est ouvert, peut-être dans une autre fenêtre, ou un effacement est déjà en cours. Ferme la fenêtre de partage, puis réessaie.")
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
     }
 
     // L'avis reste visible auprès du bouton, même si le dialogue de confirmation est encore en train de se fermer.

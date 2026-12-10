@@ -154,17 +154,21 @@ private final class DiagnosticShareLifetime: Sendable {
     }
 
     /// Le test et la fermeture de la porte sont dans le même tour de l'acteur principal, avant toute suspension.
-    func erase(_ family: DiagnosticFileMigration.Family) async {
-        guard !eraseUnavailable, !activityIsVisible else { return }
+    /// `false` : effacement refusé (partage ouvert, même dans une autre fenêtre, ou effacement déjà en cours) ; rien
+    /// n'est effacé et l'appelant le dit (D-1, revue GLM E5C C-1 : la confirmation restait sans réponse).
+    @discardableResult
+    func erase(_ family: DiagnosticFileMigration.Family) async -> Bool {
+        guard !eraseUnavailable, !activityIsVisible else { return false }
         eraseUnavailable = true
         defer { eraseUnavailable = false }
         preparation?.cancel()
-        guard let result = await Diagnostics.eraseUnshared(family) else { return }
+        guard let result = await Diagnostics.eraseUnshared(family) else { return false }
         if result.familyComplete, result.privateCopyComplete {
             incompleteErases.remove(family)
         } else {
             incompleteErases.insert(family)
         }
+        return true
     }
 
     private static func presentationContext(from anchor: DiagnosticShareAnchor) -> (UIView, UIViewController)? {

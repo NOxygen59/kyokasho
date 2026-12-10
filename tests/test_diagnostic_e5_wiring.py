@@ -254,13 +254,16 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         for family in ("journal", "energy"):
             self.assertIn(f"DiagnosticEraseButton(family: .{family})", settings)
         actions = block(confirmation, "var body: some View {")
-        self.assertIn("Button(title, role: .destructive) { confirm = true }", actions)
+        self.assertIn("Button(title, role: .destructive) { refused = false; confirm = true }", actions)
         self.assertIn(".disabled(share.eraseUnavailable)", actions)
-        self.assertRegex(actions, r"\.confirmationDialog\(title, isPresented: \$confirm[^\n]+\{\s*Button\(title, role: \.destructive\) \{ Task \{ await share\.erase\(family\) \} \}")
+        # D-1 (amendement NOxygen59 du 10/12/2026) : un refus d'effacement s'affiche au lieu de rester sans réponse.
+        self.assertRegex(actions, r"\.confirmationDialog\(title, isPresented: \$confirm[^\n]+\{\s*Button\(title, role: \.destructive\) \{ Task \{ refused = !\(await share\.erase\(family\)\) \} \}")
+        self.assertIn("if refused { refusedNotice }", actions)
+        self.assertIn('Label("Effacement non lancé",', block(confirmation, "private var refusedNotice:"))
         self.assertIn('Button("Annuler", role: .cancel) {}', actions)
         share = code(f"{APP}/DiagnosticExportButton.swift")
         erase = block(share, "func erase(_ family:")
-        self.assertRegex(erase, r"guard !eraseUnavailable, !activityIsVisible else \{ return \}\s*eraseUnavailable = true\s*defer \{ eraseUnavailable = false \}\s*preparation\?\.cancel\(\)\s*guard let result = await Diagnostics.eraseUnshared\(family\) else \{ return \}")
+        self.assertRegex(erase, r"guard !eraseUnavailable, !activityIsVisible else \{ return false \}\s*eraseUnavailable = true\s*defer \{ eraseUnavailable = false \}\s*preparation\?\.cancel\(\)\s*guard let result = await Diagnostics.eraseUnshared\(family\) else \{ return false \}")
         self.assertIn("activity?.presentingViewController != nil || activity?.viewIfLoaded?.window != nil",
                       block(share, "private var activityIsVisible:"))
         self.assertNotIn("activity = nil", block(share, "private func finishDelivery("))
@@ -285,15 +288,16 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         share = code(f"{APP}/DiagnosticExportButton.swift")
         self.assertIn("@Published private(set) var incompleteErases: Set<DiagnosticFileMigration.Family> = []", share)
         erase = block(share, "func erase(_ family:")
-        self.assertRegex(erase, r"guard let result = await Diagnostics.eraseUnshared\(family\) else \{ return \}\s*if result.familyComplete, result.privateCopyComplete \{\s*incompleteErases.remove\(family\)\s*\} else \{\s*incompleteErases.insert\(family\)")
+        self.assertRegex(erase, r"guard let result = await Diagnostics.eraseUnshared\(family\) else \{ return false \}\s*if result.familyComplete, result.privateCopyComplete \{\s*incompleteErases.remove\(family\)\s*\} else \{\s*incompleteErases.insert\(family\)")
         # Revue R2 passage 2 (G2) : un refus ne touche pas l'avis ; seule la famille demandée change. Corps exact.
+        # D-1 (10/12/2026) : `false` sur les deux refus, `true` seulement après un effacement tenté.
         expected = (
-            "func erase(_ family: DiagnosticFileMigration.Family) async { "
-            "guard !eraseUnavailable, !activityIsVisible else { return } "
+            "func erase(_ family: DiagnosticFileMigration.Family) async -> Bool { "
+            "guard !eraseUnavailable, !activityIsVisible else { return false } "
             "eraseUnavailable = true defer { eraseUnavailable = false } preparation?.cancel() "
-            "guard let result = await Diagnostics.eraseUnshared(family) else { return } "
+            "guard let result = await Diagnostics.eraseUnshared(family) else { return false } "
             "if result.familyComplete, result.privateCopyComplete { incompleteErases.remove(family) } "
-            "else { incompleteErases.insert(family) } }"
+            "else { incompleteErases.insert(family) } return true }"
         )
         self.assertEqual(" ".join(erase.split()), expected)
         self.assertEqual(re.findall(r"incompleteErases[.\s]*\w*", share),
