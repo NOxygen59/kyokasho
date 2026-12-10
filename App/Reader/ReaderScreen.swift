@@ -34,6 +34,9 @@ struct ReaderScreen: View {
     /// Lecteur ouvert par un changement d'onglet : pas d'animation du panneau le temps de s'installer.
     @State private var arrivingFromTab = false
     @AppStorage(StudyPanelMotion.storageKey) private var animateTransitions = true
+    /// Fenêtre texte OCR à gauche (demande de NOxygen59, 08/12/2026) : la colonne, la fenêtre posée en portrait et
+    /// la place laissée par les barres changent de côté ; la page garde sa largeur.
+    @AppStorage(StudyPanelMotion.leftSideKey) private var panelOnLeft = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var studyTab: StudyPanel.Tab = .text
     @AppStorage(StudyPanelMode.storageKey) private var studyMode = StudyPanelMode.docked
@@ -113,7 +116,7 @@ struct ReaderScreen: View {
     }
 
     private var panelTransition: AnyTransition {
-        reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity)
+        reduceMotion ? .opacity : .move(edge: panelOnLeft ? .leading : .trailing).combined(with: .opacity)
     }
 
     var body: some View {
@@ -136,6 +139,7 @@ struct ReaderScreen: View {
             let documentWidth = max(1, geo.size.width - (reservesSide ? panelWidth + Atelier.gap * 3 : 0))
             let documentHeight = max(1, geo.size.height - inset * 2)
             HStack(spacing: reservesSide ? Atelier.gap : 0) {
+                if reservesSide, panelOnLeft { reservedColumn(width: panelWidth, height: documentHeight) }
                 ZStack {
                     PDFViewHost(view: reader.pdfView)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -205,22 +209,13 @@ struct ReaderScreen: View {
                 .clipped()
                 .overlay(alignment: .bottomLeading) {
                     // Moniteur fixé puis pastilles IA (#47) ; plus de moniteur flottant à déplacer.
+                    // Fenêtre posée à gauche en portrait : les pastilles passent à sa droite.
                     ActivityDock(showsMonitor: false)
-                        .padding(.leading, Atelier.gap)
+                        .padding(.leading, Atelier.gap + (panelOnLeft && docked == .study && !dockable ? panelWidth + Atelier.gap : 0))
                         .padding(.bottom, chromeVisible && filmstripVisible && !reader.isDrawing ? 120 : Atelier.gap)
                 }
                 .animation(.easeOut(duration: 0.18), value: chromeVisible)
-                if reservesSide {
-                    // Le panneau possède réellement sa colonne : PDFKit ne peut pas le recouvrir
-                    // lors d'une navigation par la pellicule ou d'un changement de mise en page.
-                    if let reservedSide {
-                        sidePanel(reservedSide).frame(width: panelWidth, height: documentHeight)
-                            // Seul le contenu s'anime ; la colonne garde sa largeur pendant l'animation.
-                            .offset(x: dockedPanelShown || reduceMotion ? 0 : panelWidth * 0.35)
-                            .opacity(dockedPanelShown ? 1 : 0)
-                            .allowsHitTesting(dockedPanelShown)
-                    }
-                }
+                if reservesSide, !panelOnLeft { reservedColumn(width: panelWidth, height: documentHeight) }
             }
             .frame(height: documentHeight)
             .padding(inset)
@@ -246,7 +241,7 @@ struct ReaderScreen: View {
                 // Paysage (taille réelle de la vue, pas l'orientation de la scène) : panneau d'étude ouvert d'office.
                 if dockable, !autoOpenedSide, capabilities.study { autoOpenedSide = true; side = .study }
             }
-            .overlay(alignment: .trailing) {
+            .overlay(alignment: panelOnLeft ? .leading : .trailing) {
                 // En portrait seulement, le panneau reste flottant sur la page.
                 if docked == .study, !dockable {
                     let fits = floatsOverBars
@@ -255,7 +250,7 @@ struct ReaderScreen: View {
                         .padding(.vertical, Atelier.gap)
                         .padding(.bottom, fits ? floatingPanelBottomReserve : 0)
                         .frame(width: fits ? min(panelWidth, geo.size.width - Atelier.gap * 2) : panelWidth, height: documentHeight)
-                        .padding(.trailing, Atelier.gap)
+                        .padding(panelOnLeft ? .leading : .trailing, Atelier.gap)
                         .transition(panelTransition)
                         .animation(panelAnimation, value: docked)
                 }
@@ -522,7 +517,7 @@ struct ReaderScreen: View {
                         .transition(.opacity)
                     }
                 }
-                .padding(.trailing, filmstripTrailing)
+                .padding(panelOnLeft ? .leading : .trailing, filmstripTrailing)
                 // Suit le panneau qui entre ou sort (le conteneur coupe l'animation des changements de `side`).
                 .animation(panelAnimation, value: filmstripTrailing)
             }
@@ -894,7 +889,7 @@ struct ReaderScreen: View {
             }
             .padding(.horizontal, Atelier.gap)
             .padding(.bottom, 12)
-            .padding(.trailing, filmstripTrailing)
+            .padding(panelOnLeft ? .leading : .trailing, filmstripTrailing)
             .animation(panelAnimation, value: filmstripTrailing)
             .animation(.easeOut(duration: 0.18), value: annotating)
         }
@@ -1318,6 +1313,19 @@ struct ReaderScreen: View {
         transaction.disablesAnimations = true
         withTransaction(transaction) { reservedSide = side }
         Diagnostics.log("Colonne de droite : \(side.map { "\($0)" } ?? "libérée") (relayout PDFKit)", "panneau")
+    }
+
+    /// Le panneau possède réellement sa colonne : PDFKit ne peut pas le recouvrir lors d'une navigation par la
+    /// pellicule ou d'un changement de mise en page. À gauche ou à droite de la page selon le réglage.
+    @ViewBuilder
+    private func reservedColumn(width: CGFloat, height: CGFloat) -> some View {
+        if let reservedSide {
+            sidePanel(reservedSide).frame(width: width, height: height)
+                // Seul le contenu s'anime ; la colonne garde sa largeur pendant l'animation, depuis le bord extérieur.
+                .offset(x: dockedPanelShown || reduceMotion ? 0 : width * (panelOnLeft ? -0.35 : 0.35))
+                .opacity(dockedPanelShown ? 1 : 0)
+                .allowsHitTesting(dockedPanelShown)
+        }
     }
 
     @ViewBuilder

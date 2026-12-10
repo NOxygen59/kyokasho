@@ -251,17 +251,22 @@ struct StudyPanelSettingsView: View {
     @AppStorage(ReaderPDFView.preserveViewportKey) private var preserveViewport = true
     @AppStorage(StudyPanelMotion.storageKey) private var animateTransitions = true
     @AppStorage(StudyPanelMotion.stableGesturesKey) private var stablePanelGestures = true
+    @AppStorage(StudyPanelMotion.leftSideKey) private var panelOnLeft = false
 
     var body: some View {
         Form {
             Section {
                 Picker("Position", selection: $mode) {
-                    Text("Fixe à droite").tag(StudyPanelMode.docked)
+                    Text("Fixe sur le côté").tag(StudyPanelMode.docked)
                     Text("Fenêtre déplaçable").tag(StudyPanelMode.floating)
                     Text("Plein écran").tag(StudyPanelMode.full)
                 }
+                Picker("Côté", selection: $panelOnLeft) {
+                    Text("À droite").tag(false)
+                    Text("À gauche").tag(true)
+                }
             } header: { Text("Fenêtre texte OCR") } footer: {
-                Text("À droite en paysage, elle dispose de sa propre colonne. En portrait, la fenêtre apparaît par-dessus la page. Tu peux aussi changer sa position depuis les boutons de son en-tête.")
+                Text("Fixe en paysage, elle dispose de sa propre colonne, du côté choisi. En portrait, la fenêtre apparaît par-dessus la page, du même côté. Tu peux aussi changer sa position depuis les boutons de son en-tête.")
             }
             Section {
                 Toggle("Animer les changements de fenêtre", isOn: $animateTransitions)

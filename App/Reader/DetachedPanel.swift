@@ -28,6 +28,8 @@ enum StudyPanelMode: String {
 enum StudyPanelMotion {
     static let storageKey = "study.animateTransitions"
     static let stableGesturesKey = "study.stablePanelGestures"
+    /// Côté de la fenêtre texte OCR (colonne fixe et fenêtre posée en portrait) : `true` à gauche, droite par défaut.
+    static let leftSideKey = "study.panelOnLeft"
 
     static func animation(enabled: Bool, reduceMotion: Bool) -> Animation? {
         guard enabled else { return nil }

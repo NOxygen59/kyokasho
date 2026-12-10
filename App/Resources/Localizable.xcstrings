@@ -64,6 +64,13 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断分享已打开（可能在另一个窗口中），或删除已在进行。请关闭分享窗口后重试。" } }
       }
     },
+    "Côté": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Side" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Côté" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "侧边" } }
+      }
+    },
     "Export : un export fermé ou raté ne laisse plus de fichiers temporaires.": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Export: a closed or failed export no longer leaves temporary files behind." } },
@@ -26867,24 +26874,24 @@
         }
       }
     },
-    "Fixe à droite": {
+    "Fixe sur le côté": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned right"
+            "value": "Pinned to the side"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fixe à droite"
+            "value": "Fixe sur le côté"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "固定在右侧"
+            "value": "固定在侧边"
           }
         }
       }
@@ -35025,28 +35032,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "最佳连续"
-          }
-        }
-      }
-    },
-    "Mesure…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Measuring…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mesure…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在测量……"
           }
         }
       }
@@ -57447,24 +57432,24 @@
         }
       }
     },
-    "À droite en paysage, elle dispose de sa propre colonne. En portrait, la fenêtre apparaît par-dessus la page. Tu peux aussi changer sa position depuis les boutons de son en-tête.": {
+    "Fixe en paysage, elle dispose de sa propre colonne, du côté choisi. En portrait, la fenêtre apparaît par-dessus la page, du même côté. Tu peux aussi changer sa position depuis les boutons de son en-tête.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On the right in landscape, it has its own column. In portrait, the window appears over the page. You can also change its position from the buttons in its header."
+            "value": "Pinned in landscape, it has its own column on the chosen side. In portrait, the window appears over the page, on the same side. You can also change its position from the buttons in its header."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À droite en paysage, elle dispose de sa propre colonne. En portrait, la fenêtre apparaît par-dessus la page. Tu peux aussi changer sa position depuis les boutons de son en-tête."
+            "value": "Fixe en paysage, elle dispose de sa propre colonne, du côté choisi. En portrait, la fenêtre apparaît par-dessus la page, du même côté. Tu peux aussi changer sa position depuis les boutons de son en-tête."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "横屏时在右侧，有自己的一栏。竖屏时窗口显示在页面上方。也可通过标题栏的按钮更改位置。"
+            "value": "横屏固定时，它在所选一侧拥有独立的一栏。竖屏时，窗口显示在页面上方的同一侧。你也可以通过其标题栏中的按钮更改位置。"
           }
         }
       }

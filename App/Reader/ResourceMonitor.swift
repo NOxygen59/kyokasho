@@ -29,6 +29,14 @@ final class ResourceMonitor: ObservableObject {
         var title: String { self == .cpu ? "CPU" : self == .ram ? "RAM" : "FPS" }
         var unit: String { self == .cpu ? "%" : self == .ram ? String(localized: "Mo") : "i/s" }
         func value(_ s: Sample) -> Double { self == .cpu ? s.cpu : self == .ram ? s.ramMB : s.fps }
+        /// Gabarit de largeur : le CPU ne dépasse jamais 1000 % (8 cœurs), la RAM 9999 Mo (iPad de 8 Go), le FPS 999.
+        var widestValue: String {
+            switch self {
+            case .cpu: return String(format: "%.0f %%", 1000.0)
+            case .ram: return String(format: String(localized: "%.0f Mo"), 9999.0)
+            case .fps: return "999"
+            }
+        }
     }
 
     @Published private(set) var samples: [Sample] = []
@@ -219,13 +227,11 @@ struct ResourceMonitorPanel: View {
 
     @ViewBuilder
     private func values(stretched: Bool) -> some View {
-        if let s = monitor.last {
-            value(.cpu, String(format: "%.0f %%", s.cpu), stretched: stretched)
-            value(.ram, String(format: String(localized: "%.0f Mo"), s.ramMB), stretched: stretched)
-            value(.fps, String(format: "%.0f", s.fps), stretched: stretched)
-        } else {
-            Text("Mesure…").foregroundStyle(Atelier.textTertiary)
-        }
+        // Avant la première mesure, des tirets aux mêmes places : la capsule ne change pas de largeur à l'arrivée.
+        let s = monitor.last
+        value(.cpu, s.map { String(format: "%.0f %%", $0.cpu) } ?? "–", stretched: stretched)
+        value(.ram, s.map { String(format: String(localized: "%.0f Mo"), $0.ramMB) } ?? "–", stretched: stretched)
+        value(.fps, s.map { String(format: "%.0f", $0.fps) } ?? "–", stretched: stretched)
     }
 
     @ViewBuilder
@@ -287,7 +293,9 @@ struct ResourceMonitorPanel: View {
     private func value(_ m: ResourceMonitor.Metric, _ text: String, stretched: Bool = false) -> some View {
         let label = HStack(spacing: 3) {
             Text(m.title).foregroundStyle(detailed && metric == m ? Atelier.Tint.read : Atelier.textTertiary)
-            Text(text)
+            // Largeur fixe, celle de la plus grande valeur possible (police à chasse fixe) : la barre du lecteur ne
+            // bouge plus de gauche à droite quand les chiffres changent (demande de NOxygen59, 08/12/2026).
+            Text(m.widestValue).hidden().overlay(alignment: .trailing) { Text(text) }
         }
         .lineLimit(1)
         .fixedSize()
