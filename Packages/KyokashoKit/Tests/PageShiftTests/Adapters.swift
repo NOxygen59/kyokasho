@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import Foundation
 import OCRKit
 import ReaderCore
@@ -69,9 +70,74 @@ enum ScanSharpening {
 }
 enum FuriganaLayer { static func clearMemory() {} }
 enum ToneCache { static func clear() {} }
+/// Enregistreur du harnais (PLAN-DIAG-001 E3) : **un seul flux**, dans l'ordre d'admission, des anciennes lignes
+/// `Diagnostics.error` (zone fermée, niveau) et des événements typés (`Diagnostics.failure`, et récepteur de
+/// `DiagnosticCenter.shared` quand le harnais d'effets le branche). `errors` et `events` en sont des vues. Verrou :
+/// `failure` peut venir d'une écriture de base détachée (site 7).
+/// r8.1 point 1 (P1.6, P1.10) : appel désigné en cours (`A`, `B`) pour la tâche qui émet ; posé par le point de
+/// réception du harnais, hérité par les tâches enfants `Task {}`, jamais par `Task.detached` ni par la file de remise
+/// du centre (`-` alors : attribution par la seule référence, limite déclarée).
+enum EffectCall {
+    @TaskLocal static var role = "-"
+}
+final class DiagnosticRecorder: @unchecked Sendable {
+    static let shared = DiagnosticRecorder()
+    enum Entry {
+        case legacy(level: DiagnosticLevel, zone: String, message: String)
+        case typed(DiagnosticEvent)
+    }
+    private let lock = NSLock()
+    private var flow: [Entry] = []
+    private var flowCalls: [String] = []
+    var entries: [Entry] { lock.withLock { flow } }
+    /// Entrées avec l'appel désigné en cours à leur admission (r8.1 point 1).
+    var attributed: [(call: String, entry: Entry)] { lock.withLock { Array(zip(flowCalls, flow)) } }
+    var events: [DiagnosticEvent] { entries.compactMap { if case .typed(let e) = $0 { e } else { nil } } }
+    var errors: [String] { entries.compactMap { if case .legacy(_, _, let m) = $0 { m } else { nil } } }
+    func record(_ event: DiagnosticEvent) {
+        let call = EffectCall.role
+        lock.withLock { flow.append(.typed(event)); flowCalls.append(call) }
+    }
+    func record(error message: String, area: String = "app") {
+        let call = EffectCall.role
+        lock.withLock {
+            flow.append(.legacy(level: .erreur, zone: DiagnosticZone.legacy(area).rawValue, message: message))
+            flowCalls.append(call)
+        }
+    }
+    func reset() { lock.withLock { flow.removeAll(); flowCalls.removeAll() } }
+    /// Récepteur de production (`DiagnosticCenter.shared`) branché sur ce flux, une fois par processus (E4 L10 r8,
+    /// P1.11 a). `true` si le récepteur est celui de l'enregistreur ; `false` si un autre occupe déjà le centre.
+    static let centerSalt: UInt64 = 0x4B59_4C31_3052
+    private static let centerLock = NSLock()
+    nonisolated(unsafe) private static var centerOwned = false
+    nonisolated(unsafe) static var centerConnected = true // mutant « récepteur débranché » : faux, rien n'est branché
+    static func connectCenter() -> Bool {
+        centerLock.withLock {
+            if centerOwned { return true }
+            centerOwned = DiagnosticCenter.shared.install(sink: { event in
+                if DiagnosticRecorder.centerConnected { DiagnosticRecorder.shared.record(event) }
+            }, salt: centerSalt)
+            return centerOwned
+        }
+    }
+}
 enum Diagnostics {
-    static func error(_ message: String, _ area: String = "app") {}
+    static func error(_ message: String, _ area: String = "app") {
+        DiagnosticRecorder.shared.record(error: message, area: area)
+    }
+    /// Même contrat que l'app : même fabrique, même filtre ; l'émission est remplacée par l'enregistreur.
+    nonisolated static func failure(_ step: StaticString, zone: DiagnosticZone = .pages, error: Error, documentId: String?,
+                                    once: Bool = false) {
+        let event = DiagnosticEvent.fallback(step, zone: zone, error: error,
+                                             ref: documentId.map { DiagnosticCenter.shared.ref($0) })
+        guard !once || DiagnosticOnceFilter.shared.admit(step, event.cause) else { return }
+        DiagnosticRecorder.shared.record(event)
+    }
     static func log(_ message: @autoclosure () -> String, _ area: String = "app") {}
+    /// Même rendu que l'app (`App/Settings/Diagnostics.swift`) : réduction de production, jamais le message
+    /// (E4 L10 r8 : l'ancien rendu `NSError.domain#code` divergeait de l'app, ex. `autre#1`).
+    static func describe(_ error: Error) -> String { DiagnosticCause.from(error).text }
 }
 @MainActor final class LayoutRegionsCache {
     static let shared = LayoutRegionsCache()
@@ -88,8 +154,14 @@ enum Diagnostics {
     static var started: [String] = []
     /// `blocksAI("scan|<identifiant>")` relevé à chaque `start`, dans l'ordre des appels.
     static var startedWhileReserved: [Bool] = []
+    /// r8.1 point 3 (P1.7) : identifiant **reçu** et réservation de ce même identifiant, enregistrés ensemble à
+    /// l'appel ; l'URL reçue est gardée à part (jamais l'identifiant retrouvé par le nom du PDF).
+    struct Call { let documentId: String; let url: String; let reserved: Bool }
+    static var calls: [Call] = []
     static func start(_ document: LibraryDocument, url: URL, ocr: OCRService) {
+        let reserved = PageShift.blocksAI(jobKey: "scan|\(document.id)")
         started.append(url.path)
-        startedWhileReserved.append(PageShift.blocksAI(jobKey: "scan|\(document.id)"))
+        startedWhileReserved.append(reserved)
+        calls.append(Call(documentId: document.id, url: url.path, reserved: reserved))
     }
 }

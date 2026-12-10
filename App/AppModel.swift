@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import Combine
+import DiagnosticKit
 import Foundation
 import GLMOCRKit
 import OCRKit
@@ -85,7 +86,8 @@ final class AppModel: ObservableObject {
             if let openDocumentId {
                 tabs.open(openDocumentId)
                 openRequestSerial += 1
-                Diagnostics.log("ouverture demandée : \(openDocumentId.prefix(8))", "lecteur")
+                ResumeRow.forgetDismissal(openDocumentId)
+                Diagnostics.log("ouverture demandée : doc \(Diagnostics.ref(openDocumentId))", "lecteur")
             }
             // Le lecteur doit lire Theme.current avant de construire ses vues et ses furigana.
             themeManager?.showDocument(in: activeDocumentSpace)
@@ -147,6 +149,8 @@ final class AppModel: ObservableObject {
     init() {
         // Restauration préparée (#51) : avant d'ouvrir la moindre base, quel que soit l'ordre de création par SwiftUI.
         LibraryBackupService.applyPendingRestoreOnce()
+        let launch = LaunchJourney.take() // E4 L7
+        var databaseError: Error?
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Kyokasho", isDirectory: true)
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -161,6 +165,7 @@ final class AppModel: ObservableObject {
             // Dernier recours : l'app reste utilisable (sans persistance) plutôt que de planter.
             database = try! AppDatabase.inMemory()
             persistentStorageAvailable = false
+            databaseError = error
             lastError = String(localized: "Base de données inaccessible : \(error.localizedDescription)")
         }
         storage = DocumentStorage(root: support.appendingPathComponent("Documents", isDirectory: true))
@@ -180,14 +185,27 @@ final class AppModel: ObservableObject {
             lastError = String(localized: "Les cartes de révision n'ont pas pu être ouvertes. Elles restent sur l'iPad, mais les changements faits maintenant ne seront pas gardés : quitte l'app et partage le journal de diagnostic.")
         }
         benchDirectory = support.appendingPathComponent("Bench", isDirectory: true)
-        try? FileManager.default.createDirectory(at: benchDirectory, withIntermediateDirectories: true)
-        appSettings = (try? database.appSettings()) ?? AppSettings()
-        readerDefaults = (try? database.readerDefaults()) ?? .default
+        AppModelOperations.createFolder(benchDirectory)
+        // E3 tranche 7 (AV-DIAG-008 AV8-02) : réglages illisibles → mêmes défauts qu'avant, journal et message plus bas.
+        let loadedSettings = AppModelOperations.appSettings(database)
+        let loadedDefaults = AppModelOperations.readerDefaults(database)
+        appSettings = loadedSettings.value
+        readerDefaults = loadedDefaults.value
+        // E3 tranche 4 (AV-DIAG-005 AV5-03) : l'échec d'écriture d'une carte s'affiche par l'alerte racine.
+        review.onError = { [weak self] message in self?.lastError = message }
+        // E3 tranche 5 (AV-DIAG-006 AV6-03) : base des dictionnaires illisible ; une alerte de démarrage déjà posée n'est pas
+        // écrasée (l'échec reste au journal).
+        if dictionary.openFailed, lastError == nil {
+            lastError = String(localized: "Les dictionnaires n'ont pas pu être ouverts. Ils restent sur l'iPad : quitte l'app et partage le journal de diagnostic.")
+        }
+        if loadedSettings.failed || loadedDefaults.failed, lastError == nil {
+            lastError = String(localized: "Tes réglages n'ont pas pu être lus : les réglages par défaut sont utilisés. Partage le journal de diagnostic.")
+        }
 
         database.documentsPublisher()
             // Bibliothèque illisible : le dire, plutôt que de la montrer vide comme si tout avait disparu.
             .catch { [weak self] error -> Empty<[LibraryDocument], Never> in
-                Diagnostics.error("lecture de la bibliothèque : \(error.localizedDescription)", "app")
+                Diagnostics.error("lecture de la bibliothèque : \(Diagnostics.describe(error))", "app")
                 DispatchQueue.main.async {
                     self?.lastError = String(localized: "La bibliothèque n'a pas pu être lue. Tes documents restent sur l'iPad : réinstalle la dernière version de l'app.")
                 }
@@ -223,11 +241,11 @@ final class AppModel: ObservableObject {
             .store(in: &cancellables)
         // Lus tout de suite (revue DeepSeek n°15) : sinon les documents rangés s'affichaient un instant hors de leur
         // dossier au lancement, avant la première publication.
-        folders = (try? database.libraryFolders()) ?? LibraryFolders()
+        folders = AppModelOperations.folders(database)
         database.foldersPublisher()
             .catch { error -> Empty<LibraryFolders, Never> in
                 // Dossiers illisibles : l'accueil reste utilisable, sans dossiers (les documents restent visibles).
-                Diagnostics.error("lecture des dossiers : \(error.localizedDescription)", "bibliotheque")
+                Diagnostics.error("lecture des dossiers : \(Diagnostics.describe(error))", "bibliotheque")
                 return Empty()
             }
             .receive(on: DispatchQueue.main)
@@ -240,20 +258,22 @@ final class AppModel: ObservableObject {
         refreshPrintedNumbers()
         // Lexique du domaine lu tout de suite : la relecture de l'OCR (hors du fil principal) s'en sert.
         _ = DomainLexicon.shared
+        LaunchJourney.finish(launch, .init(restoreBlocked: LibraryBackupService.restoreBlocked, databaseError: databaseError,
+                                           reviewFailed: !review.persistentStorageAvailable, dictionaryFailed: dictionary.openFailed,
+                                           settingsFailed: loadedSettings.failed || loadedDefaults.failed))
     }
 
     /// Pastille et rappels de notes relus **après** les écritures déjà en file (revue R2 NOTIF n°5, n°6 : note supprimée
     /// ou modifiée dans le lecteur, sinon la notification partait avec l'ancien texte).
     func refreshNotesAfterPendingWrites() {
-        ioQueue.async { Task { @MainActor in self.refreshNotesToReview() } }
+        SerialWrite.relay(on: ioQueue) { Task { @MainActor in self.refreshNotesToReview() } }
     }
 
-    func persist(_ work: @escaping @Sendable (AppDatabase) throws -> Void) {
-        let database = database
-        ioQueue.async {
-            do { try work(database) } catch {
-                Task { @MainActor in self.lastError = error.localizedDescription }
-            }
+    /// `conclusion` (E4 L8, `NoteJourney`) : appelée sur la file d'écriture après l'unique `work`, avec `nil` ou l'erreur ;
+    /// sans elle, rien ne change. Elle ne bloque jamais la file (remise du diagnostic asynchrone).
+    func persist(conclusion: NoteJourney.Conclusion? = nil, _ work: @escaping @Sendable (AppDatabase) throws -> Void) {
+        SerialWrite.run(on: ioQueue, database: database, conclusion: conclusion, work: work) { error in
+            Task { @MainActor in self.lastError = error.localizedDescription }
         }
     }
 
@@ -275,54 +295,51 @@ final class AppModel: ObservableObject {
     /// Chaque document importé est ensuite lu par l'IA (`DocumentScan`, pages pas encore lues).
     func importFiles(_ urls: [URL], cleanUp: Bool = true, openWhenSingle: Bool = true,
                      language: OCRTargetLanguage = .japanese) {
-        guard storageRecoveryError == nil else { return }
-        guard !LibraryBackupService.inProgress else {
-            lastError = String(localized: "Sauvegarde en cours : réessaie après sa fin.")
+        // PLAN-DIAG-001 E4 lot L1, option A étape A2 (AV-DIAG-012) : admission, gardes et boucle déplacées telles quelles
+        // dans `ReaderCore/ImportBatch` (testées sur Mac) ; l'app ne garde que ses effets et le retour principal.
+        let admission = ImportBatch.admit(count: urls.count, storageBlocked: { storageRecoveryError != nil },
+                                          backupInProgress: { LibraryBackupService.inProgress })
+        guard case .admitted(let journey) = admission else {
+            if case .refused(.backup) = admission { lastError = String(localized: "Sauvegarde en cours : réessaie après sa fin.") }
             return
         }
-        guard !urls.isEmpty else { return }
         importProgress = ImportProgress(done: 0, total: urls.count, currentName: urls[0].lastPathComponent)
         let importer = importer
-        Task.detached(priority: .userInitiated) {
-            var lastImported: String?
-            var imported: [LibraryDocument] = []
-            var newDocuments: [LibraryDocument] = []
-            var errors: [String] = []
-            for (index, url) in urls.enumerated() {
+        var removeCopy: (@Sendable (URL) -> Void)?
+        if cleanUp { removeCopy = { AppModelOperations.removeImportedCopy($0) } }
+        let hooks = ImportBatch.Hooks(
+            progress: { index, name in
+                await MainActor.run { self.importProgress = ImportProgress(done: index, total: urls.count, currentName: name) }
+            },
+            activity: { isComic, name in
+                let activity = ActivityCenter.shared.begin(isComic ? .comicImport : .importing, detail: name)
+                return { ActivityCenter.shared.end(activity) }
+            },
+            importOne: { url, isComic in
+                isComic ? try importer.importComicArchive(at: url, displayName: url.lastPathComponent)
+                    : try importer.importFile(at: url, displayName: url.lastPathComponent)
+            },
+            markNew: { OCRTargetLanguage.set(language, forDocument: $0) },
+            skippedMessage: { name, count in
+                String(localized: "\(name) : \(count) page(s) illisible(s) ou trop lourde(s) ignorée(s).")
+            },
+            isTrashed: { id in await MainActor.run { self.trash.contains(id) } },
+            trashedMessage: { title in
+                // Au passé : l'utilisateur a pu restaurer le livre avant la fin du lot.
+                String(localized: "« \(title) » était dans la corbeille : rien n'a été importé pour ce fichier. S'il y est encore, ouvre la corbeille et touche « Restaurer » pour le retrouver avec ses notes.")
+            },
+            duplicateNotice: { title in
                 await MainActor.run {
-                    self.importProgress = ImportProgress(done: index, total: urls.count, currentName: url.lastPathComponent)
+                    self.showNotice(String(localized: "« \(title) » est déjà dans la bibliothèque : import annulé."))
                 }
-                let scoped = url.startAccessingSecurityScopedResource()
-                let isComic = url.pathExtension.lowercased() == ComicBookArchive.fileExtension
-                let activity = ActivityCenter.shared.begin(isComic ? .comicImport : .importing, detail: url.lastPathComponent)
-                defer { ActivityCenter.shared.end(activity) }
-                do {
-                    let result = isComic ? try importer.importComicArchive(at: url, displayName: url.lastPathComponent)
-                        : try importer.importFile(at: url, displayName: url.lastPathComponent)
-                    if result.isNew {
-                        OCRTargetLanguage.set(language, forDocument: result.document.id)
-                        if !isComic { newDocuments.append(result.document) } // Un comics a déjà sa place.
-                        if result.skippedPages > 0 {
-                            errors.append(String(localized: "\(url.lastPathComponent) : \(result.skippedPages) page(s) illisible(s) ou trop lourde(s) ignorée(s)."))
-                        }
-                    }
-                    if isComic, !result.isNew {
-                        // Déjà là : import annulé, sans ouvrir le document par surprise.
-                        let title = result.document.title
-                        await MainActor.run {
-                            self.showNotice(String(localized: "« \(title) » est déjà dans la bibliothèque : import annulé."))
-                        }
-                    } else {
-                        lastImported = result.document.id
-                    }
-                    imported.append(result.document)
-                } catch {
-                    errors.append("\(url.lastPathComponent) : \(error.localizedDescription)")
-                }
-                if scoped { url.stopAccessingSecurityScopedResource() }
-                if cleanUp { try? FileManager.default.removeItem(at: url) }
-            }
+            },
+            cleanUp: removeCopy)
+        Task.detached(priority: .userInitiated) {
+            let batch = await ImportBatch.run(urls: urls, journey: journey, hooks: hooks)
+            let (summary, imported, newDocuments, errors, lastImported) =
+                (batch.tally, batch.imported, batch.newDocuments, batch.errors, batch.lastImported)
             await MainActor.run {
+                summary.close(journey)   // issue du parcours, au retour principal (lecture IA lancée ensuite : hors parcours)
                 self.importProgress = nil
                 for document in imported where document.capabilities.study {
                     DocumentScan.start(document, url: self.storage.url(for: document.id), ocr: self.ocr)
@@ -380,15 +397,16 @@ final class AppModel: ObservableObject {
         documents.removeAll { $0.id == document.id }
         pendingDocuments?.removeAll { $0.id == document.id }
         if !trashedDocuments.contains(where: { $0.id == document.id }) { trashedDocuments.insert(document, at: 0) }
-        Diagnostics.log("corbeille : « \(document.title) » mis de côté", "bibliotheque")
+        Diagnostics.log("corbeille : doc \(Diagnostics.ref(document.id)) mis de côté", "bibliotheque")
     }
 
     func restoreFromTrash(_ document: LibraryDocument) {
         trash.remove(document.id)
         saveTrash()
         trashedDocuments.removeAll { $0.id == document.id }
-        documents = ((try? database.allDocuments()) ?? documents).filter { !trash.contains($0.id) && !deletingIds.contains($0.id) }
-        Diagnostics.log("corbeille : « \(document.title) » restauré", "bibliotheque")
+        documents = AppModelOperations.documents(database, step: "corbeille_restauration_relecture", current: documents)
+            .filter { !trash.contains($0.id) && !deletingIds.contains($0.id) }
+        Diagnostics.log("corbeille : doc \(Diagnostics.ref(document.id)) restauré", "bibliotheque")
     }
 
     /// Efface pour de bon (le même effacement qu'avant la corbeille).
@@ -457,7 +475,7 @@ final class AppModel: ObservableObject {
 
     /// Numéros imprimés gardés par page après une modification des pages (#49, R5) : relus depuis la base.
     func refreshPrintedNumbers() {
-        PrintedPageNumbers.set((try? database.printedNumbers()) ?? [:])
+        PrintedPageNumbers.set(AppModelOperations.printedNumbers(database))
     }
 
     /// Renvoie `false` si l'effacement est refusé avant d'avoir commencé (message dans `lastError`) : rien n'a changé,
@@ -496,7 +514,7 @@ final class AppModel: ObservableObject {
                 thumbnails.removeAll(for: document.id)
                 ScanSharpening.removeCache(documentId: document.id)
                 OCRTargetLanguage.forget(document.id)
-                try? NoteDraftStore.shared.removeAll(documentId: document.id)
+                AppModelOperations.removeDrafts(documentId: document.id)
                 ReaderToolModeStore().forget(documentId: document.id)
                 PageAdditionHistory.forget(document.id)
                 Task { @MainActor in
@@ -518,7 +536,7 @@ final class AppModel: ObservableObject {
                     self.lastError = String(localized: "Suppression impossible : \(error.localizedDescription)")
                     // BUG-007 : même filtre que `restoreFromTrash`. Sans lui, tous les documents de la corbeille
                     // réapparaissaient dans la bibliothèque après un effacement en échec.
-                    self.documents = ((try? self.database.allDocuments()) ?? self.documents)
+                    self.documents = AppModelOperations.documents(self.database, step: "suppression_echec_relecture", current: self.documents)
                         .filter { !self.trash.contains($0.id) && !self.deletingIds.contains($0.id) }
                     finished?(false)
                 }
@@ -579,7 +597,7 @@ final class AppModel: ObservableObject {
                 badge = try database.noteDueBadge(today: now, excludingDocuments: excluded)
             } catch {
                 // Revue DeepSeek F7 : jamais confondu avec « aucune note » sans trace.
-                Diagnostics.error("pastille des notes : \(error.localizedDescription)", "notes")
+                Diagnostics.error("pastille des notes : \(Diagnostics.describe(error))", "notes")
                 return
             }
             await MainActor.run {
@@ -732,7 +750,7 @@ final class AppModel: ObservableObject {
             do {
                 try DocumentAITextStore.removePages(documentId: document.id, pages: pages)
             } catch {
-                Diagnostics.error("rotation : lectures IA non effacées : \(error.localizedDescription)", "lecteur")
+                Diagnostics.error("rotation : lectures IA non effacées : \(Diagnostics.describe(error))", "lecteur")
                 lastError = String(localized: "Orientation appliquée, mais d'anciennes lectures IA n'ont pas pu être effacées.")
             }
             for page in pages { DocumentAnalysisService.shared.invalidatePage(page, documentId: document.id) }

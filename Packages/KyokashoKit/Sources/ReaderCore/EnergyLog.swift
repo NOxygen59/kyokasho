@@ -42,7 +42,7 @@ public struct EnergySample: Equatable, Sendable {
     /// Tâches IA en cours (colonne `taches_ia`), séparées par « + ».
     public var aiTasks: String
     /// 8 premiers caractères de l'identifiant du document ouvert (colonne `document`) ; vide hors lecteur.
-    /// Jamais un titre, jamais un texte de page : le fichier peut être partagé.
+    /// Jamais un titre ni un texte de page ; cette référence locale est exclue de l'export E5.
     public var document: String
     /// Version de l'app (colonne `version_app`), ex. « 1.4.2 (58) ».
     public var appVersion: String

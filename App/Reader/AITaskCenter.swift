@@ -77,10 +77,13 @@ final class AITaskCenter: ObservableObject {
         errors[key] = nil
         // Début et fin écrits pour toutes les tâches, même celles qui ne journalisent rien d'autre (#47).
         log(job.id, String(localized: "Démarrée") + (modelId.map { " avec \(Self.modelName($0))" } ?? "")
-            + (activity.map { " : \(AIActivityText.explain($0))" } ?? ""))
+            + (activity.map { " : \(AIActivityText.explain($0))" } ?? ""),
+            journal: "Démarrée" + (modelId.map { " avec \(Self.diagnosticModelName($0))" } ?? ""))
         tasks[job.id] = Task { [weak self] in
             defer { ActivityCenter.shared.endDiagnostic(job.diagnosticID) }
             var failure: String?
+            /// Version de l'erreur pour le journal : domaine et numéro, jamais le message (revue R2 Codex, B-IA).
+            var journalFailure: String?
             var cancelled = false
             do {
                 if modelId == ModelSpec.ovisocr2.id || modelId == ModelSpec.qwen3vl4b.id {
@@ -95,12 +98,14 @@ final class AITaskCenter: ObservableObject {
             } catch {
                 if Task.isCancelled { cancelled = true } else {
                     failure = error.localizedDescription
+                    journalFailure = Diagnostics.describe(error)
                     self?.errors[key] = failure
                 }
             }
             if Task.isCancelled { cancelled = true }
-            self?.finish(job.id, AIActivityText.outcome(seconds: Date().timeIntervalSince(job.started),
-                                                         cancelled: cancelled, error: failure))
+            let seconds = Date().timeIntervalSince(job.started)
+            self?.finish(job.id, AIActivityText.outcome(seconds: seconds, cancelled: cancelled, error: failure),
+                         journal: AIActivityText.outcome(seconds: seconds, cancelled: cancelled, error: journalFailure))
             self?.tasks[job.id] = nil
             self?.finished += 1
         }
@@ -128,17 +133,21 @@ final class AITaskCenter: ObservableObject {
         }
     }
 
-    func log(_ id: UUID, _ line: String) {
+    /// `journal` : version de la ligne pour le journal quand l'affichée contient un message d'erreur système
+    /// (PLAN-DIAG-001, DEC-01) ; sinon la ligne affichée est reprise.
+    func log(_ id: UUID, _ line: String, journal: String? = nil) {
         guard let i = jobs.firstIndex(where: { $0.id == id }) else { return }
         let time = Date().formatted(date: .omitted, time: .standard)
         jobs[i].log.append("\(time)  \(line)")
         if jobs[i].log.count > 200 { jobs[i].log.removeFirst(jobs[i].log.count - 200) }
-        Diagnostics.log("\(jobs[i].title) · \(line)", "ia")
+        // Le titre d'une tâche peut contenir celui du livre (« Lecture IA de « … » ») : le journal ne garde que
+        // le type d'action et le modèle (PLAN-DIAG-001, DEC-01).
+        Diagnostics.log("\(jobs[i].activity ?? "tâche IA") (\(jobs[i].modelId.map(Self.diagnosticModelName) ?? "IA")) · \(journal ?? line)", "ia")
     }
 
     /// Retire la tâche de la liste en cours et la garde dans `recent`, avec sa fin écrite au journal.
-    private func finish(_ id: UUID, _ outcome: String) {
-        log(id, outcome)
+    private func finish(_ id: UUID, _ outcome: String, journal: String? = nil) {
+        log(id, outcome, journal: journal)
         guard let i = jobs.firstIndex(where: { $0.id == id }) else { return }
         var job = jobs.remove(at: i)
         job.outcome = outcome
@@ -147,6 +156,12 @@ final class AITaskCenter: ObservableObject {
     }
 
     /// Nom affiché d'un modèle (pastilles, journal).
+    /// Nom d'un modèle pour le journal et le relevé de batterie : les modèles importés n'y sont jamais nommés
+    /// (leur nom vient de l'utilisateur, PLAN-DIAG-001 DEC-01).
+    static func diagnosticModelName(_ id: String) -> String {
+        LocalModels.name(id) == nil ? modelName(id) : "modèle importé"
+    }
+
     static func modelName(_ id: String) -> String {
         switch id {
         case ModelSpec.ovisocr2.id: return "OvisOCR2"
@@ -352,9 +367,13 @@ struct AITaskPill: View {
     private var list: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Activité des IA").font(.headline)
-            Button("Voir le journal de diagnostic") { showJournal = true }
-                .font(.subheadline)
-            Text("Ce que fait chaque IA maintenant, puis les tâches en cours et terminées. Tout est aussi écrit dans le journal de diagnostic (zone « ia »).")
+            if Diagnostics.filesReady {   // bloqué (DEC-07) : pas de feuille de journal vide
+                Button("Voir le journal de diagnostic") { showJournal = true }
+                    .font(.subheadline)
+            }
+            Text(Diagnostics.filesReady
+                 ? String(localized: "Ce que fait chaque IA maintenant, puis les tâches en cours et terminées. Tout est aussi écrit dans le journal de diagnostic (zone « ia »).")
+                 : String(localized: "Ce que fait chaque IA maintenant, puis les tâches en cours et terminées. Le journal de diagnostic est suspendu : d'anciens fichiers n'ont pas pu être mis à l'écart."))
                 .font(.caption).foregroundStyle(.secondary)
             // En clair, modèle par modèle (#47) : la pastille seule ne disait pas ce qui se passait.
             ForEach(badges) { badge in

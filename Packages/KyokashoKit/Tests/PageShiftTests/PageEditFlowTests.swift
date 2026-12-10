@@ -56,6 +56,109 @@ extension PageShiftRecoveryTests {
         }
     }
 
+    /// AV-DIAG-002 (R-1) : panne de lecture du fichier de brouillons (droits, dossier parent inaccessible, E/S).
+    private func failDraftsRead(_ code: Int) -> (String) throws -> Void {
+        { site in if site == "brouillons.lecture" { throw NSError(domain: NSCocoaErrorDomain, code: code) } }
+    }
+
+    /// Dossiers d'opération présents (`PageShift/<UUID>`) : un refus ne doit en créer aucun.
+    func operationFolders(_ root: URL) -> Set<String> {
+        Set((try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("PageShift").path)) ?? [])
+    }
+
+    /// R-1, suppression : fichier présent mais illisible → refus avant tout espace de travail, rien ne change.
+    func testR1UnreadableDraftsStopRemovalBeforeAnyWrite() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            let file = NoteDraftStore.shared.url(documentId: doc.id)
+            let before = try pageState(model, doc, card), bytes = try Data(contentsOf: file), folders = operationFolders(root)
+            PageShift.fault = failDraftsRead(NSFileReadNoPermissionError)
+            defer { PageShift.fault = nil }
+            await assertThrowsAsync({ try await PageShift.removePages(model, document: doc, pages: [0]) })
+            XCTAssertEqual(try pageState(model, doc, card), before)
+            XCTAssertEqual(try Data(contentsOf: file), bytes)
+            XCTAssertEqual(operationFolders(root), folders, "aucun dossier d'opération créé")
+            XCTAssertFalse(journalExists(root))
+        }
+    }
+
+    /// R-1, restauration : brouillons vivants jamais écrasés (avant : réécrits avec les seuls brouillons archivés).
+    func testR1UnreadableDraftsStopRestorationAndLiveDraftsSurvive() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            try await PageShift.removePages(model, document: doc, pages: [0])
+            try NoteDraftStore.shared.setDraft("brouillon vivant", documentId: doc.id, page: 0)
+            let removed = try XCTUnwrap(model.database.document(id: doc.id))
+            let file = NoteDraftStore.shared.url(documentId: doc.id)
+            let before = try pageState(model, doc, card), bytes = try Data(contentsOf: file), folders = operationFolders(root)
+            let archive = try self.archiveId(model, doc)
+            PageShift.fault = failDraftsRead(NSFileReadNoPermissionError)
+            defer { PageShift.fault = nil }
+            await assertThrowsAsync({ try await PageShift.restorePages(model, document: removed, archiveId: archive) })
+            XCTAssertEqual(try pageState(model, doc, card), before)
+            XCTAssertEqual(try Data(contentsOf: file), bytes, "brouillons vivants intacts")
+            XCTAssertEqual(operationFolders(root), folders, "aucun dossier d'opération créé")
+            XCTAssertFalse(journalExists(root))
+        }
+    }
+
+    /// R-1, ajout : continue sans réécrire le fichier illisible.
+    func testR1UnreadableDraftsDoNotBlockAdditionAndAreNotRewritten() async throws {
+        try await withFixture { model, doc, root in
+            try seed(model, doc)
+            let file = NoteDraftStore.shared.url(documentId: doc.id)
+            let bytes = try Data(contentsOf: file)
+            let merged = root.appendingPathComponent("input.pdf")
+            try writePDF(merged, pages: 4)
+            PageShift.fault = failDraftsRead(NSFileReadNoPermissionError)
+            defer { PageShift.fault = nil }
+            _ = try await PageShift.apply(model, document: doc, merged: merged, offset: 2, newCount: 4)
+            XCTAssertEqual(try model.database.document(id: doc.id)?.pageCount, 4)
+            XCTAssertEqual(try Data(contentsOf: file), bytes)
+        }
+    }
+
+    /// R-1 : seul « fichier introuvable » vaut absence ; la suppression se fait alors normalement.
+    func testR1OnlyNoSuchFileMeansNoDrafts() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            PageShift.fault = failDraftsRead(NSFileReadNoSuchFileError)
+            defer { PageShift.fault = nil }
+            try await PageShift.removePages(model, document: doc, pages: [0])
+            XCTAssertNil(model.storageRecoveryError)
+            XCTAssertEqual(try pageState(model, doc, card)[0], "pdf 1")
+        }
+    }
+
+    /// R-1, vraie panne sans injection : un dossier à la place du fichier rend la lecture impossible (erreur autre
+    /// que « introuvable »). Exercé tel quel sur la base `f007026`, où `try? Data` avalait l'erreur.
+    func testR1RealReadFailureStopsRemovalWithoutInjection() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            let file = NoteDraftStore.shared.url(documentId: doc.id)
+            try FileManager.default.removeItem(at: file)
+            try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+            let before = try pageState(model, doc, card), folders = operationFolders(root)
+            await assertThrowsAsync({ try await PageShift.removePages(model, document: doc, pages: [0]) })
+            XCTAssertEqual(try pageState(model, doc, card), before)
+            XCTAssertEqual(operationFolders(root), folders, "aucun dossier d'opération créé")
+            XCTAssertFalse(journalExists(root))
+        }
+    }
+
+    /// R-1, vraie absence sans injection : fichier de brouillons retiré du disque, la suppression se fait normalement.
+    func testR1TrulyMissingDraftsFileAllowsRemoval() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            let file = NoteDraftStore.shared.url(documentId: doc.id)
+            try FileManager.default.removeItem(at: file)
+            try await PageShift.removePages(model, document: doc, pages: [0])
+            XCTAssertNil(model.storageRecoveryError)
+            XCTAssertEqual(try pageState(model, doc, card)[0], "pdf 1")
+            XCTAssertFalse(journalExists(root))
+        }
+    }
+
     func testRemovalAndRestorationSurviveAPowerCutAtEveryStep() async throws {
         for point in Self.boundaries {
             try await withFixture { model, doc, root in

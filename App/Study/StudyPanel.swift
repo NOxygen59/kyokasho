@@ -96,7 +96,8 @@ struct StudyPanel: View {
                                          openPage: { reader.go(toSource: $0) },
                                          saveToNotes: { text in
                                              reader.saveNote(PageComment(documentId: reader.document.id, pageIndex: reader.focusSource,
-                                                                         body: String(localized: "Chat IA :\n") + text))
+                                                                         body: String(localized: "Chat IA :\n") + text),
+                                                             creation: true)
                                          }, database: model.database)
                 }
             }
@@ -1163,7 +1164,7 @@ struct StudyNotesTab: View {
         do {
             markdownFile = SharedFile(url: try MarkdownShareFile.write(text, title: reader.document.title))
         } catch {
-            Diagnostics.error("Export Markdown impossible : \(error.localizedDescription)", "notes")
+            Diagnostics.error("Export Markdown impossible : \(Diagnostics.describe(error))", "notes")
         }
     }
 
@@ -1179,7 +1180,7 @@ struct StudyNotesTab: View {
         do {
             try drafts.setDraft(text, documentId: reader.document.id, page: draftPage)
         } catch {
-            Diagnostics.error("Brouillon de note non enregistré : \(error.localizedDescription)", "notes")
+            Diagnostics.error("Brouillon de note non enregistré : \(Diagnostics.describe(error))", "notes")
         }
         refreshPending()
     }
@@ -1272,7 +1273,7 @@ struct StudyNotesTab: View {
     private func add() {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return }
-        reader.saveNote(PageComment(documentId: reader.document.id, pageIndex: page, body: body))
+        reader.saveNote(PageComment(documentId: reader.document.id, pageIndex: page, body: body), creation: true)
         draft = "" // `onChange` efface aussi le brouillon enregistré de cette page.
         focused = false
     }

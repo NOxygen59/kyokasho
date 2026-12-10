@@ -6,6 +6,7 @@ import PDFKit
 import OCRKit
 import ReaderCore
 import ReviewKit
+import DiagnosticKit
 import XCTest
 
 // Lot C2.3 (fiche f85d0c0, DEC-C2 = A) : le remplacement d'un cours Drive déplace vers le
@@ -583,6 +584,49 @@ extension PageShiftRecoveryTests {
             PageShift.reconcile(restarted)
             XCTAssertNil(restarted.storageRecoveryError)
             try verifyReplacement(restarted, root: root, old: doc, card: card, plan: plan)
+        }
+    }
+
+    /// AV-DIAG-002 (R-2) : une **erreur** de lecture du nouveau document ne vaut pas « nouveau absent ». La mise de
+    /// côté est refusée, le journal reste et l'app reste bloquée ; une fois la lecture rétablie, elle fonctionne.
+    func testSetAsideIsRefusedWhenTheNewDocumentCannotBeRead() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            let (plan, _) = try replacementPlan(root, pages: 3)
+            let modesDone = trackModeKeys(doc.id, plan.newDocumentId)
+            defer { modesDone() }
+            try writeReplacementJournal(root, oldId: doc.id, oldCount: doc.pageCount, oldSize: doc.fileSize, plan: plan)
+            let decoy = root.appendingPathComponent("leurre-" + UUID().uuidString + ".pdf")
+            try writePDF(decoy, pages: 3)
+            defer { try? FileManager.default.removeItem(at: decoy) }
+            var tampered = try journal(root)
+            tampered.newSourcePath = decoy.path
+            try JSONEncoder().encode(tampered).write(to: root.appendingPathComponent(journalFile))
+            let restarted = try AppModel(root: root)
+            PageShift.reconcile(restarted)
+            XCTAssertNotNil(restarted.storageRecoveryError)
+
+            var reads: [String] = []
+            PageShift.fault = { site in
+                reads.append(site)
+                if site == "journal.lecture_nouveau" { throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError) }
+            }
+            PageShift.setAsideRejectedJournal(restarted)
+            PageShift.fault = nil
+            // E3 (AV-DIAG-003, C6) : les points de lecture du journal et de l'ancien document sont traversés avant.
+            XCTAssertEqual(reads, ["journal.lecture", "journal.lecture_ancien", "journal.lecture_nouveau"],
+                           "la panne vise la lecture du nouveau document")
+            XCTAssertEqual(DiagnosticRecorder.shared.events.map { $0.step.description }, ["journal_lecture_base_nouveau"])
+            DiagnosticRecorder.shared.reset()
+            XCTAssertTrue(journalExists(root), "lecture incertaine : journal gardé")
+            XCTAssertNotNil(restarted.storageRecoveryError, "lecture incertaine : l'app reste bloquée")
+
+            PageShift.setAsideRejectedJournal(restarted)
+            XCTAssertFalse(journalExists(root), "lecture rétablie, nouveau absent : mise de côté possible")
+            XCTAssertNil(restarted.storageRecoveryError)
+            XCTAssertTrue(DiagnosticRecorder.shared.events.isEmpty, "nouveau absent confirmé : aucun repli")
+            PageShift.reconcile(restarted)
+            try assertUnshifted(restarted, doc, card)
         }
     }
 

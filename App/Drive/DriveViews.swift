@@ -345,6 +345,23 @@ extension AppModel {
         // la fonction n'est pas sortie — une reprise au lancement peut donc encore finir une
         // copie arrêtée ; une fonction sortie sans bascule a retiré son journal.
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        // E4 L10 : racine `drive_import` par appel local, ouverte avant le plan ; seule clôture, juste après
+        // `DocumentScan.start` ou sur l'erreur, avant le `defer` ci-dessus. `perform` et les détachés restent muets.
+        let journey = PageMutationJourney(.drive)
+        let context = PageMutationContext()
+        let outcome: PageMutationOutcome
+        do {
+            outcome = .returnedDrive(try await importFromDrive(url: url, file: file, language: language, context: context))
+        } catch {
+            outcome = .thrown(error)
+        }
+        journey.finish(outcome, context: context)
+        if case .thrown(let error) = outcome { throw error }
+    }
+
+    /// Corps de l'import (inchangé hors faits L10) : rend la forme du retour normal ; ne clôt rien.
+    private func importFromDrive(url: URL, file: GoogleDrive.File, language: OCRTargetLanguage?,
+                                 context: PageMutationContext) async throws -> DriveImportForm {
         let importer = importer
         let existing = documents.first { $0.driveFileId == file.id }
         let targetLanguage = language ?? existing.map { OCRTargetLanguage.forDocument($0.id) } ?? .japanese
@@ -358,9 +375,14 @@ extension AppModel {
         if let existing {
             // N6 (revue R2) : métriques strictes, mais seul le PDF lui-même fait échouer
             // (`inspect`) — la taille, elle, est relue par deux chemins avant de conclure.
-            plan = try await Task.detached(priority: .userInitiated) {
-                try PageShift.planDriveReplacement(source: url, current: existing, driveRevision: file.revision)
-            }.value
+            do {
+                plan = try await Task.detached(priority: .userInitiated) {
+                    try PageShift.planDriveReplacement(source: url, current: existing, driveRevision: file.revision)
+                }.value
+            } catch {
+                context.markCancellationSite() // retour du plan : site admissible, pas une annulation par lui-même
+                throw error
+            }
         } else {
             plan = nil
         }
@@ -391,8 +413,9 @@ extension AppModel {
         let result: (document: LibraryDocument, isNew: Bool)
         if let existing {
             result = try await PageShift.withDriveReplacement(self, documentId: existing.id,
-                                                              replacement: plan, operation: perform)
+                                                              replacement: plan, context: context, operation: perform)
         } else {
+            context.markWrites(.importStarted) // E4 L10 : l'import d'un cours neuf peut déplacer le PDF.
             result = try await perform()
         }
         let document = result.document
@@ -400,6 +423,8 @@ extension AppModel {
         if let existing, existing.id != document.id { OCRTargetLanguage.forget(existing.id) }
         thumbnails.removeAll(for: existing?.id ?? document.id)
         DocumentScan.start(document, url: storage.url(for: document.id), ocr: ocr)
+        return DriveImportForm.classify(hadExisting: existing != nil, isNew: result.isNew, planned: plan != nil,
+                                        completeReturned: context.completeReturned)
     }
 
     /// Compare chaque document importé de Drive avec sa version en ligne, télécharge ceux qui ont changé.

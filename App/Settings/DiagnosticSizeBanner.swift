@@ -9,9 +9,10 @@ import SwiftUI
 /// disparaît d'elle-même dès que les deux fichiers repassent sous les seuils (bouton « Effacer » de l'aide au
 /// diagnostic) : c'est `DiagnosticFiles.warning`, fonction pure testée, qui décide, et cette vue ne fait qu'afficher.
 ///
-/// Les tailles sont relues à l'apparition, au retour dans l'app et après un effacement : rien ne tourne en fond.
+/// Les tailles sont relues à l'apparition, au retour dans l'app et après un effacement même incomplet.
 struct DiagnosticSizeBanner: View {
     @State private var warning: DiagnosticFiles.Warning?
+    @State private var refreshID = UUID()
     @State private var showHelp = false
     @Environment(\.scenePhase) private var scenePhase
     /// Lu pour être redessiné quand la palette change, comme les autres bannières de la bibliothèque.
@@ -25,9 +26,13 @@ struct DiagnosticSizeBanner: View {
                     Image(systemName: "externaldrive.badge.exclamationmark")
                         .font(Atelier.font(22)).foregroundStyle(Atelier.Tint.annotate)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Fichiers de diagnostic volumineux (\(sizeText(warning)) Mo) : partage-les puis efface-les.")
+                        Text(Diagnostics.filesReady
+                             ? String(localized: "Fichiers de diagnostic volumineux (\(sizeText(warning)) Mo).")
+                             : String(localized: "Anciens fichiers de diagnostic non isolés (\(sizeText(warning)) Mo) : ne les partage pas."))
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Atelier.textPrimary)
-                        Text("Le journal et le relevé de batterie prennent de la place. « Partager le relevé et le journal » les envoie ensemble, puis « Effacer le journal » et « Effacer le relevé » les retirent.")
+                        Text(Diagnostics.filesReady
+                             ? String(localized: "« Partager le diagnostic » crée une copie filtrée. Pour libérer de la place, efface le journal ou le relevé dans les réglages.")
+                             : String(localized: "D'anciens fichiers de diagnostic n'ont pas pu être mis à l'écart : ne les partage pas. Pour tenter de les retirer, efface le journal ou le relevé dans les réglages."))
                             .font(.footnote).foregroundStyle(Atelier.textSecondary)
                     }
                     Spacer(minLength: 8)
@@ -41,7 +46,7 @@ struct DiagnosticSizeBanner: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: warning != nil)
-        .onAppear(perform: refresh)
+        .task(id: refreshID) { await loadWarning() }
         .onChange(of: scenePhase) { if $0 == .active { refresh() } }
         .onReceive(NotificationCenter.default.publisher(for: .diagnosticFilesChanged)) { _ in refresh() }
         .sheet(isPresented: $showHelp, onDismiss: refresh) {
@@ -57,8 +62,12 @@ struct DiagnosticSizeBanner: View {
         String(format: "%.1f", warning.megabytes)
     }
 
-    private func refresh() {
-        let sizes = Diagnostics.diagnosticSizes()
+    private func refresh() { refreshID = UUID() }
+
+    private func loadWarning() async {
+        let ticket = refreshID
+        let sizes = await Diagnostics.diagnosticSizes()
+        guard !Task.isCancelled, ticket == refreshID else { return }
         warning = DiagnosticFiles.warning(journalBytes: sizes.journal, energyBytes: sizes.energy)
     }
 }

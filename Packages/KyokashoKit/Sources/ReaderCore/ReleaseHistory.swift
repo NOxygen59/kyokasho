@@ -9,6 +9,40 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidate locale, sans release GitHub.
+        ReleaseNotes("1.6.7", "2026-12-02", published: false, String(localized: "Diagnostics et sécurité", bundle: .main), added: [
+                String(localized: "Diagnostic : le journal dit maintenant si un import, un export, une sauvegarde, une lecture OCR, un ajout de cartes ou une réponse de révision a réussi, échoué ou été annulé, et pourquoi.", bundle: .main),
+                String(localized: "Diagnostic : quand le mode diagnostic est allumé, les blocages de l'écran sont notés.", bundle: .main),
+                String(localized: "Un message s'affiche quand les réglages, les dictionnaires, un modèle importé ou les cartes à exporter ne peuvent pas être lus, ou quand une carte ne peut pas être enregistrée.", bundle: .main),
+            ], fixed: [
+                String(localized: "Restauration : elle n'est préparée qu'après vérification de la copie de sécurité dans ton dossier ; sinon rien n'est remplacé.", bundle: .main),
+                String(localized: "Modification des pages : des brouillons illisibles ne sont plus pris pour absents, donc plus écrasés.", bundle: .main),
+                String(localized: "Export : si les annotations ne peuvent pas être lues, il s'arrête avec un message au lieu de produire un fichier incomplet.", bundle: .main),
+                String(localized: "Thèmes : les fonds dessinés s'affichent aussi dans la nouvelle présentation, y compris celui de Riso.", bundle: .main),
+            ]),
+        // Candidate locale, sans release GitHub.
+        ReleaseNotes("1.6.6", "2026-11-25", published: false, String(localized: "Thèmes, fenêtres et diagnostics", bundle: .main), added: [
+                String(localized: "Cinq nouveaux thèmes : Genkō, Riso, Shōwa, Kokuban et Contour, chacun avec son fond dessiné.", bundle: .main),
+                String(localized: "Fenêtres étroites (Split View, fenêtre libre) : les barres du lecteur s'adaptent, le panneau d'étude ne les cache plus, et les boutons qui ne tiennent pas passent dans « … ».", bundle: .main),
+                String(localized: "Diagnostic : après un arrêt inattendu, « Session précédente non clôturée » s'affiche, et le journal est détaillé pendant 24 h ; travaux en cours, alertes mémoire et chaleur y sont notés.", bundle: .main),
+                String(localized: "Diagnostic : essai des rapports d'iOS (MetricKit), à allumer dans Réglages → Diagnostic.", bundle: .main),
+            ], fixed: [
+                String(localized: "Journal de diagnostic : plus aucun titre de livre, chemin, texte ni message d'erreur brut ; l'ancien journal est mis à l'écart et n'est jamais partagé.", bundle: .main),
+                String(localized: "Reprendre : ✕ rouge tant que l'onglet est ouvert, pastille bleue quand la rangée est repliée, et un livre rouvert revient dans la rangée.", bundle: .main),
+                String(localized: "Onglet du livre : son titre ne disparaît plus quand la place manque.", bundle: .main),
+            ]),
+        ReleaseNotes("1.6.5", "2026-11-24", String(localized: "Correctifs de la refonte", bundle: .main), added: [
+                String(localized: "Accueil : la rangée Reprendre se replie en pastilles rondes, et chaque carte a son ✕ pour fermer l'onglet ou retirer le livre.", bundle: .main),
+                String(localized: "Carte « Aujourd'hui » : les minutes lues et les jours de série, avec une flamme.", bundle: .main),
+            ], fixed: [
+                String(localized: "Mémoire : un livre fermé est de nouveau libéré avec la nouvelle présentation ; avant, la mémoire montait à chaque livre ouvert.", bundle: .main),
+                String(localized: "Recherche dans un document : elle trouve aussi le texte de la mise en page IA et ne dit plus « Aucun résultat » avant la fin.", bundle: .main),
+                String(localized: "Onglets : un livre rouvert par son onglet reprend à la dernière page lue.", bundle: .main),
+                String(localized: "Mise en page IA : les tableaux et les images restent dans la largeur du panneau, et la fin du texte n'est plus cachée par Copier.", bundle: .main),
+                String(localized: "Import : deux PDF différents de même nom ne se confondent plus, le second est nommé « … (2) ».", bundle: .main),
+                String(localized: "Barre du bas : « Annoter » garde son nom ; la palette Pencil disparaît à la fermeture du livre.", bundle: .main),
+                String(localized: "Onglet Texte : les corrections IA tiennent sur une ligne ; à partir de 4 livres ouverts, les onglets passent en pastilles.", bundle: .main),
+            ]),
         ReleaseNotes("1.6.4", "2026-11-23", String(localized: "Refonte graphique", bundle: .main), added: [
                 String(localized: "Nouvelle présentation sur iPad : lecteur, panneau d'étude et accueil redessinés, aux couleurs de ton thème. À activer dans Réglages → Général → Thèmes et couleurs ; désactivée, tout reste comme avant.", bundle: .main),
                 String(localized: "Lecteur : barre du haut et grande barre du bas, outils d'annotation regroupés, grille de toutes les pages du document.", bundle: .main),

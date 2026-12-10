@@ -84,7 +84,9 @@ final class ThumbnailCache: @unchecked Sendable {
     }
 
     func removeAll(for documentId: String) {
-        queue.async { [directory] in
+        queue.async { [self] in
+            // Le PDF a changé (pages retirées, ajoutées, restaurées) : ne pas rendre l'ancienne version.
+            openDocument = nil
             let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
             for file in files where file.hasPrefix(documentId + "-") {
                 try? FileManager.default.removeItem(at: directory.appendingPathComponent(file))

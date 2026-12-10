@@ -13,7 +13,9 @@ struct LocalModelsSection: View {
     @State private var models: [LocalModels.Info] = []
     @State private var choosing = false
     @State private var working = false
-    @State private var message: String?
+    /// PLAN-DIAG-001 E3 tranche 8 (AV-DIAG-009) : retour d'action, résultat du nettoyage et état de lecture, composés par
+    /// `LocalModels.SectionNotice` (testé sur Mac).
+    @State private var notice = LocalModels.SectionNotice()
     @State private var deleting: LocalModels.Info?
 
     private var root: URL { ModelStore.shared.root }
@@ -47,7 +49,7 @@ struct LocalModelsSection: View {
             }
             .disabled(working)
             if working { ProgressView() }
-            if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
+            if let shown = notice.text { Text(shown).font(.footnote).foregroundStyle(.secondary) }
         } header: {
             Text("Modèles importés")
         } footer: {
@@ -71,7 +73,7 @@ struct LocalModelsSection: View {
 
     private func importFolder(_ url: URL) async {
         working = true
-        message = nil
+        notice.startAction()
         defer { working = false }
         let root = root
         let result = await Task.detached(priority: .userInitiated) { () -> Result<(LocalModels.Info, LocalModels.Method), Error> in
@@ -81,11 +83,11 @@ struct LocalModelsSection: View {
         }.value
         switch result {
         case .success(let (info, method)):
-            message = method == .moved
+            notice.action = method == .moved
                 ? String(localized: "« \(info.name) » importé (déplacé dans l'app).")
                 : String(localized: "« \(info.name) » importé (copié : iOS n'a pas permis de le déplacer ; tu peux effacer l'original).")
         case .failure(let error):
-            message = String(localized: "Import refusé : \(error.localizedDescription)")
+            notice.action = String(localized: "Import refusé : \(error.localizedDescription)")
         }
         await reload(cleaning: false)
     }
@@ -96,27 +98,27 @@ struct LocalModelsSection: View {
         // Revue R2 E2 (C12) : jamais effacé pendant qu'il répond ou se charge.
         let status = await GLMOCREngine.status()
         if (status.loaded == directory && status.inUse) || status.loading == directory {
-            message = String(localized: "Ce modèle est en cours d'utilisation : ferme le chat, puis supprime-le.")
+            notice.action = String(localized: "Ce modèle est en cours d'utilisation : ferme le chat, puis supprime-le.")
             return
         }
         // Comme pour un modèle officiel : déchargé avant d'effacer ses fichiers.
         await GLMOCREngine.unload(directory: directory)
-        do { try LocalModels.delete(info.id, in: root) } catch { message = error.localizedDescription }
+        do { try LocalModels.delete(info.id, in: root) } catch { notice.action = error.localizedDescription }
         await reload(cleaning: false)
     }
 
     private func reload(cleaning: Bool) async {
         let root = root
-        let (recovered, list) = await Task.detached(priority: .utility) {
+        let (cleanup, listed) = await Task.detached(priority: .utility) {
             // Nettoyage d'abord (une préparation récupérée n'est pas un modèle), puis la liste.
-            (cleaning ? LocalModels.removeLeftovers(in: root, recoverTo: Self.recoveryFolder) : [], LocalModels.installed(in: root))
+            (cleaning ? LocalModels.removeLeftoversReport(in: root, recoverTo: Self.recoveryFolder) : (recovered: [], incomplete: false),
+             LocalModels.installedReport(in: root))
         }.value
-        models = list
+        models = listed.infos
         // Le chat et les réglages lisent la liste des modèles installés : elle suit l'import et la suppression (E3).
         ModelDownloads.shared.refresh()
-        if !recovered.isEmpty {
-            message = String(localized: "Import interrompu retrouvé : ton dossier est dans Fichiers › Sur mon iPad › Kyōkasho › Modèles récupérés.")
-        }
+        // Résultat du nettoyage : seulement quand il a eu lieu (une fois par lancement), jamais recalculé ensuite.
+        notice.reloaded(cleaned: cleaning ? cleanup : nil, unreadable: listed.unreadable)
     }
 }
 

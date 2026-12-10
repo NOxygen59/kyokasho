@@ -173,6 +173,23 @@ fi
 IOS_ERREURS="$(grep -cE '\.swift:[0-9]+:[0-9]+: error' "$JOURNAUX/ios.log")"
 fi
 
+# 4b. Nom effectif du module de l'app, Debug et Release (diagnostics E4 A4, décision A du 02/12/2026) ----
+# Valeur appliquée par Xcode, pas lecture du texte de la configuration : voir scripts/verifier_nom_module.sh.
+if [ "$PROFIL" = "rapide" ]; then
+  MODULE_RESULTAT="non exécuté (profil rapide)"
+  MODULE_DETAIL="—"
+else
+printf '==> 5b/6 Nom effectif du module (Debug, Release)\n'
+if "$ROOT/scripts/verifier_nom_module.sh" >"$JOURNAUX/module.log" 2>&1; then
+  MODULE_RESULTAT="réussi"
+else
+  MODULE_RESULTAT="échec (voir journaux/module.log)"
+  ajouter_echec "nom du module"
+fi
+MODULE_DETAIL="$(grep -E '^(Debug|Release) : ' "$JOURNAUX/module.log" | tr '\n' ';' | sed 's/;$//; s/;/ ; /g')"
+[ -n "$MODULE_DETAIL" ] || MODULE_DETAIL="pas de ligne de résultat"
+fi
+
 # 5. Contrôle documentaire --------------------------------------------------
 if [ "$PROFIL" = "rapide" ]; then
   DOC_RESULTAT="non exécuté (profil rapide)"
@@ -223,6 +240,7 @@ précis, ni la validation sur l'iPad par NOxygen59. Aucun réseau, GitHub Action
 | Tests Swift GLMOCRKit | $GLM_RESULTAT | $GLM_DETAIL |
 | Tests Python | $PYTHON_RESULTAT | $PYTHON_TOTAL tests ; $PYTHON_DETAIL |
 | Compilation iOS générique (simulateur) | $IOS_RESULTAT | $IOS_ERREURS erreur(s) de compilation Swift |
+| Nom effectif du module (Debug, Release) | $MODULE_RESULTAT | $MODULE_DETAIL |
 | Contrôle documentaire | $DOC_RESULTAT | $DOC_LIENS |
 
 **Verdict : $VERDICT** (code de sortie $CODE).
@@ -231,7 +249,7 @@ précis, ni la validation sur l'iPad par NOxygen59. Aucun réseau, GitHub Action
 MLX/ONNX avec poids, extraction ou restauration TrollStore. Ce résumé décrit ce qui a réellement tourné.
 
 Journaux complets : \`build/verif/journaux/\` (\`xcodegen.log\`, \`swift.log\`, \`swift-totaux.txt\`, \`python.log\`,
-\`ios.log\`, \`documentation.log\`).
+\`ios.log\`, \`module.log\`, \`documentation.log\`).
 
 Non couvert par ce résumé : recette iPad (iOS 16.6.1, TrollStore), MLX/Metal sur l'appareil, mémoire réelle,
 ASan/LSan, essais MLX/ONNX avec poids. Ces preuves restent à la charge de NOxygen59 et des lots qui les exigent.

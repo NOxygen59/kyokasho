@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import Foundation
 import ReaderCore
 
@@ -40,9 +41,17 @@ public actor OCRService {
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
+    /// E4 L4 : fabrique du parcours d'une lecture de page (défaut : centre de l'app ; injectable par les tests).
+    private let journey: OCRPageJourney.Factory
+
     public init(database: AppDatabase, postProcess: (@Sendable (OCRPage) async -> OCRPage)? = nil) {
+        self.init(database: database, postProcess: postProcess, journey: OCRPageJourney.app)
+    }
+
+    init(database: AppDatabase, postProcess: (@Sendable (OCRPage) async -> OCRPage)?, journey: @escaping OCRPageJourney.Factory) {
         self.database = database
         self.postProcess = postProcess
+        self.journey = journey
     }
 
     public nonisolated static func engine(_ id: String) -> (any OCREngine)? {
@@ -81,17 +90,36 @@ public actor OCRService {
     }
 
     /// Résultat de la page (cache, sinon calcul + mise en cache).
+    ///
+    /// E4 L4 (`E4-L4-CONTRAT.md`) : enveloppe du parcours `ocr`, ouvert par le corps après la réutilisation du cache ;
+    /// corps appelé une fois, même résultat ou même erreur relancée.
     public func page(documentId: String, url: URL, pageIndex: Int, engine: String, force: Bool = false) async throws -> OCRPage {
+        let trace = OCRPageJourney(journey, documentId: documentId)
+        do {
+            let result = try await performPage(documentId: documentId, url: url, pageIndex: pageIndex, engine: engine,
+                                               force: force, trace: trace)
+            trace.succeeded(result, force: force)
+            return result
+        } catch {
+            trace.failed(error)
+            throw error
+        }
+    }
+
+    private func performPage(documentId: String, url: URL, pageIndex: Int, engine: String, force: Bool,
+                             trace: OCRPageJourney) async throws -> OCRPage {
         try Task.checkCancellation()
         guard documentsBeingReplaced[documentId] == nil else { throw CancellationError() }
         let generation = documentGeneration[documentId, default: 0]
         if !force, let hit = cached(documentId: documentId, pageIndex: pageIndex, engine: engine) { return hit }
+        trace.begin() // E4 L4 : travail entrepris (rien sur un cache réutilisé)
         let rotation = additionalRotation(documentId: documentId, pageIndex: pageIndex)
         let key = "\(documentId)#\(pageIndex)#\(engine)#r\(rotation)"
         // Lecture abandonnée (annulée par son dernier appelant) encore en cours : attendre sa fin réelle plutôt que la
         // rejoindre (elle lèverait CancellationError) ou en lancer une seconde en parallèle. Elle reste dans `running`
         // jusqu'à sa fin, donc `beginPageMutation` l'attend toujours (revue T3 Codex, repli D3).
         while let abandoned = running[key], abandoned.isCancelled {
+            trace.waitingOnAbandoned() // E4 L4 : jalon au premier tour seulement
             waitingOnAbandoned[key, default: 0] += 1
             _ = await abandoned.result
             let left = (waitingOnAbandoned[key] ?? 1) - 1
@@ -105,6 +133,7 @@ public actor OCRService {
             }
         }
         if let existing = running[key] {
+            trace.joined() // E4 L4 : lecture en cours rejointe
             let result = try await wait(for: existing, key: key)
             guard documentsBeingReplaced[documentId] == nil,
                   documentGeneration[documentId, default: 0] == generation,
@@ -139,6 +168,7 @@ public actor OCRService {
             return result
         }
         running[key] = task
+        trace.launched() // E4 L4 : nouvelle lecture lancée
         // Seulement si la clé désigne encore cette lecture (un appelant arrivé après l'abandon a pu la remplacer).
         defer { if running[key] == task { running[key] = nil; waiters[key] = nil } }
         let result = try await wait(for: task, key: key)

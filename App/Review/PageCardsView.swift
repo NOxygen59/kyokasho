@@ -215,7 +215,7 @@ struct PageCardsView: View {
                 throw CancellationError()
             } catch {
                 otherWordsNote = String(localized: "Autres mots illisibles : \(error.localizedDescription)")
-                Diagnostics.error("Cartes p. \(page), autres mots : \(error.localizedDescription)", "cartes")
+                Diagnostics.error("Cartes p. \(page), autres mots : \(Diagnostics.describe(error))", "cartes")
             }
             // DEC-CA-03 : une seule carte par mot ; celles qui existent déjà sont signalées et décochées.
             let store = review.store
@@ -231,7 +231,7 @@ struct PageCardsView: View {
             return
         } catch {
             self.error = error.localizedDescription
-            Diagnostics.error("Cartes p. \(page) : \(error.localizedDescription)", "cartes")
+            Diagnostics.error("Cartes p. \(page) : \(Diagnostics.describe(error))", "cartes")
         }
     }
 
@@ -292,13 +292,16 @@ struct PageCardsView: View {
                                       meaning: entry.meaning.trimmingCharacters(in: .whitespacesAndNewlines),
                                       sentence: sentence, source: source)
         }
+        let journey = ReviewJourney.page(documentId: document.id) // E4 L5
         do {
             let added = try await review.addPageCards(fields, documentId: document.id, page: page)
+            ReviewJourney.pageAdded(journey, requested: fields.count, added: added)
             message = String(localized: "\(added) carte(s) ajoutée(s), \(fields.count - added) doublon(s) ignoré(s).")
             Diagnostics.log("Cartes p. \(page) : \(added) ajoutées", "cartes")
         } catch {
+            ReviewJourney.pageFailed(journey, error)
             self.error = String(localized: "Ajout impossible : \(error.localizedDescription)")
-            Diagnostics.error("Cartes p. \(page) : \(error.localizedDescription)", "cartes")
+            Diagnostics.error("Cartes p. \(page) : \(Diagnostics.describe(error))", "cartes")
         }
     }
 }

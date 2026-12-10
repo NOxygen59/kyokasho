@@ -20,6 +20,8 @@ class NoteNotificationsWiringTests(unittest.TestCase):
 
     def test_only_note_requests_are_replaced_and_iOS_limit_is_kept(self):
         service = self.read("Notes/NoteNotifications.swift")
+        # E4 L8 : le corps de la réconciliation vit dans `NoteReminderReconciler` (ReaderCore), mêmes gardes et même ordre.
+        reconciler = (APP.parent / "Packages/KyokashoKit/Sources/ReaderCore/NoteReminderReconciler.swift").read_text(encoding="utf-8")
         plan = (APP.parent / "Packages/KyokashoKit/Sources/ReaderCore/NoteReminderPlan.swift").read_text(encoding="utf-8")
         self.assertIn('public static let prefix = "note-"', plan)
         self.assertIn("public static let limit = 60", plan)
@@ -27,12 +29,15 @@ class NoteNotificationsWiringTests(unittest.TestCase):
         self.assertIn("static let prefix = NoteReminderPlan.prefix", service)
         self.assertIn(".filter { $0.identifier.hasPrefix(prefix) }", service)
         # #96 (PLAN-16-001 E4) : diff ciblé, page imprimée, autorisation relue après la demande.
-        self.assertIn("center.removePendingNotificationRequests(withIdentifiers: plan.removals)", service)
+        self.assertIn("center.remove(plan.removals)", reconciler)
+        self.assertIn("func remove(_ identifiers: [String]) { center.removePendingNotificationRequests(withIdentifiers: identifiers) }", service)
         self.assertNotIn("removePendingNotificationRequests(withIdentifiers: old)", service)
         self.assertIn("pageLabel: { id, index in documents[id]?.pageLabel(index) }", service)
-        self.assertIn("status == .notDetermined", service)
-        self.assertIn("status = await center.notificationSettings().authorizationStatus", service)
-        self.assertIn("guard [UNAuthorizationStatus.authorized, .provisional, .ephemeral].contains(status) else {", service)
+        self.assertIn("if !plan.updates.isEmpty, status == .notDetermined {", reconciler)
+        self.assertIn("status = await center.authorization()", reconciler)
+        self.assertIn("let status = await center.notificationSettings().authorizationStatus", service)
+        self.assertIn("return [UNAuthorizationStatus.authorized, .provisional, .ephemeral].contains(status) ? .allowed : .blocked", service)
+        self.assertIn("guard status == .allowed else {", reconciler)
         # Revue R2 #96 : une réconciliation à la fois ; bibliothèque lue mais vide = tout retirer.
         self.assertIn("ReconcileQueue.enqueue {", service)
         self.assertIn("await previous?.value", service)

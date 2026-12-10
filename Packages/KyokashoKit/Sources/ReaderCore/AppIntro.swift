@@ -101,17 +101,16 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.6.5", "2026-11-24", published: false, String(localized: "Correctifs de la refonte", bundle: .main), added: [
-            String(localized: "Accueil : la rangée Reprendre se replie en pastilles rondes, et chaque carte a son ✕ pour fermer l'onglet ou retirer le livre.", bundle: .main),
-            String(localized: "Carte « Aujourd'hui » : les minutes lues et les jours de série, avec une flamme.", bundle: .main),
+    public static let current = ReleaseNotes("1.6.8", "2026-12-10", published: false, String(localized: "Journal de diagnostic lisible", bundle: .main), added: [
+            String(localized: "Réglages → Diagnostic → « Voir le journal » : bilan des erreurs par zone (dernière heure ou 24 h) et filtres par niveau et par zone.", bundle: .main),
+            String(localized: "Diagnostic : « Partager le diagnostic » prépare une copie nettoyée du journal et du relevé, jamais les fichiers bruts.", bundle: .main),
+            String(localized: "Diagnostic : le journal suit aussi l'installation d'un dictionnaire, le lancement de l'app, les notes et rappels, l'ouverture d'un livre, les modifications de pages et le modèle d'IA local.", bundle: .main),
         ], fixed: [
-            String(localized: "Mémoire : un livre fermé est de nouveau libéré avec la nouvelle présentation ; avant, la mémoire montait à chaque livre ouvert.", bundle: .main),
-            String(localized: "Recherche dans un document : elle trouve aussi le texte de la mise en page IA et ne dit plus « Aucun résultat » avant la fin.", bundle: .main),
-            String(localized: "Onglets : un livre rouvert par son onglet reprend à la dernière page lue.", bundle: .main),
-            String(localized: "Mise en page IA : les tableaux et les images restent dans la largeur du panneau, et la fin du texte n'est plus cachée par Copier.", bundle: .main),
-            String(localized: "Import : deux PDF différents de même nom ne se confondent plus, le second est nommé « … (2) ».", bundle: .main),
-            String(localized: "Barre du bas : « Annoter » garde son nom ; la palette Pencil disparaît à la fermeture du livre.", bundle: .main),
-            String(localized: "Onglet Texte : les corrections IA tiennent sur une ligne ; à partir de 4 livres ouverts, les onglets passent en pastilles.", bundle: .main),
+            String(localized: "Diagnostic : effacer le journal ou le relevé demande une confirmation.", bundle: .main),
+            String(localized: "Import : la question « Livre, manuel ou manga ? » ne se perd plus ; un livre déjà à la corbeille est signalé au lieu d'être rouvert.", bundle: .main),
+            String(localized: "Dictionnaire : toucher ✓ dit « Déjà dans tes cartes » au lieu de chercher « ✓ ».", bundle: .main),
+            String(localized: "Export : un export fermé ou raté ne laisse plus de fichiers temporaires.", bundle: .main),
+            String(localized: "Vignettes : après un ajout, un retrait de pages ou une restauration, les nouvelles pages ne restent plus grises jusqu'à la relance.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.
