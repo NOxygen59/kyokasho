@@ -134,13 +134,15 @@ enum LibraryBackupService {
         step(nil, String(localized: "Préparation de la sauvegarde…"))
         await model.drainWrites()
         let fm = FileManager.default
+        // D-7 : une seule sauvegarde à la fois, feuille de partage précédente fermée : les anciens dossiers sont périmés.
+        BackupTemporaryPurge.purge(in: fm.temporaryDirectory)
         let work = fm.temporaryDirectory.appendingPathComponent("BackupApp-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
-        let source = try source(model, work: work)
         let name = LibraryBackup.fileName(at: Date())
         let zip = work.appendingPathComponent(name)
         let version = DocumentPackageService.appVersion
         do {
+            let source = try source(model, work: work) // D-7 : son échec efface aussi le dossier de travail
             try await Task.detached(priority: .userInitiated) {
                 try LibraryBackup.write(source, to: zip, appVersion: version) { done, total in
                     // Revue D-07 (F8) : file principale, dans l'ordre (un `Task` par palier pouvait arriver en retard).
@@ -164,9 +166,15 @@ enum LibraryBackupService {
         let access = folder.startAccessingSecurityScopedResource()
         defer { if access { folder.stopAccessingSecurityScopedResource() } }
         let target = folder.appendingPathComponent(name)
-        let verified = fingerprint ? try DocumentImporter.sha256(of: zip) : nil // R-3 : archive déjà vérifiée en entier
-        step(nil, String(localized: "Copie dans « \(folder.lastPathComponent) »…"))
-        try fm.copyItem(at: zip, to: target)
+        let verified: String?
+        do {
+            verified = fingerprint ? try DocumentImporter.sha256(of: zip) : nil // R-3 : archive déjà vérifiée en entier
+            step(nil, String(localized: "Copie dans « \(folder.lastPathComponent) »…"))
+            try fm.copyItem(at: zip, to: target)
+        } catch {
+            LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface_echec") // D-7 : copie ratée
+            throw error
+        }
         journey.step("copie") // E4 L3 : copiée dans le dossier choisi (avant la rotation)
         LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface") // E3 site 6
         let removed = LibraryBackupHousekeeping.rotate(in: folder, keep: keep) // E3 site 7
@@ -203,6 +211,8 @@ enum LibraryBackupService {
     static func applyPendingRestoreOnce() {
         guard !restoreChecked else { return }
         restoreChecked = true
+        // D-7 : aucune sauvegarde ni aucun partage ne survit à l'arrêt de l'app ; leurs dossiers de travail sont périmés.
+        BackupTemporaryPurge.purge(in: FileManager.default.temporaryDirectory)
         let marker: LibraryRestore.Marker
         do {
             guard let found = try LibraryRestore.pending(support: support) else { return }
