@@ -71,6 +71,13 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "侧边" } }
       }
     },
+    "Ancrer le panneau à gauche": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Dock the panel on the left" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ancrer le panneau à gauche" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "将面板停靠在左侧" } }
+      }
+    },
     "Export : un export fermé ou raté ne laisse plus de fichiers temporaires.": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Export: a closed or failed export no longer leaves temporary files behind." } },

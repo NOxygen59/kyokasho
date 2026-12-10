@@ -45,12 +45,17 @@ struct StudyWindowButtons: View {
     @AppStorage(StudyPanelMode.storageKey) private var mode = StudyPanelMode.docked
     @AppStorage(StudyPanelMode.restoreKey) private var restore = StudyPanelMode.docked
     @AppStorage(StudyPanelMotion.storageKey) private var animateTransitions = true
+    @AppStorage(StudyPanelMotion.leftSideKey) private var panelOnLeft = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 14) {
             if mode != .floating { button("macwindow", String(localized: "Détacher le panneau en fenêtre")) { mode = .floating } }
-            if mode != .docked { button("sidebar.trailing", String(localized: "Ancrer le panneau à droite")) { mode = .docked } }
+            // Côté choisi dans Réglages, Fenêtre texte OCR (`leftSideKey`) : icône et libellé suivent.
+            if mode != .docked {
+                button(panelOnLeft ? "sidebar.leading" : "sidebar.trailing",
+                       panelOnLeft ? String(localized: "Ancrer le panneau à gauche") : String(localized: "Ancrer le panneau à droite")) { mode = .docked }
+            }
             if mode != .full {
                 button("arrow.up.left.and.arrow.down.right", String(localized: "Panneau en plein écran")) { mode = .full }
             } else {
