@@ -377,13 +377,17 @@ final class ThemeManager: ObservableObject {
     /// `documentSpace` suit la même condition que l'affichage du lecteur (`showsReader`, document présent).
     private var textSizePending = false
     private var textSizeObservers: [NSObjectProtocol] = []
+    private var textSizeRetry: Timer?
 
     private func applyTextSizeIfIdle() {
+        // Un seul minuteur à la fois : chaque appel (notification, retour dans l'app, minuteur) annule le précédent.
+        textSizeRetry?.invalidate()
+        textSizeRetry = nil
         guard textSizePending, documentSpace == nil else { return }
         // Feuille ouverte : aucune notification commune à leur fermeture ; on revient voir chaque seconde, et
         // seulement tant qu'une taille attend (revue Codex, passage 2 : Notes fermée, tailles mélangées sinon).
         guard !Self.sheetPresented else {
-            Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in
+            textSizeRetry = Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in
                 Task { @MainActor in self?.applyTextSizeIfIdle() }
             }
             return
