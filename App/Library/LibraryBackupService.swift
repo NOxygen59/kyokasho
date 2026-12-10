@@ -403,7 +403,12 @@ struct BackupSettingsView: View {
             }
             .ignoresSafeArea()
         }
-        .sheet(item: Binding(get: { shareURL.map(SharedFile.init) }, set: { if $0 == nil { shareURL = nil } })) { file in
+        // D-7 (choix A de NOxygen59, 10/12/2026) : à la fermeture de la feuille, la purge compte 24 h depuis maintenant.
+        .sheet(item: Binding(get: { shareURL.map(SharedFile.init) }, set: {
+            guard $0 == nil else { return }
+            if let shared = shareURL { BackupTemporaryPurge.markUsed(shared.deletingLastPathComponent()) }
+            shareURL = nil
+        })) { file in
             ActivityShareSheet(url: file.url)
         }
         .sheet(isPresented: $pickingBackup) {

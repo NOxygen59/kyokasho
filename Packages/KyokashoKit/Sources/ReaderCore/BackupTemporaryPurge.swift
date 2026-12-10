@@ -65,6 +65,23 @@ public enum BackupTemporaryPurge {
         }
     }
 
+    /// Remet la date du dossier à `now` quand la feuille de partage de son archive se ferme (choix A de NOxygen59,
+    /// 10/12/2026, après la revue R2 Codex D-7 passage 3) : le délai de `minimumAge` compte alors depuis la dernière
+    /// utilisation connue, pas depuis la création. Seulement pour un dossier `BackupApp-<UUID>` ; échec : repli
+    /// `sauvegarde_temporaire_date_non_rafraichie`, le dossier garde son ancienne date ; déjà parti : silence.
+    public static func markUsed(_ folder: URL, now: Date = Date(),
+                                setDate: (Date, URL) throws -> Void = {
+                                    try FileManager.default.setAttributes([.modificationDate: $0], ofItemAtPath: $1.path)
+                                },
+                                report: LibraryBackupHousekeeping.Report = LibraryBackupHousekeeping.emitToCenter) {
+        guard isWorkFolderName(folder.lastPathComponent) else { return }
+        do { try setDate(now, folder) } catch {
+            if !DiagnosticFileError.isMissing(error) {
+                LibraryBackupHousekeeping.fallback("sauvegarde_temporaire_date_non_rafraichie", error, filter: nil, report: report)
+            }
+        }
+    }
+
     /// Retire chaque dossier relevé ; rend le nombre retiré. Retrait refusé : repli
     /// `sauvegarde_temporaire_ancien_non_efface`, le dossier reste et les suivants sont tentés ; déjà parti : silence.
     @discardableResult

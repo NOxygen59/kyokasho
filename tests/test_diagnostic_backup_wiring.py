@@ -30,9 +30,9 @@ RESTORE = ROOT / "Packages/KyokashoKit/Sources/ReaderCore/LibraryRestore.swift"
 # `REVUES/DIAG/E4-L3-CONTRAT.md` ; contenu relu et approuvé : revue R2 Codex du code L3, passages 2 et 3,
 # `REVUES/DIAG/R2-CODEX-E4-L3-passage2-527d714.md` et `R2-CODEX-E4-L3-passage3-3bf3377.md`, VERDICT OK).
 # D-7 (amendement « Oui, amende », NOxygen59, chat du 10/12/2026) : purge des `tmp/BackupApp-<UUID>` inchangés depuis
-# 24 h, au lancement (relevé puis retrait hors du fil principal) ; dossier de travail effacé aussi quand la préparation
-# ou la copie échoue ; revue R2 Codex `REVUES/DIAG/R2-CODEX-D7-*.md` (passages 1 et 2 À CORRIGER, corrigés).
-APP_SHA256 = "c7ceeca1e81fc7ffe2d32c697adcf3acf981383e5722701dac09ba2b6ffddace"
+# 24 h (date de la copie partagée rafraîchie à la fermeture de la feuille, choix A), au lancement (relevé puis retrait hors du fil principal) ; dossier de travail effacé aussi quand la préparation
+# ou la copie échoue ; revue R2 Codex `REVUES/DIAG/R2-CODEX-D7-*.md` (passages 1 à 3 À CORRIGER, corrigés).
+APP_SHA256 = "bfe79bfc26f0b1198e562075eea5a096f99f60fb393d7ec7997979c4e1133c3f"
 HOUSEKEEPING_SHA256 = "b472e9e0ec7c99bdd682f49ee2fa888e944caa1a75c55c52125e547c9248603b"
 
 
@@ -66,7 +66,13 @@ class BackupTemporaryPurgeWiringTests(unittest.TestCase):
         self.assertLess(launch.index("restoreChecked = true"), snapshot)
         self.assertLess(snapshot, removal)
         self.assertLess(removal, launch.index("LibraryRestore.pending(support: support)"))
-        self.assertEqual(self.app.count("BackupTemporaryPurge."), 2, "purge au lancement seulement (revue Codex D-7 p1)")
+        self.assertEqual(self.app.count("BackupTemporaryPurge."), 3, "relevé et retrait au lancement, date rafraîchie à la fermeture du partage")
+
+    def test_share_sheet_close_refreshes_the_folder_date_before_forgetting_it(self):
+        sheet = self.app.split(".sheet(item: Binding(get: { shareURL.map(SharedFile.init) }, set: {", 1)[1].split("})) { file in", 1)[0]
+        mark = sheet.index("if let shared = shareURL { BackupTemporaryPurge.markUsed(shared.deletingLastPathComponent()) }")
+        self.assertLess(sheet.index("guard $0 == nil else { return }"), mark)
+        self.assertLess(mark, sheet.index("shareURL = nil"))
 
     def test_backup_cleans_every_failure_after_creating_its_folder(self):
         backup = self.app.split("static func performBackup(", 1)[1].split("\n    // MARK: Restaurer", 1)[0]

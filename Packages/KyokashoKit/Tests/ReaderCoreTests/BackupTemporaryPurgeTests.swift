@@ -123,4 +123,34 @@ final class BackupTemporaryPurgeTests: XCTestCase {
         XCTAssertEqual(BackupTemporaryPurge.leftovers(in: root, now: later, modified: { _ in nil }, report: report), [])
         XCTAssertTrue(events.isEmpty)
     }
+
+    /// Cas du passage 3 : archive créée il y a plus de 24 h, feuille fermée juste avant la relance → gardée ; un
+    /// dossier de travail non utilisé du même âge part.
+    func testSharedArchiveMarkedAtSheetCloseSurvivesWhileUnmarkedSameAgeGoes() throws {
+        let shared = work(), abandoned = work()
+        let old = Date().addingTimeInterval(-2 * BackupTemporaryPurge.minimumAge)
+        for name in [shared, abandoned] {
+            try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: try folder(name).path)
+        }
+        let closed = Date()
+        BackupTemporaryPurge.markUsed(root.appendingPathComponent(shared), now: closed, report: report)
+
+        let relaunch = closed.addingTimeInterval(60)
+        XCTAssertEqual(BackupTemporaryPurge.leftovers(in: root, now: relaunch, report: report).map(\.lastPathComponent), [abandoned])
+        let dayAfter = closed.addingTimeInterval(BackupTemporaryPurge.minimumAge)
+        XCTAssertEqual(Set(BackupTemporaryPurge.leftovers(in: root, now: dayAfter, report: report).map(\.lastPathComponent)), [shared, abandoned])
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    func testMarkUsedIgnoresOtherFoldersAndReportsFailure() throws {
+        var calls = 0
+        BackupTemporaryPurge.markUsed(root.appendingPathComponent("Export"), setDate: { _, _ in calls += 1 }, report: report)
+        XCTAssertEqual(calls, 0, "hors BackupApp-<UUID> : rien")
+        BackupTemporaryPurge.markUsed(root.appendingPathComponent(work()), report: report)
+        XCTAssertTrue(events.isEmpty, "déjà parti : silence")
+        BackupTemporaryPurge.markUsed(root.appendingPathComponent(work()),
+                                      setDate: { _, _ in throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError) },
+                                      report: report)
+        XCTAssertEqual(events.map(\.step.description), ["sauvegarde_temporaire_date_non_rafraichie"])
+    }
 }
