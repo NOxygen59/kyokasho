@@ -101,15 +101,16 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.6.7", "2026-12-02", published: false, String(localized: "Diagnostics et sécurité", bundle: .main), added: [
-            String(localized: "Diagnostic : le journal dit maintenant si un import, un export, une sauvegarde, une lecture OCR, un ajout de cartes ou une réponse de révision a réussi, échoué ou été annulé, et pourquoi.", bundle: .main),
-            String(localized: "Diagnostic : quand le mode diagnostic est allumé, les blocages de l'écran sont notés.", bundle: .main),
-            String(localized: "Un message s'affiche quand les réglages, les dictionnaires, un modèle importé ou les cartes à exporter ne peuvent pas être lus, ou quand une carte ne peut pas être enregistrée.", bundle: .main),
+    public static let current = ReleaseNotes("1.6.8", "2026-12-10", published: false, String(localized: "Journal de diagnostic lisible", bundle: .main), added: [
+            String(localized: "Réglages → Diagnostic → « Voir le journal » : bilan des erreurs par zone (dernière heure ou 24 h) et filtres par niveau et par zone.", bundle: .main),
+            String(localized: "Diagnostic : « Partager le diagnostic » prépare une copie nettoyée du journal et du relevé, jamais les fichiers bruts.", bundle: .main),
+            String(localized: "Diagnostic : le journal suit aussi l'installation d'un dictionnaire, le lancement de l'app, les notes et rappels, l'ouverture d'un livre, les modifications de pages et le modèle d'IA local.", bundle: .main),
         ], fixed: [
-            String(localized: "Restauration : elle n'est préparée qu'après vérification de la copie de sécurité dans ton dossier ; sinon rien n'est remplacé.", bundle: .main),
-            String(localized: "Modification des pages : des brouillons illisibles ne sont plus pris pour absents, donc plus écrasés.", bundle: .main),
-            String(localized: "Export : si les annotations ne peuvent pas être lues, il s'arrête avec un message au lieu de produire un fichier incomplet.", bundle: .main),
-            String(localized: "Thèmes : les fonds dessinés s'affichent aussi dans la nouvelle présentation, y compris celui de Riso.", bundle: .main),
+            String(localized: "Diagnostic : effacer le journal ou le relevé demande une confirmation.", bundle: .main),
+            String(localized: "Import : la question « Livre, manuel ou manga ? » ne se perd plus ; un livre déjà à la corbeille est signalé au lieu d'être rouvert.", bundle: .main),
+            String(localized: "Dictionnaire : toucher ✓ dit « Déjà dans tes cartes » au lieu de chercher « ✓ ».", bundle: .main),
+            String(localized: "Export : un export fermé ou raté ne laisse plus de fichiers temporaires.", bundle: .main),
+            String(localized: "Vignettes : après un ajout, un retrait de pages ou une restauration, les nouvelles pages ne restent plus grises jusqu'à la relance.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

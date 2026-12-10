@@ -1,6 +1,69 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Journal de diagnostic lisible": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Readable diagnostic log" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Journal de diagnostic lisible" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "可读的诊断日志" } }
+      }
+    },
+    "Réglages → Diagnostic → « Voir le journal » : bilan des erreurs par zone (dernière heure ou 24 h) et filtres par niveau et par zone.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Settings → Diagnostics → “View log”: error summary by area (last hour or 24 h) and filters by level and area." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réglages → Diagnostic → « Voir le journal » : bilan des erreurs par zone (dernière heure ou 24 h) et filtres par niveau et par zone." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "设置 → 诊断 →“查看日志”：按区域汇总错误（最近一小时或 24 小时），并可按级别和区域筛选。" } }
+      }
+    },
+    "Diagnostic : « Partager le diagnostic » prépare une copie nettoyée du journal et du relevé, jamais les fichiers bruts.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Diagnostics: “Share diagnostic report” prepares a cleaned copy of the log and readings, never the raw files." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Diagnostic : « Partager le diagnostic » prépare une copie nettoyée du journal et du relevé, jamais les fichiers bruts." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断：“分享诊断报告”会生成日志和记录的清理副本，绝不分享原始文件。" } }
+      }
+    },
+    "Diagnostic : le journal suit aussi l'installation d'un dictionnaire, le lancement de l'app, les notes et rappels, l'ouverture d'un livre, les modifications de pages et le modèle d'IA local.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Diagnostics: the log now also follows dictionary installs, app launch, notes and reminders, opening a book, page changes and the local AI model." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Diagnostic : le journal suit aussi l'installation d'un dictionnaire, le lancement de l'app, les notes et rappels, l'ouverture d'un livre, les modifications de pages et le modèle d'IA local." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断：日志现在也记录词典安装、应用启动、笔记与提醒、打开书籍、页面修改以及本地 AI 模型。" } }
+      }
+    },
+    "Diagnostic : effacer le journal ou le relevé demande une confirmation.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Diagnostics: clearing the log or the readings asks for confirmation." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Diagnostic : effacer le journal ou le relevé demande une confirmation." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断：清除日志或记录前会请求确认。" } }
+      }
+    },
+    "Import : la question « Livre, manuel ou manga ? » ne se perd plus ; un livre déjà à la corbeille est signalé au lieu d'être rouvert.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Import: the “Book, textbook or manga?” question is no longer lost; a book already in the trash is reported instead of being reopened." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Import : la question « Livre, manuel ou manga ? » ne se perd plus ; un livre déjà à la corbeille est signalé au lieu d'être rouvert." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "导入：“书籍、教科书还是漫画？”的提问不再丢失；已在回收站中的书会给出提示，而不是被重新打开。" } }
+      }
+    },
+    "Dictionnaire : toucher ✓ dit « Déjà dans tes cartes » au lieu de chercher « ✓ ».": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Dictionary: tapping ✓ says “Already in your cards” instead of searching for “✓”." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Dictionnaire : toucher ✓ dit « Déjà dans tes cartes » au lieu de chercher « ✓ »." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "词典：点按 ✓ 会显示“已在你的卡片中”，而不是搜索“✓”。" } }
+      }
+    },
+    "Export : un export fermé ou raté ne laisse plus de fichiers temporaires.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Export: a closed or failed export no longer leaves temporary files behind." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Export : un export fermé ou raté ne laisse plus de fichiers temporaires." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "导出：关闭或失败的导出不再留下临时文件。" } }
+      }
+    },
+    "Vignettes : après un ajout, un retrait de pages ou une restauration, les nouvelles pages ne restent plus grises jusqu'à la relance.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Thumbnails: after adding or removing pages, or a restore, new pages no longer stay grey until the app restarts." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Vignettes : après un ajout, un retrait de pages ou une restauration, les nouvelles pages ne restent plus grises jusqu'à la relance." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "缩略图：添加或删除页面、或恢复备份后，新页面不再一直显示为灰色，直到重新启动。" } }
+      }
+    },
     "Partager le diagnostic": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Share diagnostic report" } },
