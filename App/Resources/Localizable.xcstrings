@@ -211,6 +211,20 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "侧边" } }
       }
     },
+    "Passer le panneau à gauche": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Move the panel to the left" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Passer le panneau à gauche" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "将面板移到左侧" } }
+      }
+    },
+    "Passer le panneau à droite": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Move the panel to the right" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Passer le panneau à droite" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "将面板移到右侧" } }
+      }
+    },
     "Ancrer le panneau à gauche": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Dock the panel on the left" } },
