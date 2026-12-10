@@ -50,17 +50,28 @@ struct StudyWindowButtons: View {
 
     var body: some View {
         HStack(spacing: 14) {
+            // Côté de la fenêtre texte OCR en un toucher (demande de NOxygen59, 11/12/2026) : une icône par côté, à sa
+            // place (gauche, détacher, droite) ; le côté déjà occupé n'a pas de bouton. Même réglage que
+            // Réglages, Fenêtre texte OCR, « Côté » (`leftSideKey`).
+            if !(mode == .docked && panelOnLeft) { sideButton(left: true) }
             if mode != .floating { button("macwindow", String(localized: "Détacher le panneau en fenêtre")) { mode = .floating } }
-            // Côté choisi dans Réglages, Fenêtre texte OCR (`leftSideKey`) : icône et libellé suivent.
-            if mode != .docked {
-                button(panelOnLeft ? "sidebar.leading" : "sidebar.trailing",
-                       panelOnLeft ? String(localized: "Ancrer le panneau à gauche") : String(localized: "Ancrer le panneau à droite")) { mode = .docked }
-            }
+            if !(mode == .docked && !panelOnLeft) { sideButton(left: false) }
             if mode != .full {
                 button("arrow.up.left.and.arrow.down.right", String(localized: "Panneau en plein écran")) { mode = .full }
             } else {
                 button("arrow.down.right.and.arrow.up.left", String(localized: "Quitter le plein écran")) { mode = .floating }
             }
+        }
+    }
+
+    /// Ancre le panneau du côté donné, ou l'y fait passer s'il est déjà ancré de l'autre côté.
+    private func sideButton(left: Bool) -> some View {
+        let label = mode == .docked
+            ? (left ? String(localized: "Passer le panneau à gauche") : String(localized: "Passer le panneau à droite"))
+            : (left ? String(localized: "Ancrer le panneau à gauche") : String(localized: "Ancrer le panneau à droite"))
+        return button(left ? "sidebar.leading" : "sidebar.trailing", label) {
+            panelOnLeft = left
+            mode = .docked
         }
     }
 
