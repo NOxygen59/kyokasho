@@ -214,7 +214,11 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertEqual(re.findall(r"\breturn (true|false)\b", present), ["false", "true"])
         self.assertRegex(present, r"(?s)presenter\.present\(controller, animated: true\) \{(?:(?!\n        \}).)*\n        \}\n        return true\n    \}\n?$")
         self.assertRegex(present, r"guard let self, let controller, self.delivery\?\.lease\.id == id else \{ return \}\s*self.delivery\?\.onRefusal = nil")
-        self.assertIn("controller.completionWithItemsHandler", present)
+        # Revue R2 passage 3 (G1) : le rappel UIKit retient le témoin ; aucun retrait avant un signal de fin.
+        self.assertIn("controller.completionWithItemsHandler = { [weak self, lifetime] _, _, _, _ in", present)
+        self.assertNotRegex(present, r"\bdefer\b|weak lifetime")
+        self.assertEqual(present.count("finishDelivery("), 1)
+        self.assertEqual(present.count("presentationReleased("), 1)
         self.assertIn("self?.finishDelivery(id: id)", present)
         self.assertIn("objc_setAssociatedObject(controller, &Self.lifetimeKey, lifetime", present)
         self.assertIn("withExtendedLifetime(lifetime)", present)
