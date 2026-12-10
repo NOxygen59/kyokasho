@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import DiagnosticKit
+import ObjectiveC
 import OCRKit
 import ReaderCore
 import ReviewKit
@@ -17,7 +18,8 @@ struct DiagnosticExportButton: View {
 
     var body: some View {
         Button {
-            share.start(from: anchor, sources: DiagnosticExportSources(model)) { failed = true }
+            let failure = $failed
+            share.start(from: anchor, sources: DiagnosticExportSources(model)) { failure.wrappedValue = true }
         } label: {
             Label("Partager le diagnostic", systemImage: "square.and.arrow.up")
         }
@@ -73,22 +75,50 @@ private struct DiagnosticShareAnchorView: UIViewRepresentable {
     func updateUIView(_ uiView: UIView, context: Context) {}
 }
 
-/// Un seul partage pour l'app, même avec plusieurs fenêtres. Une disparition du bouton ne révoque pas une URL déjà
-/// livrée à UIKit : seuls la fin d'activité ou le retour du délégué de présentation rendent le bail.
+/// Témoin de vie de la requête UIKit, conservé par le contrôleur et par son callback de fin d'activité.
+/// Il ne retient pas le contrôleur : si UIKit refuse silencieusement de le présenter, il peut être libéré.
+private final class DiagnosticShareLifetime: Sendable {
+    private let onRelease: @Sendable () -> Void
+
+    init(onRelease: @escaping @Sendable () -> Void) { self.onRelease = onRelease }
+
+    deinit { onRelease() }
+}
+
+/// Un seul partage pour l'app. Une disparition du bouton ne révoque jamais une URL déjà confiée à UIKit.
 @MainActor final class DiagnosticShareCoordinator: NSObject, ObservableObject, UIPopoverPresentationControllerDelegate {
     static let shared = DiagnosticShareCoordinator()
+    private static var lifetimeKey: UInt8 = 0
+
     @Published private(set) var busy = false
     /// Contrairement à `busy`, laisse effacer pendant une préparation qui n'a pas livré d'URL à UIKit.
     @Published private(set) var eraseUnavailable = false
+    /// Un avis par famille, commun à toutes les fenêtres, uniquement jusqu'à la fin du processus.
+    @Published private(set) var incompleteErases: Set<DiagnosticFileMigration.Family> = []
     private weak var preparingFrom: DiagnosticShareAnchor?
     private var preparation: Task<Void, Never>?
     private weak var activity: UIActivityViewController?
-    private var delivery: DiagnosticExportFiles.Lease?
+    private var delivery: Delivery?
 
-    fileprivate func start(from anchor: DiagnosticShareAnchor, sources: DiagnosticExportSources, onFailure: @escaping () -> Void) {
-        guard !busy, !eraseUnavailable, Diagnostics.filesReady else { return }
+    private struct Delivery {
+        let lease: DiagnosticExportFiles.Lease
+        /// Non nil tant qu'UIKit n'a pas confirmé la présentation.
+        var onRefusal: (@MainActor () -> Void)?
+    }
+
+    private var activityIsVisible: Bool {
+        activity?.presentingViewController != nil || activity?.viewIfLoaded?.window != nil
+    }
+
+    fileprivate func start(from anchor: DiagnosticShareAnchor, sources: DiagnosticExportSources,
+                           onFailure: @escaping @MainActor () -> Void) {
+        guard !busy, !eraseUnavailable, !activityIsVisible, Diagnostics.filesReady else { return }
         busy = true
         preparingFrom = anchor
+        let reportFailure = { @MainActor [weak anchor] in
+            // La vue peut avoir disparu ou une autre transition occuper la fenêtre entre-temps.
+            if let anchor, Self.presentationContext(from: anchor) != nil { onFailure() }
+        }
         preparation = Task { [weak anchor] in
             do {
                 let store = Diagnostics.store
@@ -103,7 +133,7 @@ private struct DiagnosticShareAnchorView: UIViewRepresentable {
                                                                     onCancel: { worker.cancel() })
                 let lease = try await DiagnosticExportFiles.shared.prepare(payload)
                 guard !Task.isCancelled, !eraseUnavailable, lease.isCurrent,
-                      let anchor, present(lease, from: anchor) else {
+                      let anchor, present(lease, from: anchor, onRefusal: reportFailure) else {
                     await DiagnosticExportFiles.shared.finish(lease)
                     throw ShareError.unavailable
                 }
@@ -114,7 +144,7 @@ private struct DiagnosticShareAnchorView: UIViewRepresentable {
                 preparingFrom = nil
                 busy = false
                 // Une fermeture de l'écran n'est pas un échec à afficher sur l'écran suivant.
-                if !Task.isCancelled, anchor?.view?.window != nil { onFailure() }
+                if !Task.isCancelled { reportFailure() }
             }
         }
     }
@@ -124,23 +154,42 @@ private struct DiagnosticShareAnchorView: UIViewRepresentable {
     }
 
     /// Le test et la fermeture de la porte sont dans le même tour de l'acteur principal, avant toute suspension.
-    func erase(_ family: DiagnosticFileMigration.Family) async -> DiagnosticExportFiles.EraseResult? {
-        guard !eraseUnavailable, activity?.presentingViewController == nil else { return nil }
+    func erase(_ family: DiagnosticFileMigration.Family) async {
+        guard !eraseUnavailable, !activityIsVisible else { return }
         eraseUnavailable = true
         defer { eraseUnavailable = false }
         preparation?.cancel()
-        return await Diagnostics.eraseUnshared(family)
+        guard let result = await Diagnostics.eraseUnshared(family) else { return }
+        if result.familyComplete, result.privateCopyComplete {
+            incompleteErases.remove(family)
+        } else {
+            incompleteErases.insert(family)
+        }
     }
 
-    private func present(_ lease: DiagnosticExportFiles.Lease, from anchor: DiagnosticShareAnchor) -> Bool {
+    private static func presentationContext(from anchor: DiagnosticShareAnchor) -> (UIView, UIViewController)? {
         guard let view = anchor.view, !view.bounds.isEmpty, let window = view.window,
-              window.windowScene?.activationState == .foregroundActive, var presenter = window.rootViewController else { return false }
+              window.windowScene?.activationState == .foregroundActive, var presenter = window.rootViewController else { return nil }
         while let presented = presenter.presentedViewController { presenter = presented }
-        guard !presenter.isBeingDismissed, !presenter.isBeingPresented,
-              let container = presenter.viewIfLoaded, view.isDescendant(of: container) else { return false }
+        guard !presenter.isBeingDismissed, !presenter.isBeingPresented, presenter.transitionCoordinator == nil,
+              let container = presenter.viewIfLoaded, container.window === window, view.isDescendant(of: container) else { return nil }
+        return (view, presenter)
+    }
+
+    /// `true` signifie que l'URL est confiée à UIKit, pas que la feuille est déjà visible.
+    private func present(_ lease: DiagnosticExportFiles.Lease, from anchor: DiagnosticShareAnchor,
+                         onRefusal: @escaping @MainActor () -> Void) -> Bool {
+        guard let (view, presenter) = Self.presentationContext(from: anchor) else { return false }
+        let id = lease.id
         let controller = UIActivityViewController(activityItems: [lease.url], applicationActivities: nil)
-        controller.completionWithItemsHandler = { [weak self] _, _, _, _ in
-            Task { @MainActor in self?.finishDelivery(id: lease.id) }
+        let lifetime = DiagnosticShareLifetime { [weak self] in
+            Task { @MainActor in self?.presentationReleased(id: id) }
+        }
+        objc_setAssociatedObject(controller, &Self.lifetimeKey, lifetime, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        controller.completionWithItemsHandler = { [weak self, lifetime] _, _, _, _ in
+            withExtendedLifetime(lifetime) {
+                _ = Task { @MainActor in self?.finishDelivery(id: id) }
+            }
         }
         if let popover = controller.popoverPresentationController {
             popover.sourceView = view
@@ -149,15 +198,15 @@ private struct DiagnosticShareAnchorView: UIViewRepresentable {
         } else {
             controller.presentationController?.delegate = self
         }
-        eraseUnavailable = true
-        presenter.present(controller, animated: true)
-        // UIKit peut refuser une présentation concurrente. Ne pas retenir de bail s'il n'y a pas de présentation.
-        guard controller.presentingViewController != nil else {
-            eraseUnavailable = false
-            return false
-        }
+        // UIKit peut établir la relation de présentation plus tard. Bloquer l'effacement avant même l'appel.
         activity = controller
-        delivery = lease
+        delivery = Delivery(lease: lease, onRefusal: onRefusal)
+        eraseUnavailable = true
+        presenter.present(controller, animated: true) { [weak self, weak controller] in
+            guard let self, let controller, self.delivery?.lease.id == id else { return }
+            self.delivery?.onRefusal = nil
+            controller.presentationController?.delegate = self
+        }
         return true
     }
 
@@ -170,18 +219,25 @@ private struct DiagnosticShareAnchorView: UIViewRepresentable {
     }
 
     private func dismissed(_ controller: UIPresentationController) {
-        guard controller.presentedViewController === activity, let id = delivery?.id else { return }
+        guard controller.presentedViewController === activity, let id = delivery?.lease.id else { return }
         finishDelivery(id: id)
     }
 
-    private func finishDelivery(id: UUID) {
-        guard let lease = delivery, lease.id == id else { return }
-        delivery = nil
-        // Référence faible : l'action d'effacement vérifie aussi que UIKit a terminé la fermeture effective.
+    private func presentationReleased(id: UUID) {
+        // Aucun délai ne prouve un refus. UIKit a ici relâché le contrôleur et le callback d'activité.
+        guard let delivery, delivery.lease.id == id else { return }
+        finishDelivery(id: id, onRefusal: delivery.onRefusal)
+    }
+
+    private func finishDelivery(id: UUID, onRefusal: (@MainActor () -> Void)? = nil) {
+        guard let delivery, delivery.lease.id == id else { return }
+        self.delivery = nil
+        // La référence faible permet aussi de refuser une action si la feuille se ferme encore.
         Task {
-            await DiagnosticExportFiles.shared.finish(lease)
+            await DiagnosticExportFiles.shared.finish(delivery.lease)
             busy = false
             eraseUnavailable = false
+            onRefusal?()
         }
     }
 

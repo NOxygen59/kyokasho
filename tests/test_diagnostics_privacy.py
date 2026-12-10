@@ -187,7 +187,7 @@ class DiagnosticsPrivacyTests(unittest.TestCase):
         self.assertIn("guard let capture = await store.readOnDisk({ store.captureExport(", button)
         self.assertIn("DiagnosticExportReport.render(capture, state: sources.read())", button)
         self.assertLess(button.index("await DiagnosticExportFiles.shared.prepare(payload)"),
-                        button.index("present(lease, from: anchor)"))
+                        button.index("present(lease, from: anchor,"))
         self.assertIn("lease.isCurrent", button)
 
     def test_projection_covers_e4_emission_sites(self):

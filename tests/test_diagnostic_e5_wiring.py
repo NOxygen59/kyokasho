@@ -121,14 +121,17 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertIn(f"{APP}/DiagnosticExportButton.swift", paths)
 
     def test_c_paths_and_gels(self):
-        intro = git("log", "--format=%H", "-1", "-Sdef test_c_paths_and_gels(", "--", TEST).decode().strip()
-        revisions = (intro + "^", intro) if intro else (C_BASE,)
+        # Première apparition du témoin du correctif : une modification ultérieure ne déplace pas la borne.
+        corrections = git("log", "--format=%H", "--reverse", "-Sdef test_c_correctif_publishes_erase_result_by_family(",
+                          "--", TEST).decode().splitlines()
+        revisions = (C_BASE, corrections[0]) if corrections else (C_BASE,)
         diff = git("diff", "--name-only", "--no-renames", "-z", *revisions, "--")
-        if not intro:
+        if not corrections:
             diff += git("ls-files", "--others", "--exclude-standard", "-z")
         paths = set(diff.decode().split("\0")) - {""}
         self.assertFalse(paths - C_SCOPE, sorted(paths - C_SCOPE))
         self.assertIn(f"{KIT}/DiagnosticStore.swift", paths)
+        self.assertIn(f"{APP}/DiagnosticExportButton.swift", paths)
 
     def test_redraw_only_reads_memory_and_tasks_use_the_real_reader(self):
         log = code(f"{APP}/DiagnosticLogView.swift")
@@ -197,17 +200,31 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertIn("await DiagnosticExportFiles.shared.purgeOrphans()", block(core, "static func start()"))
         button = code(f"{APP}/DiagnosticExportButton.swift")
         start = block(button, "func start(from anchor:")
-        self.assertIn("guard !busy, !eraseUnavailable, Diagnostics.filesReady else { return }", start)
+        self.assertIn("guard !busy, !eraseUnavailable, !activityIsVisible, Diagnostics.filesReady else { return }", start)
         self.assertLess(start.index("await store.readOnDisk({ store.captureExport("), start.index("Task.detached("))
         self.assertLess(start.index("Task.detached("), start.index("sources.read()"))
-        self.assertRegex(start, r"(?s)guard !Task.isCancelled, !eraseUnavailable, lease.isCurrent,\s*let anchor, present\(lease, from: anchor\) else \{\s*await DiagnosticExportFiles.shared.finish\(lease\)")
+        self.assertRegex(start, r"guard !Task.isCancelled, !eraseUnavailable, lease.isCurrent,\s*let anchor, present\(lease, from: anchor, onRefusal: reportFailure\) else \{\s*await DiagnosticExportFiles.shared.finish\(lease\)")
+        self.assertIn("Self.presentationContext(from: anchor) != nil", start)
         present = block(button, "private func present(")
+        self.assertIn("guard let (view, presenter) = Self.presentationContext(from: anchor) else { return false }", present)
+        self.assertIn("presenter.transitionCoordinator == nil", block(button, "private static func presentationContext("))
+        self.assertRegex(present, r"activity = controller\s*delivery = Delivery\(lease: lease, onRefusal: onRefusal\)\s*eraseUnavailable = true\s*presenter\.present\(controller, animated: true\) \{")
+        self.assertNotRegex(present, r"presentingViewController|DiagnosticExportFiles\.shared\.finish\(")
+        self.assertRegex(present, r"guard let self, let controller, self.delivery\?\.lease\.id == id else \{ return \}\s*self.delivery\?\.onRefusal = nil")
         self.assertIn("controller.completionWithItemsHandler", present)
-        self.assertIn("self?.finishDelivery(id: lease.id)", present)
-        self.assertRegex(present, r"guard controller.presentingViewController != nil else \{\s*eraseUnavailable = false\s*return false")
+        self.assertIn("self?.finishDelivery(id: id)", present)
+        self.assertIn("objc_setAssociatedObject(controller, &Self.lifetimeKey, lifetime", present)
+        self.assertIn("withExtendedLifetime(lifetime)", present)
+        self.assertIn("self?.presentationReleased(id: id)", present)
+        self.assertIn("deinit { onRelease() }", button)
+        released = block(button, "private func presentationReleased(")
+        self.assertIn("guard let delivery, delivery.lease.id == id else { return }", released)
+        self.assertIn("finishDelivery(id: id, onRefusal: delivery.onRefusal)", released)
         self.assertIn("dismissed(presentationController)", block(button, "func presentationControllerDidDismiss("))
         self.assertIn("dismissed(popoverPresentationController)", block(button, "func popoverPresentationControllerDidDismissPopover("))
-        self.assertIn("await DiagnosticExportFiles.shared.finish(lease)", block(button, "private func finishDelivery("))
+        finish = block(button, "private func finishDelivery(")
+        self.assertRegex(finish, r"guard let delivery, delivery.lease.id == id else \{ return \}\s*self.delivery = nil")
+        self.assertRegex(finish, r"await DiagnosticExportFiles.shared.finish\(delivery.lease\)\s*busy = false\s*eraseUnavailable = false\s*onRefusal\?\(\)")
         self.assertIn(".onDisappear { share.cancelPreparation(from: anchor) }", button)
         self.assertNotIn("finish", block(button, "func cancelPreparation("))
         self.assertNotRegex(button, r"\b(?:Timer|sleep|asyncAfter)\b")
@@ -220,17 +237,13 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         actions = block(confirmation, "var body: some View {")
         self.assertIn("Button(title, role: .destructive) { confirm = true }", actions)
         self.assertIn(".disabled(share.eraseUnavailable)", actions)
-        self.assertRegex(actions, r"\.confirmationDialog\(title, isPresented: \$confirm[^\n]+\{\s*Button\(title, role: \.destructive\) \{ Task \{ await erase\(\) \} \}")
+        self.assertRegex(actions, r"\.confirmationDialog\(title, isPresented: \$confirm[^\n]+\{\s*Button\(title, role: \.destructive\) \{ Task \{ await share\.erase\(family\) \} \}")
         self.assertIn('Button("Annuler", role: .cancel) {}', actions)
-        self.assertIn("if incomplete { incompleteNotice }", actions)
-        self.assertIn('Label("Effacement incomplet",', block(confirmation, "private var incompleteNotice:"))
-        self.assertRegex(block(confirmation, "private func erase() async"),
-                         r"await share.erase\(family\).*\n\s*incomplete = !result.familyComplete \|\| !result.privateCopyComplete")
         share = code(f"{APP}/DiagnosticExportButton.swift")
         erase = block(share, "func erase(_ family:")
-        self.assertRegex(erase, r"guard !eraseUnavailable, activity\?\.presentingViewController == nil else \{ return nil \}\s*eraseUnavailable = true\s*defer \{ eraseUnavailable = false \}\s*preparation\?\.cancel\(\)\s*return await Diagnostics.eraseUnshared\(family\)")
-        self.assertRegex(block(share, "private func present("), r"eraseUnavailable = true\s*presenter.present\(")
-        self.assertRegex(block(share, "private func finishDelivery("), r"await DiagnosticExportFiles.shared.finish\(lease\)\s*busy = false\s*eraseUnavailable = false")
+        self.assertRegex(erase, r"guard !eraseUnavailable, !activityIsVisible else \{ return \}\s*eraseUnavailable = true\s*defer \{ eraseUnavailable = false \}\s*preparation\?\.cancel\(\)\s*guard let result = await Diagnostics.eraseUnshared\(family\) else \{ return \}")
+        self.assertIn("activity?.presentingViewController != nil || activity?.viewIfLoaded?.window != nil",
+                      block(share, "private var activityIsVisible:"))
         self.assertNotIn("activity = nil", block(share, "private func finishDelivery("))
         self.assertEqual(share.count("Diagnostics.eraseUnshared("), 1)
         refresh = block(core, "static func eraseUnshared(")
@@ -243,6 +256,17 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertIn("ticket == refreshID, generation == Diagnostics.store.energyRevision", block(energy, "private func loadReport("))
         banner = code(f"{APP}/DiagnosticSizeBanner.swift")
         self.assertIn(".publisher(for: .diagnosticFilesChanged)) { _ in refresh() }", banner)
+
+    def test_c_correctif_publishes_erase_result_by_family(self):
+        button = code(f"{APP}/Diagnostics.swift").split("private struct DiagnosticEraseButton: View {", 1)[1]
+        self.assertIn("@ObservedObject private var share = DiagnosticShareCoordinator.shared", button)
+        self.assertNotRegex(button.split("private struct OvisReadingExportView:", 1)[0], r"@State[^\n]*incomplete")
+        self.assertIn("if share.incompleteErases.contains(family) { incompleteNotice }", block(button, "var body: some View {"))
+        self.assertIn('Label("Effacement incomplet",', block(button, "private var incompleteNotice:"))
+        share = code(f"{APP}/DiagnosticExportButton.swift")
+        self.assertIn("@Published private(set) var incompleteErases: Set<DiagnosticFileMigration.Family> = []", share)
+        erase = block(share, "func erase(_ family:")
+        self.assertRegex(erase, r"guard let result = await Diagnostics.eraseUnshared\(family\) else \{ return \}\s*if result.familyComplete, result.privateCopyComplete \{\s*incompleteErases.remove\(family\)\s*\} else \{\s*incompleteErases.insert\(family\)")
 
     def test_c_confirmation_and_partial_failure_keys_are_localized(self):
         core = code(f"{APP}/Diagnostics.swift").split("private struct DiagnosticEraseButton: View {", 1)[1]

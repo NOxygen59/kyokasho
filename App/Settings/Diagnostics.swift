@@ -446,7 +446,6 @@ private struct DiagnosticEraseButton: View {
     let family: DiagnosticFileMigration.Family
     @ObservedObject private var share = DiagnosticShareCoordinator.shared
     @State private var confirm = false
-    @State private var incomplete = false
 
     private var title: LocalizedStringKey {
         family == .journal ? "Effacer le journal" : "Effacer le relevé"
@@ -457,7 +456,7 @@ private struct DiagnosticEraseButton: View {
             Button(title, role: .destructive) { confirm = true }
                 .disabled(share.eraseUnavailable)
                 .confirmationDialog(title, isPresented: $confirm, titleVisibility: .visible) {
-                    Button(title, role: .destructive) { Task { await erase() } }
+                    Button(title, role: .destructive) { Task { await share.erase(family) } }
                     Button("Annuler", role: .cancel) {}
                 } message: {
                     switch family {
@@ -467,7 +466,7 @@ private struct DiagnosticEraseButton: View {
                         Text("Le relevé de batterie et les anciens relevés isolés seront effacés. Si le relevé reste activé, de nouvelles mesures peuvent apparaître.")
                     }
                 }
-            if incomplete { incompleteNotice }
+            if share.incompleteErases.contains(family) { incompleteNotice }
         }
     }
 
@@ -483,11 +482,6 @@ private struct DiagnosticEraseButton: View {
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
-    }
-
-    @MainActor private func erase() async {
-        guard let result = await share.erase(family) else { return }
-        incomplete = !result.familyComplete || !result.privateCopyComplete
     }
 }
 
