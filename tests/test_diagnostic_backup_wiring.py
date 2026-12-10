@@ -29,10 +29,10 @@ RESTORE = ROOT / "Packages/KyokashoKit/Sources/ReaderCore/LibraryRestore.swift"
 # E4 L3 : gel levé par `PLANS/AV-DIAG-014.md` (accord de NOxygen59 du 02/12), parcours sauvegarde et restauration selon
 # `REVUES/DIAG/E4-L3-CONTRAT.md` ; contenu relu et approuvé : revue R2 Codex du code L3, passages 2 et 3,
 # `REVUES/DIAG/R2-CODEX-E4-L3-passage2-527d714.md` et `R2-CODEX-E4-L3-passage3-3bf3377.md`, VERDICT OK).
-# D-7 (amendement « Oui, amende », NOxygen59, chat du 10/12/2026) : purge des `tmp/BackupApp-*` au lancement et en tête
-# de sauvegarde, dossier de travail effacé aussi quand la préparation ou la copie échoue ; revue R2 Codex
+# D-7 (amendement « Oui, amende », NOxygen59, chat du 10/12/2026) : purge des `tmp/BackupApp-<UUID>` au lancement
+# (relevé puis retrait hors du fil principal), dossier de travail effacé aussi quand la préparation ou la copie échoue ; revue R2 Codex
 # `REVUES/DIAG/R2-CODEX-D7-*.md`.
-APP_SHA256 = "b9e112f0e92bf87be32729a913f7ee4d4e0a9e77b91c659b39b661b518bbeb90"
+APP_SHA256 = "af9f5717611a01b9c2538c0a9f722c89d579865631584f8e4fbd12a46ae0606d"
 HOUSEKEEPING_SHA256 = "b472e9e0ec7c99bdd682f49ee2fa888e944caa1a75c55c52125e547c9248603b"
 
 
@@ -59,18 +59,18 @@ class BackupTemporaryPurgeWiringTests(unittest.TestCase):
     def setUp(self):
         self.app = APP.read_text(encoding="utf-8")
 
-    def test_launch_purges_before_any_restore_work(self):
+    def test_launch_snapshots_then_removes_off_the_main_thread_before_any_restore_work(self):
         launch = self.app.split("static func applyPendingRestoreOnce() {", 1)[1].split("\n    }\n", 1)[0]
-        purge = launch.index("BackupTemporaryPurge.purge(in: FileManager.default.temporaryDirectory)")
-        self.assertLess(launch.index("restoreChecked = true"), purge)
-        self.assertLess(purge, launch.index("LibraryRestore.pending(support: support)"))
+        snapshot = launch.index("let staleBackups = BackupTemporaryPurge.leftovers(in: FileManager.default.temporaryDirectory)")
+        removal = launch.index("if !staleBackups.isEmpty { Task.detached(priority: .utility) { BackupTemporaryPurge.remove(staleBackups) } }")
+        self.assertLess(launch.index("restoreChecked = true"), snapshot)
+        self.assertLess(snapshot, removal)
+        self.assertLess(removal, launch.index("LibraryRestore.pending(support: support)"))
+        self.assertEqual(self.app.count("BackupTemporaryPurge."), 2, "purge au lancement seulement (revue Codex D-7 p1)")
 
-    def test_backup_purges_then_cleans_every_failure_after_creating_its_folder(self):
+    def test_backup_cleans_every_failure_after_creating_its_folder(self):
         backup = self.app.split("static func performBackup(", 1)[1].split("\n    // MARK: Restaurer", 1)[0]
-        purge = backup.index("BackupTemporaryPurge.purge(in: fm.temporaryDirectory)")
         create = backup.index("try fm.createDirectory(at: work, withIntermediateDirectories: true)")
-        self.assertLess(backup.index("inProgress = true"), purge)
-        self.assertLess(purge, create)
         # Après la création, chaque `try` est dans un `do` dont le `catch` efface `work` puis relance.
         after = backup[create + len("try fm.createDirectory"):]
         cleanup = 'LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface_echec")'

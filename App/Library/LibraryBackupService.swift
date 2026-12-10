@@ -134,8 +134,6 @@ enum LibraryBackupService {
         step(nil, String(localized: "Préparation de la sauvegarde…"))
         await model.drainWrites()
         let fm = FileManager.default
-        // D-7 : une seule sauvegarde à la fois, feuille de partage précédente fermée : les anciens dossiers sont périmés.
-        BackupTemporaryPurge.purge(in: fm.temporaryDirectory)
         let work = fm.temporaryDirectory.appendingPathComponent("BackupApp-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
         let name = LibraryBackup.fileName(at: Date())
@@ -211,8 +209,10 @@ enum LibraryBackupService {
     static func applyPendingRestoreOnce() {
         guard !restoreChecked else { return }
         restoreChecked = true
-        // D-7 : aucune sauvegarde ni aucun partage ne survit à l'arrêt de l'app ; leurs dossiers de travail sont périmés.
-        BackupTemporaryPurge.purge(in: FileManager.default.temporaryDirectory)
+        // D-7 : aucune sauvegarde ni aucun partage ne survit à l'arrêt de l'app. Relevé ici, avant toute sauvegarde ;
+        // retrait hors du fil principal (un dossier créé après le relevé n'est jamais visé).
+        let staleBackups = BackupTemporaryPurge.leftovers(in: FileManager.default.temporaryDirectory)
+        if !staleBackups.isEmpty { Task.detached(priority: .utility) { BackupTemporaryPurge.remove(staleBackups) } }
         let marker: LibraryRestore.Marker
         do {
             guard let found = try LibraryRestore.pending(support: support) else { return }
