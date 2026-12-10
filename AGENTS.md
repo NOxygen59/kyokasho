@@ -65,6 +65,8 @@ Tout code significatif créé ou modifié est documenté selon [`CONTRIBUTING.md
 
 Pas de paraphrase ligne à ligne : expliquer le pourquoi.
 
+**Diagnostic des nouvelles fonctions** (décision de NOxygen59 du 02/12/2026) : toute nouvelle opération importante (import, export, lecture, IA, sauvegarde, carte…) ouvre un parcours de diagnostic (un début, une seule fin, une cause fermée) et toute erreur rattrapée est signalée, jamais avalée par un `try?` muet. Jamais de titre, texte, nom de fichier ni chemin dans le journal. Les outils (`DiagnosticJourney`, `Diagnostics.failure`) viennent du chantier `PLAN-DIAG-001` (dans `main` depuis la 1.6.8) ; mode d'emploi dans [`docs/DEBOGAGE.md`](docs/DEBOGAGE.md). Vérifié en revue, pas par un contrôle automatique.
+
 ## Trois preuves à ne jamais confondre
 
 - **Tests ou compilation sur Mac** (local ou GitHub Actions) : la logique et le code Swift compilent et passent.
