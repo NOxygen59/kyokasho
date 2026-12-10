@@ -227,6 +227,14 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertIn("objc_setAssociatedObject(controller, &Self.lifetimeKey, lifetime", present)
         self.assertIn("withExtendedLifetime(lifetime)", present)
         self.assertIn("self?.presentationReleased(id: id)", present)
+        # D-4 (dette du passage 4 Codex E5C, amendement NOxygen59 du 10/12/2026) : chaque appel est ancré à son rappel.
+        # Le retrait suit la fin d'activité ou la libération du témoin, jamais l'ouverture de la feuille.
+        self.assertRegex(present, r"let lifetime = DiagnosticShareLifetime \{ \[weak self\] in\s*"
+                                  r"Task \{ @MainActor in self\?\.presentationReleased\(id: id\) \}\s*\}")
+        self.assertRegex(present, r"controller\.completionWithItemsHandler = \{ \[weak self, lifetime\] _, _, _, _ in\s*"
+                                  r"withExtendedLifetime\(lifetime\) \{\s*_ = Task \{ @MainActor in self\?\.finishDelivery\(id: id\) \}\s*\}\s*\}")
+        opened = present.split("presenter.present(controller, animated: true) {", 1)[1]
+        self.assertNotRegex(opened, r"finishDelivery\(|presentationReleased\(|\.finish\(")
         self.assertIn("deinit { onRelease() }", button)
         released = block(button, "private func presentationReleased(")
         self.assertIn("guard let delivery, delivery.lease.id == id else { return }", released)

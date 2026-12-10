@@ -267,11 +267,11 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "此时间范围内无法分类的日志行" } }
       }
     },
-    "Lignes sans date fiable (tout le journal lu)": {
+    "Lignes sans date fiable (journaux courant et précédent)": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Lines without a reliable timestamp (across both logs)" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Lignes sans date fiable (tout le journal lu)" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "时间戳不可靠的日志行（所有已读取的日志）" } }
+        "fr": { "stringUnit": { "state": "translated", "value": "Lignes sans date fiable (journaux courant et précédent)" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "时间戳不可靠的日志行（当前和上一个日志）" } }
       }
     },
     "Mémoire du dernier état (Mo) : %lld": {
