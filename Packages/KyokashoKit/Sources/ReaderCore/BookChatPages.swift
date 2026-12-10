@@ -14,10 +14,12 @@ public enum BookChatPages {
     static let labelCap = 20
 
     private static let number = #"(\d+|[ivxlcdm]+)\b"#
-    private static let anchor = try! NSRegularExpression(pattern: #"(?i)\b(?:p\.?\s*|pages?\s+)"# + number)
+    /// « p » seul n'annonce une page que suivi d'un chiffre (« p18 », « p 18 ») : « pi » n'est pas la page « i »
+    /// (relecture GLM de la 1.6.9). Un chiffre romain demande « p. » ou « page ».
+    private static let anchor = try! NSRegularExpression(pattern: #"(?i)\b(?:p\.\s*|pages?\s+|p\s*(?=\d))"# + number)
     /// Suite d'une page déjà nommée : « , 54 », « et 54 », « à la 54 », « -54 », « jusqu'à la page 54 ».
     private static let continuation = try! NSRegularExpression(
-        pattern: #"(?i)^\s*(,|et|and|&|jusqu['’]\s?(?:à|a)|à|a|au|to|-|–|—)\s*(?:(?:la|l['’])\s*)?(?:(?:p\.?|pages?)\s*)?"# + number)
+        pattern: #"(?i)^\s*(,|et|and|&|jusqu['’]\s?(?:à|a)|à|a|au|to|-|–|—)\s*(?:(?:la|l['’])\s*)?(?:p\.\s*|pages?\s*|p\s*(?=\d))?"# + number)
     private static let rangeWords: Set<String> = ["à", "a", "au", "to", "-", "–", "—"]
 
     /// Libellés demandés, dans l'ordre et sans doublon, intervalles de nombres dépliés (« 53 à 55 » → 53, 54, 55).
