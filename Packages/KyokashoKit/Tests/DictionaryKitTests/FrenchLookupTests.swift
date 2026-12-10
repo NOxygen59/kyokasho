@@ -2,6 +2,8 @@
 // Copyright (c) 2026 NOxygen59
 
 import XCTest
+import GRDB
+import ZIPFoundation
 @testable import DictionaryKit
 
 /// PLAN-DICO-FR-001 : mot français touché → définitions du dictionnaire français → français (format du Wiktionnaire
@@ -82,5 +84,50 @@ final class FrenchLookupTests: XCTestCase {
         XCTAssertEqual(FrenchLookup.label("present imperative/indicative"), "présent impératif/indicatif")
         XCTAssertNil(FrenchLookup.redirects(#"["Bâtiment."]"#))
         XCTAssertNil(FrenchLookup.redirects(#"[{"type":"structured-content","content":"x"}]"#))
+    }
+    /// Revue R2 Codex : un mot mixte (lettre latine collée à du japonais) reste une recherche japonaise.
+    func testMixedLatinJapaneseTokenStaysJapanese() {
+        XCTAssertFalse(FrenchLookup.isFrenchQuery("A列の"))
+        XCTAssertFalse(FrenchLookup.isFrenchQuery("Tシャツを着る"))
+        XCTAssertFalse(FrenchLookup.isFrenchQuery("A4"))
+        XCTAssertTrue(FrenchLookup.isFrenchQuery(" aujourd’hui, il"))
+        XCTAssertTrue(FrenchLookup.isFrenchQuery("porte-fenêtre"))
+    }
+
+    /// Revue R2 Codex : un profil qui exclut le dictionnaire français → français renvoie à la recherche habituelle.
+    func testProfileExcludingFrenchFallsBack() throws {
+        let all = try db.dictionaries()
+        let frenchIds = FrenchLookup.dictionaryIds(in: all)
+        XCTAssertEqual(FrenchLookup.lookupOptions(base: LookupOptions(), dictionaries: all)?.excludedDictionaryIds,
+                       Set(all.compactMap(\.id)).subtracting(frenchIds))
+        var profile = LookupOptions()
+        profile.excludedDictionaryIds = frenchIds
+        XCTAssertNil(FrenchLookup.lookupOptions(base: profile, dictionaries: all))
+        XCTAssertNil(FrenchLookup.lookupOptions(base: LookupOptions(), dictionaries: all.filter { !frenchIds.contains($0.id ?? -1) }))
+    }
+
+    /// Revue R2 Codex : un échec après un lot déjà écrit (pool de libération par lot) ne laisse rien dans la base partagée.
+    func testFailedImportAfterAWrittenBatchLeavesNothing() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".zip")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let archive = try Archive(url: url, accessMode: .create)
+        func add(_ path: String, _ data: Data) throws {
+            try archive.addEntry(with: path, type: .file, uncompressedSize: Int64(data.count)) { pos, size in
+                data.subdata(in: Int(pos)..<Int(pos) + size)
+            }
+        }
+        try add("index.json", try JSONSerialization.data(withJSONObject: ["title": "wty-fr-fr cassé", "revision": "1", "format": 3]))
+        try add("term_bank_1.json", try JSONSerialization.data(withJSONObject: [
+            ["chape", "", "n", "", 0, ["Couche de mortier."], 1, ""], ["ragréage", "", "n", "", 0, ["Mise à niveau."], 2, ""],
+            ["coffrage", "", "n", "", 0, ["Moule du béton."], 3, ""]]))
+        try add("term_bank_2.json", Data("[[\"tronqué\"".utf8))
+        let before = try db.dictionaries().count
+        let terms = { try self.db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM term") ?? -1 } }
+        let termsBefore = try terms()
+        var importer = DictionaryImporter(database: db)
+        importer.batchSize = 1
+        XCTAssertThrowsError(try importer.importDictionary(at: url))
+        XCTAssertEqual(try db.dictionaries().count, before)
+        XCTAssertEqual(try terms(), termsBefore)
     }
 }

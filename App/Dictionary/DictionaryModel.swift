@@ -75,11 +75,7 @@ final class DictionaryModel: ObservableObject {
     /// Réglages d'une recherche française : seuls les dictionnaires français → français, s'ils sont installés et activés
     /// dans le profil ; `nil` sans eux (le mot touché passe alors par la recherche habituelle).
     var frenchLookupOptions: LookupOptions? {
-        let french = FrenchLookup.dictionaryIds(in: dictionaries).subtracting(profile.lookup.excludedDictionaryIds)
-        guard !french.isEmpty else { return nil }
-        var options = profile.lookup
-        options.excludedDictionaryIds = Set(dictionaries.compactMap(\.id)).subtracting(french)
-        return options
+        FrenchLookup.lookupOptions(base: profile.lookup, dictionaries: dictionaries)
     }
 
     var hasTermDictionaries: Bool {

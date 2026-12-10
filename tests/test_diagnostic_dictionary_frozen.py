@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # `DictionaryModel.swift` rouvert pour PLAN-DICO-FR-001 (amendement accordé par NOxygen59, chat, 10/12/2026 : « je valide ») :
 # recherche française et exclusion du dictionnaire français → français ; revue `REVUES/DICO-FR/R2-CODEX-DICOFR-*.md`.
 FROZEN = {
-    "App/Dictionary/DictionaryModel.swift": "c46cb8e509f6a7723600ea5658e434fd2a350f60a01faba16cd9bcb2bd9ccc4a",
+    "App/Dictionary/DictionaryModel.swift": "cf617f91dd76dd4f4e7c810c1a5dc67c179a54f8ef453bcd1ec3e3b947233269",
     "App/Dictionary/DictionaryCatalogService.swift": "636d79f04a7043f0a97c516de4e9625eb6e99bf738ba4d9e401e98a27d93b2f0",
 }
 

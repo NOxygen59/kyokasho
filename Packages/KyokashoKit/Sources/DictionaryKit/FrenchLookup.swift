@@ -24,11 +24,23 @@ public enum FrenchLookup {
         Set(dictionaries.filter { isFrenchMonolingual(title: $0.title) }.compactMap(\.id))
     }
 
-    /// Le texte touché commence par une lettre latine : c'est un mot français (ou d'une autre langue latine), pas du
-    /// japonais. Le reste du texte (la suite de la ligne) ne compte pas.
+    /// Le premier mot touché n'est fait que de lettres latines (apostrophes et traits d'union compris) : c'est un mot
+    /// français (ou d'une autre langue latine), pas du japonais. Un mot mixte (« A列 », « Tシャツ ») reste au japonais
+    /// (revue R2 Codex, PLAN-DICO-FR-001). La suite de la ligne ne compte pas.
     public static func isFrenchQuery(_ text: String) -> Bool {
-        guard let first = text.first(where: { !$0.isWhitespace }) else { return false }
-        return isLatinLetter(first)
+        let token = text.drop(while: \.isWhitespace).prefix { $0.isLetter || $0.isNumber || joiners.contains($0) }
+        guard let first = token.first, isLatinLetter(first) else { return false }
+        return token.allSatisfy { isLatinLetter($0) || joiners.contains($0) }
+    }
+
+    /// Réglages d'une recherche française : seuls les dictionnaires français → français installés et non exclus par
+    /// `base` (le profil) ; `nil` sans eux, et le mot touché passe alors par la recherche habituelle.
+    public static func lookupOptions(base: LookupOptions, dictionaries: [DictionaryInfo]) -> LookupOptions? {
+        let french = dictionaryIds(in: dictionaries).subtracting(base.excludedDictionaryIds)
+        guard !french.isEmpty else { return nil }
+        var options = base
+        options.excludedDictionaryIds = Set(dictionaries.compactMap(\.id)).subtracting(french)
+        return options
     }
 
     /// Premier mot de `text` : lettres (accents compris), apostrophes et traits d'union intérieurs.
