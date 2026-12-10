@@ -209,8 +209,8 @@ enum LibraryBackupService {
     static func applyPendingRestoreOnce() {
         guard !restoreChecked else { return }
         restoreChecked = true
-        // D-7 : aucune sauvegarde ni aucun partage ne survit à l'arrêt de l'app. Relevé ici, avant toute sauvegarde ;
-        // retrait hors du fil principal (un dossier créé après le relevé n'est jamais visé).
+        // D-7 : dossiers de travail des lancements précédents, inchangés depuis 24 h (un partage peut survivre à l'arrêt).
+        // Relevé ici, avant toute sauvegarde ; retrait hors du fil principal (un dossier créé après le relevé est épargné).
         let staleBackups = BackupTemporaryPurge.leftovers(in: FileManager.default.temporaryDirectory)
         if !staleBackups.isEmpty { Task.detached(priority: .utility) { BackupTemporaryPurge.remove(staleBackups) } }
         let marker: LibraryRestore.Marker

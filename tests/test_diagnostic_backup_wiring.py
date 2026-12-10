@@ -29,10 +29,10 @@ RESTORE = ROOT / "Packages/KyokashoKit/Sources/ReaderCore/LibraryRestore.swift"
 # E4 L3 : gel levé par `PLANS/AV-DIAG-014.md` (accord de NOxygen59 du 02/12), parcours sauvegarde et restauration selon
 # `REVUES/DIAG/E4-L3-CONTRAT.md` ; contenu relu et approuvé : revue R2 Codex du code L3, passages 2 et 3,
 # `REVUES/DIAG/R2-CODEX-E4-L3-passage2-527d714.md` et `R2-CODEX-E4-L3-passage3-3bf3377.md`, VERDICT OK).
-# D-7 (amendement « Oui, amende », NOxygen59, chat du 10/12/2026) : purge des `tmp/BackupApp-<UUID>` au lancement
-# (relevé puis retrait hors du fil principal), dossier de travail effacé aussi quand la préparation ou la copie échoue ; revue R2 Codex
-# `REVUES/DIAG/R2-CODEX-D7-*.md`.
-APP_SHA256 = "af9f5717611a01b9c2538c0a9f722c89d579865631584f8e4fbd12a46ae0606d"
+# D-7 (amendement « Oui, amende », NOxygen59, chat du 10/12/2026) : purge des `tmp/BackupApp-<UUID>` inchangés depuis
+# 24 h, au lancement (relevé puis retrait hors du fil principal) ; dossier de travail effacé aussi quand la préparation
+# ou la copie échoue ; revue R2 Codex `REVUES/DIAG/R2-CODEX-D7-*.md` (passages 1 et 2 À CORRIGER, corrigés).
+APP_SHA256 = "c7ceeca1e81fc7ffe2d32c697adcf3acf981383e5722701dac09ba2b6ffddace"
 HOUSEKEEPING_SHA256 = "b472e9e0ec7c99bdd682f49ee2fa888e944caa1a75c55c52125e547c9248603b"
 
 

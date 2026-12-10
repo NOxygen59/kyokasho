@@ -32,6 +32,8 @@ final class BackupTemporaryPurgeTests: XCTestCase {
     }
 
     private func work() -> String { BackupTemporaryPurge.prefix + UUID().uuidString }
+    /// Un jour après maintenant : tout dossier créé par le test a l'âge requis.
+    private let later = Date().addingTimeInterval(BackupTemporaryPurge.minimumAge + 60)
     private func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: root.appendingPathComponent(name).path) }
 
     func testRemovesOnlyBackupWorkFolders() throws {
@@ -42,7 +44,7 @@ final class BackupTemporaryPurgeTests: XCTestCase {
         let kept = ["Export", "BackupWrite-\(UUID().uuidString)", "BackupApp-pas-un-uuid", "BackupApp-", "BackupAppX"]
         for name in kept { try folder(name) }
 
-        let stale = BackupTemporaryPurge.leftovers(in: root, report: report)
+        let stale = BackupTemporaryPurge.leftovers(in: root, now: later, report: report)
         XCTAssertEqual(Set(stale.map(\.lastPathComponent)), [a, b])
         XCTAssertEqual(BackupTemporaryPurge.remove(stale, report: report), 2)
 
@@ -55,7 +57,7 @@ final class BackupTemporaryPurgeTests: XCTestCase {
     func testFolderCreatedAfterTheSnapshotSurvives() throws {
         let old = work(), fresh = work()
         try folder(old)
-        let stale = BackupTemporaryPurge.leftovers(in: root, report: report)
+        let stale = BackupTemporaryPurge.leftovers(in: root, now: later, report: report)
         try folder(fresh) // nouvelle sauvegarde lancée pendant la purge en arrière-plan
         XCTAssertEqual(BackupTemporaryPurge.remove(stale, report: report), 1)
         XCTAssertFalse(exists(old))
@@ -63,8 +65,8 @@ final class BackupTemporaryPurgeTests: XCTestCase {
     }
 
     func testMissingOrEmptyFolderIsSilent() throws {
-        XCTAssertEqual(BackupTemporaryPurge.leftovers(in: root, report: report), [])
-        XCTAssertEqual(BackupTemporaryPurge.leftovers(in: root.appendingPathComponent("absent"), report: report), [])
+        XCTAssertEqual(BackupTemporaryPurge.leftovers(in: root, now: later, report: report), [])
+        XCTAssertEqual(BackupTemporaryPurge.leftovers(in: root.appendingPathComponent("absent"), now: later, report: report), [])
         XCTAssertEqual(BackupTemporaryPurge.remove([root.appendingPathComponent(work())], report: report), 0, "déjà parti")
         XCTAssertTrue(events.isEmpty)
     }
@@ -78,7 +80,7 @@ final class BackupTemporaryPurgeTests: XCTestCase {
             try FileManager.default.removeItem(at: url)
         }
 
-        let stale = BackupTemporaryPurge.leftovers(in: root, report: report).sorted { $0.lastPathComponent == stuck && $1.lastPathComponent != stuck }
+        let stale = BackupTemporaryPurge.leftovers(in: root, now: later, report: report).sorted { $0.lastPathComponent == stuck && $1.lastPathComponent != stuck }
         XCTAssertEqual(BackupTemporaryPurge.remove(stale, remove: removing, report: report), 1, "seul le dossier retiré compte")
 
         XCTAssertTrue(exists(stuck))
@@ -93,9 +95,32 @@ final class BackupTemporaryPurgeTests: XCTestCase {
     func testRealUnreadableFolderReportsAndListsNothing() throws {
         try folder(work())
         XCTAssertEqual(chmod(root.path, 0o300), 0, "lecture retirée")
-        let stale = BackupTemporaryPurge.leftovers(in: root, report: report)
+        let stale = BackupTemporaryPurge.leftovers(in: root, now: later, report: report)
         XCTAssertEqual(chmod(root.path, 0o755), 0, "droits rétablis")
         XCTAssertEqual(stale, [])
         XCTAssertEqual(events.map(\.step.description), ["sauvegarde_temporaire_liste_illisible"])
+    }
+
+    func testRecentFolderIsKeptUntilItIsOldEnough() throws {
+        let shared = work()
+        let url = try folder(shared)
+        let made = Date()
+        try FileManager.default.setAttributes([.modificationDate: made], ofItemAtPath: url.path)
+        let justUnder = made.addingTimeInterval(BackupTemporaryPurge.minimumAge - 1)
+        XCTAssertEqual(BackupTemporaryPurge.leftovers(in: root, now: justUnder, report: report), [], "partage peut-être en cours")
+        XCTAssertEqual(BackupTemporaryPurge.leftovers(in: root, now: made.addingTimeInterval(BackupTemporaryPurge.minimumAge), report: report)
+            .map(\.lastPathComponent), [shared])
+        XCTAssertEqual(BackupTemporaryPurge.leftovers(in: root, now: made.addingTimeInterval(-60), report: report), [], "date future : gardé")
+        XCTAssertTrue(events.isEmpty)
+    }
+
+    func testUnreadableOrMissingDateKeepsFolder() throws {
+        try folder(work())
+        let failing: (URL) throws -> Date? = { _ in throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError) }
+        XCTAssertEqual(BackupTemporaryPurge.leftovers(in: root, now: later, modified: failing, report: report), [])
+        XCTAssertEqual(events.map(\.step.description), ["sauvegarde_temporaire_date_illisible"])
+        events = []
+        XCTAssertEqual(BackupTemporaryPurge.leftovers(in: root, now: later, modified: { _ in nil }, report: report), [])
+        XCTAssertTrue(events.isEmpty)
     }
 }
