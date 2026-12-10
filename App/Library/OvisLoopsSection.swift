@@ -45,6 +45,9 @@ struct OvisLoopsSection: View {
                                     Text("\(Self.name(source.reader)), \(Self.name(source.finding.signal)) : « \(source.finding.excerpt) »")
                                         .font(.footnote).multilineTextAlignment(.leading).lineLimit(2)
                                 }
+                                // Revue Codex (passage 3) : dans une ligne de List, un bouton de style automatique prend
+                                // toute la ligne ; sans bordure, chaque source ne répond qu'à son propre toucher.
+                                .buttonStyle(.borderless)
                             }
                         }
                     }
