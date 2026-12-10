@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 NOxygen59
+"""P-2 (PLAN-TEXTE-AGRANDI-001) : le texte de l'interface suit la taille de texte d'iOS, plafonnée au premier cran
+« Accessibilité », et l'interface se reconstruit quand cette taille change (après la fermeture du lecteur)."""
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ATELIER = (ROOT / "App/Design/Atelier.swift").read_text(encoding="utf-8")
+THEMES = (ROOT / "App/Design/Themes.swift").read_text(encoding="utf-8")
+LIBRARY = (ROOT / "App/Library/LibraryView.swift").read_text(encoding="utf-8")
+
+
+class DynamicTypeWiringTests(unittest.TestCase):
+    def test_interface_font_is_scaled_and_capped(self):
+        font = re.search(r"static func font\(.*?\n    \}", ATELIER, re.S).group(0)
+        self.assertIn("scaled(size)", font)
+        self.assertIn("UIFontMetrics.default.scaledValue", ATELIER)
+        self.assertIn("min(UIApplication.shared.preferredContentSizeCategory, .accessibilityMedium)", ATELIER)
+        self.assertIn("static var mono: Font { .system(size: scaled(13)", ATELIER)
+
+    def test_same_cap_for_native_text_styles(self):
+        design = re.search(r"func atelierFontDesign\(\).*?\n    \}", ATELIER, re.S).group(0)
+        self.assertEqual(design.count("dynamicTypeSize(...DynamicTypeSize.accessibility1)"), 2)
+
+    def test_size_change_rebuilds_after_reader_closes(self):
+        self.assertIn("UIContentSizeCategory.didChangeNotification", THEMES)
+        self.assertIn('"|" + Atelier.textSizeCategory.rawValue', THEMES)
+        change = re.search(r"private func textSizeDidChange\(\) \{.*?\n    \}", THEMES, re.S).group(0)
+        self.assertIn("if documentSpace == nil { applyAppearance() } else { textSizePending = true }", change)
+        show = re.search(r"func showDocument\(in space: LibrarySpace\?\) \{.*?\n    \}", THEMES, re.S).group(0)
+        self.assertIn("if space == nil, textSizePending { textSizePending = false; applyAppearance() }", show)
+
+    def test_library_header_never_truncates_buttons(self):
+        header = re.search(r"private var newHeader: some View \{.*?if currentFolder == nil", LIBRARY, re.S).group(0)
+        self.assertIn("ViewThatFits(in: .horizontal)", header)
+        self.assertIn("NewLayoutIconButton(icon: icon, label: title", header)
+        self.assertIn(".fixedSize() // jamais « Impo… »", header)
+
+
+if __name__ == "__main__":
+    unittest.main()

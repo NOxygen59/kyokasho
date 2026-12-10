@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import SwiftUI
+import UIKit
 
 /// Système visuel « Atelier » : un outil de studio (graphite, panneaux flottants, grille fine),
 /// une couleur par fonction pour qu'on sache toujours dans quel mode on est.
@@ -56,10 +57,24 @@ enum Atelier {
 
     // MARK: Typographie
 
-    /// Police de l'interface : taille d'origine, famille du style (`AppStyle.fontDesign`). Le japonais (Hiragino), le
-    /// texte à chasse fixe et le texte de la page (panneau OCR, taille choisie dans les réglages) n'en dépendent pas.
+    /// Taille de texte d'iOS retenue pour l'interface (P-2, `PLAN-TEXTE-AGRANDI-001`) : celle des Réglages d'iOS,
+    /// plafonnée au premier cran « Accessibilité » pour que barres et panneaux restent utilisables.
+    static var textSizeCategory: UIContentSizeCategory {
+        min(UIApplication.shared.preferredContentSizeCategory, .accessibilityMedium)
+    }
+
+    /// Taille d'interface `size` mise à l'échelle de la taille de texte d'iOS. À la taille par défaut (`.large`),
+    /// l'échelle vaut 1 : rien ne change. Lue à la construction des vues ; un changement de taille dans iOS
+    /// reconstruit l'interface (`ThemeManager.appearanceRevision`).
+    static func scaled(_ size: CGFloat) -> CGFloat {
+        UIFontMetrics.default.scaledValue(for: size,
+                                          compatibleWith: UITraitCollection(preferredContentSizeCategory: textSizeCategory))
+    }
+
+    /// Police de l'interface : taille d'origine mise à l'échelle de la taille de texte d'iOS, famille du style
+    /// (`AppStyle.fontDesign`). Le texte de la page (panneau OCR, taille choisie dans les réglages) n'en dépend pas.
     static func font(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: AppStyle.current.fontDesign)
+        .system(size: scaled(size), weight: weight, design: AppStyle.current.fontDesign)
     }
     static func display(_ size: CGFloat) -> Font {
         switch AppStyle.current.id {
@@ -71,7 +86,8 @@ enum Atelier {
     }
     /// Petites étiquettes en capitales espacées, style plan d'architecte.
     static var label: Font { font(11, weight: .semibold).width(.expanded) }
-    static let mono = Font.system(size: 13, weight: .medium, design: .monospaced)
+    static var mono: Font { .system(size: scaled(13), weight: .medium, design: .monospaced) }
+    /// `Font.custom(_:size:)` suit déjà la taille de texte d'iOS (relative à `.body`) : rien à ajouter.
     static let jp = Font.custom("HiraginoSans-W3", size: 17)
 }
 
@@ -160,7 +176,10 @@ extension View {
     /// partir d'iOS 16.1 : en 16.0, ces textes gardent la famille d'iOS (les textes `Atelier.font` suivent quand même).
     @ViewBuilder
     func atelierFontDesign() -> some View {
-        if #available(iOS 16.1, *) { fontDesign(AppStyle.current.fontDesign) } else { self }
+        // Limite haute de la taille de texte d'iOS, la même que `Atelier.textSizeCategory` (P-2).
+        if #available(iOS 16.1, *) {
+            fontDesign(AppStyle.current.fontDesign).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        } else { dynamicTypeSize(...DynamicTypeSize.accessibility1) }
     }
 
     /// Halo lumineux (bord néon du style Synthwave).

@@ -229,7 +229,7 @@ struct GitHubUpdateSection: View {
             } else if let code = account.pending {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Tape ce code sur GitHub :").font(.subheadline)
-                    Text(code.userCode).font(.system(size: 28, weight: .bold, design: .monospaced)).textSelection(.enabled)
+                    Text(code.userCode).font(.system(size: Atelier.scaled(28), weight: .bold, design: .monospaced)).textSelection(.enabled)
                     HStack {
                         Button { UIPasteboard.general.string = code.userCode } label: { Label("Copier", systemImage: "doc.on.doc") }
                         Spacer()

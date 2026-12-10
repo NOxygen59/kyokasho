@@ -908,13 +908,17 @@ struct LibraryView: View {
                 }
                 .newLayoutBar(radius: 26)
                 if !model.documents.isEmpty {
-                    NewLayoutPillButton(icon: selecting ? "checkmark" : "checklist",
-                                        title: selecting ? String(localized: "Terminé") : String(localized: "Sélectionner"),
-                                        active: selecting) {
-                        selecting.toggle()
-                        if !selecting { batch = BatchDeletion() }
+                    let title = selecting ? String(localized: "Terminé") : String(localized: "Sélectionner")
+                    let icon = selecting ? "checkmark" : "checklist"
+                    let toggle = { selecting.toggle(); if !selecting { batch = BatchDeletion() } }
+                    // Texte agrandi d'iOS (P-2) : sans place pour le titre entier, l'icône seule plutôt que « Sélection… ».
+                    ViewThatFits(in: .horizontal) {
+                        NewLayoutPillButton(icon: icon, title: title, active: selecting, action: toggle)
+                            .fixedSize()
+                            .newLayoutBar(radius: 24)
+                        NewLayoutIconButton(icon: icon, label: title, active: selecting, size: 52, action: toggle)
+                            .newLayoutBar(radius: 26)
                     }
-                    .newLayoutBar(radius: 24)
                 }
                 Menu {
                     Button { showImportOptions = true } label: { Label("Fichiers", systemImage: "folder") }
@@ -930,6 +934,7 @@ struct LibraryView: View {
                         .padding(.horizontal, 18).frame(height: 52)
                         .foregroundStyle(NewLayoutInk.onAccent)
                         .background(NewLayoutInk.accent, in: Capsule())
+                        .fixedSize() // jamais « Impo… » en texte agrandi : la recherche cède la place (P-2)
                 }
             }
             if currentFolder == nil && filter == .all && search.isEmpty {
@@ -1585,7 +1590,7 @@ struct DocumentCard: View {
                 }
                 .frame(height: 4)
                 Text("\(document.pageLabel(document.lastPageIndex))/\(document.pageLabel(document.pageCount - 1))")
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced)).foregroundStyle(Atelier.textTertiary)
+                    .font(.system(size: Atelier.scaled(11), weight: .semibold, design: .monospaced)).foregroundStyle(Atelier.textTertiary)
             }
             AnalysisProgressLine(documentId: document.id)
         }
@@ -1760,7 +1765,7 @@ struct FolderCard: View {
             Text(name).font(Atelier.font(15, weight: .semibold)).lineLimit(2)
                 .foregroundStyle(Atelier.textPrimary)
             Text(documents.count == 1 ? String(localized: "1 document") : String(localized: "\(documents.count) documents"))
-                .font(.system(size: 11, weight: .semibold, design: .monospaced)).foregroundStyle(Atelier.textTertiary)
+                .font(.system(size: Atelier.scaled(11), weight: .semibold, design: .monospaced)).foregroundStyle(Atelier.textTertiary)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(documents.count == 1 ? String(localized: "Dossier \(name), 1 document")

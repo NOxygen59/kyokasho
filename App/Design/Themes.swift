@@ -367,6 +367,17 @@ final class ThemeManager: ObservableObject {
     func showDocument(in space: LibrarySpace?) {
         documentSpace = space
         refreshEffectiveTheme()
+        // Lecteur fermé (`AppModel.openDocumentId` à nil) : la taille de texte changée pendant la lecture s'applique.
+        if space == nil, textSizePending { textSizePending = false; applyAppearance() }
+    }
+
+    /// Taille de texte d'iOS changée pendant que le lecteur est ouvert : la reconstruction de la racine recréerait le
+    /// lecteur (PDF rechargé), on l'applique donc à sa fermeture (P-2).
+    private var textSizePending = false
+    private var textSizeObserver: NSObjectProtocol?
+
+    private func textSizeDidChange() {
+        if documentSpace == nil { applyAppearance() } else { textSizePending = true }
     }
 
     private func refreshEffectiveTheme() {
@@ -383,7 +394,8 @@ final class ThemeManager: ObservableObject {
     /// ou une autre carte d'espace ne reconstruisait rien à la fermeture des Réglages (recette iPad 1.5.0, point 2.3).
     var appearanceRevision: String {
         let spaces = LibrarySpace.allCases.map { $0.rawValue + "=" + (spacePalettes[$0] ?? "") }.joined(separator: ",")
-        return theme.id + "|" + style.id + "|" + spaces
+        // La taille de texte d'iOS en fait partie : `Atelier.font` la lit à la construction des vues (P-2).
+        return theme.id + "|" + style.id + "|" + spaces + "|" + Atelier.textSizeCategory.rawValue
     }
 
     /// Palette réellement affichée et style : change aussi quand on passe d'un espace à l'autre (`themeRevision`).
@@ -417,6 +429,9 @@ final class ThemeManager: ObservableObject {
         refreshEffectiveTheme()
         AppStyle.current = style
         appliedAppearance = appearanceRevision
+        textSizeObserver = NotificationCenter.default.addObserver(
+            forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in Task { @MainActor in self?.textSizeDidChange() } }
     }
 
     /// Choisir un style applique aussi sa palette proposée (décision du 29/10/2026) ; une autre palette peut être

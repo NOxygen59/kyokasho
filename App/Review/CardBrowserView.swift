@@ -108,7 +108,7 @@ struct CardEditor: View {
             ForEach(fieldNames, id: \.self) { name in
                 Section(name) {
                     TextEditor(text: Binding(get: { card.fields[name] ?? "" }, set: { card.fields[name] = $0 }))
-                        .font(.system(size: 15, design: name == "Sens" || name == "Image" ? .monospaced : .default))
+                        .font(.system(size: Atelier.scaled(15), design: name == "Sens" || name == "Image" ? .monospaced : .default))
                         .frame(minHeight: 44)
                 }
             }
