@@ -37,6 +37,13 @@ class FrenchLookupWiringTests(unittest.TestCase):
         model = read("App/Dictionary/DictionaryModel.swift")
         self.assertIn("options.excludedDictionaryIds.formUnion(FrenchLookup.dictionaryIds(in: dictionaries))", model)
         self.assertIn("if FrenchLookup.isFrenchQuery(text), let options = frenchLookupOptions {", model)
+        # Relecture GLM : repli sur la recherche habituelle si le français ne trouve rien, et la bulle compte le
+        # dictionnaire français → français (sinon « Aucun dictionnaire » alors qu'il répond).
+        self.assertIn("if !french.isEmpty { return french }", model)
+        self.assertIn("var hasLookupDictionaries: Bool", model)
+        popup = (ROOT / "App/Dictionary/LookupPopup.swift").read_text(encoding="utf-8")
+        self.assertNotIn("hasTermDictionaries", popup)
+        self.assertEqual(popup.count("dictionaryModel.hasLookupDictionaries"), 2)
         self.assertIn("find: { try $0.findFrenchTerms($1, options: $2) }", model)
 
 

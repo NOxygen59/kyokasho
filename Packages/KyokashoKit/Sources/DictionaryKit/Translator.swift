@@ -201,7 +201,8 @@ public final class Translator: @unchecked Sendable {
         var direct: [TermRow] = []
         var lemmas: [String: [String]] = [:] // mot de base → étiquettes de la forme touchée
         var lemmaOrder: [String] = []
-        for row in try database.terms(matching: forms, dictionaryIds: enabled) {
+        // Seules les lignes dont le mot lui-même est une forme essayée (une lecture identique ne suffit pas : relecture GLM).
+        for row in try database.terms(matching: forms, dictionaryIds: enabled) where forms.contains(row.expression) {
             if let targets = FrenchLookup.redirects(row.glossary) {
                 for target in targets {
                     if lemmas[target.lemma] == nil { lemmaOrder.append(target.lemma) }
@@ -214,7 +215,7 @@ public final class Translator: @unchecked Sendable {
             }
         }
         let based = lemmas.isEmpty ? [] : try database.terms(matching: lemmaOrder, dictionaryIds: enabled)
-            .filter { FrenchLookup.redirects($0.glossary) == nil }
+            .filter { lemmas[$0.expression] != nil && FrenchLookup.redirects($0.glossary) == nil }
 
         // Une page par mot : d'abord la forme exacte touchée, puis ses mots de base, dans l'ordre des formes essayées.
         var order: [String] = []

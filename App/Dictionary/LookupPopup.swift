@@ -211,10 +211,10 @@ struct LookupPopup: View {
             .foregroundStyle(Atelier.textSecondary)
             .padding(.horizontal, 14).padding(.vertical, 10)
             Divider().overlay(Atelier.hairline)
-            if newLayout, dictionaryModel.hasTermDictionaries, let term = session.currentTerms.first {
+            if newLayout, dictionaryModel.hasLookupDictionaries, let term = session.currentTerms.first {
                 wordCard(term)
             }
-            if !dictionaryModel.hasTermDictionaries {
+            if !dictionaryModel.hasLookupDictionaries {
                 VStack(spacing: 8) {
                     Text("Aucun dictionnaire").font(.headline).foregroundStyle(Atelier.textPrimary)
                     Text("Importe un dictionnaire Yomitan (.zip) dans Réglages → Dictionnaires.")
