@@ -63,6 +63,7 @@ class BookChatWiringTests(unittest.TestCase):
         self.assertIn('journey.refuse("chat_export_sans_fenetre")', export)
         self.assertIn("objc_setAssociatedObject(controller, &lifetimeKey, lifetime", VIEW)
         self.assertIn('if journey.fail("chat_export_presentation", cause: .inconnue) {', export)
+        self.assertIn("if error == Self.exportFailed { error = nil }", export)
 
     def test_stop_never_reports_success(self):
         send = self.send()

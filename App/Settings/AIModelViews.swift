@@ -946,7 +946,11 @@ struct QwenChatView: View {
 
     /// AV-CHAT-01 : toute la conversation affichée (chat du livre ou chat libre, « exporter un chat donné ») en
     /// Markdown, dans un fichier temporaire de l'app (jamais la bibliothèque), par la feuille de partage d'iOS.
+    /// Avis d'un export raté ; effacé au réessai, sans toucher une autre erreur du chat (revue Codex B6, passage 4).
+    private static var exportFailed: String { String(localized: "La feuille de partage n'a pas pu s'ouvrir. Réessaie.") }
+
     private func exportConversation() {
+        if error == Self.exportFailed { error = nil }
         let title = conversations.first { $0.id == selectedConversation }?.title ?? "Chat"
         let text = ChatExport.markdown(title: title, document: document?.title, date: Date(),
                                        turns: messages.map { .init(fromUser: $0.role == .user, text: $0.text) })
@@ -984,14 +988,14 @@ struct QwenChatView: View {
         }, onReleased: {
             // Revue Codex B6 (passage 3) : message seulement si la feuille n'a jamais été affichée (première issue).
             if journey.fail("chat_export_presentation", cause: .inconnue) {
-                error = String(localized: "La feuille de partage n'a pas pu s'ouvrir. Réessaie.")
+                error = Self.exportFailed
             }
             cleanUp()
         })
         guard asked else {
             journey.refuse("chat_export_sans_fenetre")
             cleanUp()
-            error = String(localized: "La feuille de partage n'a pas pu s'ouvrir. Réessaie.")
+            error = Self.exportFailed
             return
         }
     }
