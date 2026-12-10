@@ -14,6 +14,8 @@ from test_localization import LANGUAGES
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "febe9d266ec3bf43c6ae51907bb35ad44755b359"
+# Dernier commit d'E5 (lot C, poussé le 10/12/2026).
+E5_END = "1a1006d1d61c1eda4c83bed744fdd62142e39fb4"
 APP = "App/Settings"
 KIT = "Packages/KyokashoKit/Sources/DiagnosticKit"
 PACKAGE = "Packages/KyokashoKit"
@@ -99,7 +101,9 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         paths = set(diff.decode().split("\0")) - {""}
         self.assertFalse(paths - SCOPE, sorted(paths - SCOPE))
         self.assertIn(f"{APP}/DiagnosticLogView.swift", paths)
-        self.assertFalse(git("diff", "--name-only", BASE, "--", *sorted(FROZEN)))
+        # Amendement D-6 (accord de NOxygen59 du 10/12/2026) : un fichier figé peut changer après E5 sous ses propres
+        # gardes ; E5 lui-même (base → dernier commit du lot C) ne les a pas touchés.
+        self.assertFalse(git("diff", "--name-only", BASE, E5_END, "--", *sorted(FROZEN)))
         # Le comparateur du périmètre historique L11 change, pas ses empreintes ni ses contrôles des appelants.
         l11 = "tests/test_diagnostic_e4_l11_wiring.py"
         old = git("show", f"{BASE}:{l11}").decode()

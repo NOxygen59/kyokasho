@@ -15,8 +15,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # Empreinte SHA-256 du contenu soumis à la revue R2 Codex d'E4 option A, A4 (commentaires seulement : réservation/remise/écriture,
 # `E4-CONTRAT-v5.md` ; soumis, pas approuvé). A3 approuvée (`R2-CODEX-E4-A3-passage3-3064cf6.md`). Les effets fichiers sont
 # gardés à part contre la base `63b80b7` (`test_diagnostic_e4_a4_guards.py`).
+# Amendement D-6 (accord de NOxygen59 du 10/12/2026, `NUIT-2026-12-10-ETAT.md`) : nettoyage de `tmp/Export/<uuid>`
+# d'un run fermé, remplacé ou en échec ; empreinte soumise à la R2 Codex D-6.
 FROZEN = {
-    "App/Library/DocumentExport.swift": "13df4a5ca61d024c22e3c86ab1f8d5de8ce6a0577da06491c699a87a662c193d",
+    "App/Library/DocumentExport.swift": "42caa20957c366fce3104154314460cd6ff9aa8c1a7e1892d6fcaa8b6061be08",
 }
 
 

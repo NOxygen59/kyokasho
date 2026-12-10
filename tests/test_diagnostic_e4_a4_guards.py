@@ -111,15 +111,27 @@ ALLOWED = [
     ("        // PLAN-DIAG-001 E4 lot L2 (`E4-CONTRAT-v5.md` § 3) : un parcours par « Préparer le fichier », issue réservée "
      "une seule fois.\n"
      '        let journey = DiagnosticJourney(.export, "export", ref: DiagnosticCenter.shared.ref(doc.id))\n', ""),
+    # Amendement D-6 (accord de NOxygen59 du 10/12/2026) : un run fermé, remplacé ou en échec efface son `tmp/Export/<uuid>`.
+    ("            // D-6 (amendement du 10/12/2026) : dossier de ce run, effacé plus bas s'il ne peut plus être partagé.\n"
+     "            var made: URL?\n", ""),
+    ("                let folder = try DocumentExport.folder()\n                made = folder\n",
+     "                let folder = try DocumentExport.folder()\n"),
+    ("            let madeFolder = made\n", ""),
 ]
 
 # Conclusion figée telle que revue en A4 : premier geste du retour principal, inconditionnel, avant la garde du run.
+# Amendement D-6 (accord de NOxygen59 du 10/12/2026) : nettoyage du dossier du run entre la conclusion et la garde.
 CONCLUSION = """            await MainActor.run {
                 // E4 lot L2 : l'ancien parcours finit toujours (remplacé, fermé, panne, adopté) ; jamais le nouveau.
                 var failure: Error?
                 if case .failure(let e) = outcome { failure = e }
                 ExportJourneyConclusion.decide(replaced: run != runId, closed: closedRun == runId, error: failure,
                                                preparationFailed: failure is DocumentExport.ExportPreparationFailed).close(journey)
+                // D-6 : remplacé, fermé ou en échec, ce dossier ne sera jamais partagé ; effacé hors du fil principal.
+                if let madeFolder, run != runId || closedRun == runId || failure != nil {
+                    Task.detached { try? FileManager.default.removeItem(at: madeFolder) }
+                }
+                if closedRun == runId { return }  // D-6 : fenêtre fermée, son fichier n'est jamais proposé.
                 guard run == runId else { return }
 """
 
