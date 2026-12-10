@@ -1322,6 +1322,10 @@ final class ReaderPDFView: PDFView {
             let preserve = UserDefaults.standard.object(forKey: Self.preserveViewportKey) as? Bool ?? true
             if viewport.fitted {
                 self.fitToPage()
+                // P-3 : en défilement continu, changer la taille puis le zoom renvoie la vue en haut du livre (rotation
+                // de la page 268 vers la page 1, reproduit au simulateur) alors que `currentPage` annonce encore la
+                // bonne page : on retourne à la page lue sans comparer.
+                self.go(to: viewport.page)
             } else if preserve {
                 self.restoreViewport(viewport)
             } else {
