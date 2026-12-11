@@ -9,7 +9,7 @@ SRC = (Path(__file__).resolve().parents[1] / "App/Settings/StorageUsage.swift").
 
 class StorageDetail(unittest.TestCase):
     def test_every_category_unfolds(self):
-        self.assertIn("StorageEntriesList(urls: item.urls, excluded: item.excluded).id(item.bytes)", SRC)
+        self.assertIn("StorageEntriesList(urls: item.urls, excluded: item.excluded).id(generation)", SRC)
         self.assertIn("StorageEntriesList(urls: [entry.url], excluded: excluded)", SRC)
 
     def test_others_lists_what_is_not_counted_elsewhere(self):

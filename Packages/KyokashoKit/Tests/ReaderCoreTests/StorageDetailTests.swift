@@ -66,6 +66,29 @@ final class StorageDetailTests: XCTestCase {
         XCTAssertTrue(result.entries.isEmpty)
     }
 
+    func testExcludedUnreadableBranchIsNotWalked() throws {
+        // Revue Codex 4 (passage 2) : une branche comptée ailleurs n'est pas parcourue, même illisible.
+        let free = try file("Library/free.bin", bytes: 30_000)
+        _ = try file("Library/counted/x.bin", bytes: 10_000)
+        let counted = root.appendingPathComponent("Library/counted")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: counted.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: counted.path) }
+        let library = root.appendingPathComponent("Library")
+        let measured = StorageDetail.measure(library, excluding: [counted])
+        XCTAssertTrue(measured.complete)
+        XCTAssertEqual(measured.bytes, StorageDetail.measure(free).bytes)
+        let result = StorageDetail.entries(in: [root], excluding: [counted])
+        XCTAssertTrue(result.complete)
+    }
+
+    func testExcludedFileIsLeftOut() throws {
+        // La base SQLite est comptée dans « Base » : « Autres » ne la reprend pas.
+        let base = try file("Support/kyokasho.sqlite", bytes: 80_000)
+        let other = try file("Support/settings.plist", bytes: 4_000)
+        let measured = StorageDetail.measure(root.appendingPathComponent("Support"), excluding: [base])
+        XCTAssertEqual(measured.bytes, StorageDetail.measure(other).bytes)
+    }
+
     func testUnreadableFolderMakesTheDetailIncomplete() throws {
         _ = try file("Locked/inner/x.bin", bytes: 10_000)
         let locked = root.appendingPathComponent("Locked/inner")

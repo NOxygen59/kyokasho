@@ -215,7 +215,9 @@ struct StudyTextTab: View {
     @State private var pageHasTranslation = false
     /// P-26 (revue Codex 5) : traduction réellement affichée, pas seulement préférée. Les corrections IA portent sur
     /// le japonais : rien à proposer quand on lit la traduction. « Corriger le texte » (manuel) reste.
-    private var translationShown: Bool { aiLayout && aiLayoutTranslation && query.isEmpty && pageHasTranslation }
+    private var translationShown: Bool {
+        aiLayout && aiLayoutTranslation && query.isEmpty && pageHasTranslation && reader.ocrState == .idle
+    }
     @AppStorage("study.translationLanguage") private var translationLanguage = TranslationLanguage.french.rawValue
     /// Nouvelle présentation (E2, maquette E0) : une ligne Mis en forme / Brut / ✦, ⌕ et ⋯ au lieu de la rangée de
     /// pilules ; champ de recherche dans la page affiché à la demande ; corrections IA en bandeau.
@@ -351,12 +353,20 @@ struct StudyTextTab: View {
         } message: {
             Text("Ta correction est gardée ; la relecture automatique n'y touchera plus.")
         }
-        .task(id: "\(reader.document.id)|\(reader.focusSource)|\(aiTasks.finished)|\(translationLanguage)") {
-            pageHasTranslation = DocumentAITextStore.read(documentId: reader.document.id, reader: translationLanguage,
-                                                          page: reader.focusSource) != nil
+        .task(id: "\(reader.document.id)|\(reader.focusSource)|\(aiTasks.finished)|\(translationLanguage)") { refreshTranslationShown() }
+        // Revue Codex 5 (passage 2) : une correction à la main efface les traductions de la page ; même signal
+        // que `AILayoutView`, qui revient alors au japonais.
+        .onReceive(NotificationCenter.default.publisher(for: .aiPageRead)) { note in
+            if let read = note.object as? DocumentScan.PageRead, read.documentId == reader.document.id,
+               read.page == reader.focusSource { refreshTranslationShown() }
         }
         .sheet(isPresented: $showVerify) { VerifySheet(reader: reader).preferredColorScheme(Theme.current.colorScheme) }
         .sheet(isPresented: $showCompare) { CompareEnginesView(reader: reader).environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review) }
+    }
+
+    private func refreshTranslationShown() {
+        pageHasTranslation = DocumentAITextStore.read(documentId: reader.document.id, reader: translationLanguage,
+                                                      page: reader.focusSource) != nil
     }
 
     @ViewBuilder

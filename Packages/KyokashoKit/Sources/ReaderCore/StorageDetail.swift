@@ -39,7 +39,9 @@ public enum StorageDetail {
 
     /// Taille d'un fichier ou d'un dossier, en disant si tout a pu être lu. S'arrête si la tâche est annulée.
     /// Un élément disparu pendant la mesure n'est pas une erreur ; une permission ou une E/S en est une.
-    public static func measure(_ url: URL) -> (bytes: Int64, complete: Bool) {
+    /// Les branches `excluding` ne sont pas parcourues du tout (revue Codex 4, passage 2) : leurs erreurs et leurs
+    /// changements ne touchent pas la mesure.
+    public static func measure(_ url: URL, excluding excluded: [URL] = []) -> (bytes: Int64, complete: Bool) {
         let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .isRegularFileKey]
         func bytes(_ v: URLResourceValues) -> Int64 { Int64(v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? 0) }
         do {
@@ -57,6 +59,10 @@ public enum StorageDetail {
         var total: Int64 = 0
         for case let file as URL in e {
             if Task.isCancelled { return (total, false) }
+            if excluded.contains(where: { isInside(file, $0) }) {
+                e.skipDescendants()
+                continue
+            }
             do {
                 let v = try file.resourceValues(forKeys: Set(keys))
                 if v.isRegularFile == true { total += bytes(v) }
@@ -79,12 +85,7 @@ public enum StorageDetail {
                 if !DiagnosticFileError.isMissing(error) { detail.complete = false }
                 return
             }
-            var (bytes, complete) = measure(url)
-            for inner in topmost(excluded, under: url) {
-                let part = measure(inner)
-                bytes -= part.bytes
-                complete = complete && part.complete
-            }
+            let (bytes, complete) = measure(url, excluding: topmost(excluded, under: url))
             if !complete { detail.complete = false }
             if bytes > 0 { detail.entries.append(Entry(url: url, bytes: bytes, isFolder: isFolder)) }
         }

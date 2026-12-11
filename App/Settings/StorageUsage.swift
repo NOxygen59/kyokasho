@@ -69,7 +69,7 @@ enum StorageUsage {
         // Tout le reste du conteneur (données WebKit, réglages, journal…).
         // Même règle d'exclusion que le détail dépliable (revue Codex 4).
         let rest = [library, documents].reduce(Int64(0)) { sum, root in
-            sum + size(of: root) - StorageDetail.topmost(counted, under: root).reduce(Int64(0)) { $0 + size(of: $1) }
+            sum + StorageDetail.measure(root, excluding: StorageDetail.topmost(counted, under: root)).bytes
         }
         if rest > 0 {
             items.append(Item(name: String(localized: "Autres"), detail: String(localized: "Réglages, journal, données web"), bytes: rest,
@@ -136,6 +136,8 @@ enum StorageUsage {
 struct StorageUsageView: View {
     @EnvironmentObject private var model: AppModel
     @State private var items: [StorageUsage.Item]?
+    /// Numéro du relevé : un détail ouvert est recréé à chaque actualisation (P-31, revue Codex).
+    @State private var generation = 0
     @State private var free: Int64?
     @State private var confirmClear = false
     @State private var clearing = false
@@ -192,8 +194,8 @@ struct StorageUsageView: View {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                         // P-31 : la flèche déplie ce qui prend la place, fichier par fichier.
                         DisclosureGroup {
-                            // Revue Codex 3 : un nouveau relevé (taille changée) recrée le détail au lieu d'en garder un périmé.
-                            StorageEntriesList(urls: item.urls, excluded: item.excluded).id(item.bytes)
+                            // Revue Codex 3 : chaque relevé (même à total égal) recrée le détail au lieu d'en garder un périmé.
+                            StorageEntriesList(urls: item.urls, excluded: item.excluded).id(generation)
                         } label: {
                         HStack(spacing: 12) {
                             RoundedRectangle(cornerRadius: Atelier.corner(3)).fill(colors(items.count)[i]).frame(width: 14, height: 14)
@@ -243,6 +245,7 @@ struct StorageUsageView: View {
         let result = await Task.detached(priority: .utility) { StorageUsage.compute() }.value
         let values = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         items = result
+        generation += 1
         free = values?.volumeAvailableCapacityForImportantUsage
     }
 
