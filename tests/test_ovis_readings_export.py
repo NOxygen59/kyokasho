@@ -25,6 +25,7 @@ class OvisReadingsExportTests(unittest.TestCase):
         self.assertIn("withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }", SHEET)
         self.assertIn('_ = journey.cancel("lectures_ovis")', SHEET)
         self.assertIn("try DocumentAITextStore.pageCount(documentId: id, reader: reader)", SHEET)
+        self.assertNotIn("fileExists(atPath: base.path)", SHEET)
         self.assertIn('Diagnostics.failure("lectures_ovis_nettoyage"', SHEET)
         self.assertIn("let abandoned = failure == nil && stopped", SHEET)
         self.assertIn(".sheet(item: $file) { ActivityShareSheet(url: $0.url) }", SHEET)

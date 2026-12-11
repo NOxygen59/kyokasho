@@ -99,8 +99,10 @@ struct OvisReadingExportSheet: View {
             }
             let abandoned = failure == nil && stopped
             if failure != nil || abandoned {
+                // Retrait tenté directement : seule l'absence normale est ignorée (`fileExists` répond aussi `false`
+                // quand l'existence ne peut pas être déterminée ; revue Codex P-28 E1, passage 3).
                 let removal = await Task.detached { Result { () throws -> Void in
-                    if FileManager.default.fileExists(atPath: base.path) { try FileManager.default.removeItem(at: base) }
+                    do { try FileManager.default.removeItem(at: base) } catch where DiagnosticFileError.isMissing(error) {}
                 } }.value
                 if case .failure(let error) = removal {
                     Diagnostics.failure("lectures_ovis_nettoyage", zone: .export, error: error, documentId: document.id)
