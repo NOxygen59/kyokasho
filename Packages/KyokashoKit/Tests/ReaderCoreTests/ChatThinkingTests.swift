@@ -4,35 +4,44 @@
 @testable import ReaderCore
 import XCTest
 
-/// P-24 : réflexion séparée de la réponse.
+/// P-24 : réflexion séparée de la réponse ; chaque message porte ses balises (revue Codex du passage 1).
 final class ChatThinkingTests: XCTestCase {
     func testThinkingThenAnswer() {
-        let parts = ChatThinking.split("Je compte les pages.\n</think>\n\nIl y a 3 pages.", thinkingStarted: true)
+        let parts = ChatThinking.split("<think>Je compte les pages.\n</think>\n\nIl y a 3 pages.")
         XCTAssertEqual(parts, .init(thinking: "Je compte les pages.", answer: "Il y a 3 pages.", thinkingDone: true))
     }
 
     func testThinkingStillBeingWritten() {
-        let parts = ChatThinking.split("Je regarde la p. 53", thinkingStarted: true)
-        XCTAssertEqual(parts, .init(thinking: "Je regarde la p. 53", answer: "", thinkingDone: false))
+        XCTAssertEqual(ChatThinking.split("<think>Je regarde la p. 53"),
+                       .init(thinking: "Je regarde la p. 53", answer: "", thinkingDone: false))
     }
 
-    func testExplicitOpeningTag() {
-        let parts = ChatThinking.split("<think>Hmm</think>Oui.", thinkingStarted: false)
-        XCTAssertEqual(parts, .init(thinking: "Hmm", answer: "Oui.", thinkingDone: true))
+    func testInterruptedThinkingIsClosedNotTurnedIntoAnAnswer() {
+        let stopped = ChatThinking.closed("<think>Je regarde la p. 53")
+        XCTAssertEqual(ChatThinking.split(stopped), .init(thinking: "Je regarde la p. 53", answer: "", thinkingDone: true))
+        // Notes de l'app ajoutées ensuite : du côté de la réponse.
+        XCTAssertEqual(ChatThinking.split(stopped + "\n\nAvis").answer, "Avis")
+        XCTAssertEqual(ChatThinking.closed(stopped), stopped)
     }
 
-    func testPlainAnswerWithoutThinking() {
-        let text = "Réponse normale, sans balise."
-        XCTAssertEqual(ChatThinking.split(text, thinkingStarted: false), .init(thinking: nil, answer: text, thinkingDone: true))
+    func testPlainAnswerEvenWithLiteralClosingTag() {
+        for text in ["Réponse normale.", "La balise `</think>` clôt le bloc.", "Le mot <think> apparaît ici."] {
+            XCTAssertEqual(ChatThinking.split(text), .init(thinking: nil, answer: text, thinkingDone: true))
+            XCTAssertEqual(ChatThinking.closed(text), text)
+        }
     }
 
     func testEmptyThinkingIsHidden() {
-        let parts = ChatThinking.split("\n\n</think>\n\nBonjour", thinkingStarted: true)
-        XCTAssertEqual(parts, .init(thinking: nil, answer: "Bonjour", thinkingDone: true))
+        XCTAssertEqual(ChatThinking.split("<think>\n\n</think>\n\nBonjour"), .init(thinking: nil, answer: "Bonjour", thinkingDone: true))
     }
 
-    func testTagInsideTheAnswerIsNotAnOpening() {
-        let text = "Le mot <think> apparaît ici."
-        XCTAssertEqual(ChatThinking.split(text, thinkingStarted: false).answer, text)
+    func testRepeatedOpeningTagFromTheModel() {
+        XCTAssertEqual(ChatThinking.split("<think><think>\nHmm</think>Oui."), .init(thinking: "Hmm", answer: "Oui.", thinkingDone: true))
+    }
+
+    func testClosingTagArrivingInPieces() {
+        var text = ChatThinking.open
+        for chunk in ["Hmm", "</th", "ink>", "Oui."] { text += chunk }
+        XCTAssertEqual(ChatThinking.split(text).answer, "Oui.")
     }
 }

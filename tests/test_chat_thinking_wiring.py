@@ -9,7 +9,8 @@ VIEW = (Path(__file__).resolve().parents[1] / "App/Settings/AIModelViews.swift")
 
 class ChatThinkingWiring(unittest.TestCase):
     def test_block_shown_live_then_folded(self):
-        self.assertIn("ChatThinking.split(m.text, thinkingStarted: streaming && thinkingOn)", VIEW)
+        self.assertIn("let parts = mine ? nil : ChatThinking.split(m.text)", VIEW)
+        self.assertNotIn("thinkingStarted", VIEW)
         self.assertIn("ThinkingBlock(text: thinking, done: parts.thinkingDone)", VIEW)
         self.assertIn("let expanded = open ?? !done", VIEW)
 
@@ -18,6 +19,13 @@ class ChatThinkingWiring(unittest.TestCase):
                          "copy(answerPart(m.text))", "saveToNotes(answerPart(m.text))", "speak(answerPart(m.text))",
                          "ShareSheetPresenter.present([answerPart(m.text)])", "answered = !answerPart(messages[index].text).isEmpty"]:
             self.assertIn(fragment, VIEW)
+
+    def test_tags_written_around_model_output_only(self):
+        self.assertIn("if thinkingOn { messages[index].text += ChatThinking.open }", VIEW)
+        self.assertIn("messages[index].text = ChatThinking.closed(messages[index].text)", VIEW)
+        self.assertEqual(VIEW.count("for try await chunk in chat.stream(prompt"), 0)
+        self.assertIn("if m.role == .assistant { m.text = answerPart(m.text) }", VIEW)
+        self.assertIn("citedPages(in: answerPart(m.text), document: document)", VIEW)
 
     def test_diagnostic_counts_reasoning(self):
         self.assertIn('counts.append(DiagnosticCount("reflexion", 1))', VIEW)

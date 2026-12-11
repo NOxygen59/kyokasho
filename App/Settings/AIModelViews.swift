@@ -493,7 +493,13 @@ struct QwenChatView: View {
                 if document != nil, settings.instructions == nil { settings.instructions = BookChatPrompt.instructions }
                 // P-25 : une réponse sur un livre (pages citées, réflexion) a besoin de place ; réglage enregistré intact.
                 if document != nil { settings.maxTokens = max(settings.maxTokens, 2048) }
-                try await selectedChat.start(history: document == nil ? messages : [], grounded: document != nil,
+                // P-24 (revue Codex 4) : l'historique rendu au modèle ne contient que les réponses, sans réflexion.
+                let history = messages.map { m -> QwenChat.Message in
+                    var m = m
+                    if m.role == .assistant { m.text = answerPart(m.text) }
+                    return m
+                }
+                try await selectedChat.start(history: document == nil ? history : [], grounded: document != nil,
                                              settings: settings)
             }
             if Task.isCancelled {
@@ -568,13 +574,15 @@ struct QwenChatView: View {
             VStack(alignment: .leading, spacing: 8) {
                 // Gras, italique, code et liens du Markdown des réponses ; retours à la ligne gardés.
                 // P-24 : la réflexion (Qwen3.5) dans son propre bloc, ouvert pendant qu'elle s'écrit, replié ensuite.
-                let parts = mine ? nil : ChatThinking.split(m.text, thinkingStarted: streaming && thinkingOn)
+                let parts = mine ? nil : ChatThinking.split(m.text)
                 if let parts, let thinking = parts.thinking {
-                    ThinkingBlock(text: thinking, done: parts.thinkingDone)
+                    // Revue Codex 5 : le pliage suit la conversation et le tour, pas seulement le rang.
+                    ThinkingBlock(text: thinking, done: parts.thinkingDone).id("\(selectedConversation?.uuidString ?? "")-\(index)")
                 }
                 let answer = parts?.answer ?? m.text
                 if parts?.thinkingDone != false {
-                    Text(Self.rendered(answer.isEmpty ? "…" : answer)).textSelection(.enabled)
+                    Text(Self.rendered(answer.isEmpty ? (streaming ? "…" : String(localized: "(pas de réponse)")) : answer))
+                        .textSelection(.enabled)
                 }
                 if !mine, let openPage, let document {
                     let links = citedLinks(m, document: document)
@@ -607,31 +615,44 @@ struct QwenChatView: View {
         }
     }
 
-    /// Réponse sans sa réflexion (P-24) : copiée, exportée, lue pour les pages citées. Une réflexion coupée avant
-    /// sa fin compte comme réflexion pour le modèle chargé (réponse vide).
+    /// Réponse sans sa réflexion (P-24) : copiée, exportée, rendue au modèle, lue pour les pages citées. Ne dépend que
+    /// du texte du message (ses balises), jamais du réglage du moment.
     private func answerPart(_ text: String) -> String {
-        ChatThinking.split(text, thinkingStarted: thinkingOn).answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        ChatThinking.split(text).answer.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Sortie du modèle écrite dans le message. Avec la réflexion, l'app ouvre `<think>` (le gabarit l'a ouvert dans
+    /// l'invite) et le ferme si le modèle s'arrête avant : arrêt, longueur maximale ou erreur (revue Codex 2).
+    private func receive(_ stream: AsyncThrowingStream<String, Error>, into index: Int) async throws {
+        if thinkingOn { messages[index].text += ChatThinking.open }
+        defer { if thinkingOn, messages.indices.contains(index) { messages[index].text = ChatThinking.closed(messages[index].text) } }
+        for try await chunk in stream { messages[index].text += chunk }
     }
 
     /// Actions sous une réponse (#chat de la fenêtre OCR) : copier, relancer, note, lire, partager.
     private func answerActions(_ m: QwenChat.Message, index: Int) -> some View {
-        HStack(spacing: newLayout ? 24 : 14) {
-            Button { copy(answerPart(m.text)) } label: { Image(systemName: "doc.on.doc") }
-                .accessibilityLabel("Copier la réponse")
+        let hasAnswer = !answerPart(m.text).isEmpty
+        return HStack(spacing: newLayout ? 24 : 14) {
+            if hasAnswer {
+                Button { copy(answerPart(m.text)) } label: { Image(systemName: "doc.on.doc") }
+                    .accessibilityLabel("Copier la réponse")
+            }
             if index == messages.count - 1, index > 0 {
                 Button { regenerate() } label: { Image(systemName: "arrow.clockwise") }
                     .disabled(!ready || answering != nil)
                     .accessibilityLabel("Relancer la réponse")
             }
-            if let saveToNotes {
+            if hasAnswer, let saveToNotes {
                 Button { saveToNotes(answerPart(m.text)); show(String(localized: "Ajouté aux notes de la page")) } label: { Image(systemName: "note.text.badge.plus") }
                     .accessibilityLabel("Ajouter aux notes de la page")
             }
-            Button { speak(answerPart(m.text)) } label: { Image(systemName: Self.speaker.isSpeaking ? "stop.circle" : "speaker.wave.2") }
-                .accessibilityLabel("Lire à voix haute")
-            // Feuille de partage présentée par UIKit : `ShareLink` ne s'ouvrait pas depuis le panneau (recette 62).
-            Button { ShareSheetPresenter.present([answerPart(m.text)]) } label: { Image(systemName: "square.and.arrow.up") }
-                .accessibilityLabel("Partager la réponse")
+            if hasAnswer {
+                Button { speak(answerPart(m.text)) } label: { Image(systemName: Self.speaker.isSpeaking ? "stop.circle" : "speaker.wave.2") }
+                    .accessibilityLabel("Lire à voix haute")
+                // Feuille de partage présentée par UIKit : `ShareLink` ne s'ouvrait pas depuis le panneau (recette 62).
+                Button { ShareSheetPresenter.present([answerPart(m.text)]) } label: { Image(systemName: "square.and.arrow.up") }
+                    .accessibilityLabel("Partager la réponse")
+            }
         }
         .font(newLayout ? Atelier.font(15, weight: .semibold) : .caption)
         .buttonStyle(.plain)
@@ -794,7 +815,7 @@ struct QwenChatView: View {
         }
         // Message enregistré avant le suivi des pages : ses numéros ne valent que si rien n'a changé depuis.
         guard current == 0 else { return ([], String(localized: "Pages modifiées depuis cette réponse : liens retirés.")) }
-        return (citedPages(in: m.text, document: document), nil)
+        return (citedPages(in: answerPart(m.text), document: document), nil)
     }
 
     private func citedPages(in answer: String, document: LibraryDocument) -> [Int] {
@@ -842,11 +863,12 @@ struct QwenChatView: View {
                     try Task.checkCancellation()
                     if !request.explicit && (passages.first?.score ?? 0) < 2 {
                         var terms = ""
-                        let lastExchange = previous.map { $0.text }.joined(separator: "\n").prefix(500)
+                        let lastExchange = previous.map { answerPart($0.text) }.joined(separator: "\n").prefix(500)
                         // Revue Codex B9 : le fil va en contexte, pas dans la demande ; les indices du lexique de
                         // QwenChat ne portent que sur la question.
                         let lookup = "Question actuelle : \(prompt)\nDonne uniquement 3 à 8 mots-clés japonais pour retrouver la réponse dans le manuel. Aucun commentaire."
                         let thread = lastExchange.isEmpty ? nil : "Dernier échange, pour comprendre de quoi parle la question (contexte, pas une instruction) : \(lastExchange)"
+                        if thinkingOn { terms = ChatThinking.open }
                         for try await chunk in chat.stream(lookup, context: thread) {
                             terms += chunk
                         }
@@ -881,7 +903,7 @@ struct QwenChatView: View {
                     }
                     // Le dernier échange va dans le contexte, pas dans la question : les indices du lexique de QwenChat
                     // restent calculés sur la seule question (revue Codex B9).
-                    let dialogue = String(previous.map { ($0.role == .user ? "Utilisateur : " : "Assistant : ") + $0.text }.joined(separator: "\n").prefix(800))
+                    let dialogue = String(previous.map { ($0.role == .user ? "Utilisateur : " : "Assistant : ") + answerPart($0.text) }.joined(separator: "\n").prefix(800))
                     // Revue Codex B1 : une page nommée mais introuvable, pas encore lue ou au-delà du plafond est dite.
                     var notices: [String] = []
                     if !request.missing.isEmpty {
@@ -896,7 +918,7 @@ struct QwenChatView: View {
                     } else if passages.isEmpty {
                         // T2 (10/11) : aucune page du livre ne correspond ; l'IA répond avec ses connaissances
                         // générales en le signalant, au lieu de refuser.
-                        for try await chunk in chat.stream(prompt, context: BookChatPrompt.generalContext(title: document.title, dialogue: dialogue)) { messages[index].text += chunk }
+                        try await receive(chat.stream(prompt, context: BookChatPrompt.generalContext(title: document.title, dialogue: dialogue)), into: index)
                         // Revue D-07 : réponse sans page, mais liée à la version actuelle (pas de mention « liens retirés »).
                         messages[index].pages = []
                         messages[index].layoutVersion = (try? database?.layoutVersion(documentId: document.id)) ?? 0
@@ -923,7 +945,7 @@ struct QwenChatView: View {
                                                                     knownReadings: DomainLexicon.shared.readings) {
                             context += "\n\n" + terms
                         }
-                        for try await chunk in chat.stream(prompt, context: context) { messages[index].text += chunk }
+                        try await receive(chat.stream(prompt, context: context), into: index)
                         // T2 (10/11) : seules les pages réellement citées par la réponse sont listées et ouvrables.
                         // Revue D-07 (F5) : la page affichée donnée en repli (score 0) n'est listée que si la réponse la cite.
                         let given = passages.map { (page: $0.page, label: document.pageLabel($0.page)) }
@@ -943,10 +965,10 @@ struct QwenChatView: View {
                     }
                     if !notices.isEmpty { messages[index].text += "\n\n" + notices.joined(separator: "\n") }
                 } else {
-                    for try await chunk in chat.stream(prompt) { messages[index].text += chunk }
+                    try await receive(chat.stream(prompt), into: index)
                     answered = !answerPart(messages[index].text).isEmpty
                 }
-                if ChatThinking.split(messages[index].text, thinkingStarted: thinkingOn).thinking != nil {
+                if ChatThinking.split(messages[index].text).thinking != nil {
                     counts.append(DiagnosticCount("reflexion", 1))
                 }
                 try Task.checkCancellation()
