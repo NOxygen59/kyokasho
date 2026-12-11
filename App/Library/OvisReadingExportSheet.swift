@@ -70,7 +70,7 @@ struct OvisReadingExportSheet: View {
         message = nil
         let document = document, reader = ModelSpec.ovisocr2.id
         // Dossier temporaire propre à cette préparation ; ce bloc seul l'efface après un abandon ou une panne.
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent("lectures-ovis-" + UUID().uuidString, isDirectory: true)
+        let base = AIReadingExport.newFolder()
         let journey = DiagnosticJourney(.export, "lectures_ovis", ref: DiagnosticCenter.shared.ref(document.id))
         task = Task {
             // Hors du fil principal : un gros manuel, c'est des centaines de fichiers à lire. La fermeture de la feuille

@@ -23,6 +23,11 @@ public enum AIReadingExport {
         return lines.joined(separator: "\n") + "\n"
     }
 
+    /// Dossier temporaire neuf (non créé), propre à une préparation : son appelant l'efface après un abandon (P-28 E1).
+    public static func newFolder() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("partage-lectures-" + UUID().uuidString, isDirectory: true)
+    }
+
     /// Écrit dans un dossier temporaire propre à ce partage, comme `MarkdownShareFile`.
     public static func write(_ text: String, title: String, reader: String,
                              in folder: URL = FileManager.default.temporaryDirectory) throws -> URL {
