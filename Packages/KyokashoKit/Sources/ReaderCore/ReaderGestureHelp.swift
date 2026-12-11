@@ -17,7 +17,7 @@ import Foundation
 /// - dictionnaire : bouton 辞 de la barre du bas (`lookupMode`) puis toucher (`handleTap`) ; Maj + survol au curseur (`handleHover`) ;
 /// - surligneur : `ReaderController.handleHighlightPan` (Annoter, puis « Surligner le texte » ; appui long : couleur) ;
 ///   toucher un surlignage ouvre « Copier le texte / Supprimer » (`handleTap`, `ReaderScreen`) ;
-/// - dessin : Annoter, puis « Dessiner » (`ReaderController.setDrawing`), toile PencilKit (`InkPageView`, fichier `InkOverlay.swift`).
+/// - dessin : Annoter (outil Dessiner par défaut, `ReaderController.setDrawing`), sortie par « Terminé », toile PencilKit (`InkPageView`, fichier `InkOverlay.swift`).
 ///
 /// Rien n'est enregistré : la liste est recalculée à chaque ouverture d'après le document et ses réglages.
 public enum ReaderGestureHelp {
@@ -80,7 +80,7 @@ public enum ReaderGestureHelp {
         if context.annotations {
             items.append(Item(kind: .draw, icon: "pencil.tip",
                               title: String(localized: "Écrire sur la page", bundle: .main),
-                              detail: String(localized: "Touche Annoter dans la barre du bas, puis Dessiner, pour écrire avec l'Apple Pencil. Lire revient à la lecture.", bundle: .main)))
+                              detail: String(localized: "Touche Annoter dans la barre du bas pour écrire avec l'Apple Pencil. Terminé, dans la barre d'annotation, revient à la lecture.", bundle: .main)))
         }
         return items
     }

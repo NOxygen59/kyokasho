@@ -121,6 +121,8 @@ class NewLayoutWiringTests(unittest.TestCase):
         sheets = source("Reader/ReaderSheets.swift")
         self.assertIn("var openWeb: (() -> Void)?", sheets)
         self.assertRegex(sheets, r"if let openWeb \{\s*Button \{ openWeb\(\) \}")
+        # Sous le seuil, repli : le site s'ouvre dans Safari (revue Codex de P-28 E3, passage 3).
+        self.assertIn('Button { openURL(url) } label: { Label("Ouvrir dans Safari", systemImage: "safari") }', sheets)
         # Boutons retirés des barres : dans « … », par le relais.
         self.assertIn("menuActions.perform?(.pageToAI)", reader)
         self.assertIn("menuActions.perform?(.toggleWeb)", reader)
@@ -152,8 +154,7 @@ class NewLayoutWiringTests(unittest.TestCase):
         # pendant Dessiner (barre du bas masquée) par le menu ⋯, via le relais.
         reader = source("Reader/ReaderScreen.swift")
         chrome = reader.split("private func newChrome(", 1)[1].split("GeometryReader { area in", 1)[0]
-        self.assertIn("OCRStatusDot(reader: reader, compact: top.slim)", chrome)
-        self.assertIn("width: width - Atelier.gap * 2 - OCRStatusDot.reservedWidth", reader)
+        self.assertIn("if top.status != .hidden { OCRStatusDot(reader: reader, compact: top.status == .compact) }", chrome)
         # Pendant Dessiner : IA, navigateur et flèches de page passent dans ⋯ (barre du bas masquée).
         self.assertIn("let aiAndWebInMenu = barWidth < ReaderBarLayout.aiAndWebInMenuBelow || reader.isDrawing", reader)
         self.assertIn("drawingArrows: reader.isDrawing ? reader.settings.direction == .rightToLeft : nil", reader)

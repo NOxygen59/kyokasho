@@ -11,13 +11,14 @@ final class ReaderBarLayoutTests: XCTestCase {
         let base = t.slim ? ReaderBarLayout.slimFixed + ReaderBarLayout.slimCapsule : ReaderBarLayout.fixed + ReaderBarLayout.capsule
         let tabs = CGFloat(t.visibleTabs - 1) * ReaderBarLayout.pill + (t.currentTitle ? ReaderBarLayout.titled : ReaderBarLayout.pill)
         let more = openTabs > t.visibleTabs ? ReaderBarLayout.pill : 0
-        return base + tabs + more + (t.newTabButton ? ReaderBarLayout.pill : 0)
+        let status: CGFloat = t.status == .full ? ReaderBarLayout.statusFull : t.status == .compact ? ReaderBarLayout.statusCompact : 0
+        return base + tabs + more + (t.newTabButton ? ReaderBarLayout.pill : 0) + status
     }
 
     func testFullScreenKeepsEverything() {
         // Paysage plein écran, panneau ancré : ≈ 876 pt pour la barre.
         let t = ReaderBarLayout.top(width: 876, openTabs: 1, pillsOnlyFrom: 4)
-        XCTAssertEqual(t, .init(visibleTabs: 1, currentTitle: true, newTabButton: true, slim: false))
+        XCTAssertEqual(t, .init(visibleTabs: 1, currentTitle: true, newTabButton: true, slim: false, status: .full))
         XCTAssertEqual(ReaderBarLayout.top(width: 876, openTabs: 9, pillsOnlyFrom: 4).visibleTabs, 6)
     }
 
@@ -32,7 +33,16 @@ final class ReaderBarLayoutTests: XCTestCase {
     func testSplitThirdIsSlim() {
         // Split View ⅓ : fenêtre 375, barre 347.
         let t = ReaderBarLayout.top(width: 347, openTabs: 3, pillsOnlyFrom: 4)
-        XCTAssertEqual(t, .init(visibleTabs: 1, currentTitle: false, newTabButton: false, slim: true))
+        XCTAssertEqual(t, .init(visibleTabs: 1, currentTitle: false, newTabButton: false, slim: true, status: .hidden))
+    }
+
+    /// Revue Codex de P-28 E3 : la pastille d'état OCR prend la place qui reste, jamais celle de la capsule.
+    func testStatusUsesOnlyTheRoomLeft() {
+        XCTAssertEqual(ReaderBarLayout.top(width: 876, openTabs: 1, pillsOnlyFrom: 4).status, .full)
+        // Plancher (Split View ⅓, plusieurs onglets) : rien ne reste, l'état reste dans le panneau Texte.
+        XCTAssertEqual(ReaderBarLayout.top(width: 343, openTabs: 3, pillsOnlyFrom: 4).status, .hidden)
+        // Un livre seul en barre réduite : la place du « +N » non utilisé suffit au point seul.
+        XCTAssertNotEqual(ReaderBarLayout.top(width: 400, openTabs: 1, pillsOnlyFrom: 4).status, .hidden)
     }
 
     func testDockedPanelAndBrowserLeaveTheBarFloor() {

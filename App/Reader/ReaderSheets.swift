@@ -15,6 +15,7 @@ struct AIPageSheet: View {
     /// `nil` quand la fenêtre est trop étroite pour le navigateur à côté (même règle que les barres du lecteur).
     var openWeb: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var image: UIImage?
     @State private var prompts: [AIPrompt] = []
     @State private var copied: String?
@@ -56,6 +57,9 @@ struct AIPageSheet: View {
                                 .font(.footnote).foregroundStyle(.secondary)
                             if let openWeb {
                                 Button { openWeb() } label: { Label("Ouvrir le navigateur à côté", systemImage: "sidebar.trailing") }
+                            } else if let url = WebView.shared.url ?? URL(string: "https://claude.ai/new") {
+                                // Fenêtre trop étroite pour la colonne : le site s'ouvre dans Safari (revue Codex de P-28 E3).
+                                Button { openURL(url) } label: { Label("Ouvrir dans Safari", systemImage: "safari") }
                             }
                         }
                     }

@@ -624,7 +624,7 @@ struct ReaderScreen: View {
         // Largeur offerte aux barres : la variante (libellés ou icônes) est choisie d'après elle, sans `ViewThatFits`.
         let barWidth = width - filmstripTrailing - Atelier.gap * 2
         // Barre du haut : onglets, titre et capsule d'après la largeur (PLAN-FENETRES-001, DEC-01 et DEC-02).
-        let top = ReaderBarLayout.top(width: width - Atelier.gap * 2 - OCRStatusDot.reservedWidth, openTabs: model.tabs.ids.count,
+        let top = ReaderBarLayout.top(width: width - Atelier.gap * 2, openTabs: model.tabs.ids.count,
                                       pillsOnlyFrom: DocumentTileBar.pillsOnlyFrom)
         // Pendant Dessiner, la barre du bas est masquée : « Page vers IA » et le navigateur passent dans ⋯ (revue Codex).
         let aiAndWebInMenu = barWidth < ReaderBarLayout.aiAndWebInMenuBelow || reader.isDrawing
@@ -633,9 +633,9 @@ struct ReaderScreen: View {
                 NewLayoutRoundButton(icon: "books.vertical", label: String(localized: "Bibliothèque")) { model.openDocumentId = nil }
                 DocumentTileBar(current: reader.document.id, currentPageLabel: reader.document.pageLabel(reader.currentSourcePage),
                                 visible: top.visibleTabs, showsTitle: top.currentTitle, showsNewTab: top.newTabButton)
-                // État OCR de la page sans ouvrir Texte (revue Codex de P-28 E3, décision de NOxygen59) ; barre réduite :
-                // pastille sans le nom du moteur (dit à VoiceOver). Sa largeur est retirée de celle donnée à `top`.
-                OCRStatusDot(reader: reader, compact: top.slim)
+                // État OCR de la page sans ouvrir Texte (revue Codex de P-28 E3, décision de NOxygen59) : place calculée
+                // par `ReaderBarLayout.top` (nom du moteur, point seul, ou rien sans place ; l'état reste dans Texte).
+                if top.status != .hidden { OCRStatusDot(reader: reader, compact: top.status == .compact) }
                 Spacer(minLength: top.slim ? 0 : 8)
                 if reader.hasSelection {
                     HighlightMenu { reader.highlightSelection(color: $0) }
@@ -1389,8 +1389,6 @@ final class ReaderMenuActions {
 
 /// Pastille d'état OCR de la page, dans la barre du haut : lecture en cours, échec, ou moteur qui a lu la page.
 struct OCRStatusDot: View {
-    /// Largeur retirée de celle donnée à `ReaderBarLayout.top` : la pastille la plus longue (nom de moteur) y tient.
-    static let reservedWidth: CGFloat = 110
     @ObservedObject var reader: ReaderController
     /// Barre réduite : pastille sans texte ; le moteur reste dit à VoiceOver.
     var compact = false

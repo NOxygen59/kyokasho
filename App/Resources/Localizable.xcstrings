@@ -8064,24 +8064,24 @@
         }
       }
     },
-    "Touche Annoter dans la barre du bas, puis Dessiner, pour écrire avec l'Apple Pencil. Lire revient à la lecture.": {
+    "Touche Annoter dans la barre du bas pour écrire avec l'Apple Pencil. Terminé, dans la barre d'annotation, revient à la lecture.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap Annotate in the bottom bar, then Draw, to write with the Apple Pencil. Read goes back to reading."
+            "value": "Tap Annotate in the bottom bar to write with the Apple Pencil. Done, in the annotation bar, goes back to reading."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touche Annoter dans la barre du bas, puis Dessiner, pour écrire avec l'Apple Pencil. Lire revient à la lecture."
+            "value": "Touche Annoter dans la barre du bas pour écrire avec l'Apple Pencil. Terminé, dans la barre d'annotation, revient à la lecture."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轻点底部栏中的“批注”，再点“绘制”，即可用 Apple Pencil 书写。点“阅读”返回阅读。"
+            "value": "轻点底部栏中的“批注”即可用 Apple Pencil 书写。点批注栏中的“完成”返回阅读。"
           }
         }
       }

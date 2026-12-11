@@ -40,16 +40,24 @@ public enum ReaderBarLayout {
         public var newTabButton: Bool
         /// Rechercher et Signet rangés dans « … » (DEC-02 A) ; barre resserrée (espaces réduits).
         public var slim: Bool
+        /// Pastille d'état OCR de la page (revue Codex de P-28 E3) : avec le nom du moteur, en point seul, ou absente
+        /// quand la place restante ne la contient pas (l'état reste alors dans le panneau Texte).
+        public var status: Status
 
-        public init(visibleTabs: Int, currentTitle: Bool, newTabButton: Bool, slim: Bool) {
+        public enum Status: Equatable { case full, compact, hidden }
+
+        public init(visibleTabs: Int, currentTitle: Bool, newTabButton: Bool, slim: Bool, status: Status = .hidden) {
             self.visibleTabs = visibleTabs
             self.currentTitle = currentTitle
             self.newTabButton = newTabButton
             self.slim = slim
+            self.status = status
         }
     }
 
     static let pill: CGFloat = 52, titled: CGFloat = 232, capsule: CGFloat = 269, slimCapsule: CGFloat = 169
+    /// Pastille d'état OCR, espace compris : nom du moteur le plus long (« NDLOCR-Lite », 11 pt) ou point seul.
+    static let statusFull: CGFloat = 120, statusCompact: CGFloat = 50
     /// Bibliothèque, espaces de la barre (3 × 10, ou 3 × 6 resserrée) et espace minimal avant la capsule.
     static let fixed: CGFloat = 90, slimFixed: CGFloat = 70
 
@@ -69,6 +77,10 @@ public enum ReaderBarLayout {
         let more: CGFloat = tabs > visible ? pill : 0
         let titledNeeds = base + plus + more + titled + CGFloat(visible - 1) * pill
         let title = tabs < pillsOnlyFrom && width >= titledNeeds
-        return Top(visibleTabs: visible, currentTitle: title, newTabButton: !slim, slim: slim)
+        // La pastille prend la place qui reste après les onglets ; elle ne pousse jamais la capsule hors de l'écran.
+        let used = base + plus + more + (title ? titled + CGFloat(visible - 1) * pill : CGFloat(visible) * pill)
+        let left = width - used
+        let status: Top.Status = left >= statusFull ? .full : left >= statusCompact ? .compact : .hidden
+        return Top(visibleTabs: visible, currentTitle: title, newTabButton: !slim, slim: slim, status: status)
     }
 }
