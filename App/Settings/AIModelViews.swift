@@ -567,8 +567,9 @@ struct QwenChatView: View {
         Task { await chat.reset() }
     }
 
-    /// Chat du livre dans la nouvelle présentation (maquette E0) : bulles plus nettes, actions et puces à toucher au doigt.
-    private var newLayout: Bool { embedded && NewLayout.isEnabled }
+    /// Chat du livre (maquette E0) : bulles plus nettes, actions et puces à toucher au doigt. L'écran des réglages
+    /// garde la forme compacte.
+    private var inBook: Bool { embedded }
 
     private func bubble(_ m: QwenChat.Message, index: Int) -> some View {
         let mine = m.role == .user
@@ -605,10 +606,10 @@ struct QwenChatView: View {
                 }
                 if !mine, !streaming, !m.text.isEmpty { answerActions(m, index: index) }
             }
-                .padding(.horizontal, newLayout ? 14 : 12).padding(.vertical, newLayout ? 10 : 8)
-                .modifier(NewLayoutOnAccentText(on: newLayout && mine))
-                .background(mine ? (newLayout ? NewLayoutInk.accent : Atelier.Tint.ai.opacity(0.25)) : Atelier.surfaceHigh,
-                            in: RoundedRectangle(cornerRadius: Atelier.corner(newLayout ? 16 : 14), style: .continuous))
+                .padding(.horizontal, inBook ? 14 : 12).padding(.vertical, inBook ? 10 : 8)
+                .modifier(NewLayoutOnAccentText(on: inBook && mine))
+                .background(mine ? (inBook ? NewLayoutInk.accent : Atelier.Tint.ai.opacity(0.25)) : Atelier.surfaceHigh,
+                            in: RoundedRectangle(cornerRadius: Atelier.corner(inBook ? 16 : 14), style: .continuous))
                 .contextMenu {
                     if mine || hasAnswer(m.text) {
                         Button { copy(mine ? m.text : answerPart(m.text)) } label: { Label("Copier", systemImage: "doc.on.doc") }
@@ -650,7 +651,7 @@ struct QwenChatView: View {
     /// Actions sous une réponse (#chat de la fenêtre OCR) : copier, relancer, note, lire, partager.
     private func answerActions(_ m: QwenChat.Message, index: Int) -> some View {
         let hasAnswer = hasAnswer(m.text)
-        return HStack(spacing: newLayout ? 24 : 14) {
+        return HStack(spacing: inBook ? 24 : 14) {
             if hasAnswer {
                 Button { copy(answerPart(m.text)) } label: { Image(systemName: "doc.on.doc") }
                     .accessibilityLabel("Copier la réponse")
@@ -672,11 +673,11 @@ struct QwenChatView: View {
                     .accessibilityLabel("Partager la réponse")
             }
         }
-        .font(newLayout ? Atelier.font(15, weight: .semibold) : .caption)
+        .font(inBook ? Atelier.font(15, weight: .semibold) : .caption)
         .buttonStyle(.plain)
         .foregroundStyle(Atelier.textSecondary)
         // Nouvelle présentation : icônes plus grandes et plus espacées ; hors refonte, échelle héritée comme avant.
-        .modifier(NewLayoutLargeIcons(on: newLayout))
+        .modifier(NewLayoutLargeIcons(on: inBook))
     }
 
     /// Questions types quand la conversation est vide (#37) : un toucher les envoie.
@@ -717,8 +718,8 @@ struct QwenChatView: View {
 
     private func chip(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon).font(newLayout ? Atelier.font(13, weight: .semibold) : .caption2.weight(.semibold))
-                .padding(.horizontal, newLayout ? 12 : 9).padding(.vertical, newLayout ? 8 : 5)
+            Label(title, systemImage: icon).font(inBook ? Atelier.font(13, weight: .semibold) : .caption2.weight(.semibold))
+                .padding(.horizontal, inBook ? 12 : 9).padding(.vertical, inBook ? 8 : 5)
                 .background(Atelier.surfaceHigh, in: Capsule())
         }
         .buttonStyle(.plain)

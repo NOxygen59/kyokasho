@@ -1971,50 +1971,6 @@
         }
       }
     },
-    "Nouvelle présentation": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nouvelle présentation"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New layout"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新版界面"
-          }
-        }
-      }
-    },
-    "Lecteur et accueil redessinés, aux couleurs de ton thème. Désactivée, tout redevient comme avant.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lecteur et accueil redessinés, aux couleurs de ton thème. Désactivée, tout redevient comme avant."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Redesigned reader and home screen, in your theme's colours. Turn it off to get everything back as before."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新设计的阅读器和主页，采用你的主题颜色。关闭后一切恢复原样。"
-          }
-        }
-      }
-    },
     "Finalité des grandes optimisations": {
       "localizations": {
         "fr": {
@@ -3507,28 +3463,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "学习"
-          }
-        }
-      }
-    },
-    "Importer et convertir": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import and convert"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Importer et convertir"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导入与转换"
           }
         }
       }
@@ -8725,28 +8659,6 @@
         }
       }
     },
-    "%@, page %@ sur %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, page %@ of %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, page %@ sur %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@，第 %@ 页，共 %@ 页"
-          }
-        }
-      }
-    },
     "Comme la palette générale": {
       "localizations": {
         "en": {
@@ -8831,50 +8743,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "默认配色"
-          }
-        }
-      }
-    },
-    "Documents ouverts compacts": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compact open documents"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Documents ouverts compacts"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "紧凑显示已打开的文档"
-          }
-        }
-      }
-    },
-    "Ouverts": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouverts"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已打开"
           }
         }
       }
@@ -15919,50 +15787,6 @@
         }
       }
     },
-    "Barre horizontale": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Horizontal bar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Barre horizontale"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "水平工具栏"
-          }
-        }
-      }
-    },
-    "Barre verticale": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vertical bar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Barre verticale"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "垂直工具栏"
-          }
-        }
-      }
-    },
     "Base (OCR, notes, cartes)": {
       "localizations": {
         "en": {
@@ -19945,28 +19769,6 @@
         }
       }
     },
-    "Comparer au texte OCR de la page · accepter les corrections dans la vérification.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compare with the page's OCR text · accept corrections in the check."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comparer au texte OCR de la page · accepter les corrections dans la vérification."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "与页面 OCR 文本比较 · 在检查中接受更正。"
-          }
-        }
-      }
-    },
     "Comparer les moteurs": {
       "localizations": {
         "en": {
@@ -21283,28 +21085,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI 更正"
-          }
-        }
-      }
-    },
-    "Corrections IA (%lld)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI corrections (%lld)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corrections IA (%lld)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 更正（%lld）"
           }
         }
       }
@@ -22691,28 +22471,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "页面绘制"
-          }
-        }
-      }
-    },
-    "Dessiner (Apple Pencil)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Draw (Apple Pencil)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dessiner (Apple Pencil)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "绘图（Apple Pencil）"
           }
         }
       }
@@ -24165,28 +23923,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "移动锚点"
-          }
-        }
-      }
-    },
-    "Déplacer la barre d'outils": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move the toolbar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Déplacer la barre d'outils"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移动工具栏"
           }
         }
       }
@@ -26589,28 +26325,6 @@
         }
       }
     },
-    "Fermer l'onglet %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close the %@ tab"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fermer l'onglet %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭 %@ 标签页"
-          }
-        }
-      }
-    },
     "Fermer la note": {
       "localizations": {
         "en": {
@@ -26673,28 +26387,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭学习面板"
-          }
-        }
-      }
-    },
-    "Fermer « %@ »": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close “%@”"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fermer « %@ »"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭“%@”"
           }
         }
       }
@@ -32265,28 +31957,6 @@
         }
       }
     },
-    "Le Pencil cherche dans le dictionnaire": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Pencil looks up the dictionary"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le Pencil cherche dans le dictionnaire"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用 Pencil 查词典"
-          }
-        }
-      }
-    },
     "Le bouton あ ouvre le panneau Texte : l'app lit la page scannée (OCR) et la met en forme, avec furigana et traduction.": {
       "localizations": {
         "en": {
@@ -34989,28 +34659,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "教材"
-          }
-        }
-      }
-    },
-    "Manuels %@ · Livres %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Textbooks %1$@ · Books %2$@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manuels %@ · Livres %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "教材 %1$@ · 书籍 %2$@"
           }
         }
       }
@@ -38447,28 +38095,6 @@
         }
       }
     },
-    "Onglets ouverts": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open tabs"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Onglets ouverts"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已打开的标签页"
-          }
-        }
-      }
-    },
     "Only a single image is allowed for this operation.": {
       "localizations": {
         "en": {
@@ -39323,28 +38949,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开侧边浏览器"
-          }
-        }
-      }
-    },
-    "Ouvrir les outils": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open the tools"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvrir les outils"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开工具"
           }
         }
       }
@@ -40907,28 +40511,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pencil 调色板消失的问题。"
-          }
-        }
-      }
-    },
-    "Panneau d'étude": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Study panel"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Panneau d'étude"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "学习面板"
           }
         }
       }
@@ -44695,28 +44277,6 @@
         }
       }
     },
-    "Rentrer la bande des pages": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tuck the page strip away"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rentrer la bande des pages"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收起页面条"
-          }
-        }
-      }
-    },
     "Replier le graphique": {
       "localizations": {
         "en": {
@@ -46561,28 +46121,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "目标记忆率：%lld %%"
-          }
-        }
-      }
-    },
-    "Rétracter la barre": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Collapse the bar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rétracter la barre"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收起工具栏"
           }
         }
       }
@@ -48893,28 +48431,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "用%@高亮"
-          }
-        }
-      }
-    },
-    "Surligner l'OCR en glissant": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Highlight OCR by dragging"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Surligner l'OCR en glissant"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "拖动高亮 OCR 文本"
           }
         }
       }
@@ -56047,28 +55563,6 @@
         }
       }
     },
-    "lecture…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "reading…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "lecture…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在读取……"
-          }
-        }
-      }
-    },
     "lignes confirmées par au moins deux lectures": {
       "localizations": {
         "en": {
@@ -56109,28 +55603,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "读取文档页面并提取文字"
-          }
-        }
-      }
-    },
-    "livre ouvert à l'écran": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "book open on screen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "livre ouvert à l'écran"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "书在屏幕上打开"
           }
         }
       }
@@ -59123,28 +58595,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "主页：已打开文档一栏完整显示标题和信息。"
-          }
-        }
-      }
-    },
-    "Manga · CBZ": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manga · CBZ"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manga · CBZ"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "漫画 · CBZ"
           }
         }
       }

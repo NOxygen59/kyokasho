@@ -21,7 +21,7 @@ class SearchSheetStyleWiringTests(unittest.TestCase):
         self.assertNotIn("sheet = .search", self.screen)
         self.assertIn(".overlayPreferenceValue(SearchBarBounds.self)", self.screen)
         self.assertIn(".anchorPreference(key: SearchBarBounds.self, value: .bounds)", self.screen)
-        self.assertEqual(self.screen.count("searchCardShown = true"), 4)  # + Rechercher de la nouvelle présentation (E1)
+        self.assertEqual(self.screen.count("searchCardShown = true"), 3)  # seule présentation depuis P-28 E3
 
     def test_search_presents_a_single_atelier_card(self):
         search = (READER / "SearchCard.swift").read_text(encoding="utf-8")
@@ -61,18 +61,19 @@ class SearchSheetStyleWiringTests(unittest.TestCase):
         self.assertIn("OCRHighlightDragLayer", preview)
         self.assertNotIn(".zIndex", preview)
         self.assertRegex(controls, r"\.zIndex\([1-9]\d*\)")
-        # Nouvelle présentation (E1) : au-dessus de la grande barre du bas.
-        self.assertIn(".padding(.bottom, chromeVisible ? (newLayout ? 180 : 110) : 24)", controls)
+        # Au-dessus de la grande barre du bas (E1).
+        self.assertIn(".padding(.bottom, chromeVisible ? 180 : 24)", controls)
         self.assertIn("handlesEscape: !searchCardShown", mode)
         self.assertIn(".keyboardShortcut(handlesEscape ? KeyboardShortcut(.escape, modifiers: []) : nil)", self.screen)
 
     def test_selection_palette_is_raised_at_the_toolbar_container_level(self):
-        chrome = self.screen.split("private func chrome(", 1)[1].split("FloatingToolbar(", 1)[0]
+        # Barre du haut de la présentation unique (P-28 E3) : toujours au-dessus de la zone des notes.
+        chrome = self.screen.split("private func newChrome(", 1)[1].split("GeometryReader { area in", 1)[0]
         self.assertRegex(chrome, re.compile(
             r"^            HStack.*HighlightMenu.*^            }\n"
             r"(?:^            (?:\.[^\n]+|//[^\n]*)\n)*"
-            r"^            \.zIndex\(reader\.hasSelection \? [1-9]\d* : 0\)\n"
-            r"^            GeometryReader", re.MULTILINE | re.DOTALL,
+            r"^            \.zIndex\([1-9]\d*\)\n"
+            r"^            $", re.MULTILINE | re.DOTALL,
         ))
 
 

@@ -7,29 +7,12 @@ import UIKit
 
 /// Préférences de l'accueil personnel, invisibles sur Mac et iPhone.
 enum PersonalPadLibrary {
-    static let compactDocumentsKey = "appearance.ipadLibrary.compactDocuments"
-
     static var isAvailable: Bool {
         #if targetEnvironment(macCatalyst)
         return false
         #else
         return UIDevice.current.userInterfaceIdiom == .pad && !ProcessInfo.processInfo.isiOSAppOnMac
         #endif
-    }
-}
-
-/// Nouvelle présentation (refonte graphique, PLAN-REFONTE-001) : lecteur et accueil iPad redessinés ; leurs couleurs
-/// restent celles du thème actif (avenant AV-REFONTE-01). Désactivée par défaut ; désactivée, tout redevient comme
-/// avant. Clé à part : elle n'écrit jamais `theme.id`, `style.id` ni les palettes d'espace, et une ancienne version
-/// qui ne la connaît pas l'ignore.
-enum NewLayout {
-    static let storageKey = "appearance.readerRefresh"
-    static let defaultEnabled = false
-
-    /// Réservée à l'iPad, comme l'accueil personnel (le Mac garde sa présentation).
-    static var isAvailable: Bool { PersonalPadLibrary.isAvailable }
-    static var isEnabled: Bool {
-        isAvailable && (UserDefaults.standard.object(forKey: storageKey) as? Bool ?? defaultEnabled)
     }
 }
 
@@ -499,23 +482,10 @@ struct ThemePickerView: View {
     @State private var editedSpace: LibrarySpace = .study
     @EnvironmentObject private var themes: ThemeManager
     @AppStorage("appearance.themePatterns") private var patternsEnabled = true
-    @AppStorage(PersonalPadLibrary.compactDocumentsKey) private var compactDocuments = true
-    @AppStorage(NewLayout.storageKey) private var newLayout = NewLayout.defaultEnabled
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                if NewLayout.isAvailable {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Toggle("Nouvelle présentation", isOn: $newLayout)
-                            .font(Atelier.font(17, weight: .semibold))
-                            .tint(Atelier.Tint.cloud)
-                        Text("Lecteur et accueil redessinés, aux couleurs de ton thème. Désactivée, tout redevient comme avant.")
-                            .font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
-                    }
-                    .padding(16)
-                    .atelierPanel()
-                }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Choisis ton style.").font(.title2.weight(.semibold))
                         .foregroundStyle(Atelier.textPrimary)
@@ -529,7 +499,6 @@ struct ThemePickerView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Thèmes par espace sur cet iPad").font(.headline)
                         spacePalettes
-                        Toggle("Documents ouverts compacts", isOn: $compactDocuments)
                     }
                     .tint(Atelier.Tint.read)
                 }

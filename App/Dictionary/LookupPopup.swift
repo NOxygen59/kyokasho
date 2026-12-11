@@ -134,7 +134,7 @@ struct LookupPopup: View {
     @ObservedObject var session: LookupSession
     /// Clés des cartes existantes (✓ dans les résultats).
     var added: Set<String> = []
-    /// Nouvelle présentation (maquette E0) : grande fiche du premier mot au-dessus des définitions, **seulement** dans
+    /// Grande fiche du premier mot (maquette E0) au-dessus des définitions, **seulement** dans
     /// le lecteur et son panneau ; les écrans Dictionnaire et Lexique de l'accueil restent inchangés.
     var showsWordCard = false
     /// Ajoute une carte ; renvoie un petit message à afficher (doublon, erreur…), ou `nil`.
@@ -150,8 +150,6 @@ struct LookupPopup: View {
     @State private var translateError: String?
     @State private var editingFrench = false
     @State private var frenchDraft = ""
-    @AppStorage(NewLayout.storageKey) private var newLayoutPreference = NewLayout.defaultEnabled
-    private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference && showsWordCard }
     /// Ajout de carte en cours depuis la fiche : un second toucher n'est pas compté comme doublon (revue R2 Codex).
     @State private var addingCard = false
 
@@ -211,7 +209,7 @@ struct LookupPopup: View {
             .foregroundStyle(Atelier.textSecondary)
             .padding(.horizontal, 14).padding(.vertical, 10)
             Divider().overlay(Atelier.hairline)
-            if newLayout, dictionaryModel.hasLookupDictionaries, let term = session.currentTerms.first {
+            if showsWordCard, dictionaryModel.hasLookupDictionaries, let term = session.currentTerms.first {
                 wordCard(term)
             }
             if !dictionaryModel.hasLookupDictionaries {

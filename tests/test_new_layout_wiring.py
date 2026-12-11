@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 NOxygen59
-"""PLAN-REFONTE-001 : garde du câblage de la nouvelle présentation ; le rendu se vérifie sur l'iPad."""
+"""PLAN-REFONTE-001 : garde du câblage de la présentation (seule depuis P-28 E3) ; le rendu se vérifie sur l'iPad."""
 
 import re
 import unittest
@@ -14,12 +14,15 @@ def source(path):
 
 
 class NewLayoutWiringTests(unittest.TestCase):
-    def test_switch_is_off_by_default_and_never_writes_saved_appearance(self):
-        themes = source("Design/Themes.swift")
-        block = themes.split("enum NewLayout {", 1)[1].split("\n}\n", 1)[0]
-        self.assertIn('static let storageKey = "appearance.readerRefresh"', block)
-        self.assertIn("static let defaultEnabled = false", block)
-        self.assertIn("PersonalPadLibrary.isAvailable", block)
+    def test_new_layout_is_the_only_one_and_never_writes_saved_appearance(self):
+        # P-28 E3 (décision de NOxygen59 du 12/12/2026) : plus d'interrupteur ni d'ancienne présentation.
+        for path in APP.rglob("*.swift"):
+            text = path.read_text(encoding="utf-8")
+            for gone in ("enum NewLayout {", "NewLayout.isEnabled", "NewLayout.storageKey", "appearance.readerRefresh",
+                         "Toggle(\"Nouvelle présentation\"", "compactDocumentsKey"):
+                self.assertNotIn(gone, text, f"{path.name} : {gone}")
+        self.assertFalse((APP / "Reader/FloatingToolbar.swift").exists())
+        self.assertFalse((APP / "Library/OpenDocumentsStrip.swift").exists())
         # La présentation lit le thème ; elle ne touche jamais aux réglages enregistrés.
         for path in ("Design/NewLayout.swift", "Reader/ReaderScreen.swift"):
             text = source(path)
@@ -33,24 +36,19 @@ class NewLayoutWiringTests(unittest.TestCase):
         washi = themes.split("static let washi = Theme(", 1)[1].split(")\n", 1)[0]
         self.assertNotIn("isLight: true", washi)
 
-    def test_reader_keeps_the_old_chrome_when_the_switch_is_off(self):
+    def test_reader_has_only_the_new_chrome(self):
         reader = source("Reader/ReaderScreen.swift")
-        self.assertIn("private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference }", reader)
-        self.assertRegex(reader, r"if newLayout \{ newChrome\(filmstripTrailing: trailing, width: documentWidth, webAllowed: webAllowed\) \} "
-                                 r"else \{ chrome\(filmstripTrailing: trailing\) \}")
-        # L'ancienne barre d'outils flottante n'existe que dans l'ancien chrome.
-        old = reader.split("private func chrome(filmstripTrailing: CGFloat)", 1)[1].split("private func setFilmstrip", 1)[0]
-        new = reader.split("private func newChrome(filmstripTrailing: CGFloat, width: CGFloat, webAllowed: Bool)", 1)[1].split("private func newActionsCapsule(", 1)[0]
-        self.assertIn("FloatingToolbar(", old)
-        self.assertNotIn("FloatingToolbar(", new)
+        self.assertIn("newChrome(filmstripTrailing: trailing, width: documentWidth, webAllowed: webAllowed)", reader)
+        self.assertNotIn("private func chrome(", reader)
+        self.assertNotIn("FloatingToolbar(", reader)
 
     def test_menus_are_shared_not_duplicated(self):
         reader = source("Reader/ReaderScreen.swift")
-        # Chaque commande des menus n'est écrite qu'une fois, et les deux présentations l'utilisent.
+        # Chaque commande des menus n'est écrite qu'une fois, puis utilisée par la barre (définition + appel).
         for label in ('"Fond de page"', '"Pagination et réglages de ce document"', '"Créer des cartes de cette page"'):
             self.assertEqual(reader.count(label), 1, label)
-        self.assertGreaterEqual(reader.count("displayMenuItems"), 3)
-        self.assertGreaterEqual(reader.count("moreMenuItems"), 3)
+        self.assertGreaterEqual(reader.count("displayMenuItems"), 2)
+        self.assertGreaterEqual(reader.count("moreMenuItems"), 2)
 
     def test_annotation_tools_are_exclusive(self):
         reader = source("Reader/ReaderScreen.swift")
@@ -67,17 +65,15 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertTrue(sizes and min(sizes) >= 48, sizes)
 
 
-    def test_home_keeps_the_old_layout_when_the_switch_is_off(self):
+    def test_home_has_only_the_new_layout(self):
         home = source("Library/LibraryView.swift")
-        self.assertIn("private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference }", home)
-        self.assertIn("if newLayout { newSidebarContent } else { sidebarContent }", home)
+        self.assertNotIn("private var sidebarContent", home)
+        self.assertNotRegex(home, r"\bnewLayout\b")
         # Recette 1.6.6 : le fond dessiné du thème est aussi celui de la nouvelle présentation.
         self.assertNotIn("Atelier.canvas.ignoresSafeArea() } else { libraryBackdrop }", home)
         self.assertIn("                libraryBackdrop\n", home)
-        self.assertRegex(home, r"if newLayout \{\s*newHeader\s*\} else \{\s*if usesCompactDocuments \{")
-        # L'ancienne colonne garde ses tuiles d'import ; la nouvelle les confie au menu « Importer ».
-        old = home.split("private var sidebarContent: some View {", 1)[1].split("private func sideRow", 1)[0]
-        self.assertIn('"Importer et convertir"', old)
+        self.assertRegex(home, r"VStack\(alignment: \.leading, spacing: Atelier\.gap\) \{\s*newHeader\n")
+        # Les outils d'import passent par le menu « Importer » de l'en-tête.
         header = home.split("private var newHeader: some View {", 1)[1].split("private func spaceTab", 1)[0]
         for action in ("showImportOptions = true", "showDrive = true", "showMerge = true", "showImagesToPDF = true"):
             self.assertIn(action, header)
@@ -91,7 +87,7 @@ class NewLayoutWiringTests(unittest.TestCase):
         footer = home.split("private var newSidebarFooter: some View {", 1)[1].split("private func footerTile", 1)[0]
         for part in ("showReview = true", "showBench = true", "showTrash = true", "showSettings = true"):
             self.assertIn(part, footer)
-        self.assertIn("if newLayout { newSidebarFooter }", home)
+        self.assertIn("            newSidebarFooter\n", home)
 
     def test_resume_row_lists_open_tabs_first_then_books_in_progress(self):
         row = source("Library/ResumeRow.swift")
@@ -113,7 +109,7 @@ class NewLayoutWiringTests(unittest.TestCase):
         # Panneau flottant au-dessus de la barre du bas, jamais plus large que la fenêtre (AV-FENETRES-001 A).
         self.assertIn("portraitPanelShown: docked == .study && !dockable && !floatsOverBars", reader)
         # Fenêtre libre large mais étroite : ancrage seulement si la colonne laisse aux barres leur plancher.
-        self.assertIn("let dockable = landscape && (!newLayout || geo.size.width >= ReaderBarLayout.studyDockMinWindow)", reader)
+        self.assertIn("let dockable = landscape && geo.size.width >= ReaderBarLayout.studyDockMinWindow", reader)
         self.assertIn("reservedSide == .study && dockable", reader)
         self.assertIn(".onChange(of: dockable) { _ in finishDockTransition() }", reader)
         self.assertIn(".padding(.bottom, fits ? floatingPanelBottomReserve : 0)", reader)

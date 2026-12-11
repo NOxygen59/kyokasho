@@ -25,9 +25,6 @@ struct StudyPanel: View {
     var close: () -> Void
     /// Colonne de droite : largeur fixe ; fenêtre ou plein écran (`DetachedPanel`) : toute la place donnée.
     var fixedWidth = true
-    /// Nouvelle présentation (PLAN-REFONTE-001, E2) : carte claire, onglets titrés, en-tête allégé.
-    @AppStorage(NewLayout.storageKey) private var newLayoutPreference = NewLayout.defaultEnabled
-    private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -59,7 +56,7 @@ struct StudyPanel: View {
                     Image(systemName: "xmark").font(Atelier.font(14, weight: .semibold))
                         .foregroundStyle(Atelier.textSecondary)
                         .frame(minWidth: 22, minHeight: 22)
-                        .modifier(NewLayoutCloseTarget(on: newLayout))
+                        .modifier(NewLayoutCloseTarget())
                 }
                 .padding(.leading, 6)
                 .accessibilityLabel("Fermer le panneau d'étude")
@@ -68,11 +65,7 @@ struct StudyPanel: View {
                         (.notes, "text.bubble", String(localized: "Notes")), (.marks, "bookmark", String(localized: "Repères")),
                         (.chat, "bubble.left.and.bubble.right", String(localized: "Chat"))]
                 .filter { $0.0 != .chat || chatAllowed }
-            if newLayout {
-                NewLayoutTabs(items: tabs.map { ($0.0, $0.2) }, selection: $tab)
-            } else {
-                PillTabs(items: tabs, selection: $tab, tint: tint)
-            }
+            NewLayoutTabs(items: tabs.map { ($0.0, $0.2) }, selection: $tab)
             Group {
                 switch tab {
                 case .text: StudyTextTab(reader: reader, openLineEditor: openLineEditor, openDocumentSettings: openDocumentSettings)
@@ -106,7 +99,7 @@ struct StudyPanel: View {
         .padding(16)
         .frame(width: fixedWidth ? Atelier.panelWidth : nil)
         .frame(maxWidth: fixedWidth ? nil : .infinity, maxHeight: .infinity)
-        .modifier(NewLayoutPanel(on: newLayout))
+        .modifier(NewLayoutPanel())
         // Onglet Chat repris d'un document qui l'avait : ramené sur Texte dès la reprise, titre et pilules compris
         // (revue après recette 1.4.8, P3 1).
         .onAppear(perform: normalizeTab)
@@ -219,22 +212,20 @@ struct StudyTextTab: View {
         aiLayout && aiLayoutTranslation && query.isEmpty && pageHasTranslation && reader.ocrState == .idle && reader.ocrPage != nil
     }
     @AppStorage("study.translationLanguage") private var translationLanguage = TranslationLanguage.french.rawValue
-    /// Nouvelle présentation (E2, maquette E0) : une ligne Mis en forme / Brut / ✦, ⌕ et ⋯ au lieu de la rangée de
-    /// pilules ; champ de recherche dans la page affiché à la demande ; corrections IA en bandeau.
-    @AppStorage(NewLayout.storageKey) private var newLayoutPreference = NewLayout.defaultEnabled
-    private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference }
+    /// En-tête (E2, maquette E0) : une ligne Mis en forme / Brut / ✦, ⌕ et ⋯ ; champ de recherche dans la page
+    /// affiché à la demande ; corrections IA en bandeau.
     @State private var searchShown = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if newLayout { newTextHeader }
+            newTextHeader
             // Barre de langue de la mise en page IA, hors du défilement : visible même en bas de la page (#17).
             if aiLayout, query.isEmpty, reader.ocrPage != nil { AILayoutLanguageBar(reader: reader) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if reader.ocrPage != nil && (!newLayout || searchShown || !query.isEmpty) { PageSearchField(query: $query) }
-                    if newLayout { engineMismatchNote } else { engineRow }
-                    if newLayout { newVerificationBanner } else { verificationRow }
+                    if reader.ocrPage != nil && (searchShown || !query.isEmpty) { PageSearchField(query: $query) }
+                    engineMismatchNote
+                    newVerificationBanner
                     switch (reader.ocrPage, reader.ocrState) {
                     case (_, .running):
                         HStack(spacing: 10) { ProgressView().tint(Atelier.Tint.japanese); Text("Lecture de la page…") }
@@ -369,46 +360,8 @@ struct StudyTextTab: View {
                                                       page: reader.focusSource) != nil
     }
 
-    @ViewBuilder
-    private var verificationRow: some View {
-        if OvisOCR2Reader().isAvailable, !translationShown {
-            let current = reader.verifications.filter { reader.shownSources.contains($0.source) }
-            let count = current.reduce(0) { $0 + $1.suggestions.count }
-            HStack(spacing: 10) {
-                Button {
-                    if !aiTasks.isRunning(reader.verifyKey) &&
-                        (reader.verifyState != .done || current.count != reader.shownSources.count) {
-                        reader.verifyShownPages()
-                    }
-                    showVerify = true
-                } label: {
-                    Label(count > 0 ? String(localized: "Corrections IA (\(count))") : String(localized: "Corrections IA"),
-                          systemImage: "checkmark.seal")
-                }
-                Button {
-                    reader.verifyShownPages(force: true)
-                    showVerify = true
-                } label: {
-                    Label("Rescanner", systemImage: "arrow.clockwise")
-                }
-                .disabled(aiTasks.isRunning(reader.verifyKey))
-            }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(Atelier.Tint.ai)
-            Text("Comparer au texte OCR de la page · accepter les corrections dans la vérification.")
-                .font(.caption2).foregroundStyle(Atelier.textTertiary)
-        }
-        // Hors de la condition : corriger le texte ne dépend d'aucun modèle.
-        Button { openLineEditor() } label: {
-            Label("Corriger le texte", systemImage: "pencil")
-        }
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(Atelier.Tint.ai)
-        .disabled(reader.ocrPage == nil || reader.ocrState == .running)
-    }
-
-    /// Nouvelle présentation (maquette E0, recette 1.6.4 point 8) : une seule ligne « ✓ N corrections proposées par
-    /// l'IA », Voir et ↻ Rescanner ; « Corriger le texte » passe dans le menu ⋯. Mêmes actions que `verificationRow`.
+    /// Bandeau des corrections (maquette E0, recette 1.6.4 point 8) : une seule ligne « ✓ N corrections proposées par
+    /// l'IA », Voir et ↻ Rescanner ; « Corriger le texte » est dans le menu ⋯.
     @ViewBuilder
     private var newVerificationBanner: some View {
         if OvisOCR2Reader().isAvailable, !translationShown {
@@ -623,31 +576,6 @@ struct StudyTextTab: View {
         return String(localized: "Lu par \(OCREngineID.displayName(engine)) · page \(page)")
     }
 
-    private var engineRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
-                    engineMenu
-                    displayPicker.frame(maxWidth: 230)
-                    layoutMenu
-                    furiganaToggle
-                    Spacer(minLength: 0)
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        engineMenu
-                        Spacer(minLength: 0)
-                        layoutMenu
-                        furiganaToggle
-                    }
-                    displayPicker.frame(maxWidth: .infinity)
-                }
-            }
-            engineMismatchNote
-        }
-        .foregroundStyle(Atelier.textPrimary)
-    }
-
     /// Menu du panneau Texte. Ordre demandé par NOxygen59 (recette 1.5.3, retour 2.10) : OvisOCR2 en haut (mise en page
     /// IA, vérification), puis les moteurs, puis les actions, puis les réglages du document.
     private var engineMenu: some View {
@@ -805,13 +733,6 @@ struct StudyTextTab: View {
             .fixedSize()
             .accessibilityLabel("Moteur de mise en page : \(LayoutEngineMenu.engine(layoutEngineRaw).title)")
         }
-    }
-
-    private var furiganaToggle: some View {
-        Toggle(isOn: $furigana) { Text("ふりがな").font(Atelier.font(13, weight: .semibold)) }
-            .toggleStyle(.button)
-            .fixedSize()
-            .accessibilityLabel("Furigana sur le texte extrait")
     }
 
     /// Bouton « Copier » en bas à droite du panneau (recette iPad 1.5.3, 7.1 à 7.4) : la copie depuis la page échoue ou
@@ -1093,9 +1014,6 @@ struct StudyNotesTab: View {
     @State private var editingID: String?
     @State private var editText = ""
     @FocusState private var editFocused: Bool
-    /// Nouvelle présentation (maquette E0) : notes en cartes, « Ajouter » en grand bouton.
-    @AppStorage(NewLayout.storageKey) private var newLayoutPreference = NewLayout.defaultEnabled
-    private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference }
 
     private var page: Int { reader.focusSource }
     private let drafts = NoteDraftStore.shared
@@ -1116,15 +1034,9 @@ struct StudyNotesTab: View {
             .padding(8)
             .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous))
             HStack {
-                Group {
-                    if newLayout {
-                        NewLayoutPillButton(icon: "plus", title: String(localized: "Ajouter"), active: true, selectable: false) { add() }
-                    } else {
-                        Button("Ajouter") { add() }
-                            .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.annotate))
-                    }
-                }
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                // Notes en cartes, « Ajouter » en grand bouton (maquette E0).
+                NewLayoutPillButton(icon: "plus", title: String(localized: "Ajouter"), active: true, selectable: false) { add() }
+                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Button { reader.newNote() } label: { Label("Flottante", systemImage: "note.text.badge.plus") }
                     .font(Atelier.font(13, weight: .semibold))
                     .foregroundStyle(Atelier.Tint.annotate)
@@ -1264,7 +1176,7 @@ struct StudyNotesTab: View {
                 .accessibilityLabel("Modifier la note")
             }
         }
-        .modifier(NewLayoutCardRow(on: newLayout))
+        .modifier(NewLayoutCardRow())
         .contentShape(Rectangle())
         .onTapGesture { if editingID != comment.id { reader.openNote = comment } }
         .contextMenu {
@@ -1300,9 +1212,7 @@ struct StudyNotesTab: View {
 struct StudyMarksTab: View {
     @ObservedObject var reader: ReaderController
     var openSearch: () -> Void
-    /// Nouvelle présentation (maquette E0) : repères en cartes, page en tête de ligne.
-    @AppStorage(NewLayout.storageKey) private var newLayoutPreference = NewLayout.defaultEnabled
-    private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference }
+    // Repères en cartes, page en tête de ligne (maquette E0).
 
     var body: some View {
         ScrollView {
@@ -1311,8 +1221,8 @@ struct StudyMarksTab: View {
                     Label("Rechercher dans le document", systemImage: "magnifyingglass")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)
-                        .frame(minHeight: newLayout ? 44 : nil)
-                        .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: newLayout ? Atelier.corner(22) : Atelier.smallRadius,
+                        .frame(minHeight: 44)
+                        .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(22),
                                                                             style: .continuous))
                 }
                 .foregroundStyle(Atelier.textPrimary)
@@ -1340,10 +1250,10 @@ struct StudyMarksTab: View {
                 Image(systemName: icon).foregroundStyle(tint)
                 Text(title).lineLimit(2).foregroundStyle(Atelier.textPrimary)
                 Spacer()
-                Text(reader.document.pageLabel(page)).font(newLayout ? Atelier.font(14, weight: .bold).monospacedDigit() : Atelier.mono)
-                    .foregroundStyle(newLayout ? NewLayoutInk.accent : Atelier.textTertiary)
+                Text(reader.document.pageLabel(page)).font(Atelier.font(14, weight: .bold).monospacedDigit())
+                    .foregroundStyle(NewLayoutInk.accent)
             }
-            .modifier(NewLayoutCardRow(on: newLayout))
+            .modifier(NewLayoutCardRow())
         }
         .buttonStyle(.plain)
     }

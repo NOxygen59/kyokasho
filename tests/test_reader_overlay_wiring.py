@@ -71,7 +71,7 @@ class ReaderOverlayWiringTests(unittest.TestCase):
 
     def test_library_button_closes_explicitly_and_reader_still_cleans_up(self):
         reader = source("Reader/ReaderScreen.swift")
-        self.assertRegex(reader, r'CapsuleButton\([^\n]*"Bibliothèque"[^\n]*\)\s*\{\s*model\.openDocumentId = nil\s*\}')
+        self.assertRegex(reader, r'NewLayoutRoundButton\([^\n]*"Bibliothèque"[^\n]*\)\s*\{\s*model\.openDocumentId = nil\s*\}')
         self.assertRegex(reader, r"\.onDisappear\s*\{\s*reader\.close\(\)")
         self.assertIn(".id(document.id)", source("Reader/DocumentTabsBar.swift"))
 

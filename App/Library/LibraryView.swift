@@ -27,9 +27,6 @@ struct LibraryView: View {
     @AppStorage(ResourceMonitor.enabledKey) private var monitorEnabled = false
     @AppStorage(ResourceMonitor.shownKey) private var monitorShown = false
     @AppStorage("monitor.detailed") private var monitorDetailed = false
-    /// Nouvelle présentation (PLAN-REFONTE-001, E3). En portrait, la barre compacte reste au-dessus, comme avant.
-    @AppStorage(NewLayout.storageKey) private var newLayoutPreference = NewLayout.defaultEnabled
-    private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showTrash = false
     @State private var analyzing: LibraryDocument?
@@ -73,8 +70,6 @@ struct LibraryView: View {
     @AppStorage(LibrarySpace.storageKey) private var space = LibrarySpace.study
     @State private var scrollAnchors: [LibrarySpace: String] = [:]
     @State private var snapshot: UIView?
-    @AppStorage(PersonalPadLibrary.compactDocumentsKey) private var compactDocuments = true
-    private var usesCompactDocuments: Bool { PersonalPadLibrary.isAvailable && compactDocuments }
     @State private var convertingComics: [LibraryDocument] = []
     @State private var showConvertConfirmation = false
     /// Dossier ouvert sur l'accueil (PLAN-T5-001, E2) ; `nil` : accueil complet. Remis à `nil` au changement d'espace.
@@ -463,12 +458,12 @@ struct LibraryView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 12) {
             ViewThatFits(in: .vertical) {
-                currentSidebarContent
-                ScrollView(showsIndicators: false) { currentSidebarContent }
+                newSidebarContent
+                ScrollView(showsIndicators: false) { newSidebarContent }
             }
             .frame(maxHeight: .infinity, alignment: .top)
             statsCard
-            if newLayout { newSidebarFooter }
+            newSidebarFooter
         }
         .padding(18)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -523,12 +518,9 @@ struct LibraryView: View {
             }
     }
 
-    /// Nouvelle présentation (PLAN-REFONTE-001, E3) : la colonne sert à naviguer. Importer et convertir passent dans le
-    /// bouton « Importer » du haut ; les dossiers y sont listés ; Réviser est mis en avant au-dessus du temps de lecture.
-    @ViewBuilder private var currentSidebarContent: some View {
-        if newLayout { newSidebarContent } else { sidebarContent }
-    }
-
+    /// Colonne de navigation (PLAN-REFONTE-001, E3) : importer et convertir passent dans le bouton « Importer » du haut ;
+    /// les dossiers y sont listés ; Réviser est mis en avant au-dessus du temps de lecture. Seule présentation depuis
+    /// P-28 E3 (décision de NOxygen59 du 12/12/2026).
     private var newSidebarContent: some View {
         VStack(alignment: .leading, spacing: 20) {
             brandHeader
@@ -602,35 +594,6 @@ struct LibraryView: View {
         }
         .buttonStyle(PressScale())
         .accessibilityLabel(Text(verbatim: count > 0 ? "\(accessibility ?? title), \(count)" : accessibility ?? title))
-    }
-
-    private var sidebarContent: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            brandHeader
-            libraryRows
-            studyRows
-            VStack(alignment: .leading, spacing: 8) {
-                AtelierLabel(String(localized: "Importer et convertir")).padding(.bottom, 2)
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                    toolTile(icon: "folder", title: String(localized: "Fichiers"), tint: Atelier.Tint.cloud) { showImportOptions = true }
-                    toolTile(icon: "externaldrive.badge.icloud", title: String(localized: "Google Drive"), tint: Atelier.Tint.cloud) { showDrive = true }
-                    toolTile(icon: "doc.on.doc", title: String(localized: "Fusionner des PDF"), tint: Atelier.Tint.cloud) { showMerge = true }
-                    if space != .manga {
-                        toolTile(icon: "photo.on.rectangle.angled", title: String(localized: "Images vers PDF"), tint: Atelier.Tint.cloud) { showImagesToPDF = true }
-                    }
-                }
-            }
-            HStack(spacing: 8) {
-                if space != .manga {
-                    toolTile(icon: "speedometer", title: String(localized: "Banc d'essai OCR"), tint: Atelier.Tint.japanese) { showBench = true }
-                }
-                toolTile(icon: "trash", title: String(localized: "Corbeille"), tint: Atelier.textSecondary,
-                         count: model.trashedDocuments.count) { showTrash = true }
-                toolTile(icon: "gearshape", title: String(localized: "Réglages"), tint: Atelier.textSecondary) { showSettings = true }
-            }
-            // Avertissement de l'IA locale (RET-018) : dans la partie qui défile, au-dessus du temps de lecture fixé.
-            LocalAIEnergyCard()
-        }
     }
 
     private func sideRow(_ value: Filter, icon: String, title: String, count: Int) -> some View {
@@ -707,35 +670,6 @@ struct LibraryView: View {
         }
     }
 
-    /// Tuile compacte de la colonne de gauche (recette 1.5.8) : icône au-dessus, nom en dessous, pastille en coin.
-    private func toolTile(icon: String, title: String, tint: Color, count: Int? = nil,
-                          action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 5) {
-                Image(systemName: icon).font(Atelier.font(17, weight: .medium)).foregroundStyle(tint)
-                Text(ui: title).font(Atelier.font(12, weight: .medium)).foregroundStyle(Atelier.textPrimary)
-                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
-            }
-            .frame(maxWidth: .infinity, minHeight: 62)
-            .padding(.horizontal, 4).padding(.vertical, 6)
-            .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                if let count, count > 0 {
-                    Text("\(count)").font(Atelier.mono).foregroundStyle(Atelier.onAccentInk.opacity(0.8))
-                        .padding(.horizontal, 6).padding(.vertical, 1)
-                        .background(tint, in: Capsule())
-                        .padding(4)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScale())
-        // Revue D-07 (n°16) : un seul élément, nommé, avec le nombre, et qui reste un bouton.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(count.map { $0 > 0 ? "\(title), \($0)" : title } ?? title)
-        .accessibilityAddTraits(.isButton)
-    }
-
     /// Temps de lecture active, à la place de « Progression XX/XX pages » (RET-037, #52).
     private var statsCard: some View {
         Button { statsTapped() } label: { statsCardBody }
@@ -775,9 +709,7 @@ struct LibraryView: View {
 
     /// Nouvelle présentation (maquette E3) : carte « Aujourd'hui » — minutes lues aujourd'hui, série en cours (mêmes
     /// calculs que le tableau de bord, `ReadingStats` sur 7 jours, espace affiché), puis le total d'avant.
-    @ViewBuilder private var statsCardBody: some View {
-        if newLayout { newStatsCardContent } else { statsCardContent }
-    }
+    private var statsCardBody: some View { newStatsCardContent }
 
     private var newStatsCardContent: some View {
         let now = Date()
@@ -818,30 +750,6 @@ struct LibraryView: View {
         .accessibilityLabel(Text("Aujourd'hui : \(Int(today / 60)) minutes lues, série de \(stats.currentStreak) jours"))
     }
 
-    private var statsCardContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                AtelierLabel(String(localized: "Temps de lecture"))
-                Spacer()
-                Image(systemName: dashboardIcon).font(Atelier.font(12)).foregroundStyle(Atelier.textTertiary)
-            }
-            // Séparé par espace, d'après le journal des séances. Le reste du total, plus ancien que ce journal, reste
-            // compté dans Livres & Manuels.
-            let now = Date()
-            let time = readingTime.breakdown(documents: model.documents + model.trashedDocuments, at: now)
-            Text(ReadingClock.format(space == .manga ? time.manga : time.study(total: readingTime.clock.elapsed(at: now))))
-                .font(Atelier.display(30)).foregroundStyle(Atelier.textPrimary)
-            if space == .study {
-                Text("Manuels \(ReadingClock.format(time.textbook)) · Livres \(ReadingClock.format(time.book))")
-                    .font(Atelier.font(12)).foregroundStyle(Atelier.textSecondary)
-            }
-            Text("livre ouvert à l'écran").font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
-    }
-
     /// Portrait : barre compacte en haut.
     private var compactBar: some View {
         HStack(spacing: 12) {
@@ -880,15 +788,6 @@ struct LibraryView: View {
         reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.6, dampingFraction: 1)
     }
     private var monitorVisible: Bool { monitorEnabled && monitorShown }
-
-    /// Onglets ouverts au-dessus : ils valent pour les deux espaces.
-    private var spaceTabs: some View {
-        HStack(spacing: 8) {
-            spaceTab(.study, title: String(localized: "Livres & Manuels"), icon: "books.vertical")
-            spaceTab(.manga, title: String(localized: "Manga"), icon: "book")
-            Spacer(minLength: 0)
-        }
-    }
 
     /// En-tête de la nouvelle présentation : espaces, recherche, Nouveau dossier, Sélectionner, Importer (avec les
     /// outils de conversion), puis « Reprendre » et le titre de la liste.
@@ -997,48 +896,7 @@ struct LibraryView: View {
 
     private var main: some View {
         VStack(alignment: .leading, spacing: Atelier.gap) {
-            if newLayout {
-                newHeader
-            } else {
-            if usesCompactDocuments {
-                VStack(alignment: .leading, spacing: 5) {
-                    spaceTabs
-                    OpenDocumentsStrip(compact: true, palette: themes.effectiveTheme)
-                }
-            } else {
-                OpenDocumentsStrip(palette: themes.effectiveTheme)
-                spaceTabs
-            }
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 2) {
-                    AtelierLabel(filterTitle, tint: Atelier.Tint.read)
-                    Text("\(filtered.count) document\(filtered.count > 1 ? "s" : "")")
-                        .font(Atelier.display(32)).foregroundStyle(Atelier.textPrimary)
-                }
-                Spacer()
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textTertiary)
-                    TextField("Rechercher", text: $search).foregroundStyle(Atelier.textPrimary)
-                }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .frame(width: 280)
-                .atelierPanel(radius: 22)
-                Button {
-                    folderName = ""
-                    folderNaming = .create(moving: [])
-                } label: { Label("Nouveau dossier", systemImage: "folder.badge.plus") }
-                    .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
-                if !model.documents.isEmpty {
-                    Button {
-                        selecting.toggle()
-                        if !selecting { batch = BatchDeletion() }
-                    } label: { Label(selecting ? String(localized: "Terminé") : String(localized: "Sélectionner"), systemImage: selecting ? "checkmark" : "checklist") }
-                        .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.annotate))
-                }
-                Button { showImportOptions = true } label: { Label("Importer", systemImage: "plus") }
-                    .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.cloud))
-            }
-            }
+            newHeader
             ZStack(alignment: .topTrailing) {
                 VStack(alignment: .leading, spacing: Atelier.gap) {
                     if filtered.isEmpty && folderLayout.tiles.isEmpty && currentFolder == nil {
@@ -1224,7 +1082,7 @@ struct LibraryView: View {
         }
         // Nouvelle présentation : repère des livres déjà ouverts (onglet) ou proposés dans « Reprendre ».
         .overlay(alignment: .topTrailing) {
-            if newLayout && !selecting { resumeMark(document).allowsHitTesting(false) }
+            if !selecting { resumeMark(document).allowsHitTesting(false) }
         }
         .background {
             if PersonalPadLibrary.isAvailable {
@@ -1762,13 +1620,11 @@ struct FolderCard: View {
                 .overlay(RoundedRectangle(cornerRadius: Atelier.corner(12), style: .continuous).strokeBorder(Atelier.hairline))
                 // Nouvelle présentation (maquette E3) : onglet de chemise, pour distinguer un dossier d'un document.
                 .overlay(alignment: .topLeading) {
-                    if NewLayout.isEnabled {
-                        UnevenRoundedRectangleShim(radius: Atelier.corner(8))
-                            .fill(NewLayoutInk.accent.opacity(0.85))
-                            .frame(width: 70, height: 12)
-                            .padding(.leading, 14)
-                            .accessibilityHidden(true)
-                    }
+                    UnevenRoundedRectangleShim(radius: Atelier.corner(8))
+                        .fill(NewLayoutInk.accent.opacity(0.85))
+                        .frame(width: 70, height: 12)
+                        .padding(.leading, 14)
+                        .accessibilityHidden(true)
                 }
             Text(name).font(Atelier.font(15, weight: .semibold)).lineLimit(2)
                 .foregroundStyle(Atelier.textPrimary)

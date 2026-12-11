@@ -64,10 +64,6 @@ struct ReaderScreen: View {
     /// Couleur du mode « Surligner l'OCR » (#23), choisie par appui long sur son bouton.
     @AppStorage("highlight.ocrColor") private var ocrHighlightColor = HighlightColor.yellow
     @State private var pageField = ""
-    /// Nouvelle présentation (PLAN-REFONTE-001, E1) : barre du haut et grande barre du bas à la place de la capsule
-    /// du titre et de la barre d'outils flottante. Lue à chaque affichage ; désactivée, le lecteur reste inchangé.
-    @AppStorage(NewLayout.storageKey) private var newLayoutPreference = NewLayout.defaultEnabled
-    private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference }
     /// Outils d'annotation ouverts dans la nouvelle présentation (Dessiner, Surligner le texte, Le Pencil cherche).
     @State private var annotating = false
     /// Actions des menus Affichage et « … » (voir `ReaderMenuActions`) : aucune ne capture la vue ni le lecteur.
@@ -131,8 +127,8 @@ struct ReaderScreen: View {
             let webAllowed = geo.size.width >= ReaderBarLayout.webPanelMinWindow
             // Fenêtre libre plus large que haute mais étroite : la colonne du panneau (462 pt) ne laisserait pas aux
             // barres leur plancher ; le panneau flotte alors au-dessus des barres, comme en Split View.
-            let dockable = landscape && (!newLayout || geo.size.width >= ReaderBarLayout.studyDockMinWindow)
-            let floatsOverBars = newLayout && (narrow || (landscape && !dockable))
+            let dockable = landscape && geo.size.width >= ReaderBarLayout.studyDockMinWindow
+            let floatsOverBars = narrow || (landscape && !dockable)
             let reservesSide = reservedSide == .web || (reservedSide == .study && dockable)
             let panelWidth: CGFloat = (reservedSide ?? docked) == .web ? 440 : Atelier.panelWidth
             let inset: CGFloat = reservesSide ? Atelier.gap : 0
@@ -149,7 +145,7 @@ struct ReaderScreen: View {
                         OCRHighlightDragLayer(reader: reader, color: ocrHighlightColor)
                         OCRHighlightControls(reader: reader, handlesEscape: !searchCardShown)
                             .frame(maxHeight: .infinity, alignment: .bottom)
-                            .padding(.bottom, chromeVisible ? (newLayout ? 180 : 110) : 24)
+                            .padding(.bottom, chromeVisible ? 180 : 24)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                             // Seules les commandes passent devant le chrome, pas l’aperçu du trait.
                             .zIndex(1)
@@ -158,10 +154,8 @@ struct ReaderScreen: View {
                         // Portrait : la bande des pages s'arrête au bord du panneau d'étude flottant (recette 1.3.2 (59), A11).
                         let trailing = FilmstripLayout.trailingInset(
                             portraitPanelShown: docked == .study && !dockable && !floatsOverBars, panelWidth: panelWidth, gap: Atelier.gap)
-                        Group {
-                            if newLayout { newChrome(filmstripTrailing: trailing, width: documentWidth, webAllowed: webAllowed) } else { chrome(filmstripTrailing: trailing) }
-                        }
-                        .transition(.opacity)
+                        newChrome(filmstripTrailing: trailing, width: documentWidth, webAllowed: webAllowed)
+                            .transition(.opacity)
                     } else {
                         ReaderStatusBadge()
                             .transition(.opacity)
@@ -422,109 +416,6 @@ struct ReaderScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
     }
 
-    private func chrome(filmstripTrailing: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            DocumentTabsBar(current: reader.document.id)
-                .padding(.horizontal, Atelier.gap)
-                .padding(.top, 6)
-            HStack(alignment: .top, spacing: Atelier.gap) {
-                titleCapsule
-                Spacer(minLength: 8)
-                if reader.hasSelection {
-                    HighlightMenu { reader.highlightSelection(color: $0) }
-                        .transition(.scale.combined(with: .opacity))
-                }
-                actionsCapsule
-                    // La capsule garde la hauteur de sa ligne de boutons dans la mise en page : en s'allongeant vers
-                    // le bas (moniteur, puis courbe), elle passe par-dessus la page sans pousser la barre d'outils.
-                    // Taille idéale : la largeur reste celle des boutons (le moniteur s'y adapte, sans élargir).
-                    .fixedSize()
-                    .frame(height: Self.actionsRowHeight, alignment: .top)
-                    .zIndex(1)
-            }
-            .padding(.horizontal, Atelier.gap)
-            .padding(.top, 8)
-            .anchorPreference(key: SearchBarBounds.self, value: .bounds) { $0 }
-            // La palette doit passer devant le conteneur de la barre, frère de cette rangée.
-            .zIndex(reader.hasSelection ? 1 : 0)
-            GeometryReader { area in
-                ZStack(alignment: .topLeading) {
-                    // Lecture visuelle : la barre d'outils n'a rien à proposer (dessin, dictionnaire, surlignage, étude, IA).
-                    if capabilities.annotations {
-                        FloatingToolbar(area: area.size) { vertical in toolItems(vertical: vertical) }
-                    }
-                    if let note = reader.openNote {
-                        NoteWindow(reader: reader, note: note, area: area.size)
-                    }
-                    if reader.placingAnchorFor != nil {
-                        HStack(spacing: 10) {
-                            Text("Touche le mot de la page où ancrer la note").font(Atelier.font(14, weight: .semibold))
-                            Button("Annuler") { reader.placingAnchorFor = nil }.fontWeight(.bold)
-                        }
-                        .foregroundStyle(Atelier.onAccentInk.opacity(0.85))
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(Atelier.Tint.annotate, in: Capsule())
-                        .frame(maxWidth: .infinity, alignment: .top)
-                    }
-                }
-            }
-                .padding(Atelier.gap)
-            if !reader.isDrawing {
-                ZStack(alignment: .bottom) {
-                    if filmstripMounted {
-                        PageFilmstrip(reader: reader)
-                            .overlay(alignment: .topTrailing) {
-                                Button { setFilmstrip(false) } label: {
-                                    Image(systemName: "chevron.down").font(Atelier.font(12, weight: .bold))
-                                        .frame(width: 28, height: 28).foregroundStyle(Atelier.textPrimary)
-                                        .background(Atelier.surfaceHigh, in: Circle())
-                                }
-                                .buttonStyle(PressScale())
-                                .accessibilityLabel("Rentrer la bande des pages")
-                                .offset(x: -10, y: -12)
-                            }
-                            .overlay(alignment: .topLeading) {
-                                if capabilities.pageEditing {
-                                    // #49 : supprimer des pages ferme le lecteur, puis ouvre « Pages du document » sur la page.
-                                    Button { model.requestPageEdit(documentId: reader.document.id, page: reader.focusSource) } label: {
-                                        Image(systemName: "trash").font(Atelier.font(12, weight: .bold))
-                                            .frame(width: 28, height: 28).foregroundStyle(Atelier.textPrimary)
-                                            .background(Atelier.surfaceHigh, in: Circle())
-                                    }
-                                    .buttonStyle(PressScale())
-                                    .accessibilityLabel("Supprimer des pages")
-                                    .offset(x: 10, y: -12)
-                                }
-                            }
-                            .padding(.horizontal, Atelier.gap)
-                            .padding(.bottom, 10)
-                            // Masquée sans être retirée : glissement court et fondu, fondu seul avec « Réduire les animations ».
-                            .offset(y: filmstripVisible || reduceMotion ? 0 : 24)
-                            .opacity(filmstripVisible ? 1 : 0)
-                            .allowsHitTesting(filmstripVisible)
-                            .accessibilityHidden(!filmstripVisible)
-                            // Première ouverture dans la session (bande rangée au lancement) : même mouvement.
-                            .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : 24)))
-                    }
-                    if !filmstripVisible {
-                        Button { setFilmstrip(true) } label: {
-                            Label("Pages", systemImage: "chevron.up").font(Atelier.font(13, weight: .semibold))
-                                .padding(.horizontal, 14).padding(.vertical, 8)
-                                .foregroundStyle(Atelier.textPrimary)
-                                .atelierPanel(radius: 18)
-                        }
-                        .buttonStyle(PressScale())
-                        .padding(.bottom, 10)
-                        .transition(.opacity)
-                    }
-                }
-                .padding(panelOnLeft ? .leading : .trailing, filmstripTrailing)
-                // Suit le panneau qui entre ou sort (le conteneur coupe l'animation des changements de `side`).
-                .animation(panelAnimation, value: filmstripTrailing)
-            }
-        }
-    }
-
     /// Ouvre ou ferme la bande des pages avec l'animation des fenêtres (mêmes réglages que la fenêtre OCR :
     /// « Animer les changements de fenêtre », « Réduire les animations »), puis garde le choix. La bande est en
     /// surimpression : le PDF n'est pas redimensionné, seule la pastille des tâches IA suit. Un appui pendant
@@ -535,101 +426,6 @@ struct ReaderScreen: View {
             filmstripVisible = shown
         }
         filmstripShown = shown
-    }
-
-    private var titleCapsule: some View {
-        HStack(spacing: 4) {
-            CapsuleButton(icon: "chevron.left", label: String(localized: "Bibliothèque")) { model.openDocumentId = nil }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(reader.document.title).font(Atelier.font(15, weight: .semibold)).lineLimit(1)
-                    .foregroundStyle(Atelier.textPrimary)
-                HStack(spacing: 6) {
-                    Text("\(reader.document.pageLabel(reader.currentSourcePage)) / \(reader.document.pageLabel(reader.document.pageCount - 1))")
-                        .font(Atelier.mono)
-                    OCRStatusDot(reader: reader)
-                }
-                .foregroundStyle(Atelier.textSecondary)
-            }
-            .padding(.trailing, 14)
-        }
-        .padding(4)
-        .atelierPanel(radius: 26)
-        .frame(maxWidth: 420, alignment: .leading)
-    }
-
-    /// Hauteur de la ligne de boutons de la capsule d'actions (bouton de 44 pt + marges).
-    static let actionsRowHeight: CGFloat = 52
-
-    /// Capsule d'actions ; le moniteur en est le prolongement vers le bas (captures de NOxygen59, recette 64) : la
-    /// forme s'allonge pour la ligne CPU / RAM / FPS, puis encore pour la courbe, d'un même mouvement.
-    private var actionsCapsule: some View {
-        VStack(spacing: 0) {
-            actionsRow
-            if monitorEnabled && monitorShown {
-                Rectangle().fill(Atelier.hairline).frame(height: 1).padding(.horizontal, 10)
-                    .transition(.opacity)
-                ResourceMonitorPanel(expandsDown: true, fillsWidth: true, embedded: true)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-        }
-        .padding(4)
-        .atelierPanel(radius: 26)
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.9),
-                   value: monitorEnabled && monitorShown)
-    }
-
-    private var actionsRow: some View {
-        HStack(spacing: 0) {
-            pageArrow(left: true)
-            TextField(reader.document.pageLabel(reader.currentSourcePage), text: $pageField)
-                .font(Atelier.mono)
-                .multilineTextAlignment(.center)
-                .keyboardType(.numbersAndPunctuation)
-                .submitLabel(.go)
-                .onSubmit(goToTypedPage)
-                .frame(width: 58)
-                .padding(.vertical, 8)
-                .background(Atelier.surfaceHigh, in: Capsule())
-                .accessibilityLabel("Aller à la page")
-                .padding(.horizontal, 4)
-            pageArrow(left: false)
-            if capabilities.textAnalysis {
-                CapsuleButton(icon: "magnifyingglass", label: String(localized: "Rechercher")) { searchCardShown = true }
-            }
-            CapsuleButton(icon: reader.isCurrentPageBookmarked ? "bookmark.fill" : "bookmark", label: String(localized: "Signet"),
-                          active: reader.isCurrentPageBookmarked) { reader.toggleBookmark() }
-            if capabilities.textAnalysis {
-                // Manga : masqués par défaut, choix propre à ce document ; ailleurs, réglage général (`furigana`, lu ici pour
-                // redessiner le bouton quand il change).
-                let pageFurigana = reader.document.isInMangaSpace ? reader.pageFuriganaOn : furigana
-                CapsuleButton(icon: "character.ja", label: pageFurigana ? String(localized: "Masquer les furigana de la page") : String(localized: "Afficher les furigana de la page"),
-                              active: pageFurigana, tint: Atelier.Tint.japanese) {
-                    if reader.document.isInMangaSpace {
-                        reader.setFurigana(!pageFurigana)
-                    } else {
-                        furigana.toggle()
-                        reader.setFurigana(furigana)
-                    }
-                }
-            }
-            Menu {
-                // Rangé par thème : affichage (pour tous les livres), cette page, ce document.
-                Menu {
-                    displayMenuItems
-                } label: {
-                    Label("Affichage", systemImage: "eye")
-                }
-                moreMenuItems()
-            } label: {
-                Image(systemName: "ellipsis").font(Atelier.font(17, weight: .semibold))
-                    .frame(width: 40, height: 40).foregroundStyle(Atelier.textPrimary)
-            }
-            if capabilities.study {
-                Rectangle().fill(Atelier.hairline).frame(width: 1, height: 22).padding(.horizontal, 4)
-                CapsuleButton(icon: "sidebar.trailing", label: String(localized: "Panneau d'étude"), active: side == .study,
-                              tint: Atelier.Tint.japanese) { toggleStudyPanel() }
-            }
-        }
     }
 
     /// Panneau d'étude : le bouton le rouvre s'il est réduit en pastille, sinon l'ouvre ou le ferme.
@@ -718,7 +514,7 @@ struct ReaderScreen: View {
                         Label("Cette page", systemImage: "doc")
                     }
                 }
-                if newLayout && capabilities.study && capabilities.textAnalysis {
+                if capabilities.study && capabilities.textAnalysis {
                     Button { [menuActions] in menuActions.perform?(.textTab) } label: { Label("Texte de la page", systemImage: "character.ja") }
                     Button { [menuActions] in menuActions.perform?(.vocabTab) } label: { Label("Dictionnaire", systemImage: "character.book.closed.ja") }
                 }
@@ -793,10 +589,10 @@ struct ReaderScreen: View {
         }
     }
 
-    // MARK: Nouvelle présentation (PLAN-REFONTE-001, E1)
+    // MARK: Barres du lecteur (PLAN-REFONTE-001, E1 ; seule présentation depuis P-28 E3)
 
     /// Barre du haut (bibliothèque, onglets, actions, Étudier) et grande barre du bas (Lire, Annoter, 辞, ふりがな,
-    /// pages, IA, navigateur). Mêmes actions que l'ancienne présentation ; seule la disposition change.
+    /// pages, IA, navigateur).
     private func newChrome(filmstripTrailing: CGFloat, width: CGFloat, webAllowed: Bool) -> some View {
         // Largeur offerte aux barres : la variante (libellés ou icônes) est choisie d'après elle, sans `ViewThatFits`.
         let barWidth = width - filmstripTrailing - Atelier.gap * 2
@@ -1141,84 +937,6 @@ struct ReaderScreen: View {
                                    filled: true, size: 56) { [menuActions] in menuActions.perform?(.pageArrow(left: left)) }
     }
 
-    private func railDivider(_ vertical: Bool) -> some View {
-        Rectangle().fill(Atelier.hairline)
-            .frame(width: vertical ? 26 : 1, height: vertical ? 1 : 26)
-            .padding(vertical ? .vertical : .horizontal, 2)
-    }
-
-    /// Outils, une couleur par fonction : lecture, annotation, japonais, IA.
-    @ViewBuilder
-    private func toolItems(vertical: Bool) -> some View {
-            ToolButton(icon: "hand.point.up.left", label: String(localized: "Lire"), tint: Atelier.Tint.read, active: !reader.isDrawing) {
-                if reader.isDrawing { reader.setDrawing(false) }
-            }
-            ToolButton(icon: "pencil.tip", label: String(localized: "Dessiner (Apple Pencil)"), tint: Atelier.Tint.annotate,
-                       active: reader.isDrawing) {
-                reader.setDrawing(!reader.isDrawing)
-            }
-            railDivider(vertical)
-            Button {
-                reader.lookupMode.toggle()
-                if reader.isDrawing { reader.setDrawing(false) }
-                if !reader.lookupMode { reader.endLookup() }
-            } label: {
-                Text("辞").font(.custom("HiraMinProN-W6", size: 21))
-                    .frame(width: 46, height: 46)
-                    .foregroundStyle(reader.lookupMode ? Atelier.onAccentInk.opacity(0.85) : Atelier.textPrimary)
-                    .background(reader.lookupMode ? Atelier.Tint.japanese : Color.clear,
-                                in: RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous))
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressScale())
-            .accessibilityLabel("Dictionnaire au toucher")
-            // Survol au curseur : visible dès que la page a du texte (intégré ou analysé par l'OCR).
-            if reader.pageHasText {
-                ToolButton(icon: "cursorarrow.rays", label: String(localized: "Dictionnaire au survol (curseur)"),
-                           tint: Atelier.Tint.japanese, active: reader.hoverLookup) {
-                    reader.hoverLookup.toggle()
-                    if !reader.hoverLookup { reader.endLookup() }
-                }
-            }
-            // Surligner en glissant sur les zones de l'OCR (#23) ; appui long : couleur.
-            ToolButton(icon: "highlighter", label: String(localized: "Surligner l'OCR en glissant"), tint: Color(ocrHighlightColor.uiColor),
-                       active: reader.ocrHighlightMode) {
-                reader.setOCRHighlightMode(!reader.ocrHighlightMode)
-            }
-            .contextMenu {
-                Picker("Couleur", selection: $ocrHighlightColor) {
-                    ForEach(HighlightColor.allCases, id: \.self) { Text(Self.colorName($0)).tag($0) }
-                }
-            }
-            // Pencil → dictionnaire : seulement si l'option est activée dans les réglages.
-            if pencilOption {
-                ToolButton(icon: "applepencil", label: String(localized: "Le Pencil cherche dans le dictionnaire"),
-                           tint: Atelier.Tint.japanese, active: reader.pencilLookup) {
-                    reader.pencilLookup.toggle()
-                    if reader.pencilLookup, reader.isDrawing { reader.setDrawing(false) }
-                }
-            }
-            railDivider(vertical)
-            ToolButton(icon: "character.ja", label: String(localized: "Texte de la page"), tint: Atelier.Tint.japanese,
-                       active: side == .study && studyTab == .text) { openStudy(.text) }
-            ToolButton(icon: "character.book.closed.ja", label: String(localized: "Dictionnaire"), tint: Atelier.Tint.japanese,
-                       active: side == .study && studyTab == .vocab) { openStudy(.vocab) }
-            railDivider(vertical)
-            ToolButton(icon: "sparkles", label: String(localized: "Page vers IA"), tint: Atelier.Tint.ai) { sheet = .ai }
-            ToolButton(icon: "globe", label: String(localized: "Navigateur à côté"), tint: Atelier.Tint.ai, active: side == .web) {
-                side = side == .web ? nil : .web
-            }
-    }
-
-    /// Flèche à côté du champ « page » (#19) : la gauche recule en lecture gauche → droite, avance en droite → gauche.
-    private func pageArrow(left: Bool) -> some View {
-        let forward = (reader.settings.direction == .rightToLeft) == left
-        return CapsuleButton(icon: left ? "chevron.left" : "chevron.right",
-                             label: forward ? String(localized: "Page suivante") : String(localized: "Page précédente")) {
-            forward ? reader.next() : reader.previous()
-        }
-    }
-
     static func colorName(_ color: HighlightColor) -> String {
         switch color {
         case .yellow: return String(localized: "Jaune")
@@ -1412,51 +1130,6 @@ struct FilmstripCell: View {
         } else {
             thumbnails.thumbnail(documentId: documentId, fileURL: fileURL, page: page, width: 120) { image = $0 }
         }
-    }
-}
-
-/// Pastille d'état OCR à côté du numéro de page.
-struct OCRStatusDot: View {
-    @ObservedObject var reader: ReaderController
-    /// Moteur affiché, gardé un instant quand le résultat OCR est effacé au changement de page (RET-041, #60).
-    @State private var engine: String?
-    @State private var clearTask: Task<Void, Never>?
-
-    var body: some View {
-        Group {
-            switch reader.ocrState {
-            case .running:
-                HStack(spacing: 4) { ProgressView().controlSize(.mini).tint(Atelier.Tint.japanese); Text("lecture…") }
-                    .font(Atelier.font(11))
-            case .failed:
-                Label("OCR", systemImage: "exclamationmark.triangle.fill").font(Atelier.font(11)).foregroundStyle(.orange)
-            case .idle:
-                if let engine {
-                    HStack(spacing: 4) {
-                        Circle().fill(Atelier.Tint.japanese).frame(width: 6, height: 6)
-                        Text(OCREngineID.displayName(engine)).font(Atelier.font(11))
-                    }
-                }
-            }
-        }
-        .onAppear { engine = reader.ocrPage?.engine }
-        .onChange(of: reader.ocrPage?.engine) { incoming in
-            switch OCRPillHold.step(shown: engine, incoming: incoming) {
-            case .show(let shown):
-                clearTask?.cancel()
-                engine = shown
-            case .holdThenClear:
-                clearTask?.cancel()
-                clearTask = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: UInt64(OCRPillHold.holdDelay * 1_000_000_000))
-                    // Toujours rien pour la nouvelle page : la pastille disparaît.
-                    if !Task.isCancelled, reader.ocrPage == nil { engine = nil }
-                }
-            case .keep:
-                break
-            }
-        }
-        .onDisappear { clearTask?.cancel() }
     }
 }
 

@@ -52,8 +52,8 @@ enum Atelier {
         AppStyle.current.usesMaterials ? AnyShapeStyle(base) : AnyShapeStyle(surface)
     }
     static let gap: CGFloat = 14
-    /// Panneau d'étude ancré : 420 pt dans la nouvelle présentation (maquette E0), 372 sinon.
-    static var panelWidth: CGFloat { NewLayout.isEnabled ? 420 : 372 }
+    /// Panneau d'étude ancré (maquette E0).
+    static let panelWidth: CGFloat = 420
 
     // MARK: Typographie
 
@@ -225,37 +225,6 @@ struct AtelierLabel: View {
     }
 }
 
-/// Bouton d'outil carré (barre d'outils verticale).
-struct ToolButton: View {
-    let icon: String
-    let label: String
-    var tint: Color = Atelier.Tint.read
-    var active = false
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(Atelier.font(19, weight: .medium))
-                .frame(width: 46, height: 46)
-                .foregroundStyle(active ? Atelier.onAccentInk.opacity(0.85) : Atelier.textPrimary)
-                .background {
-                    RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous)
-                        .fill(active ? tint : Color.clear)
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    if !active {
-                        Circle().fill(tint).frame(width: 5, height: 5).offset(x: -6, y: -6)
-                    }
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScale())
-        .accessibilityLabel(label)
-        .help(label)
-    }
-}
-
 /// Bouton rond d'une capsule (barre du haut).
 struct CapsuleButton: View {
     let icon: String
@@ -308,37 +277,3 @@ struct GridBackground: View {
     }
 }
 
-/// Onglets en pastilles (panneau d'étude, filtres).
-struct PillTabs<T: Hashable>: View {
-    let items: [(T, String, String)]   // valeur, icône, titre
-    @Binding var selection: T
-    var tint: Color = Atelier.Tint.read
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(items.indices, id: \.self) { i in
-                let (value, icon, title) = items[i]
-                let on = value == selection
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { selection = value }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: icon).font(Atelier.font(13, weight: .semibold))
-                        // Nom seulement sur l'onglet actif : jamais coupé, même dans un panneau étroit.
-                        if on { Text(ui: title).font(Atelier.font(13, weight: .semibold)).lineLimit(1).fixedSize() }
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 7)
-                    .frame(maxWidth: on ? .infinity : nil)
-                    .frame(minWidth: 40)
-                    .foregroundStyle(on ? Atelier.onAccentInk.opacity(0.85) : Atelier.textSecondary)
-                    .background(on ? tint : Color.clear, in: Capsule())
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(title)
-            }
-        }
-        .padding(4)
-        .background(Atelier.surfaceHigh, in: Capsule())
-    }
-}

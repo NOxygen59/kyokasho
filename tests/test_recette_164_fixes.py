@@ -62,7 +62,7 @@ class Recette164FixesTests(unittest.TestCase):
             screen.split("private func bottomTools(", 1)[1].split("private func bottomTail(", 1)[0],
             screen.split("private func annotationTools(", 1)[1].split("private enum AnnotationTool", 1)[0],
             screen.split("private func newActionsCapsule(", 1)[1].split("if monitorEnabled && monitorShown", 1)[0],
-            screen.split("private func newPageArrow(", 1)[1].split("private func railDivider", 1)[0],
+            screen.split("private func newPageArrow(", 1)[1].split("static func colorName", 1)[0],
         ]
         for body in bodies:
             for action in ("selectAnnotationTool(", "stopAnnotating()", "startAnnotating()", "reader.toggleBookmark()",

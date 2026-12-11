@@ -139,13 +139,10 @@ struct NewLayoutTabs<T: Hashable>: View {
     }
 }
 
-/// Enveloppe d'un panneau : carte claire de la nouvelle présentation, ou panneau Atelier d'origine.
+/// Enveloppe d'un panneau : carte claire.
 struct NewLayoutPanel: ViewModifier {
-    let on: Bool
-
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if on { content.newLayoutBar(radius: Atelier.corner(22)) } else { content.atelierPanel() }
+        content.newLayoutBar(radius: Atelier.corner(22))
     }
 }
 
@@ -250,37 +247,23 @@ private struct PageGridThumbnail: View {
     }
 }
 
-/// Croix du panneau : rond de 36 pt dans une zone de 44 pt en nouvelle présentation ; **rien** de changé sinon.
+/// Croix du panneau : rond de 36 pt dans une zone de 44 pt.
 struct NewLayoutCloseTarget: ViewModifier {
-    let on: Bool
-
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if on {
-            content.frame(width: 36, height: 36)
-                .background(Atelier.surfaceHigh, in: Circle())
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        } else {
-            content
-        }
+        content.frame(width: 36, height: 36)
+            .background(Atelier.surfaceHigh, in: Circle())
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 }
 
-/// Ligne en carte (notes, repères) dans la nouvelle présentation ; inchangée sinon.
+/// Ligne en carte (notes, repères).
 struct NewLayoutCardRow: ViewModifier {
-    let on: Bool
-
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if on {
-            content.padding(12)
-                .frame(minHeight: 44)
-                .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
-                .contentShape(Rectangle())
-        } else {
-            content
-        }
+        content.padding(12)
+            .frame(minHeight: 44)
+            .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
+            .contentShape(Rectangle())
     }
 }
 
