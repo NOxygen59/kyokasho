@@ -19,17 +19,17 @@ final class ChatExportTests: XCTestCase {
 
     func testNoAnswerTurnIsAnAppNotice() {
         // P-24 : sans réponse du modèle, l'état et les avis ne sont pas présentés comme une réponse ; marque invisible ôtée.
-        let turns = [ChatExport.Turn(fromUser: false, text: ChatThinking.noAnswerMark + "(pas de réponse)\n\nAvis", appNotice: true)]
+        let turns = [ChatExport.Turn(fromUser: false, text: ChatThinking.appMark + "(pas de réponse)\n\nAvis", appNotice: true)]
         let text = ChatExport.markdown(title: "T", document: nil, date: Date(), turns: turns)
         XCTAssertTrue(text.contains("## Avis de l'app\n\n(pas de réponse)\n\nAvis\n"))
         XCTAssertFalse(text.contains("## Réponse"))
-        XCTAssertFalse(text.contains(ChatThinking.noAnswerMark))
+        XCTAssertFalse(text.contains(ChatThinking.appMark))
     }
 
     func testMarkInsideOrdinaryTextIsKept() {
         let text = ChatExport.markdown(title: "T", document: nil, date: Date(),
-                                       turns: [ChatExport.Turn(fromUser: true, text: "a" + ChatThinking.noAnswerMark + "b")])
-        XCTAssertTrue(text.contains("a" + ChatThinking.noAnswerMark + "b"))
+                                       turns: [ChatExport.Turn(fromUser: true, text: "a" + ChatThinking.appMark + "b")])
+        XCTAssertTrue(text.contains("a" + ChatThinking.appMark + "b"))
     }
 
     func testWithoutDocument() {

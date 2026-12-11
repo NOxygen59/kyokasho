@@ -28,8 +28,8 @@ public enum ChatExport {
         lines += ["Exporté le \(formatter.string(from: date))", ""]
         for turn in turns where !turn.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             lines += ["## " + (turn.fromUser ? "Question" : turn.appNotice ? "Avis de l'app" : "Réponse"), "",
-                      turn.appNotice && turn.text.hasPrefix(ChatThinking.noAnswerMark)
-                          ? String(turn.text.dropFirst(ChatThinking.noAnswerMark.count)) : turn.text, ""]
+                      turn.appNotice && turn.text.hasPrefix(ChatThinking.appMark)
+                          ? String(turn.text.dropFirst(ChatThinking.appMark.count)) : turn.text, ""]
         }
         return lines.joined(separator: "\n")
     }

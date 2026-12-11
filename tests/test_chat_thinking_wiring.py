@@ -21,7 +21,7 @@ class ChatThinkingWiring(unittest.TestCase):
             self.assertIn(fragment, VIEW)
 
     def test_tags_written_around_model_output_only(self):
-        self.assertIn("if thinkingOn { messages[index].text += ChatThinking.open }", VIEW)
+        self.assertIn("if thinkingOn { messages[index].text += ChatThinking.start }", VIEW)
         self.assertIn("messages[index].text = ChatThinking.closed(messages[index].text)", VIEW)
         self.assertEqual(VIEW.count("for try await chunk in chat.stream(prompt"), 0)
         self.assertIn("if m.role == .assistant { m.text = answerPart(m.text) }", VIEW)
@@ -33,13 +33,16 @@ class ChatThinkingWiring(unittest.TestCase):
 
     def test_app_notices_are_not_an_answer(self):
         self.assertIn("if !refused && !answered { messages[index].text = ChatThinking.prefixingAnswer(", VIEW)
-        self.assertIn("return !answer.isEmpty && !answer.hasPrefix(ChatThinking.noAnswerMark)", VIEW)
+        self.assertIn("return !answer.isEmpty && !answer.hasPrefix(ChatThinking.appMark)", VIEW)
 
     def test_empty_answer_exports_the_notice(self):
         self.assertIn("text: m.role == .user ? m.text : (answer.isEmpty ? Self.noAnswer : answer)", VIEW)
 
+    def test_imported_models_never_folded(self):
+        self.assertIn("thinkingOn = ModelSpec.isQwen35Family(spec.id) && !LocalModels.isLocal(spec.id) && loaded.thinking", VIEW)
+
     def test_mark_only_from_the_app(self):
-        self.assertIn("chunk.replacingOccurrences(of: ChatThinking.noAnswerMark, with: \"\")", VIEW)
+        self.assertIn("chunk.replacingOccurrences(of: ChatThinking.appMark, with: \"\")", VIEW)
 
     def test_diagnostic_counts_reasoning(self):
         self.assertIn('counts.append(DiagnosticCount("reflexion", 1))', VIEW)

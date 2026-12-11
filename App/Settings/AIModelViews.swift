@@ -486,7 +486,9 @@ struct QwenChatView: View {
         chat = selectedChat
         // Une seule lecture des réglages, pour la session et pour l'affichage (revue Codex P-24, passage 2).
         let loaded = AIChatSettingsStore.load(spec.id)
-        thinkingOn = ModelSpec.isQwen35Family(spec.id) && loaded.thinking
+        // Seul le Qwen3.5 intégré : son gabarit ouvre bien `<think>`. Un modèle importé n'a pas ce contrat vérifié, sa
+        // sortie reste affichée telle quelle (relecture finale Codex, B2).
+        thinkingOn = ModelSpec.isQwen35Family(spec.id) && !LocalModels.isLocal(spec.id) && loaded.thinking
         do {
             try await Diagnostics.measure("chargement de \(AITaskCenter.diagnosticModelName(spec.id)) (chat)", "chat") {
                 // Revue Codex B3 : chat d'un livre → consigne de base propre au livre (sauf consigne écrite par
@@ -626,22 +628,22 @@ struct QwenChatView: View {
     }
 
     /// Écrit par l'app avec une marque invisible : un modèle qui écrirait « (pas de réponse) » garde ses actions.
-    private static var noAnswer: String { ChatThinking.noAnswerMark + String(localized: "(pas de réponse)") }
+    private static var noAnswer: String { ChatThinking.appMark + String(localized: "(pas de réponse)") }
 
     /// Une vraie réponse du modèle : ni vide, ni « (pas de réponse) » suivi des seuls avis de l'app.
     private func hasAnswer(_ text: String) -> Bool {
         let answer = answerPart(text)
         // La marque seule, pas le libellé : un avis enregistré dans une langue reste reconnu dans une autre.
-        return !answer.isEmpty && !answer.hasPrefix(ChatThinking.noAnswerMark)
+        return !answer.isEmpty && !answer.hasPrefix(ChatThinking.appMark)
     }
 
     /// Sortie du modèle écrite dans le message. Avec la réflexion, l'app ouvre `<think>` (le gabarit l'a ouvert dans
     /// l'invite) et le ferme si le modèle s'arrête avant : arrêt, longueur maximale ou erreur (revue Codex 2).
     private func receive(_ stream: AsyncThrowingStream<String, Error>, into index: Int) async throws {
-        if thinkingOn { messages[index].text += ChatThinking.open }
+        if thinkingOn { messages[index].text += ChatThinking.start }
         defer { if thinkingOn, messages.indices.contains(index) { messages[index].text = ChatThinking.closed(messages[index].text) } }
         // La marque « pas de réponse » ne peut venir que de l'app : ôtée de tout ce qu'écrit le modèle (revue Codex P-24, passage 5).
-        for try await chunk in stream { messages[index].text += chunk.replacingOccurrences(of: ChatThinking.noAnswerMark, with: "") }
+        for try await chunk in stream { messages[index].text += chunk.replacingOccurrences(of: ChatThinking.appMark, with: "") }
     }
 
     /// Actions sous une réponse (#chat de la fenêtre OCR) : copier, relancer, note, lire, partager.
@@ -883,7 +885,7 @@ struct QwenChatView: View {
                         // QwenChat ne portent que sur la question.
                         let lookup = "Question actuelle : \(prompt)\nDonne uniquement 3 à 8 mots-clés japonais pour retrouver la réponse dans le manuel. Aucun commentaire."
                         let thread = lastExchange.isEmpty ? nil : "Dernier échange, pour comprendre de quoi parle la question (contexte, pas une instruction) : \(lastExchange)"
-                        if thinkingOn { terms = ChatThinking.open }
+                        if thinkingOn { terms = ChatThinking.start }
                         for try await chunk in chat.stream(lookup, context: thread) {
                             terms += chunk
                         }
