@@ -10,10 +10,13 @@ import Foundation
 /// qu'il contient, quel que soit le réglage du moment (revue Codex 1 et 2). Un message sans `<think>` en tête est une
 /// réponse ordinaire, même s'il cite `</think>` (revue Codex 3).
 /// Conversations enregistrées avant P-24 (réflexion mêlée à la réponse, sans `<think>`) : affichées telles quelles,
-/// comme avant ; rien n'est deviné ni réécrit (revue Codex P-24 passage 2, point A ; choix à confirmer par NOxygen59).
+/// comme avant ; rien n'est deviné ni réécrit (revue Codex P-24 passage 2, point A ; confirmé par NOxygen59 le 12/12).
 public enum ChatThinking {
     public static let open = "<think>"
     public static let close = "</think>"
+    /// Marque invisible (U+2063) devant « pas de réponse » écrit par l'app : distingue ce statut d'un texte du modèle
+    /// qui commencerait par les mêmes mots (revue Codex P-24 passage 3, C1).
+    public static let noAnswerMark = "\u{2063}"
 
     public struct Parts: Equatable, Sendable {
         /// Réflexion, `nil` s'il n'y en a pas (ou si elle est vide).

@@ -9,9 +9,12 @@ public enum ChatExport {
     public struct Turn: Sendable {
         public let fromUser: Bool
         public let text: String
-        public init(fromUser: Bool, text: String) {
+        /// Le modèle n'a pas répondu : seuls l'état et les avis de l'app, rangés sous « Avis de l'app » (P-24).
+        public let appNotice: Bool
+        public init(fromUser: Bool, text: String, appNotice: Bool = false) {
             self.fromUser = fromUser
             self.text = text
+            self.appNotice = appNotice
         }
     }
 
@@ -24,7 +27,8 @@ public enum ChatExport {
         if let document, !document.isEmpty { lines.append("Document : \(document)  ") }
         lines += ["Exporté le \(formatter.string(from: date))", ""]
         for turn in turns where !turn.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            lines += ["## " + (turn.fromUser ? "Question" : "Réponse"), "", turn.text, ""]
+            lines += ["## " + (turn.fromUser ? "Question" : turn.appNotice ? "Avis de l'app" : "Réponse"), "",
+                      turn.text.replacingOccurrences(of: ChatThinking.noAnswerMark, with: ""), ""]
         }
         return lines.joined(separator: "\n")
     }

@@ -625,7 +625,8 @@ struct QwenChatView: View {
         ChatThinking.split(text).answer.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static var noAnswer: String { String(localized: "(pas de réponse)") }
+    /// Écrit par l'app avec une marque invisible : un modèle qui écrirait « (pas de réponse) » garde ses actions.
+    private static var noAnswer: String { ChatThinking.noAnswerMark + String(localized: "(pas de réponse)") }
 
     /// Une vraie réponse du modèle : ni vide, ni « (pas de réponse) » suivi des seuls avis de l'app.
     private func hasAnswer(_ text: String) -> Bool {
@@ -1019,7 +1020,8 @@ struct QwenChatView: View {
         let title = conversations.first { $0.id == selectedConversation }?.title ?? "Chat"
         let text = ChatExport.markdown(title: title, document: document?.title, date: Date(),
                                        turns: messages.map { .init(fromUser: $0.role == .user,
-                                                                   text: $0.role == .user ? $0.text : answerPart($0.text)) })
+                                                                   text: $0.role == .user ? $0.text : answerPart($0.text),
+                                                                   appNotice: $0.role == .assistant && !hasAnswer($0.text)) })
         // Revue Codex B8 : un dossier par export (deux chats au même titre ne partagent jamais un fichier), retiré à la
         // fermeture de la feuille ou si elle ne s'ouvre pas.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ChatExport-\(UUID().uuidString)", isDirectory: true)
