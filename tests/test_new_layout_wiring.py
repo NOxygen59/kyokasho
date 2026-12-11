@@ -152,7 +152,11 @@ class NewLayoutWiringTests(unittest.TestCase):
         # pendant Dessiner (barre du bas masquée) par le menu ⋯, via le relais.
         reader = source("Reader/ReaderScreen.swift")
         chrome = reader.split("private func newChrome(", 1)[1].split("GeometryReader { area in", 1)[0]
-        self.assertIn("if !top.slim { OCRStatusDot(reader: reader) }", chrome)
+        self.assertIn("OCRStatusDot(reader: reader, compact: top.slim)", chrome)
+        self.assertIn("width: width - Atelier.gap * 2 - OCRStatusDot.reservedWidth", reader)
+        # Pendant Dessiner : IA, navigateur et flèches de page passent dans ⋯ (barre du bas masquée).
+        self.assertIn("let aiAndWebInMenu = barWidth < ReaderBarLayout.aiAndWebInMenuBelow || reader.isDrawing", reader)
+        self.assertIn("drawingArrows: reader.isDrawing ? reader.settings.direction == .rightToLeft : nil", reader)
         self.assertIn("OCRPillHold.step(shown: engine, incoming: incoming)", reader)
         self.assertIn('menuActions.perform?(.goToPage) } label: { Label("Aller à la page…"', reader)
         self.assertIn('case .goToPage: pageField = ""; goToPageShown = true', reader)

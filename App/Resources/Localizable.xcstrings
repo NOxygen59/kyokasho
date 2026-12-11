@@ -7998,46 +7998,46 @@
         }
       }
     },
-    "Active 辞 dans la barre d'outils, puis touche un mot de la page. Avec une souris ou un trackpad, tiens Maj et passe le curseur sur le mot.": {
+    "Active 辞 dans la barre du bas, puis touche un mot de la page. Avec une souris ou un trackpad, tiens Maj et passe le curseur sur le mot.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on 辞 in the toolbar, then tap a word on the page. With a mouse or trackpad, hold Shift and move the pointer over the word."
+            "value": "Turn on 辞 in the bottom bar, then tap a word on the page. With a mouse or trackpad, hold Shift and move the pointer over the word."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active 辞 dans la barre d'outils, puis touche un mot de la page. Avec une souris ou un trackpad, tiens Maj et passe le curseur sur le mot."
+            "value": "Active 辞 dans la barre du bas, puis touche un mot de la page. Avec une souris ou un trackpad, tiens Maj et passe le curseur sur le mot."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开工具栏中的「辞」，然后轻点页面上的词。使用鼠标或触控板时，按住 Shift 并把指针移到词上。"
+            "value": "打开底部栏中的「辞」，然后轻点页面上的词。使用鼠标或触控板时，按住 Shift 并把指针移到词上。"
           }
         }
       }
     },
-    "Active le surligneur dans la barre d'outils, puis glisse sur le texte. Un appui long sur ce bouton change la couleur ; toucher un surlignage permet de le copier ou de le supprimer.": {
+    "Touche Annoter dans la barre du bas, puis Surligner le texte, et glisse sur le texte. Un appui long sur ce bouton change la couleur ; toucher un surlignage permet de le copier ou de le supprimer.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on the highlighter in the toolbar, then drag over the text. Press and hold that button to change the colour; tap a highlight to copy or delete it."
+            "value": "Tap Annotate in the bottom bar, then Highlight text, and drag over the text. Press and hold that button to change the colour; tap a highlight to copy or delete it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active le surligneur dans la barre d'outils, puis glisse sur le texte. Un appui long sur ce bouton change la couleur ; toucher un surlignage permet de le copier ou de le supprimer."
+            "value": "Touche Annoter dans la barre du bas, puis Surligner le texte, et glisse sur le texte. Un appui long sur ce bouton change la couleur ; toucher un surlignage permet de le copier ou de le supprimer."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开工具栏中的荧光笔，然后在文字上拖动。长按该按钮可更换颜色；轻点一处高亮可复制或删除它。"
+            "value": "轻点底部栏中的“批注”，再点“高亮文字”，然后在文字上拖动。长按该按钮可更换颜色；轻点一处高亮可复制或删除它。"
           }
         }
       }
@@ -8064,24 +8064,24 @@
         }
       }
     },
-    "Active le crayon dans la barre d'outils pour dessiner avec l'Apple Pencil. Le bouton main revient à la lecture.": {
+    "Touche Annoter dans la barre du bas, puis Dessiner, pour écrire avec l'Apple Pencil. Lire revient à la lecture.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on the pen in the toolbar to draw with the Apple Pencil. The hand button goes back to reading."
+            "value": "Tap Annotate in the bottom bar, then Draw, to write with the Apple Pencil. Read goes back to reading."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active le crayon dans la barre d'outils pour dessiner avec l'Apple Pencil. Le bouton main revient à la lecture."
+            "value": "Touche Annoter dans la barre du bas, puis Dessiner, pour écrire avec l'Apple Pencil. Lire revient à la lecture."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开工具栏中的画笔即可用 Apple Pencil 书写。手形按钮可返回阅读。"
+            "value": "轻点底部栏中的“批注”，再点“绘制”，即可用 Apple Pencil 书写。点“阅读”返回阅读。"
           }
         }
       }

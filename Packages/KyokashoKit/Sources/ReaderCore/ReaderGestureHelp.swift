@@ -9,15 +9,15 @@ import Foundation
 /// Contenu sans SwiftUI pour être testé sur Mac. **Chaque ligne décrit un geste réellement branché** ; sa référence
 /// dans le code est notée ici. Qui modifie un geste du lecteur met cette liste à jour, sinon l'aide ment :
 /// - tourner la page : `ReaderController.handleSwipe` (glisser, sens selon le sens de lecture), flèches ‹ › de la
-///   barre (`ReaderScreen.pageArrow`), touches ← → (`ReaderArrowKeys`) ; en défilement continu, PDFKit fait défiler ;
+///   barre du bas (`ReaderScreen.newPageArrow`), touches ← → (`ReaderArrowKeys`) ; en défilement continu, PDFKit fait défiler ;
 /// - barres : `ReaderController.handleTap` (dernier cas : `barsVisible.toggle()`), flèche `ReaderScreen.restoreBarsButton` ;
 /// - zoom : `ReaderController.handleDoubleTap` (réglage `doubleTapZoom`), pincement de PDFKit ; page agrandie, le
 ///   glisser ne tourne plus la page (`handleSwipe`, garde d'échelle) ;
 /// - sélection : `ReaderController.handleLongPress` (mot, puis extension en glissant) ; un toucher l'efface (`handleTap`) ;
-/// - dictionnaire : bouton 辞 (`lookupMode`) puis toucher (`handleTap`) ; Maj + survol au curseur (`handleHover`) ;
-/// - surligneur : `ReaderController.handleHighlightPan` (bouton surligneur, appui long sur le bouton : couleur) ;
+/// - dictionnaire : bouton 辞 de la barre du bas (`lookupMode`) puis toucher (`handleTap`) ; Maj + survol au curseur (`handleHover`) ;
+/// - surligneur : `ReaderController.handleHighlightPan` (Annoter, puis « Surligner le texte » ; appui long : couleur) ;
 ///   toucher un surlignage ouvre « Copier le texte / Supprimer » (`handleTap`, `ReaderScreen`) ;
-/// - dessin : bouton crayon (`ReaderController.setDrawing`), toile PencilKit (`InkPageView`, fichier `InkOverlay.swift`).
+/// - dessin : Annoter, puis « Dessiner » (`ReaderController.setDrawing`), toile PencilKit (`InkPageView`, fichier `InkOverlay.swift`).
 ///
 /// Rien n'est enregistré : la liste est recalculée à chaque ouverture d'après le document et ses réglages.
 public enum ReaderGestureHelp {
@@ -70,17 +70,17 @@ public enum ReaderGestureHelp {
                               detail: String(localized: "Sur une page qui contient du texte, appuie longuement sur un mot, puis glisse sans lever le doigt pour étendre la sélection. Un toucher ailleurs l'efface.", bundle: .main)))
             items.append(Item(kind: .lookup, icon: "character.book.closed",
                               title: String(localized: "Chercher un mot dans le dictionnaire", bundle: .main),
-                              detail: String(localized: "Active 辞 dans la barre d'outils, puis touche un mot de la page. Avec une souris ou un trackpad, tiens Maj et passe le curseur sur le mot.", bundle: .main)))
+                              detail: String(localized: "Active 辞 dans la barre du bas, puis touche un mot de la page. Avec une souris ou un trackpad, tiens Maj et passe le curseur sur le mot.", bundle: .main)))
         }
         if context.textAnalysis && context.annotations {
             items.append(Item(kind: .highlight, icon: "highlighter",
                               title: String(localized: "Surligner", bundle: .main),
-                              detail: String(localized: "Active le surligneur dans la barre d'outils, puis glisse sur le texte. Un appui long sur ce bouton change la couleur ; toucher un surlignage permet de le copier ou de le supprimer.", bundle: .main)))
+                              detail: String(localized: "Touche Annoter dans la barre du bas, puis Surligner le texte, et glisse sur le texte. Un appui long sur ce bouton change la couleur ; toucher un surlignage permet de le copier ou de le supprimer.", bundle: .main)))
         }
         if context.annotations {
             items.append(Item(kind: .draw, icon: "pencil.tip",
                               title: String(localized: "Écrire sur la page", bundle: .main),
-                              detail: String(localized: "Active le crayon dans la barre d'outils pour dessiner avec l'Apple Pencil. Le bouton main revient à la lecture.", bundle: .main)))
+                              detail: String(localized: "Touche Annoter dans la barre du bas, puis Dessiner, pour écrire avec l'Apple Pencil. Lire revient à la lecture.", bundle: .main)))
         }
         return items
     }

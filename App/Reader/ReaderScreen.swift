@@ -484,8 +484,20 @@ struct ReaderScreen: View {
 
     /// Menu « … » : cette page, notes, moniteur, DeepL, aide, réglages du document. En fenêtre étroite, il reçoit aussi
     /// les boutons retirés des barres (PLAN-FENETRES-001, DEC-02 et DEC-03) : mêmes libellés, mêmes commandes.
-    @ViewBuilder private func moreMenuItems(searchAndBookmark: Bool = false, aiAndWeb: Bool = false, webAllowed: Bool = true) -> some View {
+    /// `drawingArrows` : pendant Dessiner (flèches de la barre du bas masquées), sens de lecture droite → gauche ou non ;
+    /// `nil` hors dessin. Calculé par l'appelant : les menus ne lisent pas le lecteur.
+    @ViewBuilder private func moreMenuItems(searchAndBookmark: Bool = false, aiAndWeb: Bool = false, webAllowed: Bool = true,
+                                            drawingArrows rightToLeft: Bool? = nil) -> some View {
                 Button { [menuActions] in menuActions.perform?(.goToPage) } label: { Label("Aller à la page…", systemImage: "number") }
+                if let rightToLeft {
+                    // Même règle que `runMenuCommand(.pageArrow)` : avance quand (droite → gauche) == flèche gauche.
+                    Button { [menuActions] in menuActions.perform?(.pageArrow(left: rightToLeft)) } label: {
+                        Label("Page suivante", systemImage: "arrow.forward")
+                    }
+                    Button { [menuActions] in menuActions.perform?(.pageArrow(left: !rightToLeft)) } label: {
+                        Label("Page précédente", systemImage: "arrow.backward")
+                    }
+                }
                 if searchAndBookmark {
                     if capabilities.textAnalysis {
                         Button { [menuActions] in menuActions.perform?(.openSearch) } label: { Label("Rechercher", systemImage: "magnifyingglass") }
@@ -612,17 +624,18 @@ struct ReaderScreen: View {
         // Largeur offerte aux barres : la variante (libellés ou icônes) est choisie d'après elle, sans `ViewThatFits`.
         let barWidth = width - filmstripTrailing - Atelier.gap * 2
         // Barre du haut : onglets, titre et capsule d'après la largeur (PLAN-FENETRES-001, DEC-01 et DEC-02).
-        let top = ReaderBarLayout.top(width: width - Atelier.gap * 2, openTabs: model.tabs.ids.count,
+        let top = ReaderBarLayout.top(width: width - Atelier.gap * 2 - OCRStatusDot.reservedWidth, openTabs: model.tabs.ids.count,
                                       pillsOnlyFrom: DocumentTileBar.pillsOnlyFrom)
-        let aiAndWebInMenu = barWidth < ReaderBarLayout.aiAndWebInMenuBelow
+        // Pendant Dessiner, la barre du bas est masquée : « Page vers IA » et le navigateur passent dans ⋯ (revue Codex).
+        let aiAndWebInMenu = barWidth < ReaderBarLayout.aiAndWebInMenuBelow || reader.isDrawing
         return VStack(spacing: 0) {
             HStack(alignment: .top, spacing: top.slim ? 6 : 10) {
                 NewLayoutRoundButton(icon: "books.vertical", label: String(localized: "Bibliothèque")) { model.openDocumentId = nil }
                 DocumentTileBar(current: reader.document.id, currentPageLabel: reader.document.pageLabel(reader.currentSourcePage),
                                 visible: top.visibleTabs, showsTitle: top.currentTitle, showsNewTab: top.newTabButton)
-                // État OCR de la page sans ouvrir Texte (revue Codex de P-28 E3, décision de NOxygen59). Barre réduite
-                // (fenêtre étroite) : pas de place, l'état reste dans le panneau Texte.
-                if !top.slim { OCRStatusDot(reader: reader) }
+                // État OCR de la page sans ouvrir Texte (revue Codex de P-28 E3, décision de NOxygen59) ; barre réduite :
+                // pastille sans le nom du moteur (dit à VoiceOver). Sa largeur est retirée de celle donnée à `top`.
+                OCRStatusDot(reader: reader, compact: top.slim)
                 Spacer(minLength: top.slim ? 0 : 8)
                 if reader.hasSelection {
                     HighlightMenu { reader.highlightSelection(color: $0) }
@@ -714,7 +727,8 @@ struct ReaderScreen: View {
     private func newActionsCapsule(compact: Bool, slim: Bool, aiAndWebInMenu: Bool, webAllowed: Bool) -> some View {
         // Contenu des menus construit hors des fermetures `Menu { }`, gardées en vie par iOS 16 : seuls les relais et
         // liaisons y restent (recette 1.6.4, point 13).
-        let display = displayMenuItems, more = moreMenuItems(searchAndBookmark: slim, aiAndWeb: aiAndWebInMenu, webAllowed: webAllowed)
+        let display = displayMenuItems, more = moreMenuItems(searchAndBookmark: slim, aiAndWeb: aiAndWebInMenu, webAllowed: webAllowed,
+                                                           drawingArrows: reader.isDrawing ? reader.settings.direction == .rightToLeft : nil)
         return VStack(spacing: 0) {
             HStack(spacing: 2) {
                 if capabilities.textAnalysis && !slim {
@@ -1375,7 +1389,11 @@ final class ReaderMenuActions {
 
 /// Pastille d'état OCR de la page, dans la barre du haut : lecture en cours, échec, ou moteur qui a lu la page.
 struct OCRStatusDot: View {
+    /// Largeur retirée de celle donnée à `ReaderBarLayout.top` : la pastille la plus longue (nom de moteur) y tient.
+    static let reservedWidth: CGFloat = 110
     @ObservedObject var reader: ReaderController
+    /// Barre réduite : pastille sans texte ; le moteur reste dit à VoiceOver.
+    var compact = false
     /// Moteur affiché, gardé un instant quand le résultat OCR est effacé au changement de page (RET-041, #60).
     @State private var engine: String?
     @State private var clearTask: Task<Void, Never>?
@@ -1385,7 +1403,7 @@ struct OCRStatusDot: View {
     var body: some View {
         // Cadre toujours présent (porte onAppear / onChange) ; pastille seulement quand il y a quelque chose à dire.
         ZStack {
-            if shows { pill.padding(.horizontal, 12).frame(height: 36).newLayoutBar(radius: 18) }
+            if shows { pill.padding(.horizontal, compact ? 10 : 12).frame(height: 36).newLayoutBar(radius: 18) }
         }
         .frame(height: 52)
         .onAppear { engine = reader.ocrPage?.engine }
@@ -1411,16 +1429,28 @@ struct OCRStatusDot: View {
     @ViewBuilder private var pill: some View {
         switch reader.ocrState {
         case .running:
-            HStack(spacing: 4) { ProgressView().controlSize(.mini).tint(Atelier.Tint.japanese); Text("lecture…") }
-                .font(Atelier.font(11))
+            HStack(spacing: 4) {
+                ProgressView().controlSize(.mini).tint(Atelier.Tint.japanese)
+                if !compact { Text("lecture…") }
+            }
+            .font(Atelier.font(11))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("lecture…"))
         case .failed:
-            Label("OCR", systemImage: "exclamationmark.triangle.fill").font(Atelier.font(11)).foregroundStyle(.orange)
+            if compact {
+                Label("OCR", systemImage: "exclamationmark.triangle.fill").labelStyle(.iconOnly)
+                    .font(Atelier.font(11)).foregroundStyle(.orange)
+            } else {
+                Label("OCR", systemImage: "exclamationmark.triangle.fill").font(Atelier.font(11)).foregroundStyle(.orange)
+            }
         case .idle:
             if let engine {
                 HStack(spacing: 4) {
                     Circle().fill(Atelier.Tint.japanese).frame(width: 6, height: 6)
-                    Text(OCREngineID.displayName(engine)).font(Atelier.font(11))
+                    if !compact { Text(OCREngineID.displayName(engine)).font(Atelier.font(11)) }
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: OCREngineID.displayName(engine)))
             }
         }
     }
