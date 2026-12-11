@@ -1021,9 +1021,13 @@ struct QwenChatView: View {
         if error == Self.exportFailed { error = nil }
         let title = conversations.first { $0.id == selectedConversation }?.title ?? "Chat"
         let text = ChatExport.markdown(title: title, document: document?.title, date: Date(),
-                                       turns: messages.map { .init(fromUser: $0.role == .user,
-                                                                   text: $0.role == .user ? $0.text : answerPart($0.text),
-                                                                   appNotice: $0.role == .assistant && !hasAnswer($0.text)) })
+                                       turns: messages.map { m in
+                                           // Sans réponse (même après une erreur pendant la réflexion), l'avis affiché est exporté.
+                                           let answer = answerPart(m.text)
+                                           return .init(fromUser: m.role == .user,
+                                                        text: m.role == .user ? m.text : (answer.isEmpty ? Self.noAnswer : answer),
+                                                        appNotice: m.role == .assistant && !hasAnswer(m.text))
+                                       })
         // Revue Codex B8 : un dossier par export (deux chats au même titre ne partagent jamais un fichier), retiré à la
         // fermeture de la feuille ou si elle ne s'ouvre pas.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ChatExport-\(UUID().uuidString)", isDirectory: true)
