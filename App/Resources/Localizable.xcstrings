@@ -36,6 +36,27 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "每个问题最多处理 %lld 页：其余部分请再提一个问题。" } }
       }
     },
+    "Calcul…": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Calculating…" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Calcul…" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "计算中…" } }
+      }
+    },
+    "Contenu illisible": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Unreadable contents" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Contenu illisible" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "内容无法读取" } }
+      }
+    },
+    "Vide": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Empty" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Vide" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "空" } }
+      }
+    },
     "Ce texte n'existe plus : relance la recherche.": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "This text no longer exists: run the search again." } },

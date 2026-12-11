@@ -227,7 +227,10 @@ struct StudyTextTab: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if reader.ocrPage != nil && (!newLayout || searchShown || !query.isEmpty) { PageSearchField(query: $query) }
                     if newLayout { engineMismatchNote } else { engineRow }
-                    if newLayout { newVerificationBanner } else { verificationRow }
+                    // P-26 : les corrections IA portent sur le japonais ; sur l'onglet traduction, rien à proposer.
+                    if !(aiLayout && aiLayoutTranslation) {
+                        if newLayout { newVerificationBanner } else { verificationRow }
+                    }
                     switch (reader.ocrPage, reader.ocrState) {
                     case (_, .running):
                         HStack(spacing: 10) { ProgressView().tint(Atelier.Tint.japanese); Text("Lecture de la page…") }

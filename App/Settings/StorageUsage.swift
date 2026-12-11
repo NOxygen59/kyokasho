@@ -16,6 +16,41 @@ enum StorageUsage {
         let name: String
         let detail: String
         let bytes: Int64
+        /// P-31 : dossiers mesurés, pour le détail dépliable ; `excluded` = déjà comptés ailleurs (cas de « Autres »).
+        var urls: [URL] = []
+        var excluded: [URL] = []
+    }
+
+    /// Une ligne du détail dépliable (P-31) : un fichier ou un dossier et sa taille réelle.
+    struct Entry: Identifiable, Sendable {
+        var id: URL { url }
+        let url: URL
+        let bytes: Int64
+        let isFolder: Bool
+    }
+
+    /// Contenu direct de `urls`, plus gros d'abord, sans ce qui est déjà compté ailleurs (`excluded`). Un dossier
+    /// illisible est signalé au journal (repli, sans son nom) et rend `nil` : l'écran dit « Contenu illisible ».
+    static func entries(in urls: [URL], excluding excluded: [URL]) -> [Entry]? {
+        let fm = FileManager.default
+        var result: [Entry] = []
+        for folder in urls {
+            let children: [URL]
+            do {
+                children = try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey])
+            } catch {
+                if (error as NSError).code == NSFileReadNoSuchFileError { continue }
+                Diagnostics.failure("stockage_detail_lecture", zone: .app, error: error, documentId: nil, once: true)
+                return nil
+            }
+            for child in children where !excluded.contains(where: { $0.standardizedFileURL == child.standardizedFileURL }) {
+                let inside = excluded.filter { $0.standardizedFileURL.path.hasPrefix(child.standardizedFileURL.path + "/") }
+                let bytes = size(of: child) - inside.reduce(Int64(0)) { $0 + size(of: $1) }
+                let isFolder = (try? child.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+                if bytes > 0 { result.append(Entry(url: child, bytes: bytes, isFolder: isFolder)) }
+            }
+        }
+        return result.sorted { $0.bytes > $1.bytes }
     }
 
     static func compute() -> [Item] {
@@ -33,7 +68,7 @@ enum StorageUsage {
         func add(_ name: String, _ detail: String, _ urls: [URL]) {
             let bytes = urls.reduce(Int64(0)) { $0 + size(of: $1) }
             counted += urls
-            if bytes > 0 { items.append(Item(name: name, detail: detail, bytes: bytes)) }
+            if bytes > 0 { items.append(Item(name: name, detail: detail, bytes: bytes, urls: urls)) }
         }
 
         add(String(localized: "Documents (PDF)"), String(localized: "Tes PDF importés"), [app.appendingPathComponent("Documents", isDirectory: true)])
@@ -61,7 +96,10 @@ enum StorageUsage {
         // Tout le reste du conteneur (données WebKit, réglages, journal…).
         let rest = size(of: library) + size(of: documents) - counted.filter { $0.path.hasPrefix(library.path) || $0.path.hasPrefix(documents.path) }
             .reduce(Int64(0)) { $0 + size(of: $1) }
-        if rest > 0 { items.append(Item(name: String(localized: "Autres"), detail: String(localized: "Réglages, journal, données web"), bytes: rest)) }
+        if rest > 0 {
+            items.append(Item(name: String(localized: "Autres"), detail: String(localized: "Réglages, journal, données web"), bytes: rest,
+                              urls: [library, documents], excluded: counted))
+        }
         return items.sorted { $0.bytes > $1.bytes }
     }
 
@@ -177,6 +215,10 @@ struct StorageUsageView: View {
                 }
                 Section("Détail") {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                        // P-31 : la flèche déplie ce qui prend la place, fichier par fichier.
+                        DisclosureGroup {
+                            StorageEntriesList(urls: item.urls, excluded: item.excluded)
+                        } label: {
                         HStack(spacing: 12) {
                             RoundedRectangle(cornerRadius: Atelier.corner(3)).fill(colors(items.count)[i]).frame(width: 14, height: 14)
                             VStack(alignment: .leading, spacing: 2) {
@@ -188,6 +230,7 @@ struct StorageUsageView: View {
                                 Text(StorageUsage.format(item.bytes)).monospacedDigit()
                                 Text("\(percent(item)) %").font(.caption).foregroundStyle(.secondary)
                             }
+                        }
                         }
                     }
                 }
@@ -256,5 +299,50 @@ struct StorageUsageView: View {
     private func colors(_ n: Int) -> [Color] {
         let base = [Atelier.Tint.read, Atelier.Tint.ai, Atelier.Tint.japanese, Atelier.Tint.annotate, Atelier.Tint.cloud]
         return (0..<n).map { i in base[i % base.count].opacity(i < base.count ? 1 : 0.55) }
+    }
+}
+
+/// Détail dépliable d'une catégorie (P-31, demande de NOxygen59 du 12/12/2026) : chaque dossier se déplie à son tour.
+/// Calculé à l'ouverture seulement, hors du fil principal ; noms affichés à l'écran, jamais écrits au journal.
+private struct StorageEntriesList: View {
+    let urls: [URL]
+    let excluded: [URL]
+    @State private var entries: [StorageUsage.Entry]?
+    @State private var loaded = false
+
+    var body: some View {
+        Group {
+            if !loaded {
+                HStack(spacing: 8) { ProgressView(); Text("Calcul…").foregroundStyle(.secondary) }
+            } else if let entries {
+                if entries.isEmpty { Text("Vide").foregroundStyle(.secondary) }
+                ForEach(entries) { entry in
+                    if entry.isFolder {
+                        DisclosureGroup {
+                            StorageEntriesList(urls: [entry.url], excluded: excluded)
+                        } label: { row(entry) }
+                    } else {
+                        row(entry)
+                    }
+                }
+            } else {
+                Text("Contenu illisible").foregroundStyle(.secondary)
+            }
+        }
+        .font(.callout)
+        .task {
+            let urls = urls, excluded = excluded
+            entries = await Task.detached(priority: .utility) { StorageUsage.entries(in: urls, excluding: excluded) }.value
+            loaded = true
+        }
+    }
+
+    private func row(_ entry: StorageUsage.Entry) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: entry.isFolder ? "folder" : "doc").foregroundStyle(.secondary)
+            Text(entry.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+            Spacer()
+            Text(StorageUsage.format(entry.bytes)).monospacedDigit().foregroundStyle(.secondary)
+        }
     }
 }

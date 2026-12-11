@@ -212,8 +212,9 @@ struct QwenChatView: View {
                     }
                     .padding()
                 }
-                .onChange(of: messages) { list in
-                    withAnimation { proxy.scrollTo(list.count - 1, anchor: .bottom) }
+                .onChange(of: messages.count) { count in
+                    // P-25 : on ne suit que l'arrivée d'un message, pas chaque mot écrit : on peut remonter pendant l'écriture.
+                    withAnimation { proxy.scrollTo(count - 1, anchor: .bottom) }
                 }
             }
             Divider()
@@ -483,6 +484,8 @@ struct QwenChatView: View {
                 // l'utilisateur, qui reste prioritaire) ; `QwenChat.instructions` (figée) reste celle du chat libre.
                 var settings = AIChatSettingsStore.load(spec.id)
                 if document != nil, settings.instructions == nil { settings.instructions = BookChatPrompt.instructions }
+                // P-25 : une réponse sur un livre (pages citées, réflexion) a besoin de place ; réglage enregistré intact.
+                if document != nil { settings.maxTokens = max(settings.maxTokens, 2048) }
                 try await selectedChat.start(history: document == nil ? messages : [], grounded: document != nil,
                                              settings: settings)
             }
