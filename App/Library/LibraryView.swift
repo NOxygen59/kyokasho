@@ -194,7 +194,7 @@ struct LibraryView: View {
                 var text = String(localized: "« \(pending.contents.manifest.title) » importé avec ses notes, OCR, lectures IA, traductions et analyse.")
                 if let safety { text += String(localized: " Ancienne version gardée : Paquets de sécurité/\(safety.deletingLastPathComponent().lastPathComponent).") }
                 if !pending.missingDictionaries.isEmpty {
-                    text += String(localized: " Dictionnaires à télécharger (Réglages → Dictionnaires → Catalogue) : ") + pending.missingDictionaries.joined(separator: ", ") + "."
+                    text += String(localized: " Dictionnaires à télécharger (Réglages → Japonais et révision → Dictionnaires → Catalogue) : ") + pending.missingDictionaries.joined(separator: ", ") + "."
                 }
                 packageMessage = text
             } catch {

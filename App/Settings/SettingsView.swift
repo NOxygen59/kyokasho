@@ -343,9 +343,6 @@ struct OCRSettingsView: View {
                 Text("À l'import et à l'ouverture, OvisOCR2 lit les pages non encore enregistrées, si le modèle est installé. Ce texte sert au panneau, aux furigana et au chat ; les pages déjà lues ne sont pas relancées.")
             }
             Section {
-                NavigationLink { OCRTextAppearanceSettingsView() } label: {
-                    Label("Police, taille et présentation du texte", systemImage: "textformat.size")
-                }
                 NavigationLink { ModelsView() } label: {
                     Label("Ajouter des outils de lecture hors ligne", systemImage: "arrow.down.circle")
                 }
@@ -358,37 +355,6 @@ struct OCRSettingsView: View {
                 Text("Choix du moteur, vérification des caractères, mise en page et textes enregistrés. Tu peux garder les valeurs actuelles pour commencer.")
             }
         }.navigationTitle("Texte des pages")
-    }
-}
-
-struct OCRTextAppearanceSettingsView: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        Form {
-            Section("Lecteur de texte") {
-                Picker("Style", selection: $model.appSettings.textReader.style) {
-                    Text("Défilement").tag(TextReaderSettings.Style.scroll)
-                    Text("Pages").tag(TextReaderSettings.Style.pages)
-                }
-                Picker("Police", selection: $model.appSettings.textReader.font) {
-                    Text("Gothique").tag(TextReaderSettings.Font.gothic)
-                    Text("Mincho").tag(TextReaderSettings.Font.mincho)
-                    Text("Système").tag(TextReaderSettings.Font.system)
-                }
-                Stepper("Taille : \(Int(model.appSettings.textReader.fontSize))", value: $model.appSettings.textReader.fontSize, in: 12...48, step: 1)
-                VStack(alignment: .leading) {
-                    Text("Interligne")
-                    Slider(value: $model.appSettings.textReader.lineSpacing, in: 0...2)
-                }
-                VStack(alignment: .leading) {
-                    Text("Marges horizontales : \(Int(model.appSettings.textReader.horizontalMargin)) pt")
-                    Slider(value: $model.appSettings.textReader.horizontalMargin, in: 0...200, step: 4)
-                }
-                OCRTextView(text: "照明計画を考える。\n空間の印象は光で大きく変わります。", settings: model.appSettings.textReader)
-                    .frame(height: 140)
-            }
-        }.navigationTitle("Présentation du texte")
     }
 }
 

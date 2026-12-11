@@ -64,7 +64,7 @@ final class ModelDownloads: ObservableObject {
 }
 
 /// Réglages → OCR → Modèles.
-/// Réglages → Modèles : un groupe par usage (à quoi ça sert, où ça se règle), « Recommandé » ou « Optionnel ».
+/// Réglages → IA et texte des pages → IA et outils hors ligne : un groupe par usage (à quoi ça sert, où ça se règle), « Recommandé » ou « Optionnel ».
 struct OCRModelsSection: View {
     enum Group { case ocr, ai, layout, sharpen }
 
@@ -114,7 +114,7 @@ struct OCRModelsSection: View {
     private var footer: String {
         switch group {
         case .ocr:
-            return String(localized: "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → Lecture des scans, ou le bouton du moteur dans le panneau Texte.")
+            return String(localized: "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages, ou le bouton du moteur dans le panneau Texte.")
         case .ai:
             return String(localized: "GLM-OCR relit les lignes douteuses ; OvisOCR2 lit chaque page du livre. Qwen3-VL participe à l'analyse et peut discuter. Qwen3.5-4B est réservé au chat du livre (≈ 3,1 Go à télécharger). Un seul modèle IA est chargé à la fois ; tout reste sur l'iPad.")
         case .layout:

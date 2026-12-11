@@ -5425,46 +5425,46 @@
         }
       }
     },
-    "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → Modèles → MeCab + UniDic).": {
+    "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → IA et texte des pages → IA et outils hors ligne → MeCab + UniDic).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To also see the other words on the page, install the Japanese analyzer (Settings → Models → MeCab + UniDic)."
+            "value": "To also see the other words on the page, install the Japanese analyzer (Settings → AI and page text → AI and offline tools → MeCab + UniDic)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → Modèles → MeCab + UniDic)."
+            "value": "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → IA et texte des pages → IA et outils hors ligne → MeCab + UniDic)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "若要同时查看此页的其他词语，请安装日语分析器（设置 → 模型 → MeCab + UniDic）。"
+            "value": "若要同时查看此页的其他词语，请安装日语分析器（设置 → AI 与页面文本 → AI 和离线工具 → MeCab + UniDic）。"
           }
         }
       }
     },
-    "Pour voir aussi les autres mots de la page, installe ou active un dictionnaire (Réglages → Dictionnaires).": {
+    "Pour voir aussi les autres mots de la page, installe ou active un dictionnaire (Réglages → Japonais et révision → Dictionnaires).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To also see the other words on the page, install or enable a dictionary (Settings → Dictionaries)."
+            "value": "To also see the other words on the page, install or enable a dictionary (Settings → Japanese and review → Dictionaries)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour voir aussi les autres mots de la page, installe ou active un dictionnaire (Réglages → Dictionnaires)."
+            "value": "Pour voir aussi les autres mots de la page, installe ou active un dictionnaire (Réglages → Japonais et révision → Dictionnaires)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "若要同时查看此页的其他词语，请安装或启用词典（设置 → 词典）。"
+            "value": "若要同时查看此页的其他词语，请安装或启用词典（设置 → 日语与复习 → 词典）。"
           }
         }
       }
@@ -6521,28 +6521,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已有另一张卡片使用此词语和读音。"
-          }
-        }
-      }
-    },
-    "À réviser aujourd'hui (nouvelles comprises)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To review today (new ones included)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À réviser aujourd'hui (nouvelles comprises)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今天需复习（含新卡片）"
           }
         }
       }
@@ -9231,24 +9209,24 @@
         }
       }
     },
-    " Dictionnaires à télécharger (Réglages → Dictionnaires → Catalogue) : ": {
+    " Dictionnaires à télécharger (Réglages → Japonais et révision → Dictionnaires → Catalogue) : ": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": " Dictionaries to download (Settings → Dictionaries → Catalog): "
+            "value": " Dictionaries to download (Settings → Japanese and review → Dictionaries → Catalog): "
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": " Dictionnaires à télécharger (Réglages → Dictionnaires → Catalogue) : "
+            "value": " Dictionnaires à télécharger (Réglages → Japonais et révision → Dictionnaires → Catalogue) : "
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": " 需下载的词典（设置 → 词典 → 目录）："
+            "value": " 需下载的词典（设置 → 日语与复习 → 词典 → 目录）："
           }
         }
       }
@@ -9935,24 +9913,24 @@
         }
       }
     },
-    "%@ n'est pas téléchargé (Réglages → Modèles) : mise en page par géométrie.": {
+    "%@ n'est pas téléchargé (Réglages → IA et texte des pages → IA et outils hors ligne) : mise en page par géométrie.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ is not downloaded (Settings → Models): layout from geometry instead."
+            "value": "%@ is not downloaded (Settings → AI and page text → AI and offline tools): layout from geometry instead."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ n'est pas téléchargé (Réglages → Modèles) : mise en page par géométrie."
+            "value": "%@ n'est pas téléchargé (Réglages → IA et texte des pages → IA et outils hors ligne) : mise en page par géométrie."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 尚未下载（设置 → 模型）：改用几何方式分析版面。"
+            "value": "%@ 尚未下载（设置 → AI 与页面文本 → AI 和离线工具）：改用几何方式分析版面。"
           }
         }
       }
@@ -12685,46 +12663,46 @@
         }
       }
     },
-    "Ajoute ta clé DeepL (Réglages → Traduction) pour la traduction française.": {
+    "Ajoute ta clé DeepL (Réglages → IA et texte des pages → Traduction en ligne) pour la traduction française.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add your DeepL key (Settings → Translation) for French translation."
+            "value": "Add your DeepL key (Settings → AI and page text → Online translation) for French translation."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute ta clé DeepL (Réglages → Traduction) pour la traduction française."
+            "value": "Ajoute ta clé DeepL (Réglages → IA et texte des pages → Traduction en ligne) pour la traduction française."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加你的 DeepL 密钥（设置 → 翻译）即可翻译成法语。"
+            "value": "添加你的 DeepL 密钥（设置 → AI 与页面文本 → 在线翻译）即可翻译成法语。"
           }
         }
       }
     },
-    "Ajoute ta clé DeepL dans Réglages → Traduction.": {
+    "Ajoute ta clé DeepL dans Réglages → IA et texte des pages → Traduction en ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add your DeepL key in Settings → Translation."
+            "value": "Add your DeepL key in Settings → AI and page text → Online translation."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute ta clé DeepL dans Réglages → Traduction."
+            "value": "Ajoute ta clé DeepL dans Réglages → IA et texte des pages → Traduction en ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → 翻译中添加 DeepL 密钥。"
+            "value": "请在设置 → AI 与页面文本 → 在线翻译中添加 DeepL 密钥。"
           }
         }
       }
@@ -19791,24 +19769,24 @@
         }
       }
     },
-    "Clé DeepL refusée (vérifie-la dans Réglages → Traduction).": {
+    "Clé DeepL refusée (vérifie-la dans Réglages → IA et texte des pages → Traduction en ligne).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DeepL key rejected (check it in Settings → Translation)."
+            "value": "DeepL key rejected (check it in Settings → AI and page text → Online translation)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clé DeepL refusée (vérifie-la dans Réglages → Traduction)."
+            "value": "Clé DeepL refusée (vérifie-la dans Réglages → IA et texte des pages → Traduction en ligne)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "DeepL 密钥被拒绝（请在设置 → 翻译中检查）。"
+            "value": "DeepL 密钥被拒绝（请在设置 → AI 与页面文本 → 在线翻译中检查）。"
           }
         }
       }
@@ -20231,24 +20209,24 @@
         }
       }
     },
-    "Connecte GitHub dans Réglages → À propos.": {
+    "Connecte GitHub dans Réglages → Aide → À propos et mises à jour.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect GitHub in Settings → About."
+            "value": "Connect GitHub in Settings → Help → About and updates."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connecte GitHub dans Réglages → À propos."
+            "value": "Connecte GitHub dans Réglages → Aide → À propos et mises à jour."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → 关于中连接 GitHub。"
+            "value": "请在设置 → 帮助 → 关于和更新中连接 GitHub。"
           }
         }
       }
@@ -21877,28 +21855,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "创建项目"
-          }
-        }
-      }
-    },
-    "Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans le document choisi. Le fichier contient le texte de ton livre : ne le publie pas.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Creates a single text file with everything OvisOCR2 has read in the chosen document. The file contains your book's text: do not publish it."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans le document choisi. Le fichier contient le texte de ton livre : ne le publie pas."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "创建一个文本文件，包含 OvisOCR2 在所选文档中读取的全部内容。此文件包含你的书的文字：请勿公开。"
           }
         }
       }
@@ -26237,28 +26193,6 @@
         }
       }
     },
-    "Extraire les lectures OvisOCR2 d'un document": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Extract a document's OvisOCR2 readings"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Extraire les lectures OvisOCR2 d'un document"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "提取文档的 OvisOCR2 识别结果"
-          }
-        }
-      }
-    },
     "FR": {
       "localizations": {
         "en": {
@@ -28635,28 +28569,6 @@
         }
       }
     },
-    "Gothique": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gothic"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gothique"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "黑体"
-          }
-        }
-      }
-    },
     "Graphite profond · menthe patinée": {
       "localizations": {
         "en": {
@@ -30043,46 +29955,46 @@
         }
       }
     },
-    "Importe un dictionnaire Yomitan (.zip) dans Réglages → Dictionnaires.": {
+    "Importe un dictionnaire Yomitan (.zip) dans Réglages → Japonais et révision → Dictionnaires.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import a Yomitan dictionary (.zip) in Settings → Dictionaries."
+            "value": "Import a Yomitan dictionary (.zip) in Settings → Japanese and review → Dictionaries."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Importe un dictionnaire Yomitan (.zip) dans Réglages → Dictionnaires."
+            "value": "Importe un dictionnaire Yomitan (.zip) dans Réglages → Japonais et révision → Dictionnaires."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → 词典中导入 Yomitan 词典（.zip）。"
+            "value": "请在设置 → 日语与复习 → 词典中导入 Yomitan 词典（.zip）。"
           }
         }
       }
     },
-    "Importe un dictionnaire Yomitan dans Réglages → Japonais → Dictionnaires.": {
+    "Importe un dictionnaire Yomitan dans Réglages → Japonais et révision → Dictionnaires.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import a Yomitan dictionary in Settings → Japanese → Dictionaries."
+            "value": "Import a Yomitan dictionary in Settings → Japanese and review → Dictionaries."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Importe un dictionnaire Yomitan dans Réglages → Japonais → Dictionnaires."
+            "value": "Importe un dictionnaire Yomitan dans Réglages → Japonais et révision → Dictionnaires."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → 日语 → 词典中导入 Yomitan 词典。"
+            "value": "请在设置 → 日语与复习 → 词典中导入 Yomitan 词典。"
           }
         }
       }
@@ -30633,28 +30545,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "横屏“Atelier”界面、学习面板、DeepL、简化的 Google Drive。"
-          }
-        }
-      }
-    },
-    "Interligne": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Line spacing"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Interligne"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "行距"
           }
         }
       }
@@ -33255,28 +33145,6 @@
         }
       }
     },
-    "Lecteur de texte": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Text reader"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lecteur de texte"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文本阅读器"
-          }
-        }
-      }
-    },
     "Lecteur personnel de cours et de manuels. Usage strictement personnel, non distribué.": {
       "localizations": {
         "en": {
@@ -33823,28 +33691,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "阅读 · 词汇 · 笔记"
-          }
-        }
-      }
-    },
-    "Lectures IA": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI readings"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lectures IA"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 识别结果"
           }
         }
       }
@@ -35169,28 +35015,6 @@
         }
       }
     },
-    "Marges horizontales : %lld pt": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Horizontal margins: %lld pt"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Marges horizontales : %lld pt"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "水平边距：%lld pt"
-          }
-        }
-      }
-    },
     "Markdown": {
       "localizations": {
         "en": {
@@ -35649,28 +35473,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "移到废纸篓？"
-          }
-        }
-      }
-    },
-    "Mincho": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mincho"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mincho"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "明朝体"
           }
         }
       }
@@ -36445,24 +36247,24 @@
         }
       }
     },
-    "Modèle « %@ » pas téléchargé : Réglages → Modèles d'IA et outils.": {
+    "Modèle « %@ » pas téléchargé : Réglages → IA et texte des pages → IA et outils hors ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Model “%@” not downloaded: Settings → AI models and tools."
+            "value": "Model “%@” not downloaded: Settings → AI and page text → AI and offline tools."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modèle « %@ » pas téléchargé : Réglages → Modèles d'IA et outils."
+            "value": "Modèle « %@ » pas téléchargé : Réglages → IA et texte des pages → IA et outils hors ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "模型“%@”未下载：设置 → AI 模型和工具。"
+            "value": "模型“%@”未下载：设置 → AI 与页面文本 → AI 和离线工具。"
           }
         }
       }
@@ -39745,28 +39547,6 @@
         }
       }
     },
-    "OvisOCR2 n'a encore lu aucune page de « %@ ».": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OvisOCR2 has not read any page of “%@” yet."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OvisOCR2 n'a encore lu aucune page de « %@ »."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OvisOCR2 尚未读取“%@”的任何页面。"
-          }
-        }
-      }
-    },
     "OvisOCR2 par serveur local": {
       "localizations": {
         "en": {
@@ -42737,28 +42517,6 @@
         }
       }
     },
-    "Police, taille et présentation du texte": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Font, size and text layout"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Police, taille et présentation du texte"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字体、大小和文本版面"
-          }
-        }
-      }
-    },
     "Pose une question sur ce livre. Je chercherai les passages lus par OvisOCR2 et indiquerai les pages utilisées.": {
       "localizations": {
         "en": {
@@ -42865,28 +42623,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "每个聊天模型：通用指令、预设（总结、解释公式、日语老师、逐词翻译）、温度、长度……"
-          }
-        }
-      }
-    },
-    "Pour corriger à la main : « Brut », puis appui long sur la ligne.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To correct by hand: “Raw”, then long-press the line."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pour corriger à la main : « Brut », puis appui long sur la ligne."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手动更正：“原始”，然后长按该行。"
           }
         }
       }
@@ -43371,28 +43107,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "预设"
-          }
-        }
-      }
-    },
-    "Présentation du texte": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Text layout"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Présentation du texte"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文本版面"
           }
         }
       }
@@ -46609,28 +46323,6 @@
         }
       }
     },
-    "Résoudre un problème et vérifier les mises à jour": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solve a problem and check for updates"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Résoudre un problème et vérifier les mises à jour"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "解决问题并检查更新"
-          }
-        }
-      }
-    },
     "Résultats": {
       "localizations": {
         "en": {
@@ -47313,24 +47005,24 @@
         }
       }
     },
-    "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → Lecture des scans, ou le bouton du moteur dans le panneau Texte.": {
+    "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages, ou le bouton du moteur dans le panneau Texte.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Without a model, Apple Vision already reads Japanese (less well). NDLOCR-Lite is made for Japanese books (vertical columns). PP-OCRv5 also places each character for the dictionary. Engine choice: Settings → Scan reading, or the engine button in the Text panel."
+            "value": "Without a model, Apple Vision already reads Japanese (less well). NDLOCR-Lite is made for Japanese books (vertical columns). PP-OCRv5 also places each character for the dictionary. Engine choice: Settings → AI and page text → Recognize page text, or the engine button in the Text panel."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → Lecture des scans, ou le bouton du moteur dans le panneau Texte."
+            "value": "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages, ou le bouton du moteur dans le panneau Texte."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有模型时，Apple Vision 也能读日语（效果较差）。NDLOCR-Lite 专为日语书籍（竖排）设计。PP-OCRv5 还用于为词典定位每个字符。引擎选择：设置 → 扫描识别，或文本面板中的引擎按钮。"
+            "value": "没有模型时，Apple Vision 也能读日语（效果较差）。NDLOCR-Lite 专为日语书籍（竖排）设计。PP-OCRv5 还用于为词典定位每个字符。引擎选择：设置 → AI 与页面文本 → 识别页面文本，或文本面板中的引擎按钮。"
           }
         }
       }
@@ -49887,28 +49579,6 @@
         }
       }
     },
-    "Taille : %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Size: %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Taille : %lld"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大小：%lld"
-          }
-        }
-      }
-    },
     "Taille du texte : %lld": {
       "localizations": {
         "en": {
@@ -51163,28 +50833,6 @@
         }
       }
     },
-    "Thèmes, double page, fenêtre OCR et Pencil": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Themes, double page, OCR window and Pencil"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thèmes, double page, fenêtre OCR et Pencil"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主题、双页、OCR 窗口和 Pencil"
-          }
-        }
-      }
-    },
     "Thèmes, réglages et fenêtre OCR": {
       "localizations": {
         "en": {
@@ -51467,28 +51115,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "点按页面上要锚定笔记的词"
-          }
-        }
-      }
-    },
-    "Touche un document : le fichier se prépare, puis la fenêtre de partage s'ouvre pour l'enregistrer ou l'envoyer.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap a document: the file is prepared, then the share window opens so you can save or send it."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Touche un document : le fichier se prépare, puis la fenêtre de partage s'ouvre pour l'enregistrer ou l'envoyer."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "点按文档：准备好文件后会打开共享窗口，可保存或发送。"
           }
         }
       }
@@ -52109,24 +51735,24 @@
         }
       }
     },
-    "Traduction DeepL : ajoute ta clé dans Réglages → Traduction.": {
+    "Traduction DeepL : ajoute ta clé dans Réglages → IA et texte des pages → Traduction en ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DeepL translation: add your key in Settings → Translation."
+            "value": "DeepL translation: add your key in Settings → AI and page text → Online translation."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traduction DeepL : ajoute ta clé dans Réglages → Traduction."
+            "value": "Traduction DeepL : ajoute ta clé dans Réglages → IA et texte des pages → Traduction en ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "DeepL 翻译：请在设置 → 翻译中添加密钥。"
+            "value": "DeepL 翻译：请在设置 → AI 与页面文本 → 在线翻译中添加密钥。"
           }
         }
       }
@@ -52219,24 +51845,24 @@
         }
       }
     },
-    "Traduction hors ligne : télécharge Qwen3-VL dans Réglages → Modèles d'IA et outils.": {
+    "Traduction hors ligne : télécharge Qwen3-VL dans Réglages → IA et texte des pages → IA et outils hors ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Offline translation: download Qwen3-VL in Settings → AI models and tools."
+            "value": "Offline translation: download Qwen3-VL in Settings → AI and page text → AI and offline tools."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traduction hors ligne : télécharge Qwen3-VL dans Réglages → Modèles d'IA et outils."
+            "value": "Traduction hors ligne : télécharge Qwen3-VL dans Réglages → IA et texte des pages → IA et outils hors ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "离线翻译：请在设置 → AI 模型和工具中下载 Qwen3-VL。"
+            "value": "离线翻译：请在设置 → AI 与页面文本 → AI 和离线工具中下载 Qwen3-VL。"
           }
         }
       }
@@ -52835,68 +52461,68 @@
         }
       }
     },
-    "Télécharge OvisOCR2 (et si tu veux GLM-OCR) dans Réglages → Modèles d'IA et outils.": {
+    "Télécharge OvisOCR2 (et si tu veux GLM-OCR) dans Réglages → IA et texte des pages → IA et outils hors ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download OvisOCR2 (and GLM-OCR if you like) in Settings → AI models and tools."
+            "value": "Download OvisOCR2 (and GLM-OCR if you like) in Settings → AI and page text → AI and offline tools."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Télécharge OvisOCR2 (et si tu veux GLM-OCR) dans Réglages → Modèles d'IA et outils."
+            "value": "Télécharge OvisOCR2 (et si tu veux GLM-OCR) dans Réglages → IA et texte des pages → IA et outils hors ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → AI 模型和工具中下载 OvisOCR2（也可下载 GLM-OCR）。"
+            "value": "请在设置 → AI 与页面文本 → AI 和离线工具中下载 OvisOCR2（也可下载 GLM-OCR）。"
           }
         }
       }
     },
-    "Télécharge OvisOCR2 dans Réglages → Modèles d'IA et outils.": {
+    "Télécharge OvisOCR2 dans Réglages → IA et texte des pages → IA et outils hors ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download OvisOCR2 in Settings → AI models and tools."
+            "value": "Download OvisOCR2 in Settings → AI and page text → AI and offline tools."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Télécharge OvisOCR2 dans Réglages → Modèles d'IA et outils."
+            "value": "Télécharge OvisOCR2 dans Réglages → IA et texte des pages → IA et outils hors ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → AI 模型和工具中下载 OvisOCR2。"
+            "value": "请在设置 → AI 与页面文本 → AI 和离线工具中下载 OvisOCR2。"
           }
         }
       }
     },
-    "Télécharge ce modèle dans Réglages → Modèles d'IA, ou choisis-en un autre.": {
+    "Télécharge ce modèle dans Réglages → IA et texte des pages → IA et outils hors ligne, ou choisis-en un autre.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download this model in Settings → AI models, or choose another."
+            "value": "Download this model in Settings → AI and page text → AI and offline tools, or choose another."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Télécharge ce modèle dans Réglages → Modèles d'IA, ou choisis-en un autre."
+            "value": "Télécharge ce modèle dans Réglages → IA et texte des pages → IA et outils hors ligne, ou choisis-en un autre."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → AI 模型中下载此模型，或选择其他模型。"
+            "value": "请在设置 → AI 与页面文本 → AI 和离线工具中下载此模型，或选择其他模型。"
           }
         }
       }
@@ -59039,46 +58665,46 @@
         }
       }
     },
-    "Clique un mot de la page ou du panneau Texte, ou tiens Maj et passe la souris dessus. Réglages → Dictionnaires installe tout le catalogue en un bouton.": {
+    "Clique un mot de la page ou du panneau Texte, ou tiens Maj et passe la souris dessus. Réglages → Japonais et révision → Dictionnaires installe tout le catalogue en un bouton.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Click a word on the page or in the Text panel, or hold Shift and hover over it. Settings → Dictionaries installs the whole catalog with one button."
+            "value": "Click a word on the page or in the Text panel, or hold Shift and hover over it. Settings → Japanese and review → Dictionaries installs the whole catalog with one button."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clique un mot de la page ou du panneau Texte, ou tiens Maj et passe la souris dessus. Réglages → Dictionnaires installe tout le catalogue en un bouton."
+            "value": "Clique un mot de la page ou du panneau Texte, ou tiens Maj et passe la souris dessus. Réglages → Japonais et révision → Dictionnaires installe tout le catalogue en un bouton."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点按页面或“文本”面板中的词语，或按住 Shift 并将指针悬停其上。在“设置 → 词典”中一键安装全部词典。"
+            "value": "点按页面或“文本”面板中的词语，或按住 Shift 并将指针悬停其上。在“设置 → 日语与复习 → 词典”中一键安装全部词典。"
           }
         }
       }
     },
-    "Touche un mot de la page ou du panneau Texte. Avec un clavier, tiens Maj et passe la souris sur un mot. Réglages → Dictionnaires installe tout le catalogue en un bouton.": {
+    "Touche un mot de la page ou du panneau Texte. Avec un clavier, tiens Maj et passe la souris sur un mot. Réglages → Japonais et révision → Dictionnaires installe tout le catalogue en un bouton.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap a word on the page or in the Text panel. With a keyboard, hold Shift and hover over a word. Settings → Dictionaries installs the whole catalog with one button."
+            "value": "Tap a word on the page or in the Text panel. With a keyboard, hold Shift and hover over a word. Settings → Japanese and review → Dictionaries installs the whole catalog with one button."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touche un mot de la page ou du panneau Texte. Avec un clavier, tiens Maj et passe la souris sur un mot. Réglages → Dictionnaires installe tout le catalogue en un bouton."
+            "value": "Touche un mot de la page ou du panneau Texte. Avec un clavier, tiens Maj et passe la souris sur un mot. Réglages → Japonais et révision → Dictionnaires installe tout le catalogue en un bouton."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轻点页面或“文本”面板中的词语。连接键盘时，按住 Shift 并将指针悬停在词语上。在“设置 → 词典”中一键安装全部词典。"
+            "value": "轻点页面或“文本”面板中的词语。连接键盘时，按住 Shift 并将指针悬停在词语上。在“设置 → 日语与复习 → 词典”中一键安装全部词典。"
           }
         }
       }
@@ -59105,24 +58731,24 @@
         }
       }
     },
-    "Réglages → Modèles d'IA : OvisOCR2 lit les pages, NDLOCR-Lite fait l'OCR rapide et Qwen3.5-9B répond à tes questions sur le livre, dans la langue de l'app. Tout tourne sur ce Mac, hors ligne.": {
+    "Réglages → IA et texte des pages → IA et outils hors ligne : OvisOCR2 lit les pages, NDLOCR-Lite fait l'OCR rapide et Qwen3.5-9B répond à tes questions sur le livre, dans la langue de l'app. Tout tourne sur ce Mac, hors ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settings → AI models: OvisOCR2 reads pages, NDLOCR-Lite does fast OCR and Qwen3.5-9B answers your questions about the book, in the app's language. Everything runs on this Mac, offline."
+            "value": "Settings → AI and page text → AI and offline tools: OvisOCR2 reads pages, NDLOCR-Lite does fast OCR and Qwen3.5-9B answers your questions about the book, in the app's language. Everything runs on this Mac, offline."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Réglages → Modèles d'IA : OvisOCR2 lit les pages, NDLOCR-Lite fait l'OCR rapide et Qwen3.5-9B répond à tes questions sur le livre, dans la langue de l'app. Tout tourne sur ce Mac, hors ligne."
+            "value": "Réglages → IA et texte des pages → IA et outils hors ligne : OvisOCR2 lit les pages, NDLOCR-Lite fait l'OCR rapide et Qwen3.5-9B répond à tes questions sur le livre, dans la langue de l'app. Tout tourne sur ce Mac, hors ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设置 → AI 模型：OvisOCR2 识别页面，NDLOCR-Lite 进行快速 OCR，Qwen3.5-9B 用应用语言回答你关于书籍的问题。全部在这台 Mac 上离线运行。"
+            "value": "设置 → AI 与页面文本 → AI 和离线工具：OvisOCR2 识别页面，NDLOCR-Lite 进行快速 OCR，Qwen3.5-9B 用应用语言回答你关于书籍的问题。全部在这台 Mac 上离线运行。"
           }
         }
       }

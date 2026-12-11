@@ -244,7 +244,7 @@ struct LexiconView: View {
     private var list: some View {
         if !dictionaryModel.hasTermDictionaries {
             message(String(localized: "Aucun dictionnaire installé"),
-                    String(localized: "Importe un dictionnaire Yomitan dans Réglages → Japonais → Dictionnaires."))
+                    String(localized: "Importe un dictionnaire Yomitan dans Réglages → Japonais et révision → Dictionnaires."))
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {

@@ -30,13 +30,13 @@ struct DashboardView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var review: ReviewModel
     @ObservedObject private var readingTime = ReadingTimeTracker.shared
-    @Environment(\.dismiss) private var dismiss
     @State private var section = Section.reading
     @State private var period = ReadingStats.Period.week
     @State private var filter = ReadingStats.Filter.everything
     @State private var reviewStats: ReviewStore.Stats?
-    /// Fenêtre posée sur l'accueil : c'est elle qui se ferme. Sans valeur (feuille), `dismiss`.
-    var onClose: (() -> Void)?
+    /// Fenêtre posée sur l'accueil : c'est elle qui se ferme (seule présentation depuis P-28 E2 ; l'ancienne variante en
+    /// feuille n'avait plus d'appelant).
+    let onClose: () -> Void
 
     /// Écart entre les tuiles ; la hauteur d'une petite tuile en découle pour la grande (deux rangées).
     private static let gap: CGFloat = 12
@@ -47,34 +47,24 @@ struct DashboardView: View {
     private static let ringWidth: CGFloat = 7
 
     var body: some View {
-        if let onClose {
-            // Fenêtre posée sur l'accueil : barre de titre dessinée ici, dans la découpe arrondie. La barre de navigation
-            // du système, rendue par UIKit, pouvait ne pas suivre les coins arrondis (demande de NOxygen59, 07/11/2026).
-            VStack(spacing: 0) {
-                ZStack {
-                    Text("Tableau de bord").font(Atelier.font(17, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
-                        .accessibilityAddTraits(.isHeader) // Rôle que donnait la barre système (relecture 1.5.3, L1).
-                    HStack {
-                        Spacer()
-                        Button("OK", action: onClose).font(Atelier.font(17, weight: .semibold))
-                    }
+        // Fenêtre posée sur l'accueil : barre de titre dessinée ici, dans la découpe arrondie. La barre de navigation
+        // du système, rendue par UIKit, pouvait ne pas suivre les coins arrondis (demande de NOxygen59, 07/11/2026).
+        VStack(spacing: 0) {
+            ZStack {
+                Text("Tableau de bord").font(Atelier.font(17, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
+                    .accessibilityAddTraits(.isHeader) // Rôle que donnait la barre système (relecture 1.5.3, L1).
+                HStack {
+                    Spacer()
+                    Button("OK", action: onClose).font(Atelier.font(17, weight: .semibold))
                 }
-                .padding(.horizontal, 20).padding(.vertical, 12)
-                .background(Atelier.surface)
-                Divider()
-                content
             }
-            .background(Atelier.canvas)
-            .task { reviewStats = try? review.store.stats(settings: review.settings) }
-        } else {
-            NavigationStack {
-                content
-                    .navigationTitle(Text("Tableau de bord"))
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
-            }
-            .task { reviewStats = try? review.store.stats(settings: review.settings) }
+            .padding(.horizontal, 20).padding(.vertical, 12)
+            .background(Atelier.surface)
+            Divider()
+            content
         }
+        .background(Atelier.canvas)
+        .task { reviewStats = try? review.store.stats(settings: review.settings) }
     }
 
     private var content: some View {

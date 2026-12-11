@@ -217,7 +217,7 @@ struct LookupPopup: View {
             if !dictionaryModel.hasLookupDictionaries {
                 VStack(spacing: 8) {
                     Text("Aucun dictionnaire").font(.headline).foregroundStyle(Atelier.textPrimary)
-                    Text("Importe un dictionnaire Yomitan (.zip) dans Réglages → Dictionnaires.")
+                    Text("Importe un dictionnaire Yomitan (.zip) dans Réglages → Japonais et révision → Dictionnaires.")
                         .multilineTextAlignment(.center).foregroundStyle(Atelier.textSecondary)
                 }
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -9,7 +9,7 @@ import AVFoundation
 import SwiftUI
 import UIKit
 
-/// Réglages → Modèles → une page par IA : à quoi elle sert, place prise, chargée ou non (mémoire, dernier usage),
+/// Réglages → IA et texte des pages → IA et outils hors ligne → une page par IA : à quoi elle sert, place prise, chargée ou non (mémoire, dernier usage),
 /// « Décharger », ses réglages, ses dernières tâches. Qwen3-VL : conversation (`QwenChatView`).
 struct AIModelDetailView: View {
     let spec: ModelSpec

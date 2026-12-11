@@ -254,9 +254,9 @@ final class StyleTokensGuardTests: XCTestCase {
     }
 
     /// Lot 2c : le texte latin de l'interface passe par `Atelier.font` (famille du style). Restent `.system` les
-    /// textes à famille voulue (`design:` chasse fixe, arrondie) et le texte de la page choisi dans les réglages.
+    /// textes à famille voulue (`design:` chasse fixe, arrondie). P-28 E2 : l'aperçu des réglages de police OCR (sans effet) est retiré.
     func testInterfaceFontsUseStyleToken() throws {
-        XCTAssertEqual(try count(#"\.system\(size: (?:(?!design:)[^)])*\)"#), ["Reader/OCRTextViews.swift": 1],
+        XCTAssertEqual(try count(#"\.system\(size: (?:(?!design:)[^)])*\)"#), [:],
                        "Police système en dur : utiliser Atelier.font(_:weight:)")
     }
 

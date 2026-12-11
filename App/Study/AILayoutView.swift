@@ -54,7 +54,7 @@ struct AILayoutView: View {
                     }
                     .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.ai))
                 } else {
-                    Text("Télécharge OvisOCR2 dans Réglages → Modèles d'IA et outils.").font(.caption).foregroundStyle(Atelier.textTertiary)
+                    Text("Télécharge OvisOCR2 dans Réglages → IA et texte des pages → IA et outils hors ligne.").font(.caption).foregroundStyle(Atelier.textTertiary)
                 }
             }
             if let error { Text(error).font(.caption).foregroundStyle(.red) }
@@ -478,7 +478,7 @@ struct AILayoutLanguageBar: View {
             }
         } else {
             // Sans Qwen3-VL ni traduction gardée : un message plutôt qu'une barre vide.
-            Label("Traduction hors ligne : télécharge Qwen3-VL dans Réglages → Modèles d'IA et outils.",
+            Label("Traduction hors ligne : télécharge Qwen3-VL dans Réglages → IA et texte des pages → IA et outils hors ligne.",
                   systemImage: "character.bubble")
                 .font(.caption)
                 .foregroundStyle(Atelier.textTertiary)

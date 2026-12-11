@@ -82,7 +82,7 @@ final class DomainLexicon: ObservableObject {
     }
 }
 
-/// Réglages → Japonais → « Lexique du domaine ».
+/// Réglages → Japonais et révision → « Lexique du domaine ».
 struct DomainLexiconView: View {
     @ObservedObject private var lexicon = DomainLexicon.shared
     @State private var search = ""

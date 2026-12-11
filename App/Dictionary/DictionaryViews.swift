@@ -153,7 +153,7 @@ struct DictionarySearchView: View {
         Group {
             if !dictionaryModel.hasTermDictionaries {
                 emptyState(String(localized: "Aucun dictionnaire de mots"),
-                           String(localized: "Importe un dictionnaire Yomitan dans Réglages → Japonais → Dictionnaires."))
+                           String(localized: "Importe un dictionnaire Yomitan dans Réglages → Japonais et révision → Dictionnaires."))
             } else if !query.isEmpty {
                 AtelierLabel(String(localized: "Mots trouvés · \(suggestions.count)"), tint: Atelier.Tint.japanese)
                 if suggestions.isEmpty && !searching {

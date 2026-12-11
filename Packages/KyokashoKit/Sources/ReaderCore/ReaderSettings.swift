@@ -124,6 +124,8 @@ public enum OCREngineChoice: String, Codable, CaseIterable, Sendable {
 }
 
 /// Style du lecteur de texte (texte OCR d'une page), inspiré du « lecteur de texte » d'Aidoku.
+/// P-28 E2 (décision de NOxygen59 du 12/12/2026) : plus aucun écran ne le règle ni ne le lit (il n'avait pas d'effet
+/// sur le texte affiché). Gardé dans `AppSettings` pour relire sans perte les réglages et sauvegardes existants.
 public struct TextReaderSettings: Codable, Equatable, Sendable {
     public enum Style: String, Codable, CaseIterable, Sendable { case scroll, pages }
     public enum Font: String, Codable, CaseIterable, Sendable { case gothic, mincho, system }
