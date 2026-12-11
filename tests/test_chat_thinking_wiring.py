@@ -27,6 +27,14 @@ class ChatThinkingWiring(unittest.TestCase):
         self.assertIn("if m.role == .assistant { m.text = answerPart(m.text) }", VIEW)
         self.assertIn("citedPages(in: answerPart(m.text), document: document)", VIEW)
 
+    def test_user_questions_never_split(self):
+        self.assertIn("previous.map { $0.role == .user ? $0.text : answerPart($0.text) }", VIEW)
+        self.assertIn('"Assistant : ") + ($0.role == .user ? $0.text : answerPart($0.text))', VIEW)
+
+    def test_app_notices_are_not_an_answer(self):
+        self.assertIn("if !refused && !answered { messages[index].text = ChatThinking.prefixingAnswer(", VIEW)
+        self.assertIn("return !answer.isEmpty && !answer.hasPrefix(Self.noAnswer)", VIEW)
+
     def test_diagnostic_counts_reasoning(self):
         self.assertIn('counts.append(DiagnosticCount("reflexion", 1))', VIEW)
 

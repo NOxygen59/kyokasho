@@ -39,6 +39,13 @@ final class ChatThinkingTests: XCTestCase {
         XCTAssertEqual(ChatThinking.split("<think><think>\nHmm</think>Oui."), .init(thinking: "Hmm", answer: "Oui.", thinkingDone: true))
     }
 
+    func testNoAnswerGoesBeforeTheAppNotices() {
+        let text = ChatThinking.prefixingAnswer("<think>Hmm</think>\n\nAvis", with: "(pas de réponse)")
+        XCTAssertEqual(ChatThinking.split(text), .init(thinking: "Hmm", answer: "(pas de réponse)\n\nAvis", thinkingDone: true))
+        XCTAssertEqual(ChatThinking.prefixingAnswer("Avis", with: "(pas de réponse)"), "(pas de réponse)\n\nAvis")
+        XCTAssertEqual(ChatThinking.prefixingAnswer("", with: "(pas de réponse)"), "(pas de réponse)")
+    }
+
     func testClosingTagArrivingInPieces() {
         var text = ChatThinking.open
         for chunk in ["Hmm", "</th", "ink>", "Oui."] { text += chunk }

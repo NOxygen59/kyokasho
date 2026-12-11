@@ -9,6 +9,8 @@ import Foundation
 /// cette sortie, et `</think>` si la réflexion s'arrête avant (arrêt, longueur maximale) : chaque message dit seul ce
 /// qu'il contient, quel que soit le réglage du moment (revue Codex 1 et 2). Un message sans `<think>` en tête est une
 /// réponse ordinaire, même s'il cite `</think>` (revue Codex 3).
+/// Conversations enregistrées avant P-24 (réflexion mêlée à la réponse, sans `<think>`) : affichées telles quelles,
+/// comme avant ; rien n'est deviné ni réécrit (revue Codex P-24 passage 2, point A ; choix à confirmer par NOxygen59).
 public enum ChatThinking {
     public static let open = "<think>"
     public static let close = "</think>"
@@ -33,6 +35,16 @@ public enum ChatThinking {
         let thinking = body[..<end.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
         return Parts(thinking: thinking.isEmpty ? nil : thinking,
                      answer: body[end.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines), thinkingDone: true)
+    }
+
+    /// Met `prefix` en tête de la réponse (après la réflexion s'il y en a une) : « pas de réponse » avant les avis de l'app.
+    public static func prefixingAnswer(_ text: String, with prefix: String) -> String {
+        let body = text.drop(while: \.isWhitespace)
+        guard body.hasPrefix(open), let end = body.range(of: close) else {
+            return text.isEmpty ? prefix : prefix + "\n\n" + text
+        }
+        let rest = body[end.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(body[..<end.upperBound]) + "\n\n" + prefix + (rest.isEmpty ? "" : "\n\n" + rest)
     }
 
     /// Ferme une réflexion restée ouverte (arrêt ou longueur maximale avant `</think>`) ; ne touche à rien d'autre.

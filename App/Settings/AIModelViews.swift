@@ -484,12 +484,14 @@ struct QwenChatView: View {
         selectedChat.glossary = DomainLexicon.shared.glossary
         selectedChat.readings = DomainLexicon.shared.readings
         chat = selectedChat
-        thinkingOn = ModelSpec.isQwen35Family(spec.id) && AIChatSettingsStore.load(spec.id).thinking
+        // Une seule lecture des réglages, pour la session et pour l'affichage (revue Codex P-24, passage 2).
+        let loaded = AIChatSettingsStore.load(spec.id)
+        thinkingOn = ModelSpec.isQwen35Family(spec.id) && loaded.thinking
         do {
             try await Diagnostics.measure("chargement de \(AITaskCenter.diagnosticModelName(spec.id)) (chat)", "chat") {
                 // Revue Codex B3 : chat d'un livre → consigne de base propre au livre (sauf consigne écrite par
                 // l'utilisateur, qui reste prioritaire) ; `QwenChat.instructions` (figée) reste celle du chat libre.
-                var settings = AIChatSettingsStore.load(spec.id)
+                var settings = loaded
                 if document != nil, settings.instructions == nil { settings.instructions = BookChatPrompt.instructions }
                 // P-25 : une réponse sur un livre (pages citées, réflexion) a besoin de place ; réglage enregistré intact.
                 if document != nil { settings.maxTokens = max(settings.maxTokens, 2048) }
@@ -581,7 +583,7 @@ struct QwenChatView: View {
                 }
                 let answer = parts?.answer ?? m.text
                 if parts?.thinkingDone != false {
-                    Text(Self.rendered(answer.isEmpty ? (streaming ? "…" : String(localized: "(pas de réponse)")) : answer))
+                    Text(Self.rendered(answer.isEmpty ? (streaming ? "…" : Self.noAnswer) : answer))
                         .textSelection(.enabled)
                 }
                 if !mine, let openPage, let document {
@@ -606,7 +608,9 @@ struct QwenChatView: View {
                 .background(mine ? (newLayout ? NewLayoutInk.accent : Atelier.Tint.ai.opacity(0.25)) : Atelier.surfaceHigh,
                             in: RoundedRectangle(cornerRadius: Atelier.corner(newLayout ? 16 : 14), style: .continuous))
                 .contextMenu {
-                    Button { copy(mine ? m.text : answerPart(m.text)) } label: { Label("Copier", systemImage: "doc.on.doc") }
+                    if mine || hasAnswer(m.text) {
+                        Button { copy(mine ? m.text : answerPart(m.text)) } label: { Label("Copier", systemImage: "doc.on.doc") }
+                    }
                     if mine {
                         Button { draft = m.text } label: { Label("Reprendre dans le champ", systemImage: "pencil") }
                     }
@@ -621,6 +625,14 @@ struct QwenChatView: View {
         ChatThinking.split(text).answer.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private static var noAnswer: String { String(localized: "(pas de réponse)") }
+
+    /// Une vraie réponse du modèle : ni vide, ni « (pas de réponse) » suivi des seuls avis de l'app.
+    private func hasAnswer(_ text: String) -> Bool {
+        let answer = answerPart(text)
+        return !answer.isEmpty && !answer.hasPrefix(Self.noAnswer)
+    }
+
     /// Sortie du modèle écrite dans le message. Avec la réflexion, l'app ouvre `<think>` (le gabarit l'a ouvert dans
     /// l'invite) et le ferme si le modèle s'arrête avant : arrêt, longueur maximale ou erreur (revue Codex 2).
     private func receive(_ stream: AsyncThrowingStream<String, Error>, into index: Int) async throws {
@@ -631,7 +643,7 @@ struct QwenChatView: View {
 
     /// Actions sous une réponse (#chat de la fenêtre OCR) : copier, relancer, note, lire, partager.
     private func answerActions(_ m: QwenChat.Message, index: Int) -> some View {
-        let hasAnswer = !answerPart(m.text).isEmpty
+        let hasAnswer = hasAnswer(m.text)
         return HStack(spacing: newLayout ? 24 : 14) {
             if hasAnswer {
                 Button { copy(answerPart(m.text)) } label: { Image(systemName: "doc.on.doc") }
@@ -863,7 +875,7 @@ struct QwenChatView: View {
                     try Task.checkCancellation()
                     if !request.explicit && (passages.first?.score ?? 0) < 2 {
                         var terms = ""
-                        let lastExchange = previous.map { answerPart($0.text) }.joined(separator: "\n").prefix(500)
+                        let lastExchange = previous.map { $0.role == .user ? $0.text : answerPart($0.text) }.joined(separator: "\n").prefix(500)
                         // Revue Codex B9 : le fil va en contexte, pas dans la demande ; les indices du lexique de
                         // QwenChat ne portent que sur la question.
                         let lookup = "Question actuelle : \(prompt)\nDonne uniquement 3 à 8 mots-clés japonais pour retrouver la réponse dans le manuel. Aucun commentaire."
@@ -903,7 +915,7 @@ struct QwenChatView: View {
                     }
                     // Le dernier échange va dans le contexte, pas dans la question : les indices du lexique de QwenChat
                     // restent calculés sur la seule question (revue Codex B9).
-                    let dialogue = String(previous.map { ($0.role == .user ? "Utilisateur : " : "Assistant : ") + answerPart($0.text) }.joined(separator: "\n").prefix(800))
+                    let dialogue = String(previous.map { ($0.role == .user ? "Utilisateur : " : "Assistant : ") + ($0.role == .user ? $0.text : answerPart($0.text)) }.joined(separator: "\n").prefix(800))
                     // Revue Codex B1 : une page nommée mais introuvable, pas encore lue ou au-delà du plafond est dite.
                     var notices: [String] = []
                     if !request.missing.isEmpty {
@@ -971,6 +983,9 @@ struct QwenChatView: View {
                 if ChatThinking.split(messages[index].text).thinking != nil {
                     counts.append(DiagnosticCount("reflexion", 1))
                 }
+                // Revue Codex P-24 (C) : le modèle n'a rien répondu ; on le dit en tête de la réponse, avant les avis de
+                // l'app, pour que ceux-ci ne passent pas pour une réponse (actions, export).
+                if !refused && !answered { messages[index].text = ChatThinking.prefixingAnswer(messages[index].text, with: Self.noAnswer) }
                 try Task.checkCancellation()
                 lastDuration = Date().timeIntervalSince(start)
                 if refused {
@@ -988,7 +1003,7 @@ struct QwenChatView: View {
                 self.error = error.localizedDescription
                 Diagnostics.remember("chat", String(localized: "✗ réponse : \(Diagnostics.describe(error))"))
             }
-            if messages[index].text.isEmpty { messages[index].text = String(localized: "(pas de réponse)") }
+            if messages[index].text.isEmpty { messages[index].text = Self.noAnswer }
             answering = nil
             save()
         }
