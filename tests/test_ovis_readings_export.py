@@ -24,7 +24,7 @@ class OvisReadingsExportTests(unittest.TestCase):
         # Revue Codex P-28 E1 : annulation transmise, compte à l'ouverture, partage automatique, lecture stricte.
         self.assertIn("withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }", SHEET)
         self.assertIn('_ = journey.cancel("lectures_ovis")', SHEET)
-        self.assertIn("try DocumentAITextStore.pageCount(documentId: id, reader: reader)", SHEET)
+        self.assertIn("try DocumentAITextStore.ovisExportablePageCount(documentId: id)", SHEET)
         self.assertNotIn("fileExists(atPath: base.path)", SHEET)
         self.assertIn('Diagnostics.failure("lectures_ovis_nettoyage"', SHEET)
         self.assertIn("let abandoned = failure == nil && stopped", SHEET)

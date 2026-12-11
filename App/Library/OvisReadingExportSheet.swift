@@ -48,9 +48,9 @@ struct OvisReadingExportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
             .task {
-                let id = document.id, reader = ModelSpec.ovisocr2.id
+                let id = document.id
                 let counted = await Task.detached(priority: .userInitiated) {
-                    Result { try DocumentAITextStore.pageCount(documentId: id, reader: reader) }
+                    Result { try DocumentAITextStore.ovisExportablePageCount(documentId: id) }
                 }.value
                 switch counted {
                 case .success(let count): readCount = count

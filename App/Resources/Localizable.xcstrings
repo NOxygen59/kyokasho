@@ -25995,6 +25995,138 @@
         }
       }
     },
+    "Lectures OvisOCR2…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OvisOCR2 readings…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lectures OvisOCR2…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OvisOCR2 识别结果……"
+          }
+        }
+      }
+    },
+    "Extraire et partager": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extract and share"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extraire et partager"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提取并分享"
+          }
+        }
+      }
+    },
+    "Préparation…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Préparation…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在准备……"
+          }
+        }
+      }
+    },
+    "Les lectures de ce livre n'ont pas pu être comptées. Partage le journal de diagnostic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This book's readings could not be counted. Share the diagnostic log."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les lectures de ce livre n'ont pas pu être comptées. Partage le journal de diagnostic."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法统计这本书的识别结果。请分享诊断日志。"
+          }
+        }
+      }
+    },
+    "Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans ce livre, puis ouvre la fenêtre de partage. Le fichier contient le texte de ton livre : ne le publie pas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creates a single text file with everything OvisOCR2 read in this book, then opens the share sheet. The file contains your book's text: do not publish it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans ce livre, puis ouvre la fenêtre de partage. Le fichier contient le texte de ton livre : ne le publie pas."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将 OvisOCR2 在本书中识别的全部内容生成一个文本文件，然后打开分享窗口。该文件包含你书中的文字：请勿公开。"
+          }
+        }
+      }
+    },
+    "OvisOCR2 n'a encore lu aucune page de ce livre : rien à extraire.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OvisOCR2 has not read any page of this book yet: nothing to extract."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OvisOCR2 n'a encore lu aucune page de ce livre : rien à extraire."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OvisOCR2 尚未识别本书的任何页面：没有可提取的内容。"
+          }
+        }
+      }
+    },
     "Exports, fichiers en cours": {
       "localizations": {
         "en": {

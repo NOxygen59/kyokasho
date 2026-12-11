@@ -22,9 +22,9 @@ enum DocumentAITextStore {
     /// même forme de nom, donc suivie par les décalages de pages, les sauvegardes et les paquets.
     static let correctedReader = "ovisedit"
 
-    /// Nombre de pages lues par ce modèle pour ce document. Dossier absent = aucune page lue ; toute autre erreur est
-    /// levée, pour qu'une panne ne s'affiche pas « aucune page lue » (revue Codex P-28 E1, passage 2).
-    static func pageCount(documentId: String, reader: String) throws -> Int {
+    /// Pages exportables par « Lectures OvisOCR2… » : lues par OvisOCR2 ou corrigées à la main (une correction reste
+    /// exportable même sans le fichier du modèle ; revue Codex de P-28 E1, relecture finale B3). Erreurs comme `pageCount`.
+    static func ovisExportablePageCount(documentId: String) throws -> Int {
         let directory = folder.appendingPathComponent(documentId, isDirectory: true)
         let names: [String]
         do {
@@ -32,7 +32,14 @@ enum DocumentAITextStore {
         } catch where DiagnosticFileError.isMissing(error) {
             names = []
         }
-        return names.filter { $0.hasPrefix(reader + "-") && $0.hasSuffix(".md") }.count
+        let pages = names.compactMap { name -> Substring? in
+            guard name.hasSuffix(".md") else { return nil }
+            for reader in [ModelSpec.ovisocr2.id, correctedReader] where name.hasPrefix(reader + "-") {
+                return name.dropFirst(reader.count + 1).dropLast(3)
+            }
+            return nil
+        }
+        return Set(pages).count
     }
 
     static func hasCorrection(documentId: String, page: Int) -> Bool {
