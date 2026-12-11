@@ -85,7 +85,7 @@ struct OvisReadingExportSheet: View {
                     guard !pages.isEmpty else { return (nil, 0) }
                     let text = AIReadingExport.text(title: document.title, reader: reader, totalPages: document.pageCount, pages: pages)
                     try Task.checkCancellation()
-                    return (try AIReadingExport.write(text, title: document.title, reader: reader, in: base), pages.count)
+                    return (try AIReadingExport.write(text, title: document.title, reader: reader, at: base), pages.count)
                 }
             }
             let outcome = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
