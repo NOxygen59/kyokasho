@@ -17,7 +17,7 @@ class ChatThinkingWiring(unittest.TestCase):
     def test_answer_only_for_pages_keywords_and_actions(self):
         for fragment in ["listedPages(in: answerPart(messages[index].text)", "String(answerPart(terms).prefix(120))",
                          "copy(answerPart(m.text))", "saveToNotes(answerPart(m.text))", "speak(answerPart(m.text))",
-                         "ShareSheetPresenter.present([answerPart(m.text)])", "answered = !answerPart(messages[index].text).isEmpty"]:
+                         "ShareSheetPresenter.present([answerPart(m.text)])", "answered = !answerPart(messages[index].text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty"]:
             self.assertIn(fragment, VIEW)
 
     def test_tags_written_around_model_output_only(self):
@@ -36,10 +36,13 @@ class ChatThinkingWiring(unittest.TestCase):
         self.assertIn("return !answer.isEmpty && !answer.hasPrefix(ChatThinking.appMark)", VIEW)
 
     def test_empty_answer_exports_the_notice(self):
-        self.assertIn("text: m.role == .user ? m.text : (answer.isEmpty ? Self.noAnswer : answer)", VIEW)
+        self.assertIn("text: m.role == .user ? m.text : (answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Self.noAnswer : answer)", VIEW)
 
     def test_imported_models_never_folded(self):
         self.assertIn("thinkingOn = ModelSpec.isQwen35Family(spec.id) && !LocalModels.isLocal(spec.id) && loaded.thinking", VIEW)
+
+    def test_search_terms_drop_app_mark(self):
+        self.assertIn("terms += chunk.replacingOccurrences(of: ChatThinking.appMark, with: \"\")", VIEW)
 
     def test_mark_only_from_the_app(self):
         self.assertIn("chunk.replacingOccurrences(of: ChatThinking.appMark, with: \"\")", VIEW)

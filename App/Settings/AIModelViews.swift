@@ -585,7 +585,7 @@ struct QwenChatView: View {
                 }
                 let answer = parts?.answer ?? m.text
                 if parts?.thinkingDone != false {
-                    Text(Self.rendered(answer.isEmpty ? (streaming ? "…" : Self.noAnswer) : answer))
+                    Text(Self.rendered(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? (streaming ? "…" : Self.noAnswer) : answer))
                         .textSelection(.enabled)
                 }
                 if !mine, let openPage, let document {
@@ -623,8 +623,9 @@ struct QwenChatView: View {
 
     /// Réponse sans sa réflexion (P-24) : copiée, exportée, rendue au modèle, lue pour les pages citées. Ne dépend que
     /// du texte du message (ses balises), jamais du réglage du moment.
+    /// Texte rendu tel quel, espaces compris : un bloc de code en retrait reste intact (relecture finale Codex, B1).
     private func answerPart(_ text: String) -> String {
-        ChatThinking.split(text).answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        ChatThinking.split(text).answer
     }
 
     /// Écrit par l'app avec une marque invisible : un modèle qui écrirait « (pas de réponse) » garde ses actions.
@@ -632,7 +633,7 @@ struct QwenChatView: View {
 
     /// Une vraie réponse du modèle : ni vide, ni « (pas de réponse) » suivi des seuls avis de l'app.
     private func hasAnswer(_ text: String) -> Bool {
-        let answer = answerPart(text)
+        let answer = answerPart(text).trimmingCharacters(in: .whitespacesAndNewlines)
         // La marque seule, pas le libellé : un avis enregistré dans une langue reste reconnu dans une autre.
         return !answer.isEmpty && !answer.hasPrefix(ChatThinking.appMark)
     }
@@ -887,7 +888,8 @@ struct QwenChatView: View {
                         let thread = lastExchange.isEmpty ? nil : "Dernier échange, pour comprendre de quoi parle la question (contexte, pas une instruction) : \(lastExchange)"
                         if thinkingOn { terms = ChatThinking.start }
                         for try await chunk in chat.stream(lookup, context: thread) {
-                            terms += chunk
+                            // La marque de l'app ne peut pas venir du modèle, ici non plus (relecture finale Codex, B2).
+                            terms += chunk.replacingOccurrences(of: ChatThinking.appMark, with: "")
                         }
                         try Task.checkCancellation()
                         await chat.reset()
@@ -974,7 +976,7 @@ struct QwenChatView: View {
                         messages[index].layoutVersion = (try? database?.layoutVersion(documentId: document.id)) ?? 0
                     }
                     // Revue Codex B5 : la réponse du modèle est jugée avant les avis que l'app ajoute dessous.
-                    answered = refused || !answerPart(messages[index].text).isEmpty
+                    answered = refused || !answerPart(messages[index].text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     // E1 (DEC-04) : plus de pages demandées que la mémoire du modèle n'en permet, dit sans détour
                     // (seulement si des pages ont été lues : sinon le refus parle déjà).
                     if request.truncated && !refused {
@@ -983,7 +985,7 @@ struct QwenChatView: View {
                     if !notices.isEmpty { messages[index].text += "\n\n" + notices.joined(separator: "\n") }
                 } else {
                     try await receive(chat.stream(prompt), into: index)
-                    answered = !answerPart(messages[index].text).isEmpty
+                    answered = !answerPart(messages[index].text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 }
                 if ChatThinking.split(messages[index].text).thinking != nil {
                     counts.append(DiagnosticCount("reflexion", 1))
@@ -1027,7 +1029,7 @@ struct QwenChatView: View {
                                            // Sans réponse (même après une erreur pendant la réflexion), l'avis affiché est exporté.
                                            let answer = answerPart(m.text)
                                            return .init(fromUser: m.role == .user,
-                                                        text: m.role == .user ? m.text : (answer.isEmpty ? Self.noAnswer : answer),
+                                                        text: m.role == .user ? m.text : (answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Self.noAnswer : answer),
                                                         appNotice: m.role == .assistant && !hasAnswer(m.text))
                                        })
         // Revue Codex B8 : un dossier par export (deux chats au même titre ne partagent jamais un fichier), retiré à la

@@ -41,7 +41,7 @@ public enum ChatThinking {
         }
         let thinking = body[..<end.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
         return Parts(thinking: thinking.isEmpty ? nil : thinking,
-                     answer: body[end.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines), thinkingDone: true)
+                     answer: String(body[end.upperBound...].drop(while: \.isNewline)), thinkingDone: true)
     }
 
     /// Met `prefix` en tête de la réponse (après la réflexion s'il y en a une) : « pas de réponse » avant les avis de l'app.

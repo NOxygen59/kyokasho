@@ -46,6 +46,11 @@ final class ChatThinkingTests: XCTestCase {
         XCTAssertEqual(ChatThinking.prefixingAnswer("", with: "(pas de réponse)"), "(pas de réponse)")
     }
 
+    func testAnswerIndentationIsKept() {
+        // Relecture finale Codex B1 : seuls les sauts de ligne après `</think>` sont ôtés, pas le retrait d'un bloc de code.
+        XCTAssertEqual(ChatThinking.split(ChatThinking.start + "Hmm</think>\n\n    let x = 1").answer, "    let x = 1")
+    }
+
     func testModelWrittenTagIsAnOrdinaryAnswer() {
         // Relecture finale Codex B1 : sans la marque de l'app, `<think>` en tête vient du modèle.
         let text = "<think>Exemple</think>"
