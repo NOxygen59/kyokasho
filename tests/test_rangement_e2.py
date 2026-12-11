@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "App").rglob("*.swift"))
+APP = "".join(p.read_text(encoding="utf-8") for p in [*(ROOT / "App").rglob("*.swift"), *(q for q in ROOT.glob("Packages/*/Sources/**/*.swift") if ".build" not in q.parts)])
 
 
 class RangementE2Tests(unittest.TestCase):

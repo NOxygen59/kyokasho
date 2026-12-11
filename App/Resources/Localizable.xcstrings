@@ -33497,12 +33497,12 @@
         }
       }
     },
-    "Lecture automatique des scans et présentation du texte": {
+    "Lecture automatique des scans et options OCR": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatic scan reading and text layout"
+            "value": "Automatic scan reading and OCR options"
           }
         },
         "fr": {
@@ -33514,7 +33514,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "自动识别扫描件和文本版面"
+            "value": "自动识别扫描件和 OCR 选项"
           }
         }
       }
@@ -38315,12 +38315,12 @@
         }
       }
     },
-    "OCR moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache police interligne furigana": {
+    "OCR moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache furigana": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OCR engine scans Vision NDLOCR PP-OCR Ovis AI reading automatic cache font line spacing furigana"
+            "value": "OCR engine scans Vision NDLOCR PP-OCR Ovis AI reading automatic cache furigana"
           }
         },
         "fr": {
@@ -38332,7 +38332,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OCR 引擎 扫描 Vision NDLOCR PP-OCR Ovis AI 识别 自动 缓存 字体 行距 振假名"
+            "value": "OCR 引擎 扫描 Vision NDLOCR PP-OCR Ovis AI 识别 自动 缓存 振假名"
           }
         }
       }
@@ -47005,12 +47005,12 @@
         }
       }
     },
-    "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages, ou le bouton du moteur dans le panneau Texte.": {
+    "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages → Options OCR avancées, ou le bouton du moteur dans le panneau Texte.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Without a model, Apple Vision already reads Japanese (less well). NDLOCR-Lite is made for Japanese books (vertical columns). PP-OCRv5 also places each character for the dictionary. Engine choice: Settings → AI and page text → Recognize page text, or the engine button in the Text panel."
+            "value": "Without a model, Apple Vision already reads Japanese (less well). NDLOCR-Lite is made for Japanese books (vertical columns). PP-OCRv5 also places each character for the dictionary. Engine choice: Settings → AI and page text → Recognize page text → Advanced OCR options, or the engine button in the Text panel."
           }
         },
         "fr": {
@@ -47022,7 +47022,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有模型时，Apple Vision 也能读日语（效果较差）。NDLOCR-Lite 专为日语书籍（竖排）设计。PP-OCRv5 还用于为词典定位每个字符。引擎选择：设置 → AI 与页面文本 → 识别页面文本，或文本面板中的引擎按钮。"
+            "value": "没有模型时，Apple Vision 也能读日语（效果较差）。NDLOCR-Lite 专为日语书籍（竖排）设计。PP-OCRv5 还用于为词典定位每个字符。引擎选择：设置 → AI 与页面文本 → 识别页面文本 → 高级 OCR 选项，或文本面板中的引擎按钮。"
           }
         }
       }
