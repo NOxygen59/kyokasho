@@ -9,15 +9,17 @@ SRC = (Path(__file__).resolve().parents[1] / "App/Settings/StorageUsage.swift").
 
 class StorageDetail(unittest.TestCase):
     def test_every_category_unfolds(self):
-        self.assertIn("StorageEntriesList(urls: item.urls, excluded: item.excluded)", SRC)
+        self.assertIn("StorageEntriesList(urls: item.urls, excluded: item.excluded).id(item.bytes)", SRC)
         self.assertIn("StorageEntriesList(urls: [entry.url], excluded: excluded)", SRC)
 
     def test_others_lists_what_is_not_counted_elsewhere(self):
         self.assertIn("urls: [library, documents], excluded: counted", SRC)
 
-    def test_unreadable_folder_is_reported_without_its_name(self):
-        self.assertIn('Diagnostics.failure("stockage_detail_lecture", zone: .app, error: error, documentId: nil, once: true)', SRC)
-        self.assertIn('Text("Contenu illisible")', SRC)
+    def test_journey_has_one_outcome_and_no_name(self):
+        self.assertIn('DiagnosticJourney(.app, "stockage_detail")', SRC)
+        self.assertIn('journey.fail("stockage_detail_lecture", cause: .lecture, counts: counts)', SRC)
+        self.assertIn('journey.cancel("stockage_detail")', SRC)
+        self.assertIn("withTaskCancellationHandler", SRC)
 
 
 if __name__ == "__main__":

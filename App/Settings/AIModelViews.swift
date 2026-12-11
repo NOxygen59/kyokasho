@@ -214,7 +214,11 @@ struct QwenChatView: View {
                 }
                 .onChange(of: messages.count) { count in
                     // P-25 : on ne suit que l'arrivée d'un message, pas chaque mot écrit : on peut remonter pendant l'écriture.
-                    withAnimation { proxy.scrollTo(count - 1, anchor: .bottom) }
+                    if count > 0 { withAnimation { proxy.scrollTo(count - 1, anchor: .bottom) } }
+                }
+                // Revue Codex 6 : une autre conversation (même de même longueur) s'ouvre sur son dernier message.
+                .onChange(of: selectedConversation) { _ in
+                    if !messages.isEmpty { proxy.scrollTo(messages.count - 1, anchor: .bottom) }
                 }
             }
             Divider()

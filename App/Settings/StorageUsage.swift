@@ -2,9 +2,11 @@
 // Copyright (c) 2026 NOxygen59
 
 import Charts
+import DiagnosticKit
 import GLMOCRKit
 import OCRKit
 import ONNXOCRKit
+import ReaderCore
 import SwiftUI
 import WebKit
 
@@ -21,37 +23,8 @@ enum StorageUsage {
         var excluded: [URL] = []
     }
 
-    /// Une ligne du détail dépliable (P-31) : un fichier ou un dossier et sa taille réelle.
-    struct Entry: Identifiable, Sendable {
-        var id: URL { url }
-        let url: URL
-        let bytes: Int64
-        let isFolder: Bool
-    }
-
-    /// Contenu direct de `urls`, plus gros d'abord, sans ce qui est déjà compté ailleurs (`excluded`). Un dossier
-    /// illisible est signalé au journal (repli, sans son nom) et rend `nil` : l'écran dit « Contenu illisible ».
-    static func entries(in urls: [URL], excluding excluded: [URL]) -> [Entry]? {
-        let fm = FileManager.default
-        var result: [Entry] = []
-        for folder in urls {
-            let children: [URL]
-            do {
-                children = try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey])
-            } catch {
-                if (error as NSError).code == NSFileReadNoSuchFileError { continue }
-                Diagnostics.failure("stockage_detail_lecture", zone: .app, error: error, documentId: nil, once: true)
-                return nil
-            }
-            for child in children where !excluded.contains(where: { $0.standardizedFileURL == child.standardizedFileURL }) {
-                let inside = excluded.filter { $0.standardizedFileURL.path.hasPrefix(child.standardizedFileURL.path + "/") }
-                let bytes = size(of: child) - inside.reduce(Int64(0)) { $0 + size(of: $1) }
-                let isFolder = (try? child.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
-                if bytes > 0 { result.append(Entry(url: child, bytes: bytes, isFolder: isFolder)) }
-            }
-        }
-        return result.sorted { $0.bytes > $1.bytes }
-    }
+    typealias Entry = StorageDetail.Entry
+    typealias Detail = StorageDetail.Result
 
     static func compute() -> [Item] {
         let fm = FileManager.default
@@ -94,8 +67,10 @@ enum StorageUsage {
         add(String(localized: "Caches"), String(localized: "Vignettes, pages nettoyées, téléchargements (régénérables)"), [caches])
         add(String(localized: "Temporaires"), String(localized: "Exports, fichiers en cours"), [fm.temporaryDirectory])
         // Tout le reste du conteneur (données WebKit, réglages, journal…).
-        let rest = size(of: library) + size(of: documents) - counted.filter { $0.path.hasPrefix(library.path) || $0.path.hasPrefix(documents.path) }
-            .reduce(Int64(0)) { $0 + size(of: $1) }
+        // Même règle d'exclusion que le détail dépliable (revue Codex 4).
+        let rest = [library, documents].reduce(Int64(0)) { sum, root in
+            sum + size(of: root) - StorageDetail.topmost(counted, under: root).reduce(Int64(0)) { $0 + size(of: $1) }
+        }
         if rest > 0 {
             items.append(Item(name: String(localized: "Autres"), detail: String(localized: "Réglages, journal, données web"), bytes: rest,
                               urls: [library, documents], excluded: counted))
@@ -217,7 +192,8 @@ struct StorageUsageView: View {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                         // P-31 : la flèche déplie ce qui prend la place, fichier par fichier.
                         DisclosureGroup {
-                            StorageEntriesList(urls: item.urls, excluded: item.excluded)
+                            // Revue Codex 3 : un nouveau relevé (taille changée) recrée le détail au lieu d'en garder un périmé.
+                            StorageEntriesList(urls: item.urls, excluded: item.excluded).id(item.bytes)
                         } label: {
                         HStack(spacing: 12) {
                             RoundedRectangle(cornerRadius: Atelier.corner(3)).fill(colors(items.count)[i]).frame(width: 14, height: 14)
@@ -303,20 +279,19 @@ struct StorageUsageView: View {
 }
 
 /// Détail dépliable d'une catégorie (P-31, demande de NOxygen59 du 12/12/2026) : chaque dossier se déplie à son tour.
-/// Calculé à l'ouverture seulement, hors du fil principal ; noms affichés à l'écran, jamais écrits au journal.
+/// Calculé à l'ouverture seulement, hors du fil principal ; refermer le groupe ou quitter l'écran arrête le calcul.
+/// Parcours `stockage_detail` (§ 9.11 : une lecture peut échouer sans se voir) ; noms à l'écran, jamais au journal.
 private struct StorageEntriesList: View {
     let urls: [URL]
     let excluded: [URL]
-    @State private var entries: [StorageUsage.Entry]?
-    @State private var loaded = false
+    @State private var detail: StorageUsage.Detail?
 
     var body: some View {
         Group {
-            if !loaded {
-                HStack(spacing: 8) { ProgressView(); Text("Calcul…").foregroundStyle(.secondary) }
-            } else if let entries {
-                if entries.isEmpty { Text("Vide").foregroundStyle(.secondary) }
-                ForEach(entries) { entry in
+            if let detail {
+                if !detail.complete { Text("Une partie n'a pas pu être lue : tailles incomplètes.").font(.caption).foregroundStyle(.orange) }
+                if detail.entries.isEmpty, detail.complete { Text("Vide").foregroundStyle(.secondary) }
+                ForEach(detail.entries) { entry in
                     if entry.isFolder {
                         DisclosureGroup {
                             StorageEntriesList(urls: [entry.url], excluded: excluded)
@@ -326,15 +301,29 @@ private struct StorageEntriesList: View {
                     }
                 }
             } else {
-                Text("Contenu illisible").foregroundStyle(.secondary)
+                HStack(spacing: 8) { ProgressView(); Text("Calcul…").foregroundStyle(.secondary) }
             }
         }
         .font(.callout)
-        .task {
-            let urls = urls, excluded = excluded
-            entries = await Task.detached(priority: .utility) { StorageUsage.entries(in: urls, excluding: excluded) }.value
-            loaded = true
+        .task { await load() }
+    }
+
+    private func load() async {
+        let journey = DiagnosticJourney(.app, "stockage_detail")
+        let urls = urls, excluded = excluded
+        let work = Task.detached(priority: .utility) { StorageDetail.entries(in: urls, excluding: excluded) }
+        let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+        guard !Task.isCancelled else {
+            _ = journey.cancel("stockage_detail")
+            return
         }
+        let counts = [DiagnosticCount("lignes", result.entries.count)]
+        if result.complete {
+            _ = journey.succeed("stockage_detail", counts: counts)
+        } else {
+            _ = journey.fail("stockage_detail_lecture", cause: .lecture, counts: counts)
+        }
+        detail = result
     }
 
     private func row(_ entry: StorageUsage.Entry) -> some View {

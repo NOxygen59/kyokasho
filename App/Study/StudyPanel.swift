@@ -211,6 +211,11 @@ struct StudyTextTab: View {
     @State private var copyFeedback = CopyFeedback.copied
     /// Réglages d'`AILayoutView` (mêmes clés) : la traduction affichée est celle que copie le bouton.
     @AppStorage("study.aiLayoutFrench") private var aiLayoutTranslation = false
+    /// La page a une traduction dans la langue choisie (même lecture que `AILayoutLanguageBar`).
+    @State private var pageHasTranslation = false
+    /// P-26 (revue Codex 5) : traduction réellement affichée, pas seulement préférée. Les corrections IA portent sur
+    /// le japonais : rien à proposer quand on lit la traduction. « Corriger le texte » (manuel) reste.
+    private var translationShown: Bool { aiLayout && aiLayoutTranslation && query.isEmpty && pageHasTranslation }
     @AppStorage("study.translationLanguage") private var translationLanguage = TranslationLanguage.french.rawValue
     /// Nouvelle présentation (E2, maquette E0) : une ligne Mis en forme / Brut / ✦, ⌕ et ⋯ au lieu de la rangée de
     /// pilules ; champ de recherche dans la page affiché à la demande ; corrections IA en bandeau.
@@ -227,10 +232,7 @@ struct StudyTextTab: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if reader.ocrPage != nil && (!newLayout || searchShown || !query.isEmpty) { PageSearchField(query: $query) }
                     if newLayout { engineMismatchNote } else { engineRow }
-                    // P-26 : les corrections IA portent sur le japonais ; sur l'onglet traduction, rien à proposer.
-                    if !(aiLayout && aiLayoutTranslation) {
-                        if newLayout { newVerificationBanner } else { verificationRow }
-                    }
+                    if newLayout { newVerificationBanner } else { verificationRow }
                     switch (reader.ocrPage, reader.ocrState) {
                     case (_, .running):
                         HStack(spacing: 10) { ProgressView().tint(Atelier.Tint.japanese); Text("Lecture de la page…") }
@@ -349,13 +351,17 @@ struct StudyTextTab: View {
         } message: {
             Text("Ta correction est gardée ; la relecture automatique n'y touchera plus.")
         }
+        .task(id: "\(reader.document.id)|\(reader.focusSource)|\(aiTasks.finished)|\(translationLanguage)") {
+            pageHasTranslation = DocumentAITextStore.read(documentId: reader.document.id, reader: translationLanguage,
+                                                          page: reader.focusSource) != nil
+        }
         .sheet(isPresented: $showVerify) { VerifySheet(reader: reader).preferredColorScheme(Theme.current.colorScheme) }
         .sheet(isPresented: $showCompare) { CompareEnginesView(reader: reader).environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review) }
     }
 
     @ViewBuilder
     private var verificationRow: some View {
-        if OvisOCR2Reader().isAvailable {
+        if OvisOCR2Reader().isAvailable, !translationShown {
             let current = reader.verifications.filter { reader.shownSources.contains($0.source) }
             let count = current.reduce(0) { $0 + $1.suggestions.count }
             HStack(spacing: 10) {
@@ -395,7 +401,7 @@ struct StudyTextTab: View {
     /// l'IA », Voir et ↻ Rescanner ; « Corriger le texte » passe dans le menu ⋯. Mêmes actions que `verificationRow`.
     @ViewBuilder
     private var newVerificationBanner: some View {
-        if OvisOCR2Reader().isAvailable {
+        if OvisOCR2Reader().isAvailable, !translationShown {
             let current = reader.verifications.filter { reader.shownSources.contains($0.source) }
             let count = current.reduce(0) { $0 + $1.suggestions.count }
             HStack(spacing: 8) {

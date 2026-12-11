@@ -43,11 +43,11 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "计算中…" } }
       }
     },
-    "Contenu illisible": {
+    "Une partie n'a pas pu être lue : tailles incomplètes.": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Unreadable contents" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Contenu illisible" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "内容无法读取" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Part of it could not be read: sizes are incomplete." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Une partie n'a pas pu être lue : tailles incomplètes." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "部分内容无法读取：大小不完整。" } }
       }
     },
     "Vide": {

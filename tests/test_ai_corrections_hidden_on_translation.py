@@ -8,11 +8,11 @@ PANEL = (Path(__file__).resolve().parents[1] / "App/Study/StudyPanel.swift").rea
 
 
 class AICorrectionsHiddenOnTranslation(unittest.TestCase):
-    def test_banner_only_outside_translation_tab(self):
-        guard = PANEL.index("if !(aiLayout && aiLayoutTranslation) {")
-        banner = PANEL.index("if newLayout { newVerificationBanner } else { verificationRow }")
-        self.assertLess(guard, banner)
-        self.assertLess(banner - guard, 120)
+    def test_hidden_only_when_translation_really_shown(self):
+        self.assertIn("aiLayout && aiLayoutTranslation && query.isEmpty && pageHasTranslation", PANEL)
+        # Les deux présentations (ancienne et nouvelle) ; « Corriger le texte » reste hors de la condition.
+        self.assertEqual(PANEL.count("if OvisOCR2Reader().isAvailable, !translationShown {"), 2)
+        self.assertIn("// Hors de la condition : corriger le texte ne dépend d'aucun modèle.", PANEL)
 
 
 if __name__ == "__main__":

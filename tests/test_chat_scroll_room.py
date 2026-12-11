@@ -11,6 +11,7 @@ class ChatScrollRoom(unittest.TestCase):
     def test_scroll_follows_new_messages_only(self):
         self.assertIn(".onChange(of: messages.count) { count in", VIEW)
         self.assertNotIn(".onChange(of: messages) {", VIEW)
+        self.assertIn(".onChange(of: selectedConversation) { _ in", VIEW)
 
     def test_book_answers_get_at_least_2048_tokens(self):
         self.assertIn("if document != nil { settings.maxTokens = max(settings.maxTokens, 2048) }", VIEW)
