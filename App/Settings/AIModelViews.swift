@@ -164,6 +164,8 @@ struct QwenChatView: View {
     @State private var loading = true
     @State private var ready = false
     @State private var answering: Task<Void, Never>?
+    /// P-24 : le modèle chargé réfléchit avant de répondre (Qwen3.5 + réglage « Réflexion avant de répondre »).
+    @State private var thinkingOn = false
     @State private var modelSwitch: Task<Void, Never>?
     @State private var error: String?
     @State private var storageError = false
@@ -482,6 +484,7 @@ struct QwenChatView: View {
         selectedChat.glossary = DomainLexicon.shared.glossary
         selectedChat.readings = DomainLexicon.shared.readings
         chat = selectedChat
+        thinkingOn = ModelSpec.isQwen35Family(spec.id) && AIChatSettingsStore.load(spec.id).thinking
         do {
             try await Diagnostics.measure("chargement de \(AITaskCenter.diagnosticModelName(spec.id)) (chat)", "chat") {
                 // Revue Codex B3 : chat d'un livre → consigne de base propre au livre (sauf consigne écrite par
@@ -564,7 +567,15 @@ struct QwenChatView: View {
             if mine { Spacer(minLength: 60) }
             VStack(alignment: .leading, spacing: 8) {
                 // Gras, italique, code et liens du Markdown des réponses ; retours à la ligne gardés.
-                Text(Self.rendered(m.text.isEmpty ? "…" : m.text)).textSelection(.enabled)
+                // P-24 : la réflexion (Qwen3.5) dans son propre bloc, ouvert pendant qu'elle s'écrit, replié ensuite.
+                let parts = mine ? nil : ChatThinking.split(m.text, thinkingStarted: streaming && thinkingOn)
+                if let parts, let thinking = parts.thinking {
+                    ThinkingBlock(text: thinking, done: parts.thinkingDone)
+                }
+                let answer = parts?.answer ?? m.text
+                if parts?.thinkingDone != false {
+                    Text(Self.rendered(answer.isEmpty ? "…" : answer)).textSelection(.enabled)
+                }
                 if !mine, let openPage, let document {
                     let links = citedLinks(m, document: document)
                     if !links.pages.isEmpty {
@@ -587,7 +598,7 @@ struct QwenChatView: View {
                 .background(mine ? (newLayout ? NewLayoutInk.accent : Atelier.Tint.ai.opacity(0.25)) : Atelier.surfaceHigh,
                             in: RoundedRectangle(cornerRadius: Atelier.corner(newLayout ? 16 : 14), style: .continuous))
                 .contextMenu {
-                    Button { copy(m.text) } label: { Label("Copier", systemImage: "doc.on.doc") }
+                    Button { copy(mine ? m.text : answerPart(m.text)) } label: { Label("Copier", systemImage: "doc.on.doc") }
                     if mine {
                         Button { draft = m.text } label: { Label("Reprendre dans le champ", systemImage: "pencil") }
                     }
@@ -596,10 +607,16 @@ struct QwenChatView: View {
         }
     }
 
+    /// Réponse sans sa réflexion (P-24) : copiée, exportée, lue pour les pages citées. Une réflexion coupée avant
+    /// sa fin compte comme réflexion pour le modèle chargé (réponse vide).
+    private func answerPart(_ text: String) -> String {
+        ChatThinking.split(text, thinkingStarted: thinkingOn).answer.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// Actions sous une réponse (#chat de la fenêtre OCR) : copier, relancer, note, lire, partager.
     private func answerActions(_ m: QwenChat.Message, index: Int) -> some View {
         HStack(spacing: newLayout ? 24 : 14) {
-            Button { copy(m.text) } label: { Image(systemName: "doc.on.doc") }
+            Button { copy(answerPart(m.text)) } label: { Image(systemName: "doc.on.doc") }
                 .accessibilityLabel("Copier la réponse")
             if index == messages.count - 1, index > 0 {
                 Button { regenerate() } label: { Image(systemName: "arrow.clockwise") }
@@ -607,13 +624,13 @@ struct QwenChatView: View {
                     .accessibilityLabel("Relancer la réponse")
             }
             if let saveToNotes {
-                Button { saveToNotes(m.text); show(String(localized: "Ajouté aux notes de la page")) } label: { Image(systemName: "note.text.badge.plus") }
+                Button { saveToNotes(answerPart(m.text)); show(String(localized: "Ajouté aux notes de la page")) } label: { Image(systemName: "note.text.badge.plus") }
                     .accessibilityLabel("Ajouter aux notes de la page")
             }
-            Button { speak(m.text) } label: { Image(systemName: Self.speaker.isSpeaking ? "stop.circle" : "speaker.wave.2") }
+            Button { speak(answerPart(m.text)) } label: { Image(systemName: Self.speaker.isSpeaking ? "stop.circle" : "speaker.wave.2") }
                 .accessibilityLabel("Lire à voix haute")
             // Feuille de partage présentée par UIKit : `ShareLink` ne s'ouvrait pas depuis le panneau (recette 62).
-            Button { ShareSheetPresenter.present([m.text]) } label: { Image(systemName: "square.and.arrow.up") }
+            Button { ShareSheetPresenter.present([answerPart(m.text)]) } label: { Image(systemName: "square.and.arrow.up") }
                 .accessibilityLabel("Partager la réponse")
         }
         .font(newLayout ? Atelier.font(15, weight: .semibold) : .caption)
@@ -835,7 +852,8 @@ struct QwenChatView: View {
                         }
                         try Task.checkCancellation()
                         await chat.reset()
-                        let searchTerms = String(terms.prefix(120))
+                        // P-24 : avec la réflexion, seuls les mots-clés écrits après elle servent à chercher.
+                        let searchTerms = String(answerPart(terms).prefix(120))
                         passages = await Task.detached(priority: .userInitiated) {
                             DocumentKnowledge.passages(for: document, question: prompt, japaneseTerms: searchTerms)
                         }.value
@@ -909,7 +927,7 @@ struct QwenChatView: View {
                         // T2 (10/11) : seules les pages réellement citées par la réponse sont listées et ouvrables.
                         // Revue D-07 (F5) : la page affichée donnée en repli (score 0) n'est listée que si la réponse la cite.
                         let given = passages.map { (page: $0.page, label: document.pageLabel($0.page)) }
-                        let cited = BookChatPrompt.listedPages(in: messages[index].text, passages: given)
+                        let cited = BookChatPrompt.listedPages(in: answerPart(messages[index].text), passages: given)
                         if !cited.isEmpty {
                             messages[index].text += "\n\n" + String(localized: "Pages consultées : ") + cited.map { "p. \(document.pageLabel($0))" }.joined(separator: ", ")
                         }
@@ -917,7 +935,7 @@ struct QwenChatView: View {
                         messages[index].layoutVersion = (try? database?.layoutVersion(documentId: document.id)) ?? 0
                     }
                     // Revue Codex B5 : la réponse du modèle est jugée avant les avis que l'app ajoute dessous.
-                    answered = refused || !messages[index].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    answered = refused || !answerPart(messages[index].text).isEmpty
                     // E1 (DEC-04) : plus de pages demandées que la mémoire du modèle n'en permet, dit sans détour
                     // (seulement si des pages ont été lues : sinon le refus parle déjà).
                     if request.truncated && !refused {
@@ -926,7 +944,10 @@ struct QwenChatView: View {
                     if !notices.isEmpty { messages[index].text += "\n\n" + notices.joined(separator: "\n") }
                 } else {
                     for try await chunk in chat.stream(prompt) { messages[index].text += chunk }
-                    answered = !messages[index].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    answered = !answerPart(messages[index].text).isEmpty
+                }
+                if ChatThinking.split(messages[index].text, thinkingStarted: thinkingOn).thinking != nil {
+                    counts.append(DiagnosticCount("reflexion", 1))
                 }
                 try Task.checkCancellation()
                 lastDuration = Date().timeIntervalSince(start)
@@ -960,7 +981,8 @@ struct QwenChatView: View {
         if error == Self.exportFailed { error = nil }
         let title = conversations.first { $0.id == selectedConversation }?.title ?? "Chat"
         let text = ChatExport.markdown(title: title, document: document?.title, date: Date(),
-                                       turns: messages.map { .init(fromUser: $0.role == .user, text: $0.text) })
+                                       turns: messages.map { .init(fromUser: $0.role == .user,
+                                                                   text: $0.role == .user ? $0.text : answerPart($0.text)) })
         // Revue Codex B8 : un dossier par export (deux chats au même titre ne partagent jamais un fichier), retiré à la
         // fermeture de la feuille ou si elle ne s'ouvre pas.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ChatExport-\(UUID().uuidString)", isDirectory: true)
@@ -1184,5 +1206,34 @@ extension View {
     func centeredConfirmation(isPresented: Binding<Bool>, title: String, message: String, confirm: String,
                               action: @escaping () -> Void) -> some View {
         modifier(CenteredConfirmation(isPresented: isPresented, title: title, message: message, confirm: confirm, action: action))
+    }
+}
+
+/// Bloc « Réflexion » d'une réponse (P-24, demande de NOxygen59 du 12/12/2026) : ouvert pendant que le modèle réfléchit,
+/// replié dès que la réponse commence ; un toucher l'ouvre ou le ferme, et ce choix est alors gardé.
+private struct ThinkingBlock: View {
+    let text: String
+    let done: Bool
+    @State private var open: Bool?
+
+    var body: some View {
+        let expanded = open ?? !done
+        VStack(alignment: .leading, spacing: 6) {
+            Button { open = !expanded } label: {
+                HStack(spacing: 6) {
+                    if done { Image(systemName: "brain") } else { ProgressView().controlSize(.mini) }
+                    Text(done ? "Réflexion" : "Réflexion en cours…").font(.caption.weight(.semibold))
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2)
+                }
+                .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(expanded ? "Replier la réflexion" : "Déplier la réflexion")
+            if expanded {
+                Text(text).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    .padding(.leading, 10)
+                    .overlay(alignment: .leading) { Rectangle().fill(Color.secondary.opacity(0.35)).frame(width: 2) }
+            }
+        }
     }
 }

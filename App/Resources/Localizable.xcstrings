@@ -57,6 +57,34 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "空" } }
       }
     },
+    "Réflexion": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reasoning" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réflexion" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "思考" } }
+      }
+    },
+    "Réflexion en cours…": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reasoning…" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réflexion en cours…" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "思考中…" } }
+      }
+    },
+    "Replier la réflexion": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Collapse the reasoning" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Replier la réflexion" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "收起思考" } }
+      }
+    },
+    "Déplier la réflexion": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Expand the reasoning" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Déplier la réflexion" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "展开思考" } }
+      }
+    },
     "Ce texte n'existe plus : relance la recherche.": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "This text no longer exists: run the search again." } },
@@ -43611,24 +43639,24 @@
         }
       }
     },
-    "Qwen3.5 réfléchit d'abord (la réflexion s'affiche dans la réponse). Souvent plus juste en maths, mais 2 à 5 fois plus long.": {
+    "Qwen3.5 réfléchit d'abord (sa réflexion s'affiche à part, dans un bloc repliable). Souvent plus juste en maths, mais 2 à 5 fois plus long.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qwen3.5 thinks first (the thinking shows in the answer). Often more accurate in math, but 2 to 5 times slower."
+            "value": "Qwen3.5 thinks first (its reasoning shows separately, in a collapsible block). Often more accurate in math, but 2 to 5 times slower."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qwen3.5 réfléchit d'abord (la réflexion s'affiche dans la réponse). Souvent plus juste en maths, mais 2 à 5 fois plus long."
+            "value": "Qwen3.5 réfléchit d'abord (sa réflexion s'affiche à part, dans un bloc repliable). Souvent plus juste en maths, mais 2 à 5 fois plus long."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qwen3.5 会先思考（思考内容显示在回答中）。数学上通常更准确，但慢 2 到 5 倍。"
+            "value": "Qwen3.5 会先思考（思考内容单独显示在可折叠的区块中）。数学上通常更准确，但慢 2 到 5 倍。"
           }
         }
       }

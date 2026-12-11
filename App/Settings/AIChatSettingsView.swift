@@ -115,7 +115,7 @@ struct AIChatSettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 if ModelSpec.isQwen35Family(modelID) {
                     Toggle("Réflexion avant de répondre", isOn: $settings.thinking)
-                    Text("Qwen3.5 réfléchit d'abord (la réflexion s'affiche dans la réponse). Souvent plus juste en maths, mais 2 à 5 fois plus long.")
+                    Text("Qwen3.5 réfléchit d'abord (sa réflexion s'affiche à part, dans un bloc repliable). Souvent plus juste en maths, mais 2 à 5 fois plus long.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             } header: {
