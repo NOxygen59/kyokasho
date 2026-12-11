@@ -640,7 +640,8 @@ struct QwenChatView: View {
     private func receive(_ stream: AsyncThrowingStream<String, Error>, into index: Int) async throws {
         if thinkingOn { messages[index].text += ChatThinking.open }
         defer { if thinkingOn, messages.indices.contains(index) { messages[index].text = ChatThinking.closed(messages[index].text) } }
-        for try await chunk in stream { messages[index].text += chunk }
+        // La marque « pas de réponse » ne peut venir que de l'app : ôtée de tout ce qu'écrit le modèle (revue Codex P-24, passage 5).
+        for try await chunk in stream { messages[index].text += chunk.replacingOccurrences(of: ChatThinking.noAnswerMark, with: "") }
     }
 
     /// Actions sous une réponse (#chat de la fenêtre OCR) : copier, relancer, note, lire, partager.

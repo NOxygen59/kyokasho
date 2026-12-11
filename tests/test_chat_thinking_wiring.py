@@ -35,6 +35,9 @@ class ChatThinkingWiring(unittest.TestCase):
         self.assertIn("if !refused && !answered { messages[index].text = ChatThinking.prefixingAnswer(", VIEW)
         self.assertIn("return !answer.isEmpty && !answer.hasPrefix(ChatThinking.noAnswerMark)", VIEW)
 
+    def test_mark_only_from_the_app(self):
+        self.assertIn("chunk.replacingOccurrences(of: ChatThinking.noAnswerMark, with: \"\")", VIEW)
+
     def test_diagnostic_counts_reasoning(self):
         self.assertIn('counts.append(DiagnosticCount("reflexion", 1))', VIEW)
 
