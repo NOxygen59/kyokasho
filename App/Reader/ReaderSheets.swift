@@ -57,7 +57,9 @@ struct AIPageSheet: View {
                                 .font(.footnote).foregroundStyle(.secondary)
                             if let openWeb {
                                 Button { openWeb() } label: { Label("Ouvrir le navigateur à côté", systemImage: "sidebar.trailing") }
-                            } else if let url = WebView.shared.url ?? URL(string: "https://claude.ai/new") {
+                            } else if let url = [WebView.shared.url].compactMap({ $0 }).first(where: { ["http", "https"].contains($0.scheme ?? "") })
+                                        ?? URL(string: "https://claude.ai/new") {
+                                // Page vide (`about:blank`) ou adresse non web : Safari ne l'ouvrirait pas ; claude.ai à la place.
                                 // Fenêtre trop étroite pour la colonne : le site s'ouvre dans Safari (revue Codex de P-28 E3).
                                 Button { openURL(url) } label: { Label("Ouvrir dans Safari", systemImage: "safari") }
                             }

@@ -486,8 +486,10 @@ struct ReaderScreen: View {
     /// les boutons retirés des barres (PLAN-FENETRES-001, DEC-02 et DEC-03) : mêmes libellés, mêmes commandes.
     /// `drawingArrows` : pendant Dessiner (flèches de la barre du bas masquées), sens de lecture droite → gauche ou non ;
     /// `nil` hors dessin. Calculé par l'appelant : les menus ne lisent pas le lecteur.
+    /// `drawingFurigana` : pendant Dessiner, furigana de la page affichés ou non (bascule de la barre du bas masquée) ;
+    /// `nil` hors dessin ou sans analyse de texte (revue Opus de P-28 E3).
     @ViewBuilder private func moreMenuItems(searchAndBookmark: Bool = false, aiAndWeb: Bool = false, webAllowed: Bool = true,
-                                            drawingArrows rightToLeft: Bool? = nil) -> some View {
+                                            drawingArrows rightToLeft: Bool? = nil, drawingFurigana: Bool? = nil) -> some View {
                 Button { [menuActions] in menuActions.perform?(.goToPage) } label: { Label("Aller à la page…", systemImage: "number") }
                 if let rightToLeft {
                     // Même règle que `runMenuCommand(.pageArrow)` : avance quand (droite → gauche) == flèche gauche.
@@ -496,6 +498,12 @@ struct ReaderScreen: View {
                     }
                     Button { [menuActions] in menuActions.perform?(.pageArrow(left: !rightToLeft)) } label: {
                         Label("Page précédente", systemImage: "arrow.backward")
+                    }
+                }
+                if let drawingFurigana {
+                    Button { [menuActions] in menuActions.perform?(.furigana) } label: {
+                        Label(drawingFurigana ? "Masquer les furigana de la page" : "Afficher les furigana de la page",
+                              systemImage: "character.ja")
                     }
                 }
                 if searchAndBookmark {
@@ -635,7 +643,8 @@ struct ReaderScreen: View {
                                 visible: top.visibleTabs, showsTitle: top.currentTitle, showsNewTab: top.newTabButton)
                 // État OCR de la page sans ouvrir Texte (revue Codex de P-28 E3, décision de NOxygen59) : place calculée
                 // par `ReaderBarLayout.top` (nom du moteur, point seul, ou rien sans place ; l'état reste dans Texte).
-                if top.status != .hidden { OCRStatusDot(reader: reader, compact: top.status == .compact) }
+                // Sélection en cours : la palette de surlignage (non comptée par `top`) passe avant la pastille.
+                if top.status != .hidden && !reader.hasSelection { OCRStatusDot(reader: reader, compact: top.status == .compact) }
                 Spacer(minLength: top.slim ? 0 : 8)
                 if reader.hasSelection {
                     HighlightMenu { reader.highlightSelection(color: $0) }
@@ -728,7 +737,9 @@ struct ReaderScreen: View {
         // Contenu des menus construit hors des fermetures `Menu { }`, gardées en vie par iOS 16 : seuls les relais et
         // liaisons y restent (recette 1.6.4, point 13).
         let display = displayMenuItems, more = moreMenuItems(searchAndBookmark: slim, aiAndWeb: aiAndWebInMenu, webAllowed: webAllowed,
-                                                           drawingArrows: reader.isDrawing ? reader.settings.direction == .rightToLeft : nil)
+                                                           drawingArrows: reader.isDrawing ? reader.settings.direction == .rightToLeft : nil,
+                                                           drawingFurigana: reader.isDrawing && capabilities.textAnalysis
+                                                               ? (reader.document.isInMangaSpace ? reader.pageFuriganaOn : furigana) : nil)
         return VStack(spacing: 0) {
             HStack(spacing: 2) {
                 if capabilities.textAnalysis && !slim {
@@ -961,7 +972,7 @@ struct ReaderScreen: View {
         annotating = false
     }
 
-    /// Flèche de la grande barre ; même sens de lecture que `pageArrow`.
+    /// Flèche de la grande barre ; même sens de lecture que `runMenuCommand(.pageArrow)`.
     private func newPageArrow(left: Bool) -> some View {
         let forward = (reader.settings.direction == .rightToLeft) == left
         return NewLayoutIconButton(icon: left ? "chevron.left" : "chevron.right",
