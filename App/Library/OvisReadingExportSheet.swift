@@ -12,8 +12,10 @@ import SwiftUI
 struct OvisReadingExportSheet: View {
     let document: LibraryDocument
     @Environment(\.dismiss) private var dismiss
-    /// Pages lues par OvisOCR2, comptées à l'ouverture (comme l'ancien écran de Diagnostic) ; nil pendant le compte.
+    /// Pages lues par OvisOCR2, comptées à l'ouverture (comme l'ancien écran de Diagnostic) ; nil pendant le compte
+    /// ou si le compte a échoué (`countFailed`).
     @State private var readCount: Int?
+    @State private var countFailed = false
     @State private var working = false
     @State private var file: SharedFile?
     @State private var message: String?
@@ -23,7 +25,10 @@ struct OvisReadingExportSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    if let readCount {
+                    if countFailed {
+                        Text("Les lectures de ce livre n'ont pas pu être comptées. Partage le journal de diagnostic.")
+                            .foregroundStyle(.secondary)
+                    } else if let readCount {
                         Text(readCount == 0 ? String(localized: "Aucune page lue : rien à extraire")
                                             : String(localized: "\(readCount) / \(document.pageCount) pages lues : prêt à extraire"))
                             .foregroundStyle(.secondary)
@@ -44,9 +49,15 @@ struct OvisReadingExportSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
             .task {
                 let id = document.id, reader = ModelSpec.ovisocr2.id
-                readCount = await Task.detached(priority: .userInitiated) {
-                    DocumentAITextStore.pageCount(documentId: id, reader: reader)
+                let counted = await Task.detached(priority: .userInitiated) {
+                    Result { try DocumentAITextStore.pageCount(documentId: id, reader: reader) }
                 }.value
+                switch counted {
+                case .success(let count): readCount = count
+                case .failure(let error):
+                    countFailed = true
+                    Diagnostics.failure("lectures_ovis_compte", zone: .export, error: error, documentId: id)
+                }
             }
             .onDisappear { task?.cancel() }
         }
@@ -58,6 +69,8 @@ struct OvisReadingExportSheet: View {
         working = true
         message = nil
         let document = document, reader = ModelSpec.ovisocr2.id
+        // Dossier temporaire propre à cette préparation ; ce bloc seul l'efface après un abandon ou une panne.
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("lectures-ovis-" + UUID().uuidString, isDirectory: true)
         let journey = DiagnosticJourney(.export, "lectures_ovis", ref: DiagnosticCenter.shared.ref(document.id))
         task = Task {
             // Hors du fil principal : un gros manuel, c'est des centaines de fichiers à lire. La fermeture de la feuille
@@ -72,17 +85,28 @@ struct OvisReadingExportSheet: View {
                     guard !pages.isEmpty else { return (nil, 0) }
                     let text = AIReadingExport.text(title: document.title, reader: reader, totalPages: document.pageCount, pages: pages)
                     try Task.checkCancellation()
-                    return (try AIReadingExport.write(text, title: document.title, reader: reader), pages.count)
+                    return (try AIReadingExport.write(text, title: document.title, reader: reader, in: base), pages.count)
                 }
             }
             let outcome = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
             working = false
-            if Task.isCancelled {
-                // Préparation abandonnée : son fichier n'est jamais proposé ni gardé.
-                if case .success((let url?, _)) = outcome {
-                    let folder = url.deletingLastPathComponent()
-                    Task.detached { try? FileManager.default.removeItem(at: folder) }
+            // Une vraie panne reste l'issue même si la feuille a été fermée entre-temps ; « annule » seulement sans panne
+            // (revue Codex P-28 E1, passage 2).
+            var failure: Error?
+            var stopped = Task.isCancelled
+            if case .failure(let error) = outcome {
+                if error is CancellationError { stopped = true } else { failure = error }
+            }
+            let abandoned = failure == nil && stopped
+            if failure != nil || abandoned {
+                let removal = await Task.detached { Result { () throws -> Void in
+                    if FileManager.default.fileExists(atPath: base.path) { try FileManager.default.removeItem(at: base) }
+                } }.value
+                if case .failure(let error) = removal {
+                    Diagnostics.failure("lectures_ovis_nettoyage", zone: .export, error: error, documentId: document.id)
                 }
+            }
+            if abandoned {
                 _ = journey.cancel("lectures_ovis")
                 return
             }
@@ -95,9 +119,7 @@ struct OvisReadingExportSheet: View {
                 message = String(localized: "OvisOCR2 n'a encore lu aucune page de ce livre : rien à extraire.")
             case .failure(let error):
                 _ = journey.fail("lectures_ovis", error)
-                if !(error is CancellationError) {
-                    message = String(localized: "Extraction impossible : \(error.localizedDescription)")
-                }
+                message = String(localized: "Extraction impossible : \(error.localizedDescription)")
             }
         }
     }

@@ -22,10 +22,16 @@ enum DocumentAITextStore {
     /// même forme de nom, donc suivie par les décalages de pages, les sauvegardes et les paquets.
     static let correctedReader = "ovisedit"
 
-    /// Nombre de pages lues par ce modèle pour ce document.
-    static func pageCount(documentId: String, reader: String) -> Int {
+    /// Nombre de pages lues par ce modèle pour ce document. Dossier absent = aucune page lue ; toute autre erreur est
+    /// levée, pour qu'une panne ne s'affiche pas « aucune page lue » (revue Codex P-28 E1, passage 2).
+    static func pageCount(documentId: String, reader: String) throws -> Int {
         let directory = folder.appendingPathComponent(documentId, isDirectory: true)
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        let names: [String]
+        do {
+            names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        } catch where DiagnosticFileError.isMissing(error) {
+            names = []
+        }
         return names.filter { $0.hasPrefix(reader + "-") && $0.hasSuffix(".md") }.count
     }
 
