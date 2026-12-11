@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 NOxygen59
 """P-28 E2 (décision de NOxygen59 du 12/12/2026) : retraits sans effet et chemins d'aide à jour."""
+import json
 import re
 import unittest
 from pathlib import Path
@@ -23,8 +24,18 @@ class RangementE2Tests(unittest.TestCase):
         self.assertNotIn("NavigationStack", dashboard)
 
     def test_help_paths_match_settings_tree(self):
-        stale = re.findall(r"Réglages → (?:Traduction|Modèles|Dictionnaires|Japonais →|À propos|Lecture des scans)", APP)
+        stale = re.findall(r"Réglages → (?:Traduction|Modèles|Dictionnaires|Japonais →|À propos|Lecture des scans|Thèmes\))", APP)
         self.assertEqual(stale, [])
+
+    def test_french_catalog_values_follow_renamed_keys(self):
+        # Une valeur fr explicite l'emporte sur la clé : elle doit suivre chaque renommage (revue Codex, passage 2).
+        strings = json.loads((ROOT / "App/Resources/Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+        for key, entry in strings.items():
+            fr = entry.get("localizations", {}).get("fr", {}).get("stringUnit", {}).get("value")
+            if fr is not None and "Réglages →" in key:
+                self.assertEqual(fr, key)
+            for gone in ("présentation du texte", "police interligne"):
+                self.assertNotIn(gone, fr or "")
 
 
 if __name__ == "__main__":

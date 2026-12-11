@@ -37,7 +37,7 @@ public enum AppTour {
             list.append(
         IntroStep(icon: "rectangle.split.2x1", title: String(localized: "Deux espaces", bundle: .main),
                   how: String(localized: "En haut de l'accueil, passe de Livres & Manuels à Manga. Les .cbz vont dans Manga ; un PDF s'y range d'un appui long sur sa carte. La rangée du haut montre tes documents ouverts.", bundle: .main),
-                  why: String(localized: "Chaque espace garde ses documents et, si tu veux, son propre thème (Réglages → Thèmes).", bundle: .main)))
+                  why: String(localized: "Chaque espace garde ses documents et, si tu veux, son propre thème (Réglages → Général → Thèmes et couleurs).", bundle: .main)))
         }
         list += [
         IntroStep(icon: "book", title: String(localized: "Lire", bundle: .main),

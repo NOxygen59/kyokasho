@@ -33508,7 +33508,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lecture automatique des scans et présentation du texte"
+            "value": "Lecture automatique des scans et options OCR"
           }
         },
         "zh-Hans": {
@@ -38326,7 +38326,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "OCR moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache police interligne furigana"
+            "value": "OCR moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache furigana"
           }
         },
         "zh-Hans": {
@@ -47016,7 +47016,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages, ou le bouton du moteur dans le panneau Texte."
+            "value": "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages → Options OCR avancées, ou le bouton du moteur dans le panneau Texte."
           }
         },
         "zh-Hans": {
@@ -58577,24 +58577,24 @@
         }
       }
     },
-    "Chaque espace garde ses documents et, si tu veux, son propre thème (Réglages → Thèmes).": {
+    "Chaque espace garde ses documents et, si tu veux, son propre thème (Réglages → Général → Thèmes et couleurs).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each space keeps its own documents and, if you like, its own theme (Settings → Themes)."
+            "value": "Each space keeps its own documents and, if you like, its own theme (Settings → General → Themes and colors)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque espace garde ses documents et, si tu veux, son propre thème (Réglages → Thèmes)."
+            "value": "Chaque espace garde ses documents et, si tu veux, son propre thème (Réglages → Général → Thèmes et couleurs)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个空间保留各自的文档，也可以使用各自的主题（设置 → 主题）。"
+            "value": "每个空间保留各自的文档，也可以使用各自的主题（设置 → 通用 → 主题和颜色）。"
           }
         }
       }
