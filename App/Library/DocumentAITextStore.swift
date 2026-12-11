@@ -24,7 +24,7 @@ enum DocumentAITextStore {
 
     /// Pages exportables par « Lectures OvisOCR2… » : lues par OvisOCR2 ou corrigées à la main (une correction reste
     /// exportable même sans le fichier du modèle ; revue Codex de P-28 E1, relecture finale B3). Erreurs comme `pageCount`.
-    static func ovisExportablePageCount(documentId: String) throws -> Int {
+    static func ovisExportablePageCount(documentId: String, pageCount: Int) throws -> Int {
         let directory = folder.appendingPathComponent(documentId, isDirectory: true)
         let names: [String]
         do {
@@ -32,10 +32,12 @@ enum DocumentAITextStore {
         } catch where DiagnosticFileError.isMissing(error) {
             names = []
         }
-        let pages = names.compactMap { name -> Substring? in
-            guard name.hasSuffix(".md") else { return nil }
-            for reader in [ModelSpec.ovisocr2.id, correctedReader] where name.hasPrefix(reader + "-") {
-                return name.dropFirst(reader.count + 1).dropLast(3)
+        // Seuls les noms que l'export lira (`<lecteur>-<page>.md`, page du livre) comptent : pas « -01 » ni hors bornes.
+        let pages = names.compactMap { name -> Int? in
+            for reader in [ModelSpec.ovisocr2.id, correctedReader] where name.hasPrefix(reader + "-") && name.hasSuffix(".md") {
+                guard let page = Int(name.dropFirst(reader.count + 1).dropLast(3)), (0..<pageCount).contains(page),
+                      name == "\(reader)-\(page).md" else { return nil }
+                return page
             }
             return nil
         }
