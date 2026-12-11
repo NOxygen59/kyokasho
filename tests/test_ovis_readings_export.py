@@ -20,6 +20,14 @@ class OvisReadingsExportTests(unittest.TestCase):
         for outcome in ('journey.succeed("lectures_ovis"', 'journey.refuse("lectures_ovis_vide")', 'journey.fail("lectures_ovis", error)'):
             self.assertIn(outcome, SHEET)
 
+    def test_review_points(self):
+        # Revue Codex P-28 E1 : annulation transmise, compte à l'ouverture, partage automatique, lecture stricte.
+        self.assertIn("withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }", SHEET)
+        self.assertIn('_ = journey.cancel("lectures_ovis")', SHEET)
+        self.assertIn("DocumentAITextStore.pageCount(documentId: id, reader: reader)", SHEET)
+        self.assertIn(".sheet(item: $file) { ActivityShareSheet(url: $0.url) }", SHEET)
+        self.assertIn("try DocumentAITextStore.ovisReadForExport(documentId: document.id, page: page)", SHEET)
+
     def test_gone_from_diagnostics(self):
         for gone in ("OvisReadingExportView", "showReadingExport", "AIReadingExport"):
             self.assertNotIn(gone, DIAG)

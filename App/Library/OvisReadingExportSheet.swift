@@ -12,8 +12,10 @@ import SwiftUI
 struct OvisReadingExportSheet: View {
     let document: LibraryDocument
     @Environment(\.dismiss) private var dismiss
+    /// Pages lues par OvisOCR2, comptées à l'ouverture (comme l'ancien écran de Diagnostic) ; nil pendant le compte.
+    @State private var readCount: Int?
     @State private var working = false
-    @State private var result: URL?
+    @State private var file: SharedFile?
     @State private var message: String?
     @State private var task: Task<Void, Never>?
 
@@ -21,27 +23,35 @@ struct OvisReadingExportSheet: View {
         NavigationStack {
             Form {
                 Section {
+                    if let readCount {
+                        Text(readCount == 0 ? String(localized: "Aucune page lue : rien à extraire")
+                                            : String(localized: "\(readCount) / \(document.pageCount) pages lues : prêt à extraire"))
+                            .foregroundStyle(.secondary)
+                    }
                     if working {
                         ProgressView("Préparation…")
-                    } else if let result {
-                        Label("Fichier prêt : \(result.lastPathComponent)", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                        ShareLink(item: result) {
-                            Label("Enregistrer ou envoyer le fichier", systemImage: "square.and.arrow.up").font(.headline)
-                        }
                     } else {
-                        Button { start() } label: { Label("Préparer le fichier", systemImage: "doc.plaintext") }
+                        Button { start() } label: { Label("Extraire et partager", systemImage: "doc.plaintext") }
+                            .disabled(readCount == nil || readCount == 0)
                     }
                     if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
                 } footer: {
-                    Text("Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans ce livre. Le fichier contient le texte de ton livre : ne le publie pas.")
+                    Text("Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans ce livre, puis ouvre la fenêtre de partage. Le fichier contient le texte de ton livre : ne le publie pas.")
                 }
             }
             .navigationTitle("Lectures OvisOCR2")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .task {
+                let id = document.id, reader = ModelSpec.ovisocr2.id
+                readCount = await Task.detached(priority: .userInitiated) {
+                    DocumentAITextStore.pageCount(documentId: id, reader: reader)
+                }.value
+            }
             .onDisappear { task?.cancel() }
         }
+        // Comme l'ancien écran : la fenêtre de partage s'ouvre d'elle-même dès que le fichier est prêt.
+        .sheet(item: $file) { ActivityShareSheet(url: $0.url) }
     }
 
     private func start() {
@@ -50,24 +60,36 @@ struct OvisReadingExportSheet: View {
         let document = document, reader = ModelSpec.ovisocr2.id
         let journey = DiagnosticJourney(.export, "lectures_ovis", ref: DiagnosticCenter.shared.ref(document.id))
         task = Task {
-            // Hors du fil principal : un gros manuel, c'est des centaines de fichiers à lire.
-            let outcome = await Task.detached(priority: .userInitiated) { () -> Result<(URL?, Int), Error> in
+            // Hors du fil principal : un gros manuel, c'est des centaines de fichiers à lire. La fermeture de la feuille
+            // annule ce travail détaché (revue Codex P-28 E1, point 1).
+            let work = Task.detached(priority: .userInitiated) { () -> Result<(URL?, Int), Error> in
                 Result {
                     let pages = try (0..<document.pageCount).compactMap { page -> AIReadingExport.Page? in
                         try Task.checkCancellation()
-                        return DocumentAITextStore.read(documentId: document.id, reader: reader, page: page)
+                        return try DocumentAITextStore.ovisReadForExport(documentId: document.id, page: page)
                             .map { AIReadingExport.Page(label: document.pageLabel(page), text: $0) }
                     }
                     guard !pages.isEmpty else { return (nil, 0) }
                     let text = AIReadingExport.text(title: document.title, reader: reader, totalPages: document.pageCount, pages: pages)
+                    try Task.checkCancellation()
                     return (try AIReadingExport.write(text, title: document.title, reader: reader), pages.count)
                 }
-            }.value
+            }
+            let outcome = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
             working = false
+            if Task.isCancelled {
+                // Préparation abandonnée : son fichier n'est jamais proposé ni gardé.
+                if case .success((let url?, _)) = outcome {
+                    let folder = url.deletingLastPathComponent()
+                    Task.detached { try? FileManager.default.removeItem(at: folder) }
+                }
+                _ = journey.cancel("lectures_ovis")
+                return
+            }
             switch outcome {
             case .success((let url?, let count)):
                 _ = journey.succeed("lectures_ovis", counts: [DiagnosticCount("pages", count)])
-                result = url
+                file = SharedFile(url: url)
             case .success((nil, _)):
                 _ = journey.refuse("lectures_ovis_vide")
                 message = String(localized: "OvisOCR2 n'a encore lu aucune page de ce livre : rien à extraire.")

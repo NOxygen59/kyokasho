@@ -80,6 +80,16 @@ enum DocumentAITextStore {
         }
     }
 
+    /// Lecture OvisOCR2 d'une page pour l'extraction du livre (P-28 E1) : correction à la main en priorité, comme `read`.
+    /// nil si la page n'a pas été lue (absence normale) ; toute autre erreur est levée, pour qu'un fichier illisible ne
+    /// passe ni pour une page non lue ni pour un succès partiel (revue Codex P-28 E1, point 3).
+    static func ovisReadForExport(documentId: String, page: Int) throws -> String? {
+        do {
+            return try String(contentsOf: url(documentId: documentId, reader: correctedReader, page: page), encoding: .utf8)
+        } catch where DiagnosticFileError.isMissing(error) {}
+        return try rawRead(documentId: documentId, reader: ModelSpec.ovisocr2.id, page: page)
+    }
+
     /// Texte brut d'un lecteur pour la recherche des boucles (P-23) : jamais la correction à la main (contrairement à
     /// `read`), même normalisation. nil si le fichier n'existe pas (absence normale) ; toute autre erreur est levée,
     /// pour qu'une lecture illisible ne passe pas pour une page sans boucle (revue Codex B1).
