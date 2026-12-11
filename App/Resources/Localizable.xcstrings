@@ -211,6 +211,27 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "重复片段" } }
       }
     },
+    "lecture…": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "reading…" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "lecture…" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在读取……" } }
+      }
+    },
+    "Aller à la page…": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Go to page…" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aller à la page…" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "前往页面……" } }
+      }
+    },
+    "Aller": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Go" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aller" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "前往" } }
+      }
+    },
     "ligne répétée": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "repeated line" } },

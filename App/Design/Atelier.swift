@@ -276,4 +276,3 @@ struct GridBackground: View {
         ThemeBackdrop(theme: Theme.current).ignoresSafeArea()
     }
 }
-

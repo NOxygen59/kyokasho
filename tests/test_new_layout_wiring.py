@@ -115,7 +115,12 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertIn(".padding(.bottom, fits ? floatingPanelBottomReserve : 0)", reader)
         self.assertIn("min(panelWidth, geo.size.width - Atelier.gap * 2)", reader)
         # Navigateur à côté : seulement s'il laisse sa place au lecteur ; fermé si la fenêtre rétrécit.
-        self.assertIn(".onChange(of: webAllowed) { if !$0, side == .web { side = nil } }", reader)
+        self.assertIn(".onChange(of: webAllowed) { webAllowedNow = $0; if !$0, side == .web { side = nil } }", reader)
+        # Revue Codex de P-28 E3 : même règle depuis la feuille « Page vers IA » (pas d'entrée qui l'ignore).
+        self.assertIn("openWeb: webAllowedNow || side == .web ? { self.sheet = nil; side = .web } : nil", reader)
+        sheets = source("Reader/ReaderSheets.swift")
+        self.assertIn("var openWeb: (() -> Void)?", sheets)
+        self.assertRegex(sheets, r"if let openWeb \{\s*Button \{ openWeb\(\) \}")
         # Boutons retirés des barres : dans « … », par le relais.
         self.assertIn("menuActions.perform?(.pageToAI)", reader)
         self.assertIn("menuActions.perform?(.toggleWeb)", reader)
@@ -140,6 +145,19 @@ class NewLayoutWiringTests(unittest.TestCase):
         reader = source("Reader/ReaderScreen.swift")
         button = reader.split("let on = !reader.lookupMode", 1)[1].split("} label:", 1)[0]
         self.assertLess(button.index("if on { stopAnnotating() }"), button.index("reader.lookupMode = on"))
+
+
+    def test_old_layout_services_kept_after_its_removal(self):
+        # Revue Codex de P-28 E3, décisions de NOxygen59 du 12/12 : état OCR visible sans ouvrir Texte ; page à taper
+        # pendant Dessiner (barre du bas masquée) par le menu ⋯, via le relais.
+        reader = source("Reader/ReaderScreen.swift")
+        chrome = reader.split("private func newChrome(", 1)[1].split("GeometryReader { area in", 1)[0]
+        self.assertIn("if !top.slim { OCRStatusDot(reader: reader) }", chrome)
+        self.assertIn("OCRPillHold.step(shown: engine, incoming: incoming)", reader)
+        self.assertIn('menuActions.perform?(.goToPage) } label: { Label("Aller à la page…"', reader)
+        self.assertIn('case .goToPage: pageField = ""; goToPageShown = true', reader)
+        self.assertIn('.alert("Aller à la page", isPresented: $goToPageShown)', reader)
+        self.assertIn('Button("Aller", action: goToTypedPage)', reader)
 
 
 if __name__ == "__main__":

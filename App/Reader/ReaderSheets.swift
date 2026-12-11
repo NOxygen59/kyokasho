@@ -12,7 +12,8 @@ import WebKit
 struct AIPageSheet: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var reader: ReaderController
-    var openWeb: () -> Void
+    /// `nil` quand la fenêtre est trop étroite pour le navigateur à côté (même règle que les barres du lecteur).
+    var openWeb: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var image: UIImage?
     @State private var prompts: [AIPrompt] = []
@@ -53,7 +54,9 @@ struct AIPageSheet: View {
                                 .buttonStyle(.borderedProminent)
                             Text("Colle-la ensuite dans claude.ai (ou une autre IA), puis colle un prompt ci-dessous.")
                                 .font(.footnote).foregroundStyle(.secondary)
-                            Button { openWeb() } label: { Label("Ouvrir le navigateur à côté", systemImage: "sidebar.trailing") }
+                            if let openWeb {
+                                Button { openWeb() } label: { Label("Ouvrir le navigateur à côté", systemImage: "sidebar.trailing") }
+                            }
                         }
                     }
                 }

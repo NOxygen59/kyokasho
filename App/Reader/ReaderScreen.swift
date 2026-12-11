@@ -64,6 +64,12 @@ struct ReaderScreen: View {
     /// Couleur du mode « Surligner l'OCR » (#23), choisie par appui long sur son bouton.
     @AppStorage("highlight.ocrColor") private var ocrHighlightColor = HighlightColor.yellow
     @State private var pageField = ""
+    /// « Aller à la page… » du menu ⋯ (revue Codex de P-28 E3, décision de NOxygen59) : utilisable pendant Dessiner,
+    /// quand la barre du bas et son champ de page sont masqués.
+    @State private var goToPageShown = false
+    /// Largeur courante assez grande pour le navigateur à côté (`ReaderBarLayout.webPanelMinWindow`), gardée pour la
+    /// feuille « Page vers IA » qui, hors de la mesure, ne doit pas ouvrir la colonne quand la fenêtre est étroite.
+    @State private var webAllowedNow = true
     /// Outils d'annotation ouverts dans la nouvelle présentation (Dessiner, Surligner le texte, Le Pencil cherche).
     @State private var annotating = false
     /// Actions des menus Affichage et « … » (voir `ReaderMenuActions`) : aucune ne capture la vue ni le lecteur.
@@ -224,7 +230,8 @@ struct ReaderScreen: View {
             }
             .onChange(of: docked) { syncDock(to: $0) }
             .onChange(of: dockable) { _ in finishDockTransition() }
-            .onChange(of: webAllowed) { if !$0, side == .web { side = nil } }
+            .onAppear { webAllowedNow = webAllowed }
+            .onChange(of: webAllowed) { webAllowedNow = $0; if !$0, side == .web { side = nil } }
             // Chaque livre retient sa position du panneau ; le réglage général reste celui des livres sans choix.
             .onChange(of: studyMode) { mode in
                 guard mode != .minimized, generalPanelMode != nil else { return }
@@ -359,10 +366,16 @@ struct ReaderScreen: View {
                 .ignoresSafeArea(.keyboard)
         }
         .onPreferenceChange(KeyboardFreeSizeKey.self) { keyboardFreeSize = $0 }
+        .alert("Aller à la page", isPresented: $goToPageShown) {
+            TextField(reader.document.pageLabel(reader.currentSourcePage), text: $pageField)
+                .keyboardType(.numbersAndPunctuation)
+            Button("Aller", action: goToTypedPage)
+            Button("Annuler", role: .cancel) { pageField = "" }
+        }
         .sheet(item: $sheet) { sheet in
             Group {
                 switch sheet {
-                case .ai: AIPageSheet(reader: reader, openWeb: { self.sheet = nil; side = .web })
+                case .ai: AIPageSheet(reader: reader, openWeb: webAllowedNow || side == .web ? { self.sheet = nil; side = .web } : nil)
                 case .settings: DocumentSettingsSheet(reader: reader)
                 case .lineEditor: OCRLineEditor(reader: reader)
                 case .gestureHelp: ReaderGestureHelpSheet(context: gestureHelpContext, close: { self.sheet = nil })
@@ -472,6 +485,7 @@ struct ReaderScreen: View {
     /// Menu « … » : cette page, notes, moniteur, DeepL, aide, réglages du document. En fenêtre étroite, il reçoit aussi
     /// les boutons retirés des barres (PLAN-FENETRES-001, DEC-02 et DEC-03) : mêmes libellés, mêmes commandes.
     @ViewBuilder private func moreMenuItems(searchAndBookmark: Bool = false, aiAndWeb: Bool = false, webAllowed: Bool = true) -> some View {
+                Button { [menuActions] in menuActions.perform?(.goToPage) } label: { Label("Aller à la page…", systemImage: "number") }
                 if searchAndBookmark {
                     if capabilities.textAnalysis {
                         Button { [menuActions] in menuActions.perform?(.openSearch) } label: { Label("Rechercher", systemImage: "magnifyingglass") }
@@ -580,6 +594,7 @@ struct ReaderScreen: View {
             (reader.settings.direction == .rightToLeft) == left ? reader.next() : reader.previous()
         case .openSearch: searchCardShown = true
         case .bookmark: reader.toggleBookmark()
+        case .goToPage: pageField = ""; goToPageShown = true
         case .study: toggleStudyPanel()
         case .drawTool: selectAnnotationTool(.draw)
         case .highlightTool: selectAnnotationTool(.highlight)
@@ -605,6 +620,9 @@ struct ReaderScreen: View {
                 NewLayoutRoundButton(icon: "books.vertical", label: String(localized: "Bibliothèque")) { model.openDocumentId = nil }
                 DocumentTileBar(current: reader.document.id, currentPageLabel: reader.document.pageLabel(reader.currentSourcePage),
                                 visible: top.visibleTabs, showsTitle: top.currentTitle, showsNewTab: top.newTabButton)
+                // État OCR de la page sans ouvrir Texte (revue Codex de P-28 E3, décision de NOxygen59). Barre réduite
+                // (fenêtre étroite) : pas de place, l'état reste dans le panneau Texte.
+                if !top.slim { OCRStatusDot(reader: reader) }
                 Spacer(minLength: top.slim ? 0 : 8)
                 if reader.hasSelection {
                     HighlightMenu { reader.highlightSelection(color: $0) }
@@ -1347,10 +1365,63 @@ final class ReaderMenuActions {
         case notes, newNote, gestureHelp, settings, toggleOCRBoxes, textTab, vocabTab
         // Boutons des barres de la nouvelle présentation : ils ne tiennent que ce relais, jamais l'écran (recette 1.6.4,
         // point 13 ; précaution en plus du retrait de `ViewThatFits`).
-        case read, annotate, lookup, hover, furigana, pageArrow(left: Bool), openSearch, bookmark, study
+        case read, annotate, lookup, hover, furigana, pageArrow(left: Bool), openSearch, bookmark, study, goToPage
         case drawTool, highlightTool, pencilTool
         case pageToAI, toggleWeb
     }
     var perform: ((Command) -> Void)?
     func detach() { perform = nil }
+}
+
+/// Pastille d'état OCR de la page, dans la barre du haut : lecture en cours, échec, ou moteur qui a lu la page.
+struct OCRStatusDot: View {
+    @ObservedObject var reader: ReaderController
+    /// Moteur affiché, gardé un instant quand le résultat OCR est effacé au changement de page (RET-041, #60).
+    @State private var engine: String?
+    @State private var clearTask: Task<Void, Never>?
+
+    private var shows: Bool { reader.ocrState != .idle || engine != nil }
+
+    var body: some View {
+        // Cadre toujours présent (porte onAppear / onChange) ; pastille seulement quand il y a quelque chose à dire.
+        ZStack {
+            if shows { pill.padding(.horizontal, 12).frame(height: 36).newLayoutBar(radius: 18) }
+        }
+        .frame(height: 52)
+        .onAppear { engine = reader.ocrPage?.engine }
+        .onChange(of: reader.ocrPage?.engine) { incoming in
+            switch OCRPillHold.step(shown: engine, incoming: incoming) {
+            case .show(let shown):
+                clearTask?.cancel()
+                engine = shown
+            case .holdThenClear:
+                clearTask?.cancel()
+                clearTask = Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: UInt64(OCRPillHold.holdDelay * 1_000_000_000))
+                    // Toujours rien pour la nouvelle page : la pastille disparaît.
+                    if !Task.isCancelled, reader.ocrPage == nil { engine = nil }
+                }
+            case .keep:
+                break
+            }
+        }
+        .onDisappear { clearTask?.cancel() }
+    }
+
+    @ViewBuilder private var pill: some View {
+        switch reader.ocrState {
+        case .running:
+            HStack(spacing: 4) { ProgressView().controlSize(.mini).tint(Atelier.Tint.japanese); Text("lecture…") }
+                .font(Atelier.font(11))
+        case .failed:
+            Label("OCR", systemImage: "exclamationmark.triangle.fill").font(Atelier.font(11)).foregroundStyle(.orange)
+        case .idle:
+            if let engine {
+                HStack(spacing: 4) {
+                    Circle().fill(Atelier.Tint.japanese).frame(width: 6, height: 6)
+                    Text(OCREngineID.displayName(engine)).font(Atelier.font(11))
+                }
+            }
+        }
+    }
 }

@@ -268,4 +268,3 @@ struct DocumentTileBar: View {
         if model.openDocumentId == nil { _ = ReaderTabHandoff.shared.take() }
     }
 }
-

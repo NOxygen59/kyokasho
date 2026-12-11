@@ -117,14 +117,6 @@ struct StudyPanel: View {
     /// Chat possible pour ce document (pas de manga) et mode propriétaire déverrouillé (PLAN-MODLOC-001, DEC-03).
     private var chatAllowed: Bool { reader.document.capabilities.chat && ownerUnlocked }
 
-    private var tint: Color {
-        switch tab {
-        case .text, .vocab: return Atelier.Tint.japanese
-        case .notes: return Atelier.Tint.annotate
-        case .marks: return Atelier.Tint.read
-        case .chat: return Atelier.Tint.ai
-        }
-    }
 }
 
 // MARK: - Texte + traduction
