@@ -34,6 +34,8 @@ struct LibraryView: View {
     @State private var showTrash = false
     @State private var analyzing: LibraryDocument?
     @State private var exporting: LibraryDocument?
+    /// P-28 : lectures OvisOCR2 du livre, à côté d'« Exporter… » (venait de Réglages › Diagnostic).
+    @State private var exportingOvis: LibraryDocument?
     @State private var addingPages: LibraryDocument?
     @State private var editingPages: PageEditTarget?
     @State private var chatDocument: LibraryDocument?
@@ -394,6 +396,9 @@ struct LibraryView: View {
         .sheet(item: $exporting) { document in
             DocumentExportSheet(document: document)
                 .environmentObject(model).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+        }
+        .sheet(item: $exportingOvis) { document in
+            OvisReadingExportSheet(document: document).preferredColorScheme(Theme.current.colorScheme)
         }
         .alert("Où est la page 1 ?", isPresented: Binding(get: { settingPageOne != nil },
                                                            set: { if !$0 { settingPageOne = nil } })) {
@@ -1466,6 +1471,9 @@ struct LibraryView: View {
             Button {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { exporting = document }
             } label: { Label("Exporter…", systemImage: "square.and.arrow.up") }
+            Button {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { exportingOvis = document }
+            } label: { Label("Lectures OvisOCR2…", systemImage: "doc.plaintext") }
         }
         Button(role: .destructive) {
             // Le menu d'appui long doit finir de se fermer, sinon iOS ignore la fenêtre de confirmation.

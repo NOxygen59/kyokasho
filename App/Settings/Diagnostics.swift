@@ -332,7 +332,6 @@ struct DiagnosticsSection: View {
     @AppStorage(EnergyMeter.enabledKey) private var energy = false
     @State private var showLog = false
     @State private var showEnergy = false
-    @State private var showReadingExport = false
     @State private var overview = DiagnosticReadState<Overview>()
     @State private var refreshID = UUID()
 
@@ -397,16 +396,6 @@ struct DiagnosticsSection: View {
             }
         }
         .sheet(isPresented: $showEnergy, onDismiss: refreshOverview) { EnergySummaryView() }
-        Section {
-            Button { showReadingExport = true } label: {
-                Label("Extraire les lectures OvisOCR2 d'un document", systemImage: "doc.plaintext")
-            }
-        } header: {
-            Text("Lectures IA")
-        } footer: {
-            Text("Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans le document choisi. Le fichier contient le texte de ton livre : ne le publie pas.")
-        }
-        .sheet(isPresented: $showReadingExport) { OvisReadingExportView() }
     }
 }
 
@@ -494,87 +483,5 @@ private struct DiagnosticEraseButton: View {
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
-    }
-}
-
-/// Choix du document, puis fichier texte de ses lectures OvisOCR2, à partager.
-private struct OvisReadingExportView: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var working: String?
-    @State private var message: String?
-    @State private var file: SharedFile?
-    /// Pages lues par document, comptées à l'ouverture et hors du fil principal.
-    @State private var readCounts: [String: Int] = [:]
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if let message {
-                    Label(message, systemImage: "info.circle").foregroundStyle(.secondary)
-                }
-                Section {
-                    ForEach(model.documents) { document in
-                        let read = readCounts[document.id]
-                        Button { export(document) } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(document.title).foregroundStyle(read == 0 ? Atelier.textTertiary : Atelier.textPrimary)
-                                    if let read {
-                                        Text(read == 0 ? String(localized: "Aucune page lue : rien à extraire")
-                                                       : String(localized: "\(read) / \(document.pageCount) pages lues : prêt à extraire"))
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }
-                                Spacer()
-                                if working == document.id { ProgressView() }
-                            }
-                        }
-                        .disabled(working != nil || read == 0)
-                    }
-                } footer: {
-                    Text("Touche un document : le fichier se prépare, puis la fenêtre de partage s'ouvre pour l'enregistrer ou l'envoyer.")
-                }
-            }
-            .task {
-                let ids = model.documents.map(\.id)
-                let reader = ModelSpec.ovisocr2.id
-                readCounts = await Task.detached(priority: .userInitiated) {
-                    Dictionary(uniqueKeysWithValues: ids.map { ($0, DocumentAITextStore.pageCount(documentId: $0, reader: reader)) })
-                }.value
-            }
-            .navigationTitle("Lectures OvisOCR2")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fermer") { dismiss() } }
-            }
-        }
-        .sheet(item: $file) { ActivityShareSheet(url: $0.url) }
-    }
-
-    private func export(_ document: LibraryDocument) {
-        working = document.id
-        message = nil
-        let reader = ModelSpec.ovisocr2.id
-        Task {
-            // Hors du fil principal : un gros manuel, c'est des centaines de fichiers à lire.
-            let result = await Task.detached(priority: .userInitiated) { () -> Result<URL?, Error> in
-                let pages = (0..<document.pageCount).compactMap { page -> AIReadingExport.Page? in
-                    DocumentAITextStore.read(documentId: document.id, reader: reader, page: page)
-                        .map { AIReadingExport.Page(label: document.pageLabel(page), text: $0) }
-                }
-                guard !pages.isEmpty else { return .success(nil) }
-                let text = AIReadingExport.text(title: document.title, reader: reader, totalPages: document.pageCount, pages: pages)
-                return Result { try AIReadingExport.write(text, title: document.title, reader: reader) }
-            }.value
-            working = nil
-            switch result {
-            case .success(let url?): file = SharedFile(url: url)
-            case .success(nil): message = String(localized: "OvisOCR2 n'a encore lu aucune page de « \(document.title) ».")
-            case .failure(let error):
-                message = String(localized: "Extraction impossible : \(error.localizedDescription)")
-                Diagnostics.error("extraction des lectures : \(Diagnostics.describe(error))", "diagnostic")
-            }
-        }
     }
 }
