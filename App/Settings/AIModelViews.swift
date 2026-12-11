@@ -631,7 +631,8 @@ struct QwenChatView: View {
     /// Une vraie réponse du modèle : ni vide, ni « (pas de réponse) » suivi des seuls avis de l'app.
     private func hasAnswer(_ text: String) -> Bool {
         let answer = answerPart(text)
-        return !answer.isEmpty && !answer.hasPrefix(Self.noAnswer)
+        // La marque seule, pas le libellé : un avis enregistré dans une langue reste reconnu dans une autre.
+        return !answer.isEmpty && !answer.hasPrefix(ChatThinking.noAnswerMark)
     }
 
     /// Sortie du modèle écrite dans le message. Avec la réflexion, l'app ouvre `<think>` (le gabarit l'a ouvert dans

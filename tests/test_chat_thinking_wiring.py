@@ -33,7 +33,7 @@ class ChatThinkingWiring(unittest.TestCase):
 
     def test_app_notices_are_not_an_answer(self):
         self.assertIn("if !refused && !answered { messages[index].text = ChatThinking.prefixingAnswer(", VIEW)
-        self.assertIn("return !answer.isEmpty && !answer.hasPrefix(Self.noAnswer)", VIEW)
+        self.assertIn("return !answer.isEmpty && !answer.hasPrefix(ChatThinking.noAnswerMark)", VIEW)
 
     def test_diagnostic_counts_reasoning(self):
         self.assertIn('counts.append(DiagnosticCount("reflexion", 1))', VIEW)

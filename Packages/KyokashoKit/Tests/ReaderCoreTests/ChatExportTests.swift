@@ -26,6 +26,12 @@ final class ChatExportTests: XCTestCase {
         XCTAssertFalse(text.contains(ChatThinking.noAnswerMark))
     }
 
+    func testMarkInsideOrdinaryTextIsKept() {
+        let text = ChatExport.markdown(title: "T", document: nil, date: Date(),
+                                       turns: [ChatExport.Turn(fromUser: true, text: "a" + ChatThinking.noAnswerMark + "b")])
+        XCTAssertTrue(text.contains("a" + ChatThinking.noAnswerMark + "b"))
+    }
+
     func testWithoutDocument() {
         let text = ChatExport.markdown(title: "Libre", document: nil, date: Date(), turns: [])
         XCTAssertFalse(text.contains("Document :"))
