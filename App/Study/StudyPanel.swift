@@ -216,7 +216,7 @@ struct StudyTextTab: View {
     /// P-26 (revue Codex 5) : traduction réellement affichée, pas seulement préférée. Les corrections IA portent sur
     /// le japonais : rien à proposer quand on lit la traduction. « Corriger le texte » (manuel) reste.
     private var translationShown: Bool {
-        aiLayout && aiLayoutTranslation && query.isEmpty && pageHasTranslation && reader.ocrState == .idle
+        aiLayout && aiLayoutTranslation && query.isEmpty && pageHasTranslation && reader.ocrState == .idle && reader.ocrPage != nil
     }
     @AppStorage("study.translationLanguage") private var translationLanguage = TranslationLanguage.french.rawValue
     /// Nouvelle présentation (E2, maquette E0) : une ligne Mis en forme / Brut / ✦, ⌕ et ⋯ au lieu de la rangée de
