@@ -535,7 +535,7 @@ struct ThemePickerView: View {
             .padding(22)
         }
         .background(Atelier.canvas)
-        .navigationTitle("Thèmes")
+        .navigationTitle("Thèmes et couleurs")
     }
 
     private var spacePalettes: some View {

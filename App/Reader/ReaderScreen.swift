@@ -78,7 +78,7 @@ struct ReaderScreen: View {
     @Environment(\.scenePhase) private var scenePhase
 
     enum Sheet: String, Identifiable {
-        case ai, settings, pageCards, documentCards, pageOrientation, lineEditor, gestureHelp, allPages
+        case ai, settings, bookText, pageCards, documentCards, pageOrientation, lineEditor, gestureHelp, allPages
         var id: String { rawValue }
     }
 
@@ -377,6 +377,14 @@ struct ReaderScreen: View {
                 switch sheet {
                 case .ai: AIPageSheet(reader: reader, openWeb: webAllowedNow || side == .web ? { self.sheet = nil; side = .web } : nil)
                 case .settings: DocumentSettingsSheet(reader: reader)
+                case .bookText:
+                    // Le lecteur garde sa copie du document : le moteur passe par lui, jamais par la base à côté.
+                    DocumentAnalysisSheet(document: reader.document, setEngine: { [weak reader] engine in
+                        guard let reader else { return }
+                        var override = reader.document.settingsOverride
+                        override.ocrEngine = engine
+                        reader.setDocumentOverride(override)
+                    })
                 case .lineEditor: OCRLineEditor(reader: reader)
                 case .gestureHelp: ReaderGestureHelpSheet(context: gestureHelpContext, close: { self.sheet = nil })
                 case .pageCards: PageCardsView(reader: reader)
@@ -482,7 +490,7 @@ struct ReaderScreen: View {
                     }
     }
 
-    /// Menu « … » : cette page, notes, moniteur, DeepL, aide, réglages du document. En fenêtre étroite, il reçoit aussi
+    /// Menu « … » : cette page, ce livre, notes, moniteur, DeepL, aide. En fenêtre étroite, il reçoit aussi
     /// les boutons retirés des barres (PLAN-FENETRES-001, DEC-02 et DEC-03) : mêmes libellés, mêmes commandes.
     /// `drawingArrows` : pendant Dessiner (flèches de la barre du bas masquées), sens de lecture droite → gauche ou non ;
     /// `nil` hors dessin. Calculé par l'appelant : les menus ne lisent pas le lecteur.
@@ -526,12 +534,6 @@ struct ReaderScreen: View {
                         Button { [menuActions] in menuActions.perform?(.pageCards) } label: {
                             Label("Créer des cartes de cette page", systemImage: "rectangle.stack.badge.plus")
                         }
-                        Button { [menuActions] in menuActions.perform?(.documentCards) } label: {
-                            Label("Cartes de ce document", systemImage: "rectangle.stack")
-                        }
-                        Button { [menuActions] in menuActions.perform?(.pageOrientation) } label: {
-                            Label("Orientation des pages…", systemImage: "rotate.right")
-                        }
                         Button { [menuActions] in menuActions.perform?(.toggleSplit) } label: {
                             Label(reader.isCurrentPageSplit ? String(localized: "Ne plus couper la page") : String(localized: "Couper la page en deux"),
                                   systemImage: "rectangle.split.2x1")
@@ -546,6 +548,27 @@ struct ReaderScreen: View {
                         }
                     } label: {
                         Label("Cette page", systemImage: "doc")
+                    }
+                }
+                // P-28 E4 : ce qui porte sur tout le livre, séparé de la page affichée. Un CBZ n'a que ses réglages.
+                if capabilities.study || capabilities.pageEditing {
+                    Menu {
+                        if capabilities.study {
+                            Button { [menuActions] in menuActions.perform?(.bookText) } label: {
+                                Label("Texte du livre", systemImage: "doc.text.magnifyingglass")
+                            }
+                        }
+                        if capabilities.pageEditing {
+                            Button { [menuActions] in menuActions.perform?(.documentCards) } label: {
+                                Label("Cartes de ce document", systemImage: "rectangle.stack")
+                            }
+                            Button { [menuActions] in menuActions.perform?(.pageOrientation) } label: {
+                                Label("Orientation des pages…", systemImage: "rotate.right")
+                            }
+                        }
+                        documentSettingsItem
+                    } label: {
+                        Label("Ce livre", systemImage: "book.closed")
                     }
                 }
                 if capabilities.study && capabilities.textAnalysis {
@@ -571,9 +594,13 @@ struct ReaderScreen: View {
                 Button { [menuActions] in menuActions.perform?(.gestureHelp) } label: {
                     Label("Aide : gestes de lecture", systemImage: "questionmark.circle")
                 }
-                Button { [menuActions] in menuActions.perform?(.settings) } label: {
-                    Label("Pagination et réglages de ce document", systemImage: "slider.horizontal.3")
-                }
+                if !capabilities.study && !capabilities.pageEditing { documentSettingsItem }
+    }
+
+    private var documentSettingsItem: some View {
+        Button { [menuActions] in menuActions.perform?(.settings) } label: {
+            Label("Pagination et réglages de ce document", systemImage: "slider.horizontal.3")
+        }
     }
 
     /// Exécute une commande des menus partagés (appelée par le relais tant que le lecteur est affiché).
@@ -589,6 +616,7 @@ struct ReaderScreen: View {
         case .newNote: reader.newNote()
         case .gestureHelp: sheet = .gestureHelp
         case .settings: sheet = .settings
+        case .bookText: sheet = .bookText
         case .toggleOCRBoxes: reader.setShowOCRBoxes(!showOCRBoxes)
         case .textTab: openStudy(.text)
         case .vocabTab: openStudy(.vocab)
@@ -1386,7 +1414,7 @@ private struct KeyboardFreeSizeKey: PreferenceKey {
 @MainActor
 final class ReaderMenuActions {
     enum Command {
-        case pageCards, documentCards, pageOrientation, toggleSplit, firstPageHere, firstPageReset
+        case bookText, pageCards, documentCards, pageOrientation, toggleSplit, firstPageHere, firstPageReset
         case notes, newNote, gestureHelp, settings, toggleOCRBoxes, textTab, vocabTab
         // Boutons des barres de la nouvelle présentation : ils ne tiennent que ce relais, jamais l'écran (recette 1.6.4,
         // point 13 ; précaution en plus du retrait de `ViewThatFits`).

@@ -232,6 +232,48 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "前往" } }
       }
     },
+    "Ajoute ce modèle depuis l'écran « Texte du livre ». La traduction française l'utilise toujours.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Ajoute ce modèle depuis l'écran « Texte du livre ». La traduction française l'utilise toujours." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Add this model from the book's “Book text” screen. The French translation always uses it." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "在本书的“全书文本”页面添加此模型。法语翻译始终使用它。" } }
+      }
+    },
+    "Organiser": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Organiser" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Organize" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "整理" } }
+      }
+    },
+    "Ce livre": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Ce livre" } },
+        "en": { "stringUnit": { "state": "translated", "value": "This book" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "本书" } }
+      }
+    },
+    "Texte du livre": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Texte du livre" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Book text" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全书文本" } }
+      }
+    },
+    "Texte du livre · %@": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Texte du livre · %@" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Book text · %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全书文本 · %@" } }
+      }
+    },
+    "Texte du livre : fiabilité %lld %%": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Texte du livre : fiabilité %lld %%" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Book text: reliability %lld %%" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全书文本：可靠度 %lld %%" } }
+      }
+    },
     "ligne répétée": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "repeated line" } },
@@ -1768,28 +1810,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭标签页"
-          }
-        }
-      }
-    },
-    "Réviser maintenant · %lld": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réviser maintenant · %lld"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review now · %lld"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "立即复习 · %lld"
           }
         }
       }
@@ -12442,28 +12462,6 @@
         }
       }
     },
-    "Ajoute ce modèle depuis l'écran « Analyser le document entier » du livre. La traduction française l'utilise toujours.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add this model from the book's “Analyze the whole document” screen. French translation always uses it."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajoute ce modèle depuis l'écran « Analyser le document entier » du livre. La traduction française l'utilise toujours."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请在本书的“分析整个文档”界面添加此模型。法语翻译始终使用它。"
-          }
-        }
-      }
-    },
     "Ajoute d'abord le texte de référence des images.": {
       "localizations": {
         "en": {
@@ -13124,28 +13122,6 @@
         }
       }
     },
-    "Analyse : fiabilité %lld %%": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analysis: reliability %lld %%"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analyse : fiabilité %lld %%"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分析：可靠度 %lld %%"
-          }
-        }
-      }
-    },
     "Analyse d'un document : le bouton Arrêter fonctionne.": {
       "localizations": {
         "en": {
@@ -13296,28 +13272,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "更安全的 AI 分析"
-          }
-        }
-      }
-    },
-    "Analyse · %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analysis · %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analyse · %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分析 · %@"
           }
         }
       }
@@ -14000,28 +13954,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "外观、导览和新功能"
-          }
-        }
-      }
-    },
-    "Apple Pencil": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Pencil"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Pencil"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Pencil"
           }
         }
       }
@@ -15716,28 +15648,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "测试台"
-          }
-        }
-      }
-    },
-    "Banc d'essai OCR": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OCR benchmark"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Banc d'essai OCR"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OCR 测试台"
           }
         }
       }
@@ -33848,28 +33758,6 @@
         }
       }
     },
-    "Lexique du domaine": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Domain lexicon"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lexique du domaine"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "领域词库"
-          }
-        }
-      }
-    },
     "Lexique du domaine, zoom fluide (premier essai).": {
       "localizations": {
         "en": {
@@ -35956,28 +35844,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "模型"
-          }
-        }
-      }
-    },
-    "Modèles d'IA et outils": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI models and tools"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modèles d'IA et outils"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 模型和工具"
           }
         }
       }
@@ -41830,28 +41696,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "占用空间"
-          }
-        }
-      }
-    },
-    "Place prise par l'app": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Space used by the app"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Place prise par l'app"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "应用占用空间"
           }
         }
       }
@@ -50282,28 +50126,6 @@
         }
       }
     },
-    "Thèmes": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Themes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thèmes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主题"
-          }
-        }
-      }
-    },
     "Thèmes : huit univers très différents, avec un aperçu complet. Les palettes se choisissent à part et gardent leur motif.": {
       "localizations": {
         "en": {
@@ -53670,28 +53492,6 @@
         }
       }
     },
-    "Visite et nouveautés": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tour and what's new"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visite et nouveautés"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导览和新功能"
-          }
-        }
-      }
-    },
     "Visite guidée et nouveautés": {
       "localizations": {
         "en": {
@@ -55144,24 +54944,24 @@
         }
       }
     },
-    "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance": {
+    "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance banc essai OCR": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "diagnostics bugs log errors monitor CPU RAM FPS performance"
+            "value": "diagnostics bugs log errors monitor CPU RAM FPS performance OCR benchmark"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance"
+            "value": "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance banc essai OCR"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "诊断 错误 日志 监视器 CPU RAM FPS 性能"
+            "value": "诊断 错误 日志 监视器 CPU RAM FPS 性能 OCR 测试台"
           }
         }
       }
@@ -57098,28 +56898,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "到第 %lld 页"
-          }
-        }
-      }
-    },
-    "À propos": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "About"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À propos"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关于"
           }
         }
       }
@@ -60024,28 +59802,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "文档内搜索：找到的词会在页面上高亮两秒。"
-          }
-        }
-      }
-    },
-    "Banc": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Banc"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bench"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "测试台"
           }
         }
       }

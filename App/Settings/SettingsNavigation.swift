@@ -135,7 +135,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .storage: return String(localized: "cache place disque mémoire fichiers")
         case .backup: return String(localized: "sauvegarde restauration copie dossier fichiers icloud drive")
         case .drive: return String(localized: "Google Drive compte connexion import")
-        case .diagnostics: return String(localized: "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance")
+        case .diagnostics: return String(localized: "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance banc essai OCR")
         case .about: return String(localized: "GitHub compte connexion version mise à jour installation crédits licences")
         }
     }
@@ -297,6 +297,11 @@ struct ReaderHelpSettingsView: View {
                     .onChange(of: monitorEnabled) { if $0 { monitorShown = true } }
             } header: { Text("Outil avancé") } footer: {
                 Text("Suivi du processeur, de la mémoire et de la fluidité, fixé en bas à gauche, dans la bibliothèque comme dans le lecteur. × le masque ; menu « … » du lecteur pour le réafficher. Utile pour observer un ralentissement.")
+            }
+            Section {
+                NavigationLink("Banc d'essai") { BenchView() }
+            } footer: {
+                Text("Images + texte de référence : taux d'erreur de caractères et temps de chaque moteur.")
             }
         }.navigationTitle("Aide au diagnostic")
     }

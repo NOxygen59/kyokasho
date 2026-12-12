@@ -89,7 +89,7 @@ struct ReviewSettingsView: View {
                 Text("Supprime les images et sons que plus aucune carte n'utilise.")
             }
         }
-        .navigationTitle("Révisions")
+        .navigationTitle("Cartes de révision")
         .alert("Nouveau paquet", isPresented: $askingDeck) {
             TextField("Nom", text: $newDeckName)
             Button("Annuler", role: .cancel) {}

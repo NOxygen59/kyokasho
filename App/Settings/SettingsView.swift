@@ -119,7 +119,7 @@ struct AnnotationSettingsView: View {
                 Text("Ajoute un bouton ✎ dans la barre d'outils du lecteur. Allumé, toucher un mot avec le Pencil ouvre sa fiche dans le dictionnaire (le doigt et la souris gardent leur rôle).")
             }
         }
-        .navigationTitle("Apple Pencil")
+        .navigationTitle("Apple Pencil et annotations")
     }
 }
 
@@ -354,7 +354,7 @@ struct OCRSettingsView: View {
             } footer: {
                 Text("Choix du moteur, vérification des caractères, mise en page et textes enregistrés. Tu peux garder les valeurs actuelles pour commencer.")
             }
-        }.navigationTitle("Texte des pages")
+        }.navigationTitle("Reconnaître le texte des pages")
     }
 }
 
@@ -500,7 +500,7 @@ struct AboutView: View {
                 credit(String(localized: "Yomitan"), "yomidevs", "GPL-3.0", "https://github.com/yomidevs/yomitan")
             }
         }
-        .navigationTitle("À propos")
+        .navigationTitle("À propos et mises à jour")
     }
 
     private func credit(_ name: String, _ author: String, _ license: String, _ url: String) -> some View {
@@ -597,6 +597,6 @@ struct ModelsView: View {
             OCRModelsSection(group: .layout)
             OCRModelsSection(group: .sharpen)
         }
-            .navigationTitle("Modèles d'IA et outils")
+            .navigationTitle("IA et outils hors ligne")
     }
 }

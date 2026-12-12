@@ -6,9 +6,20 @@ import OCRKit
 import ReaderCore
 import SwiftUI
 
-/// Bibliothèque → document → « Analyser le document entier » : lancement, progression, fiabilité, désaccords.
+/// « Texte du livre » (appui long dans la bibliothèque, ou ⋯ → « Ce livre » dans le lecteur) : langue et moteur du
+/// livre, analyse du document entier, corrections, boucles et traduction.
 struct DocumentAnalysisSheet: View {
-    let document: LibraryDocument
+    private let source: LibraryDocument
+    /// Le livre avec le moteur choisi ici : l'analyse et la traduction lancées de cet écran suivent le choix tout de suite.
+    private var document: LibraryDocument {
+        var current = source
+        current.settingsOverride.ocrEngine = engine
+        return current
+    }
+    /// Enregistre le moteur du livre ; `nil` suit le réglage général. Fourni par l'appelant : le lecteur ouvert a sa
+    /// propre copie du document, une écriture faite à côté d'elle serait perdue.
+    private let setEngine: (OCREngineChoice?) -> Void
+    @State private var engine: OCREngineChoice?
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var service = DocumentAnalysisService.shared
     @Environment(\.dismiss) private var dismiss
@@ -29,6 +40,12 @@ struct DocumentAnalysisSheet: View {
     @State private var removingTranslation: TranslationLanguage?
     @State private var translationMessage: String?
 
+    init(document: LibraryDocument, setEngine: @escaping (OCREngineChoice?) -> Void) {
+        source = document
+        self.setEngine = setEngine
+        _engine = State(initialValue: document.settingsOverride.ocrEngine)
+    }
+
     private var running: DocumentAnalysisService.Progress? {
         service.progress?.documentId == document.id ? service.progress : nil
     }
@@ -40,7 +57,10 @@ struct DocumentAnalysisSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if running == nil { languageSection }
+                if running == nil {
+                    languageSection
+                    engineSection
+                }
                 if let p = running {
                     progressSection(p)
                 } else if let report, !report.pages.isEmpty {
@@ -52,7 +72,7 @@ struct DocumentAnalysisSheet: View {
                 OvisLoopsSection(document: document)
                 if let error = service.lastError { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
             }
-            .navigationTitle("Analyse · \(document.title)")
+            .navigationTitle("Texte du livre · \(document.title)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
             .sheet(isPresented: $showRelaunch) { relaunchForm }
@@ -84,6 +104,15 @@ struct DocumentAnalysisSheet: View {
             DocumentLanguagePicker(documentId: document.id)
         } footer: {
             Text("Appliquée aux prochaines lectures IA et aux pages relues. Les pages déjà enregistrées sont conservées ; pour les relire, utilise « Relire cette page » dans le lecteur.")
+        }
+    }
+
+    /// Même réglage que « Moteur » dans « Ce document ».
+    private var engineSection: some View {
+        Section {
+            OptionalPicker(String(localized: "Moteur"), value: $engine, defaultValue: model.readerDefaults.ocrEngine,
+                           options: OCREngineChoice.allCases.map { ($0, $0.label) })
+                .onChange(of: engine) { setEngine($0) }
         }
     }
 
@@ -388,4 +417,11 @@ struct DocumentAnalysisSheet: View {
     }
 
     static func name(_ engine: String) -> String { DocumentAnalysisService.name(engine) }
+}
+
+extension AppModel {
+    /// Moteur OCR propre à un livre, choisi depuis la bibliothèque (requête ciblée) ; `nil` : réglage général.
+    func setOCREngine(_ documentId: String, _ engine: OCREngineChoice?) {
+        persist { try $0.updateOCREngine(documentId: documentId, engine: engine) }
+    }
 }

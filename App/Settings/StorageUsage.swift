@@ -216,7 +216,7 @@ struct StorageUsageView: View {
                 HStack(spacing: 10) { ProgressView(); Text("Calcul de la place prise…").foregroundStyle(.secondary) }
             }
         }
-        .navigationTitle("Place prise par l'app")
+        .navigationTitle("Espace de stockage")
         .confirmationDialog("Effacer le cache ?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Effacer le cache", role: .destructive) { Task { await clear() } }
         } message: {

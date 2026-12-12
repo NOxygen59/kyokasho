@@ -316,6 +316,15 @@ extension AppDatabase {
         }
     }
 
+    /// Change seulement le moteur OCR du document, dans une transaction : ses autres réglages ne sont pas réécrits.
+    public func updateOCREngine(documentId: String, engine: OCREngineChoice?) throws {
+        try writer.write { db in
+            guard var document = try LibraryDocument.fetchOne(db, key: documentId) else { return }
+            document.settingsOverride.ocrEngine = engine
+            try db.execute(sql: "UPDATE document SET settingsJSON = ? WHERE id = ?", arguments: [document.settingsJSON, documentId])
+        }
+    }
+
     /// Document et correspondance d'archive enregistrés ensemble, ou pas du tout.
     func saveComic(_ document: LibraryDocument, sources: [String: String], sourcesKey: String) throws {
         try writer.write { db in

@@ -50,6 +50,6 @@ résultat d'une version plus ancienne est refait automatiquement.
 
 ## Banc d'essai
 
-*Réglages → OCR → Banc d'essai* : images + texte de référence → taux d'erreur de caractères
+*Réglages → Aide → Aide au diagnostic → Banc d'essai* (aussi dans Options OCR avancées) : images + texte de référence → taux d'erreur de caractères
 (distance de Levenshtein / longueur de la référence, espaces ignorés) et durée, par moteur.
 Ajout depuis Photos, Fichiers, ou depuis le lecteur (*Texte → icône jauge*).

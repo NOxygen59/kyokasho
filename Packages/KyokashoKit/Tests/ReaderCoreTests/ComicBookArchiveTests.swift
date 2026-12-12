@@ -136,6 +136,23 @@ final class ComicBookArchiveTests: XCTestCase {
         XCTAssertEqual(saved.settingsOverride.direction, .rightToLeft)
     }
 
+    /// P-28 E4 : le moteur choisi dans « Texte du livre » ne réécrit ni l'espace ni les autres réglages du livre.
+    func testOCREngineUpdateKeepsOtherSettings() throws {
+        let database = try AppDatabase.inMemory()
+        var document = LibraryDocument(id: "a", title: "t", originalFileName: "m.pdf", pageCount: 1, fileSize: 1)
+        var settings = ReaderSettingsOverride()
+        settings.direction = .rightToLeft
+        settings.mangaSpace = true
+        document.settingsOverride = settings
+        try database.save(document)
+        try database.updateOCREngine(documentId: "a", engine: .vision)
+        settings.ocrEngine = .vision
+        XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsOverride, settings)
+        try database.updateOCREngine(documentId: "a", engine: nil)
+        settings.ocrEngine = nil
+        XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsOverride, settings)
+    }
+
     /// Le CBZ est déjà stocké en PDF, et l'identifiant est l'empreinte du fichier : sans contenu différent, la conversion
     /// retomberait sur le même document.
     func testConversionCreatesASeparatePDFWithFullCapabilities() throws {

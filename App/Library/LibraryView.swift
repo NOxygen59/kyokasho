@@ -20,7 +20,6 @@ struct LibraryView: View {
     @State private var packageMessage: String?
     @State private var showSettings = false
     @State private var showDrive = false
-    @State private var showBench = false
     @State private var showMerge = false
     @State private var showImagesToPDF = false
     // Moniteur ancré à droite, sous « Sélectionner » et « Importer » (recette 1.3.2 (63), point 15).
@@ -255,7 +254,8 @@ struct LibraryView: View {
             Button("OK", role: .cancel) {}
         } message: { Text(packageMessage ?? "") }
         .sheet(item: $analyzing) { document in
-            DocumentAnalysisSheet(document: document).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
+            DocumentAnalysisSheet(document: document, setEngine: { [model] in model.setOCREngine(document.id, $0) })
+                .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
         }
         .sheet(isPresented: $showMerge) {
             PDFMergeView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
@@ -340,12 +340,6 @@ struct LibraryView: View {
             }
         }
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.9), value: showDashboard)
-        .sheet(isPresented: $showBench) {
-            NavigationStack {
-                BenchView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showBench = false } } }
-            }
-            .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
         .alert("Renommer", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Titre", text: $newTitle)
             Button("Annuler", role: .cancel) {}
@@ -496,12 +490,12 @@ struct LibraryView: View {
 
     @ViewBuilder private var studyRows: some View {
             // Recette 1.5.8 : la colonne était trop remplie (13 lignes à la suite). Rien n'est retiré : ce qui sert chaque
-            // jour reste en lignes avec pastille ; importer et convertir passent en tuiles ; banc d'essai, corbeille et
-            // réglages en rangée du bas.
+            // jour reste en lignes avec pastille ; importer et convertir passent en tuiles ; corbeille et réglages en
+            // rangée du bas.
             VStack(alignment: .leading, spacing: 4) {
                 AtelierLabel(String(localized: "Étudier")).padding(.bottom, 4)
-                // Manga : pas de révisions, de dictionnaire, d'images vers PDF ni de banc d'essai OCR (demande de NOxygen59,
-                // 07/11/2026) ; ces outils servent l'étude des manuels.
+                // Manga : pas de révisions, de dictionnaire ni d'images vers PDF (demande de NOxygen59, 07/11/2026) ; ces
+                // outils servent l'étude des manuels.
                 if space != .manga {
                     actionRow(icon: "rectangle.stack.badge.play", title: String(localized: "Révisions"), tint: Atelier.Tint.japanese,
                               count: review.counts.total) { showReview = true }
@@ -519,7 +513,7 @@ struct LibraryView: View {
     }
 
     /// Colonne de navigation (PLAN-REFONTE-001, E3) : importer et convertir passent dans le bouton « Importer » du haut ;
-    /// les dossiers y sont listés ; Réviser est mis en avant au-dessus du temps de lecture. Seule présentation depuis
+    /// les dossiers y sont listés. Seule présentation depuis
     /// P-28 E3 (décision de NOxygen59 du 12/12/2026).
     private var newSidebarContent: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -555,30 +549,16 @@ struct LibraryView: View {
         }
     }
 
-    /// Nouvelle présentation, bas de la colonne (maquette E3, recette 1.6.4 point 3) : sous la carte « Aujourd'hui »,
-    /// Réviser puis une rangée basse Banc / Corbeille / Réglages (icône et nom sur une ligne).
+    /// Bas de la colonne, sous la carte « Aujourd'hui » : Corbeille et Réglages (icône et nom sur une ligne). P-28 E4 :
+    /// Révisions n'a plus qu'une entrée, sa ligne avec compteur ; le banc d'essai OCR vit dans Aide au diagnostic.
     private var newSidebarFooter: some View {
-        VStack(spacing: 8) {
-            if space != .manga && review.counts.total > 0 {
-                NewLayoutPillButton(icon: "rectangle.stack.badge.play",
-                                    title: String(localized: "Réviser maintenant · \(review.counts.total)"), active: true,
-                                    selectable: false) {
-                    showReview = true
-                }
-            }
-            HStack(spacing: 6) {
-                if space != .manga {
-                    footerTile(icon: "speedometer", title: String(localized: "Banc"),
-                               accessibility: String(localized: "Banc d'essai OCR")) { showBench = true }
-                }
-                footerTile(icon: "trash", title: String(localized: "Corbeille"), count: model.trashedDocuments.count) { showTrash = true }
-                footerTile(icon: "gearshape", title: String(localized: "Réglages")) { showSettings = true }
-            }
+        HStack(spacing: 6) {
+            footerTile(icon: "trash", title: String(localized: "Corbeille"), count: model.trashedDocuments.count) { showTrash = true }
+            footerTile(icon: "gearshape", title: String(localized: "Réglages")) { showSettings = true }
         }
     }
 
-    private func footerTile(icon: String, title: String, accessibility: String? = nil, count: Int = 0,
-                            action: @escaping () -> Void) -> some View {
+    private func footerTile(icon: String, title: String, count: Int = 0, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: icon).font(Atelier.font(13, weight: .semibold))
@@ -593,7 +573,7 @@ struct LibraryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressScale())
-        .accessibilityLabel(Text(verbatim: count > 0 ? "\(accessibility ?? title), \(count)" : accessibility ?? title))
+        .accessibilityLabel(Text(verbatim: count > 0 ? "\(title), \(count)" : title))
     }
 
     private func sideRow(_ value: Filter, icon: String, title: String, count: Int) -> some View {
@@ -761,8 +741,21 @@ struct LibraryView: View {
                 Text("Drive").tag(Filter.drive)
             }
             .pickerStyle(.segmented).frame(width: 260)
-            CapsuleButton(icon: "plus", label: String(localized: "Importer")) { showImportOptions = true }
-            CapsuleButton(icon: "externaldrive.badge.icloud", label: String(localized: "Google Drive")) { showDrive = true }
+            // P-28 E4 : importer et Drive sont dans le bouton « Importer » juste en dessous ; Révisions et Corbeille, qui
+            // n'existaient qu'en paysage, prennent leur place.
+            if space != .manga {
+                CapsuleButton(icon: "rectangle.stack.badge.play", label: review.counts.total > 0
+                              ? String(localized: "Révisions") + ", \(review.counts.total)" : String(localized: "Révisions")) { showReview = true }
+                    .overlay(alignment: .topTrailing) {
+                        if review.counts.total > 0 {
+                            Text("\(review.counts.total)").font(Atelier.font(11, weight: .bold).monospacedDigit())
+                                .foregroundStyle(Atelier.onAccentInk.opacity(0.85))
+                                .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                                .background(Atelier.Tint.japanese, in: Capsule())
+                                .offset(x: 5, y: -3).allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                    }
+            }
             CapsuleButton(icon: "character.book.closed.ja", label: String(localized: "Dictionnaire")) { showDictionary = true }
             // Hors périmètre en Manga (PLAN-LEX-001, § 2) : l'entrée n'existe que pour Livres & Manuels.
             if space == .study {
@@ -774,6 +767,8 @@ struct LibraryView: View {
             // Revue D-07 MODLOC E1 (n°1) : en portrait, la même rafale passe par ce bouton (pas de carte « Temps de lecture »).
             CapsuleButton(icon: dashboardIcon, label: String(localized: "Tableau de bord")) { statsTapped() }
                 .onDisappear { cancelStatsBurst() }
+            CapsuleButton(icon: "trash", label: model.trashedDocuments.isEmpty
+                          ? String(localized: "Corbeille") : String(localized: "Corbeille") + ", \(model.trashedDocuments.count)") { showTrash = true }
             CapsuleButton(icon: "gearshape", label: String(localized: "Réglages")) { showSettings = true }
         }
         .padding(10)
@@ -1286,28 +1281,14 @@ struct LibraryView: View {
             Label("Chat après lecture OvisOCR2 (\(DocumentKnowledge.readCount(document))/\(document.pageCount))",
                   systemImage: "text.book.closed")
         }
-        Button {
-            newTitle = document.title
-            renaming = document
-        } label: { Label("Renommer", systemImage: "pencil") }
-        Menu { moveMenuItems([document]) } label: { Label("Déplacer vers…", systemImage: "folder") }
-        if document.capabilities.editableShelf {
-            shelfPicker(for: document)
-        }
-        if document.capabilities.pageEditing {
-            Button {
-                pageOneText = String(document.firstPageIndex + 1)
-                settingPageOne = document
-            } label: { Label("Définir la page 1…", systemImage: "1.circle") }
-        }
         if document.capabilities.study {
             Button {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { analyzing = document }
             } label: {
                 if let r = DocumentAnalysisService.shared.report(for: document.id), !r.pages.isEmpty {
-                    Label("Analyse : fiabilité \(Int(r.reliability * 100)) %", systemImage: "checkmark.seal")
+                    Label("Texte du livre : fiabilité \(Int(r.reliability * 100)) %", systemImage: "doc.text.magnifyingglass")
                 } else {
-                    Label("Analyser le document entier", systemImage: "checkmark.seal")
+                    Label("Texte du livre", systemImage: "doc.text.magnifyingglass")
                 }
             }
         }
@@ -1317,22 +1298,39 @@ struct LibraryView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { cardsDocument = document }
             } label: { Label("Cartes de ce document", systemImage: "rectangle.stack") }
         }
+        // P-28 E4 : le menu comptait jusqu'à 14 lignes ; ce qui sert moins souvent passe dans trois sous-menus.
+        Divider()
+        Menu {
+            Button { afterMenu { newTitle = document.title; renaming = document } } label: { Label("Renommer", systemImage: "pencil") }
+            Menu { moveMenuItems([document]) } label: { Label("Déplacer vers…", systemImage: "folder") }
+            if document.capabilities.editableShelf {
+                shelfPicker(for: document)
+            }
+        } label: { Label("Organiser", systemImage: "folder") }
         if document.capabilities.pageEditing {
-            Button {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { addingPages = document }
-            } label: { Label("Ajouter des pages…", systemImage: "doc.badge.plus") }
-            Button {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { editingPages = PageEditTarget(document: document, page: nil) }
-            } label: { Label("Supprimer des pages…", systemImage: "doc.badge.minus") }
+            Menu {
+                Button {
+                    afterMenu { pageOneText = String(document.firstPageIndex + 1); settingPageOne = document }
+                } label: { Label("Définir la page 1…", systemImage: "1.circle") }
+                Button {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { addingPages = document }
+                } label: { Label("Ajouter des pages…", systemImage: "doc.badge.plus") }
+                Button {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { editingPages = PageEditTarget(document: document, page: nil) }
+                } label: { Label("Supprimer des pages…", systemImage: "doc.badge.minus") }
+            } label: { Label("Pages", systemImage: "doc.on.doc") }
         }
         if document.capabilities.export {
-            Button {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { exporting = document }
-            } label: { Label("Exporter…", systemImage: "square.and.arrow.up") }
-            Button {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { exportingOvis = document }
-            } label: { Label("Lectures OvisOCR2…", systemImage: "doc.plaintext") }
+            Menu {
+                Button {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { exporting = document }
+                } label: { Label("Exporter…", systemImage: "square.and.arrow.up") }
+                Button {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { exportingOvis = document }
+                } label: { Label("Lectures OvisOCR2…", systemImage: "doc.plaintext") }
+            } label: { Label("Exporter", systemImage: "square.and.arrow.up") }
         }
+        Divider()
         Button(role: .destructive) {
             // Le menu d'appui long doit finir de se fermer, sinon iOS ignore la fenêtre de confirmation.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { deleting = document }

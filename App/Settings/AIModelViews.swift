@@ -118,7 +118,7 @@ struct AIModelDetailView: View {
             } header: { Text("Utilisation") }
         case ModelSpec.qwen3vl4b.id:
             Section {
-                Text("Ajoute ce modèle depuis l'écran « Analyser le document entier » du livre. La traduction française l'utilise toujours.")
+                Text("Ajoute ce modèle depuis l'écran « Texte du livre ». La traduction française l'utilise toujours.")
                     .font(.footnote).foregroundStyle(.secondary)
             } header: { Text("Utilisation") }
         default:

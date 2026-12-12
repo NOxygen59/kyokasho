@@ -83,9 +83,9 @@ class NewLayoutWiringTests(unittest.TestCase):
         new = home.split("private var newSidebarContent: some View {", 1)[1].split("private var newSidebarFooter", 1)[0]
         for part in ("brandHeader", "libraryRows", "studyRows", "LocalAIEnergyCard()", "showFolder(tile.folder.id)"):
             self.assertIn(part, new)
-        # Recette 1.6.4 : Réviser et la rangée Banc / Corbeille / Réglages, sous la carte « Aujourd'hui ».
+        # P-28 E4 : Corbeille et Réglages ; Révisions n'a qu'une entrée (sa ligne), le banc vit dans Diagnostic.
         footer = home.split("private var newSidebarFooter: some View {", 1)[1].split("private func footerTile", 1)[0]
-        for part in ("showReview = true", "showBench = true", "showTrash = true", "showSettings = true"):
+        for part in ("showTrash = true", "showSettings = true"):
             self.assertIn(part, footer)
         self.assertIn("            newSidebarFooter\n", home)
 
