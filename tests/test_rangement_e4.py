@@ -68,7 +68,8 @@ class RangementE4Tests(unittest.TestCase):
         # Revues Codex : une écriture à la fois, la réponse est celle de ce choix (jamais l'erreur d'une autre opération).
         self.assertIn("if await !setEngine(choice) {", sheet)
         self.assertIn("if engineRefused {", sheet)
-        self.assertNotIn("$lastError", sheet)
+        self.assertIn(".disabled(savingEngine)  //", sheet)
+        self.assertNotIn("model.$lastError", sheet)
 
     def test_reader_writes_only_changed_settings(self):
         # Enregistrer la fiche entière depuis la copie du lecteur ramènerait d'anciens réglages (revue Codex).

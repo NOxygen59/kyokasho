@@ -124,6 +124,32 @@ public struct ReaderSettingsOverride: Codable, Equatable, Sendable {
     }
 }
 
+extension ReaderSettingsOverride {
+    /// Clé par clé : une valeur inconnue de cette version suit le réglage général, sans emporter les autres réglages du
+    /// livre ni son classement Manga (revue Codex de P-28 E4). Elle reste dans le JSON, voir `LibraryDocument.patchSettings`.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func value<T: Decodable>(_ key: CodingKeys) -> T? { try? container.decode(T.self, forKey: key) }
+        self.init()
+        layout = value(.layout)
+        scrollMode = value(.scrollMode)
+        direction = value(.direction)
+        firstPageAlone = value(.firstPageAlone)
+        autoCrop = value(.autoCrop)
+        splitWidePages = value(.splitWidePages)
+        background = value(.background)
+        transition = value(.transition)
+        preloadCount = value(.preloadCount)
+        tapZonesEnabled = value(.tapZonesEnabled)
+        invertTapZones = value(.invertTapZones)
+        doubleTapZoom = value(.doubleTapZoom)
+        hideBarsOnScroll = value(.hideBarsOnScroll)
+        ocrEngine = value(.ocrEngine)
+        mangaSpace = value(.mangaSpace)
+        pageFurigana = value(.pageFurigana)
+    }
+}
+
 /// Thème de l'interface.
 public enum AppTheme: String, Codable, CaseIterable, Sendable {
     case dark, light, system

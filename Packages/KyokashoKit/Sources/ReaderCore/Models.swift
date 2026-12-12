@@ -104,7 +104,7 @@ public struct LibraryDocument: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// Change seulement ces clés du JSON (`NSNull` : retirée). Tout réencoder perdrait les clés que cette version ne connaît
-    /// pas, et tout le réglage dès qu'une seule valeur est inconnue (revue Codex de P-28 E4).
+    /// pas et les valeurs qu'elle ne comprend pas (revue Codex de P-28 E4).
     mutating func patchSettings(_ changes: [String: NSObject]) throws {
         var stored: [String: Any] = [:]
         if let settingsJSON {

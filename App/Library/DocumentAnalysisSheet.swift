@@ -76,6 +76,7 @@ struct DocumentAnalysisSheet: View {
                 OvisLoopsSection(document: document)
                 if let error = service.lastError { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
             }
+            .disabled(savingEngine)  // ni second choix ni analyse avant la réponse
             .navigationTitle("Texte du livre · \(document.title)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() }.disabled(savingEngine) } }
@@ -117,7 +118,6 @@ struct DocumentAnalysisSheet: View {
         Section {
             OptionalPicker(String(localized: "Moteur"), value: Binding(get: { engine }, set: chooseEngine), defaultValue: model.readerDefaults.ocrEngine,
                            options: OCREngineChoice.allCases.map { ($0, $0.label) })
-                .disabled(savingEngine)
             if engineRefused {
                 Text("Le moteur n'a pas pu être enregistré. Le choix précédent est gardé.").foregroundStyle(.red).font(.footnote)
             }
@@ -444,15 +444,18 @@ struct DocumentAnalysisSheet: View {
 
 extension AppModel {
     /// Moteur OCR propre à un livre ; `nil` : réglage général. Répond après l'écriture ; `false` : refusée, rien n'a changé.
+    /// L'échec va à l'appelant, pas à `lastError` : l'alerte générale ne s'ouvre pas derrière la feuille et bloquerait les suivantes.
     func setOCREngine(_ documentId: String, _ engine: OCREngineChoice?) async -> Bool {
-        let failure: String? = await withCheckedContinuation { done in
-            persist(conclusion: { error in
-                if let error { Diagnostics.failure("moteur_livre_non_enregistre", zone: .ocr, error: error, documentId: documentId) }
-                done.resume(returning: error?.localizedDescription)
-            }) { try $0.updateOCREngine(documentId: documentId, engine: engine) }
+        await withCheckedContinuation { done in
+            persist { database in
+                do {
+                    try database.updateOCREngine(documentId: documentId, engine: engine)
+                    done.resume(returning: true)
+                } catch {
+                    Diagnostics.failure("moteur_livre_non_enregistre", zone: .ocr, error: error, documentId: documentId)
+                    done.resume(returning: false)
+                }
+            }
         }
-        // Dit dans la feuille : l'alerte générale ne s'ouvre pas derrière elle et bloquerait les suivantes.
-        if let failure, lastError == failure { lastError = nil }
-        return failure == nil
     }
 }

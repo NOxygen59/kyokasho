@@ -166,12 +166,13 @@ final class ComicBookArchiveTests: XCTestCase {
         try database.updateOCREngine(documentId: "a", engine: nil)
         XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsJSON, #"{"direction":"rightToLeft","futur":7}"#)
 
-        // Illisible, pas un objet, ou valide avec une valeur inconnue ailleurs : refusé, rien n'est écrit.
-        for json in ["{cassé", "[1]", #"{"direction":"future"}"#] {
+        // Illisible ou pas un objet : refusé, rien n'est écrit.
+        for json in ["{cassé", "[1]"] {
             saved.settingsJSON = json
             try database.save(saved)
             XCTAssertThrowsError(try database.updateOCREngine(documentId: "a", engine: .vision), json)
             XCTAssertThrowsError(try database.updateOCREngine(documentId: "a", engine: nil), json)
+            XCTAssertThrowsError(try database.updateMangaSpace(documentId: "a", inManga: true), json)
             XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsJSON, json)
         }
 
@@ -206,6 +207,47 @@ final class ComicBookArchiveTests: XCTestCase {
             XCTAssertEqual(stale.settingsOverride, new)
             XCTAssertTrue(try XCTUnwrap(stale.settingsJSON).contains("futur"))
         }
+    }
+
+    /// Revue Codex de P-28 E4 : une valeur inconnue ne cache ni le classement Manga ni les autres réglages, et reste écrite.
+    func testUnknownValueHidesNothingElse() throws {
+        let database = try AppDatabase.inMemory()
+        var document = LibraryDocument(id: "a", title: "t", originalFileName: "m.pdf", pageCount: 1, fileSize: 1)
+        document.settingsJSON = #"{"autoCrop":true,"direction":"future","ocrEngine":"inconnu"}"#
+        XCTAssertEqual(document.settingsOverride.autoCrop, true)
+        XCTAssertNil(document.settingsOverride.direction)
+        try database.save(document)
+        try database.updateMangaSpace(documentId: "a", inManga: true)
+        XCTAssertTrue(try XCTUnwrap(database.document(id: "a")).isInMangaSpace)
+        try database.updateOCREngine(documentId: "a", engine: .vision)
+        XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsJSON,
+                       #"{"autoCrop":true,"direction":"future","mangaSpace":true,"ocrEngine":"vision"}"#)
+    }
+
+    /// Le décodage est écrit à la main : un réglage ajouté et oublié dans `init(from:)` serait perdu à la relecture.
+    func testEverySettingSurvivesDecoding() throws {
+        var settings = ReaderSettingsOverride()
+        let defaults = ReaderSettings()
+        settings.layout = defaults.layout
+        settings.scrollMode = defaults.scrollMode
+        settings.direction = defaults.direction
+        settings.firstPageAlone = true
+        settings.autoCrop = true
+        settings.splitWidePages = true
+        settings.background = defaults.background
+        settings.transition = defaults.transition
+        settings.preloadCount = 2
+        settings.tapZonesEnabled = true
+        settings.invertTapZones = true
+        settings.doubleTapZoom = true
+        settings.hideBarsOnScroll = true
+        settings.ocrEngine = .vision
+        settings.mangaSpace = true
+        settings.pageFurigana = true
+        for child in Mirror(reflecting: settings).children {
+            XCTAssertFalse(Mirror(reflecting: child.value).children.isEmpty, "réglage à ajouter ici : \(child.label ?? "?")")
+        }
+        XCTAssertEqual(try JSONDecoder().decode(ReaderSettingsOverride.self, from: JSONEncoder().encode(settings)), settings)
     }
 
     /// Le CBZ est déjà stocké en PDF, et l'identifiant est l'empreinte du fichier : sans contenu différent, la conversion
