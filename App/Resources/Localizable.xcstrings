@@ -36112,6 +36112,28 @@
         }
       }
     },
+    "Le moteur n'a pas pu être enregistré. Le choix précédent est gardé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The engine could not be saved. Your previous choice is kept."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le moteur n'a pas pu être enregistré. Le choix précédent est gardé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存引擎设置，已保留之前的选择。"
+          }
+        }
+      }
+    },
     "Moteur": {
       "localizations": {
         "en": {

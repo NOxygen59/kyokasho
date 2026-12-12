@@ -316,12 +316,18 @@ extension AppDatabase {
         }
     }
 
-    /// Change seulement le moteur OCR du document, dans une transaction : ses autres réglages ne sont pas réécrits.
+    /// Change seulement le moteur OCR du document ; `nil` : réglage général. Modifié dans le JSON lui-même (revue Codex de
+    /// P-28 E4) : décoder puis réencoder perdrait les clés que cette version ne connaît pas, et tout un réglage dont une
+    /// seule valeur est inconnue. Un JSON illisible fait échouer la requête et reste tel quel.
     public func updateOCREngine(documentId: String, engine: OCREngineChoice?) throws {
         try writer.write { db in
-            guard var document = try LibraryDocument.fetchOne(db, key: documentId) else { return }
-            document.settingsOverride.ocrEngine = engine
-            try db.execute(sql: "UPDATE document SET settingsJSON = ? WHERE id = ?", arguments: [document.settingsJSON, documentId])
+            if let engine {
+                try db.execute(sql: "UPDATE document SET settingsJSON = json_set(COALESCE(settingsJSON, '{}'), '$.ocrEngine', ?) WHERE id = ?",
+                               arguments: [engine.rawValue, documentId])
+            } else {
+                try db.execute(sql: "UPDATE document SET settingsJSON = NULLIF(json_remove(settingsJSON, '$.ocrEngine'), '{}') WHERE id = ?",
+                               arguments: [documentId])
+            }
         }
     }
 

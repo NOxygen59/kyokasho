@@ -63,7 +63,14 @@ class RangementE4Tests(unittest.TestCase):
         self.assertNotIn("model.setOCREngine", reader)
         self.assertIn("model.setOCREngine(document.id, $0)", source("Library/LibraryView.swift"))
         # L'analyse lancée de cet écran suit le moteur qui vient d'être choisi, pas la copie d'ouverture.
-        self.assertIn("current.settingsOverride.ocrEngine = engine", source("Library/DocumentAnalysisSheet.swift"))
+        sheet = source("Library/DocumentAnalysisSheet.swift")
+        self.assertIn("current.settingsOverride.ocrEngine = engine", sheet)
+        # Revue Codex : la feuille ne se ferme qu'une fois le choix publié, sinon le lecteur rouvert partirait de l'ancien
+        # moteur et le réenregistrerait ; une écriture refusée revient au moteur enregistré au lieu de bloquer la feuille.
+        self.assertIn('Button("OK") { dismiss() }.disabled(!engineSaved)', sheet)
+        self.assertIn(".interactiveDismissDisabled(!engineSaved)", sheet)
+        self.assertIn("engine = publishedOverride.ocrEngine", sheet)
+        self.assertIn("if engineRefused {", sheet)
 
     def test_screen_titles_match_their_settings_row(self):
         rows = between(source("Settings/SettingsNavigation.swift"), "enum SettingsRoute", "var subtitle")

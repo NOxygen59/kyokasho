@@ -153,6 +153,33 @@ final class ComicBookArchiveTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsOverride, settings)
     }
 
+    /// Revue Codex de P-28 E4 : ce que cette version ne comprend pas est gardé, jamais réencodé ni effacé.
+    func testOCREngineUpdateNeverLosesUnreadableSettings() throws {
+        let database = try AppDatabase.inMemory()
+        var document = LibraryDocument(id: "a", title: "t", originalFileName: "m.pdf", pageCount: 1, fileSize: 1)
+        document.settingsJSON = #"{"direction":"rightToLeft","futur":7,"ocrEngine":"inconnu"}"#
+        try database.save(document)
+        try database.updateOCREngine(documentId: "a", engine: .vision)
+        var saved = try XCTUnwrap(database.document(id: "a"))
+        XCTAssertEqual(saved.settingsJSON, #"{"direction":"rightToLeft","futur":7,"ocrEngine":"vision"}"#)
+        XCTAssertEqual(saved.settingsOverride.direction, .rightToLeft)
+        try database.updateOCREngine(documentId: "a", engine: nil)
+        XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsJSON, #"{"direction":"rightToLeft","futur":7}"#)
+
+        saved.settingsJSON = "{cassé"
+        try database.save(saved)
+        XCTAssertThrowsError(try database.updateOCREngine(documentId: "a", engine: .vision))
+        XCTAssertThrowsError(try database.updateOCREngine(documentId: "a", engine: nil))
+        XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsJSON, "{cassé")
+
+        saved.settingsJSON = nil
+        try database.save(saved)
+        try database.updateOCREngine(documentId: "a", engine: .auto)
+        XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsOverride.ocrEngine, .auto)
+        try database.updateOCREngine(documentId: "a", engine: nil)
+        XCTAssertNil(try XCTUnwrap(database.document(id: "a")).settingsJSON)
+    }
+
     /// Le CBZ est déjà stocké en PDF, et l'identifiant est l'empreinte du fichier : sans contenu différent, la conversion
     /// retomberait sur le même document.
     func testConversionCreatesASeparatePDFWithFullCapabilities() throws {
