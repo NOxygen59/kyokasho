@@ -316,18 +316,24 @@ extension AppDatabase {
         }
     }
 
-    /// Change seulement le moteur OCR du document ; `nil` : réglage général. Modifié dans le JSON lui-même (revue Codex de
-    /// P-28 E4) : décoder puis réencoder perdrait les clés que cette version ne connaît pas, et tout un réglage dont une
-    /// seule valeur est inconnue. Un JSON illisible fait échouer la requête et reste tel quel.
+    /// Enregistre seulement les réglages changés entre `old` et `new` : une copie du livre restée en arrière (lecteur
+    /// rouvert avant la publication d'une écriture) ne remet pas les autres à leur ancienne valeur.
+    public func updateSettings(documentId: String, from old: ReaderSettingsOverride, to new: ReaderSettingsOverride) throws {
+        try patchSettings(documentId: documentId, new.changes(from: old))
+    }
+
+    /// Change seulement le moteur OCR du document ; `nil` : réglage général.
     public func updateOCREngine(documentId: String, engine: OCREngineChoice?) throws {
+        try patchSettings(documentId: documentId, ["ocrEngine": engine.map { $0.rawValue as NSString } ?? NSNull()])
+    }
+
+    /// Refusé sans rien écrire si les réglages du livre sont illisibles, ou le resteraient : le choix n'aurait aucun effet.
+    private func patchSettings(documentId: String, _ changes: [String: NSObject]) throws {
         try writer.write { db in
-            if let engine {
-                try db.execute(sql: "UPDATE document SET settingsJSON = json_set(COALESCE(settingsJSON, '{}'), '$.ocrEngine', ?) WHERE id = ?",
-                               arguments: [engine.rawValue, documentId])
-            } else {
-                try db.execute(sql: "UPDATE document SET settingsJSON = NULLIF(json_remove(settingsJSON, '$.ocrEngine'), '{}') WHERE id = ?",
-                               arguments: [documentId])
-            }
+            guard var document = try LibraryDocument.fetchOne(db, key: documentId) else { return }
+            try document.patchSettings(changes)
+            if let json = document.settingsJSON { _ = try JSONDecoder().decode(ReaderSettingsOverride.self, from: Data(json.utf8)) }
+            try db.execute(sql: "UPDATE document SET settingsJSON = ? WHERE id = ?", arguments: [document.settingsJSON, documentId])
         }
     }
 

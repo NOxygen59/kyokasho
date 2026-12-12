@@ -104,6 +104,17 @@ public struct ReaderSettingsOverride: Codable, Equatable, Sendable {
 
     public var isEmpty: Bool { self == ReaderSettingsOverride() }
 
+    /// Clés dont la valeur diffère de `old` ; `NSNull` : revenue au réglage général.
+    func changes(from old: ReaderSettingsOverride) throws -> [String: NSObject] {
+        func keys(_ value: ReaderSettingsOverride) throws -> [String: NSObject] {
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) as? [String: NSObject] ?? [:]
+        }
+        let before = try keys(old), after = try keys(self)
+        return Set(before.keys).union(after.keys).reduce(into: [:]) { changes, key in
+            if before[key] != after[key] { changes[key] = after[key] ?? NSNull() }
+        }
+    }
+
     /// Y a-t-il un choix de lecture à réinitialiser ? L'espace Manga est un rangement, pas un réglage.
     public var hasReaderOverrides: Bool {
         var settings = self

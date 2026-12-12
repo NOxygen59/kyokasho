@@ -379,12 +379,7 @@ struct ReaderScreen: View {
                 case .settings: DocumentSettingsSheet(reader: reader)
                 case .bookText:
                     // Le lecteur garde sa copie du document : le moteur passe par lui, jamais par la base à côté.
-                    DocumentAnalysisSheet(document: reader.document, setEngine: { [weak reader] engine in
-                        guard let reader else { return }
-                        var override = reader.document.settingsOverride
-                        override.ocrEngine = engine
-                        reader.setDocumentOverride(override)
-                    })
+                    DocumentAnalysisSheet(document: reader.document, setEngine: { await reader.setBookEngine($0) })
                 case .lineEditor: OCRLineEditor(reader: reader)
                 case .gestureHelp: ReaderGestureHelpSheet(context: gestureHelpContext, close: { self.sheet = nil })
                 case .pageCards: PageCardsView(reader: reader)

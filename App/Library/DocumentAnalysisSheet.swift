@@ -16,12 +16,14 @@ struct DocumentAnalysisSheet: View {
         current.settingsOverride.ocrEngine = engine
         return current
     }
-    /// Enregistre le moteur du livre ; `nil` suit le réglage général. Fourni par l'appelant : le lecteur ouvert a sa
-    /// propre copie du document, une écriture faite à côté d'elle serait perdue.
-    private let setEngine: (OCREngineChoice?) -> Void
+    /// Enregistre le moteur du livre (`nil` : réglage général) et dit si l'écriture a réussi. Fourni par l'appelant : le
+    /// lecteur ouvert a sa propre copie du document, à mettre à jour avec la base.
+    private let setEngine: @MainActor (OCREngineChoice?) async -> Bool
     @State private var engine: OCREngineChoice?
     /// Écriture du moteur refusée, dite ici : l'alerte générale de l'app se perd derrière cette feuille.
     @State private var engineRefused = false
+    /// Une seule écriture à la fois : sa réponse concerne donc toujours le choix affiché. Elle arrive toujours.
+    @State private var savingEngine = false
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var service = DocumentAnalysisService.shared
     @Environment(\.dismiss) private var dismiss
@@ -42,17 +44,11 @@ struct DocumentAnalysisSheet: View {
     @State private var removingTranslation: TranslationLanguage?
     @State private var translationMessage: String?
 
-    init(document: LibraryDocument, setEngine: @escaping (OCREngineChoice?) -> Void) {
+    init(document: LibraryDocument, setEngine: @escaping @MainActor (OCREngineChoice?) async -> Bool) {
         source = document
         self.setEngine = setEngine
         _engine = State(initialValue: document.settingsOverride.ocrEngine)
     }
-
-    /// Moteur publié par la bibliothèque ; `nil` si le livre n'y est plus (rien à attendre).
-    private var publishedOverride: ReaderSettingsOverride? { model.documents.first { $0.id == source.id }?.settingsOverride }
-    /// Le choix est écrit et relu. D'ici là, la feuille reste ouverte (revue Codex de P-28 E4) : rouvrir ou renommer le
-    /// livre partirait d'une copie périmée, réenregistrée plus tard en entier avec l'ancien moteur.
-    private var engineSaved: Bool { publishedOverride.map { $0.ocrEngine == engine } ?? true }
 
     private var running: DocumentAnalysisService.Progress? {
         service.progress?.documentId == document.id ? service.progress : nil
@@ -82,14 +78,8 @@ struct DocumentAnalysisSheet: View {
             }
             .navigationTitle("Texte du livre · \(document.title)")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() }.disabled(!engineSaved) } }
-            .interactiveDismissDisabled(!engineSaved)
-            // Écriture refusée : revenir au moteur réellement enregistré, sinon la feuille ne pourrait plus se fermer.
-            .onReceive(model.$lastError.dropFirst()) { error in
-                guard error != nil, !engineSaved, let publishedOverride else { return }
-                engine = publishedOverride.ocrEngine
-                engineRefused = true
-            }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() }.disabled(savingEngine) } }
+            .interactiveDismissDisabled(savingEngine)
             .sheet(isPresented: $showRelaunch) { relaunchForm }
             .confirmationDialog("Accepter les corrections OvisOCR2 ?", isPresented: $confirmOvisAll) {
                 Button("Corriger tout le document") { service.applyOvisToDocument(document, model: model) }
@@ -125,15 +115,27 @@ struct DocumentAnalysisSheet: View {
     /// Même réglage que « Moteur » dans « Ce document ».
     private var engineSection: some View {
         Section {
-            OptionalPicker(String(localized: "Moteur"), value: $engine, defaultValue: model.readerDefaults.ocrEngine,
+            OptionalPicker(String(localized: "Moteur"), value: Binding(get: { engine }, set: chooseEngine), defaultValue: model.readerDefaults.ocrEngine,
                            options: OCREngineChoice.allCases.map { ($0, $0.label) })
-                .onChange(of: engine) { choice in
-                    if !engineSaved { engineRefused = false }  // nouveau choix ; le retour arrière, lui, garde le message
-                    setEngine(choice)
-                }
+                .disabled(savingEngine)
             if engineRefused {
                 Text("Le moteur n'a pas pu être enregistré. Le choix précédent est gardé.").foregroundStyle(.red).font(.footnote)
             }
+        }
+    }
+
+    private func chooseEngine(_ choice: OCREngineChoice?) {
+        guard !savingEngine, choice != engine else { return }
+        let previous = engine
+        engine = choice
+        engineRefused = false
+        savingEngine = true
+        Task {
+            if await !setEngine(choice) {
+                engine = previous
+                engineRefused = true
+            }
+            savingEngine = false
         }
     }
 
@@ -441,10 +443,16 @@ struct DocumentAnalysisSheet: View {
 }
 
 extension AppModel {
-    /// Moteur OCR propre à un livre, choisi depuis la bibliothèque (requête ciblée) ; `nil` : réglage général.
-    func setOCREngine(_ documentId: String, _ engine: OCREngineChoice?) {
-        persist(conclusion: { error in
-            if let error { Diagnostics.failure("moteur_livre_non_enregistre", zone: .ocr, error: error, documentId: documentId) }
-        }) { try $0.updateOCREngine(documentId: documentId, engine: engine) }
+    /// Moteur OCR propre à un livre ; `nil` : réglage général. Répond après l'écriture ; `false` : refusée, rien n'a changé.
+    func setOCREngine(_ documentId: String, _ engine: OCREngineChoice?) async -> Bool {
+        let failure: String? = await withCheckedContinuation { done in
+            persist(conclusion: { error in
+                if let error { Diagnostics.failure("moteur_livre_non_enregistre", zone: .ocr, error: error, documentId: documentId) }
+                done.resume(returning: error?.localizedDescription)
+            }) { try $0.updateOCREngine(documentId: documentId, engine: engine) }
+        }
+        // Dit dans la feuille : l'alerte générale ne s'ouvre pas derrière elle et bloquerait les suivantes.
+        if let failure, lastError == failure { lastError = nil }
+        return failure == nil
     }
 }

@@ -166,11 +166,14 @@ final class ComicBookArchiveTests: XCTestCase {
         try database.updateOCREngine(documentId: "a", engine: nil)
         XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsJSON, #"{"direction":"rightToLeft","futur":7}"#)
 
-        saved.settingsJSON = "{cassé"
-        try database.save(saved)
-        XCTAssertThrowsError(try database.updateOCREngine(documentId: "a", engine: .vision))
-        XCTAssertThrowsError(try database.updateOCREngine(documentId: "a", engine: nil))
-        XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsJSON, "{cassé")
+        // Illisible, pas un objet, ou valide avec une valeur inconnue ailleurs : refusé, rien n'est écrit.
+        for json in ["{cassé", "[1]", #"{"direction":"future"}"#] {
+            saved.settingsJSON = json
+            try database.save(saved)
+            XCTAssertThrowsError(try database.updateOCREngine(documentId: "a", engine: .vision), json)
+            XCTAssertThrowsError(try database.updateOCREngine(documentId: "a", engine: nil), json)
+            XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsJSON, json)
+        }
 
         saved.settingsJSON = nil
         try database.save(saved)
@@ -178,6 +181,31 @@ final class ComicBookArchiveTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsOverride.ocrEngine, .auto)
         try database.updateOCREngine(documentId: "a", engine: nil)
         XCTAssertNil(try XCTUnwrap(database.document(id: "a")).settingsJSON)
+    }
+
+    /// Revue Codex de P-28 E4 : le lecteur ouvert avec une copie en retard change la pagination sans ramener l'ancien moteur,
+    /// ni perdre une clé inconnue ; sa copie en mémoire garde aussi cette clé (le numéro de page 1 enregistre la fiche entière).
+    func testStaleReaderCopyOnlyWritesItsOwnChange() throws {
+        let database = try AppDatabase.inMemory()
+        var stale = LibraryDocument(id: "a", title: "t", originalFileName: "m.pdf", pageCount: 1, fileSize: 1)
+        stale.settingsJSON = #"{"firstPageAlone":true,"futur":0.1,"ocrEngine":"auto"}"#
+        try database.save(stale)
+        for engine in [OCREngineChoice.vision, nil] {
+            try database.updateOCREngine(documentId: "a", engine: engine)
+            let old = stale.settingsOverride
+            var new = old
+            new.direction = old.direction == nil ? .rightToLeft : nil
+            new.firstPageAlone = nil
+            try database.updateSettings(documentId: "a", from: old, to: new)
+            let saved = try XCTUnwrap(database.document(id: "a"))
+            XCTAssertEqual(saved.settingsOverride.ocrEngine, engine)
+            XCTAssertEqual(saved.settingsOverride.direction, new.direction)
+            XCTAssertNil(saved.settingsOverride.firstPageAlone)
+            XCTAssertTrue(try XCTUnwrap(saved.settingsJSON).contains("futur"))
+            stale.settingsOverride = new
+            XCTAssertEqual(stale.settingsOverride, new)
+            XCTAssertTrue(try XCTUnwrap(stale.settingsJSON).contains("futur"))
+        }
     }
 
     /// Le CBZ est déjà stocké en PDF, et l'identifiant est l'empreinte du fichier : sans contenu différent, la conversion

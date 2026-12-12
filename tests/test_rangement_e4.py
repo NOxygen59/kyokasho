@@ -59,18 +59,22 @@ class RangementE4Tests(unittest.TestCase):
 
     def test_book_engine_never_bypasses_the_open_reader(self):
         reader = between(source("Reader/ReaderScreen.swift"), "case .bookText:\n", "case .lineEditor")
-        self.assertIn("reader.setDocumentOverride(override)", reader)
+        self.assertIn("await reader.setBookEngine($0)", reader)
         self.assertNotIn("model.setOCREngine", reader)
-        self.assertIn("model.setOCREngine(document.id, $0)", source("Library/LibraryView.swift"))
+        self.assertIn("await model.setOCREngine(document.id, $0)", source("Library/LibraryView.swift"))
         # L'analyse lancée de cet écran suit le moteur qui vient d'être choisi, pas la copie d'ouverture.
         sheet = source("Library/DocumentAnalysisSheet.swift")
         self.assertIn("current.settingsOverride.ocrEngine = engine", sheet)
-        # Revue Codex : la feuille ne se ferme qu'une fois le choix publié, sinon le lecteur rouvert partirait de l'ancien
-        # moteur et le réenregistrerait ; une écriture refusée revient au moteur enregistré au lieu de bloquer la feuille.
-        self.assertIn('Button("OK") { dismiss() }.disabled(!engineSaved)', sheet)
-        self.assertIn(".interactiveDismissDisabled(!engineSaved)", sheet)
-        self.assertIn("engine = publishedOverride.ocrEngine", sheet)
+        # Revues Codex : une écriture à la fois, la réponse est celle de ce choix (jamais l'erreur d'une autre opération).
+        self.assertIn("if await !setEngine(choice) {", sheet)
         self.assertIn("if engineRefused {", sheet)
+        self.assertNotIn("$lastError", sheet)
+
+    def test_reader_writes_only_changed_settings(self):
+        # Enregistrer la fiche entière depuis la copie du lecteur ramènerait d'anciens réglages (revue Codex).
+        display = source("Reader/ReaderController+Display.swift")
+        self.assertIn("updateSettings(documentId: id, from: previous, to: new)", display)
+        self.assertNotIn("$0.save(doc)", display)
 
     def test_screen_titles_match_their_settings_row(self):
         rows = between(source("Settings/SettingsNavigation.swift"), "enum SettingsRoute", "var subtitle")

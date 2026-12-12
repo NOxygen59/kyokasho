@@ -99,13 +99,23 @@ public struct LibraryDocument: Codable, Identifiable, Hashable, Sendable {
             }
             return value
         }
-        set {
-            if newValue.isEmpty {
-                settingsJSON = nil
-            } else if let data = try? JSONEncoder.sorted.encode(newValue) {
-                settingsJSON = String(decoding: data, as: UTF8.self)
+        // Un JSON illisible reste tel quel : `AppDatabase.updateSettings` refuse alors l'écriture et le dit.
+        set { try? patchSettings(newValue.changes(from: settingsOverride)) }
+    }
+
+    /// Change seulement ces clés du JSON (`NSNull` : retirée). Tout réencoder perdrait les clés que cette version ne connaît
+    /// pas, et tout le réglage dès qu'une seule valeur est inconnue (revue Codex de P-28 E4).
+    mutating func patchSettings(_ changes: [String: NSObject]) throws {
+        var stored: [String: Any] = [:]
+        if let settingsJSON {
+            guard let object = try JSONSerialization.jsonObject(with: Data(settingsJSON.utf8)) as? [String: Any] else {
+                throw CocoaError(.fileReadCorruptFile)
             }
+            stored = object
         }
+        for (key, value) in changes { stored[key] = value is NSNull ? nil : value }
+        settingsJSON = stored.isEmpty ? nil
+            : String(decoding: try JSONSerialization.data(withJSONObject: stored, options: .sortedKeys), as: UTF8.self)
     }
 }
 

@@ -463,10 +463,20 @@ extension ReaderController {
             override.mangaSpace = document.settingsOverride.mangaSpace
             override.pageFurigana = document.settingsOverride.pageFurigana
         }
+        let id = document.id, previous = document.settingsOverride, new = override
         document.settingsOverride = override
-        let doc = document
-        model.persist { try $0.save(doc) }
+        model.persist(conclusion: { error in
+            if let error { Diagnostics.failure("reglages_livre_non_enregistres", zone: .lecteur, error: error, documentId: id) }
+        }) { try $0.updateSettings(documentId: id, from: previous, to: new) }
         update(settings: model.readerDefaults.applying(override))
+    }
+
+    /// Moteur choisi dans « Texte du livre » : la copie du lecteur ne change qu'après l'écriture ; `false` : refusée.
+    func setBookEngine(_ engine: OCREngineChoice?) async -> Bool {
+        guard await model.setOCREngine(document.id, engine) else { return false }
+        document.settingsOverride.ocrEngine = engine
+        update(settings: model.readerDefaults.applying(document.settingsOverride))
+        return true
     }
 
     /// La page source `index` devient la page « 1 » (numéros affichés comme dans le manuel imprimé).

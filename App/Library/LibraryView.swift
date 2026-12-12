@@ -254,7 +254,7 @@ struct LibraryView: View {
             Button("OK", role: .cancel) {}
         } message: { Text(packageMessage ?? "") }
         .sheet(item: $analyzing) { document in
-            DocumentAnalysisSheet(document: document, setEngine: { [model] in model.setOCREngine(document.id, $0) })
+            DocumentAnalysisSheet(document: document, setEngine: { [model] in await model.setOCREngine(document.id, $0) })
                 .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
         }
         .sheet(isPresented: $showMerge) {
@@ -343,7 +343,10 @@ struct LibraryView: View {
         .alert("Renommer", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Titre", text: $newTitle)
             Button("Annuler", role: .cancel) {}
-            Button("Renommer") { if let renaming { model.rename(renaming, to: newTitle) } }
+            Button("Renommer") {
+                // Fiche relue maintenant : `rename` l'enregistre entière, réglages compris.
+                if let id = renaming?.id, let document = model.documents.first(where: { $0.id == id }) { model.rename(document, to: newTitle) }
+            }
         }
         .fullScreenCover(isPresented: $showReview, onDismiss: { review.refresh() }) {
             ReviewScreen().environmentObject(model).environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
