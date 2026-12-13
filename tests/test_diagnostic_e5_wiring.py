@@ -108,6 +108,22 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         l11 = "tests/test_diagnostic_e4_l11_wiring.py"
         old = git("show", f"{BASE}:{l11}").decode()
         new = (ROOT / l11).read_text(encoding="utf-8")
+        # Amendement du 13/12/2026 (session au simulateur) : MLX y arrêtait l'app. Seules des lignes de garde s'ajoutent
+        # à la façade attendue ; sans elles, le texte est celui de la base.
+        new = new.replace('''    # Simulateur : pas de Metal, MLX y arrête l'app (13/12/2026) ; l'iPad garde les mêmes appels.
+    "#if targetEnvironment(simulator)",
+    'throw OCRError.engineFailed("L\\'IA locale ne fonctionne pas au simulateur.")',
+    "#else",
+''', "").replace('''extraEOSTokens))",
+    "#endif",
+''', '''extraEOSTokens))",
+''')
+        for effect in ("MLX.GPU.set(cacheLimit: 256 * 1024 * 1024)", "MLX.GPU.clearCache()"):
+            new = new.replace(f'''{{",
+    "#if !targetEnvironment(simulator)",
+    "{effect}",
+    "#endif",
+    "}},",''', f'''{{ {effect} }},",''')
         caller_check = "    def test_callers_unchanged(self):"
         self.assertEqual(re.sub(r"^DELIVERED = .*\n", "", new.split(caller_check)[0], flags=re.M), old.split(caller_check)[0])
         self.assertEqual(new.split(caller_check)[1].split("        # La promesse", 1)[0],
