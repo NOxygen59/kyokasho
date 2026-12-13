@@ -160,6 +160,8 @@ struct QwenChatView: View {
     @State private var loading = true
     @State private var ready = false
     @State private var answering: Task<Void, Never>?
+    /// « Nouvelle conversation » du chat libre attend la fin d'une réponse : aucun envoi ni effacement entre-temps.
+    @State private var clearing = false
     /// P-24 : le modèle chargé réfléchit avant de répondre (Qwen3.5 + réglage « Réflexion avant de répondre »).
     @State private var thinkingOn = false
     @State private var modelSwitch: Task<Void, Never>?
@@ -263,16 +265,19 @@ struct QwenChatView: View {
                     Button {
                         // Revue Codex B4 : la réponse en cours écrit encore dans `messages[index]` ; on attend sa fin
                         // (rapide après l'annulation) avant de vider la conversation.
+                        // `clearing` dès le geste : une question envoyée pendant l'attente serait vidée avec le reste.
                         let old = answering
                         old?.cancel()
+                        clearing = true
                         Task {
                             await old?.value
                             messages = []
                             save()
                             await chat.reset()
+                            clearing = false
                         }
                     } label: { Label("Nouvelle conversation", systemImage: "square.and.pencil") }
-                    .disabled(loading)
+                    .disabled(loading || clearing)
                 }
             }
         }
@@ -760,7 +765,7 @@ struct QwenChatView: View {
 
     /// Relance la dernière question (réponse précédente remplacée).
     private func regenerate() {
-        guard answering == nil, messages.count >= 2, messages[messages.count - 2].role == .user else { return }
+        guard answering == nil, !clearing, messages.count >= 2, messages[messages.count - 2].role == .user else { return }
         guard stored == synced else { adopt(); return }
         let question = messages[messages.count - 2].text
         messages.removeLast(2)
@@ -778,7 +783,7 @@ struct QwenChatView: View {
 
     /// Supprime la conversation visée (après confirmation) ; une autre prend sa place, sinon une vide.
     private func delete(_ target: UUID?) {
-        guard let target, target == selectedConversation, answering == nil else { return }
+        guard let target, target == selectedConversation, answering == nil, !clearing else { return }
         guard document != nil else {
             messages = []
             save()
@@ -850,7 +855,7 @@ struct QwenChatView: View {
 
     private func send() {
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty, ready, answering == nil, let conversation = selectedConversation else { return }
+        guard !prompt.isEmpty, ready, answering == nil, !clearing, let conversation = selectedConversation else { return }
         // Changée ou supprimée sur un autre écran : on la montre d'abord, la question reste dans le champ et ne part
         // jamais dans une autre conversation (revue Codex E1, B).
         guard stored == synced else { adopt(); return }

@@ -54,9 +54,15 @@ class ChatLibraryWiringTests(unittest.TestCase):
         self.assertIn("else if answering == nil { messages = stored ?? messages; synced = messages }", function("save"))
         self.assertLess(function("send").rindex("answering = nil"), function("send").rindex("save()"))
 
+    def test_nothing_is_sent_while_the_free_chat_is_being_cleared(self):
+        self.assertLess(VIEW.index("clearing = true"), VIEW.index("await old?.value"))
+        self.assertIn("await chat.reset()\n                            clearing = false", VIEW)
+        for name in ("send", "regenerate", "delete"):
+            self.assertIn("!clearing", function(name))
+
     def test_delete_and_rename_keep_the_conversation_asked_for(self):
         self.assertIn("deleteTarget = selectedConversation", VIEW)
-        self.assertIn("guard let target, target == selectedConversation, answering == nil else { return }", function("delete"))
+        self.assertIn("guard let target, target == selectedConversation, answering == nil, !clearing else { return }", function("delete"))
         self.assertIn("{ [deleteTarget] in delete(deleteTarget) }", VIEW)
         self.assertIn("{ [renameTarget] in rename(renameTarget) }", VIEW)
         self.assertIn("library.rename(target, in: key", function("rename"))
