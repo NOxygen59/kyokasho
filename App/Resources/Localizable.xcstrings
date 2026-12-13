@@ -43,6 +43,13 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "这些书籍已不存在：其对话只能删除。" } }
       }
     },
+    "Titre pas encore enregistré sur l'iPad. Renomme à nouveau pour réessayer.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Title not saved on the iPad yet. Rename again to retry." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Titre pas encore enregistré sur l'iPad. Renomme à nouveau pour réessayer." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "标题尚未保存到 iPad。请再次重命名以重试。" } }
+      }
+    },
     "Haute": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "High" } },

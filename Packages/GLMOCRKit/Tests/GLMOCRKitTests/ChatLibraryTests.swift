@@ -46,6 +46,7 @@ final class ChatLibraryTests: XCTestCase {
         try put(#"[{"role":"user","text":"q"},{"role":"assistant","text":"r"}]"#, "qwen-b.json")
         try put("abîmé", "book-c.json")
         try put("[]", "qwen.json")
+        try put("[]", "book-d.json")
         let before = files(), library = library()
         XCTAssertFalse(library.openAll(modelID: "m"))
         XCTAssertEqual(Set(library.conversations.keys), [.book("a-1"), .book("b")])

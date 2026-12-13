@@ -425,10 +425,14 @@ extension ReaderController {
     func setSinglePageForChat(_ on: Bool) {
         guard on != singlePageForChat else { return }
         singlePageForChat = on
-        update(settings: model.readerDefaults.applying(document.settingsOverride), showing: pdf == nil ? nil : focusSource)
+        let page = focusSource, before = settings
+        // Double page : l'autre page a pu être choisie dans le panneau. Une reconstruction repart de la page courante.
+        if pdf != nil, before.layout == .double { currentSourcePage = page }
+        update(settings: model.readerDefaults.applying(document.settingsOverride))
+        if pdf != nil, !isBuilding, settings != before { go(toSource: page, animated: false) }
     }
 
-    func update(settings newSettings: ReaderSettings, showing page: Int? = nil) {
+    func update(settings newSettings: ReaderSettings) {
         let old = settings
         let newSettings = resolved(newSettings)
         guard old != newSettings else { return }
@@ -438,10 +442,9 @@ extension ReaderController {
             || old.autoCrop != newSettings.autoCrop || rtlDouble(old) != rtlDouble(newSettings)
             || (rtlDouble(newSettings) && old.firstPageAlone != newSettings.firstPageAlone)
         if needsRebuild {
-            rebuild(keepingSource: page ?? currentSourcePage)
+            rebuild(keepingSource: currentSourcePage)
         } else {
             applyDisplaySettings()
-            if let page { go(toSource: page, animated: false) }
         }
         if old.ocrEngine != newSettings.ocrEngine {
             // Nouveau réglage du moteur : intention durable, qui remplace les choix faits page par page dans le panneau.

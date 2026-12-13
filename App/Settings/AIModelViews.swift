@@ -525,10 +525,13 @@ struct QwenChatView: View {
     /// Modèle ou réglages changés : recharge seulement si l'IA servait déjà.
     private func restartModel() {
         guard ready || loading || fieldFocused else { return }
-        let oldChat = chat
+        let oldChat = chat, oldSwitch = modelSwitch
+        oldSwitch?.cancel()
         ready = false
         loading = true
         modelSwitch = Task {
+            // Un chargement à la fois : annulé, l'ancien rend lui-même son modèle avant de finir.
+            await oldSwitch?.value
             await oldChat.stop()
             guard !Task.isCancelled else { return }
             await startSelectedModel()

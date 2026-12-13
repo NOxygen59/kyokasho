@@ -86,7 +86,19 @@ public final class ChatLibrary: ObservableObject {
             guard name.hasSuffix(".json"), let prefix = ["book-", "qwen-"].first(where: name.hasPrefix) else { return nil }
             return String(name.dropFirst(prefix.count).dropLast(5))
         })
-        return ids.reduce(true) { open(.book($1), modelID: modelID) && $0 }
+        return ids.reduce(true) { complete, id in
+            let key = Key.book(id)
+            guard conversations[key] == nil else { return complete }
+            do {
+                // Fichier sans conversation : rien à montrer, et rien créé ; `open` s'en chargera si on ouvre ce chat.
+                let stored = try Self.read(key, in: folder, modelID: modelID)
+                if !stored.isEmpty { conversations[key] = stored }
+                return complete
+            } catch {
+                onFailure(.read, error, key)
+                return false
+            }
+        }
     }
 
     nonisolated static func read(_ key: Key, in folder: URL, modelID: String) throws -> [ChatConversation] {

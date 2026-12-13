@@ -61,7 +61,7 @@ struct ConversationList: View {
         }
         shown.sort { ($1.last, $0.title) < ($0.last, $1.title) }
         // Bibliothèque pas encore lue : aucun livre ne passe pour supprimé.
-        if !deleted.isEmpty, !model.documents.isEmpty {
+        if !deleted.isEmpty, model.libraryLoaded {
             shown.append(Book(id: "", title: String(localized: "Livres supprimés"), document: nil,
                               items: deleted.sorted { ($0.conversation.updatedAt ?? .distantPast) > ($1.conversation.updatedAt ?? .distantPast) }))
         }
@@ -70,7 +70,8 @@ struct ConversationList: View {
 
     var body: some View {
         let books = books
-        NavigationStack {
+        VStack(spacing: 0) {
+            bar(empty: books.isEmpty)
             List(selection: $picked) {
                 if startsWithThisBook {
                     Picker("Conversations", selection: $allBooks) {
@@ -94,25 +95,9 @@ struct ConversationList: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Atelier.surface)
             .environment(\.editMode, $editMode)
-            .navigationTitle("Conversations")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(editMode == .active ? String(localized: "Terminé") : String(localized: "Sélectionner")) {
-                        withAnimation { editMode = editMode == .active ? .inactive : .active }
-                        picked = []
-                    }
-                    .disabled(books.isEmpty)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if editMode == .active {
-                        Button("Supprimer (\(picked.count))", role: .destructive) { pending = picked; confirm = true }
-                            .disabled(picked.isEmpty)
-                    }
-                }
-            }
+        }
+        .background(Atelier.surface)
             .centeredConfirmation(isPresented: $confirm,
                                   title: pending.count > 1 ? String(localized: "Supprimer \(pending.count) conversations ?") : String(localized: "Supprimer cette conversation ?"),
                                   message: pending.count > 1 ? String(localized: "Leurs messages seront effacés de l'iPad.")
@@ -124,9 +109,25 @@ struct ConversationList: View {
                 Button("Annuler", role: .cancel) {}
                 Button("Renommer") { [renameTarget] in rename(renameTarget) }
             }
-        }
         .onChange(of: allBooks) { _ in picked = [] }
         .task(id: showsAll) { if showsAll { unreadable = !library.openAll(modelID: ModelSpec.qwen3vl4b.id) } }
+    }
+
+    /// Dans le contenu : une barre de navigation d'iOS perd ses boutons dans la fenêtre de l'app.
+    private func bar(empty: Bool) -> some View {
+        HStack {
+            Button(editMode == .active ? String(localized: "Terminé") : String(localized: "Sélectionner")) {
+                withAnimation { editMode = editMode == .active ? .inactive : .active }
+                picked = []
+            }
+            .disabled(empty)
+            Spacer()
+            if editMode == .active {
+                Button("Supprimer (\(picked.count))", role: .destructive) { pending = picked; confirm = true }
+                    .disabled(picked.isEmpty)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
     }
 
     private func header(_ book: Book) -> some View {
@@ -161,15 +162,25 @@ struct ConversationList: View {
             if book.id == document?.id, item.id == library.shown[item.key] { Image(systemName: "checkmark").foregroundStyle(Atelier.Tint.ai) }
         }
         .contentShape(Rectangle())
-        .onTapGesture { if editMode == .inactive, let document = book.document { onOpen(document, item.id) } }
+        .onTapGesture { if editMode == .inactive, let chosen = book.document { open(chosen, item) } }
         .swipeActions {
             Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }.tint(.red)
-            Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") }
+            if book.document != nil { Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") } }
         }
         .contextMenu {
-            Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") }
+            if book.document != nil { Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") } }
             Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }
         }
+    }
+
+    /// Changer de livre fermerait le chat affiché : pas pendant qu'il répond.
+    private func open(_ book: LibraryDocument, _ item: Item) {
+        failure = nil
+        if let document, let current = library.shown[.book(document.id)], current != item.id, library.isAnswering(current) {
+            failure = ChatLibrary.waitForAnswer
+            return
+        }
+        onOpen(book, item.id)
     }
 
     private func startRenaming(_ item: Item) {
@@ -181,6 +192,7 @@ struct ConversationList: View {
         let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, let target else { return }
         library.rename(target.id, in: target.key, to: String(title.prefix(60)))
+        failure = library.unsaved.contains(target.key) ? String(localized: "Titre pas encore enregistré sur l'iPad. Renomme à nouveau pour réessayer.") : nil
     }
 
     /// Un fichier par livre : un échec laisse les conversations de ce livre, toujours sélectionnées pour réessayer.

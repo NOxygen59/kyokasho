@@ -64,12 +64,16 @@ class ChatWindowWiringTests(unittest.TestCase):
         source = (APP / "Library/ConversationList.swift").read_text(encoding="utf-8")
         self.assertIn("!trashed.contains(id)", source)
         self.assertIn("book.capabilities.chat", source)
-        self.assertIn("if !deleted.isEmpty, !model.documents.isEmpty {", source)
+        self.assertIn("if !deleted.isEmpty, model.libraryLoaded {", source)
         self.assertIn("window.listing && ownerUnlocked && model.openDocumentId == nil", LAYER)
         self.assertEqual(LIBRARY.count("if ownerUnlocked {"), 2)
         # Pendant une réponse : ni changement de conversation, ni suppression de celle qui s'écrit.
         self.assertIn("guard answering == nil, !loading, !clearing else {\n                library.shown[key] = selectedConversation", CHAT)
         self.assertIn("guard !pending.contains(where: library.isAnswering) else", source)
+        self.assertIn("current != item.id, library.isAnswering(current)", source)
+        # Un chargement à la fois, même si la conversation affichée disparaît pendant le sien.
+        self.assertIn("await oldSwitch?.value\n            await oldChat.stop()", CHAT)
+        self.assertNotIn(".toolbar", source)
         # Autre livre : la feuille part, le chat s'arrête, puis le livre s'ouvre.
         self.assertIn("if let nextBook { stop(); openBook?(nextBook) }", CHAT)
 
@@ -79,6 +83,7 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertIn("if singlePageForChat { s.layout = .single }", display)
         self.assertEqual(screen.count("side == .study && studyTab == .chat"), 2)
         body = display[display.index("func setSinglePageForChat("):display.index("func update(settings")]
+        self.assertIn("if pdf != nil, before.layout == .double { currentSourcePage = page }", body)
         for writer in ("persist", "setDocumentOverride", "updateSettings", "UserDefaults"):
             self.assertNotIn(writer, body)
 
