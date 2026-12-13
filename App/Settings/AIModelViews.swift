@@ -140,6 +140,8 @@ struct QwenChatView: View {
     var focusPage: String? = nil
     var preferredModel: ModelSpec = .qwen3vl4b
     var openPage: ((Int) -> Void)? = nil
+    /// Toucher une page citée quitte ce chat (fenêtre de l'accueil) : il s'arrête avant l'appel d'`openPage`.
+    var leavesOnPage = false
     /// Fenêtre OCR : enregistre une réponse comme note de la page affichée.
     var saveToNotes: ((String) -> Void)? = nil
     /// Base de l'app, pour suivre les pages citées après une modification des pages (#49, R4).
@@ -159,7 +161,9 @@ struct QwenChatView: View {
     @State private var ready = false
     /// DEC-04 : relire est immédiat ; l'IA ne se charge qu'au premier besoin (champ touché, question envoyée).
     @State private var canAsk = false
-    @State private var sendWhenReady = false
+    /// Question envoyée pendant le chargement de l'IA : elle part telle quelle, ou pas du tout si le champ ou la
+    /// conversation change entre-temps.
+    @State private var waitingQuestion: String?
     @FocusState private var fieldFocused: Bool
     /// Place du chat à l'écran, et fin de la conversation visible ou non avant le dernier changement de hauteur.
     @State private var viewport = ChatViewport.Value()
@@ -274,12 +278,16 @@ struct QwenChatView: View {
                     .focused($fieldFocused)
                     .onChange(of: fieldFocused) { if $0 { prepareModel() } }
                     .onSubmit(send)
+                    .onChange(of: draft) {
+                        library.drafts[key] = $0.isEmpty ? nil : $0
+                        if $0 != waitingQuestion { waitingQuestion = nil }
+                    }
                 if answering != nil {
                     Button { answering?.cancel() } label: { Image(systemName: "stop.circle.fill").font(.title2) }
                         .accessibilityLabel("Arrêter la réponse")
                 } else {
                     Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
-                        .disabled(!canAsk || sendWhenReady || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(!canAsk || waitingQuestion != nil || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .keyboardShortcut(.return, modifiers: .command)
                         .accessibilityLabel("Envoyer (⌘ ↩)")
                 }
@@ -326,6 +334,7 @@ struct QwenChatView: View {
         .onChange(of: answering == nil) { if $0 { adopt() } }
         // Une autre conversation s'affiche : la question posée sur la précédente ne vaut plus.
         .onChange(of: selectedConversation) { if $0 != deleteTarget { deleteTarget = nil } }
+        .onChange(of: selectedConversation) { _ in waitingQuestion = nil }
         .overlay(alignment: .top) {
             if let toast {
                 Text(toast).font(.caption.weight(.semibold))
@@ -377,13 +386,7 @@ struct QwenChatView: View {
             }
         }
         // Écran quitté : réponse arrêtée, modèle déchargé.
-        .onDisappear {
-            answering?.cancel()
-            modelSwitch?.cancel()
-            save()
-            let chat = chat, previous = Self.stopping
-            Self.stopping = Task { await previous?.value; await chat.stop() }
-        }
+        .onDisappear(perform: stop)
     }
 
     private var conversationBar: some View {
@@ -484,6 +487,7 @@ struct QwenChatView: View {
         // Le fichier du chat libre ne retient pas son modèle : celui de l'écran d'où l'on vient.
         selectedModelID = document == nil ? preferredModel.id : first.modelID
         show(first)
+        if draft.isEmpty { draft = library.drafts[key] ?? "" }
     }
 
     private func show(_ conversation: ChatConversation) {
@@ -523,12 +527,30 @@ struct QwenChatView: View {
         }
     }
 
-    /// Arrêt de l'IA du dernier chat fermé.
+    /// Arrêt du dernier chat quitté.
     private static var stopping: Task<Void, Never>?
-    /// Attend que l'IA du dernier chat fermé ait rendu sa mémoire.
+    /// Attend que le dernier chat quitté ait enregistré sa réponse interrompue et rendu la mémoire de l'IA.
     static func stopped() async { await stopping?.value }
 
+    /// Quitte ce chat : réponse et chargement arrêtés, puis IA déchargée. Sans effet de plus si on l'appelle deux fois.
+    private func stop() {
+        answering?.cancel()
+        modelSwitch?.cancel()
+        save()
+        let chat = chat, answer = answering, start = modelSwitch, previous = Self.stopping
+        Self.stopping = Task {
+            await previous?.value
+            await answer?.value
+            await start?.value
+            await chat.stop()
+        }
+    }
+
     private func startSelectedModel() async {
+        // Déjà quitté : `stopping` attend cette tâche, l'attendre en retour bloquerait les deux.
+        guard !Task.isCancelled else { return }
+        await Self.stopped()
+        guard !Task.isCancelled else { return }
         loading = true
         ready = false
         error = nil
@@ -549,7 +571,7 @@ struct QwenChatView: View {
         guard downloads.installed.contains(spec.id) else {
             error = String(localized: "Télécharge \(spec.title) depuis le menu Modèle pour discuter.")
             loading = false
-            sendWhenReady = false
+            waitingQuestion = nil
             return
         }
         let selectedChat = QwenChat(model: spec)
@@ -587,9 +609,9 @@ struct QwenChatView: View {
             self.error = error.localizedDescription
         }
         loading = false
-        let waiting = sendWhenReady
-        sendWhenReady = false
-        if waiting, ready { send() }
+        let question = waitingQuestion
+        waitingQuestion = nil
+        if let question, ready, question == draft { send() }
     }
 
     private func selectModel(_ spec: ModelSpec) {
@@ -645,7 +667,7 @@ struct QwenChatView: View {
                     if !links.pages.isEmpty {
                         HStack(spacing: 6) {
                             ForEach(links.pages, id: \.self) { page in
-                                Button("p. \(document.pageLabel(page))") { openPage(page) }
+                                Button("p. \(document.pageLabel(page))") { if leavesOnPage { stop() }; openPage(page) }
                                     .font(.caption.weight(.semibold))
                                     .buttonStyle(.bordered)
                             }
@@ -898,7 +920,7 @@ struct QwenChatView: View {
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty, canAsk, answering == nil, !clearing, let conversation = selectedConversation else { return }
         // IA pas encore chargée : la question part dès qu'elle est prête.
-        guard ready else { sendWhenReady = true; prepareModel(); return }
+        guard ready else { waitingQuestion = draft; prepareModel(); return }
         // Changée ou supprimée sur un autre écran : on la montre d'abord, la question reste dans le champ et ne part
         // jamais dans une autre conversation (revue Codex E1, B).
         guard stored == synced else { adopt(); return }

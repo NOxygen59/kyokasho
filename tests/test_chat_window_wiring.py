@@ -31,14 +31,30 @@ class ChatWindowWiringTests(unittest.TestCase):
         steps = ["window.documentId = nil", "await QwenChatView.stopped()", "guard model.openRequestSerial == serial",
                  "model.latestReadingPage[document.id] = page", "model.openDocumentId = document.id"]
         self.assertEqual(sorted(steps, key=opening.index), steps)
-        self.assertIn("Self.stopping = Task { await previous?.value; await chat.stop() }", CHAT)
+        # L'arrêt est annoncé avant l'ouverture, sans compter sur la disparition de la vue (animée).
+        self.assertIn("{ if leavesOnPage { stop() }; openPage(page) }", CHAT)
+        self.assertIn("leavesOnPage: true", LAYER)
+        stop = CHAT[CHAT.index("    private func stop() {"):CHAT.index("    private func startSelectedModel()")]
+        steps = ["answering?.cancel()", "await previous?.value", "await answer?.value", "await start?.value", "await chat.stop()"]
+        self.assertEqual(sorted(steps, key=stop.index), steps)
+        # Un chargement déjà annulé n'attend pas l'arrêt qui l'attend lui-même.
+        self.assertIn("guard !Task.isCancelled else { return }\n        await Self.stopped()", CHAT)
+
+    def test_waiting_question_is_sent_as_typed_or_not_at_all(self):
+        self.assertIn("if $0 != waitingQuestion { waitingQuestion = nil }", CHAT)
+        self.assertIn("if let question, ready, question == draft { send() }", CHAT)
+        self.assertIn(".onChange(of: selectedConversation) { _ in waitingQuestion = nil }", CHAT)
+
+    def test_draft_survives_a_rebuilt_view(self):
+        self.assertIn("library.drafts[key] = $0.isEmpty ? nil : $0", CHAT)
+        self.assertIn('if draft.isEmpty { draft = library.drafts[key] ?? "" }', CHAT)
 
     def test_ai_loads_only_when_needed(self):
         opening = re.search(r"        \.task \{\n.*?\n        \}\n", CHAT, re.S).group(0)
         self.assertNotIn("startSelectedModel", opening)
         self.assertNotIn("prepareModel", opening)
         self.assertIn(".onChange(of: fieldFocused) { if $0 { prepareModel() } }", CHAT)
-        self.assertIn("guard ready else { sendWhenReady = true; prepareModel(); return }", CHAT)
+        self.assertIn("guard ready else { waitingQuestion = draft; prepareModel(); return }", CHAT)
         self.assertIn("guard ready || loading || fieldFocused else { return }", CHAT)
 
     def test_settings_stay_inside_the_window(self):

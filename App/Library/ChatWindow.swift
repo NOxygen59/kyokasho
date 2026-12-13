@@ -33,7 +33,7 @@ struct ChatWindowLayer: ViewModifier {
                     if let document {
                         AppWindow(id: "chat", title: document.title, area: geo.size, initial: CGSize(width: 1040, height: 850),
                                   onClose: { window.documentId = nil }) {
-                            QwenChatView(document: document, openPage: { open(document, at: $0) },
+                            QwenChatView(document: document, openPage: { open(document, at: $0) }, leavesOnPage: true,
                                          database: model.database)
                         }
                         .id(document.id)
