@@ -72,6 +72,10 @@ class OvisLoopsWiringTests(unittest.TestCase):
         self.assertIn("kept: Set(pages).subtracting(reread.keys)", RETRY)
         self.assertIn("guard progress == nil, !PageShift.isBusy(document.id), !LibraryBackupService.inProgress else { return }", RETRY)
 
+    def test_notice_goes_once_translations_are_back(self):
+        # Revue finale P-27 B1 : l'avis « à retraduire » suit les fichiers, pas seulement le dernier bilan.
+        self.assertIn("!languages.isSubset(of: DocumentAITextStore.translations(documentId: document.id, page: page))", VIEW)
+
     def test_only_the_retry_uses_the_anti_loop_setting(self):
         self.assertEqual(SERVICE.count("antiLoop: true"), 2)
         self.assertEqual(RETRY.count("antiLoop: true"), 2)

@@ -11,15 +11,17 @@ public enum LoopRetry {
     /// `dropping` : traductions de l'ancien texte, qui partent avec lui. Jamais une traduction périmée à côté d'une nouvelle
     /// lecture : elles sont renommées, la nouvelle lecture (déjà écrite à côté) est mise en place, puis elles sont jetées.
     /// En cas de panne chacune reprend son nom ; celle qui n'y arrive pas reste sur le disque, en « .ancien ». Renommer ne
-    /// demande aucune place : un disque plein échoue avant d'avoir touché à quoi que ce soit. `leftover` : une copie « .ancien »
-    /// n'a pas pu reprendre son nom ou être jetée (personne ne lit ce nom). `move` : remplacé par les tests.
+    /// demande aucune place : un disque plein échoue avant d'avoir touché à quoi que ce soit. `leftover` : une copie « .ancien » ou
+    /// « .nouveau » n'a pas pu reprendre son nom ou être jetée (personne ne lit ce nom). `move` : remplacé par les tests.
     public static func replace(at url: URL, with text: String, dropping: [URL] = [], normalize: (String) -> String = { $0 },
                                leftover: (Error) -> Void = { _ in },
                                move: (URL, URL) throws -> Void = { try FileManager.default.moveItem(at: $0, to: $1) }) throws -> Bool {
         let shown = normalize(text), files = FileManager.default
         guard !shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, RepetitionDetector.find(in: shown) == nil else { return false }
         let fresh = url.appendingPathExtension("nouveau")
-        defer { try? files.removeItem(at: fresh) }  // absent après une réussite
+        defer {
+            if files.fileExists(atPath: fresh.path) { do { try files.removeItem(at: fresh) } catch { leftover(error) } }
+        }
         try text.write(to: fresh, atomically: true, encoding: .utf8)
         var aside: [(url: URL, kept: URL)] = []
         do {

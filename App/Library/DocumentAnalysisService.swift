@@ -266,8 +266,8 @@ final class DocumentAnalysisService: ObservableObject {
         case fixed
         /// Nouveau texte refusé (boucle, vide ou coupé) : l'ancien est gardé.
         case stillLooping
-        /// Page relue, donc anciennes traductions effacées, mais au moins une n'a pas pu être refaite.
-        case needsTranslation
+        /// Page relue, donc anciennes traductions (ces langues) effacées, mais au moins une n'a pas pu être refaite.
+        case needsTranslation(Set<String>)
         case failed(String)
     }
 
@@ -308,12 +308,12 @@ final class DocumentAnalysisService: ObservableObject {
                 if case .failed = outcomes[page] { return }
                 outcomes[page] = outcome
             }
-            func fail(_ page: Int, _ error: Error, reread: Bool = false) {
+            func fail(_ page: Int, _ error: Error, reread: Set<String>? = nil) {
                 // Texte coupé par la limite de longueur : refusé comme une boucle, ce n'est pas une panne.
-                if error is TruncatedOutput { note(page, reread ? .needsTranslation : .stillLooping); return }
+                if error is TruncatedOutput { note(page, reread.map(LoopOutcome.needsTranslation) ?? .stillLooping); return }
                 failures += 1
                 Diagnostics.failure("boucles_relance_page", zone: .analyse, error: error, documentId: id)
-                outcomes[page] = reread ? .needsTranslation : .failed(error.localizedDescription)
+                outcomes[page] = reread.map(LoopOutcome.needsTranslation) ?? .failed(error.localizedDescription)
             }
             defer {
                 ActivityCenter.shared.endDiagnostic(cpuID)
@@ -355,7 +355,7 @@ final class DocumentAnalysisService: ObservableObject {
                     } else if try DocumentAITextStore.replaceLoop(text, documentId: id, reader: ovis, page: p) {
                         base[p] = ocr
                         reread[p] = languages
-                        outcomes[p] = languages.isEmpty ? .fixed : .needsTranslation
+                        outcomes[p] = languages.isEmpty ? .fixed : .needsTranslation(languages)
                     } else {
                         outcomes[p] = .stillLooping
                     }
@@ -400,12 +400,12 @@ final class DocumentAnalysisService: ObservableObject {
                     }
                     if refused {
                         missing.insert(p)
-                        note(p, wasReread ? .needsTranslation : .stillLooping)
+                        note(p, reread[p].map(LoopOutcome.needsTranslation) ?? .stillLooping)
                     }
                 } catch {
                     guard !Task.isCancelled else { break }
                     missing.insert(p)
-                    fail(p, error, reread: wasReread)
+                    fail(p, error, reread: reread[p])
                 }
                 // Dernière langue de la page : corrigée si toutes ont réussi, et si quelque chose a bien été refait.
                 if written.contains(p), !missing.contains(p), !todo[(k + 1)...].contains(where: { $0.page == p }) { outcomes[p] = .fixed }

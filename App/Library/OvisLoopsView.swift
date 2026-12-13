@@ -113,7 +113,11 @@ struct OvisLoopsView: View {
     /// Bilan de la dernière relance ; les pages à retraduire ne bouclent plus, donc ne sont plus dans la liste.
     @ViewBuilder private var summary: some View {
         let fixed = outcomes.values.filter { $0 == .fixed }.count
-        let translate = outcomes.filter { $0.value == .needsTranslation }.keys.sorted().map { document.pageLabel($0) }
+        // Retraduites depuis par « Texte du livre » : leurs fichiers sont là, plus rien à demander.
+        let translate = outcomes.filter { page, outcome in
+            guard case .needsTranslation(let languages) = outcome else { return false }
+            return !languages.isSubset(of: DocumentAITextStore.translations(documentId: document.id, page: page))
+        }.keys.sorted().map { document.pageLabel($0) }
         Text("Dernière relance : \(fixed) page(s) corrigée(s) sur \(outcomes.count).")
         if !translate.isEmpty, running == nil {
             Text("À retraduire (« Texte du livre ») : p. \(translate.joined(separator: ", "))").foregroundStyle(.orange)
