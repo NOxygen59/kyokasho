@@ -767,7 +767,7 @@ struct QwenChatView: View {
         } label: {
             Label("Réflexion", systemImage: "brain").font(inBook ? Atelier.font(13, weight: .semibold) : .caption2.weight(.semibold))
                 .padding(.horizontal, inBook ? 12 : 9).padding(.vertical, inBook ? 8 : 5)
-                .foregroundStyle(thinkingOn ? Color.white : Atelier.textPrimary)
+                .foregroundStyle(thinkingOn ? Atelier.onAccentInk : Atelier.textPrimary)
                 .background(thinkingOn ? Atelier.Tint.ai : Atelier.surfaceHigh, in: Capsule())
         }
         .buttonStyle(.plain)
