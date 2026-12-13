@@ -30,7 +30,10 @@ CHAT_STOP = [
     ("import ReaderCore\nimport os\n", "import ReaderCore\n"),
     ("    /// Dernière réponse demandée : elle tient la session, donc le modèle, jusqu'à sa fin, même annulée.\n"
      "    private var producing: (task: Task<Void, Never>, stopped: OSAllocatedUnfairLock<Bool>)?\n", ""),
-    ("            let stopped = OSAllocatedUnfairLock(initialState: false)\n", ""),
+    ("            let stopped = OSAllocatedUnfairLock(initialState: false)\n            let previous = producing?.task\n", ""),
+    ("                // Une réponse à la fois : attendre la dernière suffit alors pour les avoir toutes attendues.\n"
+     "                await previous?.value\n", ""),
+    ("                do {\n                    if stopped.withLock({ $0 }) { throw CancellationError() }\n", "                do {\n"),
     ("                            // Jamais `task.cancel()` : avant le premier morceau, la tâche de MLX ne tient pas encore la\n"
      "                            // session et survivrait à `synchronize()`, modèle en main. Un morceau reçu prouve qu'elle la tient.\n"
      "                            if stopped.withLock({ $0 }) { throw CancellationError() }\n",

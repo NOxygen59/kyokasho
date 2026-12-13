@@ -45,7 +45,10 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertIn("producing = (task, stopped)", engine)
         # Annuler la tâche laisserait MLX démarrer après `synchronize()` (revue Codex, passage 3).
         self.assertNotIn("task.cancel() }", engine)
-        self.assertIn("if stopped.withLock({ $0 }) { throw CancellationError() }", engine)
+        self.assertEqual(engine.count("if stopped.withLock({ $0 }) { throw CancellationError() }"), 2)
+        # Une réponse attend la précédente avant tout appel à MLX (revue Codex, passage 4).
+        steps = ["let previous = producing?.task", "await previous?.value", "session.streamResponse(to:", "producing = (task, stopped)"]
+        self.assertEqual(sorted(steps, key=engine.index), steps)
         stop = engine[engine.index("    public func stop() async {"):]
         steps = ["producing?.stopped.withLock { $0 = true }", "await producing?.task.value", "await session?.synchronize()", "session = nil",
                  "GLMModel.shared.release()", "GLMModel.shared.unload("]

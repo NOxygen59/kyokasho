@@ -106,8 +106,12 @@ public final class QwenChat: @unchecked Sendable {
         }
         return AsyncThrowingStream { continuation in
             let stopped = OSAllocatedUnfairLock(initialState: false)
+            let previous = producing?.task
             let task = Task {
+                // Une réponse à la fois : attendre la dernière suffit alors pour les avoir toutes attendues.
+                await previous?.value
                 do {
+                    if stopped.withLock({ $0 }) { throw CancellationError() }
                     try await withError {
                         for try await chunk in session.streamResponse(to: prompt) {
                             // Jamais `task.cancel()` : avant le premier morceau, la tâche de MLX ne tient pas encore la
