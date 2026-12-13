@@ -375,7 +375,7 @@ final class DocumentAnalysisService: ObservableObject {
             let todo = LoopRetry.translations(looping: looping, reread: reread, kept: Set(pages).subtracting(reread.keys))
             guard !Task.isCancelled, !todo.isEmpty else { return }
             self?.phase(String(localized: "Traduction (Qwen3-VL)"), total: todo.count)
-            var missing: Set<Int> = []
+            var missing: Set<Int> = [], written = Set(reread.keys)
             for (k, item) in todo.enumerated() {
                 guard !Task.isCancelled, let language = TranslationLanguage(rawValue: item.language) else { break }
                 let p = item.page, wasReread = reread[p] != nil
@@ -394,6 +394,7 @@ final class DocumentAnalysisService: ObservableObject {
                         let current = try DocumentAITextStore.sourceForTranslation(documentId: id, page: p) == source
                             && DocumentAITextStore.rawRead(documentId: id, reader: item.language, page: p) == old
                         refused = try !current || !DocumentAITextStore.replaceLoop(text, documentId: id, reader: item.language, page: p)
+                        if !refused { written.insert(p) }
                     } else {
                         refused = true
                     }
@@ -406,8 +407,8 @@ final class DocumentAnalysisService: ObservableObject {
                     missing.insert(p)
                     fail(p, error, reread: wasReread)
                 }
-                // Dernière langue de la page : corrigée si toutes ont réussi.
-                if !missing.contains(p), !todo[(k + 1)...].contains(where: { $0.page == p }) { outcomes[p] = .fixed }
+                // Dernière langue de la page : corrigée si toutes ont réussi, et si quelque chose a bien été refait.
+                if written.contains(p), !missing.contains(p), !todo[(k + 1)...].contains(where: { $0.page == p }) { outcomes[p] = .fixed }
                 self?.step(done: k + 1)
             }
             await Qwen3VLReader().unload()

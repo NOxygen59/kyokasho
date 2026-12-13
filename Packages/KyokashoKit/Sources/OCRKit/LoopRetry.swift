@@ -8,23 +8,32 @@ public enum LoopRetry {
     /// Écrit `text` à la place du fichier seulement s'il porte du texte et ne boucle pas (DEC-02). Sinon le fichier reste
     /// tel quel, octet pour octet. `normalize` : forme lue ensuite par l'app, la seule à juger. Vrai si écrit.
     ///
-    /// `dropping` : traductions de l'ancien texte. Elles partent avant l'écriture, et reviennent si l'une d'elles ne peut
-    /// pas être effacée ou si l'écriture échoue : jamais une traduction périmée à côté d'une nouvelle lecture.
-    public static func replace(at url: URL, with text: String, dropping: [URL] = [], normalize: (String) -> String = { $0 }) throws -> Bool {
-        let shown = normalize(text)
+    /// `dropping` : traductions de l'ancien texte, qui partent avec lui. Jamais une traduction périmée à côté d'une nouvelle
+    /// lecture : elles sont renommées, la nouvelle lecture (déjà écrite à côté) est mise en place, puis elles sont jetées.
+    /// En cas de panne chacune reprend son nom ; celle qui n'y arrive pas reste sur le disque, en « .ancien ». Renommer ne
+    /// demande aucune place : un disque plein échoue avant d'avoir touché à quoi que ce soit. `move` : remplacé par les tests.
+    public static func replace(at url: URL, with text: String, dropping: [URL] = [], normalize: (String) -> String = { $0 },
+                               move: (URL, URL) throws -> Void = { try FileManager.default.moveItem(at: $0, to: $1) }) throws -> Bool {
+        let shown = normalize(text), files = FileManager.default
         guard !shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, RepetitionDetector.find(in: shown) == nil else { return false }
-        var dropped: [(url: URL, data: Data)] = []
+        let fresh = url.appendingPathExtension("nouveau")
+        defer { try? files.removeItem(at: fresh) }  // absent après une réussite
+        try text.write(to: fresh, atomically: true, encoding: .utf8)
+        var aside: [(url: URL, kept: URL)] = []
         do {
-            for file in dropping where FileManager.default.fileExists(atPath: file.path) {
-                let data = try Data(contentsOf: file)
-                try FileManager.default.removeItem(at: file)
-                dropped.append((file, data))
+            for file in dropping where files.fileExists(atPath: file.path) {
+                let kept = file.appendingPathExtension("ancien")
+                // Reste d'une panne passée : l'original est là, cette copie ne sert plus.
+                if files.fileExists(atPath: kept.path) { try files.removeItem(at: kept) }
+                try move(file, kept)
+                aside.append((file, kept))
             }
-            try text.write(to: url, atomically: true, encoding: .utf8)
+            _ = try files.replaceItemAt(url, withItemAt: fresh)
         } catch {
-            for file in dropped { try file.data.write(to: file.url, options: .atomic) }
+            for file in aside { try? move(file.kept, file.url) }  // l'erreur d'origine est levée et signalée
             throw error
         }
+        for file in aside { try? files.removeItem(at: file.kept) }  // resté là, ce nom n'est lu par personne
         return true
     }
 

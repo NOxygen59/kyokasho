@@ -45,19 +45,35 @@ final class LoopRetryTests: XCTestCase {
         XCTAssertFalse(try LoopRetry.replace(at: reading, with: String(repeating: "天井の下地材", count: 30), dropping: [fr, en]))
         try check(reading, "ancienne"); try check(fr, "page")
 
-        // Une traduction impossible à effacer (un dossier à sa place) : tout revient, rien n'est écrit.
-        try FileManager.default.createDirectory(at: en, withIntermediateDirectories: false)
-        XCTAssertThrowsError(try LoopRetry.replace(at: reading, with: "春になると桜の花が咲きます。", dropping: [fr, en]))
-        try check(reading, "ancienne"); try check(fr, "page")
-        try FileManager.default.removeItem(at: en)
+        // Une traduction impossible à écarter : l'autre revient, rien n'est écrit.
+        try "English".write(to: en, atomically: true, encoding: .utf8)
+        struct Refused: Error {}
+        let move: (URL, URL) throws -> Void = { try FileManager.default.moveItem(at: $0, to: $1) }
+        XCTAssertThrowsError(try LoopRetry.replace(at: reading, with: "春です。", dropping: [fr, en], move: {
+            if $0 == en { throw Refused() }
+            try move($0, $1)
+        }))
+        try check(reading, "ancienne"); try check(fr, "page"); try check(en, "English")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 3)
 
-        // Lecture impossible à écrire : la traduction revient.
-        XCTAssertThrowsError(try LoopRetry.replace(at: folder.appendingPathComponent("absent/ovisocr2-0.md"), with: "春です。", dropping: [fr]))
-        try check(fr, "page")
+        // Même le retour échoue pour l'une : elle reste récupérable, l'autre revient quand même.
+        let last = folder.appendingPathComponent("zz-0.md")
+        try "dernier".write(to: last, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try LoopRetry.replace(at: reading, with: "春です。", dropping: [fr, en, last], move: {
+            if $0 == last || $1 == fr { throw Refused() }
+            try move($0, $1)
+        }))
+        try check(reading, "ancienne"); try check(en, "English"); try check(fr.appendingPathExtension("ancien"), "page")
+        try move(fr.appendingPathExtension("ancien"), fr)
+        try FileManager.default.removeItem(at: last)
+
+        // Lecture impossible à écrire : les traductions n'ont pas bougé.
+        XCTAssertThrowsError(try LoopRetry.replace(at: folder.appendingPathComponent("absent/ovisocr2-0.md"), with: "春です。", dropping: [fr, en]))
+        try check(fr, "page"); try check(en, "English")
 
         XCTAssertTrue(try LoopRetry.replace(at: reading, with: "春です。", dropping: [fr, en]))
         try check(reading, "春です。")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: fr.path))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["ovisocr2-0.md"])
     }
 
     func testRefusedReadingLeavesItsTranslationsAlone() {
