@@ -20,7 +20,7 @@ import ReaderCore
 ///
 /// Lignes au même texte lu (« 同上 » répété) : le rang gardé désigne la bonne. Si elle n'existe plus ou porte une autre
 /// correction, la première libre la reçoit, comme avant ce rang. Une page enregistrée avec la correction juste avant un
-/// arrêt (dossier pas encore vidé) peut repasser ici : la correction déjà en place est reconnue, jamais posée deux fois.
+/// arrêt (dossier pas encore vidé) peut repasser ici : la ligne de ce rang la porte déjà, elle n'est pas posée ailleurs.
 public enum StashedCorrections {
     /// Lignes corrigées à la main d'un résultat, à mettre de côté.
     public static func entries(of page: OCRPage) -> [KeptCorrection] {
@@ -45,7 +45,6 @@ public enum StashedCorrections {
         var result = page
         var applied = 0
         var appliedPerFile: [URL: [KeptCorrection]] = [:]
-        var used: Set<Int> = []
         for candidate in pending {
             // Une ligne pas encore corrigée du nouveau PDF porte le texte lu : c'est à elle que
             // la correction s'applique (une ligne déjà corrigée concordait, mais son texte est
@@ -54,15 +53,16 @@ public enum StashedCorrections {
             // de côté peut ne pas l'être (correction faite avant 1.5.5) : les deux formes sont acceptées.
             let original = candidate.entry.original, normalizedOriginal = JapaneseOCRText.normalize(original)
             let read = result.lines.map { $0.originalText ?? $0.text }
-            let same = read.indices.filter { read[$0] == original || read[$0] == normalizedOriginal }
-            let exact = same.filter { read[$0] == original }
-            let ranks = exact.isEmpty ? same : exact // le rang a été compté sur le texte brut
-            let isFree = { !used.contains($0) && result.lines[$0].originalText == nil }
-            let isDone = { !used.contains($0) && result.lines[$0].originalText != nil && result.lines[$0].text == candidate.entry.corrected }
-            let target = candidate.entry.rank.flatMap { ranks.indices.contains($0) ? ranks[$0] : nil }
-            guard let index = target.flatMap({ isFree($0) || isDone($0) ? $0 : nil }) ?? same.first(where: isDone) ?? same.first(where: isFree)
-            else { continue }
-            used.insert(index)
+            // Le texte exact d'abord : en langue automatique, 对 et 対 sont deux lignes différentes.
+            let exact = read.indices.filter { read[$0] == original }
+            let same = exact.isEmpty ? read.indices.filter { read[$0] == normalizedOriginal } : exact
+            let isFree = { result.lines[$0].originalText == nil }
+            // Seul le rang désigne une ligne : sans lui, une correction déjà posée ne se devine pas (elle pourrait être
+            // celle d'une jumelle, dont l'entrée serait perdue).
+            let target = candidate.entry.rank.flatMap { same.indices.contains($0) ? same[$0] : nil }.flatMap {
+                isFree($0) || result.lines[$0].text == candidate.entry.corrected ? $0 : nil
+            }
+            guard let index = target ?? same.first(where: isFree) else { continue }
             appliedPerFile[candidate.file, default: []].append(candidate.entry)
             if result.lines[index].originalText != nil { continue }
             result.lines[index] = result.lines[index].acceptingCorrection(candidate.entry.corrected)

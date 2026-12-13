@@ -94,6 +94,12 @@ final class StashedCorrectionsT6Tests: XCTestCase {
         try keep(StashedCorrections.entries(of: raw), "brut")
         XCTAssertEqual(StashedCorrections.applied(to: page(["对", "対", "対"]), documentId: "brut", pageIndex: 0)?.page.lines.map(\.text), ["对", "対。", "対"])
 
+        // Texte unique (sans rang) : la ligne exacte, pas celle de même forme normalisée placée avant.
+        raw = page(["対", "对"])
+        raw.lines[1] = raw.lines[1].acceptingCorrection("对。")
+        try keep(StashedCorrections.entries(of: raw), "unique")
+        XCTAssertEqual(StashedCorrections.applied(to: page(["対", "对"]), documentId: "unique", pageIndex: 0)?.page.lines.map(\.text), ["対", "对。"])
+
         // Deux corrections jumelles d'un ancien fichier, une seule ligne relue : l'autre attend toujours.
         let twin = KeptCorrection(original: "同上", corrected: "同前")
         try keep([twin, twin], "jumelles")
@@ -101,18 +107,19 @@ final class StashedCorrectionsT6Tests: XCTestCase {
         XCTAssertEqual(one.applied, 1)
         one.commit()
         XCTAssertEqual(pending("jumelles"), [twin])
+        // La même page repasse (autre ligne corrigée à la main) : la jumelle attend encore.
+        XCTAssertNil(StashedCorrections.applied(to: one.page, documentId: "jumelles", pageIndex: 0))
+        XCTAssertEqual(pending("jumelles"), [twin])
 
         // Arrêt avant le vidage : la page déjà corrigée repasse, rien n'est posé ailleurs, puis le dossier se vide.
-        for (doc, entry) in [("rejeu", KeptCorrection(original: "同上", corrected: "同前", rank: 1)),
-                             ("rejeu-ancien", twin),
-                             ("rejeu-repli", KeptCorrection(original: "同上", corrected: "同前", rank: 5))] {
-            try keep([entry], doc)
-            let first = try XCTUnwrap(StashedCorrections.applied(to: page(["同上", "同上"]), documentId: doc, pageIndex: 0))
-            let again = try XCTUnwrap(StashedCorrections.applied(to: first.page, documentId: doc, pageIndex: 0))
-            XCTAssertEqual(again.page, first.page, doc)
-            XCTAssertEqual(again.applied, 0, doc)
-            again.commit()
-            XCTAssertEqual(pending(doc), [], doc)
-        }
+        let ranked = KeptCorrection(original: "同上", corrected: "同前", rank: 1)
+        try keep([ranked], "rejeu")
+        let first = try XCTUnwrap(StashedCorrections.applied(to: page(["同上", "同上"]), documentId: "rejeu", pageIndex: 0))
+        XCTAssertEqual(first.page.lines.map(\.text), ["同上", "同前"])
+        let again = try XCTUnwrap(StashedCorrections.applied(to: first.page, documentId: "rejeu", pageIndex: 0))
+        XCTAssertEqual(again.page, first.page)
+        XCTAssertEqual(again.applied, 0)
+        again.commit()
+        XCTAssertEqual(pending("rejeu"), [])
     }
 }
