@@ -22,6 +22,9 @@ public struct ChatConversation: Codable, Identifiable, Equatable, Sendable {
         self.modelID = modelID
         self.messages = messages
     }
+
+    /// Rien à retrouver : ni message, ni titre donné. Une conversation vide mais renommée reste dans la liste.
+    public var isBlank: Bool { messages.isEmpty && title == Self.untitled }
 }
 
 /// Conversations du chat : **une seule copie en mémoire par livre**, partagée par tous les écrans, et seule porte vers

@@ -247,4 +247,13 @@ final class ChatLibraryTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode([QwenChat.Message].self, from: bytes("qwen.json")), [])
         XCTAssertEqual(files(), ["qwen.json"])
     }
+
+    /// Recette simulateur du 13/12 : une conversation vide renommée quittait la liste dès qu'une autre était ouverte.
+    func testARenamedEmptyConversationIsNotBlank() {
+        var conversation = ChatConversation(modelID: "m")
+        XCTAssertTrue(conversation.isBlank)
+        conversation.title = "Kanji du bois"
+        XCTAssertFalse(conversation.isBlank)
+        XCTAssertFalse(ChatConversation(modelID: "m", messages: [.init(role: .user, text: "?")]).isBlank)
+    }
 }

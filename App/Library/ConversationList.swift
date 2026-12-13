@@ -51,8 +51,8 @@ struct ConversationList: View {
         let trashed = model.trashedDocumentIds
         for (key, list) in library.conversations {
             guard let id = key.documentId, showsAll || id == document?.id, !trashed.contains(id) else { continue }
-            // Une conversation vide n'apparaît que si elle est à l'écran.
-            let items = list.filter { !$0.messages.isEmpty || (id == document?.id && $0.id == library.shown[key]) }
+            // Une conversation vide et sans titre donné n'apparaît que si elle est à l'écran.
+            let items = list.filter { !$0.isBlank || (id == document?.id && $0.id == library.shown[key]) }
                 .map { Item(key: key, conversation: $0) }
             if let book = model.documents.first(where: { $0.id == id }) {
                 if book.capabilities.chat, !items.isEmpty { shown.append(Book(id: id, title: book.title, document: book, items: items)) }
