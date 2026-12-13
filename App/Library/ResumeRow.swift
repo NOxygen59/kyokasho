@@ -54,6 +54,11 @@ struct ResumeRow: View {
         Self.documents(tabs: model.tabs.ids, all: model.documents, manga: space == .manga, dismissed: Self.dismissed(dismissedRaw))
     }
 
+    /// Titre de la pastille repliée : coupé ici, une largeur maximale ne tronque pas dans une rangée qui défile.
+    static func shortTitle(_ title: String, limit: Int = 14) -> String {
+        title.count > limit ? title.prefix(limit - 1).trimmingCharacters(in: .whitespaces) + "…" : title
+    }
+
     /// ✕ d'une carte : ferme l'onglet d'un livre ouvert ; retire de Reprendre un livre seulement en cours.
     private func remove(_ document: LibraryDocument) {
         if model.tabs.ids.contains(document.id) { model.closeTab(document.id); return }
@@ -70,7 +75,7 @@ struct ResumeRow: View {
                     if !collapsed {
                         Text("ouverts et en cours").font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
                     }
-                    // Retour d'usage du 24/11 : rangée repliable ; repliée, des pastilles rondes comme les onglets du lecteur.
+                    // Retour d'usage du 24/11 : rangée repliable ; repliée, une pastille par livre.
                     Button { withAnimation(.easeOut(duration: 0.2)) { collapsed.toggle() } } label: {
                         Image(systemName: collapsed ? "chevron.down" : "chevron.up").font(Atelier.font(13, weight: .bold))
                             .frame(width: 32, height: 32).foregroundStyle(Atelier.textSecondary)
@@ -81,31 +86,37 @@ struct ResumeRow: View {
                     .accessibilityLabel(collapsed ? Text("Déplier Reprendre") : Text("Replier Reprendre"))
                 }
                 if collapsed {
-                    HStack(spacing: 8) {
-                        ForEach(items) { document in
-                            Button { model.openDocumentId = document.id } label: {
-                                Text(verbatim: DocumentTileBar.glyph(document.title)).font(.custom("HiraginoSans-W6", size: 20))
-                                    .foregroundStyle(Color(hex: 0x1E272C))
-                                    .frame(width: 44, height: 44)
-                                    .background(DocumentTileBar.tileColor(document.id), in: Circle())
+                    // Couverture et titre court (NOxygen59, 13/12/2026) : l'initiale seule confondait deux livres en « R ».
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(items) { document in
+                                Button { model.openDocumentId = document.id } label: {
+                                    HStack(spacing: 8) {
+                                        ResumeCover(document: document, width: 27, height: 36, radius: 4)
+                                        Text(verbatim: Self.shortTitle(document.title)).font(Atelier.font(13, weight: .semibold))
+                                            .lineLimit(1).fixedSize().foregroundStyle(Atelier.textPrimary)
+                                    }
+                                    .padding(.leading, 8).padding(.trailing, 14).frame(minHeight: 48)
+                                    .background(Atelier.surfaceHigh, in: Capsule())
                                     // Demande du 24/11 : petite pastille bleue = livre encore ouvert dans un onglet.
                                     .overlay(alignment: .topTrailing) {
                                         if model.tabs.ids.contains(document.id) {
                                             Circle().fill(Color(.systemBlue)).frame(width: 12, height: 12)
                                                 .overlay(Circle().stroke(Atelier.canvas, lineWidth: Atelier.border(2)))
-                                                .offset(x: 1, y: -1)
+                                                .offset(x: -3, y: 1)
                                         }
                                     }
-                            }
-                            .buttonStyle(PressScale())
-                            .contextMenu {
-                                Button(role: .destructive) { remove(document) } label: {
-                                    model.tabs.ids.contains(document.id)
-                                        ? Label("Fermer l'onglet", systemImage: "xmark")
-                                        : Label("Retirer de Reprendre", systemImage: "xmark")
                                 }
+                                .buttonStyle(PressScale())
+                                .contextMenu {
+                                    Button(role: .destructive) { remove(document) } label: {
+                                        model.tabs.ids.contains(document.id)
+                                            ? Label("Fermer l'onglet", systemImage: "xmark")
+                                            : Label("Retirer de Reprendre", systemImage: "xmark")
+                                    }
+                                }
+                                .accessibilityLabel(Text("Reprendre « \(document.title) »"))
                             }
-                            .accessibilityLabel(Text("Reprendre « \(document.title) »"))
                         }
                     }
                 } else {
@@ -127,13 +138,42 @@ struct ResumeRow: View {
     }
 }
 
-private struct ResumeCard: View {
+/// Couverture d'un livre de Reprendre (carte dépliée et pastille repliée), lue dans le cache commun des vignettes.
+private struct ResumeCover: View {
     @EnvironmentObject private var model: AppModel
+    let document: LibraryDocument
+    let width: CGFloat
+    let height: CGFloat
+    let radius: CGFloat
+    @State private var image: UIImage?
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Atelier.corner(radius), style: .continuous)
+        shape.fill(Atelier.surfaceHigh)
+            .frame(width: width, height: height)
+            .overlay {
+                if let image { Image(uiImage: image).resizable().scaledToFit() }
+            }
+            .clipShape(shape)
+            .onAppear(perform: load)
+            .onChange(of: document.id) { _ in load() }
+    }
+
+    private func load() {
+        if let cached = model.thumbnails.cached(documentId: document.id, page: 0, width: 400) {
+            image = cached
+            return
+        }
+        model.thumbnails.thumbnail(documentId: document.id, fileURL: model.storage.url(for: document.id),
+                                   page: 0, width: 400) { image = $0 }
+    }
+}
+
+private struct ResumeCard: View {
     let document: LibraryDocument
     let isOpen: Bool
     let resume: () -> Void
     let close: () -> Void
-    @State private var image: UIImage?
 
     private var progress: Double {
         Double(min(document.lastPageIndex + 1, document.pageCount)) / Double(max(document.pageCount, 1))
@@ -141,12 +181,7 @@ private struct ResumeCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            RoundedRectangle(cornerRadius: Atelier.corner(10), style: .continuous).fill(Atelier.surfaceHigh)
-                .frame(width: 66, height: 88)
-                .overlay {
-                    if let image { Image(uiImage: image).resizable().scaledToFit() }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: Atelier.corner(10), style: .continuous))
+            ResumeCover(document: document, width: 66, height: 88, radius: 10)
             VStack(alignment: .leading, spacing: 5) {
                 if isOpen {
                     Text("Ouvert").font(Atelier.font(11, weight: .bold)).textCase(.uppercase)
@@ -181,16 +216,5 @@ private struct ResumeCard: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .newLayoutBar(radius: Atelier.corner(20))
-        .onAppear(perform: load)
-        .onChange(of: document.id) { _ in load() }
-    }
-
-    private func load() {
-        if let cached = model.thumbnails.cached(documentId: document.id, page: 0, width: 400) {
-            image = cached
-            return
-        }
-        model.thumbnails.thumbnail(documentId: document.id, fileURL: model.storage.url(for: document.id),
-                                   page: 0, width: 400) { image = $0 }
     }
 }

@@ -905,7 +905,9 @@ struct LibraryView: View {
                             ScrollView {
                                 // Sections « Manuels », « Livres », « Non classés » (recette 1.3.2 (61), E5) : chacune s'allonge
                                 // avec ses documents, les suivantes descendent d'autant.
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 180, maximum: 220), spacing: 22)], spacing: 26) {
+                                // À gauche, sous les titres : centrée (défaut), la grille s'en décalait dès que les colonnes
+                                // atteignaient 220 pt (portrait ; NOxygen59, 13/12/2026).
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 180, maximum: 220), spacing: 22)], alignment: .leading, spacing: 26) {
                                     if let folder = currentFolder {
                                         // Dossier ouvert (PLAN-T5-001, E2) : ses documents seulement, en une section.
                                         Section {
@@ -1065,7 +1067,7 @@ struct LibraryView: View {
             if document.isInMangaSpace {
                 // Format fixe pour un .cbz ; simple rangement pour un PDF.
                 mangaMark(archive: document.isComicArchive).allowsHitTesting(false)
-            } else if let category = document.category {
+            } else if let category = document.category, studyCategoriesDiffer {
                 categoryMark(category).allowsHitTesting(false)
             }
         }
@@ -1176,6 +1178,14 @@ struct LibraryView: View {
         if !current.isEmpty {
             Button { model.move(documents, to: nil) } label: { Label("Sortir du dossier", systemImage: "arrow.up.forward.square") }
         }
+    }
+
+    /// Faux quand tous les livres de l'espace ont la même catégorie : la pastille n'apprend alors rien et cache le haut
+    /// de la page (NOxygen59, 13/12/2026). Compte tout l'espace, pas le filtre affiché, pour ne pas clignoter en cherchant.
+    private var studyCategoriesDiffer: Bool {
+        let books = model.documents.lazy.filter { !$0.isInMangaSpace }
+        guard let first = books.first else { return false }
+        return books.contains { $0.category != first.category }
     }
 
     /// Pastille Livre/Manuel, rendue par la grille depuis la catégorie publiée la plus récente.
