@@ -14,14 +14,14 @@ import ReaderCore
 /// Invariant : le rapprochement se fait sur le texte relu **tel qu'enregistré** (résultat déjà
 /// normalisé par `OCRService`), par égalité stricte — un texte différent n'est jamais retouché :
 /// une ligne ou un paragraphe nouvellement lus décriraient un contenu que l'utilisateur n'a pas
-/// corrigé si on lui servait le texte d'une version antérieure. Une entrée restée dans le dossier
-/// après un arrêt au pire moment ne s'applique jamais deux fois : la ligne déjà corrigée (son
-/// `originalText` est posé) ne concorde plus avec le texte lu d'origine.
+/// corrigé si on lui servait le texte d'une version antérieure. Une ligne déjà corrigée (son
+/// `originalText` est posé) n'est jamais retouchée. Limite : après un arrêt au pire moment, une
+/// entrée sans rang (ancien fichier, texte alors unique) peut être posée sur une autre ligne identique.
 ///
 /// Lignes au même texte lu (« 同上 » répété) : le rang gardé désigne la bonne. Si elle n'existe plus ou porte une autre
 /// correction, la première libre la reçoit, comme avant ce rang. Une page enregistrée avec la correction juste avant un
 /// arrêt (dossier pas encore vidé) peut repasser ici : la ligne de ce rang la porte déjà, elle n'est pas posée ailleurs.
-/// Une entrée n'est retirée que si elle vient d'être posée.
+/// Une entrée n'est retirée que si sa pose vient de changer le texte d'une ligne libre.
 public enum StashedCorrections {
     /// Lignes corrigées à la main d'un résultat, à mettre de côté.
     public static func entries(of page: OCRPage) -> [KeptCorrection] {
