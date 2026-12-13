@@ -86,6 +86,7 @@ final class DocumentAnalysisService: ObservableObject {
     /// Le protocole PageShift installe un rapport final sur disque : oublier uniquement son cache.
     func reloadAfterPageShift(_ id: String) {
         cache[id] = nil
+        forgetLoopOutcomes(id)
         revision += 1
     }
 
@@ -105,6 +106,7 @@ final class DocumentAnalysisService: ObservableObject {
 
     func forget(_ id: String) {
         cache[id] = nil
+        forgetLoopOutcomes(id)
         try? FileManager.default.removeItem(at: Self.folder.appendingPathComponent("\(id).json"))
         try? FileManager.default.removeItem(at: Self.folder.appendingPathComponent(id, isDirectory: true))
         revision += 1
@@ -276,6 +278,11 @@ final class DocumentAnalysisService: ObservableObject {
         /// Page relue, donc anciennes traductions (ces langues) effacées, mais au moins une n'a pas pu être refaite.
         case needsTranslation(Set<String>)
         case failed(String)
+    }
+
+    /// Le bilan compte en numéros de page : pages déplacées ou livre effacé, il ne veut plus rien dire.
+    private func forgetLoopOutcomes(_ id: String) {
+        if loopOutcomes?.documentId == id { loopOutcomes = nil }
     }
 
     private static func loops(_ text: String?) -> Bool { text.map { RepetitionDetector.find(in: $0) != nil } ?? false }

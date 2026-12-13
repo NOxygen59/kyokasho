@@ -84,6 +84,13 @@ class OvisLoopsWiringTests(unittest.TestCase):
         self.assertIn("var lastError: String? { didSet { errorDocumentId = nil } }", SERVICE)
         self.assertNotIn("lastError = String(localized:", RETRY)
 
+    def test_outcomes_are_forgotten_when_pages_move(self):
+        # Revue finale P-27 B3 : le bilan est rangé par numéro de page.
+        for name in ("func reloadAfterPageShift(", "func forget("):
+            body = SERVICE.split(name, 1)[1].split("\n    }\n", 1)[0]
+            self.assertIn("forgetLoopOutcomes(id)", body, name)
+        self.assertIn("if loopOutcomes?.documentId == id { loopOutcomes = nil }", SERVICE)
+
     def test_only_the_retry_uses_the_anti_loop_setting(self):
         self.assertEqual(SERVICE.count("antiLoop: true"), 2)
         self.assertEqual(RETRY.count("antiLoop: true"), 2)
