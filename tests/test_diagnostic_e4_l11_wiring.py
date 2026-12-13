@@ -24,6 +24,18 @@ ENGINE = f"{KIT}/GLMOCREngine.swift"
 SLOT = f"{KIT}/ModelSlot.swift"
 CALLERS = [f"{KIT}/QwenChat.swift", f"{KIT}/OvisOCR2.swift", f"{KIT}/TermExtractor.swift"]
 
+# Amendement du 13/12/2026 (revue Codex P-29 E2, B1) : `QwenChat.stop()` attend la fin du calcul avant de rendre le modèle.
+# Seules ces lignes s'ajoutent ; sans elles, le fichier est celui de la base.
+CHAT_STOP = [
+    ("    /// Dernière réponse demandée : elle tient la session, donc le modèle, jusqu'à sa fin, même annulée.\n"
+     "    private var producing: Task<Void, Never>?\n", ""),
+    ("            producing = task\n", ""),
+    (", une fois le calcul en cours vraiment fini.", "."),
+    ("        producing?.cancel()\n        await producing?.value\n        producing = nil\n"
+     "        // MLX calcule dans sa propre tâche, qui finit un peu après l'annulation.\n"
+     "        await session?.synchronize()\n", ""),
+]
+
 # Fonction : (début dans la base, début dans le slot).
 FUNCTIONS = {
     "container": ("    func container(directory: URL", "    func container(directory: URL"),
@@ -184,6 +196,13 @@ def facade(text):
     return text[i:text.index("\n}\n", i)]
 
 
+def without_chat_stop(text):
+    for added, former in CHAT_STOP:
+        assert text.count(added) == 1, added
+        text = text.replace(added, former)
+    return text
+
+
 class DiagnosticE4L11WiringTests(unittest.TestCase):
     def test_glmmodel_is_a_stateless_facade_forwarding_to_the_slot(self):
         text = code(ENGINE)
@@ -261,7 +280,7 @@ class DiagnosticE4L11WiringTests(unittest.TestCase):
             base = git_text(path)
             if base is None:
                 self.skipTest("Git ou la base indisponible")
-            self.assertEqual(raw(path), base, path)
+            self.assertEqual(without_chat_stop(raw(path)) if path.endswith("QwenChat.swift") else raw(path), base, path)
         # La promesse « aucun fichier App » porte sur le lot L11, pas sur les lots qui le suivent.
         out = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", BASE, DELIVERED, "--", "App"],
                              capture_output=True, text=True)

@@ -40,13 +40,23 @@ class ChatWindowWiringTests(unittest.TestCase):
         # Un chargement déjà annulé n'attend pas l'arrêt qui l'attend lui-même.
         self.assertIn("guard !Task.isCancelled else { return }\n        await Self.stopped()", CHAT)
 
+    def test_the_model_is_released_only_once_the_computation_is_over(self):
+        engine = (APP.parent / "Packages/GLMOCRKit/Sources/GLMOCRKit/QwenChat.swift").read_text(encoding="utf-8")
+        self.assertIn("producing = task", engine)
+        stop = engine[engine.index("    public func stop() async {"):]
+        steps = ["producing?.cancel()", "await producing?.value", "await session?.synchronize()", "session = nil",
+                 "GLMModel.shared.release()", "GLMModel.shared.unload("]
+        self.assertEqual(sorted(steps, key=stop.index), steps)
+
     def test_waiting_question_is_sent_as_typed_or_not_at_all(self):
         self.assertIn("if $0 != waitingQuestion { waitingQuestion = nil }", CHAT)
         self.assertIn("if let question, ready, question == draft { send() }", CHAT)
-        self.assertIn(".onChange(of: selectedConversation) { _ in waitingQuestion = nil }", CHAT)
+        show = CHAT[CHAT.index("    private func show(_ conversation: ChatConversation) {"):]
+        self.assertLess(show.index("waitingQuestion = nil"), show.index("selectedConversation = conversation.id"))
 
     def test_draft_survives_a_rebuilt_view(self):
         self.assertIn("library.drafts[key] = $0.isEmpty ? nil : $0", CHAT)
+        self.assertIn('draft = ""\n        library.drafts[key] = nil', CHAT)
         self.assertIn('if draft.isEmpty { draft = library.drafts[key] ?? "" }', CHAT)
 
     def test_ai_loads_only_when_needed(self):

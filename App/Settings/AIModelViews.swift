@@ -334,7 +334,6 @@ struct QwenChatView: View {
         .onChange(of: answering == nil) { if $0 { adopt() } }
         // Une autre conversation s'affiche : la question posée sur la précédente ne vaut plus.
         .onChange(of: selectedConversation) { if $0 != deleteTarget { deleteTarget = nil } }
-        .onChange(of: selectedConversation) { _ in waitingQuestion = nil }
         .overlay(alignment: .top) {
             if let toast {
                 Text(toast).font(.caption.weight(.semibold))
@@ -491,6 +490,7 @@ struct QwenChatView: View {
     }
 
     private func show(_ conversation: ChatConversation) {
+        waitingQuestion = nil   // avant le changement de fil : elle ne part jamais dans un autre
         selectedConversation = conversation.id
         library.shown[key] = conversation.id
         messages = conversation.messages
@@ -928,6 +928,7 @@ struct QwenChatView: View {
         guard library.beginAnswer(conversation, in: key) else { return }
         if document != nil { library.setModel(selectedModelID, of: conversation, in: key) }
         draft = ""
+        library.drafts[key] = nil   // tout de suite : la vue peut disparaître avant son `onChange`
         error = nil
         messages.append(.init(role: .user, text: prompt))
         messages.append(.init(role: .assistant, text: ""))

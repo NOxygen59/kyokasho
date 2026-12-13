@@ -124,6 +124,11 @@ class DiagnosticE5WiringTests(unittest.TestCase):
     "{effect}",
     "#endif",
     "}},",''', f'''{{ {effect} }},",''')
+        # Amendement du 13/12/2026 (P-29 E2, B1) : l'ajout permis dans `QwenChat.swift` est une liste fermée, contrôlée par
+        # L11 ; on la retire ici, le reste du comparateur est celui de la base.
+        new = re.sub(r"# Amendement du 13/12/2026 \(revue Codex P-29 E2.*?\n\]\n\n", "", new, count=1, flags=re.S)
+        new = re.sub(r"def without_chat_stop\(text\):\n.*?    return text\n\n\n", "", new, count=1, flags=re.S)
+        new = new.replace('without_chat_stop(raw(path)) if path.endswith("QwenChat.swift") else raw(path)', "raw(path)")
         caller_check = "    def test_callers_unchanged(self):"
         self.assertEqual(re.sub(r"^DELIVERED = .*\n", "", new.split(caller_check)[0], flags=re.M), old.split(caller_check)[0])
         self.assertEqual(new.split(caller_check)[1].split("        # La promesse", 1)[0],

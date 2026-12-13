@@ -40,6 +40,8 @@ public final class QwenChat: @unchecked Sendable {
     private let model: ModelSpec
     private var session: ChatSession?
     private var holding = false
+    /// Dernière réponse demandée : elle tient la session, donc le modèle, jusqu'à sa fin, même annulée.
+    private var producing: Task<Void, Never>?
 
     public init(store: ModelStore = .shared, model: ModelSpec = .qwen3vl4b) {
         self.store = store
@@ -115,6 +117,7 @@ public final class QwenChat: @unchecked Sendable {
                     continuation.finish(throwing: error)
                 }
             }
+            producing = task
             continuation.onTermination = { _ in task.cancel() }
         }
     }
@@ -122,8 +125,13 @@ public final class QwenChat: @unchecked Sendable {
     /// Nouvelle conversation (le modèle reste chargé).
     public func reset() async { await session?.clear() }
 
-    /// Écran quitté : modèle rendu et déchargé (la mémoire revient à l'iPad).
+    /// Écran quitté : modèle rendu et déchargé (la mémoire revient à l'iPad), une fois le calcul en cours vraiment fini.
     public func stop() async {
+        producing?.cancel()
+        await producing?.value
+        producing = nil
+        // MLX calcule dans sa propre tâche, qui finit un peu après l'annulation.
+        await session?.synchronize()
         session = nil
         guard holding else { return }
         holding = false
