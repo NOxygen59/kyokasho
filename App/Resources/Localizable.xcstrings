@@ -1,6 +1,13 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Conversation pas encore enregistrée sur l'iPad : elle reste affichée, et l'app réessaiera au prochain message.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Conversation not saved on the iPad yet: it stays on screen, and the app will try again with the next message." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Conversation pas encore enregistrée sur l'iPad : elle reste affichée, et l'app réessaiera au prochain message." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "对话尚未保存到 iPad：内容仍会显示，应用会在下一条消息时重试。" } }
+      }
+    },
     "Pages introuvables dans ce document : %@. Vérifie le numéro imprimé sur la page.": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Pages not found in this document: %@. Check the number printed on the page." } },

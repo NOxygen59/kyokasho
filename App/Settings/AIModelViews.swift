@@ -145,19 +145,15 @@ struct QwenChatView: View {
     var saveToNotes: ((String) -> Void)? = nil
     /// Base de l'app, pour suivre les pages citées après une modification des pages (#49, R4).
     var database: AppDatabase? = nil
-    private struct Conversation: Codable, Identifiable {
-        /// Titre par défaut gardé en français dans le fichier : c'est lui qu'on reconnaît pour le remplacer.
-        var shownTitle: String { title == "Nouveau chat" ? String(localized: "Nouveau chat") : title }
-        var id = UUID()
-        var title: String
-        var modelID = ModelSpec.qwen3vl4b.id
-        var messages: [QwenChat.Message] = []
-    }
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var downloads = ModelDownloads.shared
+    /// Copie unique des conversations, partagée avec les autres écrans de chat (PLAN-FENETRES-APP-001, E1).
+    @ObservedObject private var library = ChatLibrary.shared
     @State private var chat = QwenChat()
+    /// Messages affichés ; pendant une réponse, en avance sur `library`, qui ne reçoit que `save()`.
     @State private var messages: [QwenChat.Message] = []
-    @State private var conversations: [Conversation] = []
+    /// Ce que `library` contenait au dernier échange : différent de `messages` = quelque chose à enregistrer.
+    @State private var synced: [QwenChat.Message] = []
     @State private var selectedConversation: UUID?
     @State private var selectedModelID = ModelSpec.qwen3vl4b.id
     @State private var draft = ""
@@ -182,13 +178,11 @@ struct QwenChatView: View {
     @State private var toast: String?
     private static let speaker = AVSpeechSynthesizer()
 
-    private var file: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Kyokasho/Chats/qwen\(document.map { "-" + $0.id } ?? "").json")
-    }
-    private var bookFile: URL? {
-        document.map { file.deletingLastPathComponent().appendingPathComponent("book-\($0.id).json") }
-    }
+    private var key: ChatLibrary.Key { document.map { .book($0.id) } ?? .free }
+    private var conversations: [ChatConversation] { library.conversations[key] ?? [] }
+    /// Messages de la conversation affichée dans la copie commune ; `nil` : supprimée, ou rien de chargé.
+    private var stored: [QwenChat.Message]? { conversations.first { $0.id == selectedConversation }?.messages }
+
     /// Modèle choisi : officiel ou importé (PLAN-MODLOC-001, E3) ; un modèle importé supprimé retombe sur Qwen3-VL.
     private var selectedSpec: ModelSpec {
         AIChatSettingsStore.models.first { $0.id == selectedModelID } ?? .qwen3vl4b
@@ -211,6 +205,10 @@ struct QwenChatView: View {
                             bubble(m, index: i).id(i)
                         }
                         if let error { Text(error).font(.caption).foregroundStyle(.red) }
+                        if library.unsaved.contains(key) {
+                            Text("Conversation pas encore enregistrée sur l'iPad : elle reste affichée, et l'app réessaiera au prochain message.")
+                                .font(.caption).foregroundStyle(.red)
+                        }
                     }
                     .padding()
                 }
@@ -278,11 +276,7 @@ struct QwenChatView: View {
             }
         }
         .task {
-            if document != nil { loadConversations() }
-            else {
-                selectedModelID = preferredModel.id
-                messages = (try? JSONDecoder().decode([QwenChat.Message].self, from: Data(contentsOf: file))) ?? []
-            }
+            loadConversations()
             if storageError { loading = false; return }
             if let document, !DocumentKnowledge.isReady(document) {
                 error = String(localized: "Attends la fin de la lecture OvisOCR2 : \(DocumentKnowledge.readCount(document))/\(document.pageCount) pages.")
@@ -291,6 +285,8 @@ struct QwenChatView: View {
             }
             await startSelectedModel()
         }
+        // Autre écran sur la même conversation : sa réponse arrive ici aussi, ou la conversation y a été supprimée.
+        .onChange(of: stored) { _ in adopt() }
         .overlay(alignment: .top) {
             if let toast {
                 Text(toast).font(.caption.weight(.semibold))
@@ -420,7 +416,7 @@ struct QwenChatView: View {
 
     /// Réglages changés : le modèle redémarre la conversation avec eux (historique gardé).
     private func applySettingsIfChanged() {
-        guard AIChatSettingsStore.load(selectedModelID) != settingsAtOpen, downloads.installed.contains(selectedModelID) else { return }
+        guard !storageError, AIChatSettingsStore.load(selectedModelID) != settingsAtOpen, downloads.installed.contains(selectedModelID) else { return }
         let oldChat = chat
         ready = false
         loading = true
@@ -432,26 +428,32 @@ struct QwenChatView: View {
     }
 
     private func loadConversations() {
-        guard let bookFile else { return }
-        if let data = try? Data(contentsOf: bookFile) {
-            guard let stored = try? JSONDecoder().decode([Conversation].self, from: data), !stored.isEmpty else {
-                error = String(localized: "Impossible de lire les conversations enregistrées. Elles n'ont pas été modifiées.")
-                storageError = true
-                return
-            }
-            conversations = stored
+        let initialModel = document == nil ? preferredModel.id : downloads.installed.contains(ModelSpec.qwen3vl4b.id)
+            ? ModelSpec.qwen3vl4b.id : ModelSpec.qwen35chat4b.id
+        guard library.open(key, modelID: initialModel), let first = conversations.first else {
+            error = String(localized: "Impossible de lire les conversations enregistrées. Elles n'ont pas été modifiées.")
+            storageError = true
+            return
         }
-        if conversations.isEmpty {
-            let old = (try? JSONDecoder().decode([QwenChat.Message].self, from: Data(contentsOf: file))) ?? []
-            let initialModel = downloads.installed.contains(ModelSpec.qwen3vl4b.id)
-                ? ModelSpec.qwen3vl4b.id : ModelSpec.qwen35chat4b.id
-            conversations = [Conversation(title: old.first(where: { $0.role == .user })
-                .map { String($0.text.prefix(42)) } ?? "Nouveau chat", modelID: initialModel, messages: old)]
-            saveConversations()
+        // Le fichier du chat libre ne retient pas son modèle : celui de l'écran d'où l'on vient.
+        selectedModelID = document == nil ? preferredModel.id : first.modelID
+        show(first)
+    }
+
+    private func show(_ conversation: ChatConversation) {
+        selectedConversation = conversation.id
+        messages = conversation.messages
+        synced = conversation.messages
+    }
+
+    /// Reprend la copie commune si elle a changé ailleurs ; jamais pendant une réponse, ni par-dessus des messages d'ici.
+    private func adopt() {
+        guard answering == nil, selectedConversation != nil, messages == synced else { return }
+        if let stored {
+            if stored != messages { messages = stored; synced = stored }
+        } else if let first = conversations.first {
+            switchConversation(to: first.id)
         }
-        selectedConversation = conversations[0].id
-        selectedModelID = conversations[0].modelID
-        messages = conversations[0].messages
     }
 
     private func startSelectedModel() async {
@@ -463,10 +465,7 @@ struct QwenChatView: View {
         if !AIChatSettingsStore.models.contains(where: { $0.id == selectedModelID }) {
             notice = String(localized: "Le modèle de cette conversation n'est plus installé : Qwen3-VL 4B prend la suite.")
             selectedModelID = ModelSpec.qwen3vl4b.id
-            if let index = conversations.firstIndex(where: { $0.id == selectedConversation }) {
-                conversations[index].modelID = selectedModelID
-                saveConversations()
-            }
+            if document != nil, let selectedConversation { library.setModel(selectedModelID, of: selectedConversation, in: key) }
         }
         defer { if let notice, error == nil { error = notice } }
         let spec = selectedSpec
@@ -521,10 +520,7 @@ struct QwenChatView: View {
         guard selectedModelID != spec.id, downloads.installed.contains(spec.id), !loading, answering == nil else { return }
         let oldChat = chat
         selectedModelID = spec.id
-        if let index = conversations.firstIndex(where: { $0.id == selectedConversation }) {
-            conversations[index].modelID = spec.id
-            saveConversations()
-        }
+        if document != nil, let selectedConversation { library.setModel(spec.id, of: selectedConversation, in: key) }
         ready = false
         loading = true
         modelSwitch = Task {
@@ -535,13 +531,11 @@ struct QwenChatView: View {
     }
 
     private func switchConversation(to id: UUID) {
-        guard id != selectedConversation else { return }
+        guard id != selectedConversation, let selected = conversations.first(where: { $0.id == id }) else { return }
         save()
         let previousModelID = selectedModelID
-        selectedConversation = id
-        let selected = conversations.first(where: { $0.id == id })
-        selectedModelID = selected?.modelID ?? ModelSpec.qwen3vl4b.id
-        messages = selected?.messages ?? []
+        if document != nil { selectedModelID = selected.modelID }
+        show(selected)
         error = nil
         if previousModelID == selectedModelID { Task { await chat.reset() } }
         else {
@@ -558,12 +552,9 @@ struct QwenChatView: View {
 
     private func newConversation() {
         save()
-        let conversation = Conversation(title: "Nouveau chat", modelID: selectedModelID)
-        conversations.insert(conversation, at: 0)
-        selectedConversation = conversation.id
-        messages = []
+        guard library.add(modelID: selectedModelID, in: key) != nil, let first = conversations.first else { return }
+        show(first)
         error = nil
-        saveConversations()
         Task { await chat.reset() }
     }
 
@@ -769,13 +760,14 @@ struct QwenChatView: View {
         messages.removeLast(2)
         draft = question
         send()
+        // Envoi refusé (une réponse finit ailleurs) : l'échange retiré revient.
+        if answering == nil { messages = synced }
     }
 
     private func renameConversation() {
         let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, let i = conversations.firstIndex(where: { $0.id == selectedConversation }) else { return }
-        conversations[i].title = String(title.prefix(60))
-        saveConversations()
+        guard !title.isEmpty, let selectedConversation else { return }
+        library.rename(selectedConversation, in: key, to: String(title.prefix(60)))
     }
 
     /// Supprime la conversation affichée (après confirmation) ; une autre prend sa place, sinon une vide.
@@ -795,17 +787,18 @@ struct QwenChatView: View {
     private func deleteConversations(_ ids: Set<UUID>) {
         guard !ids.isEmpty else { return }
         let removesShown = selectedConversation.map(ids.contains) ?? false
-        conversations.removeAll { ids.contains($0.id) }
-        guard removesShown else {
-            if conversations.isEmpty { conversations = [Conversation(title: "Nouveau chat", modelID: selectedModelID)] }
-            saveConversations()
+        // Règle diagnostic : succès = fichier réécrit sans elles ; sinon rien n'a été supprimé.
+        let journey = DiagnosticJourney(.chat, "chat_suppression", ref: document.map { DiagnosticCenter.shared.ref($0.id) })
+        do {
+            try library.delete(ids, in: key, modelID: selectedModelID)
+            _ = journey.succeed("chat_suppression", counts: [DiagnosticCount("conversations", ids.count)])
+        } catch {
+            _ = journey.fail("chat_suppression_ecriture", error)
+            self.error = String(localized: "Suppression impossible : \(error.localizedDescription)")
             return
         }
-        if conversations.isEmpty { conversations = [Conversation(title: "Nouveau chat", modelID: selectedModelID)] }
-        let next = conversations[0]
-        selectedConversation = next.id
-        messages = next.messages
-        saveConversations()
+        guard removesShown, let next = conversations.first else { return }
+        show(next)
         if next.modelID == selectedModelID { Task { await chat.reset() } }
         else {
             let oldChat = chat
@@ -850,7 +843,12 @@ struct QwenChatView: View {
 
     private func send() {
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty, ready, answering == nil else { return }
+        guard !prompt.isEmpty else { return }
+        // Avant de choisir où écrire : la conversation a pu changer, ou être supprimée, sur un autre écran.
+        adopt()
+        guard ready, answering == nil, let conversation = selectedConversation else { return }
+        // Un autre écran finit d'y écrire : la question reste dans le champ, sa réponse n'écrase rien.
+        guard library.beginAnswer(conversation) else { return }
         draft = ""
         error = nil
         messages.append(.init(role: .user, text: prompt))
@@ -1014,6 +1012,7 @@ struct QwenChatView: View {
             if messages[index].text.isEmpty { messages[index].text = Self.noAnswer }
             answering = nil
             save()
+            library.endAnswer(conversation)
         }
     }
 
@@ -1024,7 +1023,7 @@ struct QwenChatView: View {
 
     private func exportConversation() {
         if error == Self.exportFailed { error = nil }
-        let title = conversations.first { $0.id == selectedConversation }?.title ?? "Chat"
+        let title = document == nil ? "Chat" : conversations.first { $0.id == selectedConversation }?.title ?? "Chat"
         let text = ChatExport.markdown(title: title, document: document?.title, date: Date(),
                                        turns: messages.map { m in
                                            // Sans réponse (même après une erreur pendant la réflexion), l'avis affiché est exporté.
@@ -1079,26 +1078,12 @@ struct QwenChatView: View {
         }
     }
 
+    /// Enregistre les messages affichés s'ils ont changé ici : un écran resté ouvert sans rien écrire ne réécrit rien.
     private func save() {
-        if document != nil {
-            guard let index = conversations.firstIndex(where: { $0.id == selectedConversation }) else { return }
-            conversations[index].messages = messages
-            if conversations[index].title == "Nouveau chat", let first = messages.first(where: { $0.role == .user }) {
-                conversations[index].title = String(first.text.prefix(42))
-            }
-            saveConversations()
-            return
-        }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(messages).write(to: file, options: .atomic)
+        guard messages != synced || library.unsaved.contains(key), let selectedConversation else { return }
+        library.setMessages(messages, of: selectedConversation, in: key)
+        synced = messages
     }
-
-    private func saveConversations() {
-        guard let bookFile else { return }
-        try? FileManager.default.createDirectory(at: bookFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(conversations).write(to: bookFile, options: .atomic)
-    }
-
 }
 
 /// Feuille de partage d'iOS présentée sur le contrôleur visible le plus haut (fenêtre OCR, feuilles empilées) :

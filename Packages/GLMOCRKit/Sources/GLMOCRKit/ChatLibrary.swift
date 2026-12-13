@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import Combine
+import Foundation
+
+/// Une conversation enregistrée. Mêmes clés que les fichiers d'avant PLAN-FENETRES-APP-001 ; `updatedAt` est facultatif
+/// et absent des conversations plus anciennes (la date n'était pas enregistrée : on ne l'invente pas).
+public struct ChatConversation: Codable, Identifiable, Equatable, Sendable {
+    /// Titre par défaut, gardé en français dans le fichier : c'est lui qu'on reconnaît pour le remplacer.
+    public static let untitled = "Nouveau chat"
+
+    public var id = UUID()
+    public var title: String
+    public var modelID: String
+    public var messages: [QwenChat.Message]
+    /// Dernier changement des messages (ni renommage, ni changement de modèle).
+    public var updatedAt: Date?
+
+    public init(title: String = untitled, modelID: String, messages: [QwenChat.Message] = []) {
+        self.title = title
+        self.modelID = modelID
+        self.messages = messages
+    }
+}
+
+/// Conversations du chat : **une seule copie en mémoire par livre**, partagée par tous les écrans, et seule porte vers
+/// les fichiers (PLAN-FENETRES-APP-001, E1). Avant, chaque écran gardait sa copie et réécrivait tout le fichier : deux
+/// écrans ouverts sur le même livre s'effaçaient des messages.
+///
+/// Fichiers (formats inchangés) : `book-<id>.json` (liste de conversations), `qwen.json` (messages du chat libre) et
+/// `qwen-<id>.json`, l'ancien fil unique d'un livre, lu s'il n'existe rien d'autre et jamais réécrit.
+///
+/// Invariants : lire ne crée ni ne modifie aucun fichier ; un fichier présent mais illisible n'est jamais réécrit.
+/// Tout passe par le fil principal, donc les écritures d'un livre se suivent toujours dans l'ordre.
+@MainActor
+public final class ChatLibrary: ObservableObject {
+    public enum Key: Hashable, Sendable {
+        case book(String), free
+
+        public var documentId: String? { if case .book(let id) = self { return id } else { return nil } }
+    }
+
+    public enum Operation: Sendable { case read, write }
+
+    @Published public private(set) var conversations: [Key: [ChatConversation]] = [:]
+    /// Livres dont la dernière écriture a échoué : la mémoire est en avance sur le fichier jusqu'à la prochaine réussie.
+    @Published public private(set) var unsaved: Set<Key> = []
+    private var answering: Set<UUID> = []
+    private let folder: URL
+    private let onFailure: (Operation, Error, Key) -> Void
+
+    public init(folder: URL, onFailure: @escaping (Operation, Error, Key) -> Void) {
+        self.folder = folder
+        self.onFailure = onFailure
+    }
+
+    // MARK: Lire
+
+    /// Charge les conversations d'un livre, une fois. Sans rien d'enregistré : une conversation vide, en mémoire seulement.
+    /// `false` : fichier présent mais illisible ; rien n'est chargé, donc rien ne pourra être écrit par-dessus.
+    public func open(_ key: Key, modelID: String) -> Bool {
+        guard conversations[key] == nil else { return true }
+        do {
+            let stored = try Self.read(key, in: folder, modelID: modelID)
+            conversations[key] = stored.isEmpty ? [ChatConversation(modelID: modelID)] : stored
+            return true
+        } catch {
+            onFailure(.read, error, key)
+            return false
+        }
+    }
+
+    nonisolated static func read(_ key: Key, in folder: URL, modelID: String) throws -> [ChatConversation] {
+        switch key {
+        case .free:
+            return try thread(at: folder.appendingPathComponent("qwen.json"), modelID: modelID)
+        case .book(let id):
+            if let data = try data(at: folder.appendingPathComponent("book-\(id).json")) {
+                return try JSONDecoder().decode([ChatConversation].self, from: data)
+            }
+            return try thread(at: folder.appendingPathComponent("qwen-\(id).json"), modelID: modelID)
+        }
+    }
+
+    private nonisolated static func thread(at url: URL, modelID: String) throws -> [ChatConversation] {
+        guard let data = try data(at: url) else { return [] }
+        let messages = try JSONDecoder().decode([QwenChat.Message].self, from: data)
+        return messages.isEmpty ? [] : [ChatConversation(title: title(of: messages), modelID: modelID, messages: messages)]
+    }
+
+    /// `nil` seulement si le fichier n'existe pas : toute autre panne doit empêcher d'écrire par-dessus.
+    private nonisolated static func data(at url: URL) throws -> Data? {
+        do { return try Data(contentsOf: url) }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
+    }
+
+    private nonisolated static func title(of messages: [QwenChat.Message]) -> String {
+        messages.first { $0.role == .user }.map { String($0.text.prefix(42)) } ?? ChatConversation.untitled
+    }
+
+    // MARK: Écrire
+
+    /// Messages d'une conversation. Sans effet si elle a été supprimée entre-temps (réponse arrêtée trop tard).
+    public func setMessages(_ messages: [QwenChat.Message], of id: UUID, in key: Key, at date: Date = Date()) {
+        change(id, in: key) { conversation in
+            guard conversation.messages != messages else { return }
+            conversation.messages = messages
+            conversation.updatedAt = date
+            if conversation.title == ChatConversation.untitled { conversation.title = Self.title(of: messages) }
+        }
+    }
+
+    public func rename(_ id: UUID, in key: Key, to title: String) {
+        change(id, in: key) { $0.title = title }
+    }
+
+    public func setModel(_ modelID: String, of id: UUID, in key: Key) {
+        change(id, in: key) { $0.modelID = modelID }
+    }
+
+    /// Nouvelle conversation en tête de liste ; `nil` si le livre n'est pas chargé.
+    public func add(modelID: String, in key: Key) -> UUID? {
+        guard let list = conversations[key] else { return nil }
+        let conversation = ChatConversation(modelID: modelID)
+        store([conversation] + list, in: key)
+        return conversation.id
+    }
+
+    /// Supprime des conversations ; la liste n'est jamais vide. Écriture impossible : rien n'est supprimé, l'erreur est levée.
+    public func delete(_ ids: Set<UUID>, in key: Key, modelID: String) throws {
+        guard let list = conversations[key] else { return }
+        var rest = list.filter { !ids.contains($0.id) }
+        guard rest.count < list.count else { return }
+        if rest.isEmpty { rest = [ChatConversation(modelID: modelID)] }
+        try write(rest, in: key)
+        conversations[key] = rest
+        unsaved.remove(key)
+    }
+
+    private func change(_ id: UUID, in key: Key, _ edit: (inout ChatConversation) -> Void) {
+        guard var list = conversations[key], let index = list.firstIndex(where: { $0.id == id }) else { return }
+        edit(&list[index])
+        // Inchangée : aucune écriture, sauf s'il reste un enregistrement raté à rattraper.
+        guard list != conversations[key] || unsaved.contains(key) else { return }
+        store(list, in: key)
+    }
+
+    /// La mémoire change même si l'écriture échoue : l'écran garde la réponse, et la prochaine écriture réessaie tout.
+    private func store(_ list: [ChatConversation], in key: Key) {
+        conversations[key] = list
+        do {
+            try write(list, in: key)
+            unsaved.remove(key)
+        } catch {
+            unsaved.insert(key)
+            onFailure(.write, error, key)
+        }
+    }
+
+    private func write(_ list: [ChatConversation], in key: Key) throws {
+        let data: Data, name: String
+        switch key {
+        case .free: (data, name) = (try JSONEncoder().encode(list.first?.messages ?? []), "qwen.json")
+        case .book(let id): (data, name) = (try JSONEncoder().encode(list), "book-\(id).json")
+        }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try data.write(to: folder.appendingPathComponent(name), options: .atomic)
+    }
+
+    // MARK: Une seule réponse à la fois par conversation
+
+    /// `false` si un autre écran y écrit encore une réponse (arrêt en cours) : sa fin écraserait la nouvelle question.
+    public func beginAnswer(_ id: UUID) -> Bool { answering.insert(id).inserted }
+    public func endAnswer(_ id: UUID) { answering.remove(id) }
+}
