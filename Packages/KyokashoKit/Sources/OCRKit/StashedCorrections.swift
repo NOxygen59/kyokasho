@@ -63,13 +63,16 @@ public enum StashedCorrections {
             // attend ; ni posée ailleurs, ni retirée.
             if let target, page.lines[target].originalText != nil, page.lines[target].text == candidate.entry.corrected { continue }
             guard let index = target.flatMap({ isFree($0) ? $0 : nil }) ?? same.first(where: isFree) else { continue }
-            appliedPerFile[candidate.file, default: []].append(candidate.entry)
             result.lines[index] = result.lines[index].acceptingCorrection(candidate.entry.corrected)
+            // Texte relu déjà égal à la correction : la ligne est marquée corrigée, mais rien ne la dit occupée. L'entrée
+            // attend, sinon une autre correction posée sur cette ligne la ferait perdre.
+            guard result.lines[index].originalText != nil else { continue }
+            appliedPerFile[candidate.file, default: []].append(candidate.entry)
             applied += 1
         }
         // « Une correction appliquée est retirée du dossier, les autres restent » : fichier par
         // fichier, un seul passage, une fois le résultat enregistré.
         let commit = { for (file, entries) in appliedPerFile { aside.removeApplied(documentId: documentId, file: file, entries: entries) } }
-        return applied > 0 ? (result, applied, commit) : nil
+        return result == page ? nil : (result, applied, commit)
     }
 }

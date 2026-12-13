@@ -123,6 +123,22 @@ final class StashedCorrectionsT6Tests: XCTestCase {
         XCTAssertNil(StashedCorrections.applied(to: edited, documentId: "attente", pageIndex: 0))
         XCTAssertEqual(pending("attente").map(\.original), ["対"])
 
+        // Correction égale au texte relu (对 corrigé en 対, relu 対) : marquée, mais gardée dans le dossier (passage 5).
+        raw = page(["对", "対", "対"])
+        raw.lines[0] = raw.lines[0].acceptingCorrection("対")
+        raw.lines[1] = raw.lines[1].acceptingCorrection("対。")
+        try keep(StashedCorrections.entries(of: raw), "égale")
+        let single = try XCTUnwrap(StashedCorrections.applied(to: page(["対"]), documentId: "égale", pageIndex: 0))
+        single.commit()
+        XCTAssertEqual(single.page.lines.map(\.text), ["対。"])
+        XCTAssertEqual(pending("égale").map(\.original), ["对"])
+        XCTAssertNil(StashedCorrections.applied(to: single.page, documentId: "égale", pageIndex: 0))
+        XCTAssertEqual(pending("égale").map(\.original), ["对"])
+        let back = try XCTUnwrap(StashedCorrections.applied(to: page(["对"]), documentId: "égale", pageIndex: 0))
+        back.commit()
+        XCTAssertEqual(back.page.lines.map(\.text), ["対"])
+        XCTAssertEqual(pending("égale"), [])
+
         // Arrêt avant le vidage : la page déjà corrigée repasse, rien n'est posé ailleurs, l'entrée reste dans le dossier.
         let ranked = KeptCorrection(original: "同上", corrected: "同前", rank: 1)
         try keep([ranked], "rejeu")
