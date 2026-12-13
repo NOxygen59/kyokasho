@@ -25,13 +25,20 @@ SLOT = f"{KIT}/ModelSlot.swift"
 CALLERS = [f"{KIT}/QwenChat.swift", f"{KIT}/OvisOCR2.swift", f"{KIT}/TermExtractor.swift"]
 
 # Amendement du 13/12/2026 (revue Codex P-29 E2, B1) : `QwenChat.stop()` attend la fin du calcul avant de rendre le modèle.
-# Seules ces lignes s'ajoutent ; sans elles, le fichier est celui de la base.
+# Seules ces lignes changent ; sans elles, le fichier est celui de la base.
 CHAT_STOP = [
+    ("import ReaderCore\nimport os\n", "import ReaderCore\n"),
     ("    /// Dernière réponse demandée : elle tient la session, donc le modèle, jusqu'à sa fin, même annulée.\n"
-     "    private var producing: Task<Void, Never>?\n", ""),
-    ("            producing = task\n", ""),
+     "    private var producing: (task: Task<Void, Never>, stopped: OSAllocatedUnfairLock<Bool>)?\n", ""),
+    ("            let stopped = OSAllocatedUnfairLock(initialState: false)\n", ""),
+    ("                            // Jamais `task.cancel()` : avant le premier morceau, la tâche de MLX ne tient pas encore la\n"
+     "                            // session et survivrait à `synchronize()`, modèle en main. Un morceau reçu prouve qu'elle la tient.\n"
+     "                            if stopped.withLock({ $0 }) { throw CancellationError() }\n",
+     "                            try Task.checkCancellation()\n"),
+    ("            producing = (task, stopped)\n            continuation.onTermination = { _ in stopped.withLock { $0 = true } }",
+     "            continuation.onTermination = { _ in task.cancel() }"),
     (", une fois le calcul en cours vraiment fini.", "."),
-    ("        producing?.cancel()\n        await producing?.value\n        producing = nil\n"
+    ("        producing?.stopped.withLock { $0 = true }\n        await producing?.task.value\n        producing = nil\n"
      "        // MLX calcule dans sa propre tâche, qui finit un peu après l'annulation.\n"
      "        await session?.synchronize()\n", ""),
 ]

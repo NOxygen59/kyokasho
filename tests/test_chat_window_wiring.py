@@ -42,9 +42,12 @@ class ChatWindowWiringTests(unittest.TestCase):
 
     def test_the_model_is_released_only_once_the_computation_is_over(self):
         engine = (APP.parent / "Packages/GLMOCRKit/Sources/GLMOCRKit/QwenChat.swift").read_text(encoding="utf-8")
-        self.assertIn("producing = task", engine)
+        self.assertIn("producing = (task, stopped)", engine)
+        # Annuler la tâche laisserait MLX démarrer après `synchronize()` (revue Codex, passage 3).
+        self.assertNotIn("task.cancel() }", engine)
+        self.assertIn("if stopped.withLock({ $0 }) { throw CancellationError() }", engine)
         stop = engine[engine.index("    public func stop() async {"):]
-        steps = ["producing?.cancel()", "await producing?.value", "await session?.synchronize()", "session = nil",
+        steps = ["producing?.stopped.withLock { $0 = true }", "await producing?.task.value", "await session?.synchronize()", "session = nil",
                  "GLMModel.shared.release()", "GLMModel.shared.unload("]
         self.assertEqual(sorted(steps, key=stop.index), steps)
 

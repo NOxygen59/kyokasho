@@ -6,6 +6,7 @@ import MLX
 import MLXLMCommon
 import OCRKit
 import ReaderCore
+import os
 
 /// Conversation avec Qwen3-VL-4B (le seul de nos modèles fait pour discuter ; OvisOCR2 et GLM-OCR ne font que lire).
 /// `start` charge le modèle et le **garde** tant que la conversation est ouverte (compté comme utilisé : jamais
@@ -41,7 +42,7 @@ public final class QwenChat: @unchecked Sendable {
     private var session: ChatSession?
     private var holding = false
     /// Dernière réponse demandée : elle tient la session, donc le modèle, jusqu'à sa fin, même annulée.
-    private var producing: Task<Void, Never>?
+    private var producing: (task: Task<Void, Never>, stopped: OSAllocatedUnfairLock<Bool>)?
 
     public init(store: ModelStore = .shared, model: ModelSpec = .qwen3vl4b) {
         self.store = store
@@ -104,11 +105,14 @@ public final class QwenChat: @unchecked Sendable {
             return AsyncThrowingStream { $0.finish(throwing: OCRError.engineFailed(String(localized: "Conversation pas démarrée.", bundle: .main))) }
         }
         return AsyncThrowingStream { continuation in
+            let stopped = OSAllocatedUnfairLock(initialState: false)
             let task = Task {
                 do {
                     try await withError {
                         for try await chunk in session.streamResponse(to: prompt) {
-                            try Task.checkCancellation()
+                            // Jamais `task.cancel()` : avant le premier morceau, la tâche de MLX ne tient pas encore la
+                            // session et survivrait à `synchronize()`, modèle en main. Un morceau reçu prouve qu'elle la tient.
+                            if stopped.withLock({ $0 }) { throw CancellationError() }
                             continuation.yield(chunk)
                         }
                     }
@@ -117,8 +121,8 @@ public final class QwenChat: @unchecked Sendable {
                     continuation.finish(throwing: error)
                 }
             }
-            producing = task
-            continuation.onTermination = { _ in task.cancel() }
+            producing = (task, stopped)
+            continuation.onTermination = { _ in stopped.withLock { $0 = true } }
         }
     }
 
@@ -127,8 +131,8 @@ public final class QwenChat: @unchecked Sendable {
 
     /// Écran quitté : modèle rendu et déchargé (la mémoire revient à l'iPad), une fois le calcul en cours vraiment fini.
     public func stop() async {
-        producing?.cancel()
-        await producing?.value
+        producing?.stopped.withLock { $0 = true }
+        await producing?.task.value
         producing = nil
         // MLX calcule dans sa propre tâche, qui finit un peu après l'annulation.
         await session?.synchronize()
