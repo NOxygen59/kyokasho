@@ -8,10 +8,14 @@ import Foundation
 public struct KeptCorrection: Codable, Hashable, Sendable {
     public var original: String
     public var corrected: String
+    /// Rang de la ligne (0 = première) parmi celles de la page où l'OCR avait lu ce même texte. `nil` : texte unique, ou
+    /// fichier écrit avant ce champ.
+    public var rank: Int?
 
-    public init(original: String, corrected: String) {
+    public init(original: String, corrected: String, rank: Int? = nil) {
         self.original = original
         self.corrected = corrected
+        self.rank = rank
     }
 }
 
@@ -106,7 +110,7 @@ public final class CorrectionAsideStore: @unchecked Sendable {
         let engineName = engine.allSatisfy { $0.isLetter || $0.isNumber || "_-.".contains($0) } ? engine : "moteur"
         var hash: UInt64 = 0xcbf29ce484222325
         for entry in entries {
-            for byte in Array((entry.original + "\u{1}" + entry.corrected + "\u{2}").utf8) {
+            for byte in Array((entry.original + "\u{1}" + entry.corrected + (entry.rank.map { "\u{1}\($0)" } ?? "") + "\u{2}").utf8) {
                 hash = (hash ^ UInt64(byte)) &* 0x100000001b3
             }
         }

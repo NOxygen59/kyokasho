@@ -17,7 +17,21 @@ import ReaderCore
 /// corrigé si on lui servait le texte d'une version antérieure. Une entrée restée dans le dossier
 /// après un arrêt au pire moment ne s'applique jamais deux fois : la ligne déjà corrigée (son
 /// `originalText` est posé) ne concorde plus avec le texte lu d'origine.
-enum StashedCorrections {
+///
+/// Lignes au même texte lu (« 同上 » répété) : le rang gardé désigne la bonne. Si elle n'existe plus ou porte déjà une
+/// correction, la première libre la reçoit, comme avant ce rang.
+public enum StashedCorrections {
+    /// Lignes corrigées à la main d'un résultat, à mettre de côté.
+    public static func entries(of page: OCRPage) -> [KeptCorrection] {
+        let read = page.lines.map { JapaneseOCRText.normalize($0.originalText ?? $0.text) }
+        return page.lines.indices.compactMap { index in
+            guard let original = page.lines[index].originalText else { return nil }
+            let same = read.indices.filter { read[$0] == read[index] }
+            return KeptCorrection(original: original, corrected: page.lines[index].text,
+                                  rank: same.count > 1 ? same.firstIndex(of: index) : nil)
+        }
+    }
+
     /// Applique les corrections mises de côté à un nouveau résultat. Retourne la page corrigée
     /// et le nombre de corrections appliquées, ou `nil` si rien ne concorde (le dossier peut
     /// très bien ne pas exister : le document n'a pas été remplacé).
@@ -37,8 +51,13 @@ enum StashedCorrections {
             // Analyse avant candidate 1.5.5 (DeepSeek #2) : le texte relu est normalisé (table T6), le texte mis
             // de côté peut ne pas l'être (correction faite avant 1.5.5) : les deux formes sont acceptées.
             let original = candidate.entry.original, normalizedOriginal = JapaneseOCRText.normalize(original)
-            guard let index = result.lines.firstIndex(where: { $0.originalText == nil && ($0.text == original || $0.text == normalizedOriginal) })
-            else { continue }
+            let same = result.lines.indices.filter {
+                let read = result.lines[$0].originalText ?? result.lines[$0].text
+                return read == original || read == normalizedOriginal
+            }
+            let free = same.filter { result.lines[$0].originalText == nil }
+            let ranked = candidate.entry.rank.flatMap { same.indices.contains($0) ? same[$0] : nil }
+            guard let index = ranked.flatMap({ free.contains($0) ? $0 : nil }) ?? free.first else { continue }
             result.lines[index] = result.lines[index].acceptingCorrection(candidate.entry.corrected)
             applied += 1
             appliedPerFile[candidate.file, default: []].insert(candidate.entry)

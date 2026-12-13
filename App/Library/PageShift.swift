@@ -939,9 +939,7 @@ enum PageShift {
             Diagnostics.failure("corrections_resultat_illisible", error: error, documentId: sourceDocumentId, once: true)
             return
         }
-        let entries = page.lines.compactMap { line in
-            line.originalText.map { KeptCorrection(original: $0, corrected: line.text) }
-        }
+        let entries = StashedCorrections.entries(of: page)
         try CorrectionAsideStore.shared.keep(pageIndex: pageIndex, engine: engine, entries: entries,
                                              documentId: newDocumentId, sourceDocumentId: sourceDocumentId)
     }

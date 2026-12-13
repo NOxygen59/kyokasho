@@ -28,4 +28,40 @@ final class StashedCorrectionsT6Tests: XCTestCase {
         stashed.commit()
         XCTAssertTrue(CorrectionAsideStore.shared.pendingCorrections(documentId: "doc", pageIndex: 0, engine: "vision").isEmpty)
     }
+
+    /// Deux lignes identiques dans la page : la correction revient sur la ligne corrigée, pas sur la première.
+    func testCorrectionReturnsToTheSameOneOfTwoIdenticalLines() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("aside-s6-" + UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let previous = CorrectionAsideStore.shared
+        CorrectionAsideStore.shared = CorrectionAsideStore(root: root)
+        defer { CorrectionAsideStore.shared = previous }
+        let box = NormBox(x: 0, y: 0, w: 1, h: 1)
+        func page(_ texts: [String]) -> OCRPage {
+            var page = OCRPage(engine: "vision", lines: [], durationMs: 1)
+            page.lines = texts.map {
+                OCRLine(text: $0, box: box, charBoxes: CharacterLayout.proportional($0, in: box, vertical: false),
+                        measuredCharBoxes: true, vertical: false, confidence: 0.9)
+            }
+            return page
+        }
+        func texts(_ kept: [KeptCorrection], on fresh: [String], doc: String) throws -> [String] {
+            try CorrectionAsideStore.shared.keep(pageIndex: 0, engine: "vision", entries: kept, documentId: doc, sourceDocumentId: "ancien")
+            return try XCTUnwrap(StashedCorrections.applied(to: page(fresh), documentId: doc, pageIndex: 0)).page.lines.map(\.text)
+        }
+        var old = page(["同上", "床", "同上"])
+        old.lines[1] = old.lines[1].acceptingCorrection("床材")
+        old.lines[2] = old.lines[2].acceptingCorrection("同上。")
+        let kept = StashedCorrections.entries(of: old)
+        XCTAssertEqual(kept.map(\.rank), [nil, 1], "texte unique : fichier inchangé")
+        XCTAssertEqual(try texts(kept, on: ["同上", "床", "同上"], doc: "a"), ["同上", "床材", "同上。"])
+        // La deuxième n'existe plus : la correction n'est pas perdue.
+        XCTAssertEqual(try texts(kept, on: ["同上", "床"], doc: "b"), ["同上。", "床材"])
+        // Fichier d'avant ce rang : comme avant.
+        let former = try JSONDecoder().decode([KeptCorrection].self, from: Data(#"[{"original":"同上","corrected":"同上。"}]"#.utf8))
+        XCTAssertEqual(try texts(former, on: ["同上", "同上"], doc: "c"), ["同上。", "同上"])
+        // Les deux corrigées différemment.
+        old.lines[0] = old.lines[0].acceptingCorrection("同前")
+        XCTAssertEqual(try texts(StashedCorrections.entries(of: old), on: ["同上", "床", "同上"], doc: "d"), ["同前", "床材", "同上。"])
+    }
 }
