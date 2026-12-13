@@ -365,6 +365,32 @@ extension PageShiftRecoveryTests {
         }
     }
 
+    /// S7 bis — même arrêt pour les pages en boucle gardées (repérées, écartées, à réexaminer), même sans aucun vote.
+    func testS7LoopPageOutsideTheDocumentStopsTheAddition() async throws {
+        func scan(_ pages: [Int]) -> RepetitionDetector.Scan {
+            RepetitionDetector.scan(pages: pages, readers: ["ovisocr2"], ocrReader: "ovisocr2",
+                                    read: { _, _ in String(repeating: "の", count: 100) }, corrected: { _ in false })
+        }
+        for kind in ["repérée", "écartée", "à réexaminer"] {
+            try await withFixture { model, doc, root in
+                let card = try seed(model, doc)
+                let url = DocumentAnalysisService.folder.appendingPathComponent(doc.id + ".json")
+                var report = DocumentAnalysis(documentId: doc.id)
+                report.loopCheck = LoopCheck(date: Date(), scan: scan(kind == "repérée" ? [7] : []))
+                if kind == "écartée" { report.loopRejected = scan([7]).loops }
+                if kind == "à réexaminer" { report.loopCheck?.pending = [7] }
+                let bytes = try JSONEncoder().encode(report)
+                try bytes.write(to: url)
+                let merged = root.appendingPathComponent("input.pdf")
+                try writePDF(merged, pages: 4)
+                await assertThrowsAsync({ try await PageShift.apply(model, document: doc, merged: merged, offset: 2, newCount: 4) }, kind)
+                XCTAssertEqual(try Data(contentsOf: url), bytes, kind)
+                XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(journalName).path), kind)
+                _ = card
+            }
+        }
+    }
+
     // MARK: Reprise (R) — après reprise, `verify` passe : rien de perdu, rien de décalé deux fois.
 
     /// R1 — interruption au point a, reprise interrompue au point b, puis reprise libre : 14 × 13 = 182 couples.

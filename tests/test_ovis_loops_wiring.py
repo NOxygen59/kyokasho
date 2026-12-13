@@ -81,7 +81,14 @@ class OvisLoopsWiringTests(unittest.TestCase):
         # Revue Codex B1 : seule l'absence certaine du fichier commence un rapport ; analyse et recherche passent par là.
         self.assertEqual(SERVICE.count("save(DocumentAnalysis(documentId: id))"), 1)
         ensure = SERVICE[SERVICE.index("    private func ensureReport("):SERVICE.index("    func update(_ id: String")]
-        self.assertIn("catch where DiagnosticFileError.isMissing(error) {\n            save(DocumentAnalysis(documentId: id))", ensure)
+        self.assertIn("catch where DiagnosticFileError.isMissing(error) {\n            return save(DocumentAnalysis(documentId: id))", ensure)
+        # Passage 2, B3 : une écriture refusée n'est jamais montrée comme gardée.
+        save = SERVICE[SERVICE.index("    private func save("):SERVICE.index("    private func setError(")]
+        self.assertLess(save.index("return false"), save.index("cache[r.documentId] = r"))
+        self.assertIn("change(&r)\n        return save(r)", SERVICE)
+        self.assertIn('journey.fail("boucles_enregistrement", cause: .ecriture)', VIEW)
+        # Passage 2, B1 : un rapport sans vote ne devient pas une « analyse » d'une seule page.
+        self.assertIn("for p in reread.keys.sorted() where self?.report(for: id)?.pages.isEmpty == false {", RETRY)
         start = SERVICE[SERVICE.index("    func start(_ document:"):]
         self.assertLess(start.index("guard ensureReport(id) else { return }"), start.index("progress = Progress("))
         self.assertIn("mapping.target(of:))", read("App/Library/PageShift.swift"))

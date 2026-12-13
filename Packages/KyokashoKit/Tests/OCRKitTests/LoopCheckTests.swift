@@ -30,7 +30,7 @@ final class LoopCheckTests: XCTestCase {
         XCTAssertEqual(report.reliabilityPercent, 50)
         XCTAssertEqual(report.reliability(of: report.pages[1]!), 0)
         // Page relue sans boucle : seul son résultat change.
-        report.loopCheck?.replace([1], with: scan([1: ["ovis": "直した本文です。"]]).loops, checked: Date(timeIntervalSince1970: 9))
+        report.loopCheck?.replace([1], with: scan([1: ["ovis": "直した本文です。"]]), checked: Date(timeIntervalSince1970: 9))
         XCTAssertEqual(report.loops, [])
         XCTAssertEqual(report.reliabilityPercent, 100)
         XCTAssertEqual(report.loopCheck?.date, Date(timeIntervalSince1970: 0), "« Dernière vérification » reste la recherche complète")
@@ -81,7 +81,7 @@ final class LoopCheckTests: XCTestCase {
         XCTAssertEqual(report.loopCheck?.pending, [0])
         report.moveLoops { $0 + 2 }
         XCTAssertEqual(report.loopCheck?.pending, [2])
-        report.loopCheck?.replace([2, 3], with: [], checked: Date())
+        report.loopCheck?.replace([2, 3], with: scan([:]), checked: Date())
         XCTAssertNil(report.loopCheck?.pending)
     }
 
@@ -89,6 +89,15 @@ final class LoopCheckTests: XCTestCase {
         var report = report([1: ["ovis": loop], 4: ["ovis": loop]])
         report.moveLoops { $0 == 1 ? nil : $0 + 2 }
         XCTAssertEqual(report.loops.map(\.page), [6])
+    }
+
+    func testEmptyBookReadLaterIsNoLongerEmpty() {
+        var check = LoopCheck(date: Date(), scan: scan([:]))
+        XCTAssertEqual(check.examined, 0)
+        check.late = true
+        check.replace([0], with: scan([0: ["ovis": "本文です。"]]), checked: Date())
+        XCTAssertEqual(check.examined, 1)
+        XCTAssertNil(check.late)
     }
 
     func testHistoryKeepsTheLastTwenty() {

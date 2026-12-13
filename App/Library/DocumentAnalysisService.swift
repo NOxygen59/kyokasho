@@ -62,16 +62,20 @@ final class DocumentAnalysisService: ObservableObject {
         return r
     }
 
-    private func save(_ r: DocumentAnalysis) {
-        cache[r.documentId] = r
+    /// Faux : rien n'est enregistré, et l'app continue de montrer ce qui est sur le disque.
+    @discardableResult
+    private func save(_ r: DocumentAnalysis) -> Bool {
+        defer { revision += 1 }
         do {
             try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
             try JSONEncoder().encode(r).write(to: Self.folder.appendingPathComponent("\(r.documentId).json"), options: .atomic)
         } catch {
             Diagnostics.failure("analyse_rapport_ecriture", zone: .analyse, error: error, documentId: r.documentId)
             setError(String(localized: "Le rapport d'analyse n'a pas pu être enregistré."), for: r.documentId)
+            return false
         }
-        revision += 1
+        cache[r.documentId] = r
+        return true
     }
 
     private func setError(_ message: String, for documentId: String) {
@@ -82,7 +86,7 @@ final class DocumentAnalysisService: ObservableObject {
     /// Relit le rapport enregistré, le modifie et le réenregistre (jamais une copie périmée).
     func setCorrectionError(_ message: String?) { lastError = message }
 
-    /// Commence le rapport d'un livre jamais analysé. Faux : un rapport est là mais illisible ; il n'est jamais remplacé.
+    /// Commence le rapport d'un livre jamais analysé. Faux : écriture refusée, ou rapport présent mais illisible, jamais remplacé.
     private func ensureReport(_ id: String) -> Bool {
         if report(for: id) != nil { return true }
         do {
@@ -90,8 +94,7 @@ final class DocumentAnalysisService: ObservableObject {
             _ = try JSONDecoder().decode(DocumentAnalysis.self, from: data)
             return true
         } catch where DiagnosticFileError.isMissing(error) {
-            save(DocumentAnalysis(documentId: id))
-            return true
+            return save(DocumentAnalysis(documentId: id))
         } catch {
             Diagnostics.failure("analyse_rapport_lecture", zone: .analyse, error: error, documentId: id)
             setError(String(localized: "Le rapport d'analyse de ce livre est illisible : rien n'a été changé."), for: id)
@@ -105,8 +108,7 @@ final class DocumentAnalysisService: ObservableObject {
         if creating, !ensureReport(id) { return false }
         guard var r = report(for: id) else { return false }
         change(&r)
-        save(r)
-        return true
+        return save(r)
     }
 
     /// Numéro de la dernière recherche de boucles : une recherche plus récente, des pages déplacées ou l'oubli du livre
@@ -421,8 +423,9 @@ final class DocumentAnalysisService: ObservableObject {
             }
             if !pages.isEmpty { await Self.unload(ovis) }
             // 2. Vote des pages relues, même après un arrêt : l'ancien vote jugeait l'ancienne lecture. Livre jamais analysé :
-            // aucun vote à refaire, et un rapport d'une seule page passerait pour l'analyse du livre (`update` ne fait rien).
-            for p in reread.keys.sorted() {
+            // aucun vote à refaire, et un rapport d'une seule page passerait pour l'analyse du livre. Son rapport peut exister
+            // sans vote (résultat des boucles, ou votes effacés) : seuls les votes comptent (revue Codex, passage 2, B1).
+            for p in reread.keys.sorted() where self?.report(for: id)?.pages.isEmpty == false {
                 await self?.vote(p, documentId: id, base: base[p], error: nil, dictionary: dictionary)
             }
             // 3. Traductions. Une page à la lecture refusée garde aussi les siennes.

@@ -23,9 +23,11 @@ extension DocumentAnalysisService {
     }
 
     /// Recherche complète finie. `started` : un texte écrit pendant la recherche sera réexaminé. Faux : rien n'est publié,
-    /// la recherche est périmée (`search`, voir `beginLoopSearch`) ou le rapport illisible.
+    /// la recherche est périmée (`search`, voir `beginLoopSearch`) ou le rapport n'a pas pu être enregistré.
     func recordLoopSearch(_ scan: RepetitionDetector.Scan, started: Date, search: Int, documentId: String) -> Bool {
         guard loopSearches[documentId] == search, !PageShift.isBusy(documentId) else { return false }
+        // Aucun texte : un livre jamais cherché reste sans rapport ; sinon l'ancien résultat ne vaut plus.
+        if scan.examined == 0, scan.unreadable == 0, report(for: documentId)?.loopCheck == nil { return true }
         return update(documentId, creating: true) {
             $0.loopCheck = LoopCheck(date: started, scan: scan)
             $0.recordLoops(.init(date: started, kind: .search, pages: $0.loops.count))
@@ -43,6 +45,9 @@ extension DocumentAnalysisService {
                 .union(before.pending ?? [])
         } catch {
             Diagnostics.failure("boucles_actualisation", zone: .analyse, error: error, documentId: documentId, once: true)
+            if loopSearches[documentId] == search, before.late != true, report(for: documentId)?.loopCheck == before {
+                update(documentId) { $0.loopCheck?.late = true }
+            }
             return
         }
         let pages = changed.union(before.pages.map(\.page))
@@ -53,10 +58,10 @@ extension DocumentAnalysisService {
         if found.unreadable > 0 {
             // L'ancien résultat reste, dit incomplet ; `checked` ne bouge pas, la prochaine ouverture réessaie.
             Diagnostics.failure("boucles_actualisation", zone: .analyse, error: CocoaError(.fileReadUnknown), documentId: documentId, once: true)
-            check.late = found.unreadable
+            check.late = true
             guard check != before else { return }
         } else {
-            check.replace(pages, with: found.loops, checked: started)
+            check.replace(pages, with: found, checked: started)
             guard !changed.isEmpty || check.pages != before.pages || before.late != nil else { return }
         }
         update(documentId) { $0.loopCheck = check }

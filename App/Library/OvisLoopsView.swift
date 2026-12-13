@@ -106,9 +106,13 @@ struct OvisLoopsView: View {
                     ProgressView()
                 } else if let check = report?.loopCheck {
                     // Revue Codex B1 : une recherche qui n'a pas pu tout lire ne se dit jamais complète.
-                    let unreadable = max(check.unreadable, check.late ?? 0)
-                    if unreadable > 0 {
-                        Text("Recherche incomplète : \(unreadable) texte(s) illisible(s).").foregroundStyle(.orange)
+                    if check.unreadable > 0 {
+                        Text("Recherche incomplète : \(check.unreadable) texte(s) illisible(s).").foregroundStyle(.orange)
+                    } else if check.late == true {
+                        Text("Vérification incomplète : des textes n'ont pas pu être relus. Le résultat affiché peut dater.").foregroundStyle(.orange)
+                    } else if check.examined == 0 {
+                        // Revue Codex B1 (passage 2) : rien à examiner n'est pas « aucune boucle ».
+                        Text("Aucun texte à examiner : lance d'abord l'analyse du document.").foregroundStyle(.secondary)
                     } else if loops.isEmpty {
                         Text("Aucune boucle détectée.").foregroundStyle(.secondary)
                     }
@@ -197,6 +201,8 @@ struct OvisLoopsView: View {
                     // Revue Codex (passage 3) : dans une ligne de List, un bouton de style automatique prend
                     // toute la ligne ; sans bordure, chaque source ne répond qu'à son propre toucher.
                     .buttonStyle(.borderless)
+                    // Pendant une relance, le texte ouvert en pleine largeur couvrirait « Arrêter ».
+                    .disabled(running != nil)
                 }
                 switch outcomes[loop.page] {
                 case .stillLooping: Text("Boucle encore : ancien texte gardé.").font(.caption).foregroundStyle(.orange)
@@ -268,9 +274,13 @@ struct OvisLoopsView: View {
                 return
             }
             nothingToRead = found.examined == 0 && found.unreadable == 0
-            guard nothingToRead || service.recordLoopSearch(found, started: started, search: search, documentId: document.id) else {
-                // Livre effacé, pages déplacées ou rapport illisible (déjà signalé) : rien n'est publié.
-                _ = journey.cancel("boucles_recherche")
+            guard service.recordLoopSearch(found, started: started, search: search, documentId: document.id) else {
+                // Livre effacé ou pages déplacées : recherche périmée. Sinon le rapport refuse l'écriture, déjà dit à l'écran.
+                if service.loopSearches[document.id] == search, !PageShift.isBusy(document.id) {
+                    _ = journey.fail("boucles_enregistrement", cause: .ecriture)
+                } else {
+                    _ = journey.cancel("boucles_recherche")
+                }
                 searching = nil
                 return
             }
@@ -299,7 +309,7 @@ struct OvisLoopsWindow: View {
         ZStack(alignment: .topLeading) {
             // Intercepte aussi les touches pendant la présentation du plein écran commun aux deux écrans.
             if window.retryID != nil {
-                Color.black.opacity(0.25).ignoresSafeArea().contentShape(Rectangle())
+                Color.clear.ignoresSafeArea().contentShape(Rectangle())
             }
             AppWindow(key: "window.loops", title: String(localized: "Pages en boucle") + " · " + document.title, area: area,
                       initial: CGSize(width: 860, height: 780), onFront: onFront, onClose: {

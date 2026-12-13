@@ -16,8 +16,8 @@ public struct LoopCheck: Codable, Sendable, Equatable {
     public var pages: [RepetitionDetector.PageLoop]
     /// Pages restaurées, à réexaminer quelle que soit la date de leurs textes.
     public var pending: [Int]?
-    /// Textes illisibles à la dernière actualisation : le résultat gardé peut dater.
-    public var late: Int?
+    /// La dernière actualisation n'a pas pu tout relire : le résultat gardé peut dater.
+    public var late: Bool?
 
     public init(date: Date, scan: RepetitionDetector.Scan) {
         self.date = date
@@ -28,10 +28,12 @@ public struct LoopCheck: Codable, Sendable, Equatable {
     }
 
     /// Remplace le résultat des seules pages réexaminées.
-    public mutating func replace(_ examined: Set<Int>, with loops: [RepetitionDetector.PageLoop], checked: Date) {
-        pages = (pages.filter { !examined.contains($0.page) } + loops).sorted { $0.page < $1.page }
+    public mutating func replace(_ targets: Set<Int>, with scan: RepetitionDetector.Scan, checked: Date) {
+        pages = (pages.filter { !targets.contains($0.page) } + scan.loops).sorted { $0.page < $1.page }
+        // Livre sans aucun texte à la dernière recherche, lu depuis : il y a maintenant de quoi dire « aucune boucle ».
+        examined = max(examined, scan.examined)
         self.checked = checked
-        let left = (pending ?? []).filter { !examined.contains($0) }
+        let left = (pending ?? []).filter { !targets.contains($0) }
         pending = left.isEmpty ? nil : left
         late = nil
     }
@@ -56,6 +58,11 @@ public struct LoopEvent: Codable, Sendable, Equatable {
 }
 
 extension DocumentAnalysis {
+    /// Tous les numéros de page du rapport : une opération sur les pages les vérifie avant de les déplacer (RET-048).
+    public var pageNumbers: [Int] {
+        Array(pages.keys) + (loopCheck?.pages.map(\.page) ?? []) + (loopCheck?.pending ?? []) + (loopRejected ?? []).map(\.page)
+    }
+
     /// Pages en boucle à traiter : sans ce que l'utilisateur a signalé à tort.
     public var loops: [RepetitionDetector.PageLoop] { split(rejected: false) }
     /// Pages que l'utilisateur a signalées à tort et dont le texte n'a pas changé depuis.

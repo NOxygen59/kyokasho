@@ -639,7 +639,7 @@ enum PageShift {
                 guard value.documentId == document.id else { throw fail(String(localized: "Rapport associé à un autre document.")) }
                 // RET-048 (#74) : comme les brouillons et les lectures IA, une page hors du document arrête l'opération
                 // avant le journal ; un rapport déjà incohérent ne doit pas être décalé en silence.
-                guard value.pages.keys.allSatisfy({ $0 >= 0 && $0 < document.pageCount }) else {
+                guard value.pageNumbers.allSatisfy({ $0 >= 0 && $0 < document.pageCount }) else {
                     throw fail(String(localized: "Le rapport d'analyse porte une page inattendue : rien n'est modifié."))
                 }
                 // Seules les pages retirées sortent du rapport (décision de NOxygen59) ; l'original reste dans la copie.

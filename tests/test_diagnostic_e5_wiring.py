@@ -3,6 +3,7 @@
 
 """PLAN-DIAG-001 E5 : raccords que les tests du paquet ne peuvent pas exercer dans SwiftUI et UIKit."""
 
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -130,7 +131,11 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         # P-27 (AV-BOUCLES-02, 13/12/2026) : même liste fermée pour `OvisOCR2.swift`.
         new = re.sub(r"# P-27 \(AV-BOUCLES-02.*?\n\]\n\n", "", new, count=1, flags=re.S)
         # Recette 1.7.0 (14/12/2026, R-2 à R-4) : même liste fermée pour la réflexion dans `QwenChat.swift`.
-        new = re.sub(r"# Recette 1\.7\.0 \(14/12/2026.*?\n\]\n\n", "", new, count=1, flags=re.S)
+        # Le bloc retiré est figé par son empreinte : l'élargir demande une nouvelle revue (Codex, passage 2).
+        thinking = re.search(r"# Recette 1\.7\.0 \(14/12/2026.*?\n\]\n\n", new, flags=re.S).group(0)
+        self.assertEqual(hashlib.sha256(thinking.encode("utf-8")).hexdigest(),
+                         "a6dbce06e814c09faadd53a1f00b0373b84fb141199f1bcb201894a4279ec96c")
+        new = new.replace(thinking, "", 1)
         new = re.sub(r"def undone\(text, changes\):\n.*?    return undone\(text, CHAT_STOP\)\n\n\n", "", new, count=1, flags=re.S)
         new = new.replace('            changes = {"QwenChat.swift": CHAT_THINKING + CHAT_STOP, "OvisOCR2.swift": ANTI_LOOP}.get(path.rsplit("/", 1)[1], [])\n', "")
         new = new.replace("undone(raw(path), changes)", "raw(path)")

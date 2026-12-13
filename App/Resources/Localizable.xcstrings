@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Vérification incomplète : des textes n'ont pas pu être relus. Le résultat affiché peut dater.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incomplete check: some texts could not be read again. The result shown may be out of date."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérification incomplète : des textes n'ont pas pu être relus. Le résultat affiché peut dater."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查不完整：部分文本无法重新读取，显示的结果可能已过时。"
+          }
+        }
+      }
+    },
     "Le rapport d'analyse de ce livre est illisible : rien n'a été changé.": {
       "localizations": {
         "en": {
