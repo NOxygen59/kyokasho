@@ -138,6 +138,12 @@ public final class ChatLibrary: ObservableObject {
         unsaved.remove(key)
     }
 
+    /// Réessaie une écriture ratée, avec la copie d'ici : un écran peut en montrer une plus ancienne (revue Codex E1, A).
+    public func retry(_ key: Key) {
+        guard unsaved.contains(key), let list = conversations[key] else { return }
+        store(list, in: key)
+    }
+
     private func change(_ id: UUID, in key: Key, _ edit: (inout ChatConversation) -> Void) {
         guard var list = conversations[key], let index = list.firstIndex(where: { $0.id == id }) else { return }
         edit(&list[index])
@@ -171,6 +177,10 @@ public final class ChatLibrary: ObservableObject {
     // MARK: Une seule réponse à la fois par conversation
 
     /// `false` si un autre écran y écrit encore une réponse (arrêt en cours) : sa fin écraserait la nouvelle question.
-    public func beginAnswer(_ id: UUID) -> Bool { answering.insert(id).inserted }
+    /// `false` aussi si elle n'existe plus : la réponse ne serait jamais enregistrée (revue Codex E1, B).
+    public func beginAnswer(_ id: UUID, in key: Key) -> Bool {
+        guard conversations[key]?.contains(where: { $0.id == id }) == true else { return false }
+        return answering.insert(id).inserted
+    }
     public func endAnswer(_ id: UUID) { answering.remove(id) }
 }

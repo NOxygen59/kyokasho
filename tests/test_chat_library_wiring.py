@@ -25,14 +25,17 @@ class ChatLibraryWiringTests(unittest.TestCase):
         self.assertEqual(VIEW.count("library.setMessages("), 1)
 
     def test_idle_screen_writes_nothing_and_follows_the_shared_copy(self):
-        self.assertIn("guard messages != synced || library.unsaved.contains(key)", function("save"))
+        self.assertIn("guard messages != synced, let selectedConversation else { library.retry(key); return }", function("save"))
         self.assertIn("guard answering == nil, selectedConversation != nil, messages == synced else { return }", function("adopt"))
         self.assertIn(".onChange(of: stored) { _ in adopt() }", VIEW)
 
     def test_one_answer_at_a_time_and_always_released(self):
         send = function("send")
-        self.assertLess(send.index("guard library.beginAnswer(conversation) else { return }"), send.index('draft = ""'))
-        self.assertLess(send.index("adopt()"), send.index("let conversation = selectedConversation"))
+        moved = "guard stored == synced else { adopt(); return }"
+        self.assertLess(send.index(moved), send.index("guard library.beginAnswer(conversation, in: key) else { return }"))
+        self.assertLess(send.index("library.beginAnswer("), send.index('draft = ""'))
+        self.assertLess(function("regenerate").index(moved), function("regenerate").index("messages.removeLast(2)"))
+        self.assertIn(".onChange(of: answering == nil) { if $0 { adopt() } }", VIEW)
         self.assertTrue(re.search(r"answering = nil\n +save\(\)\n +library\.endAnswer\(conversation\)\n        \}\n    \}\n$", send))
         self.assertIn("if answering == nil { messages = synced }", function("regenerate"))
 
@@ -44,6 +47,11 @@ class ChatLibraryWiringTests(unittest.TestCase):
         self.assertEqual(delete.count("journey.succeed("), 1)
         self.assertEqual(delete.count('journey.fail("chat_suppression_ecriture", error)'), 1)
         self.assertIn("if library.unsaved.contains(key) {", VIEW)
+        self.assertIn("guard failure == nil else { return }\n                picked.subtract(pending)", VIEW)
+
+    def test_opening_a_chat_writes_nothing(self):
+        for name in ("loadConversations", "startSelectedModel"):
+            self.assertNotRegex(function(name), r"library\.(set|add|rename|delete|retry)")
 
 
 if __name__ == "__main__":

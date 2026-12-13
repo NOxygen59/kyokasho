@@ -287,6 +287,8 @@ struct QwenChatView: View {
         }
         // Autre écran sur la même conversation : sa réponse arrive ici aussi, ou la conversation y a été supprimée.
         .onChange(of: stored) { _ in adopt() }
+        // Changée ou supprimée ailleurs pendant une réponse d'ici : reprise une fois la réponse finie.
+        .onChange(of: answering == nil) { if $0 { adopt() } }
         .overlay(alignment: .top) {
             if let toast {
                 Text(toast).font(.caption.weight(.semibold))
@@ -317,7 +319,7 @@ struct QwenChatView: View {
                     if id != selectedConversation { switchConversation(to: id) }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { renaming = true }
                 },
-                onDelete: { ids in deleteConversations(ids) },
+                onDelete: { ids in deleteConversations(ids) ? nil : error },
                 onNew: { showConversations = false; newConversation() })
         }
         .sheet(isPresented: $showSettings, onDismiss: applySettingsIfChanged) {
@@ -464,8 +466,8 @@ struct QwenChatView: View {
         var notice: String?
         if !AIChatSettingsStore.models.contains(where: { $0.id == selectedModelID }) {
             notice = String(localized: "Le modèle de cette conversation n'est plus installé : Qwen3-VL 4B prend la suite.")
+            // Enregistré à la première question seulement : ouvrir pour relire n'écrit rien.
             selectedModelID = ModelSpec.qwen3vl4b.id
-            if document != nil, let selectedConversation { library.setModel(selectedModelID, of: selectedConversation, in: key) }
         }
         defer { if let notice, error == nil { error = notice } }
         let spec = selectedSpec
@@ -756,6 +758,7 @@ struct QwenChatView: View {
     /// Relance la dernière question (réponse précédente remplacée).
     private func regenerate() {
         guard answering == nil, messages.count >= 2, messages[messages.count - 2].role == .user else { return }
+        guard stored == synced else { adopt(); return }
         let question = messages[messages.count - 2].text
         messages.removeLast(2)
         draft = question
@@ -784,8 +787,10 @@ struct QwenChatView: View {
 
     /// Supprime plusieurs conversations (la feuille a déjà demandé confirmation). Si l'affichée en fait partie,
     /// une restante prend sa place, sinon une conversation vide.
-    private func deleteConversations(_ ids: Set<UUID>) {
-        guard !ids.isEmpty else { return }
+    /// `false` : rien n'a été supprimé (écriture impossible), la raison est dans `error`.
+    @discardableResult
+    private func deleteConversations(_ ids: Set<UUID>) -> Bool {
+        guard !ids.isEmpty else { return true }
         let removesShown = selectedConversation.map(ids.contains) ?? false
         // Règle diagnostic : succès = fichier réécrit sans elles ; sinon rien n'a été supprimé.
         let journey = DiagnosticJourney(.chat, "chat_suppression", ref: document.map { DiagnosticCenter.shared.ref($0.id) })
@@ -795,9 +800,9 @@ struct QwenChatView: View {
         } catch {
             _ = journey.fail("chat_suppression_ecriture", error)
             self.error = String(localized: "Suppression impossible : \(error.localizedDescription)")
-            return
+            return false
         }
-        guard removesShown, let next = conversations.first else { return }
+        guard removesShown, let next = conversations.first else { return true }
         show(next)
         if next.modelID == selectedModelID { Task { await chat.reset() } }
         else {
@@ -811,6 +816,7 @@ struct QwenChatView: View {
                 await startSelectedModel()
             }
         }
+        return true
     }
 
     /// Liens des pages consultées (R4) : suivis à travers les modifications des pages ; un lien qu'on ne peut plus
@@ -843,12 +849,13 @@ struct QwenChatView: View {
 
     private func send() {
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty else { return }
-        // Avant de choisir où écrire : la conversation a pu changer, ou être supprimée, sur un autre écran.
-        adopt()
-        guard ready, answering == nil, let conversation = selectedConversation else { return }
+        guard !prompt.isEmpty, ready, answering == nil, let conversation = selectedConversation else { return }
+        // Changée ou supprimée sur un autre écran : on la montre d'abord, la question reste dans le champ et ne part
+        // jamais dans une autre conversation (revue Codex E1, B).
+        guard stored == synced else { adopt(); return }
         // Un autre écran finit d'y écrire : la question reste dans le champ, sa réponse n'écrase rien.
-        guard library.beginAnswer(conversation) else { return }
+        guard library.beginAnswer(conversation, in: key) else { return }
+        if document != nil { library.setModel(selectedModelID, of: conversation, in: key) }
         draft = ""
         error = nil
         messages.append(.init(role: .user, text: prompt))
@@ -1080,7 +1087,7 @@ struct QwenChatView: View {
 
     /// Enregistre les messages affichés s'ils ont changé ici : un écran resté ouvert sans rien écrire ne réécrit rien.
     private func save() {
-        guard messages != synced || library.unsaved.contains(key), let selectedConversation else { return }
+        guard messages != synced, let selectedConversation else { library.retry(key); return }
         library.setMessages(messages, of: selectedConversation, in: key)
         synced = messages
     }
@@ -1130,17 +1137,20 @@ struct ConversationListSheet: View {
     let selected: UUID?
     var onOpen: (UUID) -> Void
     var onRename: (UUID) -> Void
-    var onDelete: (Set<UUID>) -> Void
+    /// Raison de l'échec, `nil` si c'est supprimé.
+    var onDelete: (Set<UUID>) -> String?
     var onNew: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var editMode: EditMode = .inactive
     @State private var picked: Set<UUID> = []
     @State private var pending: Set<UUID> = []
     @State private var confirm = false
+    @State private var failure: String?
 
     var body: some View {
         NavigationStack {
             List(selection: $picked) {
+                if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
                 ForEach(items, id: \.id) { item in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
@@ -1184,7 +1194,9 @@ struct ConversationListSheet: View {
             .centeredConfirmation(isPresented: $confirm,
                                   title: pending.count > 1 ? String(localized: "Supprimer \(pending.count) conversations ?") : String(localized: "Supprimer cette conversation ?"),
                                   message: String(localized: "Leurs messages seront effacés de l'iPad."), confirm: String(localized: "Supprimer")) {
-                onDelete(pending)
+                failure = onDelete(pending)
+                // Échec : rien n'est supprimé, la sélection reste pour réessayer.
+                guard failure == nil else { return }
                 picked.subtract(pending)
                 pending = []
                 editMode = .inactive

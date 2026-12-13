@@ -115,10 +115,11 @@ final class ChatLibraryTests: XCTestCase {
         XCTAssertTrue(library.open(book, modelID: "m"))
         let id = try XCTUnwrap(library.conversations[book]?.first?.id)
         library.setMessages([.init(role: .user, text: "q")], of: id, in: book)
-        XCTAssertTrue(library.beginAnswer(id))
+        XCTAssertTrue(library.beginAnswer(id, in: book))
         try library.delete([id], in: book, modelID: "m")
         library.setMessages([.init(role: .user, text: "q"), .init(role: .assistant, text: "tard")], of: id, in: book)
         library.endAnswer(id)
+        XCTAssertFalse(library.beginAnswer(id, in: book), "supprimée : aucune nouvelle question ne peut y partir")
         XCTAssertEqual(library.conversations[book]?.count, 1)
         XCTAssertEqual(library.conversations[book]?.first?.messages, [])
         let reread = self.library()
@@ -140,19 +141,41 @@ final class ChatLibraryTests: XCTestCase {
         XCTAssertEqual(library.conversations[book]?.first?.id, id, "rien n'est supprimé si l'écriture échoue")
 
         try FileManager.default.removeItem(at: folder)
-        library.setMessages(messages, of: id, in: book)  // messages inchangés, mais jamais écrits
+        library.retry(book)
         XCTAssertEqual(library.unsaved, [])
         let reread = self.library()
         XCTAssertTrue(reread.open(book, modelID: "m"))
         XCTAssertEqual(reread.conversations[book]?.first?.messages, messages)
     }
 
-    func testOnlyOneScreenAnswersInAConversation() {
-        let library = library(), id = UUID()
-        XCTAssertTrue(library.beginAnswer(id))
-        XCTAssertFalse(library.beginAnswer(id))
+    /// Revue Codex E1, A : un écran en retard qui se ferme réessaie l'écriture avec la copie commune, pas la sienne.
+    func testRetryWritesTheLatestAnswerAndNothingWithoutAFailure() throws {
+        let library = library()
+        XCTAssertTrue(library.open(book, modelID: "m"))
+        library.retry(book)
+        XCTAssertEqual(files(), [], "rien n'avait échoué : rien n'est écrit")
+        let id = try XCTUnwrap(library.conversations[book]?.first?.id)
+        let question = [QwenChat.Message(role: .user, text: "q")], full = question + [.init(role: .assistant, text: "réponse")]
+        library.setMessages(question, of: id, in: book)
+        try FileManager.default.removeItem(at: folder)
+        try Data().write(to: folder)
+        library.setMessages(full, of: id, in: book)
+        XCTAssertEqual(library.unsaved, [book])
+        try FileManager.default.removeItem(at: folder)
+        library.retry(book)
+        let reread = self.library()
+        XCTAssertTrue(reread.open(book, modelID: "m"))
+        XCTAssertEqual(reread.conversations[book]?.first?.messages, full)
+    }
+
+    func testOnlyOneScreenAnswersInAConversation() throws {
+        let library = library()
+        XCTAssertTrue(library.open(book, modelID: "m"))
+        let id = try XCTUnwrap(library.conversations[book]?.first?.id)
+        XCTAssertTrue(library.beginAnswer(id, in: book))
+        XCTAssertFalse(library.beginAnswer(id, in: book))
         library.endAnswer(id)
-        XCTAssertTrue(library.beginAnswer(id))
+        XCTAssertTrue(library.beginAnswer(id, in: book))
     }
 
     func testFreeChatKeepsItsFormat() throws {

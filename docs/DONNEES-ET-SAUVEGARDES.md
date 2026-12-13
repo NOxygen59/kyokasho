@@ -21,7 +21,7 @@ Les chemins ci-dessous sont relatifs au conteneur de l'app sur iPad. Ils ne dés
 | Mesures de vitesse (banc d'essai) | `Application Support/Kyokasho/Bench/`, `AppModel` | Résultats de mesures locales ; incluses dans la sauvegarde |
 | Lectures IA, traductions | `Application Support/Analysis/<id>/*.md`, `DocumentAITextStore` | Données dérivées coûteuses ; garder pour reproduire un bug |
 | Rapports | `Application Support/Analysis/<id>.json` | Résultats dépendant des versions des lectures |
-| Chats | `Application Support/Kyokasho/Chats/qwen*.json`, `AIModelViews` | Donnée personnelle persistante |
+| Chats | `Application Support/Kyokasho/Chats/` : `qwen*.json`, `book-<id>.json`, par `ChatLibrary` seulement (`ChatLibraryShared`) | Donnée personnelle persistante |
 | Export d'une conversation | `tmp/ChatExport-<UUID>/`, `AIModelViews` | Temporaire, retiré à la fermeture de la feuille de partage ; jamais sauvegardé |
 | Lexique | `DomainLexicon`, fichier `lexique.json` | Donnée personnelle à inclure dans l'inventaire de sauvegarde |
 | Préférences | Base et UserDefaults / AppStorage | Un export PDF ne les transporte pas |
