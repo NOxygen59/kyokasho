@@ -46,6 +46,8 @@ public final class ChatLibrary: ObservableObject {
     @Published public private(set) var conversations: [Key: [ChatConversation]] = [:]
     /// Livres dont la dernière écriture a échoué : la mémoire est en avance sur le fichier jusqu'à la prochaine réussie.
     @Published public private(set) var unsaved: Set<Key> = []
+    /// Conversation consultée de chaque livre : la vue peut être reconstruite (thème) ou refermée entre-temps.
+    public var shown: [Key: UUID] = [:]
     private var answering: Set<UUID> = []
     private let folder: URL
     private let onFailure: (Operation, Error, Key) -> Void

@@ -137,7 +137,6 @@ struct AIModelDetailView: View {
 /// Conversation avec Qwen3-VL-4B. Pour un livre, seules ses pages déjà lues par Ovis sont consultées.
 struct QwenChatView: View {
     var document: LibraryDocument? = nil
-    var embedded = false
     var focusPage: String? = nil
     var preferredModel: ModelSpec = .qwen3vl4b
     var openPage: ((Int) -> Void)? = nil
@@ -145,7 +144,6 @@ struct QwenChatView: View {
     var saveToNotes: ((String) -> Void)? = nil
     /// Base de l'app, pour suivre les pages citées après une modification des pages (#49, R4).
     var database: AppDatabase? = nil
-    @Environment(\.dismiss) private var dismiss
     @ObservedObject private var downloads = ModelDownloads.shared
     /// Copie unique des conversations, partagée avec les autres écrans de chat (PLAN-FENETRES-APP-001, E1).
     @ObservedObject private var library = ChatLibrary.shared
@@ -159,6 +157,10 @@ struct QwenChatView: View {
     @State private var draft = ""
     @State private var loading = true
     @State private var ready = false
+    /// DEC-04 : relire est immédiat ; l'IA ne se charge qu'au premier besoin (champ touché, question envoyée).
+    @State private var canAsk = false
+    @State private var sendWhenReady = false
+    @FocusState private var fieldFocused: Bool
     @State private var answering: Task<Void, Never>?
     /// « Nouvelle conversation » du chat libre attend la fin d'une réponse : aucun envoi ni effacement entre-temps.
     @State private var clearing = false
@@ -202,7 +204,7 @@ struct QwenChatView: View {
                                  ? String(localized: "Pose une question sur un mot japonais, une phrase ou un sujet qui t'intéresse. Tout reste sur l'iPad.")
                                  : String(localized: "Pose une question sur ce livre ou sur un mot. Je chercherai les passages lus par OvisOCR2 et citerai leurs pages ; sinon, je répondrai avec mes connaissances générales en le signalant."))
                                 .font(.footnote).foregroundStyle(.secondary)
-                            if ready { suggestions }
+                            if canAsk { suggestions }
                         }
                         ForEach(Array(messages.enumerated()), id: \.offset) { i, m in
                             bubble(m, index: i).id(i)
@@ -226,7 +228,7 @@ struct QwenChatView: View {
             }
             Divider()
             statusLine
-            if ready { chips.padding(.top, 6) }
+            if canAsk { chips.padding(.top, 6) }
             HStack(spacing: 10) {
                 // Corbeille à côté du champ (recette 62) : efface la conversation affichée, après une confirmation.
                 Button { deleteTarget = selectedConversation } label: { Image(systemName: "trash").font(.body) }
@@ -237,28 +239,27 @@ struct QwenChatView: View {
                 Button { exportConversation() } label: { Image(systemName: "square.and.arrow.up").font(.body) }
                     .disabled(answering != nil || messages.isEmpty)
                     .accessibilityLabel("Exporter cette conversation")
-                TextField(loading ? String(localized: "Chargement du modèle…") : ready ? String(localized: "Ta question") : String(localized: "Modèle indisponible"), text: $draft, axis: .vertical)
+                TextField(loading ? String(localized: "Chargement du modèle…") : canAsk ? String(localized: "Ta question") : String(localized: "Modèle indisponible"), text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .textFieldStyle(.roundedBorder)
-                    .disabled(!ready)
+                    .disabled(!canAsk)
+                    .focused($fieldFocused)
+                    .onChange(of: fieldFocused) { if $0 { prepareModel() } }
                     .onSubmit(send)
                 if answering != nil {
                     Button { answering?.cancel() } label: { Image(systemName: "stop.circle.fill").font(.title2) }
                         .accessibilityLabel("Arrêter la réponse")
                 } else {
                     Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
-                        .disabled(!ready || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(!canAsk || sendWhenReady || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .keyboardShortcut(.return, modifiers: .command)
                         .accessibilityLabel("Envoyer (⌘ ↩)")
                 }
             }
             .padding()
         }
-        .navigationTitle(embedded ? "" : document.map { String(localized: "Discuter · ") + $0.title } ?? String(localized: "Chat IA"))
+        .navigationTitle(document == nil ? String(localized: "Chat IA") : "")
         .toolbar {
-            if document != nil && !embedded {
-                ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
-            }
             if document == nil {
                 ToolbarItem(placement: .secondaryAction) { HStack { tasksMenu; settingsButton } }
                 ToolbarItem(placement: .primaryAction) {
@@ -283,13 +284,13 @@ struct QwenChatView: View {
         }
         .task {
             loadConversations()
-            if storageError { loading = false; return }
+            loading = false
+            if storageError { return }
             if let document, !DocumentKnowledge.isReady(document) {
                 error = String(localized: "Attends la fin de la lecture OvisOCR2 : \(DocumentKnowledge.readCount(document))/\(document.pageCount) pages.")
-                loading = false
                 return
             }
-            await startSelectedModel()
+            canAsk = true
         }
         // Autre écran sur la même conversation : sa réponse arrive ici aussi, ou la conversation y a été supprimée.
         .onChange(of: stored) { _ in adopt() }
@@ -330,10 +331,21 @@ struct QwenChatView: View {
                 onDelete: { ids in deleteConversations(ids) },
                 onNew: { showConversations = false; newConversation() })
         }
-        .sheet(isPresented: $showSettings, onDismiss: applySettingsIfChanged) {
-            NavigationStack {
-                AIChatSettingsView(modelID: selectedModelID, fixedModel: true)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showSettings = false } } }
+        // Réglages par-dessus la conversation, dans la même fenêtre (E2) : plus de feuille iOS.
+        .overlay {
+            if showSettings {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text("Consigne et paramètres du chat").font(.headline)
+                        Spacer()
+                        Button("OK") { showSettings = false; applySettingsIfChanged() }.keyboardShortcut(.cancelAction)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    Divider()
+                    AIChatSettingsView(modelID: selectedModelID, fixedModel: true)
+                }
+                .background(Atelier.surface)
+                .accessibilityAddTraits(.isModal)
             }
         }
         // Écran quitté : réponse arrêtée, modèle déchargé.
@@ -341,8 +353,8 @@ struct QwenChatView: View {
             answering?.cancel()
             modelSwitch?.cancel()
             save()
-            let chat = chat
-            Task { await chat.stop() }
+            let chat = chat, previous = Self.stopping
+            Self.stopping = Task { await previous?.value; await chat.stop() }
         }
     }
 
@@ -411,7 +423,7 @@ struct QwenChatView: View {
             Button("Vocabulaire de \(page)") { draft = String(localized: "Liste les mots techniques japonais de \(page) avec lecture et sens.") }
             Button("Traduire mot à mot") { draft = String(localized: "Traduis mot à mot, puis naturellement : ") }
         } label: { Image(systemName: "list.bullet.rectangle") }
-        .disabled(!ready || answering != nil)
+        .disabled(!canAsk || answering != nil)
         .accessibilityLabel("Tâches rapides")
     }
 
@@ -427,20 +439,14 @@ struct QwenChatView: View {
     /// Réglages changés : le modèle redémarre la conversation avec eux (historique gardé).
     private func applySettingsIfChanged() {
         guard !storageError, AIChatSettingsStore.load(selectedModelID) != settingsAtOpen, downloads.installed.contains(selectedModelID) else { return }
-        let oldChat = chat
-        ready = false
-        loading = true
-        modelSwitch = Task {
-            await oldChat.stop()
-            guard !Task.isCancelled else { return }
-            await startSelectedModel()
-        }
+        restartModel()
     }
 
     private func loadConversations() {
         let initialModel = document == nil ? preferredModel.id : downloads.installed.contains(ModelSpec.qwen3vl4b.id)
             ? ModelSpec.qwen3vl4b.id : ModelSpec.qwen35chat4b.id
-        guard library.open(key, modelID: initialModel), let first = conversations.first else {
+        guard library.open(key, modelID: initialModel),
+              let first = conversations.first(where: { $0.id == library.shown[key] }) ?? conversations.first else {
             error = String(localized: "Impossible de lire les conversations enregistrées. Elles n'ont pas été modifiées.")
             storageError = true
             return
@@ -452,6 +458,7 @@ struct QwenChatView: View {
 
     private func show(_ conversation: ChatConversation) {
         selectedConversation = conversation.id
+        library.shown[key] = conversation.id
         messages = conversation.messages
         synced = conversation.messages
     }
@@ -465,6 +472,31 @@ struct QwenChatView: View {
             switchConversation(to: first.id)
         }
     }
+
+    /// Charge l'IA de la conversation si rien n'est chargé ni en cours ; après un échec, le geste suivant réessaie.
+    private func prepareModel() {
+        guard canAsk, !ready, !loading else { return }
+        loading = true
+        modelSwitch = Task { await startSelectedModel() }
+    }
+
+    /// Modèle ou réglages changés : recharge seulement si l'IA servait déjà.
+    private func restartModel() {
+        guard ready || loading || fieldFocused else { return }
+        let oldChat = chat
+        ready = false
+        loading = true
+        modelSwitch = Task {
+            await oldChat.stop()
+            guard !Task.isCancelled else { return }
+            await startSelectedModel()
+        }
+    }
+
+    /// Arrêt de l'IA du dernier chat fermé.
+    private static var stopping: Task<Void, Never>?
+    /// Attend que l'IA du dernier chat fermé ait rendu sa mémoire.
+    static func stopped() async { await stopping?.value }
 
     private func startSelectedModel() async {
         loading = true
@@ -487,6 +519,7 @@ struct QwenChatView: View {
         guard downloads.installed.contains(spec.id) else {
             error = String(localized: "Télécharge \(spec.title) depuis le menu Modèle pour discuter.")
             loading = false
+            sendWhenReady = false
             return
         }
         let selectedChat = QwenChat(model: spec)
@@ -524,20 +557,16 @@ struct QwenChatView: View {
             self.error = error.localizedDescription
         }
         loading = false
+        let waiting = sendWhenReady
+        sendWhenReady = false
+        if waiting, ready { send() }
     }
 
     private func selectModel(_ spec: ModelSpec) {
         guard selectedModelID != spec.id, downloads.installed.contains(spec.id), !loading, answering == nil else { return }
-        let oldChat = chat
         selectedModelID = spec.id
         if document != nil, let selectedConversation { library.setModel(spec.id, of: selectedConversation, in: key) }
-        ready = false
-        loading = true
-        modelSwitch = Task {
-            await oldChat.stop()
-            guard !Task.isCancelled else { return }
-            await startSelectedModel()
-        }
+        restartModel()
     }
 
     private func switchConversation(to id: UUID) {
@@ -548,16 +577,7 @@ struct QwenChatView: View {
         show(selected)
         error = nil
         if previousModelID == selectedModelID { Task { await chat.reset() } }
-        else {
-            let oldChat = chat
-            ready = false
-            loading = true
-            modelSwitch = Task {
-                await oldChat.stop()
-                guard !Task.isCancelled else { return }
-                await startSelectedModel()
-            }
-        }
+        else { restartModel() }
     }
 
     private func newConversation() {
@@ -570,7 +590,7 @@ struct QwenChatView: View {
 
     /// Chat du livre (maquette E0) : bulles plus nettes, actions et puces à toucher au doigt. L'écran des réglages
     /// garde la forme compacte.
-    private var inBook: Bool { embedded }
+    private var inBook: Bool { document != nil }
 
     private func bubble(_ m: QwenChat.Message, index: Int) -> some View {
         let mine = m.role == .user
@@ -731,7 +751,8 @@ struct QwenChatView: View {
     private var statusLine: some View {
         let name = AIChatSettingsStore.name(selectedSpec.id)
         let settings = AIChatSettingsStore.load(selectedModelID)
-        var parts = [loading ? String(localized: "Chargement de \(name)…") : ready ? String(localized: "\(name) prêt") : String(localized: "\(name) indisponible")]
+        var parts = [loading ? String(localized: "Chargement de \(name)…") : ready ? String(localized: "\(name) prêt")
+            : canAsk && error == nil ? String(localized: "\(name) se charge quand tu touches le champ") : String(localized: "\(name) indisponible")]
         if settings.instructions != nil { parts.append(String(localized: "consigne perso")) }
         if answering != nil { parts.append(String(localized: "réponse en cours…")) }
         else if let lastDuration { parts.append(String(localized: "dernière réponse en \(Int(lastDuration.rounded())) s")) }
@@ -811,17 +832,7 @@ struct QwenChatView: View {
         guard removesShown, let next = conversations.first else { return nil }
         show(next)
         if next.modelID == selectedModelID { Task { await chat.reset() } }
-        else {
-            let oldChat = chat
-            selectedModelID = next.modelID
-            ready = false
-            loading = true
-            modelSwitch = Task {
-                await oldChat.stop()
-                guard !Task.isCancelled else { return }
-                await startSelectedModel()
-            }
-        }
+        else { selectedModelID = next.modelID; restartModel() }
         return nil
     }
 
@@ -855,7 +866,9 @@ struct QwenChatView: View {
 
     private func send() {
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty, ready, answering == nil, !clearing, let conversation = selectedConversation else { return }
+        guard !prompt.isEmpty, canAsk, answering == nil, !clearing, let conversation = selectedConversation else { return }
+        // IA pas encore chargée : la question part dès qu'elle est prête.
+        guard ready else { sendWhenReady = true; prepareModel(); return }
         // Changée ou supprimée sur un autre écran : on la montre d'abord, la question reste dans le champ et ne part
         // jamais dans une autre conversation (revue Codex E1, B).
         guard stored == synced else { adopt(); return }

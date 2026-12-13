@@ -34,7 +34,6 @@ struct LibraryView: View {
     @State private var exportingOvis: LibraryDocument?
     @State private var addingPages: LibraryDocument?
     @State private var editingPages: PageEditTarget?
-    @State private var chatDocument: LibraryDocument?
     @State private var showDictionary = false
     /// Catégorie « Lexique » (PLAN-LEX-001, E2) : Livres & Manuels seulement, comme le dictionnaire.
     @State private var showLexicon = false
@@ -204,6 +203,7 @@ struct LibraryView: View {
                 selecting = false
                 batch = BatchDeletion()
             })
+            .modifier(ChatWindowLayer())
             .overlay(alignment: .top) { noticeBanner }
     }
 
@@ -364,14 +364,6 @@ struct LibraryView: View {
             model.pageEditRequest = nil
             // Le lecteur (plein écran) finit de se fermer avant d'ouvrir la fenêtre.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { editingPages = PageEditTarget(document: document, page: request.page) }
-        }
-        .sheet(item: $chatDocument) { document in
-            NavigationStack { QwenChatView(document: document, database: model.database) }
-                .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-                // Recette iPad 1.5.5 (10.3) : fermé d'un toucher à côté de la feuille, le chat laissait l'accueil
-                // incapable de présenter le lecteur (l'onglet s'ajoutait, le livre ne s'ouvrait pas). Fermé par
-                // « Fermer », tout allait bien : seule cette sortie reste, le modèle est déchargé par `onDisappear`.
-                .interactiveDismissDisabled()
         }
         // Export Anki demandé depuis l'écran des cartes : la feuille d'export s'ouvre à la fermeture de celui-ci
         // (`onDismiss`, revue DeepSeek n°12), sans délai arbitraire.
@@ -1288,7 +1280,7 @@ struct LibraryView: View {
             // CBZ et mangas : ni chat ni mention de lecture IA. Mode propriétaire verrouillé : chat caché (DEC-03).
         } else if chatModelInstalled, DocumentKnowledge.isReady(document) {
             Button {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { chatDocument = document }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { ChatWindow.shared.documentId = document.id }
             } label: { Label("Discuter du livre", systemImage: "bubble.left.and.bubble.right") }
         } else if chatModelInstalled {
             Label("Chat après lecture OvisOCR2 (\(DocumentKnowledge.readCount(document))/\(document.pageCount))",

@@ -1,6 +1,20 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Redimensionner la fenêtre": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Resize the window" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Redimensionner la fenêtre" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "调整窗口大小" } }
+      }
+    },
+    "%@ se charge quand tu touches le champ": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%@ loads when you tap the field" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "%@ se charge quand tu touches le champ" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "点按输入框时加载 %@" } }
+      }
+    },
     "Conversation pas encore enregistrée sur l'iPad : elle reste affichée, et l'app réessaiera au prochain message.": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Conversation not saved on the iPad yet: it stays on screen, and the app will try again with the next message." } },
@@ -23025,28 +23039,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "聊聊这本书"
-          }
-        }
-      }
-    },
-    "Discuter · ": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Discuss · "
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Discuter · "
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "讨论 ·"
           }
         }
       }

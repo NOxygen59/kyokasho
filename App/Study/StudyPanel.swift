@@ -84,7 +84,7 @@ struct StudyPanel: View {
                 case .marks: StudyMarksTab(reader: reader, openSearch: openSearch)
                 // Onglet repris d'un document précédent : pas de chat sur un manga.
                 case .chat where !chatAllowed: StudyTextTab(reader: reader, openLineEditor: openLineEditor, openDocumentSettings: openDocumentSettings)
-                case .chat: QwenChatView(document: reader.document, embedded: true,
+                case .chat: QwenChatView(document: reader.document,
                                          focusPage: reader.document.pageLabel(reader.focusSource),
                                          openPage: { reader.go(toSource: $0) },
                                          saveToNotes: { text in

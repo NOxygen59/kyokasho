@@ -39,7 +39,7 @@ class RangementE4Tests(unittest.TestCase):
     def test_book_menu_keeps_every_command(self):
         menu = between(source("Library/LibraryView.swift"), "private func menu(for document: LibraryDocument)",
                        "private func shelfPicker")
-        for action in ("model.openDocumentId = document.id", "chatDocument = document", "analyzing = document",
+        for action in ("model.openDocumentId = document.id", "ChatWindow.shared.documentId = document.id", "analyzing = document",
                        "cardsDocument = document", "renaming = document", "moveMenuItems([document])",
                        "shelfPicker(for: document)", "settingPageOne = document", "addingPages = document",
                        "editingPages = PageEditTarget", "exporting = document", "exportingOvis = document",
