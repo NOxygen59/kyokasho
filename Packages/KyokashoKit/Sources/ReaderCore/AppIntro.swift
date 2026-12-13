@@ -101,18 +101,21 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.6.9", "2026-12-11", published: false, String(localized: "Chat du livre et boucles d'Ovis", bundle: .main), added: [
-            String(localized: "Chat d'un livre : « p. 53 à 55 » lit les pages demandées, la question suivante garde le fil, la réponse explique comme un cours et s'appuie aussi sur la traduction française des pages.", bundle: .main),
-            String(localized: "Chat : « Exporter cette conversation » enregistre le chat en Markdown vers Fichiers ou une autre app.", bundle: .main),
-            String(localized: "Analyse d'un document : « Chercher les boucles » liste les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase, avec la miniature de la page et le texte entier.", bundle: .main),
-            String(localized: "Fenêtre texte OCR : à gauche ou à droite, d'un toucher sur les icônes de sa barre (aussi dans Réglages).", bundle: .main),
-            String(localized: "Le texte de l'app suit la taille de texte d'iOS, jusqu'au premier cran Accessibilité.", bundle: .main),
-            String(localized: "Dictionnaires : toucher un mot français cherche dans le dictionnaire français.", bundle: .main),
+    public static let current = ReleaseNotes("1.7.0", "2026-12-13", published: false, String(localized: "Une fenêtre pour le chat et les notes", bundle: .main), added: [
+            String(localized: "Une fenêtre pour l'app : le chat et les notes de l'accueil s'ouvrent dans une fenêtre à déplacer et à agrandir ; l'accueil reste utilisable derrière.", bundle: .main),
+            String(localized: "Conversations : celles de tous les livres réunies dans une liste, depuis l'accueil et le lecteur ; renommer, supprimer, en choisir plusieurs.", bundle: .main),
+            String(localized: "Chat avec Qwen3.5 : la réflexion de l'IA s'affiche pendant qu'elle réfléchit, puis se replie au-dessus de la réponse.", bundle: .main),
+            String(localized: "« Pages en boucle » : relire ou retraduire les pages où l'IA s'est répétée, une par une ou toutes. L'ancien texte reste si le nouveau n'est pas meilleur.", bundle: .main),
+            String(localized: "Menus rangés : appui long sur un livre plus court, avec les sous-menus Organiser, Pages et Exporter ; dans le lecteur, « Ce livre » et le moteur de lecture sont dans le menu « … ».", bundle: .main),
+            String(localized: "Stockage : le détail de la place prise par l'app, dossier par dossier.", bundle: .main),
         ], fixed: [
-            String(localized: "Lecteur : en défilement continu, tourner l'iPad garde la page lue.", bundle: .main),
-            String(localized: "Moniteur : les chiffres ne font plus bouger la barre.", bundle: .main),
-            String(localized: "Sauvegarde partagée : la copie temporaire est retirée après usage.", bundle: .main),
-            String(localized: "Diagnostic : un effacement refusé est expliqué.", bundle: .main),
+            String(localized: "Export en images ou en PDF annoté : l'app ne lit plus tout le texte du livre avant de commencer.", bundle: .main),
+            String(localized: "Chat : on peut remonter dans la conversation pendant que l'IA écrit.", bundle: .main),
+            String(localized: "Surligneur : le premier caractère touché est bien pris.", bundle: .main),
+            String(localized: "Corrections gardées au remplacement d'un PDF : avec deux lignes identiques, la correction revient sur la bonne.", bundle: .main),
+            String(localized: "Une conversation vide mais renommée reste dans la liste.", bundle: .main),
+        ], removed: [
+            String(localized: "Réglages « Nouvelle présentation » et « Documents ouverts compacts » : la nouvelle présentation vaut partout.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

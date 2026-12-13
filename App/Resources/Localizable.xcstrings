@@ -1,6 +1,97 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Une fenêtre pour le chat et les notes": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "A window for chat and notes" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Une fenêtre pour le chat et les notes" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "对话与笔记窗口" } }
+      }
+    },
+    "Une fenêtre pour l'app : le chat et les notes de l'accueil s'ouvrent dans une fenêtre à déplacer et à agrandir ; l'accueil reste utilisable derrière.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "A window for the app: chat and notes open from the home screen in a window you can move and resize; the home screen stays usable behind it." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Une fenêtre pour l'app : le chat et les notes de l'accueil s'ouvrent dans une fenêtre à déplacer et à agrandir ; l'accueil reste utilisable derrière." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "应用内窗口：从主页打开的对话和笔记显示在可移动、可调整大小的窗口中，后面的主页仍可使用。" } }
+      }
+    },
+    "Conversations : celles de tous les livres réunies dans une liste, depuis l'accueil et le lecteur ; renommer, supprimer, en choisir plusieurs.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Conversations: those of all your books in one list, from the home screen and the reader; rename, delete, select several." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Conversations : celles de tous les livres réunies dans une liste, depuis l'accueil et le lecteur ; renommer, supprimer, en choisir plusieurs." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "对话：所有书籍的对话集中在一个列表中，可从主页和阅读器打开；可重命名、删除、多选。" } }
+      }
+    },
+    "Chat avec Qwen3.5 : la réflexion de l'IA s'affiche pendant qu'elle réfléchit, puis se replie au-dessus de la réponse.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Chat with Qwen3.5: the AI's reasoning appears while it thinks, then folds above the answer." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chat avec Qwen3.5 : la réflexion de l'IA s'affiche pendant qu'elle réfléchit, puis se replie au-dessus de la réponse." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "使用 Qwen3.5 对话：AI 思考时会显示思考过程，随后折叠在回答上方。" } }
+      }
+    },
+    "« Pages en boucle » : relire ou retraduire les pages où l'IA s'est répétée, une par une ou toutes. L'ancien texte reste si le nouveau n'est pas meilleur.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "“Looping pages”: read or translate again the pages where the AI repeated itself, one by one or all at once. The old text stays if the new one is no better." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "« Pages en boucle » : relire ou retraduire les pages où l'IA s'est répétée, une par une ou toutes. L'ancien texte reste si le nouveau n'est pas meilleur." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "“循环页面”：可逐页或全部重新识别、重新翻译 AI 出现重复的页面。如果新文本没有改善，则保留旧文本。" } }
+      }
+    },
+    "Menus rangés : appui long sur un livre plus court, avec les sous-menus Organiser, Pages et Exporter ; dans le lecteur, « Ce livre » et le moteur de lecture sont dans le menu « … ».": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tidier menus: a shorter long-press menu on a book, with Organize, Pages and Export submenus; in the reader, “This book” and the reading engine are in the “…” menu." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Menus rangés : appui long sur un livre plus court, avec les sous-menus Organiser, Pages et Exporter ; dans le lecteur, « Ce livre » et le moteur de lecture sont dans le menu « … »." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "菜单更整洁：长按书籍的菜单更短，包含整理、页面和导出子菜单；在阅读器中，“本书”和识别引擎位于“…”菜单。" } }
+      }
+    },
+    "Stockage : le détail de la place prise par l'app, dossier par dossier.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Storage: details of the space the app uses, folder by folder." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Stockage : le détail de la place prise par l'app, dossier par dossier." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "存储：按文件夹显示应用占用空间的详情。" } }
+      }
+    },
+    "Export en images ou en PDF annoté : l'app ne lit plus tout le texte du livre avant de commencer.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Export as images or annotated PDF: the app no longer reads the whole book's text before starting." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Export en images ou en PDF annoté : l'app ne lit plus tout le texte du livre avant de commencer." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "导出为图片或带批注的 PDF：应用不再在开始前读取整本书的文本。" } }
+      }
+    },
+    "Chat : on peut remonter dans la conversation pendant que l'IA écrit.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Chat: you can scroll up in the conversation while the AI is writing." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chat : on peut remonter dans la conversation pendant que l'IA écrit." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "对话：AI 书写时可以向上滚动查看对话。" } }
+      }
+    },
+    "Surligneur : le premier caractère touché est bien pris.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Highlighter: the first character touched is now included." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Surligneur : le premier caractère touché est bien pris." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "荧光笔：现在会包含最先触碰的字符。" } }
+      }
+    },
+    "Corrections gardées au remplacement d'un PDF : avec deux lignes identiques, la correction revient sur la bonne.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Corrections kept when a PDF is replaced: with two identical lines, the correction returns to the right one." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Corrections gardées au remplacement d'un PDF : avec deux lignes identiques, la correction revient sur la bonne." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "替换 PDF 时保留的更正：有两行相同文本时，更正会回到正确的一行。" } }
+      }
+    },
+    "Une conversation vide mais renommée reste dans la liste.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "An empty conversation that was renamed stays in the list." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Une conversation vide mais renommée reste dans la liste." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已重命名的空对话会保留在列表中。" } }
+      }
+    },
+    "Réglages « Nouvelle présentation » et « Documents ouverts compacts » : la nouvelle présentation vaut partout.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "“New layout” and “Compact open documents” settings: the new layout now applies everywhere." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réglages « Nouvelle présentation » et « Documents ouverts compacts » : la nouvelle présentation vaut partout." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "移除“新版布局”和“紧凑显示已打开文档”设置：新版布局现已全面启用。" } }
+      }
+    },
     "Livres supprimés": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Deleted books" } },

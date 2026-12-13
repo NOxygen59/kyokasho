@@ -9,6 +9,20 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Release GitHub v1.6.9 (10/12/2026, 16:33 UTC).
+        ReleaseNotes("1.6.9", "2026-12-11", published: true, String(localized: "Chat du livre et boucles d'Ovis", bundle: .main), added: [
+                String(localized: "Chat d'un livre : « p. 53 à 55 » lit les pages demandées, la question suivante garde le fil, la réponse explique comme un cours et s'appuie aussi sur la traduction française des pages.", bundle: .main),
+                String(localized: "Chat : « Exporter cette conversation » enregistre le chat en Markdown vers Fichiers ou une autre app.", bundle: .main),
+                String(localized: "Analyse d'un document : « Chercher les boucles » liste les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase, avec la miniature de la page et le texte entier.", bundle: .main),
+                String(localized: "Fenêtre texte OCR : à gauche ou à droite, d'un toucher sur les icônes de sa barre (aussi dans Réglages).", bundle: .main),
+                String(localized: "Le texte de l'app suit la taille de texte d'iOS, jusqu'au premier cran Accessibilité.", bundle: .main),
+                String(localized: "Dictionnaires : toucher un mot français cherche dans le dictionnaire français.", bundle: .main),
+            ], fixed: [
+                String(localized: "Lecteur : en défilement continu, tourner l'iPad garde la page lue.", bundle: .main),
+                String(localized: "Moniteur : les chiffres ne font plus bouger la barre.", bundle: .main),
+                String(localized: "Sauvegarde partagée : la copie temporaire est retirée après usage.", bundle: .main),
+                String(localized: "Diagnostic : un effacement refusé est expliqué.", bundle: .main),
+            ]),
         // Release GitHub v1.6.8 (10/12/2026).
         ReleaseNotes("1.6.8", "2026-12-10", published: true, String(localized: "Journal de diagnostic lisible", bundle: .main), added: [
                 String(localized: "Réglages → Diagnostic → « Voir le journal » : bilan des erreurs par zone (dernière heure ou 24 h) et filtres par niveau et par zone.", bundle: .main),
