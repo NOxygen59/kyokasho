@@ -331,6 +331,29 @@ extension PageShiftRecoveryTests {
         }
     }
 
+    /// R-8 à R-10 (recette 1.7.0) : les pages en boucle gardées suivent la suppression ; une restauration demande une
+    /// nouvelle recherche, sans perdre ce que l'utilisateur a signalé à tort.
+    func testLoopCheckFollowsRemovedPagesAndIsForgottenOnRestore() async throws {
+        try await withFixture { model, doc, _ in
+            _ = try seed(model, doc)
+            let url = DocumentAnalysisService.folder.appendingPathComponent(doc.id + ".json")
+            func report() throws -> DocumentAnalysis { try JSONDecoder().decode(DocumentAnalysis.self, from: Data(contentsOf: url)) }
+            var before = try report()
+            before.loopCheck = LoopCheck(date: Date(), scan: RepetitionDetector.scan(
+                pages: [0, 1], readers: ["ovisocr2"], ocrReader: "ovisocr2",
+                read: { page, _ in String(repeating: "の", count: 100 + page) }, corrected: { _ in false }))
+            before.rejectLoops(page: 1)
+            try JSONEncoder().encode(before).write(to: url)
+            try await PageShift.removePages(model, document: doc, pages: [0])
+            XCTAssertEqual(try report().loops, [])
+            XCTAssertEqual(try report().rejectedLoops.map(\.page), [0], "l'ancienne page 1, toujours signalée à tort")
+            let removed = try XCTUnwrap(model.database.document(id: doc.id))
+            try await PageShift.restorePages(model, document: removed, archiveId: try archiveId(model, doc))
+            XCTAssertNil(try report().loopCheck)
+            XCTAssertEqual(try report().loopRejected, before.loopRejected)
+        }
+    }
+
     func testF3ArchivedReportRestoredWhenLiveReportIsAbsent() async throws {
         try await withFixture { model, doc, root in
             _ = try seed(model, doc)

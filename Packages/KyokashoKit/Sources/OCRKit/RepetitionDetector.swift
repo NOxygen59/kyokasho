@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import CryptoKit
 import Foundation
 
 /// Repère une lecture IA « partie en boucle » (PLAN-OVIS-BOUCLES-001, DEC-01 A) : le même bloc de caractères répété à la
@@ -8,14 +9,14 @@ import Foundation
 /// Travaille en caractères (le japonais n'a pas d'espaces). Les seuils sont réglés sur des exemples inventés tant que
 /// DEC-06 (exemples réels) n'est pas fourni ; une fausse alerte reste possible, d'où le choix laissé à l'utilisateur.
 public enum RepetitionDetector {
-    public enum Signal: String, Sendable, Equatable {
+    public enum Signal: String, Codable, Sendable, Equatable {
         /// Un bloc de 1 à 60 caractères répété d'affilée.
         case motif
         /// Une même ligne présente plusieurs fois.
         case ligne
     }
 
-    public struct Finding: Sendable, Equatable {
+    public struct Finding: Codable, Sendable, Equatable {
         public let signal: Signal
         /// Court extrait de la répétition (40 caractères au plus), pour juger d'un coup d'œil.
         public let excerpt: String
@@ -76,14 +77,21 @@ public enum RepetitionDetector {
     }
 
     /// Page en boucle : numéro (index), puis ce qui boucle, dans l'ordre lecture, traductions.
-    public struct PageLoop: Sendable, Equatable {
-        public let page: Int
-        /// Lecteur en boucle (`ovisocr2`, `fr`, `en`) et son signal.
-        public let sources: [(reader: String, finding: Finding)]
-
-        public static func == (a: PageLoop, b: PageLoop) -> Bool {
-            a.page == b.page && a.sources.map(\.reader) == b.sources.map(\.reader) && a.sources.map(\.finding) == b.sources.map(\.finding)
+    public struct PageLoop: Codable, Sendable, Equatable {
+        /// Lecteur en boucle (`ovisocr2`, `fr`, `en`), son signal et l'empreinte du texte examiné.
+        public struct Source: Codable, Sendable, Equatable {
+            public let reader: String
+            public let finding: Finding
+            public let digest: String
         }
+
+        public var page: Int
+        public var sources: [Source]
+    }
+
+    /// Empreinte d'un texte : dit s'il a changé, sans le garder.
+    static func digest(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     /// Résultat d'un parcours : pages suspectes, textes examinés (0 : rien à examiner, ce qui n'est pas « aucune
@@ -113,19 +121,26 @@ public enum RepetitionDetector {
     public static func scan(pageCount: Int, readers: [String], ocrReader: String,
                             read: (Int, String) throws -> String?, corrected: (Int) -> Bool,
                             cancelled: () -> Bool = { false }) -> Scan {
+        scan(pages: Array(0..<max(0, pageCount)), readers: readers, ocrReader: ocrReader, read: read, corrected: corrected, cancelled: cancelled)
+    }
+
+    /// Même examen, pour ces pages seulement (textes changés depuis la dernière recherche).
+    public static func scan(pages: [Int], readers: [String], ocrReader: String,
+                            read: (Int, String) throws -> String?, corrected: (Int) -> Bool,
+                            cancelled: () -> Bool = { false }) -> Scan {
         var loops: [PageLoop] = []
         var unreadable = 0
         var examined = 0
-        for page in 0..<pageCount {
+        for page in pages {
             if cancelled() { break }
-            var sources: [(reader: String, finding: Finding)] = []
+            var sources: [PageLoop.Source] = []
             for reader in readers where !(reader == ocrReader && corrected(page)) {
                 let text: String?
                 do { text = try read(page, reader) } catch { unreadable += 1; continue }
                 guard let text else { continue }
                 examined += 1
                 guard let finding = find(in: text), !(reader == ocrReader && corrected(page)) else { continue }
-                sources.append((reader, finding))
+                sources.append(.init(reader: reader, finding: finding, digest: digest(text)))
             }
             if !sources.isEmpty { loops.append(PageLoop(page: page, sources: sources)) }
         }

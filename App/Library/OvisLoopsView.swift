@@ -7,18 +7,24 @@ import ReaderCore
 import SwiftUI
 
 /// « Pages en boucle » (PLAN-OVIS-BOUCLES-001, AV-BOUCLES-02) : pages dont la lecture Ovis ou une traduction est partie en
-/// boucle, à relancer une par une ou toutes. Chercher ne modifie rien : la liste est recalculée à chaque ouverture et après
-/// chaque relance. La relance elle-même vit dans `DocumentAnalysisService` et continue fenêtre fermée.
+/// boucle, à relancer une par une ou toutes. La dernière recherche est gardée avec le livre (R-9) ; la croix écarte une page
+/// signalée à tort (R-10). Chercher ne touche à aucun texte. La relance vit dans `DocumentAnalysisService`.
 struct OvisLoopsView: View {
     let document: LibraryDocument
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var service = DocumentAnalysisService.shared
-    @State private var result: RepetitionDetector.Scan?
+    /// Aucun texte lu : rien à garder, ce n'est pas « aucune boucle » (revue Codex B1, passage 2).
+    @State private var nothingToRead = false
     /// Texte complet affiché (AV-BOUCLES-01, 11/12/2026) : relu à la demande, jamais gardé avec la liste.
     @State private var shown: ShownText?
     @State private var searching: Task<Void, Never>?
 
     private static let paneWidth: CGFloat = 360
+
+    private var report: DocumentAnalysis? {
+        _ = service.revision  // relu à chaque enregistrement
+        return service.report(for: document.id)
+    }
 
     private var running: DocumentAnalysisService.Progress? {
         service.progress?.documentId == document.id ? service.progress : nil
@@ -48,8 +54,12 @@ struct OvisLoopsView: View {
             }
         }
         .background(Atelier.surface)
-        .onAppear { if running == nil { search() } }
-        .onChange(of: running == nil) { if $0 { search() } else { searching?.cancel(); searching = nil; shown = nil } }
+        .onAppear {
+            guard running == nil else { return }
+            if report?.loopCheck == nil { search() } else { Task { await service.refreshLoops(document.id) } }
+        }
+        // Fin de la relance : le service réexamine lui-même les pages touchées.
+        .onChange(of: running == nil) { if !$0 { searching?.cancel(); searching = nil; shown = nil } }
         .onDisappear { searching?.cancel() }
     }
 
@@ -74,7 +84,7 @@ struct OvisLoopsView: View {
                 Button { search() } label: { Label("Chercher à nouveau", systemImage: "arrow.triangle.2.circlepath") }
                     .disabled(searching != nil)
                 Spacer()
-                if let loops = result?.loops, !loops.isEmpty {
+                if let loops = report?.loops, !loops.isEmpty {
                     Button("Tout relancer (\(loops.count))") { service.retryLoops(loops, in: document, model: model) }
                         .buttonStyle(.borderedProminent)
                         .disabled(service.progress != nil || searching != nil)
@@ -86,29 +96,76 @@ struct OvisLoopsView: View {
     }
 
     private var list: some View {
-        List {
+        let loops = report?.loops ?? [], rejected = report?.rejectedLoops ?? []
+        return List {
             Section {
                 if let error = service.lastError, service.errorDocumentId == document.id { Text(error).foregroundStyle(.red) }
+                history
                 if !outcomes.isEmpty { summary }
                 if searching != nil {
                     ProgressView()
-                } else if let result {
+                } else if let check = report?.loopCheck {
                     // Revue Codex B1 : une recherche qui n'a pas pu tout lire ne se dit jamais complète.
-                    if result.unreadable > 0 {
-                        Text("Recherche incomplète : \(result.unreadable) texte(s) illisible(s).").foregroundStyle(.orange)
-                    } else if result.examined == 0 {
-                        // Revue Codex B1 (passage 2) : rien à examiner n'est pas « aucune boucle ».
-                        Text("Aucun texte à examiner : lance d'abord l'analyse du document.").foregroundStyle(.secondary)
-                    } else if result.loops.isEmpty {
+                    if check.unreadable > 0 {
+                        Text("Recherche incomplète : \(check.unreadable) texte(s) illisible(s).").foregroundStyle(.orange)
+                    } else if loops.isEmpty {
                         Text("Aucune boucle détectée.").foregroundStyle(.secondary)
                     }
+                } else if nothingToRead {
+                    Text("Aucun texte à examiner : lance d'abord l'analyse du document.").foregroundStyle(.secondary)
                 }
-                ForEach(result?.loops ?? [], id: \.page) { row($0) }
+                ForEach(loops, id: \.page) { row($0) }
             } footer: {
                 Text("Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture. L'ancien texte est gardé si le nouveau ne vaut pas mieux. Pendant une relance, laisse l'app ouverte.")
             }
+            if !rejected.isEmpty {
+                Section {
+                    DisclosureGroup("Signalées à tort (\(rejected.count))") {
+                        ForEach(rejected, id: \.page) { loop in
+                            HStack {
+                                Text("p. \(document.pageLabel(loop.page))")
+                                Text(loop.sources.first?.finding.excerpt ?? "").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                                Spacer(minLength: 8)
+                                Button("Remettre") { service.update(document.id) { $0.restoreLoops(page: loop.page) } }
+                                    .buttonStyle(.bordered)
+                                    .disabled(running != nil || searching != nil)
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("Elles ne reviennent dans la liste que si leur texte change et boucle à nouveau.")
+                }
+            }
         }
     }
+
+    /// « Dernière vérification », fiabilité du livre et historique des recherches et relances (R-8).
+    @ViewBuilder private var history: some View {
+        if let report, let check = report.loopCheck {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Dernière vérification : \(Self.when(check.date))").font(.subheadline)
+                if !report.pages.isEmpty {
+                    LabeledContent("Fiabilité du texte") { Text("\(report.reliabilityPercent, specifier: "%.1f") %") }.font(.footnote)
+                }
+            }
+            if let events = report.loopEvents, events.count > 1 {
+                DisclosureGroup("Historique") {
+                    ForEach(Array(events.reversed().enumerated()), id: \.offset) { _, event in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Self.when(event.date)).font(.caption).foregroundStyle(.secondary)
+                            switch event.kind {
+                            case .search: Text("Recherche : \(event.pages) page(s) en boucle").font(.footnote)
+                            case .retry: Text("Relance : \(event.fixed) page(s) corrigée(s) sur \(event.pages)").font(.footnote)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// « lundi 14 décembre 2026 à 00:21 ».
+    private static func when(_ date: Date) -> String { date.formatted(date: .complete, time: .shortened) }
 
     /// Bilan de la dernière relance ; les pages à retraduire ne bouclent plus, donc ne sont plus dans la liste.
     @ViewBuilder private var summary: some View {
@@ -153,6 +210,13 @@ struct OvisLoopsView: View {
             }
             .buttonStyle(.bordered)
             .disabled(service.progress != nil || searching != nil)
+            Button { service.update(document.id) { $0.rejectLoops(page: loop.page) } } label: {
+                Image(systemName: "xmark").frame(width: 44, height: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .disabled(running != nil || searching != nil)
+            .accessibilityLabel("Signalée à tort : retirer de la liste")
         }
     }
 
@@ -194,34 +258,21 @@ struct OvisLoopsView: View {
         // Règle diagnostic (02/12/2026, RACCORDEMENT-DIAGNOSTIC) : un parcours par recherche ; compteurs seulement.
         let journey = DiagnosticJourney(.analyse, "boucles_recherche", ref: DiagnosticCenter.shared.ref(document.id))
         searching = Task {
-            // Lecture hors du fil principal ; fermer la fiche annule aussi cette tâche détachée.
-            let scan = Task.detached(priority: .userInitiated) {
-                RepetitionDetector.scan(
-                    pageCount: document.pageCount, readers: [ModelSpec.ovisocr2.id, "fr", "en"], ocrReader: ModelSpec.ovisocr2.id,
-                    // Fichier absent = page pas encore lue ou traduite : absence normale, silencieuse. Texte brut
-                    // du lecteur, jamais la correction à la main (revue Codex B2).
-                    read: { try DocumentAITextStore.rawRead(documentId: document.id, reader: $1, page: $0) },
-                    corrected: { DocumentAITextStore.hasCorrection(documentId: document.id, page: $0) },
-                    cancelled: { Task.isCancelled })
-            }
-            let found = await withTaskCancellationHandler { await scan.value } onCancel: { scan.cancel() }
+            let started = Date()
+            let found = await DocumentAnalysisService.scanLoops(Array(0..<document.pageCount), documentId: document.id)
+            // Arrêtée pour une relance ou par une nouvelle recherche : `searching` n'est plus la sienne.
             if Task.isCancelled {
-                // Arrêtée pour une relance ou par une nouvelle recherche : `searching` n'est plus la sienne.
                 _ = journey.cancel("boucles_recherche")
                 return
+            }
+            nothingToRead = found.examined == 0 && found.unreadable == 0
+            if !nothingToRead { service.recordLoopSearch(found, started: started, documentId: document.id) }
+            let counts = [DiagnosticCount("pages", document.pageCount), DiagnosticCount("textes", found.examined),
+                          DiagnosticCount("suspectes", found.loops.count)]
+            if found.unreadable > 0 {
+                _ = journey.fail("boucles_lecture", cause: .lecture, counts: counts + [DiagnosticCount("illisibles", found.unreadable)])
             } else {
-                // Revue Codex B2 (passage 2) : une page corrigée pendant la recherche perd sa lecture Ovis à la publication.
-                let found = found.dropping(reader: ModelSpec.ovisocr2.id) {
-                    DocumentAITextStore.hasCorrection(documentId: document.id, page: $0)
-                }
-                result = found
-                let counts = [DiagnosticCount("pages", document.pageCount), DiagnosticCount("textes", found.examined),
-                              DiagnosticCount("suspectes", found.loops.count)]
-                if found.unreadable > 0 {
-                    _ = journey.fail("boucles_lecture", cause: .lecture, counts: counts + [DiagnosticCount("illisibles", found.unreadable)])
-                } else {
-                    _ = journey.succeed("boucles_recherche", counts: counts)
-                }
+                _ = journey.succeed("boucles_recherche", counts: counts)
             }
             searching = nil
         }

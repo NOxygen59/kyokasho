@@ -15,6 +15,7 @@ def read(path):
 
 VIEW = read("App/Library/OvisLoopsView.swift")
 SERVICE = read("App/Library/DocumentAnalysisService.swift")
+CHECKS = read("App/Library/LoopChecks.swift")
 RETRY = SERVICE[SERVICE.index("    func retryLoops("):SERVICE.index("    /// Traduit (Qwen3-VL, hors ligne) dans `language`")]
 
 
@@ -30,12 +31,30 @@ class OvisLoopsWiringTests(unittest.TestCase):
             self.assertNotIn(lost, VIEW)
 
     def test_search_only_reads(self):
-        search = VIEW[VIEW.index("    private func search() {"):]
-        for forbidden in (".write(", "removeItem", "writeCorrection", "removeTranslation", "retryLoops"):
+        # R-9 : le résultat est gardé dans le rapport d'analyse ; aucun texte de page n'est touché.
+        search = VIEW[VIEW.index("    private func search() {"):] + CHECKS
+        for forbidden in (".write(", "removeItem", "writeCorrection", "removeTranslation", "retryLoops", "replaceLoop"):
             self.assertNotIn(forbidden, search)
         # Revue Codex B2 : texte brut du lecteur, jamais la correction à la main.
-        self.assertIn("try DocumentAITextStore.rawRead(documentId: document.id, reader: $1, page: $0)", search)
-        self.assertIn("corrected: { DocumentAITextStore.hasCorrection(documentId: document.id, page: $0) }", search)
+        self.assertIn("try DocumentAITextStore.rawRead(documentId: documentId, reader: $1, page: $0)", CHECKS)
+        self.assertIn("corrected: { DocumentAITextStore.hasCorrection(documentId: documentId, page: $0) }", CHECKS)
+        self.assertIn("found.dropping(reader: ModelSpec.ovisocr2.id)", CHECKS)
+
+    def test_opening_again_does_not_search_again(self):
+        # R-9 : seuls la première ouverture et « Chercher à nouveau » cherchent dans tout le livre.
+        self.assertIn("if report?.loopCheck == nil { search() } else { Task { await service.refreshLoops(document.id) } }", VIEW)
+        self.assertEqual(VIEW.count("search()"), 3, "ouverture, bouton, définition")
+        self.assertNotIn("pageCount", CHECKS)
+        # Un livre dont les pages bougent ou qu'on relit n'est pas réécrit sur un résultat périmé.
+        self.assertIn("var check = report(for: documentId)?.loopCheck, check == before else { return }", CHECKS)
+        self.assertEqual(CHECKS.count("!PageShift.isBusy(documentId)"), 3)
+        self.assertIn("found.unreadable == 0", CHECKS)
+
+    def test_report_follows_texts_and_is_never_overwritten_when_unreadable(self):
+        self.assertIn("if progress == nil, let id = oldValue?.documentId { Task { await refreshLoops(id) } }", SERVICE)
+        update = SERVICE[SERVICE.index("    func update(_ id: String"):SERVICE.index("    /// Le protocole PageShift")]
+        self.assertLess(update.index("fileExists(atPath:"), update.index("known = DocumentAnalysis("))
+        self.assertIn("value.moveLoops(mapping.target(of:))", read("App/Library/PageShift.swift"))
 
     def test_preview_thumbnail_and_full_text(self):
         # AV-BOUCLES-01 : miniature du cache existant, texte entier relu à la demande, erreur journalisée.
@@ -50,7 +69,7 @@ class OvisLoopsWiringTests(unittest.TestCase):
         # Revue Codex B1 : un texte illisible ferme le parcours en erreur, jamais en succès.
         self.assertIn('journey.fail("boucles_lecture", cause: .lecture', VIEW)
         self.assertIn("if found.unreadable > 0", VIEW)
-        self.assertIn("onCancel: { scan.cancel() }", VIEW)
+        self.assertIn("onCancel: { scan.cancel() }", CHECKS)
 
     def test_retry_never_writes_outside_the_rule(self):
         # Seul `replaceLoop` écrit ; arrêt et correction à la main sont revérifiés juste avant.

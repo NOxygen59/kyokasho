@@ -150,6 +150,23 @@ enum DocumentAITextStore {
             ? JapaneseOCRText.normalize(text) : text
     }
 
+    /// Pages dont un texte (lecture, traduction, correction) a été écrit depuis `date`. Livre jamais lu : aucune.
+    static func pagesWritten(since date: Date, documentId: String) throws -> Set<Int> {
+        let directory = folder.appendingPathComponent(documentId, isDirectory: true)
+        let files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
+        } catch where DiagnosticFileError.isMissing(error) {
+            return []
+        }
+        return Set(try files.compactMap { file in
+            guard let page = file.deletingPathExtension().lastPathComponent.split(separator: "-").last.flatMap({ Int($0) }),
+                  let written = try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  written >= date else { return nil }
+            return page
+        })
+    }
+
     static func write(_ text: String, documentId: String, reader: String, page: Int) throws {
         let target = url(documentId: documentId, reader: reader, page: page)
         try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)

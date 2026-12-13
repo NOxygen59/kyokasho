@@ -649,6 +649,8 @@ enum PageShift {
                     moved.source = target
                     return (target, moved)
                 })
+                // Pages en boucle : elles suivent leur page ; une page revenue n'a pas été examinée, on cherchera à nouveau.
+                if plan == nil { value.moveLoops(mapping.target(of:)) } else { value.loopCheck = nil }
                 // Restauration : les pages revenues retrouvent leur analyse, gardée dans la copie de la suppression.
                 if let plan, let savedReport, fm.fileExists(atPath: savedReport.path) {
                     let saved = try JSONDecoder().decode(DocumentAnalysis.self, from: Data(contentsOf: savedReport))

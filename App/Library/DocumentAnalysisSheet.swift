@@ -75,6 +75,7 @@ struct DocumentAnalysisSheet: View {
                 ovisCorrectionsSection
                 if let error = service.lastError, service.errorDocumentId ?? document.id == document.id { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
             }
+            .task { await service.refreshLoops(document.id) }
             .disabled(savingEngine)  // ni second choix ni analyse avant la réponse
             .navigationTitle("Texte du livre · \(document.title)")
             .navigationBarTitleDisplayMode(.inline)
@@ -232,6 +233,9 @@ struct DocumentAnalysisSheet: View {
                     Text("lignes confirmées par au moins deux lectures").font(.footnote)
                     Text("\(open.count) désaccord(s) à voir · \(report.engines.map(Self.name).joined(separator: ", "))")
                         .font(.caption).foregroundStyle(.secondary)
+                    if !report.loops.isEmpty {
+                        Text("\(report.loops.count) page(s) en boucle, comptées comme non fiables").font(.caption).foregroundStyle(.orange)
+                    }
                     if report.errorPages > 0 || report.uncheckedPages > 0 {
                         Text("\(report.errorPages) page(s) en erreur · \(report.uncheckedPages) page(s) sans comparaison possible")
                             .font(.caption).foregroundStyle(.orange)
@@ -299,11 +303,12 @@ struct DocumentAnalysisSheet: View {
                 Text("PDF à texte intégré : lignes qu'OvisOCR2 lit en plus, en général dans les illustrations. Le texte complet s'affiche dans la mise en page IA du panneau Texte.")
             }
         }
-        let worst = report.pages.values.filter { $0.lines - $0.unchecked > 0 }.sorted { $0.reliability < $1.reliability }.prefix(8)
+        let worst = report.pages.values.filter { $0.lines - $0.unchecked > 0 }
+            .map { (page: $0, reliability: report.reliability(of: $0)) }.sorted { $0.reliability < $1.reliability }.prefix(8)
         if !worst.isEmpty {
             Section("Pages les moins sûres") {
-                ForEach(Array(worst)) { page in
-                    LabeledContent("Page \(document.pageLabel(page.source))", value: "\(Int(page.reliability * 100)) %")
+                ForEach(Array(worst), id: \.page.source) { item in
+                    LabeledContent("Page \(document.pageLabel(item.page.source))", value: "\(Int(item.reliability * 100)) %")
                 }
             }
         }

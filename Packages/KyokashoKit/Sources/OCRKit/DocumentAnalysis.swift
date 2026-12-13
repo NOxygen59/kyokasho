@@ -69,13 +69,19 @@ public struct DocumentAnalysis: Codable, Sendable {
     public var runs: [Run]?
     /// PDF à texte intégré : lignes lues par OvisOCR2 absentes de ce texte (texte des images d'illustration), par page.
     public var imageText: [Int: [String]]?
+    /// Pages en boucle : dernière recherche, historique et textes signalés à tort. Absents tant qu'aucune n'a été faite.
+    public var loopCheck: LoopCheck?
+    public var loopEvents: [LoopEvent]?
+    public var loopRejected: [String]?
 
     public init(documentId: String) { self.documentId = documentId }
 
-    /// Fiabilité du document : lignes confirmées / lignes comparées (toutes pages).
+    /// Fiabilité du document : lignes confirmées / lignes comparées (toutes pages). Une page en boucle ne confirme rien
+    /// tant qu'elle n'est pas relue, retraduite ou signalée à tort (demande R-8 de NOxygen59).
     public var reliability: Double {
         let checked = pages.values.reduce(0) { $0 + $1.lines - $1.unchecked }
-        let confirmed = pages.values.reduce(0) { $0 + $1.confirmed }
+        let looping = Set(loops.map(\.page))
+        let confirmed = pages.values.reduce(0) { $0 + (looping.contains($1.source) ? 0 : $1.confirmed) }
         return checked > 0 ? Double(confirmed) / Double(checked) : 1
     }
 

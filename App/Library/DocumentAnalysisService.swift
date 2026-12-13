@@ -27,7 +27,12 @@ final class DocumentAnalysisService: ObservableObject {
         var cancelling = false
     }
 
-    @Published private(set) var progress: Progress?
+    @Published private(set) var progress: Progress? {
+        didSet {
+            // Analyse, traduction ou relance finie : les pages en boucle, donc la fiabilité, suivent les nouveaux textes.
+            if progress == nil, let id = oldValue?.documentId { Task { await refreshLoops(id) } }
+        }
+    }
     /// Change à chaque enregistrement d'un rapport (les vues relisent `report(for:)`).
     @Published private(set) var revision = 0
     @Published private(set) var lastError: String? { didSet { errorDocumentId = nil } }
@@ -77,8 +82,19 @@ final class DocumentAnalysisService: ObservableObject {
     /// Relit le rapport enregistré, le modifie et le réenregistre (jamais une copie périmée).
     func setCorrectionError(_ message: String?) { lastError = message }
 
-    func update(_ id: String, _ change: (inout DocumentAnalysis) -> Void) {
-        guard var r = report(for: id) else { return }
+    /// `creating` : livre jamais analysé, son rapport commence sans aucune page votée. Un rapport présent mais illisible
+    /// n'est jamais remplacé.
+    func update(_ id: String, creating: Bool = false, _ change: (inout DocumentAnalysis) -> Void) {
+        var known = report(for: id)
+        if known == nil, creating {
+            guard !FileManager.default.fileExists(atPath: Self.folder.appendingPathComponent("\(id).json").path) else {
+                Diagnostics.failure("analyse_rapport_lecture", zone: .analyse, error: CocoaError(.fileReadCorruptFile), documentId: id)
+                setError(String(localized: "Le rapport d'analyse n'a pas pu être enregistré."), for: id)
+                return
+            }
+            known = DocumentAnalysis(documentId: id)
+        }
+        guard var r = known else { return }
         change(&r)
         save(r)
     }
@@ -337,6 +353,10 @@ final class DocumentAnalysisService: ObservableObject {
                 if Task.isCancelled { _ = journey.cancel("boucles_relance", counts: counts) }
                 else if failures > 0 { _ = journey.fail("boucles_relance", cause: .inconnue, counts: counts) }
                 else { _ = journey.succeed("boucles_relance", counts: counts) }
+                if !outcomes.isEmpty {
+                    let fixed = outcomes.values.filter { $0 == .fixed }.count
+                    self?.update(id) { $0.recordLoops(.init(date: Date(), kind: .retry, pages: loops.count, fixed: fixed)) }
+                }
                 self?.revision += 1
                 self?.progress = nil
                 self?.task = nil
