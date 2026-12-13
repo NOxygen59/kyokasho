@@ -106,8 +106,9 @@ struct OvisLoopsView: View {
                     ProgressView()
                 } else if let check = report?.loopCheck {
                     // Revue Codex B1 : une recherche qui n'a pas pu tout lire ne se dit jamais complète.
-                    if check.unreadable > 0 {
-                        Text("Recherche incomplète : \(check.unreadable) texte(s) illisible(s).").foregroundStyle(.orange)
+                    let unreadable = max(check.unreadable, check.late ?? 0)
+                    if unreadable > 0 {
+                        Text("Recherche incomplète : \(unreadable) texte(s) illisible(s).").foregroundStyle(.orange)
                     } else if loops.isEmpty {
                         Text("Aucune boucle détectée.").foregroundStyle(.secondary)
                     }
@@ -257,6 +258,7 @@ struct OvisLoopsView: View {
         let document = document
         // Règle diagnostic (02/12/2026, RACCORDEMENT-DIAGNOSTIC) : un parcours par recherche ; compteurs seulement.
         let journey = DiagnosticJourney(.analyse, "boucles_recherche", ref: DiagnosticCenter.shared.ref(document.id))
+        let search = service.beginLoopSearch(document.id)
         searching = Task {
             let started = Date()
             let found = await DocumentAnalysisService.scanLoops(Array(0..<document.pageCount), documentId: document.id)
@@ -266,7 +268,12 @@ struct OvisLoopsView: View {
                 return
             }
             nothingToRead = found.examined == 0 && found.unreadable == 0
-            if !nothingToRead { service.recordLoopSearch(found, started: started, documentId: document.id) }
+            guard nothingToRead || service.recordLoopSearch(found, started: started, search: search, documentId: document.id) else {
+                // Livre effacé, pages déplacées ou rapport illisible (déjà signalé) : rien n'est publié.
+                _ = journey.cancel("boucles_recherche")
+                searching = nil
+                return
+            }
             let counts = [DiagnosticCount("pages", document.pageCount), DiagnosticCount("textes", found.examined),
                           DiagnosticCount("suspectes", found.loops.count)]
             if found.unreadable > 0 {

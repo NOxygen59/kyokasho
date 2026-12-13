@@ -14,6 +14,10 @@ public struct LoopCheck: Codable, Sendable, Equatable {
     public var unreadable: Int
     /// Toutes les pages repérées, celles « signalées à tort » comprises (`DocumentAnalysis.loops` les écarte).
     public var pages: [RepetitionDetector.PageLoop]
+    /// Pages restaurées, à réexaminer quelle que soit la date de leurs textes.
+    public var pending: [Int]?
+    /// Textes illisibles à la dernière actualisation : le résultat gardé peut dater.
+    public var late: Int?
 
     public init(date: Date, scan: RepetitionDetector.Scan) {
         self.date = date
@@ -27,6 +31,9 @@ public struct LoopCheck: Codable, Sendable, Equatable {
     public mutating func replace(_ examined: Set<Int>, with loops: [RepetitionDetector.PageLoop], checked: Date) {
         pages = (pages.filter { !examined.contains($0.page) } + loops).sorted { $0.page < $1.page }
         self.checked = checked
+        let left = (pending ?? []).filter { !examined.contains($0) }
+        pending = left.isEmpty ? nil : left
+        late = nil
     }
 }
 
@@ -55,36 +62,43 @@ extension DocumentAnalysis {
     public var rejectedLoops: [RepetitionDetector.PageLoop] { split(rejected: true) }
 
     private func split(rejected: Bool) -> [RepetitionDetector.PageLoop] {
-        let known = Set(loopRejected ?? [])
-        return (loopCheck?.pages ?? []).compactMap { loop in
-            let sources = loop.sources.filter { known.contains(Self.rejection($0)) == rejected }
+        (loopCheck?.pages ?? []).compactMap { loop in
+            let known = (loopRejected ?? []).filter { $0.page == loop.page }.flatMap(\.sources)
+            let sources = loop.sources.filter { source in
+                known.contains { $0.reader == source.reader && $0.digest == source.digest } == rejected
+            }
             return sources.isEmpty ? nil : .init(page: loop.page, sources: sources)
         }
     }
 
-    /// Le rejet vise un texte, pas un numéro de page : il suit la page déplacée, et tombe si le texte change.
-    private static func rejection(_ source: RepetitionDetector.PageLoop.Source) -> String { source.reader + ":" + source.digest }
-
+    /// Le rejet vise le texte de cette page : deux pages au même texte se rejettent séparément, et il tombe si le texte change.
     public mutating func rejectLoops(page: Int) {
-        let new = loops.filter { $0.page == page }.flatMap(\.sources).map(Self.rejection)
-        if !new.isEmpty { loopRejected = (loopRejected ?? []) + new }
+        loopRejected = (loopRejected ?? []) + loops.filter { $0.page == page }
     }
 
-    public mutating func restoreLoops(page: Int) {
-        let gone = Set(rejectedLoops.filter { $0.page == page }.flatMap(\.sources).map(Self.rejection))
-        loopRejected?.removeAll { gone.contains($0) }
-    }
+    public mutating func restoreLoops(page: Int) { loopRejected?.removeAll { $0.page == page } }
 
     /// Ajoute une ligne à l'historique (20 gardées au plus).
     public mutating func recordLoops(_ event: LoopEvent) { loopEvents = Array(((loopEvents ?? []) + [event]).suffix(20)) }
 
-    /// Pages ajoutées ou supprimées : les pages repérées suivent. `nil` : page retirée.
-    public mutating func moveLoops(_ target: (Int) -> Int?) {
+    /// Pages ajoutées, supprimées ou revenues : repérées, écartées ou à réexaminer, elles suivent. `target` rend `nil` pour
+    /// une page retirée ; `returned` : places des pages restaurées, dont les textes reviennent avec leur ancienne date.
+    public mutating func moveLoops(returned: [Int] = [], _ target: (Int) -> Int?) {
+        func moved(_ loops: [RepetitionDetector.PageLoop]) -> [RepetitionDetector.PageLoop] {
+            loops.compactMap { loop in target(loop.page).map { .init(page: $0, sources: loop.sources) } }.sorted { $0.page < $1.page }
+        }
+        loopRejected = loopRejected.map(moved)
         guard var check = loopCheck else { return }
-        check.pages = check.pages.compactMap { loop in
-            target(loop.page).map { .init(page: $0, sources: loop.sources) }
-        }.sorted { $0.page < $1.page }
+        check.pages = moved(check.pages)
+        let pending = (check.pending ?? []).compactMap(target) + returned
+        check.pending = pending.isEmpty ? nil : pending.sorted()
         loopCheck = check
+    }
+
+    /// Page restaurée : ce que l'utilisateur y avait signalé à tort avant la suppression revient avec elle.
+    public mutating func recoverRejections(from saved: DocumentAnalysis, page: Int, at position: Int) {
+        let back = (saved.loopRejected ?? []).filter { $0.page == page }.map { RepetitionDetector.PageLoop(page: position, sources: $0.sources) }
+        if !back.isEmpty { loopRejected = (loopRejected ?? []) + back }
     }
 
     /// Fiabilité d'une page : nulle tant qu'elle boucle, même si des lignes concordent.

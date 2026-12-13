@@ -74,13 +74,26 @@ class OvisLoopsWiringTests(unittest.TestCase):
         # Un livre dont les pages bougent ou qu'on relit n'est pas réécrit sur un résultat périmé.
         self.assertIn("var check = report(for: documentId)?.loopCheck, check == before else { return }", CHECKS)
         self.assertEqual(CHECKS.count("!PageShift.isBusy(documentId)"), 3)
-        self.assertIn("found.unreadable == 0", CHECKS)
+        self.assertLess(CHECKS.index("if found.unreadable > 0 {"), CHECKS.index("check.replace(pages"))
 
     def test_report_follows_texts_and_is_never_overwritten_when_unreadable(self):
         self.assertIn("if progress == nil, let id = oldValue?.documentId { Task { await refreshLoops(id) } }", SERVICE)
-        update = SERVICE[SERVICE.index("    func update(_ id: String"):SERVICE.index("    /// Le protocole PageShift")]
-        self.assertLess(update.index("fileExists(atPath:"), update.index("known = DocumentAnalysis("))
-        self.assertIn("value.moveLoops(mapping.target(of:))", read("App/Library/PageShift.swift"))
+        # Revue Codex B1 : seule l'absence certaine du fichier commence un rapport ; analyse et recherche passent par là.
+        self.assertEqual(SERVICE.count("save(DocumentAnalysis(documentId: id))"), 1)
+        ensure = SERVICE[SERVICE.index("    private func ensureReport("):SERVICE.index("    func update(_ id: String")]
+        self.assertIn("catch where DiagnosticFileError.isMissing(error) {\n            save(DocumentAnalysis(documentId: id))", ensure)
+        start = SERVICE[SERVICE.index("    func start(_ document:"):]
+        self.assertLess(start.index("guard ensureReport(id) else { return }"), start.index("progress = Progress("))
+        self.assertIn("mapping.target(of:))", read("App/Library/PageShift.swift"))
+
+    def test_outdated_search_publishes_nothing(self):
+        # Revue Codex B3 : livre oublié, pages déplacées ou recherche plus récente périment la recherche en cours.
+        for name in ("func reloadAfterPageShift(", "func forget("):
+            self.assertIn("_ = beginLoopSearch(id)", SERVICE.split(name, 1)[1].split("\n    }\n", 1)[0], name)
+        self.assertIn("guard loopSearches[documentId] == search, !PageShift.isBusy(documentId) else { return false }", CHECKS)
+        self.assertIn("!Task.isCancelled, loopSearches[documentId] == search", CHECKS)
+        search = VIEW[VIEW.index("    private func search() {"):]
+        self.assertLess(search.index("service.recordLoopSearch("), search.index('journey.succeed("boucles_recherche"'))
 
     def test_preview_thumbnail_and_full_text(self):
         # AV-BOUCLES-01 : miniature du cache existant, texte entier relu à la demande, erreur journalisée.

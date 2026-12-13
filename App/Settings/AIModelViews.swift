@@ -171,7 +171,7 @@ struct QwenChatView: View {
     /// conversation change entre-temps.
     @State private var waitingQuestion: String?
     /// « Relancer la réponse » touché avant que l'IA soit chargée : la relance part dès qu'elle est prête.
-    @State private var waitingRegenerate = false
+    @State private var waitingRegenerate: [QwenChat.Message]?
     @FocusState private var fieldFocused: Bool
     /// Place du chat à l'écran. Objet non observé : écrit à chaque pixel de défilement, il faisait recalculer toutes les
     /// bulles (lent sur une longue réflexion, 14/12/2026).
@@ -518,7 +518,7 @@ struct QwenChatView: View {
 
     private func show(_ conversation: ChatConversation) {
         waitingQuestion = nil   // avant le changement de fil : elle ne part jamais dans un autre
-        waitingRegenerate = false
+        waitingRegenerate = nil
         selectedConversation = conversation.id
         library.shown[key] = conversation.id
         messages = conversation.messages
@@ -608,7 +608,7 @@ struct QwenChatView: View {
             error = String(localized: "Télécharge \(spec.title) depuis le menu Modèle pour discuter.")
             loading = false
             waitingQuestion = nil
-            waitingRegenerate = false
+            waitingRegenerate = nil
             return
         }
         let selectedChat = QwenChat(model: spec)
@@ -651,8 +651,8 @@ struct QwenChatView: View {
         loading = false
         let question = waitingQuestion, again = waitingRegenerate
         waitingQuestion = nil
-        waitingRegenerate = false
-        if let question, ready, question == draft { send() } else if again, ready { regenerate() }
+        waitingRegenerate = nil
+        if let question, ready, question == draft { send() } else if let again, ready, again == messages { regenerate() }
     }
 
     private func selectModel(_ spec: ModelSpec) {
@@ -820,7 +820,7 @@ struct QwenChatView: View {
             if index == messages.count - 1, index > 0 {
                 Button { regenerate() } label: { Image(systemName: "arrow.clockwise") }
                     // Pas `ready` : une conversation rouverte n'a pas encore chargé l'IA, et le bouton restait gris.
-                    .disabled(!canAsk || answering != nil || waitingRegenerate || waitingQuestion != nil)
+                    .disabled(!canAsk || answering != nil || waitingRegenerate != nil || waitingQuestion != nil)
                     .accessibilityLabel("Relancer la réponse")
             }
             if hasAnswer, let saveToNotes {
@@ -929,7 +929,7 @@ struct QwenChatView: View {
     /// Relance la dernière question (réponse précédente remplacée).
     private func regenerate() {
         guard answering == nil, !clearing, messages.count >= 2, messages[messages.count - 2].role == .user else { return }
-        guard ready else { waitingRegenerate = true; prepareModel(); return }
+        guard ready else { waitingRegenerate = messages; prepareModel(); return }
         guard stored == synced else { adopt(); return }
         let question = messages[messages.count - 2].text, typed = draft
         messages.removeLast(2)
@@ -939,6 +939,7 @@ struct QwenChatView: View {
         if answering == nil { messages = synced }
         // Une question déjà commencée dans le champ n'est pas perdue.
         draft = typed
+        library.drafts[key] = typed.isEmpty ? nil : typed   // `onChange` ne voit rien si le texte est le même qu'avant
     }
 
     /// Supprime la conversation visée (après confirmation) ; une autre prend sa place, sinon une vide.
@@ -999,7 +1000,7 @@ struct QwenChatView: View {
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty, canAsk, answering == nil, !clearing, let conversation = selectedConversation else { return }
         // IA pas encore chargée : la question part dès qu'elle est prête.
-        guard ready else { waitingQuestion = draft; prepareModel(); return }
+        guard ready else { waitingRegenerate = nil; waitingQuestion = draft; prepareModel(); return }
         // Changée ou supprimée sur un autre écran : on la montre d'abord, la question reste dans le champ et ne part
         // jamais dans une autre conversation (revue Codex E1, B).
         guard stored == synced else { adopt(); return }

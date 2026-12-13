@@ -331,9 +331,9 @@ extension PageShiftRecoveryTests {
         }
     }
 
-    /// R-8 à R-10 (recette 1.7.0) : les pages en boucle gardées suivent la suppression ; une restauration demande une
-    /// nouvelle recherche, sans perdre ce que l'utilisateur a signalé à tort.
-    func testLoopCheckFollowsRemovedPagesAndIsForgottenOnRestore() async throws {
+    /// R-8 à R-10 (recette 1.7.0) : les pages en boucle gardées suivent la suppression ; une page restaurée est seule
+    /// à réexaminer, et retrouve ce que l'utilisateur y avait signalé à tort.
+    func testLoopCheckFollowsRemovedAndRestoredPages() async throws {
         try await withFixture { model, doc, _ in
             _ = try seed(model, doc)
             let url = DocumentAnalysisService.folder.appendingPathComponent(doc.id + ".json")
@@ -342,6 +342,7 @@ extension PageShiftRecoveryTests {
             before.loopCheck = LoopCheck(date: Date(), scan: RepetitionDetector.scan(
                 pages: [0, 1], readers: ["ovisocr2"], ocrReader: "ovisocr2",
                 read: { page, _ in String(repeating: "の", count: 100 + page) }, corrected: { _ in false }))
+            before.rejectLoops(page: 0)
             before.rejectLoops(page: 1)
             try JSONEncoder().encode(before).write(to: url)
             try await PageShift.removePages(model, document: doc, pages: [0])
@@ -349,8 +350,10 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(try report().rejectedLoops.map(\.page), [0], "l'ancienne page 1, toujours signalée à tort")
             let removed = try XCTUnwrap(model.database.document(id: doc.id))
             try await PageShift.restorePages(model, document: removed, archiveId: try archiveId(model, doc))
-            XCTAssertNil(try report().loopCheck)
-            XCTAssertEqual(try report().loopRejected, before.loopRejected)
+            XCTAssertEqual(try report().loopCheck?.pending, [0])
+            XCTAssertEqual(try report().loopCheck?.date, before.loopCheck?.date, "pas de nouvelle recherche complète")
+            XCTAssertEqual(try report().rejectedLoops.map(\.page), [1])
+            XCTAssertEqual(Set(try report().loopRejected?.map(\.page) ?? []), [0, 1])
         }
     }
 

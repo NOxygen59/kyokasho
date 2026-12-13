@@ -80,6 +80,12 @@ class ChatWindowWiringTests(unittest.TestCase):
         # Un chargement annulé ne touche plus ni l'erreur ni la question du suivant.
         self.assertIn("ready = true\n        } catch {\n            if Task.isCancelled { return }", CHAT)
 
+    def test_waiting_retry_targets_the_answer_that_was_touched(self):
+        # Revue Codex B4 : un échange arrivé d'un autre écran pendant le chargement n'est pas remplacé à sa place.
+        self.assertIn("guard ready else { waitingRegenerate = messages; prepareModel(); return }", CHAT)
+        self.assertIn("else if let again, ready, again == messages { regenerate() }", CHAT)
+        self.assertIn("guard ready else { waitingRegenerate = nil; waitingQuestion = draft; prepareModel(); return }", CHAT)
+
     def test_conversation_picker_stays_in_chat_and_stops_before_switching(self):
         self.assertNotIn(".sheet(isPresented: $showConversations", CHAT)
         self.assertIn("fieldFocused = false; showConversations = true", CHAT)
@@ -118,7 +124,7 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertNotIn("startSelectedModel", opening)
         self.assertNotIn("prepareModel", opening)
         self.assertIn(".onChange(of: fieldFocused) { if $0 { prepareModel() } }", CHAT)
-        self.assertIn("guard ready else { waitingQuestion = draft; prepareModel(); return }", CHAT)
+        self.assertIn("guard ready else { waitingRegenerate = nil; waitingQuestion = draft; prepareModel(); return }", CHAT)
         self.assertIn("guard ready || loading || fieldFocused else { return }", CHAT)
 
     def test_settings_stay_inside_the_window(self):

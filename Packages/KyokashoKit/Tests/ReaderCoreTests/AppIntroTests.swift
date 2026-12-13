@@ -26,7 +26,7 @@ final class AppIntroTests: XCTestCase {
         XCTAssertNil(ReleaseNotes.notes(for: "0.0"))
     }
 
-    /// Historique : de la 0.1.0 à la version en cours, 46 versions publiées et les builds de test intercalées.
+    /// Historique : de la 0.1.0 à la version en cours, 48 versions publiées et les builds de test intercalées.
     func testHistoryIsCompleteAndOrdered() {
         let all = ReleaseNotes.all
         XCTAssertEqual(all.first?.version, "1.7.0")

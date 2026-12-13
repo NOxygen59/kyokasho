@@ -82,27 +82,46 @@ final class DocumentAnalysisService: ObservableObject {
     /// Relit le rapport enregistré, le modifie et le réenregistre (jamais une copie périmée).
     func setCorrectionError(_ message: String?) { lastError = message }
 
-    /// `creating` : livre jamais analysé, son rapport commence sans aucune page votée. Un rapport présent mais illisible
-    /// n'est jamais remplacé.
-    func update(_ id: String, creating: Bool = false, _ change: (inout DocumentAnalysis) -> Void) {
-        var known = report(for: id)
-        if known == nil, creating {
-            guard !FileManager.default.fileExists(atPath: Self.folder.appendingPathComponent("\(id).json").path) else {
-                Diagnostics.failure("analyse_rapport_lecture", zone: .analyse, error: CocoaError(.fileReadCorruptFile), documentId: id)
-                setError(String(localized: "Le rapport d'analyse n'a pas pu être enregistré."), for: id)
-                return
-            }
-            known = DocumentAnalysis(documentId: id)
+    /// Commence le rapport d'un livre jamais analysé. Faux : un rapport est là mais illisible ; il n'est jamais remplacé.
+    private func ensureReport(_ id: String) -> Bool {
+        if report(for: id) != nil { return true }
+        do {
+            let data = try Data(contentsOf: Self.folder.appendingPathComponent("\(id).json"))
+            _ = try JSONDecoder().decode(DocumentAnalysis.self, from: data)
+            return true
+        } catch where DiagnosticFileError.isMissing(error) {
+            save(DocumentAnalysis(documentId: id))
+            return true
+        } catch {
+            Diagnostics.failure("analyse_rapport_lecture", zone: .analyse, error: error, documentId: id)
+            setError(String(localized: "Le rapport d'analyse de ce livre est illisible : rien n'a été changé."), for: id)
+            return false
         }
-        guard var r = known else { return }
+    }
+
+    /// `creating` : le rapport d'un livre jamais analysé est commencé, sans aucune page votée. Faux : rien n'a changé.
+    @discardableResult
+    func update(_ id: String, creating: Bool = false, _ change: (inout DocumentAnalysis) -> Void) -> Bool {
+        if creating, !ensureReport(id) { return false }
+        guard var r = report(for: id) else { return false }
         change(&r)
         save(r)
+        return true
+    }
+
+    /// Numéro de la dernière recherche de boucles : une recherche plus récente, des pages déplacées ou l'oubli du livre
+    /// périment celles d'avant, qui ne publient plus rien.
+    private(set) var loopSearches: [String: Int] = [:]
+    func beginLoopSearch(_ id: String) -> Int {
+        loopSearches[id, default: 0] += 1
+        return loopSearches[id] ?? 0
     }
 
     /// Le protocole PageShift installe un rapport final sur disque : oublier uniquement son cache.
     func reloadAfterPageShift(_ id: String) {
         cache[id] = nil
         forgetLoopOutcomes(id)
+        _ = beginLoopSearch(id)
         revision += 1
     }
 
@@ -123,6 +142,7 @@ final class DocumentAnalysisService: ObservableObject {
     func forget(_ id: String) {
         cache[id] = nil
         forgetLoopOutcomes(id)
+        _ = beginLoopSearch(id)
         try? FileManager.default.removeItem(at: Self.folder.appendingPathComponent("\(id).json"))
         try? FileManager.default.removeItem(at: Self.folder.appendingPathComponent(id, isDirectory: true))
         revision += 1
@@ -153,6 +173,7 @@ final class DocumentAnalysisService: ObservableObject {
         guard progress == nil, !PageShift.isBusy(document.id), !LibraryBackupService.inProgress else { return }
         lastError = nil
         let id = document.id
+        guard ensureReport(id) else { return }
         let url = model.storage.url(for: id)
         let choice = model.settings(for: document).ocrEngine
         let service = model.ocr
@@ -164,7 +185,6 @@ final class DocumentAnalysisService: ObservableObject {
         let readers = Self.readers.filter { options?.readers.contains($0) ?? true }
         let reread = options?.reread ?? false
         let ovis = ModelSpec.ovisocr2.id
-        if report(for: id) == nil { save(DocumentAnalysis(documentId: id)) }
         update(id) {
             $0.engines = Array(Set($0.engines + readers)).sorted { a, b in
                 (Self.readers.firstIndex(of: a) ?? 99) < (Self.readers.firstIndex(of: b) ?? 99)
@@ -355,7 +375,7 @@ final class DocumentAnalysisService: ObservableObject {
                 else { _ = journey.succeed("boucles_relance", counts: counts) }
                 if !outcomes.isEmpty {
                     let fixed = outcomes.values.filter { $0 == .fixed }.count
-                    self?.update(id) { $0.recordLoops(.init(date: Date(), kind: .retry, pages: loops.count, fixed: fixed)) }
+                    self?.update(id) { $0.recordLoops(.init(date: Date(), kind: .retry, pages: outcomes.count, fixed: fixed)) }
                 }
                 self?.revision += 1
                 self?.progress = nil

@@ -42,7 +42,8 @@ final class LoopCheckTests: XCTestCase {
         XCTAssertEqual(report.loops, [])
         XCTAssertEqual(report.rejectedLoops.map(\.page), [3])
         XCTAssertEqual(report.reliabilityPercent, 100)
-        // Nouvelle recherche, même texte, même page déplacée : toujours écartée.
+        // Page déplacée puis nouvelle recherche, même texte : toujours écartée.
+        report.moveLoops { $0 + 5 }
         report.loopCheck = LoopCheck(date: Date(), scan: scan([8: ["ovis": loop, "fr": loop]]))
         XCTAssertEqual(report.loops, [])
         // La traduction refaite boucle encore : elle seule revient.
@@ -58,6 +59,30 @@ final class LoopCheckTests: XCTestCase {
         report.restoreLoops(page: 1)
         XCTAssertEqual(report.loops.map(\.page), [1])
         XCTAssertEqual(report.rejectedLoops.map(\.page), [2])
+    }
+
+    /// Revue Codex B2 : deux pages peuvent répéter exactement le même texte.
+    func testSameTextOnTwoPagesIsRejectedSeparately() {
+        var report = report([1: ["ovis": loop], 2: ["ovis": loop]])
+        report.rejectLoops(page: 1)
+        XCTAssertEqual(report.loops.map(\.page), [2])
+        XCTAssertEqual(report.reliabilityPercent, 50)
+        report.rejectLoops(page: 2)
+        report.restoreLoops(page: 1)
+        XCTAssertEqual(report.loops.map(\.page), [1])
+        XCTAssertEqual(report.rejectedLoops.map(\.page), [2])
+    }
+
+    /// Revue Codex B5 : seules les pages revenues restent à réexaminer ; le reste du résultat tient.
+    func testReturnedPagesWaitForTheirOwnCheck() {
+        var report = report([0: ["ovis": loop]])
+        report.moveLoops(returned: [0]) { $0 + 1 }
+        XCTAssertEqual(report.loops.map(\.page), [1])
+        XCTAssertEqual(report.loopCheck?.pending, [0])
+        report.moveLoops { $0 + 2 }
+        XCTAssertEqual(report.loopCheck?.pending, [2])
+        report.loopCheck?.replace([2, 3], with: [], checked: Date())
+        XCTAssertNil(report.loopCheck?.pending)
     }
 
     func testPagesFollowInsertionsAndRemovals() {

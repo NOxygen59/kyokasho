@@ -69,10 +69,10 @@ public struct DocumentAnalysis: Codable, Sendable {
     public var runs: [Run]?
     /// PDF à texte intégré : lignes lues par OvisOCR2 absentes de ce texte (texte des images d'illustration), par page.
     public var imageText: [Int: [String]]?
-    /// Pages en boucle : dernière recherche, historique et textes signalés à tort. Absents tant qu'aucune n'a été faite.
+    /// Pages en boucle : dernière recherche, historique et pages signalées à tort. Absents tant qu'aucune n'a été faite.
     public var loopCheck: LoopCheck?
     public var loopEvents: [LoopEvent]?
-    public var loopRejected: [String]?
+    public var loopRejected: [RepetitionDetector.PageLoop]?
 
     public init(documentId: String) { self.documentId = documentId }
 

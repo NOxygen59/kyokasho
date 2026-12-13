@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Le rapport d'analyse de ce livre est illisible : rien n'a été changé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This book's analysis report can't be read: nothing was changed."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le rapport d'analyse de ce livre est illisible : rien n'a été changé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取本书的分析报告：未作任何更改。"
+          }
+        }
+      }
+    },
     "%lld page(s) en boucle, comptées comme non fiables": {
       "localizations": {
         "en": {
@@ -337,11 +359,11 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "使用 Qwen3.5 对话：AI 思考时会显示思考过程，随后折叠在回答上方。" } }
       }
     },
-    "« Pages en boucle » : relire ou retraduire les pages où l'IA s'est répétée, une par une ou toutes. L'ancien texte reste si le nouveau n'est pas meilleur.": {
+    "« Pages en boucle » : relire ou retraduire les pages où l'IA s'est répétée, une par une ou toutes. Si le nouveau texte est vide, coupé ou boucle encore, l'ancien reste.": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "“Looping pages”: read or translate again the pages where the AI repeated itself, one by one or all at once. The old text stays if the new one is no better." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "« Pages en boucle » : relire ou retraduire les pages où l'IA s'est répétée, une par une ou toutes. L'ancien texte reste si le nouveau n'est pas meilleur." } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "“循环页面”：可逐页或全部重新识别、重新翻译 AI 出现重复的页面。如果新文本没有改善，则保留旧文本。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "“Looping pages”: read or translate again the pages where the AI repeated itself, one by one or all at once. If the new text is empty, cut off or still looping, the old one stays." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "« Pages en boucle » : relire ou retraduire les pages où l'IA s'est répétée, une par une ou toutes. Si le nouveau texte est vide, coupé ou boucle encore, l'ancien reste." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "“循环页面”：可逐页或全部重新识别、重新翻译 AI 出现重复的页面。如果新文本为空、被截断或仍在循环，则保留旧文本。" } }
       }
     },
     "Menus rangés : appui long sur un livre plus court, avec les sous-menus Organiser, Pages et Exporter ; dans le lecteur, « Ce livre » et le moteur de lecture sont dans le menu « … ».": {
