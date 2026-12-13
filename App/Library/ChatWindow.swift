@@ -5,19 +5,22 @@ import ReaderCore
 import GLMOCRKit
 import SwiftUI
 
-/// Livre dont le chat est ouvert sur l'accueil. Hors des vues : la fermeture des Réglages reconstruit tout l'accueil
-/// (`RootView.id`), et la fenêtre doit y survivre.
+/// Fenêtres ouvertes sur l'accueil : chat d'un livre, conversations, notes. Hors des vues : la fermeture des Réglages reconstruit tout l'accueil
+/// (`RootView.id`), et les fenêtres doivent y survivre.
 @MainActor
 final class ChatWindow: ObservableObject {
     static let shared = ChatWindow()
-    @Published var documentId: String?
+    @Published var documentId: String? { didSet { if documentId != nil { notesInFront = false } } }
     /// Ouverte par « Conversations » : reste là sans livre choisi.
-    @Published var listing = false
+    @Published var listing = false { didSet { if listing { notesInFront = false } } }
+    @Published var notes = false { didSet { if notes { notesInFront = true } } }
+    /// Chat et notes ouverts ensemble : la dernière fenêtre ouverte ou touchée par son en-tête est devant.
+    @Published var notesInFront = false
 
     func close() { documentId = nil; listing = false }
 }
 
-/// Fenêtre du chat posée sur l'accueil (PLAN-FENETRES-APP-001, E2). Elle remplace la feuille iOS, qui pouvait empêcher
+/// Fenêtres du chat et des notes posées sur l'accueil (PLAN-FENETRES-APP-001, E2 et E4). Elles remplacent des écrans iOS, qui pouvait empêcher
 /// ensuite l'ouverture d'un livre (recette iPad 1.5.5, 10.3).
 struct ChatWindowLayer: ViewModifier {
     @EnvironmentObject private var model: AppModel
@@ -35,20 +38,35 @@ struct ChatWindowLayer: ViewModifier {
         document != nil || (window.listing && ownerUnlocked && model.openDocumentId == nil)
     }
 
+    private var notesOpen: Bool { window.notes && model.openDocumentId == nil }
+
+    private var appearing: AnyTransition { reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)) }
+
     func body(content: Content) -> some View {
         content
             .overlay {
                 GeometryReader { geo in
                     if isOpen {
-                        AppWindow(id: "chat", title: document?.title ?? String(localized: "Conversations"), area: geo.size,
-                                  initial: CGSize(width: 1040, height: 850), onClose: window.close) { inside }
-                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+                        AppWindow(key: "window.chat", title: document?.title ?? String(localized: "Conversations"), area: geo.size,
+                                  initial: CGSize(width: 1040, height: 850), onFront: { window.notesInFront = false },
+                                  onClose: window.close) { inside }
+                            .transition(appearing)
+                            .zIndex(window.notesInFront ? 0 : 1)
+                    }
+                    if notesOpen {
+                        AppWindow(key: "window.notes", title: String(localized: "Notes"), area: geo.size,
+                                  initial: CGSize(width: 860, height: 780), onFront: { window.notesInFront = true },
+                                  onClose: { window.notes = false }) { NotesView(onOpen: model.open) }
+                            .transition(appearing)
+                            .zIndex(window.notesInFront ? 1 : 0)
                     }
                 }
                 .animation(.easeOut(duration: 0.18), value: isOpen)
+                .animation(.easeOut(duration: 0.18), value: notesOpen)
             }
             // Fermée pour une autre raison que son bouton : elle ne revient pas toute seule.
             .onChange(of: isOpen) { if !$0 { window.close() } }
+            .onChange(of: notesOpen) { if !$0 { window.notes = false } }
             .onChange(of: document?.id) { if $0 == nil { window.documentId = nil } }
     }
 

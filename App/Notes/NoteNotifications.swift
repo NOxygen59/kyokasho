@@ -172,7 +172,6 @@ final class NoteNotificationDelegate: NSObject, UNUserNotificationCenterDelegate
 /// Réglages des rappels (PLAN-NOTIF-001, E4), ouverts par la cloche de l'écran Notes : heure d'une échéance sans
 /// heure, rappel d'une nouvelle échéance, état de l'autorisation d'iOS. Fermer reprogramme les rappels.
 struct NoteReminderSettingsView: View {
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(NoteSettingsView.defaultDueMinuteKey) private var defaultDueMinute = NoteReminder.defaultDueMinute
@@ -180,45 +179,40 @@ struct NoteReminderSettingsView: View {
     @State private var status: UNAuthorizationStatus?
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    DatePicker(String(localized: "Heure d'une échéance sans heure"), selection: Binding(
-                        get: { NoteSettingsView.time(defaultDueMinute) },
-                        set: { defaultDueMinute = NoteSettingsView.minute(of: $0) }), displayedComponents: .hourAndMinute)
-                    Picker(String(localized: "Rappel d'une nouvelle échéance"), selection: $defaultReminder) {
-                        Text("Aucun").tag(-1)
-                        ForEach(NoteReminder.choices, id: \.self) { Text(NoteSettingsView.reminderTitle($0)).tag($0) }
-                    }
-                } footer: {
-                    Text("Valent pour les notes dont l'heure ou les rappels n'ont pas été réglés.")
+        Form {
+            Section {
+                DatePicker(String(localized: "Heure d'une échéance sans heure"), selection: Binding(
+                    get: { NoteSettingsView.time(defaultDueMinute) },
+                    set: { defaultDueMinute = NoteSettingsView.minute(of: $0) }), displayedComponents: .hourAndMinute)
+                Picker(String(localized: "Rappel d'une nouvelle échéance"), selection: $defaultReminder) {
+                    Text("Aucun").tag(-1)
+                    ForEach(NoteReminder.choices, id: \.self) { Text(NoteSettingsView.reminderTitle($0)).tag($0) }
                 }
-                Section {
-                    switch status {
-                    case .authorized, .provisional, .ephemeral:
-                        Label("Notifications autorisées", systemImage: "checkmark.circle")
-                    case .denied:
-                        Label("Notifications refusées", systemImage: "bell.slash")
-                        Button("Ouvrir les Réglages d'iOS") {
-                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                        }
-                    case .notDetermined:
-                        Text("iOS demandera l'autorisation au premier rappel.")
-                    default:
-                        ProgressView()
-                    }
-                } header: {
-                    Text("Notifications d'iOS")
-                } footer: {
-                    Text("Les rappels sont programmés sur l'iPad, sans serveur. Le texte de la note s'affiche sur l'écran verrouillé selon Réglages › Notifications › Afficher les aperçus.")
-                }
+            } footer: {
+                Text("Valent pour les notes dont l'heure ou les rappels n'ont pas été réglés.")
             }
-            .navigationTitle("Rappels")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
-            .task { await refresh() }
-            .onChange(of: scenePhase) { if $0 == .active { Task { await refresh() } } }
+            Section {
+                switch status {
+                case .authorized, .provisional, .ephemeral:
+                    Label("Notifications autorisées", systemImage: "checkmark.circle")
+                case .denied:
+                    Label("Notifications refusées", systemImage: "bell.slash")
+                    Button("Ouvrir les Réglages d'iOS") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                case .notDetermined:
+                    Text("iOS demandera l'autorisation au premier rappel.")
+                default:
+                    ProgressView()
+                }
+            } header: {
+                Text("Notifications d'iOS")
+            } footer: {
+                Text("Les rappels sont programmés sur l'iPad, sans serveur. Le texte de la note s'affiche sur l'écran verrouillé selon Réglages › Notifications › Afficher les aperçus.")
+            }
         }
+        .task { await refresh() }
+        .onChange(of: scenePhase) { if $0 == .active { Task { await refresh() } } }
     }
 
     private func refresh() async {

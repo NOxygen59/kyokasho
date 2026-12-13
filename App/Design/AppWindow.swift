@@ -14,6 +14,13 @@ struct AppWindow<Content: View>: View {
     let area: CGSize
     /// Taille de la première ouverture ; ensuite, la dernière choisie.
     let initial: CGSize
+    let minimum: CGSize
+    /// Sous cette largeur, la fenêtre prend toute la place : flottante, elle ne laisserait rien voir derrière elle.
+    let narrowBelow: CGFloat
+    /// Vrai : quitte le plein écran (il faut toucher ce qu'il y a derrière).
+    let leavesFull: Bool
+    /// En-tête touché ou déplacé : la fenêtre passe devant l'autre.
+    let onFront: () -> Void
     let onClose: () -> Void
     @ViewBuilder let content: () -> Content
 
@@ -27,32 +34,35 @@ struct AppWindow<Content: View>: View {
     @GestureState private var resize: CGSize = .zero
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static var minimum: CGSize { CGSize(width: Atelier.panelWidth, height: 320) }
-    /// Sous cette largeur, une fenêtre flottante ne laisserait rien voir derrière elle.
-    private static var narrow: CGFloat { 720 }
-
-    init(id: String, title: String, area: CGSize, initial: CGSize, onClose: @escaping () -> Void,
+    /// `key` : préfixe des réglages où la position et la taille sont retenues.
+    init(key: String, title: String, area: CGSize, initial: CGSize,
+         minimum: CGSize = CGSize(width: Atelier.panelWidth, height: 320), narrowBelow: CGFloat = 720,
+         leavesFull: Bool = false, onFront: @escaping () -> Void = {}, onClose: @escaping () -> Void,
          @ViewBuilder content: @escaping () -> Content) {
         self.title = title
         self.area = area
         self.initial = initial
+        self.minimum = minimum
+        self.narrowBelow = narrowBelow
+        self.leavesFull = leavesFull
+        self.onFront = onFront
         self.onClose = onClose
         self.content = content
         // Négatif : jamais choisi.
-        _x = AppStorage(wrappedValue: -1, "window.\(id).x")
-        _y = AppStorage(wrappedValue: -1, "window.\(id).y")
-        _width = AppStorage(wrappedValue: -1, "window.\(id).width")
-        _height = AppStorage(wrappedValue: -1, "window.\(id).height")
+        _x = AppStorage(wrappedValue: -1, "\(key).x")
+        _y = AppStorage(wrappedValue: -1, "\(key).y")
+        _width = AppStorage(wrappedValue: -1, "\(key).width")
+        _height = AppStorage(wrappedValue: -1, "\(key).height")
     }
 
     var body: some View {
-        let narrow = area.width < Self.narrow
+        let narrow = area.width < narrowBelow
         let floating = !full && !narrow
         let base = FloatingPanelGeometry.opening(origin: x < 0 ? nil : CGPoint(x: x, y: y),
                                                  size: width < 0 ? nil : CGSize(width: width, height: height),
-                                                 initial: initial, area: area, minimum: Self.minimum)
-        let resized = FloatingPanelGeometry.resized(base, by: resize, area: area, minimum: Self.minimum)
-        let shown = floating ? FloatingPanelGeometry.moved(resized, by: move, area: area, minimum: Self.minimum)
+                                                 initial: initial, area: area, minimum: minimum)
+        let resized = FloatingPanelGeometry.resized(base, by: resize, area: area, minimum: minimum)
+        let shown = floating ? FloatingPanelGeometry.moved(resized, by: move, area: area, minimum: minimum)
             : CGRect(origin: .zero, size: area).insetBy(dx: narrow ? 0 : Atelier.gap, dy: narrow ? 0 : Atelier.gap)
         let shape = RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous)
         VStack(spacing: 0) {
@@ -60,9 +70,11 @@ struct AppWindow<Content: View>: View {
                 .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
                     .updating($move) { value, state, _ in state = value.translation }
                     .onEnded { value in
-                        let end = FloatingPanelGeometry.moved(base, by: value.translation, area: area, minimum: Self.minimum)
+                        let end = FloatingPanelGeometry.moved(base, by: value.translation, area: area, minimum: minimum)
                         store { x = end.minX; y = end.minY }
+                        onFront()
                     }, including: floating ? .all : .subviews)
+                .simultaneousGesture(TapGesture().onEnded(onFront))
             Divider().overlay(Atelier.hairline)
             content().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -75,6 +87,7 @@ struct AppWindow<Content: View>: View {
         .offset(x: shown.minX, y: shown.minY)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.92), value: full)
+        .onChange(of: leavesFull) { if $0 { full = false } }
         .transaction { if move != .zero || resize != .zero { $0.animation = nil } }
     }
 
@@ -116,7 +129,7 @@ struct AppWindow<Content: View>: View {
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
                 .updating($resize) { value, state, _ in state = value.translation }
                 .onEnded { value in
-                    let end = FloatingPanelGeometry.resized(base, by: value.translation, area: area, minimum: Self.minimum)
+                    let end = FloatingPanelGeometry.resized(base, by: value.translation, area: area, minimum: minimum)
                     store { x = end.minX; y = end.minY; width = end.width; height = end.height }
                 })
             .accessibilityLabel("Redimensionner la fenêtre")

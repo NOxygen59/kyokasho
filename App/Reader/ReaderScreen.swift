@@ -499,8 +499,11 @@ struct ReaderScreen: View {
     /// `nil` hors dessin. Calculé par l'appelant : les menus ne lisent pas le lecteur.
     /// `drawingFurigana` : pendant Dessiner, furigana de la page affichés ou non (bascule de la barre du bas masquée) ;
     /// `nil` hors dessin ou sans analyse de texte (revue Opus de P-28 E3).
+    /// `readBy` : nom du moteur qui a lu la page, s'il y en a un.
     @ViewBuilder private func moreMenuItems(searchAndBookmark: Bool = false, aiAndWeb: Bool = false, webAllowed: Bool = true,
-                                            drawingArrows rightToLeft: Bool? = nil, drawingFurigana: Bool? = nil) -> some View {
+                                            drawingArrows rightToLeft: Bool? = nil, drawingFurigana: Bool? = nil,
+                                            readBy engine: String? = nil) -> some View {
+                if let engine { Text("Lu par \(engine)") }
                 Button { [menuActions] in menuActions.perform?(.goToPage) } label: { Label("Aller à la page…", systemImage: "number") }
                 if let rightToLeft {
                     // Même règle que `runMenuCommand(.pageArrow)` : avance quand (droite → gauche) == flèche gauche.
@@ -672,10 +675,6 @@ struct ReaderScreen: View {
                 NewLayoutRoundButton(icon: "books.vertical", label: String(localized: "Bibliothèque")) { model.openDocumentId = nil }
                 DocumentTileBar(current: reader.document.id, currentPageLabel: reader.document.pageLabel(reader.currentSourcePage),
                                 visible: top.visibleTabs, showsTitle: top.currentTitle, showsNewTab: top.newTabButton)
-                // État OCR de la page sans ouvrir Texte (revue Codex de P-28 E3, décision de NOxygen59) : place calculée
-                // par `ReaderBarLayout.top` (nom du moteur, point seul, ou rien sans place ; l'état reste dans Texte).
-                // Sélection en cours : la palette de surlignage (non comptée par `top`) passe avant la pastille.
-                if top.status != .hidden && !reader.hasSelection { OCRStatusDot(reader: reader, compact: top.status == .compact) }
                 Spacer(minLength: top.slim ? 0 : 8)
                 if reader.hasSelection {
                     HighlightMenu { reader.highlightSelection(color: $0) }
@@ -776,7 +775,14 @@ struct ReaderScreen: View {
         let display = displayMenuItems, more = moreMenuItems(searchAndBookmark: slim, aiAndWeb: aiAndWebInMenu, webAllowed: webAllowed,
                                                            drawingArrows: reader.isDrawing ? reader.settings.direction == .rightToLeft : nil,
                                                            drawingFurigana: reader.isDrawing && capabilities.textAnalysis
-                                                               ? (reader.document.isInMangaSpace ? reader.pageFuriganaOn : furigana) : nil)
+                                                               ? (reader.document.isInMangaSpace ? reader.pageFuriganaOn : furigana) : nil,
+                                                           readBy: reader.ocrPage.map { OCREngineID.displayName($0.engine) })
+        let moreLabel: String
+        switch reader.ocrState {
+        case .running: moreLabel = String(localized: "Plus, lecture en cours")
+        case .failed: moreLabel = String(localized: "Plus, échec de la lecture")
+        case .idle: moreLabel = String(localized: "Plus")
+        }
         return VStack(spacing: 0) {
             HStack(spacing: 2) {
                 if capabilities.textAnalysis && !slim {
@@ -796,7 +802,8 @@ struct ReaderScreen: View {
                     Image(systemName: "ellipsis").font(Atelier.font(17, weight: .semibold))
                         .frame(width: 48, height: 48).foregroundStyle(Atelier.textPrimary)
                 }
-                .accessibilityLabel("Plus")
+                .overlay(alignment: .topTrailing) { OCRStatusBadge(state: reader.ocrState) }
+                .accessibilityLabel(moreLabel)
                 if capabilities.study {
                     Rectangle().fill(Atelier.hairline).frame(width: 1, height: 26).padding(.horizontal, 4)
                     NewLayoutPillButton(icon: "sidebar.trailing", title: String(localized: "Étudier"),
@@ -1444,69 +1451,21 @@ final class ReaderMenuActions {
     func detach() { perform = nil }
 }
 
-/// Pastille d'état OCR de la page, dans la barre du haut : lecture en cours, échec, ou moteur qui a lu la page.
-struct OCRStatusDot: View {
-    @ObservedObject var reader: ReaderController
-    /// Barre réduite : pastille sans texte ; le moteur reste dit à VoiceOver.
-    var compact = false
-    /// Moteur affiché, gardé un instant quand le résultat OCR est effacé au changement de page (RET-041, #60).
-    @State private var engine: String?
-    @State private var clearTask: Task<Void, Never>?
-
-    private var shows: Bool { reader.ocrState != .idle || engine != nil }
+/// Lecture OCR en cours ou en échec, dans le coin du bouton « … » (rien au repos). Le moteur qui a lu la page est la première
+/// ligne de ce menu (demande de NOxygen59 du 13/12/2026 : sa pastille gênait, posée sur la page).
+struct OCRStatusBadge: View {
+    let state: ReaderController.OCRState
 
     var body: some View {
-        // Cadre toujours présent (porte onAppear / onChange) ; pastille seulement quand il y a quelque chose à dire.
-        ZStack {
-            if shows { pill.padding(.horizontal, compact ? 10 : 12).frame(height: 36).newLayoutBar(radius: 18) }
-        }
-        .frame(height: 52)
-        .onAppear { engine = reader.ocrPage?.engine }
-        .onChange(of: reader.ocrPage?.engine) { incoming in
-            switch OCRPillHold.step(shown: engine, incoming: incoming) {
-            case .show(let shown):
-                clearTask?.cancel()
-                engine = shown
-            case .holdThenClear:
-                clearTask?.cancel()
-                clearTask = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: UInt64(OCRPillHold.holdDelay * 1_000_000_000))
-                    // Toujours rien pour la nouvelle page : la pastille disparaît.
-                    if !Task.isCancelled, reader.ocrPage == nil { engine = nil }
-                }
-            case .keep:
-                break
+        Group {
+            switch state {
+            case .running: ProgressView().controlSize(.mini).tint(Atelier.Tint.japanese)
+            case .failed: Image(systemName: "exclamationmark.triangle.fill").font(Atelier.font(11)).foregroundStyle(.orange)
+            case .idle: EmptyView()
             }
         }
-        .onDisappear { clearTask?.cancel() }
-    }
-
-    @ViewBuilder private var pill: some View {
-        switch reader.ocrState {
-        case .running:
-            HStack(spacing: 4) {
-                ProgressView().controlSize(.mini).tint(Atelier.Tint.japanese)
-                if !compact { Text("lecture…") }
-            }
-            .font(Atelier.font(11))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("lecture…"))
-        case .failed:
-            if compact {
-                Label("OCR", systemImage: "exclamationmark.triangle.fill").labelStyle(.iconOnly)
-                    .font(Atelier.font(11)).foregroundStyle(.orange)
-            } else {
-                Label("OCR", systemImage: "exclamationmark.triangle.fill").font(Atelier.font(11)).foregroundStyle(.orange)
-            }
-        case .idle:
-            if let engine {
-                HStack(spacing: 4) {
-                    Circle().fill(Atelier.Tint.japanese).frame(width: 6, height: 6)
-                    if !compact { Text(OCREngineID.displayName(engine)).font(Atelier.font(11)) }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: OCREngineID.displayName(engine)))
-            }
-        }
+        .padding(5)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

@@ -16,10 +16,28 @@ class NotesScreenWiringTests(unittest.TestCase):
         library = (APP / "Library/LibraryView.swift").read_text(encoding="utf-8")
         self.assertIn('actionRow(icon: "note.text", title: String(localized: "Notes")', library)
         # PLAN-NOTIF-001 E1 : la pastille de Notes devient un « ! » noir ou rouge (le nombre reste dans l'écran Notes).
-        self.assertIn("due: model.noteDueBadge) { showNotes = true }", library)
-        self.assertIn(".fullScreenCover(isPresented: $showNotes, onDismiss: {", library)
-        self.assertIn("if let note = noteToOpen { model.open(note) }", library)
-        self.assertIn("NotesView { noteToOpen = $0 }", library)
+        self.assertIn("due: model.noteDueBadge) { ChatWindow.shared.notes = true }", library)
+        # PLAN-FENETRES-APP-001 E4 : fenêtre de l'app ; ouvrir un livre la ferme.
+        layer = (APP / "Library/ChatWindow.swift").read_text(encoding="utf-8")
+        self.assertIn("NotesView(onOpen: model.open)", layer)
+        self.assertIn("window.notes && model.openDocumentId == nil", layer)
+        self.assertIn(".onChange(of: notesOpen) { if !$0 { window.notes = false } }", layer)
+
+    def test_notes_window_has_its_buttons_in_the_content(self):
+        # Une barre de navigation d'iOS perd ses boutons dans la fenêtre de l'app (vu au simulateur en E3).
+        for name in ("NotesView", "NoteSettingsView", "NoteNotifications"):
+            source = (APP / f"Notes/{name}.swift").read_text(encoding="utf-8")
+            for lost in (".toolbar", ".searchable", "NavigationStack", ".sheet("):
+                self.assertNotIn(lost, source, name)
+        notes = (APP / "Notes/NotesView.swift").read_text(encoding="utf-8")
+        self.assertIn(".task(id: model.documents.map(\\.id)) { await reload() }", notes)
+        self.assertIn("guard serial == reloadSerial else { return }", notes)
+
+    def test_reader_note_uses_the_shared_window_and_keeps_its_saving(self):
+        note = (APP / "Reader/NoteWindow.swift").read_text(encoding="utf-8")
+        self.assertIn('AppWindow(key: "note"', note)
+        self.assertIn("guard var updated = reader.notes.first(where: { $0.id == note.id }) else { return }", note)
+        self.assertIn("leavesFull: reader.placingAnchorFor != nil", note)
 
     def test_notes_entry_is_outside_the_manga_only_block(self):
         # Revue DeepSeek F1 : les PDF de Manga ont aussi des notes.

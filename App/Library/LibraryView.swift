@@ -37,9 +37,6 @@ struct LibraryView: View {
     @State private var showDictionary = false
     /// Catégorie « Lexique » (PLAN-LEX-001, E2) : Livres & Manuels seulement, comme le dictionnaire.
     @State private var showLexicon = false
-    /// Écran « Notes » (PLAN-T4-001, E2).
-    @State private var showNotes = false
-    @State private var noteToOpen: PageComment?
     @State private var showDashboard = false
     /// Mode propriétaire (PLAN-MODLOC-001, E1) : rafale de touchers sur « Temps de lecture ».
     @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
@@ -287,15 +284,6 @@ struct LibraryView: View {
             }
             .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }
-        .fullScreenCover(isPresented: $showNotes, onDismiss: {
-            model.refreshNotesToReview()
-            // Le livre s'ouvre une fois l'écran « Notes » refermé (deux plein écran ne s'empilent pas ; revue F9).
-            if let note = noteToOpen { model.open(note) }
-            noteToOpen = nil
-        }) {
-            NotesView { noteToOpen = $0 }
-                .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-        }
         // Pastille des notes relue au retour sur l'accueil (une échéance a pu passer, une note a pu être supprimée),
         // au retour dans l'app (changement de jour) et quand la corbeille change (revue DeepSeek F4).
         .onAppear { model.refreshNotesToReview() }
@@ -507,7 +495,7 @@ struct LibraryView: View {
                 // PLAN-NOTIF-001 (DEC-01/02 = A) : « ! » noir si une échéance tombe dans les 7 jours, rouge si elle est
                 // aujourd'hui ou dépassée ; le nombre reste dans l'écran Notes.
                 actionRow(icon: "note.text", title: String(localized: "Notes"), tint: Atelier.Tint.annotate,
-                          due: model.noteDueBadge) { showNotes = true }
+                          due: model.noteDueBadge) { ChatWindow.shared.notes = true }
                 if ownerUnlocked {
                     actionRow(icon: "bubble.left.and.bubble.right", title: String(localized: "Conversations"), tint: Atelier.Tint.ai) { ChatWindow.shared.listing = true }
                 }
@@ -764,7 +752,7 @@ struct LibraryView: View {
                 CapsuleButton(icon: "text.book.closed", label: String(localized: "Lexique")) { showLexicon = true }
             }
             CapsuleButton(icon: "note.text", label: model.notesToReview > 0
-                          ? String(localized: "Notes · \(model.notesToReview) à revoir") : String(localized: "Notes")) { showNotes = true }
+                          ? String(localized: "Notes · \(model.notesToReview) à revoir") : String(localized: "Notes")) { ChatWindow.shared.notes = true }
                 .overlay(alignment: .topTrailing) { dueMark(model.noteDueBadge).scaleEffect(0.75).offset(x: 6, y: -6).allowsHitTesting(false) }
             if ownerUnlocked {
                 CapsuleButton(icon: "bubble.left.and.bubble.right", label: String(localized: "Conversations")) { ChatWindow.shared.listing = true }

@@ -4,6 +4,29 @@
 import ReaderCore
 import SwiftUI
 
+/// Titre et bouton de fermeture d'un volet de notes. Dans le contenu : une barre de navigation d'iOS perd ses boutons dans
+/// la fenêtre de l'app (vu en E3).
+struct NotePane<Content: View>: View {
+    let title: String
+    var button = String(localized: "OK")
+    let close: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(title).font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
+                Spacer()
+                Button(button, action: close).frame(minWidth: 44, minHeight: 44)
+            }
+            .padding(.horizontal, 16)
+            Divider().overlay(Atelier.hairline)
+            content().frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Atelier.surface)
+    }
+}
+
 /// Réglages de rangement d'**une** note (PLAN-T4-001, étape E3 ; plan approuvé par NOxygen59 le 11/11/2026, DEC-T4-09 A) :
 /// échéance (calendrier), priorité, classeur, étiquettes (créées à la volée), archiver.
 ///
@@ -21,7 +44,6 @@ struct NoteSettingsView: View {
     /// Appelé après chaque écriture réussie.
     var onChange: () -> Void = {}
 
-    @Environment(\.dismiss) private var dismiss
     @State private var organization: NoteOrganization?
     @State private var folders: [NoteFolder] = []
     @State private var tags: [NoteTag] = []
@@ -42,52 +64,47 @@ struct NoteSettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if let error {
-                    Text(error).foregroundStyle(.red)
-                }
-                if let o = organization {
-                    dueSection(o)
-                    Section(String(localized: "Priorité")) {
-                        Picker(String(localized: "Priorité"), selection: binding(o.priority) { .priority($0) }) {
-                            ForEach(NotePriority.allCases.reversed(), id: \.self) { Text(Self.shortTitle($0)).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                    }
-                    Section(String(localized: "Classeur")) {
-                        Picker(String(localized: "Classeur"), selection: binding(o.folderId) { .folder($0) }) {
-                            Text("Aucun").tag(String?.none)
-                            ForEach(folders) { Text($0.name).tag(String?.some($0.id)) }
-                        }
-                        Button { askingFolderName = true } label: { Label("Nouveau classeur…", systemImage: "folder.badge.plus") }
-                    }
-                    tagsSection(o)
-                    Section {
-                        Button {
-                            write(.archived(!o.archived))
-                        } label: {
-                            Label(o.archived ? String(localized: "Désarchiver") : String(localized: "Archiver"),
-                                  systemImage: o.archived ? "tray.and.arrow.up" : "archivebox")
-                        }
-                    } footer: {
-                        Text("Une note archivée sort des listes et de la pastille ; on la retrouve dans « Archivées ».")
-                    }
-                } else if error == nil {
-                    ProgressView()
-                }
+        Form {
+            if let error {
+                Text(error).foregroundStyle(.red)
             }
-            .disabled(busy)
-            .navigationTitle("Ranger la note")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
-            .alert("Nouveau classeur", isPresented: $askingFolderName) {
-                TextField("Nom", text: $newFolderName)
-                Button("Annuler", role: .cancel) { newFolderName = "" }
-                Button("Créer") { createFolder() }
+            if let o = organization {
+                dueSection(o)
+                Section(String(localized: "Priorité")) {
+                    Picker(String(localized: "Priorité"), selection: binding(o.priority) { .priority($0) }) {
+                        ForEach(NotePriority.allCases.reversed(), id: \.self) { Text(Self.shortTitle($0)).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Section(String(localized: "Classeur")) {
+                    Picker(String(localized: "Classeur"), selection: binding(o.folderId) { .folder($0) }) {
+                        Text("Aucun").tag(String?.none)
+                        ForEach(folders) { Text($0.name).tag(String?.some($0.id)) }
+                    }
+                    Button { askingFolderName = true } label: { Label("Nouveau classeur…", systemImage: "folder.badge.plus") }
+                }
+                tagsSection(o)
+                Section {
+                    Button {
+                        write(.archived(!o.archived))
+                    } label: {
+                        Label(o.archived ? String(localized: "Désarchiver") : String(localized: "Archiver"),
+                              systemImage: o.archived ? "tray.and.arrow.up" : "archivebox")
+                    }
+                } footer: {
+                    Text("Une note archivée sort des listes et de la pastille ; on la retrouve dans « Archivées ».")
+                }
+            } else if error == nil {
+                ProgressView()
             }
-            .task { await reload() }
         }
+        .disabled(busy)
+        .alert("Nouveau classeur", isPresented: $askingFolderName) {
+            TextField("Nom", text: $newFolderName)
+            Button("Annuler", role: .cancel) { newFolderName = "" }
+            Button("Créer") { createFolder() }
+        }
+        .task { await reload() }
     }
 
     // MARK: Sections

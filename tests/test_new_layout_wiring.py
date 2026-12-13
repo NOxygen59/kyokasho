@@ -154,13 +154,16 @@ class NewLayoutWiringTests(unittest.TestCase):
         # pendant Dessiner (barre du bas masquée) par le menu ⋯, via le relais.
         reader = source("Reader/ReaderScreen.swift")
         chrome = reader.split("private func newChrome(", 1)[1].split("GeometryReader { area in", 1)[0]
-        self.assertIn("if top.status != .hidden && !reader.hasSelection { OCRStatusDot(reader: reader, compact: top.status == .compact) }", chrome)
+        # Rien sur la page (demande du 13/12) : moteur dans le menu ⋯, lecture et échec dans le coin de son bouton.
+        self.assertNotIn("OCRStatus", chrome)
+        self.assertIn(".overlay(alignment: .topTrailing) { OCRStatusBadge(state: reader.ocrState) }", reader)
+        self.assertIn("readBy: reader.ocrPage.map { OCREngineID.displayName($0.engine) }", reader)
+        self.assertIn('if let engine { Text("Lu par \\(engine)") }', reader)
         # Pendant Dessiner, la bascule des furigana de la page passe aussi dans ⋯ (revue Opus de P-28 E3).
         self.assertIn("drawingFurigana: reader.isDrawing && capabilities.textAnalysis", reader)
         # Pendant Dessiner : IA, navigateur et flèches de page passent dans ⋯ (barre du bas masquée).
         self.assertIn("let aiAndWebInMenu = barWidth < ReaderBarLayout.aiAndWebInMenuBelow || reader.isDrawing", reader)
         self.assertIn("drawingArrows: reader.isDrawing ? reader.settings.direction == .rightToLeft : nil", reader)
-        self.assertIn("OCRPillHold.step(shown: engine, incoming: incoming)", reader)
         self.assertIn('menuActions.perform?(.goToPage) } label: { Label("Aller à la page…"', reader)
         self.assertIn('case .goToPage: pageField = ""; goToPageShown = true', reader)
         self.assertIn('.alert("Aller à la page", isPresented: $goToPageShown)', reader)

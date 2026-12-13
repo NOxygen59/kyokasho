@@ -20,7 +20,7 @@ class RangementE4Tests(unittest.TestCase):
     def test_portrait_bar_has_review_and_trash_without_import_duplicates(self):
         bar = between(source("Library/LibraryView.swift"), "private var compactBar: some View {", "// MARK: Planche")
         for action in ("showReview = true", "showTrash = true", "showDictionary = true", "showLexicon = true",
-                       "showNotes = true", "statsTapped()", "showSettings = true"):
+                       "ChatWindow.shared.notes = true", "statsTapped()", "showSettings = true"):
             self.assertEqual(bar.count(action), 1, action)
         for action in ("showImportOptions = true", "showDrive = true"):
             self.assertNotIn(action, bar)

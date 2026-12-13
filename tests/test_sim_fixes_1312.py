@@ -31,7 +31,7 @@ def call(source, start):
 class SimulatorFixes(unittest.TestCase):
     def test_bars_and_windows_edges_let_touches_through(self):
         # « Aa » et « ⋯ » du lecteur ne s'ouvraient pas : le filet de la barre prenait le toucher.
-        for path in ["Design/NewLayout.swift", "Design/AppWindow.swift", "Design/Atelier.swift", "Reader/NoteWindow.swift",
+        for path in ["Design/NewLayout.swift", "Design/AppWindow.swift", "Design/Atelier.swift",
                      "Dictionary/LookupPopup.swift", "Reader/SearchCard.swift"]:
             source = read(path)
             edges = [call(source, m.start()) for m in re.finditer(r"\.overlay\b", source)]
