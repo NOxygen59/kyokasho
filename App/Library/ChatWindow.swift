@@ -1,15 +1,29 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import Combine
 import ReaderCore
 import GLMOCRKit
 import SwiftUI
+import UIKit
 
 /// Fenêtres ouvertes sur l'accueil : chat d'un livre, conversations, notes, pages en boucle. Hors des vues : la fermeture des Réglages reconstruit tout l'accueil
 /// (`RootView.id`), et les fenêtres doivent y survivre.
 @MainActor
 final class ChatWindow: ObservableObject {
     static let shared = ChatWindow()
+
+    /// Seule une nouvelle relance publie un bilan non nul. L'ancien reste en mémoire, même pendant une analyse ordinaire.
+    @Published private(set) var retryID: String?
+
+    private init() {
+        let service = DocumentAnalysisService.shared
+        service.$loopOutcomes.dropFirst().filter { $0 != nil }.map { $0?.documentId }
+            .merge(with: service.$progress.filter { $0 == nil }.map { _ in String?.none })
+            .removeDuplicates()
+            .assign(to: &$retryID)
+    }
+
     @Published var documentId: String? { didSet { if documentId != nil { front = .chat } } }
     /// Ouverte par « Conversations » : reste là sans livre choisi.
     @Published var listing = false { didSet { if listing { front = .chat } } }
@@ -54,7 +68,10 @@ struct ChatWindowLayer: ViewModifier {
     private var appearing: AnyTransition { reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)) }
 
     func body(content: Content) -> some View {
+        let retryBook = window.retryID.flatMap { id in model.documents.first { $0.id == id } }
         content
+            .disabled(retryBook != nil)
+            .allowsHitTesting(retryBook == nil)
             .overlay {
                 GeometryReader { geo in
                     if isOpen {
@@ -75,12 +92,18 @@ struct ChatWindowLayer: ViewModifier {
                         OvisLoopsWindow(document: book, area: geo.size, onFront: { window.front = .loops }) { window.loops = nil }
                             .id(book.id)
                             .transition(appearing)
-                            .zIndex(window.front == .loops ? 1 : 0)
+                            .zIndex(retryBook != nil ? 2 : (window.front == .loops ? 1 : 0))
                     }
                 }
                 .animation(.easeOut(duration: 0.18), value: isOpen)
                 .animation(.easeOut(duration: 0.18), value: notesOpen)
                 .animation(.easeOut(duration: 0.18), value: loopsBook?.id)
+            }
+            // L'accueil reste monté sous le lecteur, même si une notification change le livre en arrière-plan.
+            .background {
+                if let retryBook {
+                    RetryPresentation(book: retryBook, model: model).id(retryBook.id)
+                }
             }
             // Fermée pour une autre raison que son bouton : elle ne revient pas toute seule.
             .onChange(of: isOpen) { if !$0 { window.close() } }
@@ -126,7 +149,7 @@ struct ChatWindowLayer: ViewModifier {
         Task {
             await QwenChatView.stopped()
             guard model.openRequestSerial == serial, noteToOpen == note.id, window.notes,
-                  window.documentId == nil, !window.listing else { return }
+                  window.retryID == nil, window.documentId == nil, !window.listing else { return }
             model.open(note)
         }
     }
@@ -138,9 +161,49 @@ struct ChatWindowLayer: ViewModifier {
         let serial = model.openRequestSerial
         Task {
             await QwenChatView.stopped()
-            guard model.openRequestSerial == serial, window.documentId == nil, !window.listing else { return }
+            guard model.openRequestSerial == serial, window.retryID == nil, window.documentId == nil, !window.listing else { return }
             model.latestReadingPage[document.id] = page
             model.openDocumentId = document.id
         }
+    }
+}
+
+/// Au-dessus des barres de la racine, sans faire disparaître le lecteur : son onDisappear ferme le PDF.
+private struct RetryPresentation: UIViewControllerRepresentable {
+    let book: LibraryDocument
+    let model: AppModel
+
+    final class Anchor: UIViewController {
+        var panel: UIViewController?
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard let panel, panel.presentingViewController == nil else { return }
+            view.window?.endEditing(true)
+            present(panel, animated: false)
+        }
+    }
+
+    func makeUIViewController(context: Context) -> Anchor {
+        let anchor = Anchor()
+        anchor.view.isUserInteractionEnabled = false
+        let panel = UIHostingController(rootView: VStack(spacing: 0) {
+            Text(String(localized: "Pages en boucle") + " · " + book.title).font(.headline).padding()
+            Divider()
+            OvisLoopsView(document: book)
+        }.background(Atelier.surface).environmentObject(model))
+        panel.modalPresentationStyle = .overFullScreen
+        panel.isModalInPresentation = true
+        anchor.panel = panel
+        return anchor
+    }
+
+    func updateUIViewController(_ controller: Anchor, context: Context) {}
+
+    static func dismantleUIViewController(_ controller: Anchor, coordinator: ()) {
+        // UIKit peut avoir confié la présentation à un parent : ne fermer que notre panneau.
+        let panel = controller.panel
+        controller.panel = nil
+        if panel?.presentingViewController != nil { panel?.dismiss(animated: false) }
     }
 }

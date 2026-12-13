@@ -5,8 +5,7 @@ import GLMOCRKit
 import ReaderCore
 import SwiftUI
 
-/// Conversations du chat, groupées par livre (PLAN-FENETRES-APP-001, E3) : colonne de la fenêtre de l'accueil, ou feuille
-/// du chat. Choisir, renommer, en supprimer une ou plusieurs.
+/// Conversations groupées par livre : colonne de l'accueil ou panneau superposé au chat.
 ///
 /// Regarder la liste n'écrit rien. Livre à la corbeille ou rangé en Manga : conversations gardées, pas affichées.
 struct ConversationList: View {
@@ -136,6 +135,12 @@ struct ConversationList: View {
             picked.subtract(book.items.map(\.id))
         } label: {
             HStack {
+                if let document = book.document {
+                    ResumeCover(document: document, width: 27, height: 36, radius: 4, readOnly: true)
+                        .id(document.id).accessibilityHidden(true)
+                } else {
+                    Image(systemName: "books.vertical").frame(width: 27, height: 36).accessibilityHidden(true)
+                }
                 Text(book.title).lineLimit(1)
                 Spacer()
                 Image(systemName: collapsed.contains(book.id) ? "chevron.right" : "chevron.down").font(.caption)

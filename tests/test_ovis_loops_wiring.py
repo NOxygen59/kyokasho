@@ -30,6 +30,32 @@ class OvisLoopsWiringTests(unittest.TestCase):
         for lost in (".toolbar", ".sheet(", "NavigationStack"):
             self.assertNotIn(lost, VIEW)
 
+    def test_only_a_new_retry_locks_until_the_service_finishes(self):
+        layer = read("App/Library/ChatWindow.swift")
+        self.assertIn("service.$loopOutcomes.dropFirst().filter { $0 != nil }", layer)
+        self.assertIn("service.$progress.filter { $0 == nil }.map { _ in String?.none }", layer)
+        self.assertIn(".assign(to: &$retryID)", layer)
+        # Un bilan ancien ne doit jamais verrouiller la prochaine analyse ou traduction.
+        self.assertNotIn("loopOutcomes = (", SERVICE.replace(RETRY, ""))
+        self.assertLess(RETRY.index("loopOutcomes = (id, [:])"), RETRY.index("progress = Progress("))
+        self.assertIn("self?.progress = nil", RETRY[RETRY.index("defer {"):])
+        self.assertIn("RetryPresentation(book: retryBook, model: model)", layer)
+        self.assertNotIn(".fullScreenCover(", layer)
+        self.assertIn("modalPresentationStyle = .overFullScreen", layer)
+        self.assertIn("isModalInPresentation = true", layer)
+        self.assertIn("panel?.dismiss(animated: false)", layer)
+        self.assertIn("OvisLoopsView(document: book)", layer)
+        self.assertIn(".allowsHitTesting(retryBook == nil)", layer)
+        self.assertIn("if window.retryID == nil { onClose() }", VIEW)
+        self.assertIn(".ignoresSafeArea().contentShape(Rectangle())", VIEW)
+        self.assertIn('Button("Arrêter", role: .destructive) { service.cancel() }', VIEW)
+
+    def test_pending_note_and_citation_recheck_after_chat_shutdown(self):
+        layer = read("App/Library/ChatWindow.swift")
+        for target in ("model.open(note)", "model.latestReadingPage[document.id] = page"):
+            before = layer[:layer.index(target)]
+            self.assertLess(before.rindex("await QwenChatView.stopped()"), before.rindex("window.retryID == nil"))
+
     def test_search_only_reads(self):
         # R-9 : le résultat est gardé dans le rapport d'analyse ; aucun texte de page n'est touché.
         search = VIEW[VIEW.index("    private func search() {"):] + CHECKS

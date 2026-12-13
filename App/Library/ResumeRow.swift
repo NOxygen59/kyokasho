@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
+import OCRKit
 import ReaderCore
 import SwiftUI
 
@@ -140,14 +142,16 @@ struct ResumeRow: View {
     }
 }
 
-/// Couverture d'un livre de Reprendre (carte dépliée et pastille repliée), lue dans le cache commun des vignettes.
-private struct ResumeCover: View {
+/// Même vignette pour Reprendre et les en-têtes de conversations.
+struct ResumeCover: View {
     @EnvironmentObject private var model: AppModel
     let document: LibraryDocument
     let width: CGFloat
     let height: CGFloat
     let radius: CGFloat
+    var readOnly = false
     @State private var image: UIImage?
+    private static let rendering = DispatchQueue(label: "kyokasho.conversations.cover", qos: .utility)
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Atelier.corner(radius), style: .continuous)
@@ -166,8 +170,21 @@ private struct ResumeCover: View {
             image = cached
             return
         }
-        model.thumbnails.thumbnail(documentId: document.id, fileURL: model.storage.url(for: document.id),
-                                   page: 0, width: 400) { image = $0 }
+        let id = document.id, url = model.storage.url(for: id)
+        if readOnly {
+            // À froid, thumbnail() écrirait un JPEG. Même rendu, sans alimenter le cache disque.
+            Self.rendering.async {
+                guard let pdf = CGPDFDocument(url as CFURL) else { return }
+                do {
+                    let cover = try PageRenderer.thumbnail(document: pdf, pageIndex: 0, width: 400)
+                    DispatchQueue.main.async { image = UIImage(cgImage: cover) }
+                } catch {
+                    Diagnostics.failure("conversation_couverture", zone: .bibliotheque, error: error, documentId: id)
+                }
+            }
+            return
+        }
+        model.thumbnails.thumbnail(documentId: id, fileURL: url, page: 0, width: 400) { image = $0 }
     }
 }
 

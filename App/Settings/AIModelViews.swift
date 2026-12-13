@@ -368,17 +368,11 @@ struct QwenChatView: View {
         .centeredConfirmation(isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }), title: String(localized: "Supprimer cette conversation ?"),
                               message: String(localized: "Ses messages seront effacés de l'iPad. Les autres conversations sont gardées."),
                               confirm: String(localized: "Supprimer")) { [deleteTarget] in delete(deleteTarget) }
-        // Autre livre : ouvert une fois la feuille partie, qui sinon peut bloquer l'ouverture (recette 1.5.5, 10.3).
-        .sheet(isPresented: $showConversations, onDismiss: {
-            if let nextBook { stop(); openBook?(nextBook) }
-            nextBook = nil
-        }) {
-            ConversationList(document: document, startsWithThisBook: startsWithThisBook) { book, id in
-                library.shown[.book(book.id)] = id
-                if book.id != document?.id { nextBook = book }
-                showConversations = false
-            }
-        }
+        // Comme les réglages, la liste reste dans le panneau, sans présentation iOS à attendre.
+        .disabled(showConversations)
+        .allowsHitTesting(!showConversations)
+        .accessibilityHidden(showConversations)
+        .overlay { if showConversations { conversationPicker } }
         // Réglages par-dessus la conversation, dans la même fenêtre (E2) : plus de feuille iOS.
         .overlay {
             if showSettings {
@@ -401,11 +395,31 @@ struct QwenChatView: View {
         .onReceive(NotificationCenter.default.publisher(for: Self.leaving)) { _ in stop() }
     }
 
+    private var conversationPicker: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Conversations").font(.headline)
+                Spacer()
+                Button("Fermer") { showConversations = false }.keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            Divider()
+            ConversationList(document: document, startsWithThisBook: startsWithThisBook) { book, id in
+                library.shown[.book(book.id)] = id
+                if book.id != document?.id { nextBook = book }
+                showConversations = false
+                if let nextBook { stop(); openBook?(nextBook) }
+                nextBook = nil
+            }
+        }
+        .background(Atelier.surface)
+        .accessibilityAddTraits(.isModal)
+    }
+
     private var conversationBar: some View {
         VStack(alignment: .leading, spacing: 5) {
         HStack(spacing: 8) {
-            // Liste des conversations en feuille (recette 62) : choisir, renommer, en supprimer plusieurs.
-            Button { showConversations = true } label: {
+            Button { fieldFocused = false; showConversations = true } label: {
                 Label(conversations.first(where: { $0.id == selectedConversation })?.shownTitle ?? String(localized: "Conversation"), systemImage: "bubble.left")
                     .lineLimit(1)
             }

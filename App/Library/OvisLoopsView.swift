@@ -286,8 +286,19 @@ struct OvisLoopsWindow: View {
     var onFront: () -> Void = {}
     let onClose: () -> Void
 
+    @ObservedObject private var window = ChatWindow.shared
+
     var body: some View {
-        AppWindow(key: "window.loops", title: String(localized: "Pages en boucle") + " · " + document.title, area: area,
-                  initial: CGSize(width: 860, height: 780), onFront: onFront, onClose: onClose) { OvisLoopsView(document: document) }
+        ZStack(alignment: .topLeading) {
+            // Intercepte aussi les touches pendant la présentation du plein écran commun aux deux écrans.
+            if window.retryID != nil {
+                Color.black.opacity(0.25).ignoresSafeArea().contentShape(Rectangle())
+            }
+            AppWindow(key: "window.loops", title: String(localized: "Pages en boucle") + " · " + document.title, area: area,
+                      initial: CGSize(width: 860, height: 780), onFront: onFront, onClose: {
+                          if window.retryID == nil { onClose() }
+                      }) { OvisLoopsView(document: document) }
+        }
+        .frame(width: area.width, height: area.height, alignment: .topLeading)
     }
 }
