@@ -69,7 +69,7 @@ struct ChatWindowLayer: ViewModifier {
             }
             // Fermée pour une autre raison que son bouton : elle ne revient pas toute seule.
             .onChange(of: isOpen) { if !$0 { window.close() } }
-            .onChange(of: notesOpen) { if !$0 { window.notes = false } }
+            .onChange(of: notesOpen) { if !$0 { window.notes = false; noteToOpen = nil } }
             .onChange(of: document?.id) { if $0 == nil { window.documentId = nil } }
     }
 

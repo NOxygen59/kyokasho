@@ -26,7 +26,7 @@ class NotesScreenWiringTests(unittest.TestCase):
                  "guard model.openRequestSerial == serial, noteToOpen == note.id, window.notes", "model.open(note)"]
         self.assertEqual(sorted(steps, key=opening.index), steps)
         self.assertIn("window.notes && model.openDocumentId == nil", layer)
-        self.assertIn(".onChange(of: notesOpen) { if !$0 { window.notes = false } }", layer)
+        self.assertIn(".onChange(of: notesOpen) { if !$0 { window.notes = false; noteToOpen = nil } }", layer)
 
     def test_notes_window_has_its_buttons_in_the_content(self):
         # Une barre de navigation d'iOS perd ses boutons dans la fenêtre de l'app (vu au simulateur en E3).
