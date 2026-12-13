@@ -139,12 +139,15 @@ public final class CorrectionAsideStore: @unchecked Sendable {
     /// dossier, les autres restent ». Meilleur effort : un retrait raté (disque plein) garde
     /// l'entrée, mais elle ne s'appliquera pas deux fois — la ligne relue porte déjà la
     /// correction (`originalText`) et ne concorde plus avec le texte lu d'origine.
-    public func removeApplied(documentId: String, file: URL, entries: Set<KeptCorrection>) {
+    public func removeApplied(documentId: String, file: URL, entries: [KeptCorrection]) {
         lock.lock()
         defer { lock.unlock() }
         guard let data = try? Data(contentsOf: file),
               var kept = try? JSONDecoder().decode(KeptPageFile.self, from: data), kept.version == 1 else { return }
-        kept.entries.removeAll { entries.contains($0) }
+        // Une par une : deux corrections identiques ne partent pas ensemble si une seule a été appliquée.
+        for entry in entries {
+            if let index = kept.entries.firstIndex(of: entry) { kept.entries.remove(at: index) }
+        }
         if kept.entries.isEmpty {
             try? FileManager.default.removeItem(at: file)
         } else {

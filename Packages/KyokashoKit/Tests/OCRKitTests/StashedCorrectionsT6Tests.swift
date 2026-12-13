@@ -64,4 +64,55 @@ final class StashedCorrectionsT6Tests: XCTestCase {
         old.lines[0] = old.lines[0].acceptingCorrection("同前")
         XCTAssertEqual(try texts(StashedCorrections.entries(of: old), on: ["同上", "床", "同上"], doc: "d"), ["同前", "床材", "同上。"])
     }
+
+    /// Revue R2 du 13/12 : formes brutes, corrections jumelles, et arrêt entre l'enregistrement et le vidage du dossier.
+    func testRankIsCountedOnRawTextAndNothingIsLostOrAppliedTwice() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("aside-s6b-" + UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let previous = CorrectionAsideStore.shared
+        let store = CorrectionAsideStore(root: root)
+        CorrectionAsideStore.shared = store
+        defer { CorrectionAsideStore.shared = previous }
+        let box = NormBox(x: 0, y: 0, w: 1, h: 1)
+        func page(_ texts: [String]) -> OCRPage {
+            var page = OCRPage(engine: "vision", lines: [], durationMs: 1)
+            page.lines = texts.map {
+                OCRLine(text: $0, box: box, charBoxes: CharacterLayout.proportional($0, in: box, vertical: false),
+                        measuredCharBoxes: true, vertical: false, confidence: 0.9)
+            }
+            return page
+        }
+        func keep(_ kept: [KeptCorrection], _ doc: String) throws {
+            try store.keep(pageIndex: 0, engine: "vision", entries: kept, documentId: doc, sourceDocumentId: "ancien")
+        }
+        func pending(_ doc: String) -> [KeptCorrection] {
+            store.pendingCorrections(documentId: doc, pageIndex: 0, engine: "vision").map(\.entry)
+        }
+        // Langue automatique : 对 et 対 restent distincts.
+        var raw = page(["对", "対", "対"])
+        raw.lines[1] = raw.lines[1].acceptingCorrection("対。")
+        try keep(StashedCorrections.entries(of: raw), "brut")
+        XCTAssertEqual(StashedCorrections.applied(to: page(["对", "対", "対"]), documentId: "brut", pageIndex: 0)?.page.lines.map(\.text), ["对", "対。", "対"])
+
+        // Deux corrections jumelles d'un ancien fichier, une seule ligne relue : l'autre attend toujours.
+        let twin = KeptCorrection(original: "同上", corrected: "同前")
+        try keep([twin, twin], "jumelles")
+        let one = try XCTUnwrap(StashedCorrections.applied(to: page(["同上"]), documentId: "jumelles", pageIndex: 0))
+        XCTAssertEqual(one.applied, 1)
+        one.commit()
+        XCTAssertEqual(pending("jumelles"), [twin])
+
+        // Arrêt avant le vidage : la page déjà corrigée repasse, rien n'est posé ailleurs, puis le dossier se vide.
+        for (doc, entry) in [("rejeu", KeptCorrection(original: "同上", corrected: "同前", rank: 1)),
+                             ("rejeu-ancien", twin),
+                             ("rejeu-repli", KeptCorrection(original: "同上", corrected: "同前", rank: 5))] {
+            try keep([entry], doc)
+            let first = try XCTUnwrap(StashedCorrections.applied(to: page(["同上", "同上"]), documentId: doc, pageIndex: 0))
+            let again = try XCTUnwrap(StashedCorrections.applied(to: first.page, documentId: doc, pageIndex: 0))
+            XCTAssertEqual(again.page, first.page, doc)
+            XCTAssertEqual(again.applied, 0, doc)
+            again.commit()
+            XCTAssertEqual(pending(doc), [], doc)
+        }
+    }
 }
