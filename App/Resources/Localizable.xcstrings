@@ -1,6 +1,48 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Livres supprimés": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Deleted books" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Livres supprimés" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已删除的书籍" } }
+      }
+    },
+    "Choisis une conversation.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Choose a conversation." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Choisis une conversation." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "请选择一个对话。" } }
+      }
+    },
+    "Attends la fin de la réponse.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Wait for the answer to finish." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Attends la fin de la réponse." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "请等待回答结束。" } }
+      }
+    },
+    "Aucune conversation.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No conversations." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucune conversation." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有对话。" } }
+      }
+    },
+    "Certaines conversations sont illisibles. Elles n'ont pas été modifiées.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Some conversations cannot be read. They have not been changed." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Certaines conversations sont illisibles. Elles n'ont pas été modifiées." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "部分对话无法读取，未作任何更改。" } }
+      }
+    },
+    "Ces livres n'existent plus : leurs conversations peuvent seulement être effacées.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "These books no longer exist: their conversations can only be deleted." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ces livres n'existent plus : leurs conversations peuvent seulement être effacées." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "这些书籍已不存在：其对话只能删除。" } }
+      }
+    },
     "Haute": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "High" } },

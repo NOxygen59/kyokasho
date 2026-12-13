@@ -44,11 +44,12 @@ class ChatLibraryWiringTests(unittest.TestCase):
         shared = (APP / "Settings/ChatLibraryShared.swift").read_text(encoding="utf-8")
         for step in ("chat_conversations_lecture", "chat_conversations_ecriture"):
             self.assertIn(f'Diagnostics.failure("{step}", zone: .chat, error: error, documentId: key.documentId)', shared)
-        delete = function("deleteConversations")
+        delete = shared[shared.index("func erase("):]
         self.assertEqual(delete.count("journey.succeed("), 1)
         self.assertEqual(delete.count('journey.fail("chat_suppression_ecriture", error)'), 1)
         self.assertIn("if library.unsaved.contains(key) {", VIEW)
-        self.assertIn("guard failure == nil else { return }\n                picked.subtract(pending)", VIEW)
+        # Échec : la sélection reste pour réessayer.
+        self.assertIn("{ failure = reason } else { picked.subtract(ids) }", (APP / "Library/ConversationList.swift").read_text(encoding="utf-8"))
 
     def test_refused_save_never_shortens_messages_during_an_answer(self):
         self.assertIn("else if answering == nil { messages = stored ?? messages; synced = messages }", function("save"))
@@ -64,8 +65,9 @@ class ChatLibraryWiringTests(unittest.TestCase):
         self.assertIn("deleteTarget = selectedConversation", VIEW)
         self.assertIn("guard let target, target == selectedConversation, answering == nil, !clearing else { return }", function("delete"))
         self.assertIn("{ [deleteTarget] in delete(deleteTarget) }", VIEW)
-        self.assertIn("{ [renameTarget] in rename(renameTarget) }", VIEW)
-        self.assertIn("library.rename(target, in: key", function("rename"))
+        names = (APP / "Library/ConversationList.swift").read_text(encoding="utf-8")
+        self.assertIn("{ [renameTarget] in rename(renameTarget) }", names)
+        self.assertIn("library.rename(target.id, in: target.key", names)
         self.assertIn(".onChange(of: selectedConversation) { if $0 != deleteTarget { deleteTarget = nil } }", VIEW)
 
     def test_opening_a_chat_writes_nothing(self):

@@ -508,6 +508,9 @@ struct LibraryView: View {
                 // aujourd'hui ou dépassée ; le nombre reste dans l'écran Notes.
                 actionRow(icon: "note.text", title: String(localized: "Notes"), tint: Atelier.Tint.annotate,
                           due: model.noteDueBadge) { showNotes = true }
+                if ownerUnlocked {
+                    actionRow(icon: "bubble.left.and.bubble.right", title: String(localized: "Conversations"), tint: Atelier.Tint.ai) { ChatWindow.shared.listing = true }
+                }
             }
     }
 
@@ -763,6 +766,9 @@ struct LibraryView: View {
             CapsuleButton(icon: "note.text", label: model.notesToReview > 0
                           ? String(localized: "Notes · \(model.notesToReview) à revoir") : String(localized: "Notes")) { showNotes = true }
                 .overlay(alignment: .topTrailing) { dueMark(model.noteDueBadge).scaleEffect(0.75).offset(x: 6, y: -6).allowsHitTesting(false) }
+            if ownerUnlocked {
+                CapsuleButton(icon: "bubble.left.and.bubble.right", label: String(localized: "Conversations")) { ChatWindow.shared.listing = true }
+            }
             // Revue D-07 MODLOC E1 (n°1) : en portrait, la même rafale passe par ce bouton (pas de carte « Temps de lecture »).
             CapsuleButton(icon: dashboardIcon, label: String(localized: "Tableau de bord")) { statsTapped() }
                 .onDisappear { cancelStatsBurst() }

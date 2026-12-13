@@ -87,6 +87,15 @@ struct StudyPanel: View {
                 case .chat: QwenChatView(document: reader.document,
                                          focusPage: reader.document.pageLabel(reader.focusSource),
                                          openPage: { reader.go(toSource: $0) },
+                                         openBook: { book in
+                                             let serial = model.openRequestSerial
+                                             Task {
+                                                 await QwenChatView.stopped()
+                                                 guard model.openRequestSerial == serial else { return }
+                                                 ReaderTabHandoff.shared.prepare()
+                                                 model.openDocumentId = book.id
+                                             }
+                                         }, startsWithThisBook: true,
                                          saveToNotes: { text in
                                              reader.saveNote(PageComment(documentId: reader.document.id, pageIndex: reader.focusSource,
                                                                          body: String(localized: "Chat IA :\n") + text),

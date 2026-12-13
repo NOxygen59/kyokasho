@@ -38,6 +38,23 @@ final class ChatLibraryTests: XCTestCase {
     private func bytes(_ name: String) throws -> Data { try Data(contentsOf: folder.appendingPathComponent(name)) }
     private func files() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted() }
 
+    /// E3 : toutes les conversations se lisent sans rien écrire ; un fichier abîmé n'en cache aucun autre.
+    func testOpenAllReadsEveryBookAndWritesNothing() throws {
+        XCTAssertTrue(library().openAll(modelID: "m"), "aucun dossier : rien à lire, pas une panne")
+        XCTAssertEqual(failures, [])
+        try put(Self.old, "book-a-1.json")
+        try put(#"[{"role":"user","text":"q"},{"role":"assistant","text":"r"}]"#, "qwen-b.json")
+        try put("abîmé", "book-c.json")
+        try put("[]", "qwen.json")
+        let before = files(), library = library()
+        XCTAssertFalse(library.openAll(modelID: "m"))
+        XCTAssertEqual(Set(library.conversations.keys), [.book("a-1"), .book("b")])
+        XCTAssertEqual(library.conversations[.book("a-1")]?.count, 2)
+        XCTAssertEqual(failures, [.read])
+        XCTAssertEqual(files(), before)
+        XCTAssertEqual(try bytes("book-c.json"), Data("abîmé".utf8))
+    }
+
     /// Fichier écrit par la 1.6.9 : pas de date, messages avec et sans pages citées.
     private static let old = """
         [{"id":"6F0A2C9E-4B1D-4E55-9C53-0E6C6B0B8F11","title":"Titre choisi","modelID":"m1","messages":[\

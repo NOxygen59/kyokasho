@@ -289,6 +289,7 @@ struct ReaderScreen: View {
         // État du panneau confié au prochain lecteur si l'on change d'onglet (lu une seule fois par son `init`).
         .onAppear {
             ReaderTabHandoff.shared.current = { [side, studyTab] in (side, studyTab) }
+            reader.setSinglePageForChat(side == .study && studyTab == .chat)
             if arrivingFromTab {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { arrivingFromTab = false }
             }
@@ -300,6 +301,7 @@ struct ReaderScreen: View {
             guard let current = documents.first(where: { $0.id == reader.document.id }) else { return }
             reader.syncClassification(mangaSpace: current.settingsOverride.mangaSpace)
         }
+        .onChange(of: side == .study && studyTab == .chat) { reader.setSinglePageForChat($0) }
         .onChange(of: studyTab) { new in ReaderTabHandoff.shared.current = { [side] in (side, new) } }
         .onChange(of: reader.completedNoteJump) { opening in
             guard opening == model.openRequestSerial, model.openDocumentId == reader.document.id else { return }

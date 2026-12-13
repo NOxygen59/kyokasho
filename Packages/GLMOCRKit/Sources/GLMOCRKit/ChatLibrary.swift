@@ -47,7 +47,8 @@ public final class ChatLibrary: ObservableObject {
     /// Livres dont la dernière écriture a échoué : la mémoire est en avance sur le fichier jusqu'à la prochaine réussie.
     @Published public private(set) var unsaved: Set<Key> = []
     /// Conversation consultée de chaque livre : la vue peut être reconstruite (thème) ou refermée entre-temps.
-    public var shown: [Key: UUID] = [:]
+    /// La changer fait passer l'écran de ce livre à cette conversation.
+    @Published public var shown: [Key: UUID] = [:]
     /// Question pas encore envoyée de chaque chat, pour la même raison. En mémoire seulement, jamais dans les fichiers.
     public var drafts: [Key: String] = [:]
     private var answering: Set<UUID> = []
@@ -73,6 +74,19 @@ public final class ChatLibrary: ObservableObject {
             onFailure(.read, error, key)
             return false
         }
+    }
+
+    /// Charge les conversations de tous les livres qui en ont. `false` : au moins un fichier est illisible ; les autres sont là.
+    public func openAll(modelID: String) -> Bool {
+        let names: [String]
+        do { names = try FileManager.default.contentsOfDirectory(atPath: folder.path) }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile { return true }
+        catch { onFailure(.read, error, .free); return false }
+        let ids = Set(names.compactMap { name -> String? in
+            guard name.hasSuffix(".json"), let prefix = ["book-", "qwen-"].first(where: name.hasPrefix) else { return nil }
+            return String(name.dropFirst(prefix.count).dropLast(5))
+        })
+        return ids.reduce(true) { open(.book($1), modelID: modelID) && $0 }
     }
 
     nonisolated static func read(_ key: Key, in folder: URL, modelID: String) throws -> [ChatConversation] {
@@ -193,5 +207,6 @@ public final class ChatLibrary: ObservableObject {
         guard conversations[key]?.contains(where: { $0.id == id }) == true else { return false }
         return answering.insert(id).inserted
     }
+    public func isAnswering(_ id: UUID) -> Bool { answering.contains(id) }
     public func endAnswer(_ id: UUID) { answering.remove(id) }
 }

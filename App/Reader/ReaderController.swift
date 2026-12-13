@@ -126,6 +126,8 @@ final class ReaderController: NSObject, ObservableObject {
     var ocrHighlightPan: UIPanGestureRecognizer?
     /// Point où le doigt s'est posé pour surligner, dans `pdfView`.
     var ocrHighlightTouchDown = CGPoint.zero
+    /// Chat affiché : une seule page à l'écran, sans toucher au réglage du livre ni au réglage général.
+    var singlePageForChat = false
     /// Toucher simple de la gomme, à côté du glisser (revue après recette 1.4.8, P2 5).
     var ocrEraseTap: UITapGestureRecognizer?
     /// Double page paginée : pan interne limité à un doigt pour laisser démarrer le pincement (`tuneDoublePageGestures`).

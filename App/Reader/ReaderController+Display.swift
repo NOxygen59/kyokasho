@@ -416,10 +416,19 @@ extension ReaderController {
     func resolved(_ s: ReaderSettings) -> ReaderSettings {
         var s = s
         if s.layout == .auto { s.layout = portraitMode == true ? .single : .double }
+        if singlePageForChat { s.layout = .single }
         return s
     }
 
-    func update(settings newSettings: ReaderSettings) {
+    /// Onglet Chat affiché ou quitté (demande de NOxygen59, 13/12/2026) : page simple sur la page sélectionnée, puis la
+    /// disposition réglée, relue à ce moment-là (rotation ou réglage changé entre-temps compris).
+    func setSinglePageForChat(_ on: Bool) {
+        guard on != singlePageForChat else { return }
+        singlePageForChat = on
+        update(settings: model.readerDefaults.applying(document.settingsOverride), showing: pdf == nil ? nil : focusSource)
+    }
+
+    func update(settings newSettings: ReaderSettings, showing page: Int? = nil) {
         let old = settings
         let newSettings = resolved(newSettings)
         guard old != newSettings else { return }
@@ -429,9 +438,10 @@ extension ReaderController {
             || old.autoCrop != newSettings.autoCrop || rtlDouble(old) != rtlDouble(newSettings)
             || (rtlDouble(newSettings) && old.firstPageAlone != newSettings.firstPageAlone)
         if needsRebuild {
-            rebuild(keepingSource: currentSourcePage)
+            rebuild(keepingSource: page ?? currentSourcePage)
         } else {
             applyDisplaySettings()
+            if let page { go(toSource: page, animated: false) }
         }
         if old.ocrEngine != newSettings.ocrEngine {
             // Nouveau réglage du moteur : intention durable, qui remplace les choix faits page par page dans le panneau.

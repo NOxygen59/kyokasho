@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import Foundation
 import GLMOCRKit
 
@@ -13,6 +14,22 @@ extension ChatLibrary {
         switch operation {
         case .read: Diagnostics.failure("chat_conversations_lecture", zone: .chat, error: error, documentId: key.documentId)
         case .write: Diagnostics.failure("chat_conversations_ecriture", zone: .chat, error: error, documentId: key.documentId)
+        }
+    }
+
+    static var waitForAnswer: String { String(localized: "Attends la fin de la réponse.") }
+
+    /// Supprime des conversations ; rend la raison de l'échec : rien n'a alors été supprimé.
+    /// Règle diagnostic : succès = fichier réécrit sans elles.
+    func erase(_ ids: Set<UUID>, in key: Key, modelID: String) -> String? {
+        let journey = DiagnosticJourney(.chat, "chat_suppression", ref: key.documentId.map { DiagnosticCenter.shared.ref($0) })
+        do {
+            let removed = try delete(ids, in: key, modelID: modelID)
+            _ = journey.succeed("chat_suppression", counts: [DiagnosticCount("conversations", removed)])
+            return nil
+        } catch {
+            _ = journey.fail("chat_suppression_ecriture", error)
+            return String(localized: "Suppression impossible : \(error.localizedDescription)")
         }
     }
 }

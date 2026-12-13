@@ -28,7 +28,7 @@ class ChatWindowWiringTests(unittest.TestCase):
 
     def test_cited_page_waits_for_the_ai_to_stop(self):
         opening = LAYER[LAYER.index("private func open("):]
-        steps = ["window.documentId = nil", "await QwenChatView.stopped()", "guard model.openRequestSerial == serial",
+        steps = ["window.close()", "await QwenChatView.stopped()", "guard model.openRequestSerial == serial",
                  "model.latestReadingPage[document.id] = page", "model.openDocumentId = document.id"]
         self.assertEqual(sorted(steps, key=opening.index), steps)
         # L'arrêt est annoncé avant l'ouverture, sans compter sur la disparition de la vue (animée).
@@ -59,6 +59,28 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertIn("if let question, ready, question == draft { send() }", CHAT)
         show = CHAT[CHAT.index("    private func show(_ conversation: ChatConversation) {"):]
         self.assertLess(show.index("waitingQuestion = nil"), show.index("selectedConversation = conversation.id"))
+
+    def test_conversations_of_every_book_are_listed_without_writing(self):
+        source = (APP / "Library/ConversationList.swift").read_text(encoding="utf-8")
+        self.assertIn("!trashed.contains(id)", source)
+        self.assertIn("book.capabilities.chat", source)
+        self.assertIn("if !deleted.isEmpty, !model.documents.isEmpty {", source)
+        self.assertIn("window.listing && ownerUnlocked && model.openDocumentId == nil", LAYER)
+        self.assertEqual(LIBRARY.count("if ownerUnlocked {"), 2)
+        # Pendant une réponse : ni changement de conversation, ni suppression de celle qui s'écrit.
+        self.assertIn("guard answering == nil, !loading, !clearing else {\n                library.shown[key] = selectedConversation", CHAT)
+        self.assertIn("guard !pending.contains(where: library.isAnswering) else", source)
+        # Autre livre : la feuille part, le chat s'arrête, puis le livre s'ouvre.
+        self.assertIn("if let nextBook { stop(); openBook?(nextBook) }", CHAT)
+
+    def test_reader_shows_one_page_while_chatting_without_saving_it(self):
+        display = (APP / "Reader/ReaderController+Display.swift").read_text(encoding="utf-8")
+        screen = (APP / "Reader/ReaderScreen.swift").read_text(encoding="utf-8")
+        self.assertIn("if singlePageForChat { s.layout = .single }", display)
+        self.assertEqual(screen.count("side == .study && studyTab == .chat"), 2)
+        body = display[display.index("func setSinglePageForChat("):display.index("func update(settings")]
+        for writer in ("persist", "setDocumentOverride", "updateSettings", "UserDefaults"):
+            self.assertNotIn(writer, body)
 
     def test_draft_survives_a_rebuilt_view(self):
         self.assertIn("library.drafts[key] = $0.isEmpty ? nil : $0", CHAT)

@@ -142,6 +142,12 @@ struct QwenChatView: View {
     var openPage: ((Int) -> Void)? = nil
     /// Toucher une page citée quitte ce chat (fenêtre de l'accueil) : il s'arrête avant l'appel d'`openPage`.
     var leavesOnPage = false
+    /// Conversation d'un autre livre choisie dans la liste (DEC-02) : ce chat est déjà arrêté.
+    var openBook: ((LibraryDocument) -> Void)?
+    /// Lecteur : la liste montre d'abord les conversations de ce livre.
+    var startsWithThisBook = false
+    /// La liste est déjà à côté (fenêtre large) : pas de bouton pour l'ouvrir.
+    var listBeside = false
     /// Fenêtre OCR : enregistre une réponse comme note de la page affichée.
     var saveToNotes: ((String) -> Void)? = nil
     /// Base de l'app, pour suivre les pages citées après une modification des pages (#49, R4).
@@ -182,10 +188,10 @@ struct QwenChatView: View {
     /// Durée de la dernière réponse, affichée sous la barre (« réponse en 12 s »).
     @State private var lastDuration: TimeInterval?
     /// Conversation visée au moment de la demande : un autre écran peut changer celle affichée avant la confirmation.
-    @State private var renameTarget: UUID?
     @State private var newTitle = ""
     @State private var deleteTarget: UUID?
     @State private var showConversations = false
+    @State private var nextBook: LibraryDocument?
     /// Bref retour après une action sur une réponse (« Copié », « Ajouté aux notes »).
     @State private var toast: String?
     private static let speaker = AVSpeechSynthesizer()
@@ -330,6 +336,16 @@ struct QwenChatView: View {
         }
         // Autre écran sur la même conversation : sa réponse arrive ici aussi, ou la conversation y a été supprimée.
         .onChange(of: stored) { _ in adopt() }
+        // Choisie dans la liste. Pendant une réponse ou un chargement, celle d'ici reste.
+        .onChange(of: library.shown[key]) { id in
+            guard let id, let selectedConversation, id != selectedConversation else { return }
+            guard answering == nil, !loading, !clearing else {
+                library.shown[key] = selectedConversation
+                show(ChatLibrary.waitForAnswer)
+                return
+            }
+            switchConversation(to: id)
+        }
         // Changée ou supprimée ailleurs pendant une réponse d'ici : reprise une fois la réponse finie.
         .onChange(of: answering == nil) { if $0 { adopt() } }
         // Une autre conversation s'affiche : la question posée sur la précédente ne vaut plus.
@@ -343,29 +359,21 @@ struct QwenChatView: View {
                     .transition(.opacity)
             }
         }
-        .alert("Renommer la conversation", isPresented: Binding(get: { renameTarget != nil }, set: { if !$0 { renameTarget = nil } })) {
-            TextField("Titre", text: $newTitle)
-            Button("Annuler", role: .cancel) {}
-            Button("Renommer") { [renameTarget] in rename(renameTarget) }
-        }
         // Fenêtre de confirmation centrée dans le chat (recette 1.3.2 (63), point 17) : la feuille d'iOS se plaçait
         // mal dans la fenêtre OCR ; celle-ci reste au milieu du panneau, à droite, en fenêtre ou en plein écran.
         .centeredConfirmation(isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }), title: String(localized: "Supprimer cette conversation ?"),
                               message: String(localized: "Ses messages seront effacés de l'iPad. Les autres conversations sont gardées."),
                               confirm: String(localized: "Supprimer")) { [deleteTarget] in delete(deleteTarget) }
-        .sheet(isPresented: $showConversations) {
-            ConversationListSheet(
-                items: conversations.map { ($0.id, $0.shownTitle, $0.messages.count) },
-                selected: selectedConversation,
-                onOpen: { id in showConversations = false; switchConversation(to: id) },
-                onRename: { id in
-                    showConversations = false
-                    newTitle = conversations.first(where: { $0.id == id })?.title ?? ""
-                    if id != selectedConversation { switchConversation(to: id) }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { renameTarget = id }
-                },
-                onDelete: { ids in deleteConversations(ids) },
-                onNew: { showConversations = false; newConversation() })
+        // Autre livre : ouvert une fois la feuille partie, qui sinon peut bloquer l'ouverture (recette 1.5.5, 10.3).
+        .sheet(isPresented: $showConversations, onDismiss: {
+            if let nextBook { stop(); openBook?(nextBook) }
+            nextBook = nil
+        }) {
+            ConversationList(document: document, startsWithThisBook: startsWithThisBook) { book, id in
+                library.shown[.book(book.id)] = id
+                if book.id != document?.id { nextBook = book }
+                showConversations = false
+            }
         }
         // Réglages par-dessus la conversation, dans la même fenêtre (E2) : plus de feuille iOS.
         .overlay {
@@ -396,7 +404,7 @@ struct QwenChatView: View {
                 Label(conversations.first(where: { $0.id == selectedConversation })?.shownTitle ?? String(localized: "Conversation"), systemImage: "bubble.left")
                     .lineLimit(1)
             }
-            .disabled(answering != nil || loading || storageError)
+            .disabled(listBeside || answering != nil || loading || storageError)
             Spacer(minLength: 0)
             Menu {
                 modelOption(.qwen3vl4b, title: String(localized: "Qwen3-VL 4B"))
@@ -848,12 +856,6 @@ struct QwenChatView: View {
         if answering == nil { messages = synced }
     }
 
-    private func rename(_ target: UUID?) {
-        let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, let target else { return }
-        library.rename(target, in: key, to: String(title.prefix(60)))
-    }
-
     /// Supprime la conversation visée (après confirmation) ; une autre prend sa place, sinon une vide.
     private func delete(_ target: UUID?) {
         guard let target, target == selectedConversation, answering == nil, !clearing else { return }
@@ -872,15 +874,7 @@ struct QwenChatView: View {
     private func deleteConversations(_ ids: Set<UUID>) -> String? {
         guard !ids.isEmpty else { return nil }
         let removesShown = selectedConversation.map(ids.contains) ?? false
-        // Règle diagnostic : succès = fichier réécrit sans elles ; sinon rien n'a été supprimé.
-        let journey = DiagnosticJourney(.chat, "chat_suppression", ref: document.map { DiagnosticCenter.shared.ref($0.id) })
-        do {
-            let removed = try library.delete(ids, in: key, modelID: selectedModelID)
-            _ = journey.succeed("chat_suppression", counts: [DiagnosticCount("conversations", removed)])
-        } catch {
-            _ = journey.fail("chat_suppression_ecriture", error)
-            return String(localized: "Suppression impossible : \(error.localizedDescription)")
-        }
+        if let reason = library.erase(ids, in: key, modelID: selectedModelID) { return reason }
         guard removesShown, let next = conversations.first else { return nil }
         show(next)
         if next.modelID == selectedModelID { Task { await chat.reset() } }
@@ -1201,82 +1195,6 @@ enum ShareSheetPresenter {
         }
         top.present(controller, animated: true) { onPresented?() }
         return true
-    }
-}
-
-/// Conversations d'un livre (recette 1.3.2 (62)) : toucher en ouvre une ; « Sélectionner » permet d'en cocher
-/// plusieurs et de les supprimer après une confirmation ; balayer ou appui long pour renommer ou supprimer une seule.
-struct ConversationListSheet: View {
-    let items: [(id: UUID, title: String, count: Int)]
-    let selected: UUID?
-    var onOpen: (UUID) -> Void
-    var onRename: (UUID) -> Void
-    /// Raison de l'échec, `nil` si c'est supprimé.
-    var onDelete: (Set<UUID>) -> String?
-    var onNew: () -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var editMode: EditMode = .inactive
-    @State private var picked: Set<UUID> = []
-    @State private var pending: Set<UUID> = []
-    @State private var confirm = false
-    @State private var failure: String?
-
-    var body: some View {
-        NavigationStack {
-            List(selection: $picked) {
-                if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
-                ForEach(items, id: \.id) { item in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.title).lineLimit(1)
-                            Text("\(item.count / 2) échange\(item.count / 2 > 1 ? "s" : "")").font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if item.id == selected { Image(systemName: "checkmark").foregroundStyle(Atelier.Tint.ai) }
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture { if editMode == .inactive { onOpen(item.id) } }
-                    .swipeActions {
-                        Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }.tint(.red)
-                        Button { onRename(item.id) } label: { Label("Renommer", systemImage: "pencil") }
-                    }
-                    .contextMenu {
-                        Button { onRename(item.id) } label: { Label("Renommer", systemImage: "pencil") }
-                        Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }
-                    }
-                }
-            }
-            .environment(\.editMode, $editMode)
-            .navigationTitle("Conversations")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(editMode == .active ? String(localized: "Terminé") : String(localized: "Sélectionner")) {
-                        withAnimation { editMode = editMode == .active ? .inactive : .active }
-                        picked = []
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if editMode == .active {
-                        Button("Supprimer (\(picked.count))", role: .destructive) { pending = picked; confirm = true }
-                            .disabled(picked.isEmpty)
-                    } else {
-                        Button { onNew() } label: { Label("Nouveau chat", systemImage: "square.and.pencil") }
-                    }
-                }
-            }
-            .centeredConfirmation(isPresented: $confirm,
-                                  title: pending.count > 1 ? String(localized: "Supprimer \(pending.count) conversations ?") : String(localized: "Supprimer cette conversation ?"),
-                                  message: pending.count > 1 ? String(localized: "Leurs messages seront effacés de l'iPad.")
-                                      : String(localized: "Ses messages seront effacés de l'iPad. Les autres conversations sont gardées."), confirm: String(localized: "Supprimer")) {
-                failure = onDelete(pending)
-                // Échec : rien n'est supprimé, la sélection reste pour réessayer.
-                guard failure == nil else { return }
-                picked.subtract(pending)
-                pending = []
-                editMode = .inactive
-            }
-        }
     }
 }
 
