@@ -17,8 +17,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # gardés à part contre la base `63b80b7` (`test_diagnostic_e4_a4_guards.py`).
 # Amendement D-6 (accord de NOxygen59 du 10/12/2026, `NUIT-2026-12-10-ETAT.md`) : nettoyage de `tmp/Export/<uuid>`
 # d'un run fermé, remplacé ou en échec ; empreinte soumise à la R2 Codex D-6.
+# Amendement LENT (accord de NOxygen59 du 13/12/2026 : « ok pour corriger LENT aussi ») : OCR lu pour le Markdown
+# seulement ; revue `R2-CODEX-S6-LENT-P5.md`.
 FROZEN = {
-    "App/Library/DocumentExport.swift": "42caa20957c366fce3104154314460cd6ff9aa8c1a7e1892d6fcaa8b6061be08",
+    "App/Library/DocumentExport.swift": "1aca61741b2e7e5a58d92baeb7da876aeeb5f5f0db504139e43760e37d767afc",
 }
 
 

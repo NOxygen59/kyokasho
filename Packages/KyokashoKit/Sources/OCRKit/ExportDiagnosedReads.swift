@@ -62,7 +62,11 @@ public enum ExportReads {
     /// `AnnotationsUnreadable`, sans lire la suite. Une annulation est relancée telle quelle (ni événement, ni message).
     /// Un OCR enregistré indécodable est sauté comme avant (un plus ancien valide de la même page reste), avec un
     /// événement plafonné.
+    ///
+    /// `includingOCR` : seul le Markdown écrit le texte OCR. Les autres formats ne le lisent pas : sur un gros livre, cette
+    /// lecture sur le fil principal figeait l'écran (3,3 s à l'export PNG, recette 1.6.8) sans rien apporter au fichier.
     public static func annotations(_ database: AppDatabase, documentId: String, pages: ClosedRange<Int>,
+                                   includingOCR: Bool = true,
                                    sources: AnnotationSources = AnnotationSources(),
                                    filter: DiagnosticOnceFilter = .shared, report: Report = center) throws -> ExportAnnotations {
         func required<T>(_ step: StaticString, _ body: () throws -> T) throws -> T {
@@ -82,6 +86,7 @@ public enum ExportReads {
                 a.ink[page] = ink.data
             }
         }
+        guard includingOCR else { return a }
         let records = try required("export_ocr_lecture") { try sources.ocr(database, documentId) }
             .filter { pages.contains($0.pageIndex) }
         for record in records.sorted(by: { $0.createdAt < $1.createdAt }) {

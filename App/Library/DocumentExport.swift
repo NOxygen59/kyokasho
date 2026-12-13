@@ -406,7 +406,8 @@ struct DocumentExportSheet: View {
         let forward: ExportPreflight.Capture = { DiagnosticCenter.shared.emit($0.level, $0) }
         if format == .annotated || format == .images || format == .markdown {
             switch ExportPreflight.annotations(journey: journey, forward: forward, read: { capture in
-                try ExportReads.annotations(model.database, documentId: doc.id, pages: pages, report: capture)
+                try ExportReads.annotations(model.database, documentId: doc.id, pages: pages, includingOCR: format == .markdown,
+                                            report: capture)
             }) {
             case .ready(let read): annotations = read
             case .stopped:

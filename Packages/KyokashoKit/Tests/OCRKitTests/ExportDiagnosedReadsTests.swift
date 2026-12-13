@@ -126,6 +126,20 @@ final class ExportDiagnosedReadsTests: XCTestCase {
         XCTAssertTrue(events.isEmpty)
     }
 
+    /// Images et PDF annoté : aucun OCR lu ni décodé, le reste à l'identique.
+    func testOCRIsNotReadWhenTheFormatDoesNotWriteIt() throws {
+        try seed()
+        let c = Counter()
+        let a = try ExportReads.annotations(db, documentId: docId, pages: 1...2, includingOCR: false, sources: counting(c),
+                                            filter: DiagnosticOnceFilter(), report: report)
+        XCTAssertEqual(a.highlights.map(\.text), ["surligné 1"])
+        XCTAssertEqual(a.comments.map(\.body), ["note 1"])
+        XCTAssertEqual(Array(a.ink.keys), [2])
+        XCTAssertTrue(a.ocr.isEmpty)
+        XCTAssertEqual([c.highlights, c.comments, c.ink, c.ocr, c.decode], [1, 1, 2, 0, 0])
+        XCTAssertTrue(events.isEmpty)
+    }
+
     func testEachDatabaseFailureStopsTheExportWithOneEvent() throws {
         let cases: [(table: String, step: String, read: (AppDatabase) throws -> Any?, before: [Int])] = [
             ("highlight", "export_surlignages_lecture", { try $0.highlights(documentId: "doc-secret-export") }, [1, 0, 0, 0]),

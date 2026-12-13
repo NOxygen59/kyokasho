@@ -85,7 +85,8 @@ class E4WiringTests(unittest.TestCase):
         self.assertIn("let forward: ExportPreflight.Capture = { DiagnosticCenter.shared.emit($0.level, $0) }", b)
         self.assertEqual(b.count("ExportPreflight.annotations(journey: journey, forward: forward, read:"), 1)
         self.assertEqual(b.count("ExportPreflight.cards(journey: journey, hasTemplate: picked != nil, forward: forward, read:"), 1)
-        self.assertIn("try ExportReads.annotations(model.database, documentId: doc.id, pages: pages, report: capture)", b)
+        self.assertIn("""try ExportReads.annotations(model.database, documentId: doc.id, pages: pages, includingOCR: format == .markdown,
+                                            report: capture)""", b)
         self.assertIn("return try ReviewStoreReads.exportCards(review.store, documentId: doc.id, templateId: picked.1,", b)
         self.assertIn("let picked = review.defaultTemplate.flatMap { template in template.id.map { (template, $0) } }", b)
         self.assertIn("if format == .annotated || format == .images || format == .markdown {\n            switch ExportPreflight.annotations(", b,
