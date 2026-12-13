@@ -408,8 +408,7 @@ struct DocumentAnalysisSheet: View {
                 Section {
                     Toggle("Tout le document", isOn: $relaunchAll)
                     if !relaunchAll {
-                        Stepper("De la page \(relaunchFrom)", value: $relaunchFrom, in: 1...max(1, relaunchTo))
-                        Stepper("à la page \(relaunchTo)", value: $relaunchTo, in: relaunchFrom...max(relaunchFrom, document.pageCount))
+                        PageRangeFields(first: $relaunchFrom, last: $relaunchTo, count: document.pageCount)
                     }
                 } header: {
                     Text("Pages")

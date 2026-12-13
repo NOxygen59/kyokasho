@@ -67,6 +67,23 @@ CHAT_STOP = [
      "        await session?.synchronize()\n", ""),
 ]
 
+# Recette 1.7.0 (14/12/2026, demandes R-2 à R-4 de NOxygen59) : réflexion changée sans recharger le modèle, place en plus pour
+# elle, et fin par longueur maximale signalée. Chaque ajout est inversé, présent exactement une fois, avant `CHAT_STOP`.
+CHAT_THINKING = [
+    ('    private var holding = false\n    private var settings = AIChatSettings()\n    /// Qwen3.5 : réflexion des prochaines questions ; changée sans recharger le modèle. Lue au départ de chaque question.\n    public var thinking = false\n',
+     '    private var holding = false\n'),
+    ('        self.settings = settings\n        thinking = settings.thinking\n        let past: [Chat.Message]',
+     '        let past: [Chat.Message]'),
+    ("    /// Réponse en morceaux, au fil de l'écriture. Une erreur MLX devient une erreur Swift (pas d'arrêt de l'app) ;\n    /// arrêtée par la longueur maximale, elle finit par `TruncatedOutput` après son dernier morceau.\n",
+     "    /// Réponse en morceaux, au fil de l'écriture. Une erreur MLX devient une erreur Swift (pas d'arrêt de l'app).\n"),
+    ('            let previous = producing?.task\n            let thinks = ModelSpec.isQwen35Family(model.id) ? thinking : nil, tokens = settings.tokens(thinking: thinks == true)\n',
+     '            let previous = producing?.task\n'),
+    ('                    // Rien ne calcule plus : la session peut changer de réglages.\n                    if let thinks { session.additionalContext = ["enable_thinking": thinks] }\n                    session.generateParameters.maxTokens = tokens\n                    var cut = false\n                    try await withError {\n                        for try await part in session.streamDetails(to: prompt) {\n',
+     '                    try await withError {\n                        for try await chunk in session.streamResponse(to: prompt) {\n'),
+    ('                            switch part {\n                            case .chunk(let text): continuation.yield(text)\n                            case .info(let info): if case .length = info.stopReason { cut = true }\n                            case .toolCall: break\n                            case .rejectedToolCall:\n                                throw OCRError.engineFailed(String(localized: "Réponse du modèle illisible.", bundle: .main))\n                            }\n                        }\n                    }\n                    if cut { throw TruncatedOutput() }\n',
+     '                            continuation.yield(chunk)\n                        }\n                    }\n'),
+]
+
 # Fonction : (début dans la base, début dans le slot).
 FUNCTIONS = {
     "container": ("    func container(directory: URL", "    func container(directory: URL"),
@@ -315,7 +332,7 @@ class DiagnosticE4L11WiringTests(unittest.TestCase):
             base = git_text(path)
             if base is None:
                 self.skipTest("Git ou la base indisponible")
-            changes = {"QwenChat.swift": CHAT_STOP, "OvisOCR2.swift": ANTI_LOOP}.get(path.rsplit("/", 1)[1], [])
+            changes = {"QwenChat.swift": CHAT_THINKING + CHAT_STOP, "OvisOCR2.swift": ANTI_LOOP}.get(path.rsplit("/", 1)[1], [])
             self.assertEqual(undone(raw(path), changes), base, path)
         # La promesse « aucun fichier App » porte sur le lot L11, pas sur les lots qui le suivent.
         out = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", BASE, DELIVERED, "--", "App"],

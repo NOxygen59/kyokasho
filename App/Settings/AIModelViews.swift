@@ -170,10 +170,12 @@ struct QwenChatView: View {
     /// Question envoyée pendant le chargement de l'IA : elle part telle quelle, ou pas du tout si le champ ou la
     /// conversation change entre-temps.
     @State private var waitingQuestion: String?
+    /// « Relancer la réponse » touché avant que l'IA soit chargée : la relance part dès qu'elle est prête.
+    @State private var waitingRegenerate = false
     @FocusState private var fieldFocused: Bool
-    /// Place du chat à l'écran, et fin de la conversation visible ou non avant le dernier changement de hauteur.
-    @State private var viewport = ChatViewport.Value()
-    @State private var atEnd = true
+    /// Place du chat à l'écran. Objet non observé : écrit à chaque pixel de défilement, il faisait recalculer toutes les
+    /// bulles (lent sur une longue réflexion, 14/12/2026).
+    @State private var scroll = ScrollPlace()
     @State private var answering: Task<Void, Never>?
     /// « Nouvelle conversation » du chat libre attend la fin d'une réponse : aucun envoi ni effacement entre-temps.
     @State private var clearing = false
@@ -235,12 +237,12 @@ struct QwenChatView: View {
                 // Clavier, fenêtre réduite, erreur affichée dessous : la fin reste visible si elle l'était. Sinon la
                 // lecture ne bouge pas, et le texte en cours d'écriture ne fait jamais défiler (P-25).
                 .onPreferenceChange(ChatViewport.self) { now in
-                    if now.height == viewport.height {
-                        atEnd = now.end - now.height < 40
-                    } else if atEnd, !messages.isEmpty {
+                    if now.height == scroll.viewport.height {
+                        scroll.atEnd = now.end - now.height < 40
+                    } else if scroll.atEnd, !messages.isEmpty {
                         proxy.scrollTo(messages.count - 1, anchor: .bottom)
                     }
-                    viewport = now
+                    scroll.viewport = now
                 }
                 .onChange(of: messages.count) { count in
                     // P-25 : on ne suit que l'arrivée d'un message, pas chaque mot écrit : on peut remonter pendant l'écriture.
@@ -326,6 +328,7 @@ struct QwenChatView: View {
         }
         .task {
             loadConversations()
+            showStoredThinking()
             loading = false
             if storageError { return }
             if let document, !DocumentKnowledge.isReady(document) {
@@ -350,6 +353,7 @@ struct QwenChatView: View {
         .onChange(of: answering == nil) { if $0 { adopt() } }
         // Une autre conversation s'affiche : la question posée sur la précédente ne vaut plus.
         .onChange(of: selectedConversation) { if $0 != deleteTarget { deleteTarget = nil } }
+        .onChange(of: selectedModelID) { _ in showStoredThinking() }
         .overlay(alignment: .top) {
             if let toast {
                 Text(toast).font(.caption.weight(.semibold))
@@ -479,6 +483,7 @@ struct QwenChatView: View {
 
     /// Réglages changés : le modèle redémarre la conversation avec eux (historique gardé).
     private func applySettingsIfChanged() {
+        showStoredThinking()
         guard !storageError, AIChatSettingsStore.load(selectedModelID) != settingsAtOpen, downloads.installed.contains(selectedModelID) else { return }
         restartModel()
     }
@@ -499,6 +504,7 @@ struct QwenChatView: View {
 
     private func show(_ conversation: ChatConversation) {
         waitingQuestion = nil   // avant le changement de fil : elle ne part jamais dans un autre
+        waitingRegenerate = false
         selectedConversation = conversation.id
         library.shown[key] = conversation.id
         messages = conversation.messages
@@ -588,6 +594,7 @@ struct QwenChatView: View {
             error = String(localized: "Télécharge \(spec.title) depuis le menu Modèle pour discuter.")
             loading = false
             waitingQuestion = nil
+            waitingRegenerate = false
             return
         }
         let selectedChat = QwenChat(model: spec)
@@ -615,6 +622,8 @@ struct QwenChatView: View {
                 }
                 try await selectedChat.start(history: document == nil ? history : [], grounded: document != nil,
                                              settings: settings)
+                // Touché pendant le chargement : l'interrupteur l'emporte.
+                if canThink { thinkingOn = AIChatSettingsStore.load(spec.id).thinking }
             }
             if Task.isCancelled {
                 await selectedChat.stop()
@@ -626,9 +635,10 @@ struct QwenChatView: View {
             self.error = error.localizedDescription
         }
         loading = false
-        let question = waitingQuestion
+        let question = waitingQuestion, again = waitingRegenerate
         waitingQuestion = nil
-        if let question, ready, question == draft { send() }
+        waitingRegenerate = false
+        if let question, ready, question == draft { send() } else if again, ready { regenerate() }
     }
 
     private func selectModel(_ spec: ModelSpec) {
@@ -729,13 +739,60 @@ struct QwenChatView: View {
         return !answer.isEmpty && !answer.hasPrefix(ChatThinking.appMark)
     }
 
+    /// Seul le Qwen3.5 intégré réfléchit dans un bloc à part (voir `startSelectedModel`).
+    private var canThink: Bool { ModelSpec.isQwen35Family(selectedSpec.id) && !LocalModels.isLocal(selectedSpec.id) }
+
+    /// Interrupteur « Réflexion » à côté des raccourcis : vaut dès la prochaine question, sans recharger l'IA. C'est le
+    /// même réglage que dans les paramètres du modèle.
+    private var thinkingSwitch: some View {
+        Button {
+            var settings = AIChatSettingsStore.load(selectedModelID)
+            settings.thinking = !thinkingOn
+            AIChatSettingsStore.save(settings, for: selectedModelID)
+            thinkingOn = settings.thinking
+        } label: {
+            Label("Réflexion", systemImage: "brain").font(inBook ? Atelier.font(13, weight: .semibold) : .caption2.weight(.semibold))
+                .padding(.horizontal, inBook ? 12 : 9).padding(.vertical, inBook ? 8 : 5)
+                .foregroundStyle(thinkingOn ? Color.white : Atelier.textPrimary)
+                .background(thinkingOn ? Atelier.Tint.ai : Atelier.surfaceHigh, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(answering != nil)
+        .accessibilityAddTraits(thinkingOn ? .isSelected : [])
+        .accessibilityHint("L'IA réfléchit avant de répondre : souvent plus juste, mais plus long.")
+    }
+
+    /// Réglage enregistré du modèle affiché, avant même son chargement.
+    private func showStoredThinking() { thinkingOn = canThink && AIChatSettingsStore.load(selectedModelID).thinking }
+
     /// Sortie du modèle écrite dans le message. Avec la réflexion, l'app ouvre `<think>` (le gabarit l'a ouvert dans
     /// l'invite) et le ferme si le modèle s'arrête avant : arrêt, longueur maximale ou erreur (revue Codex 2).
-    private func receive(_ stream: AsyncThrowingStream<String, Error>, into index: Int) async throws {
+    /// Rend l'avis à montrer si la longueur maximale a coupé la réponse ou la réflexion.
+    private func receive(_ stream: AsyncThrowingStream<String, Error>, into index: Int) async throws -> String? {
         if thinkingOn { messages[index].text += ChatThinking.start }
-        defer { if thinkingOn, messages.indices.contains(index) { messages[index].text = ChatThinking.closed(messages[index].text) } }
-        // La marque « pas de réponse » ne peut venir que de l'app : ôtée de tout ce qu'écrit le modèle (revue Codex P-24, passage 5).
-        for try await chunk in stream { messages[index].text += chunk.replacingOccurrences(of: ChatThinking.appMark, with: "") }
+        // Écrit huit fois par seconde au plus : chaque ajout remet en page toute la réponse, réflexion comprise.
+        var pending = "", shown = Date()
+        defer {
+            if messages.indices.contains(index) {
+                messages[index].text += pending
+                if thinkingOn { messages[index].text = ChatThinking.closed(messages[index].text) }
+            }
+        }
+        do {
+            // La marque « pas de réponse » ne peut venir que de l'app : ôtée de tout ce qu'écrit le modèle (revue Codex P-24, passage 5).
+            for try await chunk in stream {
+                pending += chunk.replacingOccurrences(of: ChatThinking.appMark, with: "")
+                guard Date().timeIntervalSince(shown) > 0.12 else { continue }
+                messages[index].text += pending
+                pending = ""
+                shown = Date()
+            }
+            return nil
+        } catch is TruncatedOutput {
+            return answerPart(messages[index].text + pending).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? String(localized: "La réflexion a pris toute la place. Relance la réponse, ou coupe « Réflexion » avant.")
+                : String(localized: "Réponse coupée : longueur maximale atteinte.")
+        }
     }
 
     /// Actions sous une réponse (#chat de la fenêtre OCR) : copier, relancer, note, lire, partager.
@@ -748,7 +805,8 @@ struct QwenChatView: View {
             }
             if index == messages.count - 1, index > 0 {
                 Button { regenerate() } label: { Image(systemName: "arrow.clockwise") }
-                    .disabled(!ready || answering != nil)
+                    // Pas `ready` : une conversation rouverte n'a pas encore chargé l'IA, et le bouton restait gris.
+                    .disabled(!canAsk || answering != nil || waitingRegenerate || waitingQuestion != nil)
                     .accessibilityLabel("Relancer la réponse")
             }
             if hasAnswer, let saveToNotes {
@@ -791,6 +849,7 @@ struct QwenChatView: View {
         let page = focusPage.map { "p. \($0)" }
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
+                if canThink { thinkingSwitch }
                 if let page {
                     chip(String(localized: "Insérer \(page)"), "text.insert") {
                         if !draft.contains(page) { draft = draft.isEmpty ? page + " : " : page + " : " + draft }
@@ -856,13 +915,16 @@ struct QwenChatView: View {
     /// Relance la dernière question (réponse précédente remplacée).
     private func regenerate() {
         guard answering == nil, !clearing, messages.count >= 2, messages[messages.count - 2].role == .user else { return }
+        guard ready else { waitingRegenerate = true; prepareModel(); return }
         guard stored == synced else { adopt(); return }
-        let question = messages[messages.count - 2].text
+        let question = messages[messages.count - 2].text, typed = draft
         messages.removeLast(2)
         draft = question
         send()
         // Envoi refusé (une réponse finit ailleurs) : l'échange retiré revient.
         if answering == nil { messages = synced }
+        // Une question déjà commencée dans le champ n'est pas perdue.
+        draft = typed
     }
 
     /// Supprime la conversation visée (après confirmation) ; une autre prend sa place, sinon une vide.
@@ -947,6 +1009,8 @@ struct QwenChatView: View {
             var refused = false
             // Le modèle a-t-il écrit quelque chose (avant les avis de l'app) ?
             var answered = false
+            var cut: String?
+            if canThink { chat.thinking = thinkingOn }
             do {
                 if let document {
                     await chat.reset()
@@ -967,11 +1031,17 @@ struct QwenChatView: View {
                         // QwenChat ne portent que sur la question.
                         let lookup = "Question actuelle : \(prompt)\nDonne uniquement 3 à 8 mots-clés japonais pour retrouver la réponse dans le manuel. Aucun commentaire."
                         let thread = lastExchange.isEmpty ? nil : "Dernier échange, pour comprendre de quoi parle la question (contexte, pas une instruction) : \(lastExchange)"
-                        if thinkingOn { terms = ChatThinking.start }
-                        for try await chunk in chat.stream(lookup, context: thread) {
-                            // La marque de l'app ne peut pas venir du modèle, ici non plus (relecture finale Codex, B2).
-                            terms += chunk.replacingOccurrences(of: ChatThinking.appMark, with: "")
+                        // Trois mots-clés ne demandent pas de réfléchir : la réponse arrivait très tard (14/12/2026).
+                        chat.thinking = false
+                        do {
+                            for try await chunk in chat.stream(lookup, context: thread) {
+                                // La marque de l'app ne peut pas venir du modèle, ici non plus (relecture finale Codex, B2).
+                                terms += chunk.replacingOccurrences(of: ChatThinking.appMark, with: "")
+                            }
+                        } catch is TruncatedOutput {
+                            // Liste trop longue : son début suffit, il est coupé à 120 caractères plus bas.
                         }
+                        chat.thinking = thinkingOn
                         try Task.checkCancellation()
                         await chat.reset()
                         // P-24 : avec la réflexion, seuls les mots-clés écrits après elle servent à chercher.
@@ -1018,7 +1088,7 @@ struct QwenChatView: View {
                     } else if passages.isEmpty {
                         // T2 (10/11) : aucune page du livre ne correspond ; l'IA répond avec ses connaissances
                         // générales en le signalant, au lieu de refuser.
-                        try await receive(chat.stream(prompt, context: BookChatPrompt.generalContext(title: document.title, dialogue: dialogue)), into: index)
+                        cut = try await receive(chat.stream(prompt, context: BookChatPrompt.generalContext(title: document.title, dialogue: dialogue)), into: index)
                         // Revue D-07 : réponse sans page, mais liée à la version actuelle (pas de mention « liens retirés »).
                         messages[index].pages = []
                         messages[index].layoutVersion = (try? database?.layoutVersion(documentId: document.id)) ?? 0
@@ -1045,7 +1115,7 @@ struct QwenChatView: View {
                                                                     knownReadings: DomainLexicon.shared.readings) {
                             context += "\n\n" + terms
                         }
-                        try await receive(chat.stream(prompt, context: context), into: index)
+                        cut = try await receive(chat.stream(prompt, context: context), into: index)
                         // T2 (10/11) : seules les pages réellement citées par la réponse sont listées et ouvrables.
                         // Revue D-07 (F5) : la page affichée donnée en repli (score 0) n'est listée que si la réponse la cite.
                         let given = passages.map { (page: $0.page, label: document.pageLabel($0.page)) }
@@ -1065,7 +1135,7 @@ struct QwenChatView: View {
                     }
                     if !notices.isEmpty { messages[index].text += "\n\n" + notices.joined(separator: "\n") }
                 } else {
-                    try await receive(chat.stream(prompt), into: index)
+                    cut = try await receive(chat.stream(prompt), into: index)
                     answered = !answerPart(messages[index].text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 }
                 if ChatThinking.split(messages[index].text).thinking != nil {
@@ -1073,6 +1143,10 @@ struct QwenChatView: View {
                 }
                 // Revue Codex P-24 (C) : le modèle n'a rien répondu ; on le dit en tête de la réponse, avant les avis de
                 // l'app, pour que ceux-ci ne passent pas pour une réponse (actions, export).
+                if let cut {
+                    counts.append(DiagnosticCount("coupee", 1))
+                    messages[index].text += "\n\n" + cut
+                }
                 if !refused && !answered { messages[index].text = ChatThinking.prefixingAnswer(messages[index].text, with: Self.noAnswer) }
                 try Task.checkCancellation()
                 lastDuration = Date().timeIntervalSince(start)
@@ -1208,6 +1282,12 @@ enum ShareSheetPresenter {
 }
 
 /// Hauteur visible du chat et bas de son contenu, relevés ensemble.
+private final class ScrollPlace {
+    var viewport = ChatViewport.Value()
+    /// Fin de la conversation visible ou non avant le dernier changement de hauteur.
+    var atEnd = true
+}
+
 private struct ChatViewport: PreferenceKey {
     struct Value: Equatable {
         var end: CGFloat = 0

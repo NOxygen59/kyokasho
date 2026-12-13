@@ -129,8 +129,10 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         new = re.sub(r"# Amendement du 13/12/2026 \(revue Codex P-29 E2.*?\n\]\n\n", "", new, count=1, flags=re.S)
         # P-27 (AV-BOUCLES-02, 13/12/2026) : même liste fermée pour `OvisOCR2.swift`.
         new = re.sub(r"# P-27 \(AV-BOUCLES-02.*?\n\]\n\n", "", new, count=1, flags=re.S)
+        # Recette 1.7.0 (14/12/2026, R-2 à R-4) : même liste fermée pour la réflexion dans `QwenChat.swift`.
+        new = re.sub(r"# Recette 1\.7\.0 \(14/12/2026.*?\n\]\n\n", "", new, count=1, flags=re.S)
         new = re.sub(r"def undone\(text, changes\):\n.*?    return undone\(text, CHAT_STOP\)\n\n\n", "", new, count=1, flags=re.S)
-        new = new.replace('            changes = {"QwenChat.swift": CHAT_STOP, "OvisOCR2.swift": ANTI_LOOP}.get(path.rsplit("/", 1)[1], [])\n', "")
+        new = new.replace('            changes = {"QwenChat.swift": CHAT_THINKING + CHAT_STOP, "OvisOCR2.swift": ANTI_LOOP}.get(path.rsplit("/", 1)[1], [])\n', "")
         new = new.replace("undone(raw(path), changes)", "raw(path)")
         caller_check = "    def test_callers_unchanged(self):"
         self.assertEqual(re.sub(r"^DELIVERED = .*\n", "", new.split(caller_check)[0], flags=re.M), old.split(caller_check)[0])

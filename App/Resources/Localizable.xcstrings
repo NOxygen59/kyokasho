@@ -1,6 +1,116 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "À la page": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To page"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À la page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到第几页"
+          }
+        }
+      }
+    },
+    "La réflexion a pris toute la place. Relance la réponse, ou coupe « Réflexion » avant.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reasoning took all the space. Retry the answer, or turn off “Reasoning” first."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La réflexion a pris toute la place. Relance la réponse, ou coupe « Réflexion » avant."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "思考占满了全部长度。请重新生成回答，或先关闭“思考”。"
+          }
+        }
+      }
+    },
+    "Réponse coupée : longueur maximale atteinte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer cut off: maximum length reached."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réponse coupée : longueur maximale atteinte."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回答被截断：已达到最大长度。"
+          }
+        }
+      }
+    },
+    "Réponse du modèle illisible.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model's answer could not be read."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réponse du modèle illisible."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取模型的回答。"
+          }
+        }
+      }
+    },
+    "L'IA réfléchit avant de répondre : souvent plus juste, mais plus long.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI reasons before answering: often more accurate, but slower."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'IA réfléchit avant de répondre : souvent plus juste, mais plus long."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 会先思考再回答：通常更准确，但更慢。"
+          }
+        }
+      }
+    },
     "Une fenêtre pour le chat et les notes": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "A window for chat and notes" } },
@@ -22235,28 +22345,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "起始页"
-          }
-        }
-      }
-    },
-    "De la page %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "From page %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De la page %lld"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从第 %lld 页"
           }
         }
       }
@@ -57153,28 +57241,6 @@
         }
       }
     },
-    "À la page %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To page %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À la page %lld"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "到第 %lld 页"
-          }
-        }
-      }
-    },
     "À propos et mises à jour": {
       "localizations": {
         "en": {
@@ -57589,28 +57655,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "到"
-          }
-        }
-      }
-    },
-    "à la page %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "to page %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "à la page %lld"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "到第 %lld 页"
           }
         }
       }

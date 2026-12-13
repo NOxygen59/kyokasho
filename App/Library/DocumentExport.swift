@@ -340,8 +340,7 @@ struct DocumentExportSheet: View {
                 .disabled(working != nil)
                 if format.usesPages {
                     Section("Pages (\(document.pageCount) dans le PDF)") {
-                        Stepper("De la page \(first)", value: $first, in: 1...max(1, last))
-                        Stepper("À la page \(last)", value: $last, in: first...max(first, document.pageCount))
+                        PageRangeFields(first: $first, last: $last, count: document.pageCount)
                         Button("Tout le document") { first = 1; last = document.pageCount }
                     }
                     .disabled(working != nil)
