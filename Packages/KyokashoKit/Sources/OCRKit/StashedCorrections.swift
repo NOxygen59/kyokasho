@@ -45,6 +45,8 @@ public enum StashedCorrections {
         var result = page
         var applied = 0
         var appliedPerFile: [URL: [KeptCorrection]] = [:]
+        /// Une ligne ne justifie le retrait que d'une seule correction par passage.
+        var used: Set<Int> = []
         for candidate in pending {
             // Une ligne pas encore corrigée du nouveau PDF porte le texte lu : c'est à elle que
             // la correction s'applique (une ligne déjà corrigée concordait, mais son texte est
@@ -56,13 +58,15 @@ public enum StashedCorrections {
             // Le texte exact d'abord : en langue automatique, 对 et 対 sont deux lignes différentes.
             let exact = read.indices.filter { read[$0] == original }
             let same = exact.isEmpty ? read.indices.filter { read[$0] == normalizedOriginal } : exact
-            let isFree = { result.lines[$0].originalText == nil }
+            let isFree = { !used.contains($0) && result.lines[$0].originalText == nil }
             // Seul le rang désigne une ligne : sans lui, une correction déjà posée ne se devine pas (elle pourrait être
             // celle d'une jumelle, dont l'entrée serait perdue).
             let target = candidate.entry.rank.flatMap { same.indices.contains($0) ? same[$0] : nil }.flatMap {
-                isFree($0) || result.lines[$0].text == candidate.entry.corrected ? $0 : nil
+                // « Déjà posée » : avant ce passage, donc dans la page reçue.
+                isFree($0) || (!used.contains($0) && page.lines[$0].text == candidate.entry.corrected) ? $0 : nil
             }
             guard let index = target ?? same.first(where: isFree) else { continue }
+            used.insert(index)
             appliedPerFile[candidate.file, default: []].append(candidate.entry)
             if result.lines[index].originalText != nil { continue }
             result.lines[index] = result.lines[index].acceptingCorrection(candidate.entry.corrected)

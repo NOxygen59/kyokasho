@@ -112,6 +112,16 @@ final class StashedCorrectionsT6Tests: XCTestCase {
         XCTAssertEqual(pending("jumelles"), [twin])
 
         // Arrêt avant le vidage : la page déjà corrigée repasse, rien n'est posé ailleurs, puis le dossier se vide.
+        // Même correction sur 对 et 対, page relue toute en 対 : deux lignes corrigées pour deux entrées retirées.
+        raw = page(["对", "対", "対"])
+        for index in 0...1 { raw.lines[index] = raw.lines[index].acceptingCorrection("対。") }
+        try keep(StashedCorrections.entries(of: raw), "formes")
+        let both = try XCTUnwrap(StashedCorrections.applied(to: page(["対", "対", "対"]), documentId: "formes", pageIndex: 0))
+        XCTAssertEqual(both.page.lines.map(\.text), ["対。", "対。", "対"])
+        both.commit()
+        XCTAssertEqual(pending("formes"), [])
+
+        // Arrêt avant le vidage : la page déjà corrigée repasse, rien n'est posé ailleurs, puis le dossier se vide.
         let ranked = KeptCorrection(original: "同上", corrected: "同前", rank: 1)
         try keep([ranked], "rejeu")
         let first = try XCTUnwrap(StashedCorrections.applied(to: page(["同上", "同上"]), documentId: "rejeu", pageIndex: 0))
