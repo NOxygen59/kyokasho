@@ -23,6 +23,7 @@ class ChatLibraryWiringTests(unittest.TestCase):
             self.assertNotRegex(text, r'"(book-|qwen)[^"]*\.json"', path.name)
         self.assertNotIn("@State private var conversations", VIEW)
         self.assertEqual(VIEW.count("library.setMessages("), 1)
+        self.assertIn("library.setMessages(messages, replacing: synced, of: selectedConversation, in: key)", function("save"))
 
     def test_idle_screen_writes_nothing_and_follows_the_shared_copy(self):
         self.assertIn("guard messages != synced, let selectedConversation else { library.retry(key); return }", function("save"))
@@ -48,6 +49,18 @@ class ChatLibraryWiringTests(unittest.TestCase):
         self.assertEqual(delete.count('journey.fail("chat_suppression_ecriture", error)'), 1)
         self.assertIn("if library.unsaved.contains(key) {", VIEW)
         self.assertIn("guard failure == nil else { return }\n                picked.subtract(pending)", VIEW)
+
+    def test_refused_save_never_shortens_messages_during_an_answer(self):
+        self.assertIn("else if answering == nil { messages = stored ?? messages; synced = messages }", function("save"))
+        self.assertLess(function("send").rindex("answering = nil"), function("send").rindex("save()"))
+
+    def test_delete_and_rename_keep_the_conversation_asked_for(self):
+        self.assertIn("deleteTarget = selectedConversation", VIEW)
+        self.assertIn("guard let target, target == selectedConversation, answering == nil else { return }", function("delete"))
+        self.assertIn("{ [deleteTarget] in delete(deleteTarget) }", VIEW)
+        self.assertIn("{ [renameTarget] in rename(renameTarget) }", VIEW)
+        self.assertIn("library.rename(target, in: key", function("rename"))
+        self.assertIn(".onChange(of: selectedConversation) { if $0 != deleteTarget { deleteTarget = nil } }", VIEW)
 
     def test_opening_a_chat_writes_nothing(self):
         for name in ("loadConversations", "startSelectedModel"):

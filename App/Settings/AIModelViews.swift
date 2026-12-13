@@ -170,9 +170,10 @@ struct QwenChatView: View {
     @State private var settingsAtOpen = AIChatSettings()
     /// Durée de la dernière réponse, affichée sous la barre (« réponse en 12 s »).
     @State private var lastDuration: TimeInterval?
-    @State private var renaming = false
+    /// Conversation visée au moment de la demande : un autre écran peut changer celle affichée avant la confirmation.
+    @State private var renameTarget: UUID?
     @State private var newTitle = ""
-    @State private var confirmDelete = false
+    @State private var deleteTarget: UUID?
     @State private var showConversations = false
     /// Bref retour après une action sur une réponse (« Copié », « Ajouté aux notes »).
     @State private var toast: String?
@@ -226,7 +227,7 @@ struct QwenChatView: View {
             if ready { chips.padding(.top, 6) }
             HStack(spacing: 10) {
                 // Corbeille à côté du champ (recette 62) : efface la conversation affichée, après une confirmation.
-                Button { confirmDelete = true } label: { Image(systemName: "trash").font(.body) }
+                Button { deleteTarget = selectedConversation } label: { Image(systemName: "trash").font(.body) }
                     .foregroundStyle(.red)
                     .disabled(answering != nil || loading || storageError || (messages.isEmpty && (document == nil || conversations.count < 2)))
                     .accessibilityLabel("Supprimer cette conversation")
@@ -289,6 +290,8 @@ struct QwenChatView: View {
         .onChange(of: stored) { _ in adopt() }
         // Changée ou supprimée ailleurs pendant une réponse d'ici : reprise une fois la réponse finie.
         .onChange(of: answering == nil) { if $0 { adopt() } }
+        // Une autre conversation s'affiche : la question posée sur la précédente ne vaut plus.
+        .onChange(of: selectedConversation) { if $0 != deleteTarget { deleteTarget = nil } }
         .overlay(alignment: .top) {
             if let toast {
                 Text(toast).font(.caption.weight(.semibold))
@@ -298,16 +301,16 @@ struct QwenChatView: View {
                     .transition(.opacity)
             }
         }
-        .alert("Renommer la conversation", isPresented: $renaming) {
+        .alert("Renommer la conversation", isPresented: Binding(get: { renameTarget != nil }, set: { if !$0 { renameTarget = nil } })) {
             TextField("Titre", text: $newTitle)
             Button("Annuler", role: .cancel) {}
-            Button("Renommer") { renameConversation() }
+            Button("Renommer") { [renameTarget] in rename(renameTarget) }
         }
         // Fenêtre de confirmation centrée dans le chat (recette 1.3.2 (63), point 17) : la feuille d'iOS se plaçait
         // mal dans la fenêtre OCR ; celle-ci reste au milieu du panneau, à droite, en fenêtre ou en plein écran.
-        .centeredConfirmation(isPresented: $confirmDelete, title: String(localized: "Supprimer cette conversation ?"),
+        .centeredConfirmation(isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }), title: String(localized: "Supprimer cette conversation ?"),
                               message: String(localized: "Ses messages seront effacés de l'iPad. Les autres conversations sont gardées."),
-                              confirm: String(localized: "Supprimer")) { deleteConversation() }
+                              confirm: String(localized: "Supprimer")) { [deleteTarget] in delete(deleteTarget) }
         .sheet(isPresented: $showConversations) {
             ConversationListSheet(
                 items: conversations.map { ($0.id, $0.shownTitle, $0.messages.count) },
@@ -317,9 +320,9 @@ struct QwenChatView: View {
                     showConversations = false
                     newTitle = conversations.first(where: { $0.id == id })?.title ?? ""
                     if id != selectedConversation { switchConversation(to: id) }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { renaming = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { renameTarget = id }
                 },
-                onDelete: { ids in deleteConversations(ids) ? nil : error },
+                onDelete: { ids in deleteConversations(ids) },
                 onNew: { showConversations = false; newConversation() })
         }
         .sheet(isPresented: $showSettings, onDismiss: applySettingsIfChanged) {
@@ -767,42 +770,40 @@ struct QwenChatView: View {
         if answering == nil { messages = synced }
     }
 
-    private func renameConversation() {
+    private func rename(_ target: UUID?) {
         let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, let selectedConversation else { return }
-        library.rename(selectedConversation, in: key, to: String(title.prefix(60)))
+        guard !title.isEmpty, let target else { return }
+        library.rename(target, in: key, to: String(title.prefix(60)))
     }
 
-    /// Supprime la conversation affichée (après confirmation) ; une autre prend sa place, sinon une vide.
-    private func deleteConversation() {
+    /// Supprime la conversation visée (après confirmation) ; une autre prend sa place, sinon une vide.
+    private func delete(_ target: UUID?) {
+        guard let target, target == selectedConversation, answering == nil else { return }
         guard document != nil else {
             messages = []
             save()
             Task { await chat.reset() }
             return
         }
-        guard let id = selectedConversation else { return }
-        deleteConversations([id])
+        error = deleteConversations([target])
     }
 
     /// Supprime plusieurs conversations (la feuille a déjà demandé confirmation). Si l'affichée en fait partie,
     /// une restante prend sa place, sinon une conversation vide.
-    /// `false` : rien n'a été supprimé (écriture impossible), la raison est dans `error`.
-    @discardableResult
-    private func deleteConversations(_ ids: Set<UUID>) -> Bool {
-        guard !ids.isEmpty else { return true }
+    /// Rend la raison de l'échec : rien n'a alors été supprimé.
+    private func deleteConversations(_ ids: Set<UUID>) -> String? {
+        guard !ids.isEmpty else { return nil }
         let removesShown = selectedConversation.map(ids.contains) ?? false
         // Règle diagnostic : succès = fichier réécrit sans elles ; sinon rien n'a été supprimé.
         let journey = DiagnosticJourney(.chat, "chat_suppression", ref: document.map { DiagnosticCenter.shared.ref($0.id) })
         do {
-            try library.delete(ids, in: key, modelID: selectedModelID)
-            _ = journey.succeed("chat_suppression", counts: [DiagnosticCount("conversations", ids.count)])
+            let removed = try library.delete(ids, in: key, modelID: selectedModelID)
+            _ = journey.succeed("chat_suppression", counts: [DiagnosticCount("conversations", removed)])
         } catch {
             _ = journey.fail("chat_suppression_ecriture", error)
-            self.error = String(localized: "Suppression impossible : \(error.localizedDescription)")
-            return false
+            return String(localized: "Suppression impossible : \(error.localizedDescription)")
         }
-        guard removesShown, let next = conversations.first else { return true }
+        guard removesShown, let next = conversations.first else { return nil }
         show(next)
         if next.modelID == selectedModelID { Task { await chat.reset() } }
         else {
@@ -816,7 +817,7 @@ struct QwenChatView: View {
                 await startSelectedModel()
             }
         }
-        return true
+        return nil
     }
 
     /// Liens des pages consultées (R4) : suivis à travers les modifications des pages ; un lien qu'on ne peut plus
@@ -1088,8 +1089,10 @@ struct QwenChatView: View {
     /// Enregistre les messages affichés s'ils ont changé ici : un écran resté ouvert sans rien écrire ne réécrit rien.
     private func save() {
         guard messages != synced, let selectedConversation else { library.retry(key); return }
-        library.setMessages(messages, of: selectedConversation, in: key)
-        synced = messages
+        if library.setMessages(messages, replacing: synced, of: selectedConversation, in: key) { synced = messages }
+        // Changée ailleurs : sa version l'emporte (supprimée : `adopt()` en montrera une autre). Pas pendant une réponse,
+        // qui écrit encore dans `messages[index]` : elle repasse ici à sa fin.
+        else if answering == nil { messages = stored ?? messages; synced = messages }
     }
 }
 

@@ -29,6 +29,12 @@ final class ChatLibraryTests: XCTestCase {
         try Data(text.utf8).write(to: folder.appendingPathComponent(name))
     }
 
+    /// Écriture d'un écran à jour.
+    private func put(_ messages: [QwenChat.Message], of id: UUID, in key: ChatLibrary.Key, _ library: ChatLibrary) {
+        let known = library.conversations[key]?.first { $0.id == id }?.messages ?? []
+        _ = library.setMessages(messages, replacing: known, of: id, in: key)
+    }
+
     private func bytes(_ name: String) throws -> Data { try Data(contentsOf: folder.appendingPathComponent(name)) }
     private func files() -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted() }
 
@@ -49,7 +55,7 @@ final class ChatLibraryTests: XCTestCase {
         XCTAssertEqual(before[0].messages[1].layoutVersion, 2)
         XCTAssertNil(before[0].updatedAt)
 
-        first.setMessages([.init(role: .user, text: "autre")], of: before[1].id, in: book)
+        put([.init(role: .user, text: "autre")], of: before[1].id, in: book, first)
         let second = library()
         XCTAssertTrue(second.open(book, modelID: "x"))
         let after = try XCTUnwrap(second.conversations[book])
@@ -70,7 +76,7 @@ final class ChatLibraryTests: XCTestCase {
         XCTAssertTrue(library.open(.book("vieux"), modelID: "m"))
         XCTAssertEqual(library.conversations[.book("vieux")]?.first?.title, "ancien")
         let id = try XCTUnwrap(library.conversations[book]?.first?.id)
-        library.setMessages(try XCTUnwrap(library.conversations[book]?.first?.messages), of: id, in: book)  // rien de neuf
+        put(try XCTUnwrap(library.conversations[book]?.first?.messages), of: id, in: book, library)  // rien de neuf
         XCTAssertEqual(files(), ["book-livre.json", "qwen-vieux.json"])
         XCTAssertEqual(try [bytes("book-livre.json"), bytes("qwen-vieux.json")], before)
     }
@@ -82,8 +88,8 @@ final class ChatLibraryTests: XCTestCase {
             let library = library()
             XCTAssertFalse(library.open(key, modelID: "m"))
             XCTAssertNil(library.add(modelID: "m", in: key))
-            library.setMessages([.init(role: .user, text: "q")], of: UUID(), in: key)
-            try library.delete([UUID()], in: key, modelID: "m")
+            put([.init(role: .user, text: "q")], of: UUID(), in: key, library)
+            XCTAssertEqual(try library.delete([UUID()], in: key, modelID: "m"), 0)
             XCTAssertEqual(try bytes(name), before, name)
         }
         XCTAssertEqual(failures, [.read, .read, .read])
@@ -103,8 +109,8 @@ final class ChatLibraryTests: XCTestCase {
         let first = try XCTUnwrap(library.conversations[book]?.first?.id)
         XCTAssertTrue(library.open(book, modelID: "m"), "second écran : même copie")
         let second = try XCTUnwrap(library.add(modelID: "m", in: book))
-        library.setMessages([.init(role: .user, text: "écran A")], of: first, in: book)
-        library.setMessages([.init(role: .user, text: "écran B")], of: second, in: book)
+        put([.init(role: .user, text: "écran A")], of: first, in: book, library)
+        put([.init(role: .user, text: "écran B")], of: second, in: book, library)
         let reread = self.library()
         XCTAssertTrue(reread.open(book, modelID: "m"))
         XCTAssertEqual(reread.conversations[book]?.map { $0.messages.first?.text }, ["écran B", "écran A"])
@@ -114,10 +120,10 @@ final class ChatLibraryTests: XCTestCase {
         let library = library()
         XCTAssertTrue(library.open(book, modelID: "m"))
         let id = try XCTUnwrap(library.conversations[book]?.first?.id)
-        library.setMessages([.init(role: .user, text: "q")], of: id, in: book)
+        put([.init(role: .user, text: "q")], of: id, in: book, library)
         XCTAssertTrue(library.beginAnswer(id, in: book))
-        try library.delete([id], in: book, modelID: "m")
-        library.setMessages([.init(role: .user, text: "q"), .init(role: .assistant, text: "tard")], of: id, in: book)
+        XCTAssertEqual(try library.delete([id], in: book, modelID: "m"), 1)
+        put([.init(role: .user, text: "q"), .init(role: .assistant, text: "tard")], of: id, in: book, library)
         library.endAnswer(id)
         XCTAssertFalse(library.beginAnswer(id, in: book), "supprimée : aucune nouvelle question ne peut y partir")
         XCTAssertEqual(library.conversations[book]?.count, 1)
@@ -133,7 +139,7 @@ final class ChatLibraryTests: XCTestCase {
         let id = try XCTUnwrap(library.conversations[book]?.first?.id)
         try Data().write(to: folder)  // un fichier à la place du dossier : toute écriture échoue
         let messages = [QwenChat.Message(role: .user, text: "q")]
-        library.setMessages(messages, of: id, in: book)
+        put(messages, of: id, in: book, library)
         XCTAssertEqual(failures, [.write])
         XCTAssertEqual(library.unsaved, [book])
         XCTAssertEqual(library.conversations[book]?.first?.messages, messages, "la réponse reste à l'écran")
@@ -156,16 +162,50 @@ final class ChatLibraryTests: XCTestCase {
         XCTAssertEqual(files(), [], "rien n'avait échoué : rien n'est écrit")
         let id = try XCTUnwrap(library.conversations[book]?.first?.id)
         let question = [QwenChat.Message(role: .user, text: "q")], full = question + [.init(role: .assistant, text: "réponse")]
-        library.setMessages(question, of: id, in: book)
+        put(question, of: id, in: book, library)
         try FileManager.default.removeItem(at: folder)
         try Data().write(to: folder)
-        library.setMessages(full, of: id, in: book)
+        put(full, of: id, in: book, library)
         XCTAssertEqual(library.unsaved, [book])
         try FileManager.default.removeItem(at: folder)
         library.retry(book)
         let reread = self.library()
         XCTAssertTrue(reread.open(book, modelID: "m"))
         XCTAssertEqual(reread.conversations[book]?.first?.messages, full)
+    }
+
+    /// Analyse de dérive E1 : un écran en retard n'efface pas la version d'un autre et ne fait rien revenir.
+    func testStaleScreenNeverOverwrites() throws {
+        for key in [book, ChatLibrary.Key.free] {
+            let library = library()
+            XCTAssertTrue(library.open(key, modelID: "m"))
+            let id = try XCTUnwrap(library.conversations[key]?.first?.id)
+            let question = [QwenChat.Message(role: .user, text: "q")], full = question + [.init(role: .assistant, text: "réponse")]
+            XCTAssertTrue(library.setMessages(question, replacing: [], of: id, in: key))
+            XCTAssertTrue(library.setMessages(full, replacing: question, of: id, in: key))
+            XCTAssertFalse(library.setMessages([], replacing: question, of: id, in: key), "vider sans avoir vu la réponse")
+            XCTAssertTrue(library.setMessages([], replacing: full, of: id, in: key))
+            XCTAssertFalse(library.setMessages(full, replacing: question, of: id, in: key), "réponse tardive après effacement")
+            let reread = self.library()
+            XCTAssertTrue(reread.open(key, modelID: "m"))
+            XCTAssertEqual(reread.conversations[key]?.first?.messages, [])
+        }
+    }
+
+    /// Supprimée ailleurs : ni l'écran en retard ni une seconde demande ne touchent la voisine.
+    func testActionsOnADeletedConversationLeaveTheNeighbourIntact() throws {
+        let library = library()
+        XCTAssertTrue(library.open(book, modelID: "m"))
+        let neighbour = try XCTUnwrap(library.conversations[book]?.first?.id)
+        put([.init(role: .user, text: "voisine")], of: neighbour, in: book, library)
+        let target = try XCTUnwrap(library.add(modelID: "m", in: book))
+        XCTAssertEqual(try library.delete([target], in: book, modelID: "m"), 1)
+        let before = try bytes("book-livre.json")
+        XCTAssertEqual(try library.delete([target], in: book, modelID: "m"), 0)
+        library.rename(target, in: book, to: "autre titre")
+        XCTAssertFalse(library.setMessages([.init(role: .user, text: "tard")], replacing: [], of: target, in: book))
+        XCTAssertEqual(try bytes("book-livre.json"), before)
+        XCTAssertEqual(library.conversations[book]?.map(\.title), ["voisine"])
     }
 
     func testOnlyOneScreenAnswersInAConversation() throws {
@@ -183,9 +223,9 @@ final class ChatLibraryTests: XCTestCase {
         let library = library()
         XCTAssertTrue(library.open(.free, modelID: "m"))
         let id = try XCTUnwrap(library.conversations[.free]?.first?.id)
-        library.setMessages([.init(role: .user, text: "bonsoir")], of: id, in: .free)
+        put([.init(role: .user, text: "bonsoir")], of: id, in: .free, library)
         XCTAssertEqual(try JSONDecoder().decode([QwenChat.Message].self, from: bytes("qwen.json")).map(\.text), ["bonsoir"])
-        library.setMessages([], of: id, in: .free)  // « Nouvelle conversation »
+        put([], of: id, in: .free, library)  // « Nouvelle conversation »
         XCTAssertEqual(try JSONDecoder().decode([QwenChat.Message].self, from: bytes("qwen.json")), [])
         XCTAssertEqual(files(), ["qwen.json"])
     }

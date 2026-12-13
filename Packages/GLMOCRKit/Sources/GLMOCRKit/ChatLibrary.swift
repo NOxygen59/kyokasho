@@ -101,14 +101,18 @@ public final class ChatLibrary: ObservableObject {
 
     // MARK: Écrire
 
-    /// Messages d'une conversation. Sans effet si elle a été supprimée entre-temps (réponse arrêtée trop tard).
-    public func setMessages(_ messages: [QwenChat.Message], of id: UUID, in key: Key, at date: Date = Date()) {
+    /// Messages d'une conversation, à partir de ceux que l'écran connaissait (`known`). `false`, et rien n'est écrit, si
+    /// elle a changé ou disparu depuis : un écran en retard n'efface rien et ne fait rien revenir (analyse de dérive E1).
+    public func setMessages(_ messages: [QwenChat.Message], replacing known: [QwenChat.Message], of id: UUID, in key: Key,
+                            at date: Date = Date()) -> Bool {
+        guard conversations[key]?.first(where: { $0.id == id })?.messages == known else { return false }
         change(id, in: key) { conversation in
             guard conversation.messages != messages else { return }
             conversation.messages = messages
             conversation.updatedAt = date
             if conversation.title == ChatConversation.untitled { conversation.title = Self.title(of: messages) }
         }
+        return true
     }
 
     public func rename(_ id: UUID, in key: Key, to title: String) {
@@ -128,14 +132,17 @@ public final class ChatLibrary: ObservableObject {
     }
 
     /// Supprime des conversations ; la liste n'est jamais vide. Écriture impossible : rien n'est supprimé, l'erreur est levée.
-    public func delete(_ ids: Set<UUID>, in key: Key, modelID: String) throws {
-        guard let list = conversations[key] else { return }
+    /// Rend le nombre de conversations supprimées ; 0 : elles n'existaient déjà plus.
+    public func delete(_ ids: Set<UUID>, in key: Key, modelID: String) throws -> Int {
+        guard let list = conversations[key] else { return 0 }
         var rest = list.filter { !ids.contains($0.id) }
-        guard rest.count < list.count else { return }
+        let removed = list.count - rest.count
+        guard removed > 0 else { return 0 }
         if rest.isEmpty { rest = [ChatConversation(modelID: modelID)] }
         try write(rest, in: key)
         conversations[key] = rest
         unsaved.remove(key)
+        return removed
     }
 
     /// Réessaie une écriture ratée, avec la copie d'ici : un écran peut en montrer une plus ancienne (revue Codex E1, A).
