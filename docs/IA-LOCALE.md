@@ -114,10 +114,13 @@ contrôle (mémoire `ios16-backport-rules`). Chaque correctif est listé dans `I
   un modèle qui boucle ne remplit plus la mémoire.
 - **Lectures en boucle repérées après coup** (PLAN-OVIS-BOUCLES-001, étape 1) : `OCRKit/RepetitionDetector`, sans IA,
   signale une lecture Ovis ou une traduction où un bloc de 1 à 60 caractères se répète d'affilée (8 copies jusqu'à 3
-  caractères, 5 au-delà, 40 caractères couverts au moins, mise en forme exclue) ou une ligne revient 4 fois. Fiche
-  d'analyse › « Pages en boucle » : liste en lecture seule ; les lectures corrigées à la main ne sont pas examinées.
-  Seuils réglés sur des exemples inventés tant qu'aucun export réel n'est fourni. La relecture des pages (étape 2)
-  n'est pas encore là.
+  caractères, 5 au-delà, 40 caractères couverts au moins, mise en forme exclue) ou une ligne revient 4 fois. Fenêtre
+  « Pages en boucle » (menu du livre, ou « … › Ce livre » dans le lecteur) ; les lectures corrigées à la main ne sont pas
+  examinées. Seuils réglés sur des exemples inventés tant qu'aucun export réel n'est fourni.
+- **Relance d'une page en boucle** (AV-BOUCLES-02) : `DocumentAnalysisService.retryLoops`, Ovis puis vote puis
+  traductions. Seule cette relance passe `antiLoop: true` : pénalité de répétition 1,1 sur 64 jetons, et texte arrêté par
+  la limite de longueur refusé (`TruncatedOutput`). Le nouveau texte ne remplace l'ancien que par
+  `DocumentAITextStore.replaceLoop` (ni vide, ni en boucle) ; sinon l'ancien et ses traductions restent.
 - **Mémoire libre vérifiée** avant chargement (`os_proc_available_memory`, `PageVLMReader.minimumFreeMemory`) → erreur
   claire plutôt qu'un arrêt par iOS. Droits TrollStore : `increased-memory-limit` + `extended-virtual-addressing`.
 

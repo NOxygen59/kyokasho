@@ -67,8 +67,31 @@ enum DocumentAITextStore {
     /// Traductions de la page (toutes langues) effacées : elles ne correspondent plus au texte japonais.
     private static func removeTranslations(documentId: String, page: Int) {
         for language in AIPageFile.translationReaders {
-            try? FileManager.default.removeItem(at: url(documentId: documentId, reader: language, page: page))
+            do {
+                try FileManager.default.removeItem(at: url(documentId: documentId, reader: language, page: page))
+            } catch {
+                if !DiagnosticFileError.isMissing(error) {
+                    Diagnostics.failure("traduction_effacement", zone: .analyse, error: error, documentId: documentId)
+                }
+            }
         }
+    }
+
+    /// Langues dans lesquelles la page est traduite.
+    static func translations(documentId: String, page: Int) -> Set<String> {
+        AIPageFile.translationReaders.filter {
+            FileManager.default.fileExists(atPath: url(documentId: documentId, reader: $0, page: page).path)
+        }
+    }
+
+    /// Relance d'une page en boucle (AV-BOUCLES-02) : comme `write`, mais seulement si le nouveau texte est bon
+    /// (`LoopRetry.replace`). Faux : rien n'a changé, traductions comprises.
+    static func replaceLoop(_ text: String, documentId: String, reader: String, page: Int) throws -> Bool {
+        let japanese = reader == ModelSpec.ovisocr2.id && OCRTargetLanguage.forDocument(documentId) == .japanese
+        let written = try LoopRetry.replace(at: url(documentId: documentId, reader: reader, page: page), with: text,
+                                            normalize: japanese ? JapaneseOCRText.normalize : { $0 })
+        if written, reader == ModelSpec.ovisocr2.id { removeTranslations(documentId: documentId, page: page) }
+        return written
     }
 
     static func read(documentId: String, reader: String, page: Int) -> String? {
@@ -103,6 +126,12 @@ enum DocumentAITextStore {
             return try String(contentsOf: url(documentId: documentId, reader: correctedReader, page: page), encoding: .utf8)
         } catch where DiagnosticFileError.isMissing(error) {}
         return try rawRead(documentId: documentId, reader: ModelSpec.ovisocr2.id, page: page)
+    }
+
+    /// Texte japonais à traduire : celui de `read` (correction d'abord), mais un fichier illisible est levé, pas pris pour absent.
+    static func sourceForTranslation(documentId: String, page: Int) throws -> String? {
+        hasCorrection(documentId: documentId, page: page) ? try ovisReadForExport(documentId: documentId, page: page)
+            : try rawRead(documentId: documentId, reader: ModelSpec.ovisocr2.id, page: page)
     }
 
     /// Texte brut d'un lecteur pour la recherche des boucles (P-23) : jamais la correction à la main (contrairement à

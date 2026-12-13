@@ -71,6 +71,69 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "更多，识别失败" } }
       }
     },
+    "Chercher à nouveau": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Search again" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chercher à nouveau" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新查找" } }
+      }
+    },
+    "Tout relancer (%lld)": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Redo all (%lld)" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Tout relancer (%lld)" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全部重做（%lld）" } }
+      }
+    },
+    "Relire": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Read again" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Relire" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新识别" } }
+      }
+    },
+    "Retraduire": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Translate again" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Retraduire" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新翻译" } }
+      }
+    },
+    "Dernière relance : %lld page(s) corrigée(s) sur %lld.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Last run: %lld of %lld page(s) fixed." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Dernière relance : %lld page(s) corrigée(s) sur %lld." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "上次重做：已修复 %lld 页，共 %lld 页。" } }
+      }
+    },
+    "À retraduire (« Texte du livre ») : p. %@": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "To translate again (“Book text”): p. %@" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "À retraduire (« Texte du livre ») : p. %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "需要重新翻译（“书籍文本”）：第 %@ 页" } }
+      }
+    },
+    "Boucle encore : ancien texte gardé.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Still looping: old text kept." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Boucle encore : ancien texte gardé." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "仍然重复：已保留原文本。" } }
+      }
+    },
+    "Installe Qwen3-VL-4B : ces pages ont des traductions à refaire.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Install Qwen3-VL-4B: these pages have translations to redo." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Installe Qwen3-VL-4B : ces pages ont des traductions à refaire." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "请安装 Qwen3-VL-4B：这些页面有需要重做的翻译。" } }
+      }
+    },
+    "Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture. L'ancien texte est gardé si le nouveau ne vaut pas mieux. Pendant une relance, laisse l'app ouverte.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Finds pages where OvisOCR2 or the translation repeated the same word or sentence. The reading of pages corrected by hand is not examined. The old text is kept if the new one is no better. Keep the app open while pages are being redone." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture. L'ancien texte est gardé si le nouveau ne vaut pas mieux. Pendant une relance, laisse l'app ouverte." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "查找 OvisOCR2 或翻译重复同一个词或同一句话的页面。手动修正过的页面不检查其识别结果。如果新文本没有改善，将保留原文本。重做期间请保持应用打开。" } }
+      }
+    },
     "Haute": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "High" } },

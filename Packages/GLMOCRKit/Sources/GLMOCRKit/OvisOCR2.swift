@@ -9,6 +9,17 @@ import MLXLMCommon
 import MLXVLM
 import OCRKit
 
+/// Relance d'une page en boucle : texte arrêté par la limite de longueur, donc coupé.
+public struct TruncatedOutput: Error {}
+
+/// Réglages de génération. `antiLoop` (PLAN-OVIS-BOUCLES-001, DEC-03) : pénalité de répétition, sur la relance d'une page
+/// en boucle seulement ; sans hasard ni pénalité, le modèle referait la même boucle. 64 jetons : le plus long bloc que
+/// `RepetitionDetector` cherche (60 caractères).
+private func generation(maxTokens: Int, antiLoop: Bool) -> GenerateParameters {
+    antiLoop ? GenerateParameters(maxTokens: maxTokens, temperature: 0, repetitionPenalty: 1.1, repetitionContextSize: 64)
+        : GenerateParameters(maxTokens: maxTokens, temperature: 0)
+}
+
 /// Modèle vision-langage (mlx-swift-lm) qui lit une page entière → Markdown dans l'ordre de lecture.
 /// Utilisé à la demande (vérification de la double page, analyse du document entier). Un seul modèle MLX en
 /// mémoire à la fois (`GLMModel`).
@@ -23,7 +34,7 @@ public struct PageVLMReader: Sendable {
 
     public var isAvailable: Bool { store.isInstalled(spec) }
 
-    public func read(_ input: OCRInput, maxTokens: Int = 4096) async throws -> String {
+    public func read(_ input: OCRInput, maxTokens: Int = 4096, antiLoop: Bool = false) async throws -> String {
         guard isAvailable else { throw OCRError.modelMissing(spec.title) }
         if let free = Self.availableMemory(), free < minimumFreeMemory {
             throw OCRError.engineFailed("Pas assez de mémoire libre pour \(spec.title) (\(free / 1_048_576) Mo libres, \(minimumFreeMemory / 1_048_576) Mo nécessaires). Ferme les autres apps et réessaie.")
@@ -47,9 +58,10 @@ public struct PageVLMReader: Sendable {
                 }
                 let result = try OCRThreadInstrumentation.measure(.aiGenerate, page: page) {
                     try MLXLMCommon.generate(
-                        input: prepared, parameters: GenerateParameters(maxTokens: maxTokens, temperature: 0), context: context
+                        input: prepared, parameters: generation(maxTokens: maxTokens, antiLoop: antiLoop), context: context
                     ) { (_: [Int]) in Task.isCancelled ? .stop : .more }
                 }
+                if antiLoop, result.generationTokenCount >= maxTokens { throw TruncatedOutput() }
                 return result.output
             }
         }
@@ -87,7 +99,9 @@ public struct OvisOCR2Reader: Sendable {
     /// Consigne officielle du modèle (carte Hugging Face de la conversion MLX), sans réflexion.
     static let prompt = "Extract all readable content from the image in natural human reading order and output the result as a single Markdown document. For charts or images, represent them using an HTML image tag: <img src=\"images/bbox_{left}_{top}_{right}_{bottom}.jpg\" />, where left, top, right, bottom are bounding box coordinates scaled to [0, 1000). Format formulas as LaTeX. Format tables as HTML: <table>...</table>. Transcribe all other text as standard Markdown. Preserve the original text without translation or paraphrasing."
 
-    public func read(_ input: OCRInput, maxTokens: Int = 4096) async throws -> String { try await base.read(input, maxTokens: maxTokens) }
+    public func read(_ input: OCRInput, maxTokens: Int = 4096, antiLoop: Bool = false) async throws -> String {
+        try await base.read(input, maxTokens: maxTokens, antiLoop: antiLoop)
+    }
     public func unload() async { await base.unload() }
 }
 
@@ -144,7 +158,8 @@ public struct Qwen3VLReader: Sendable {
     /// mêmes titres, listes, tableaux et balises `<img>` ; glossaire imposé (il est en français : l'app n'en passe
     /// pas pour l'anglais). Même modèle que la lecture (déjà téléchargé).
     public func translate(markdown: String, into language: TranslationLanguage = .french,
-                          glossary: [(String, String)] = defaultGlossary, maxTokens: Int? = nil) async throws -> String {
+                          glossary: [(String, String)] = defaultGlossary, maxTokens: Int? = nil,
+                          antiLoop: Bool = false) async throws -> String {
         guard isAvailable else { throw OCRError.modelMissing(base.spec.title) }
         if let free = PageVLMReader.availableMemory(), free < base.minimumFreeMemory {
             throw OCRError.engineFailed("Pas assez de mémoire libre pour la traduction (\(free / 1_048_576) Mo libres).")
@@ -170,9 +185,10 @@ public struct Qwen3VLReader: Sendable {
                 }
                 let result = try OCRThreadInstrumentation.measure(.aiGenerate) {
                     try MLXLMCommon.generate(
-                        input: prepared, parameters: GenerateParameters(maxTokens: budget, temperature: 0), context: context
+                        input: prepared, parameters: generation(maxTokens: budget, antiLoop: antiLoop), context: context
                     ) { (_: [Int]) in Task.isCancelled ? .stop : .more }
                 }
+                if antiLoop, result.generationTokenCount >= budget { throw TruncatedOutput() }
                 return result.output
             }
         }

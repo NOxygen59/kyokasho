@@ -7,7 +7,7 @@ import ReaderCore
 import SwiftUI
 
 /// « Texte du livre » (appui long dans la bibliothèque, ou ⋯ → « Ce livre » dans le lecteur) : langue et moteur du
-/// livre, analyse du document entier, corrections, boucles et traduction.
+/// livre, analyse du document entier, corrections et traduction.
 struct DocumentAnalysisSheet: View {
     private let source: LibraryDocument
     /// Le livre avec le moteur choisi ici : l'analyse et la traduction lancées de cet écran suivent le choix tout de suite.
@@ -73,7 +73,6 @@ struct DocumentAnalysisSheet: View {
                     startSection
                 }
                 ovisCorrectionsSection
-                OvisLoopsSection(document: document)
                 if let error = service.lastError { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
             }
             .disabled(savingEngine)  // ni second choix ni analyse avant la réponse

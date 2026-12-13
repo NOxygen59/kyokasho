@@ -1,41 +1,83 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 NOxygen59
-"""PLAN-OVIS-BOUCLES-001, étape 1 : liste des pages en boucle dans la fiche d'analyse. Le détecteur est éprouvé en
-Swift (RepetitionDetectorTests) ; ici, le câblage : lecture seule, pages corrigées exclues, parcours de diagnostic."""
+"""PLAN-OVIS-BOUCLES-001 : pages en boucle, listées puis relancées dans une fenêtre de l'app (P-27, AV-BOUCLES-02). Le
+détecteur et la règle d'écriture sont éprouvés en Swift (RepetitionDetectorTests, LoopRetryTests) ; ici, le câblage."""
 
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SECTION = (ROOT / "App/Library/OvisLoopsSection.swift").read_text(encoding="utf-8")
-SHEET = (ROOT / "App/Library/DocumentAnalysisSheet.swift").read_text(encoding="utf-8")
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+VIEW = read("App/Library/OvisLoopsView.swift")
+SERVICE = read("App/Library/DocumentAnalysisService.swift")
+RETRY = SERVICE[SERVICE.index("    func retryLoops("):SERVICE.index("    /// Traduit (Qwen3-VL, hors ligne) dans `language`")]
 
 
 class OvisLoopsWiringTests(unittest.TestCase):
-    def test_section_is_in_the_analysis_sheet(self):
-        self.assertIn("OvisLoopsSection(document: document)", SHEET)
+    def test_tool_opens_from_home_and_reader_and_left_the_analysis_sheet(self):
+        self.assertNotIn("OvisLoops", read("App/Library/DocumentAnalysisSheet.swift"))
+        self.assertIn("ChatWindow.shared.loops = document.id", read("App/Library/LibraryView.swift"))
+        self.assertIn("OvisLoopsWindow(document: book", read("App/Library/ChatWindow.swift"))
+        reader = read("App/Reader/ReaderScreen.swift")
+        self.assertIn("menuActions.perform?(.bookLoops)", reader)
+        self.assertIn("case .bookLoops: loopsShown = true", reader)
+        for lost in (".toolbar", ".sheet(", "NavigationStack"):
+            self.assertNotIn(lost, VIEW)
 
     def test_search_only_reads(self):
-        for forbidden in (".write(", "removeItem", "writeCorrection", "removeTranslation", "DocumentAnalysisService.shared.start"):
-            self.assertNotIn(forbidden, SECTION)
+        search = VIEW[VIEW.index("    private func search() {"):]
+        for forbidden in (".write(", "removeItem", "writeCorrection", "removeTranslation", "retryLoops"):
+            self.assertNotIn(forbidden, search)
         # Revue Codex B2 : texte brut du lecteur, jamais la correction à la main.
-        self.assertIn("try DocumentAITextStore.rawRead(documentId: document.id, reader: $1, page: $0)", SECTION)
-        self.assertIn("corrected: { DocumentAITextStore.hasCorrection(documentId: document.id, page: $0) }", SECTION)
+        self.assertIn("try DocumentAITextStore.rawRead(documentId: document.id, reader: $1, page: $0)", search)
+        self.assertIn("corrected: { DocumentAITextStore.hasCorrection(documentId: document.id, page: $0) }", search)
 
     def test_preview_thumbnail_and_full_text(self):
         # AV-BOUCLES-01 : miniature du cache existant, texte entier relu à la demande, erreur journalisée.
-        self.assertIn("FilmstripCell(thumbnails: model.thumbnails", SECTION)
-        self.assertIn(".buttonStyle(.borderless)", SECTION)
-        self.assertIn('Diagnostics.failure("boucles_texte_lecture", zone: .analyse', SECTION)
+        self.assertIn("FilmstripCell(thumbnails: model.thumbnails", VIEW)
+        self.assertIn(".buttonStyle(.borderless)", VIEW)
+        self.assertIn('Diagnostics.failure("boucles_texte_lecture", zone: .analyse', VIEW)
 
-    def test_diagnostic_journey_has_one_end_per_path(self):
-        self.assertIn('DiagnosticJourney(.analyse, "boucles_recherche"', SECTION)
-        self.assertIn('journey.cancel("boucles_recherche")', SECTION)
-        self.assertIn('journey.succeed("boucles_recherche"', SECTION)
+    def test_search_journey_has_one_end_per_path(self):
+        self.assertIn('DiagnosticJourney(.analyse, "boucles_recherche"', VIEW)
+        self.assertIn('journey.cancel("boucles_recherche")', VIEW)
+        self.assertIn('journey.succeed("boucles_recherche"', VIEW)
         # Revue Codex B1 : un texte illisible ferme le parcours en erreur, jamais en succès.
-        self.assertIn('journey.fail("boucles_lecture", cause: .lecture', SECTION)
-        self.assertIn("if found.unreadable > 0", SECTION)
-        self.assertIn("onCancel: { scan.cancel() }", SECTION)
+        self.assertIn('journey.fail("boucles_lecture", cause: .lecture', VIEW)
+        self.assertIn("if found.unreadable > 0", VIEW)
+        self.assertIn("onCancel: { scan.cancel() }", VIEW)
+
+    def test_retry_never_writes_outside_the_rule(self):
+        # Seul `replaceLoop` écrit ; arrêt et correction à la main sont revérifiés juste avant.
+        self.assertNotIn("DocumentAITextStore.write(", RETRY)
+        self.assertNotIn("try?", RETRY)
+        self.assertEqual(RETRY.count("DocumentAITextStore.replaceLoop("), 2)
+        reading = RETRY[RETRY.index("let text = try await Self.read("):RETRY.index("reader: ovis, page: p)")]
+        steps = ["guard !Task.isCancelled else { break }", "let languages = DocumentAITextStore.translations(", "hasCorrection(", "replaceLoop("]
+        self.assertEqual(sorted(steps, key=reading.index), steps)
+        translating = RETRY[RETRY.index("Qwen3VLReader().translate("):]
+        steps = ["guard !Task.isCancelled else { break }", "sourceForTranslation(documentId: id, page: p) == source", "replaceLoop("]
+        self.assertEqual(sorted(steps, key=translating.index), steps)
+        # Lecture refusée : ses traductions ne sont pas touchées.
+        self.assertIn("kept: Set(pages).subtracting(reread.keys)", RETRY)
+        self.assertIn("guard progress == nil, !PageShift.isBusy(document.id), !LibraryBackupService.inProgress else { return }", RETRY)
+
+    def test_only_the_retry_uses_the_anti_loop_setting(self):
+        self.assertEqual(SERVICE.count("antiLoop: true"), 2)
+        self.assertEqual(RETRY.count("antiLoop: true"), 2)
+        for path in (ROOT / "App").rglob("*.swift"):
+            if path.name != "DocumentAnalysisService.swift":
+                self.assertNotIn("antiLoop", path.read_text(encoding="utf-8"), path.name)
+
+    def test_retry_journey_closes_once(self):
+        self.assertEqual(RETRY.count("journey.cancel("), 1)
+        self.assertEqual(RETRY.count("journey.fail("), 1)
+        self.assertEqual(RETRY.count("journey.succeed("), 1)
 
 
 if __name__ == "__main__":

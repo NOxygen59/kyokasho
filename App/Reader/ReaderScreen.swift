@@ -67,6 +67,7 @@ struct ReaderScreen: View {
     /// « Aller à la page… » du menu ⋯ (revue Codex de P-28 E3, décision de NOxygen59) : utilisable pendant Dessiner,
     /// quand la barre du bas et son champ de page sont masqués.
     @State private var goToPageShown = false
+    @State private var loopsShown = false
     /// Largeur courante assez grande pour le navigateur à côté (`ReaderBarLayout.webPanelMinWindow`), gardée pour la
     /// feuille « Page vers IA » qui, hors de la mesure, ne doit pas ouvrir la colonne quand la fenêtre est étroite.
     @State private var webAllowedNow = true
@@ -374,6 +375,11 @@ struct ReaderScreen: View {
                 .ignoresSafeArea(.keyboard)
         }
         .onPreferenceChange(KeyboardFreeSizeKey.self) { keyboardFreeSize = $0 }
+        .overlay {
+            GeometryReader { geo in
+                if loopsShown { OvisLoopsWindow(document: reader.document, area: geo.size) { loopsShown = false } }
+            }
+        }
         .alert("Aller à la page", isPresented: $goToPageShown) {
             TextField(reader.document.pageLabel(reader.currentSourcePage), text: $pageField)
                 .keyboardType(.numbersAndPunctuation)
@@ -563,6 +569,9 @@ struct ReaderScreen: View {
                             Button { [menuActions] in menuActions.perform?(.bookText) } label: {
                                 Label("Texte du livre", systemImage: "doc.text.magnifyingglass")
                             }
+                            Button { [menuActions] in menuActions.perform?(.bookLoops) } label: {
+                                Label("Pages en boucle", systemImage: "repeat")
+                            }
                         }
                         if capabilities.pageEditing {
                             Button { [menuActions] in menuActions.perform?(.documentCards) } label: {
@@ -623,6 +632,7 @@ struct ReaderScreen: View {
         case .gestureHelp: sheet = .gestureHelp
         case .settings: sheet = .settings
         case .bookText: sheet = .bookText
+        case .bookLoops: loopsShown = true
         case .toggleOCRBoxes: reader.setShowOCRBoxes(!showOCRBoxes)
         case .textTab: openStudy(.text)
         case .vocabTab: openStudy(.vocab)
@@ -1439,7 +1449,7 @@ private struct KeyboardFreeSizeKey: PreferenceKey {
 @MainActor
 final class ReaderMenuActions {
     enum Command {
-        case bookText, pageCards, documentCards, pageOrientation, toggleSplit, firstPageHere, firstPageReset
+        case bookText, bookLoops, pageCards, documentCards, pageOrientation, toggleSplit, firstPageHere, firstPageReset
         case notes, newNote, gestureHelp, settings, toggleOCRBoxes, textTab, vocabTab
         // Boutons des barres de la nouvelle présentation : ils ne tiennent que ce relais, jamais l'écran (recette 1.6.4,
         // point 13 ; précaution en plus du retrait de `ViewThatFits`).

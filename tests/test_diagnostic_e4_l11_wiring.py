@@ -24,6 +24,27 @@ ENGINE = f"{KIT}/GLMOCREngine.swift"
 SLOT = f"{KIT}/ModelSlot.swift"
 CALLERS = [f"{KIT}/QwenChat.swift", f"{KIT}/OvisOCR2.swift", f"{KIT}/TermExtractor.swift"]
 
+# P-27 (AV-BOUCLES-02, validé par NOxygen59 le 13/12/2026) : pénalité de répétition et refus d'un texte coupé, pour la relance
+# d'une page en boucle seulement ; par défaut, génération inchangée. Chaque ajout est inversé, présent exactement une fois.
+ANTI_LOOP = [
+    ("/// Relance d'une page en boucle : texte arrêté par la limite de longueur, donc coupé.\npublic struct TruncatedOutput: Error {}\n\n/// Réglages de génération. `antiLoop` (PLAN-OVIS-BOUCLES-001, DEC-03) : pénalité de répétition, sur la relance d'une page\n/// en boucle seulement ; sans hasard ni pénalité, le modèle referait la même boucle. 64 jetons : le plus long bloc que\n/// `RepetitionDetector` cherche (60 caractères).\nprivate func generation(maxTokens: Int, antiLoop: Bool) -> GenerateParameters {\n    antiLoop ? GenerateParameters(maxTokens: maxTokens, temperature: 0, repetitionPenalty: 1.1, repetitionContextSize: 64)\n        : GenerateParameters(maxTokens: maxTokens, temperature: 0)\n}\n\n",
+     ''),
+    ('maxTokens: Int = 4096, antiLoop: Bool = false) async throws -> String {\n        guard',
+     'maxTokens: Int = 4096) async throws -> String {\n        guard'),
+    ('generation(maxTokens: maxTokens, antiLoop: antiLoop), context',
+     'GenerateParameters(maxTokens: maxTokens, temperature: 0), context'),
+    ('generation(maxTokens: budget, antiLoop: antiLoop), context',
+     'GenerateParameters(maxTokens: budget, temperature: 0), context'),
+    ('                if antiLoop, result.generationTokenCount >= maxTokens { throw TruncatedOutput() }\n',
+     ''),
+    ('                if antiLoop, result.generationTokenCount >= budget { throw TruncatedOutput() }\n',
+     ''),
+    ('maxTokens: Int = 4096, antiLoop: Bool = false) async throws -> String {\n        try await base.read(input, maxTokens: maxTokens, antiLoop: antiLoop)\n    }\n',
+     'maxTokens: Int = 4096) async throws -> String { try await base.read(input, maxTokens: maxTokens) }\n'),
+    ('maxTokens: Int? = nil,\n                          antiLoop: Bool = false) async',
+     'maxTokens: Int? = nil) async'),
+]
+
 # Amendement du 13/12/2026 (revue Codex P-29 E2, B1) : `QwenChat.stop()` attend la fin du calcul avant de rendre le modèle.
 # Seules ces lignes changent ; sans elles, le fichier est celui de la base.
 CHAT_STOP = [
@@ -206,11 +227,15 @@ def facade(text):
     return text[i:text.index("\n}\n", i)]
 
 
-def without_chat_stop(text):
-    for added, former in CHAT_STOP:
+def undone(text, changes):
+    for added, former in changes:
         assert text.count(added) == 1, added
         text = text.replace(added, former)
     return text
+
+
+def without_chat_stop(text):
+    return undone(text, CHAT_STOP)
 
 
 class DiagnosticE4L11WiringTests(unittest.TestCase):
@@ -290,7 +315,8 @@ class DiagnosticE4L11WiringTests(unittest.TestCase):
             base = git_text(path)
             if base is None:
                 self.skipTest("Git ou la base indisponible")
-            self.assertEqual(without_chat_stop(raw(path)) if path.endswith("QwenChat.swift") else raw(path), base, path)
+            changes = {"QwenChat.swift": CHAT_STOP, "OvisOCR2.swift": ANTI_LOOP}.get(path.rsplit("/", 1)[1], [])
+            self.assertEqual(undone(raw(path), changes), base, path)
         # La promesse « aucun fichier App » porte sur le lot L11, pas sur les lots qui le suivent.
         out = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", BASE, DELIVERED, "--", "App"],
                              capture_output=True, text=True)

@@ -1306,6 +1306,9 @@ struct LibraryView: View {
                     Label("Texte du livre", systemImage: "doc.text.magnifyingglass")
                 }
             }
+            Button {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { ChatWindow.shared.loops = document.id }
+            } label: { Label("Pages en boucle", systemImage: "repeat") }
         }
         // Revue DeepSeek (n°11) : même condition que « Créer des cartes de cette page » dans le lecteur (pas les CBZ).
         if document.capabilities.pageEditing {
