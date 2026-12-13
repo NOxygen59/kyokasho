@@ -91,19 +91,12 @@ class ChatWindowWiringTests(unittest.TestCase):
                  "showConversations = false", "if let nextBook { stop(); openBook?(nextBook) }", "nextBook = nil"]
         self.assertEqual(sorted(steps, key=choice.index), steps)
 
-    def test_conversation_headers_share_the_read_only_home_cover(self):
+    def test_conversation_headers_share_the_home_cover(self):
         source = (APP / "Library/ConversationList.swift").read_text(encoding="utf-8")
         header = source[source.index("private func header("):source.index("private func row(")]
         self.assertIn("if let document = book.document", header)
-        self.assertIn("ResumeCover(document: document, width: 27, height: 36, radius: 4, readOnly: true)", header)
+        self.assertIn("ResumeCover(document: document, width: 27, height: 36, radius: 4)", header)
         self.assertIn('Image(systemName: "books.vertical")', header)
-        resume = (APP / "Library/ResumeRow.swift").read_text(encoding="utf-8")
-        cover = resume[resume.index("struct ResumeCover:"):]
-        self.assertIn("model.thumbnails.cached(documentId: document.id, page: 0, width: 400)", cover)
-        cold = cover[cover.index("if readOnly {"):cover.index("model.thumbnails.thumbnail(")]
-        self.assertIn("PageRenderer.thumbnail(document: pdf, pageIndex: 0, width: 400)", cold)
-        self.assertTrue(cold.rstrip().endswith("return\n        }"))
-        self.assertNotIn(".write(", cold)
 
     def test_reader_shows_one_page_while_chatting_without_saving_it(self):
         display = (APP / "Reader/ReaderController+Display.swift").read_text(encoding="utf-8")

@@ -136,7 +136,7 @@ struct ConversationList: View {
         } label: {
             HStack {
                 if let document = book.document {
-                    ResumeCover(document: document, width: 27, height: 36, radius: 4, readOnly: true)
+                    ResumeCover(document: document, width: 27, height: 36, radius: 4)
                         .id(document.id).accessibilityHidden(true)
                 } else {
                     Image(systemName: "books.vertical").frame(width: 27, height: 36).accessibilityHidden(true)

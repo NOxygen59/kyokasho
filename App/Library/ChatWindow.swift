@@ -191,7 +191,7 @@ private struct RetryPresentation: UIViewControllerRepresentable {
             Text(String(localized: "Pages en boucle") + " · " + book.title).font(.headline).padding()
             Divider()
             OvisLoopsView(document: book)
-        }.background(Atelier.surface).environmentObject(model))
+        }.background(Atelier.surface).tint(Atelier.Tint.read).environmentObject(model))
         panel.modalPresentationStyle = .overFullScreen
         panel.isModalInPresentation = true
         anchor.panel = panel
