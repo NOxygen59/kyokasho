@@ -58,7 +58,7 @@ public struct LoopEvent: Codable, Sendable, Equatable {
 }
 
 extension DocumentAnalysis {
-    /// Tous les numéros de page du rapport : une opération sur les pages les vérifie avant de les déplacer (RET-048).
+    /// Numéros de page des votes et des boucles : une opération sur les pages les vérifie avant de les déplacer (RET-048).
     public var pageNumbers: [Int] {
         Array(pages.keys) + (loopCheck?.pages.map(\.page) ?? []) + (loopCheck?.pending ?? []) + (loopRejected ?? []).map(\.page)
     }
@@ -88,11 +88,15 @@ extension DocumentAnalysis {
     /// Ajoute une ligne à l'historique (20 gardées au plus).
     public mutating func recordLoops(_ event: LoopEvent) { loopEvents = Array(((loopEvents ?? []) + [event]).suffix(20)) }
 
-    /// Pages ajoutées, supprimées ou revenues : repérées, écartées ou à réexaminer, elles suivent. `target` rend `nil` pour
+    /// Pages ajoutées, supprimées ou revenues : boucles (repérées, écartées, à réexaminer) et textes d'illustrations suivent. `target` rend `nil` pour
     /// une page retirée ; `returned` : places des pages restaurées, dont les textes reviennent avec leur ancienne date.
-    public mutating func moveLoops(returned: [Int] = [], _ target: (Int) -> Int?) {
+    public mutating func movePages(returned: [Int] = [], _ target: (Int) -> Int?) {
         func moved(_ loops: [RepetitionDetector.PageLoop]) -> [RepetitionDetector.PageLoop] {
             loops.compactMap { loop in target(loop.page).map { .init(page: $0, sources: loop.sources) } }.sorted { $0.page < $1.page }
+        }
+        // Un extrait hors du livre (reste d'avant le 14/12/2026, où ils ne suivaient pas) s'en va sans bloquer l'opération.
+        imageText = imageText.map { texts in
+            Dictionary(uniqueKeysWithValues: texts.compactMap { page, lines in target(page).map { ($0, lines) } })
         }
         loopRejected = loopRejected.map(moved)
         guard var check = loopCheck else { return }
@@ -102,10 +106,11 @@ extension DocumentAnalysis {
         loopCheck = check
     }
 
-    /// Page restaurée : ce que l'utilisateur y avait signalé à tort avant la suppression revient avec elle.
-    public mutating func recoverRejections(from saved: DocumentAnalysis, page: Int, at position: Int) {
+    /// Page restaurée : ce que l'utilisateur y avait signalé à tort et le texte de ses illustrations reviennent avec elle.
+    public mutating func recoverPage(from saved: DocumentAnalysis, page: Int, at position: Int) {
         let back = (saved.loopRejected ?? []).filter { $0.page == page }.map { RepetitionDetector.PageLoop(page: position, sources: $0.sources) }
         if !back.isEmpty { loopRejected = (loopRejected ?? []) + back }
+        if let lines = saved.imageText?[page] { imageText = (imageText ?? [:]).merging([position: lines]) { _, old in old } }
     }
 
     /// Fiabilité d'une page : nulle tant qu'elle boucle, même si des lignes concordent.

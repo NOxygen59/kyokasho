@@ -149,7 +149,7 @@ struct OvisLoopsView: View {
         if let report, let check = report.loopCheck {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Dernière vérification : \(Self.when(check.date))").font(.subheadline)
-                if !report.pages.isEmpty {
+                if report.isMeasured {
                     LabeledContent("Fiabilité du texte") { Text("\(report.reliabilityPercent, specifier: "%.1f") %") }.font(.footnote)
                 }
             }

@@ -649,15 +649,15 @@ enum PageShift {
                     moved.source = target
                     return (target, moved)
                 })
-                // Pages en boucle : elles suivent leur page ; une page revenue sera réexaminée seule.
-                value.moveLoops(returned: plan.map { Array($0.positions.values) } ?? [], mapping.target(of:))
+                // Pages en boucle et textes d'illustrations : ils suivent leur page ; une page revenue sera réexaminée seule.
+                value.movePages(returned: plan.map { Array($0.positions.values) } ?? [], mapping.target(of:))
                 // Restauration : les pages revenues retrouvent leur analyse, gardée dans la copie de la suppression.
                 if let plan, let savedReport, fm.fileExists(atPath: savedReport.path) {
                     let saved = try JSONDecoder().decode(DocumentAnalysis.self, from: Data(contentsOf: savedReport))
                     guard saved.documentId == document.id else { throw fail(String(localized: "Rapport archivé associé à un autre document.")) }
                     for (id, position) in plan.positions {
                         guard let index = plan.originalIndices[id] else { continue }
-                        value.recoverRejections(from: saved, page: index, at: position)
+                        value.recoverPage(from: saved, page: index, at: position)
                         guard var page = saved.pages[index] else { continue }
                         page.source = position
                         value.pages[position] = page

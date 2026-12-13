@@ -1300,7 +1300,7 @@ struct LibraryView: View {
             Button {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { analyzing = document }
             } label: {
-                if let r = DocumentAnalysisService.shared.report(for: document.id), !r.pages.isEmpty {
+                if let r = DocumentAnalysisService.shared.report(for: document.id), r.isMeasured {
                     Label("Texte du livre : fiabilité \(Int(r.reliability * 100)) %", systemImage: "doc.text.magnifyingglass")
                 } else {
                     Label("Texte du livre", systemImage: "doc.text.magnifyingglass")

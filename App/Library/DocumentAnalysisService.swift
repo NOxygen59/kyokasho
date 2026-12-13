@@ -62,9 +62,11 @@ final class DocumentAnalysisService: ObservableObject {
         return r
     }
 
-    /// Faux : rien n'est enregistré, et l'app continue de montrer ce qui est sur le disque.
+    /// Faux : écriture refusée, déjà dite à l'écran. La version en mémoire reste la bonne (elle suit les textes) et part
+    /// avec le prochain enregistrement.
     @discardableResult
     private func save(_ r: DocumentAnalysis) -> Bool {
+        cache[r.documentId] = r
         defer { revision += 1 }
         do {
             try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
@@ -74,7 +76,6 @@ final class DocumentAnalysisService: ObservableObject {
             setError(String(localized: "Le rapport d'analyse n'a pas pu être enregistré."), for: r.documentId)
             return false
         }
-        cache[r.documentId] = r
         return true
     }
 

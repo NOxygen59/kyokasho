@@ -43,7 +43,7 @@ final class LoopCheckTests: XCTestCase {
         XCTAssertEqual(report.rejectedLoops.map(\.page), [3])
         XCTAssertEqual(report.reliabilityPercent, 100)
         // Page déplacée puis nouvelle recherche, même texte : toujours écartée.
-        report.moveLoops { $0 + 5 }
+        report.movePages { $0 + 5 }
         report.loopCheck = LoopCheck(date: Date(), scan: scan([8: ["ovis": loop, "fr": loop]]))
         XCTAssertEqual(report.loops, [])
         // La traduction refaite boucle encore : elle seule revient.
@@ -76,10 +76,10 @@ final class LoopCheckTests: XCTestCase {
     /// Revue Codex B5 : seules les pages revenues restent à réexaminer ; le reste du résultat tient.
     func testReturnedPagesWaitForTheirOwnCheck() {
         var report = report([0: ["ovis": loop]])
-        report.moveLoops(returned: [0]) { $0 + 1 }
+        report.movePages(returned: [0]) { $0 + 1 }
         XCTAssertEqual(report.loops.map(\.page), [1])
         XCTAssertEqual(report.loopCheck?.pending, [0])
-        report.moveLoops { $0 + 2 }
+        report.movePages { $0 + 2 }
         XCTAssertEqual(report.loopCheck?.pending, [2])
         report.loopCheck?.replace([2, 3], with: scan([:]), checked: Date())
         XCTAssertNil(report.loopCheck?.pending)
@@ -87,8 +87,29 @@ final class LoopCheckTests: XCTestCase {
 
     func testPagesFollowInsertionsAndRemovals() {
         var report = report([1: ["ovis": loop], 4: ["ovis": loop]])
-        report.moveLoops { $0 == 1 ? nil : $0 + 2 }
+        report.movePages { $0 == 1 ? nil : $0 + 2 }
         XCTAssertEqual(report.loops.map(\.page), [6])
+    }
+
+    /// Revue Codex, passage 3 : sans ligne comparée, pas de « 100 % ».
+    func testNothingComparedIsNotMeasured() {
+        var report = DocumentAnalysis(documentId: "livre")
+        report.pages[0] = .init(source: 0, baseEngine: "pdf")
+        XCTAssertFalse(report.isMeasured)
+        XCTAssertTrue(self.report([0: ["ovis": loop]]).isMeasured)
+    }
+
+    /// Passage 3 : le texte des illustrations suit sa page, revient avec elle, et un reste hors du livre ne bloque rien.
+    func testImageTextFollowsItsPage() {
+        var saved = DocumentAnalysis(documentId: "livre")
+        saved.imageText = [0: ["図"], 1: ["表"], 9: ["reste"]]
+        var live = saved
+        live.movePages { $0 == 1 ? 0 : nil }
+        XCTAssertEqual(live.imageText, [0: ["表"]])
+        XCTAssertEqual(saved.pageNumbers, [])
+        live.movePages(returned: [0]) { $0 + 1 }
+        live.recoverPage(from: saved, page: 0, at: 0)
+        XCTAssertEqual(live.imageText, [0: ["図"], 1: ["表"]])
     }
 
     func testEmptyBookReadLaterIsNoLongerEmpty() {

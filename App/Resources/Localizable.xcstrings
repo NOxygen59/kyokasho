@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Fiabilité non mesurée": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reliability not measured"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fiabilité non mesurée"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可靠度未测量"
+          }
+        }
+      }
+    },
     "Vérification incomplète : des textes n'ont pas pu être relus. Le résultat affiché peut dater.": {
       "localizations": {
         "en": {

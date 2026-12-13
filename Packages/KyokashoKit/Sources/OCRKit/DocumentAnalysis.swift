@@ -79,11 +79,15 @@ public struct DocumentAnalysis: Codable, Sendable {
     /// Fiabilité du document : lignes confirmées / lignes comparées (toutes pages). Une page en boucle ne confirme rien
     /// tant qu'elle n'est pas relue, retraduite ou signalée à tort (demande R-8 de NOxygen59).
     public var reliability: Double {
-        let checked = pages.values.reduce(0) { $0 + $1.lines - $1.unchecked }
+        let checked = comparedLines
         let looping = Set(loops.map(\.page))
         let confirmed = pages.values.reduce(0) { $0 + (looping.contains($1.source) ? 0 : $1.confirmed) }
         return checked > 0 ? Double(confirmed) / Double(checked) : 1
     }
+
+    private var comparedLines: Int { pages.values.reduce(0) { $0 + $1.lines - $1.unchecked } }
+    /// Au moins une ligne comparée : sinon `reliability` vaut 1 par défaut et ne doit pas s'afficher (revue Codex, passage 3).
+    public var isMeasured: Bool { comparedLines > 0 }
 
     /// Fiabilité en pourcentage, arrondie au dixième (87,3), pour l'affichage. Toujours un `Double` :
     /// un entier formaté avec `%.1f` s'affichait « 0,0 % » (RET-044, Issue #65).
