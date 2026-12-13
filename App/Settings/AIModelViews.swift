@@ -572,13 +572,15 @@ struct QwenChatView: View {
             // Enregistré à la première question seulement : ouvrir pour relire n'écrit rien.
             selectedModelID = ModelSpec.qwen3vl4b.id
         }
-        defer { if let notice, error == nil { error = notice } }
+        defer { if let notice, error == nil, !Task.isCancelled { error = notice } }
         let spec = selectedSpec
         // Revue R2 MODLOC E3 (n°8) : un modèle importé avant la correction du nom du tokenizer est corrigé ici (idempotent).
         if LocalModels.isLocal(spec.id) {
             let directory = ModelStore.shared.directory(spec)
             await Task.detached(priority: .userInitiated) { _ = try? LocalModels.normalizeTokenizer(in: directory) }.value
         }
+        // Annulé : l'état (erreur, question en attente) appartient déjà au chargement suivant.
+        guard !Task.isCancelled else { return }
         guard downloads.installed.contains(spec.id) else {
             error = String(localized: "Télécharge \(spec.title) depuis le menu Modèle pour discuter.")
             loading = false
@@ -617,6 +619,7 @@ struct QwenChatView: View {
             }
             ready = true
         } catch {
+            if Task.isCancelled { return }
             self.error = error.localizedDescription
         }
         loading = false
