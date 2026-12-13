@@ -76,6 +76,14 @@ class OvisLoopsWiringTests(unittest.TestCase):
         # Revue finale P-27 B1 : l'avis « à retraduire » suit les fichiers, pas seulement le dernier bilan.
         self.assertIn("!languages.isSubset(of: DocumentAITextStore.translations(documentId: document.id, page: page))", VIEW)
 
+    def test_error_stays_with_its_book(self):
+        # Revue finale P-27 B2 : le refus d'un livre ne se montre pas sur un autre ; toute autre erreur efface l'attache.
+        self.assertIn("if let error = service.lastError, service.errorDocumentId == document.id {", VIEW)
+        self.assertIn("if let error = service.lastError, service.errorDocumentId ?? document.id == document.id {",
+                      read("App/Library/DocumentAnalysisSheet.swift"))
+        self.assertIn("var lastError: String? { didSet { errorDocumentId = nil } }", SERVICE)
+        self.assertNotIn("lastError = String(localized:", RETRY)
+
     def test_only_the_retry_uses_the_anti_loop_setting(self):
         self.assertEqual(SERVICE.count("antiLoop: true"), 2)
         self.assertEqual(RETRY.count("antiLoop: true"), 2)

@@ -30,7 +30,9 @@ final class DocumentAnalysisService: ObservableObject {
     @Published private(set) var progress: Progress?
     /// Change à chaque enregistrement d'un rapport (les vues relisent `report(for:)`).
     @Published private(set) var revision = 0
-    @Published private(set) var lastError: String?
+    @Published private(set) var lastError: String? { didSet { errorDocumentId = nil } }
+    /// Livre concerné par `lastError` quand elle n'a de sens que pour lui (`setError`) : jamais montrée sur un autre.
+    private(set) var errorDocumentId: String?
     /// Cache de lecture, **pas** publié : `report(for:)` peut être appelé pendant l'affichage.
     private var cache: [String: DocumentAnalysis] = [:]
     private var task: Task<Void, Never>?
@@ -62,9 +64,14 @@ final class DocumentAnalysisService: ObservableObject {
             try JSONEncoder().encode(r).write(to: Self.folder.appendingPathComponent("\(r.documentId).json"), options: .atomic)
         } catch {
             Diagnostics.failure("analyse_rapport_ecriture", zone: .analyse, error: error, documentId: r.documentId)
-            lastError = String(localized: "Le rapport d'analyse n'a pas pu être enregistré.")
+            setError(String(localized: "Le rapport d'analyse n'a pas pu être enregistré."), for: r.documentId)
         }
         revision += 1
+    }
+
+    private func setError(_ message: String, for documentId: String) {
+        lastError = message
+        errorDocumentId = documentId
     }
 
     /// Relit le rapport enregistré, le modifie et le réenregistre (jamais une copie périmée).
@@ -289,7 +296,7 @@ final class DocumentAnalysisService: ObservableObject {
         // Relire efface les traductions de la page : jamais sans pouvoir les refaire.
         if !Qwen3VLReader().isAvailable,
            looping.values.contains(where: { !$0.isEmpty }) || pages.contains(where: { !DocumentAITextStore.translations(documentId: id, page: $0).isEmpty }) {
-            lastError = String(localized: "Installe Qwen3-VL-4B : ces pages ont des traductions à refaire.")
+            setError(String(localized: "Installe Qwen3-VL-4B : ces pages ont des traductions à refaire."), for: id)
             return
         }
         let url = model.storage.url(for: id), choice = model.settings(for: document).ocrEngine

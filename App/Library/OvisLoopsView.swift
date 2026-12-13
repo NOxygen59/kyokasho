@@ -88,7 +88,7 @@ struct OvisLoopsView: View {
     private var list: some View {
         List {
             Section {
-                if let error = service.lastError { Text(error).foregroundStyle(.red) }
+                if let error = service.lastError, service.errorDocumentId == document.id { Text(error).foregroundStyle(.red) }
                 if !outcomes.isEmpty { summary }
                 if searching != nil {
                     ProgressView()

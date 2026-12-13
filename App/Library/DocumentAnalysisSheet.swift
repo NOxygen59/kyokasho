@@ -73,7 +73,7 @@ struct DocumentAnalysisSheet: View {
                     startSection
                 }
                 ovisCorrectionsSection
-                if let error = service.lastError { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
+                if let error = service.lastError, service.errorDocumentId ?? document.id == document.id { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
             }
             .disabled(savingEngine)  // ni second choix ni analyse avant la réponse
             .navigationTitle("Texte du livre · \(document.title)")
