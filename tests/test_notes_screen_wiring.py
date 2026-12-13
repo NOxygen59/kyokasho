@@ -19,7 +19,12 @@ class NotesScreenWiringTests(unittest.TestCase):
         self.assertIn("due: model.noteDueBadge) { ChatWindow.shared.notes = true }", library)
         # PLAN-FENETRES-APP-001 E4 : fenêtre de l'app ; ouvrir un livre la ferme.
         layer = (APP / "Library/ChatWindow.swift").read_text(encoding="utf-8")
-        self.assertIn("NotesView(onOpen: model.open)", layer)
+        self.assertIn("NotesView(onOpen: open)", layer)
+        # Chat ouvert à côté : arrêté et enregistré avant l'ouverture du livre.
+        opening = layer[layer.index("private func open(_ note: PageComment)"):]
+        steps = ["QwenChatView.leave()", "window.close()", "await QwenChatView.stopped()",
+                 "guard model.openRequestSerial == serial, window.notes", "model.open(note)"]
+        self.assertEqual(sorted(steps, key=opening.index), steps)
         self.assertIn("window.notes && model.openDocumentId == nil", layer)
         self.assertIn(".onChange(of: notesOpen) { if !$0 { window.notes = false } }", layer)
 
@@ -32,6 +37,9 @@ class NotesScreenWiringTests(unittest.TestCase):
         notes = (APP / "Notes/NotesView.swift").read_text(encoding="utf-8")
         self.assertIn(".task(id: model.documents.map(\\.id)) { await reload() }", notes)
         self.assertIn("guard serial == reloadSerial else { return }", notes)
+        # Livre mis à la corbeille derrière la fenêtre : revérifié avant toute écriture.
+        apply = notes[notes.index("private func apply("):]
+        self.assertLess(apply.index("isSubset(of: Set(activeNotes.map"), apply.index("database.apply(change, to: ids)"))
 
     def test_reader_note_uses_the_shared_window_and_keeps_its_saving(self):
         note = (APP / "Reader/NoteWindow.swift").read_text(encoding="utf-8")

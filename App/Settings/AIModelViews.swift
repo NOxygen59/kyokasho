@@ -394,6 +394,7 @@ struct QwenChatView: View {
         }
         // Écran quitté : réponse arrêtée, modèle déchargé.
         .onDisappear(perform: stop)
+        .onReceive(NotificationCenter.default.publisher(for: Self.leaving)) { _ in stop() }
     }
 
     private var conversationBar: some View {
@@ -541,6 +542,9 @@ struct QwenChatView: View {
     private static var stopping: Task<Void, Never>?
     /// Attend que le dernier chat quitté ait enregistré sa réponse interrompue et rendu la mémoire de l'IA.
     static func stopped() async { await stopping?.value }
+    /// Demande au chat affiché de s'arrêter tout de suite : sa disparition, animée, vient trop tard pour `stopped()`.
+    static func leave() { NotificationCenter.default.post(name: leaving, object: nil) }
+    private static let leaving = Notification.Name("QwenChatView.leaving")
 
     /// Quitte ce chat : réponse et chargement arrêtés, puis IA déchargée. Sans effet de plus si on l'appelle deux fois.
     private func stop() {

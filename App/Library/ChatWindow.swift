@@ -56,7 +56,7 @@ struct ChatWindowLayer: ViewModifier {
                     if notesOpen {
                         AppWindow(key: "window.notes", title: String(localized: "Notes"), area: geo.size,
                                   initial: CGSize(width: 860, height: 780), onFront: { window.notesInFront = true },
-                                  onClose: { window.notes = false }) { NotesView(onOpen: model.open) }
+                                  onClose: { window.notes = false }) { NotesView(onOpen: open) }
                             .transition(appearing)
                             .zIndex(window.notesInFront ? 1 : 0)
                     }
@@ -96,6 +96,18 @@ struct ChatWindowLayer: ViewModifier {
     private func show(_ document: LibraryDocument, _ conversation: UUID) {
         ChatLibrary.shared.shown[.book(document.id)] = conversation
         window.documentId = document.id
+    }
+
+    /// Note touchée : le chat ouvert à côté s'arrête et s'enregistre d'abord, puis le livre s'ouvre à la page de la note.
+    private func open(_ note: PageComment) {
+        QwenChatView.leave()
+        window.close()
+        let serial = model.openRequestSerial
+        Task {
+            await QwenChatView.stopped()
+            guard model.openRequestSerial == serial, window.notes, window.documentId == nil else { return }
+            model.open(note)
+        }
     }
 
     /// Page citée touchée : la fenêtre se ferme (conversation enregistrée), puis le livre s'ouvre à cette page une fois

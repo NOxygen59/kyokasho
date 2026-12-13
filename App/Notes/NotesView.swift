@@ -38,8 +38,21 @@ struct NotesView: View {
     @State private var actionError: String?
 
     private var sections: [NoteListing.Section] {
-        NoteListing.sections(notes, filter: filter, today: Date(),
+        NoteListing.sections(activeNotes, filter: filter, today: Date(),
                              documentTitles: Dictionary(model.documents.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a }))
+    }
+
+    /// Notes des livres de la bibliothèque : un livre mis à la corbeille derrière la fenêtre emporte les siennes aussitôt,
+    /// sans attendre la relecture.
+    private var activeNotes: [OrganizedNote] {
+        let ids = Set(model.documents.map(\.id))
+        return notes.filter { ids.contains($0.note.documentId) }
+    }
+
+    /// Volet et sélection ne gardent que des notes encore là.
+    private func dropMissing() {
+        selection.formIntersection(visibleIds)
+        if case .settings(let noteId) = pane, !activeNotes.contains(where: { $0.id == noteId }) { pane = nil }
     }
 
     /// Livres qui ont des notes (filtre « Livre »), par titre.
@@ -84,6 +97,7 @@ struct NotesView: View {
                         if let loadError {
                             // Revue DeepSeek F7 : une lecture en échec n'est jamais présentée comme « aucune note ».
                             Text(String(localized: "Notes illisibles : \(loadError)")).foregroundStyle(.red)
+                            Button("Réessayer") { Task { await reload() } }
                         } else if loaded && sections.isEmpty {
                             Text(emptyText).foregroundStyle(Atelier.textSecondary)
                         }
@@ -119,6 +133,7 @@ struct NotesView: View {
         .background(Atelier.surface)
         // Au premier affichage, puis à chaque livre ajouté, mis à la corbeille ou restauré derrière la fenêtre.
         .task(id: model.documents.map(\.id)) { await reload() }
+        .onChange(of: model.documents.map(\.id)) { _ in dropMissing() }
         // Volet fermé ou fenêtre fermée : pastille de l'accueil et rappels programmés à jour.
         .onChange(of: pane) { _ in model.refreshNotesToReview() }
         .onDisappear { model.refreshNotesToReview() }
@@ -166,7 +181,8 @@ struct NotesView: View {
             Button(selecting ? String(localized: "Terminé") : String(localized: "Choisir")) {
                 selecting.toggle()
                 selection = []
-                if pane == .due { pane = nil }
+                // « Ranger » garderait des réglages dépassés après une action sur plusieurs notes.
+                pane = nil
             }
             .frame(minHeight: 44)
             .disabled(!selecting && notes.isEmpty)
@@ -289,6 +305,8 @@ struct NotesView: View {
     /// Écrit hors du fil principal, puis relit l'écran et la pastille. Tout ou rien (une transaction).
     private func apply(_ change: NoteChange, to ids: [String]) {
         guard !ids.isEmpty else { return }
+        guard Set(ids).isSubset(of: Set(activeNotes.map(\.id))) else { return dropMissing() }
+        if case .settings(let noteId) = pane, ids.contains(noteId) { pane = nil }
         let database = model.database
         Task {
             let result = await Task.detached(priority: .userInitiated) { Result { try database.apply(change, to: ids) } }.value
@@ -428,11 +446,12 @@ struct NotesView: View {
         case .success(let value):
             (notes, folders, tags) = value
             loadError = nil
-            selection.formIntersection(visibleIds)
-            if case .settings(let noteId) = pane, !notes.contains(where: { $0.id == noteId }) { pane = nil }
         case .failure(let error):
+            // Rien de périmé à l'écran : ni liste, ni action possible dessus.
+            notes = []
             loadError = error.localizedDescription
         }
+        dropMissing()
         loaded = true
     }
 
