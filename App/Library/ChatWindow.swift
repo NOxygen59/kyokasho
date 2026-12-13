@@ -38,6 +38,9 @@ struct ChatWindowLayer: ViewModifier {
         document != nil || (window.listing && ownerUnlocked && model.openDocumentId == nil)
     }
 
+    /// Dernière note touchée : elle seule ouvre son livre.
+    @State private var noteToOpen: String?
+
     private var notesOpen: Bool { window.notes && model.openDocumentId == nil }
 
     private var appearing: AnyTransition { reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)) }
@@ -102,10 +105,12 @@ struct ChatWindowLayer: ViewModifier {
     private func open(_ note: PageComment) {
         QwenChatView.leave()
         window.close()
+        noteToOpen = note.id
         let serial = model.openRequestSerial
         Task {
             await QwenChatView.stopped()
-            guard model.openRequestSerial == serial, window.notes, window.documentId == nil else { return }
+            guard model.openRequestSerial == serial, noteToOpen == note.id, window.notes,
+                  window.documentId == nil, !window.listing else { return }
             model.open(note)
         }
     }

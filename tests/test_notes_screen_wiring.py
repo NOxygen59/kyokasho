@@ -23,7 +23,7 @@ class NotesScreenWiringTests(unittest.TestCase):
         # Chat ouvert à côté : arrêté et enregistré avant l'ouverture du livre.
         opening = layer[layer.index("private func open(_ note: PageComment)"):]
         steps = ["QwenChatView.leave()", "window.close()", "await QwenChatView.stopped()",
-                 "guard model.openRequestSerial == serial, window.notes", "model.open(note)"]
+                 "guard model.openRequestSerial == serial, noteToOpen == note.id, window.notes", "model.open(note)"]
         self.assertEqual(sorted(steps, key=opening.index), steps)
         self.assertIn("window.notes && model.openDocumentId == nil", layer)
         self.assertIn(".onChange(of: notesOpen) { if !$0 { window.notes = false } }", layer)
