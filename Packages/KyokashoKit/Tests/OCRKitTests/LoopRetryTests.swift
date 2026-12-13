@@ -58,12 +58,14 @@ final class LoopRetryTests: XCTestCase {
 
         // Même le retour échoue pour l'une : elle reste récupérable, l'autre revient quand même.
         let last = folder.appendingPathComponent("zz-0.md")
+        var lost = 0
         try "dernier".write(to: last, atomically: true, encoding: .utf8)
-        XCTAssertThrowsError(try LoopRetry.replace(at: reading, with: "春です。", dropping: [fr, en, last], move: {
+        XCTAssertThrowsError(try LoopRetry.replace(at: reading, with: "春です。", dropping: [fr, en, last], leftover: { _ in lost += 1 }, move: {
             if $0 == last || $1 == fr { throw Refused() }
             try move($0, $1)
         }))
         try check(reading, "ancienne"); try check(en, "English"); try check(fr.appendingPathExtension("ancien"), "page")
+        XCTAssertEqual(lost, 1)
         try move(fr.appendingPathExtension("ancien"), fr)
         try FileManager.default.removeItem(at: last)
 
@@ -74,6 +76,10 @@ final class LoopRetryTests: XCTestCase {
         XCTAssertTrue(try LoopRetry.replace(at: reading, with: "春です。", dropping: [fr, en]))
         try check(reading, "春です。")
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["ovisocr2-0.md"])
+
+        // Puis la traduction est refaite : son fichier n'existe plus, il est créé.
+        XCTAssertTrue(try LoopRetry.replace(at: fr, with: "C'est le printemps."))
+        try check(fr, "C'est le printemps.")
     }
 
     func testRefusedReadingLeavesItsTranslationsAlone() {

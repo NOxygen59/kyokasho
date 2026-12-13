@@ -92,7 +92,8 @@ enum DocumentAITextStore {
             url(documentId: documentId, reader: $0, page: page)
         }
         return try LoopRetry.replace(at: url(documentId: documentId, reader: reader, page: page), with: text,
-                                     dropping: translations, normalize: japanese ? JapaneseOCRText.normalize : { $0 })
+                                     dropping: translations, normalize: japanese ? JapaneseOCRText.normalize : { $0 },
+                                     leftover: { Diagnostics.failure("traduction_effacement", zone: .analyse, error: $0, documentId: documentId) })
     }
 
     static func read(documentId: String, reader: String, page: Int) -> String? {
