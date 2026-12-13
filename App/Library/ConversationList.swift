@@ -2,7 +2,6 @@
 // Copyright (c) 2026 NOxygen59
 
 import GLMOCRKit
-import OCRKit
 import ReaderCore
 import SwiftUI
 
@@ -110,7 +109,7 @@ struct ConversationList: View {
                 Button("Renommer") { [renameTarget] in rename(renameTarget) }
             }
         .onChange(of: allBooks) { _ in picked = [] }
-        .task(id: showsAll) { if showsAll { unreadable = !library.openAll(modelID: ModelSpec.qwen3vl4b.id) } }
+        .task(id: showsAll) { if showsAll { unreadable = !library.openAll(modelID: ChatLibrary.defaultModelID) } }
     }
 
     /// Dans le contenu : une barre de navigation d'iOS perd ses boutons dans la fenêtre de l'app.
@@ -198,11 +197,18 @@ struct ConversationList: View {
     /// Un fichier par livre : un échec laisse les conversations de ce livre, toujours sélectionnées pour réessayer.
     private func delete() {
         failure = nil
+        // L'accueil reste utilisable derrière la confirmation : un livre mis à la corbeille entre-temps garde tout.
+        let listed = Set(books.flatMap(\.items).map(\.id))
+        guard pending.isSubset(of: listed) else {
+            pending = []
+            picked.formIntersection(listed)
+            return
+        }
         guard !pending.contains(where: library.isAnswering) else { failure = ChatLibrary.waitForAnswer; return }
         for (key, list) in library.conversations {
             let ids = pending.intersection(list.map(\.id))
             guard !ids.isEmpty else { continue }
-            if let reason = library.erase(ids, in: key, modelID: ModelSpec.qwen3vl4b.id) { failure = reason } else { picked.subtract(ids) }
+            if let reason = library.erase(ids, in: key, modelID: ChatLibrary.defaultModelID) { failure = reason } else { picked.subtract(ids) }
         }
         pending = []
         if failure == nil { editMode = .inactive }

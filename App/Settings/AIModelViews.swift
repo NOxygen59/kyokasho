@@ -483,8 +483,7 @@ struct QwenChatView: View {
     }
 
     private func loadConversations() {
-        let initialModel = document == nil ? preferredModel.id : downloads.installed.contains(ModelSpec.qwen3vl4b.id)
-            ? ModelSpec.qwen3vl4b.id : ModelSpec.qwen35chat4b.id
+        let initialModel = document == nil ? preferredModel.id : ChatLibrary.defaultModelID
         guard library.open(key, modelID: initialModel),
               let first = conversations.first(where: { $0.id == library.shown[key] }) ?? conversations.first else {
             error = String(localized: "Impossible de lire les conversations enregistrées. Elles n'ont pas été modifiées.")

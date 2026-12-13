@@ -4,6 +4,7 @@
 import DiagnosticKit
 import Foundation
 import GLMOCRKit
+import OCRKit
 
 extension ChatLibrary {
     /// La copie unique des conversations, pour tous les écrans de l'app. Règle diagnostic : une lecture ou une écriture
@@ -15,6 +16,11 @@ extension ChatLibrary {
         case .read: Diagnostics.failure("chat_conversations_lecture", zone: .chat, error: error, documentId: key.documentId)
         case .write: Diagnostics.failure("chat_conversations_ecriture", zone: .chat, error: error, documentId: key.documentId)
         }
+    }
+
+    /// Modèle d'une conversation de livre qui n'en retient pas : Qwen3-VL s'il est installé.
+    static var defaultModelID: String {
+        ModelDownloads.shared.installed.contains(ModelSpec.qwen3vl4b.id) ? ModelSpec.qwen3vl4b.id : ModelSpec.qwen35chat4b.id
     }
 
     static var waitForAnswer: String { String(localized: "Attends la fin de la réponse.") }

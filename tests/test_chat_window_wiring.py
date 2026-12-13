@@ -74,6 +74,9 @@ class ChatWindowWiringTests(unittest.TestCase):
         # Un chargement à la fois, même si la conversation affichée disparaît pendant le sien.
         self.assertIn("await oldSwitch?.value\n            await oldChat.stop()", CHAT)
         self.assertNotIn(".toolbar", source)
+        # Confirmation restée ouverte : tout est revérifié avant la première écriture.
+        delete = source[source.index("private func delete()"):]
+        self.assertLess(delete.index("guard pending.isSubset(of: listed) else {"), delete.index("library.erase("))
         # Un chargement annulé ne touche plus ni l'erreur ni la question du suivant.
         self.assertIn("ready = true\n        } catch {\n            if Task.isCancelled { return }", CHAT)
         # Autre livre : la feuille part, le chat s'arrête, puis le livre s'ouvre.
