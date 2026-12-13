@@ -62,13 +62,13 @@ class SearchSheetStyleWiringTests(unittest.TestCase):
         self.assertNotIn(".zIndex", preview)
         self.assertRegex(controls, r"\.zIndex\([1-9]\d*\)")
         # Au-dessus de la grande barre du bas (E1).
-        self.assertIn(".padding(.bottom, chromeVisible ? 180 : 24)", controls)
+        self.assertIn(".padding(.bottom, floatingPanelBottomReserve + 24)", controls)
         self.assertIn("handlesEscape: !searchCardShown", mode)
         self.assertIn(".keyboardShortcut(handlesEscape ? KeyboardShortcut(.escape, modifiers: []) : nil)", self.screen)
 
     def test_selection_palette_is_raised_at_the_toolbar_container_level(self):
         # Barre du haut de la présentation unique (P-28 E3) : toujours au-dessus de la zone des notes.
-        chrome = self.screen.split("private func newChrome(", 1)[1].split("GeometryReader { area in", 1)[0]
+        chrome = self.screen.split("private func newChrome(", 1)[1].split("            // Sous la barre du haut, jamais en bas", 1)[0] + "            "
         self.assertRegex(chrome, re.compile(
             r"^            HStack.*HighlightMenu.*^            }\n"
             r"(?:^            (?:\.[^\n]+|//[^\n]*)\n)*"

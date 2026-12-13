@@ -140,16 +140,20 @@ struct AtelierPanel: ViewModifier {
                 }
             }
             .overlay {
-                let shape = StyledPanelShape(radius: radius, kind: AppStyle.current.panelShape)
-                switch AppStyle.current.panelEdge {
-                case .hairline: shape.strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1))
-                case .ink: shape.strokeBorder(Atelier.textPrimary, lineWidth: Atelier.border(1))
-                case .doubleLine:
-                    shape.strokeBorder(Atelier.Tint.read.opacity(0.8), lineWidth: Atelier.border(1))
-                    shape.inset(by: 5).strokeBorder(Atelier.Tint.read.opacity(0.35), lineWidth: Atelier.border(0.5))
-                case .glow: shape.strokeBorder(Atelier.Tint.read.opacity(0.8), lineWidth: Atelier.border(1))
-                    .atelierGlow(Atelier.Tint.read.opacity(0.55))
+                // Décor : il ne doit pas recevoir le toucher à la place des menus et champs du panneau.
+                Group {
+                    let shape = StyledPanelShape(radius: radius, kind: AppStyle.current.panelShape)
+                    switch AppStyle.current.panelEdge {
+                    case .hairline: shape.strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1))
+                    case .ink: shape.strokeBorder(Atelier.textPrimary, lineWidth: Atelier.border(1))
+                    case .doubleLine:
+                        shape.strokeBorder(Atelier.Tint.read.opacity(0.8), lineWidth: Atelier.border(1))
+                        shape.inset(by: 5).strokeBorder(Atelier.Tint.read.opacity(0.35), lineWidth: Atelier.border(0.5))
+                    case .glow: shape.strokeBorder(Atelier.Tint.read.opacity(0.8), lineWidth: Atelier.border(1))
+                        .atelierGlow(Atelier.Tint.read.opacity(0.55))
+                    }
                 }
+                .allowsHitTesting(false)
             }
     }
 }

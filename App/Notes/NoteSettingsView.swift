@@ -32,6 +32,15 @@ struct NoteSettingsView: View {
     /// Écriture ou relecture en cours : réglages figés.
     @State private var busy = false
 
+    /// Sous le titre « Priorité », le mot seul : « Priorité normale » était coupé dans la fenêtre d'une note.
+    private static func shortTitle(_ priority: NotePriority) -> String {
+        switch priority {
+        case .high: return String(localized: "Haute")
+        case .normal: return String(localized: "Normale")
+        case .low: return String(localized: "Basse")
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -42,7 +51,7 @@ struct NoteSettingsView: View {
                     dueSection(o)
                     Section(String(localized: "Priorité")) {
                         Picker(String(localized: "Priorité"), selection: binding(o.priority) { .priority($0) }) {
-                            ForEach(NotePriority.allCases.reversed(), id: \.self) { Text(NotesView.title($0)).tag($0) }
+                            ForEach(NotePriority.allCases.reversed(), id: \.self) { Text(Self.shortTitle($0)).tag($0) }
                         }
                         .pickerStyle(.segmented)
                     }

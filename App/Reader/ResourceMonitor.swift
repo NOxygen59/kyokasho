@@ -207,7 +207,7 @@ struct ResourceMonitorPanel: View {
         if valuesOnOwnRow {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Image(systemName: "gauge.with.dots.needle.33percent").foregroundStyle(Atelier.Tint.read)
+                    Image(systemName: "gauge.medium").foregroundStyle(Atelier.Tint.read)
                     Spacer(minLength: 4)
                     headerButtons
                 }
@@ -216,7 +216,7 @@ struct ResourceMonitorPanel: View {
             }
         } else {
             HStack(spacing: 8) {
-                Image(systemName: "gauge.with.dots.needle.33percent").foregroundStyle(Atelier.Tint.read)
+                Image(systemName: "gauge.medium").foregroundStyle(Atelier.Tint.read)
                 values(stretched: false)
                 if fillsWidth { Spacer(minLength: 4) }
                 headerButtons

@@ -30,7 +30,7 @@ struct TrashView: View {
                             .buttonStyle(.bordered)
                     }
                     .swipeActions {
-                        Button(role: .destructive) { forever = document } label: { Label("Supprimer", systemImage: "trash.slash") }
+                        Button(role: .destructive) { forever = document } label: { Label("Supprimer", systemImage: "trash.slash") }.tint(.red)
                         Button { model.restoreFromTrash(document) } label: { Label("Restaurer", systemImage: "arrow.uturn.backward") }
                             .tint(.green)
                     }

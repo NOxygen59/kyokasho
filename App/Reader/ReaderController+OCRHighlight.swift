@@ -78,9 +78,8 @@ extension ReaderController {
         switch gesture.state {
         case .began:
             // Le glisser part du point d'appui, pas de l'endroit où iOS l'a reconnu, une dizaine de points plus loin.
-            let translation = gesture.translation(in: pdfView)
-            let location = gesture.location(in: pdfView)
-            let start = CGPoint(x: location.x - translation.x, y: location.y - translation.y)
+            // `translation` vaut 0 ici (mesuré le 13/12/2026) : elle ne retrouve pas l'appui, et le premier caractère manquait.
+            let start = ocrHighlightTouchDown
             Task { await ocrHighlightBegan(at: start) }
         case .changed:
             ocrHighlightMoved(to: gesture.location(in: pdfView))

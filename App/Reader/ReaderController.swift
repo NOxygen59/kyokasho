@@ -124,6 +124,8 @@ final class ReaderController: NSObject, ObservableObject {
     @Published var ocrHighlightMode = false
     /// Geste à un doigt du mode surlignage, créé à sa première activation.
     var ocrHighlightPan: UIPanGestureRecognizer?
+    /// Point où le doigt s'est posé pour surligner, dans `pdfView`.
+    var ocrHighlightTouchDown = CGPoint.zero
     /// Toucher simple de la gomme, à côté du glisser (revue après recette 1.4.8, P2 5).
     var ocrEraseTap: UITapGestureRecognizer?
     /// Double page paginée : pan interne limité à un doigt pour laisser démarrer le pincement (`tuneDoublePageGestures`).
@@ -1130,6 +1132,9 @@ extension ReaderController: UIGestureRecognizerDelegate {
         MainActor.assumeIsolated {
             // Nouveau contact : on oublie l'appui long précédent.
             if gestureRecognizer === longPressWatcher { pressWasLong = false }
+            if gestureRecognizer === ocrHighlightPan, gestureRecognizer.numberOfTouches == 0 {
+                ocrHighlightTouchDown = touch.location(in: pdfView)
+            }
         }
         return true
     }

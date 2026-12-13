@@ -161,6 +161,9 @@ struct QwenChatView: View {
     @State private var canAsk = false
     @State private var sendWhenReady = false
     @FocusState private var fieldFocused: Bool
+    /// Place du chat à l'écran, et fin de la conversation visible ou non avant le dernier changement de hauteur.
+    @State private var viewport = ChatViewport.Value()
+    @State private var atEnd = true
     @State private var answering: Task<Void, Never>?
     /// « Nouvelle conversation » du chat libre attend la fin d'une réponse : aucun envoi ni effacement entre-temps.
     @State private var clearing = false
@@ -209,13 +212,25 @@ struct QwenChatView: View {
                         ForEach(Array(messages.enumerated()), id: \.offset) { i, m in
                             bubble(m, index: i).id(i)
                         }
-                        if let error { Text(error).font(.caption).foregroundStyle(.red) }
-                        if library.unsaved.contains(key) {
-                            Text("Conversation pas encore enregistrée sur l'iPad : elle reste affichée, et l'app réessaiera au prochain message.")
-                                .font(.caption).foregroundStyle(.red)
-                        }
                     }
                     .padding()
+                    .background(GeometryReader { content in
+                        Color.clear.preference(key: ChatViewport.self, value: .init(end: content.frame(in: .named("chat-scroll")).maxY))
+                    })
+                }
+                .coordinateSpace(name: "chat-scroll")
+                .background(GeometryReader { area in
+                    Color.clear.preference(key: ChatViewport.self, value: .init(height: area.size.height))
+                })
+                // Clavier, fenêtre réduite, erreur affichée dessous : la fin reste visible si elle l'était. Sinon la
+                // lecture ne bouge pas, et le texte en cours d'écriture ne fait jamais défiler (P-25).
+                .onPreferenceChange(ChatViewport.self) { now in
+                    if now.height == viewport.height {
+                        atEnd = now.end - now.height < 40
+                    } else if atEnd, !messages.isEmpty {
+                        proxy.scrollTo(messages.count - 1, anchor: .bottom)
+                    }
+                    viewport = now
                 }
                 .onChange(of: messages.count) { count in
                     // P-25 : on ne suit que l'arrivée d'un message, pas chaque mot écrit : on peut remonter pendant l'écriture.
@@ -227,12 +242,22 @@ struct QwenChatView: View {
                 }
             }
             Divider()
+            // Hors du défilement : sous la dernière réponse, une erreur restait cachée (clavier ouvert, fenêtre réduite).
+            Group {
+                if let error { Text(error) }
+                if library.unsaved.contains(key) {
+                    Text("Conversation pas encore enregistrée sur l'iPad : elle reste affichée, et l'app réessaiera au prochain message.")
+                }
+            }
+            .font(.caption).foregroundStyle(.red)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12).padding(.top, 6)
             statusLine
             if canAsk { chips.padding(.top, 6) }
             HStack(spacing: 10) {
                 // Corbeille à côté du champ (recette 62) : efface la conversation affichée, après une confirmation.
                 Button { deleteTarget = selectedConversation } label: { Image(systemName: "trash").font(.body) }
-                    .foregroundStyle(.red)
+                    .tint(.red) // et non `foregroundStyle`, qui la laissait rouge même désactivée
                     .disabled(answering != nil || loading || storageError || (messages.isEmpty && (document == nil || conversations.count < 2)))
                     .accessibilityLabel("Supprimer cette conversation")
                 // AV-CHAT-01 : toute la conversation affichée, en fichier Markdown, par la feuille de partage d'iOS.
@@ -241,7 +266,10 @@ struct QwenChatView: View {
                     .accessibilityLabel("Exporter cette conversation")
                 TextField(loading ? String(localized: "Chargement du modèle…") : canAsk ? String(localized: "Ta question") : String(localized: "Modèle indisponible"), text: $draft, axis: .vertical)
                     .lineLimit(1...5)
-                    .textFieldStyle(.roundedBorder)
+                    // Fond du thème : le champ encadré d'iOS est noir pur en apparence sombre.
+                    .textFieldStyle(.plain)
+                    .padding(.horizontal, 10).padding(.vertical, 8)
+                    .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(10), style: .continuous))
                     .disabled(!canAsk)
                     .focused($fieldFocused)
                     .onChange(of: fieldFocused) { if $0 { prepareModel() } }
@@ -430,6 +458,8 @@ struct QwenChatView: View {
     private var settingsButton: some View {
         Button {
             settingsAtOpen = AIChatSettingsStore.load(selectedModelID)
+            // Les réglages couvrent le champ : sans cela, le clavier restait ouvert et écrivait dans la question cachée.
+            fieldFocused = false
             showSettings = true
         } label: { Image(systemName: "slider.horizontal.3") }
         .disabled(loading || answering != nil)
@@ -1184,7 +1214,7 @@ struct ConversationListSheet: View {
                     .contentShape(Rectangle())
                     .onTapGesture { if editMode == .inactive { onOpen(item.id) } }
                     .swipeActions {
-                        Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }
+                        Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }.tint(.red)
                         Button { onRename(item.id) } label: { Label("Renommer", systemImage: "pencil") }
                     }
                     .contextMenu {
@@ -1214,7 +1244,8 @@ struct ConversationListSheet: View {
             }
             .centeredConfirmation(isPresented: $confirm,
                                   title: pending.count > 1 ? String(localized: "Supprimer \(pending.count) conversations ?") : String(localized: "Supprimer cette conversation ?"),
-                                  message: String(localized: "Leurs messages seront effacés de l'iPad."), confirm: String(localized: "Supprimer")) {
+                                  message: pending.count > 1 ? String(localized: "Leurs messages seront effacés de l'iPad.")
+                                      : String(localized: "Ses messages seront effacés de l'iPad. Les autres conversations sont gardées."), confirm: String(localized: "Supprimer")) {
                 failure = onDelete(pending)
                 // Échec : rien n'est supprimé, la sélection reste pour réessayer.
                 guard failure == nil else { return }
@@ -1223,6 +1254,21 @@ struct ConversationListSheet: View {
                 editMode = .inactive
             }
         }
+    }
+}
+
+/// Hauteur visible du chat et bas de son contenu, relevés ensemble.
+private struct ChatViewport: PreferenceKey {
+    struct Value: Equatable {
+        var end: CGFloat = 0
+        var height: CGFloat = 0
+    }
+    static let defaultValue = Value()
+
+    /// Chaque relevé ne remplit qu'une des deux valeurs.
+    static func reduce(value: inout Value, nextValue: () -> Value) {
+        let next = nextValue()
+        value = Value(end: value.end + next.end, height: value.height + next.height)
     }
 }
 

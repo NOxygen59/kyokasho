@@ -54,7 +54,7 @@ struct NoteWindow: View {
         .background(Atelier.surface)
         .clipShape(RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous)
-            .strokeBorder(Atelier.Tint.annotate.opacity(0.45), lineWidth: Atelier.border(1)))
+            .strokeBorder(Atelier.Tint.annotate.opacity(0.45), lineWidth: Atelier.border(1)).allowsHitTesting(false))
         .overlay(alignment: .bottomTrailing) { resizeHandle(w: w, h: h) }
         .atelierShapeShadow(RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous), opacity: 0.5, radius: 20, y: 8)
         .offset(x: left, y: top)
@@ -85,6 +85,8 @@ struct NoteWindow: View {
                 .popover(isPresented: $showSettings) {
                     NoteSettingsView(database: reader.model.database, noteId: note.id) { reader.model.refreshNotesToReview() }
                         .frame(minWidth: 380, minHeight: 560)
+                        // La police de l'en-tête (demi-grasse) passait dans la fenêtre « Ranger la note ».
+                        .font(nil)
                 }
             Button { reader.openNote = nil } label: { Image(systemName: "xmark").foregroundStyle(Atelier.textSecondary) }
                 .accessibilityLabel("Fermer la note")

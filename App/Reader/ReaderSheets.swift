@@ -78,7 +78,7 @@ struct AIPageSheet: View {
                             Button("Image + texte") { copyBoth(prompt) }.buttonStyle(.bordered)
                         }
                         .swipeActions {
-                            Button(role: .destructive) { deletePrompt(prompt) } label: { Label("Supprimer", systemImage: "trash") }
+                            Button(role: .destructive) { deletePrompt(prompt) } label: { Label("Supprimer", systemImage: "trash") }.tint(.red)
                             Button { editingPrompt = prompt } label: { Label("Modifier", systemImage: "pencil") }
                         }
                     }

@@ -151,7 +151,8 @@ struct ReaderScreen: View {
                         OCRHighlightDragLayer(reader: reader, color: ocrHighlightColor)
                         OCRHighlightControls(reader: reader, handlesEscape: !searchCardShown)
                             .frame(maxHeight: .infinity, alignment: .bottom)
-                            .padding(.bottom, chromeVisible ? 180 : 24)
+                            // Juste au-dessus de la barre du bas et de la bande des pages, sans les toucher.
+                            .padding(.bottom, floatingPanelBottomReserve + 24)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                             // Seules les commandes passent devant le chrome, pas l’aperçu du trait.
                             .zIndex(1)
@@ -247,9 +248,10 @@ struct ReaderScreen: View {
                 // En portrait seulement, le panneau reste flottant sur la page.
                 if docked == .study, !dockable {
                     let fits = floatsOverBars
-                    // Fenêtre étroite : au-dessus de la barre du bas (et d'Annoter), jamais plus large que la fenêtre.
+                    // Fenêtre étroite : au-dessus de la barre du bas, sous celle d'Annoter, jamais plus large que la fenêtre.
                     sidePanel(.study, fixedWidth: !fits)
                         .padding(.vertical, Atelier.gap)
+                        .padding(.top, fits ? floatingPanelTopReserve : 0)
                         .padding(.bottom, fits ? floatingPanelBottomReserve : 0)
                         .frame(width: fits ? min(panelWidth, geo.size.width - Atelier.gap * 2) : panelWidth, height: documentHeight)
                         .padding(panelOnLeft ? .leading : .trailing, Atelier.gap)
@@ -272,7 +274,11 @@ struct ReaderScreen: View {
                 .animation(panelAnimation, value: studyMode)
             }
             .overlayPreferenceValue(SearchBarBounds.self) { barBounds in
-                SearchCardOverlay(reader: reader, isPresented: $searchCardShown, barBounds: barBounds)
+                SearchCardOverlay(reader: reader, isPresented: $searchCardShown, barBounds: barBounds,
+                                  trailingPanel: panelOnLeft ? 0 : reservesSide ? panelWidth + Atelier.gap * 2
+                                      : FilmstripLayout.trailingInset(
+                                          portraitPanelShown: docked == .study && !dockable && !floatsOverBars,
+                                          panelWidth: panelWidth, gap: Atelier.gap))
             }
         }
         .background(Atelier.canvas.ignoresSafeArea())
@@ -575,7 +581,7 @@ struct ReaderScreen: View {
                     Button { [menuActions] in menuActions.perform?(.newNote) } label: { Label("Nouvelle note flottante", systemImage: "note.text.badge.plus") }
                 }
                 if monitorEnabled {
-                    Toggle(isOn: $monitorShown) { Label("Moniteur de ressources", systemImage: "gauge.with.dots.needle.33percent") }
+                    Toggle(isOn: $monitorShown) { Label("Moniteur de ressources", systemImage: "gauge.medium") }
                 }
                 if deepl.hasKey {
                     // Information seulement (mise à jour à l'ouverture du livre et après chaque traduction).
@@ -685,6 +691,14 @@ struct ReaderScreen: View {
             .padding(.top, 8)
             .anchorPreference(key: SearchBarBounds.self, value: .bounds) { $0 }
             .zIndex(1)
+            // Sous la barre du haut, jamais en bas : la palette d'outils d'iOS s'y pose et recouvrait « Terminé ».
+            if annotationToolsShown && capabilities.annotations {
+                annotationBar(width: barWidth)
+                    .padding(.top, 8)
+                    .padding(.horizontal, Atelier.gap)
+                    .padding(panelOnLeft ? .leading : .trailing, filmstripTrailing)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
             GeometryReader { area in
                 ZStack(alignment: .topLeading) {
                     if let note = reader.openNote {
@@ -705,32 +719,7 @@ struct ReaderScreen: View {
             .padding(Atelier.gap)
             VStack(spacing: 10) {
                 if filmstripMounted && !reader.isDrawing {
-                    PageFilmstrip(reader: reader)
-                        .overlay(alignment: .topLeading) {
-                            HStack(spacing: 0) {
-                                // Maquette E0 : toutes les pages en grille, dans le lecteur.
-                                Button { sheet = .allPages } label: {
-                                    Image(systemName: "square.grid.3x3").font(Atelier.font(13, weight: .bold))
-                                        .frame(width: 34, height: 34).foregroundStyle(NewLayoutInk.accent)
-                                        .background(Atelier.surface, in: Circle())
-                                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                                }
-                                .buttonStyle(PressScale())
-                                .accessibilityLabel("Voir toutes les pages")
-                                if capabilities.pageEditing {
-                                    // #49 : supprimer des pages ferme le lecteur, puis ouvre « Pages du document » sur la page.
-                                    Button { model.requestPageEdit(documentId: reader.document.id, page: reader.focusSource) } label: {
-                                        Image(systemName: "trash").font(Atelier.font(13, weight: .bold))
-                                            .frame(width: 34, height: 34).foregroundStyle(Atelier.Tint.japanese)
-                                            .background(Atelier.surface, in: Circle())
-                                            .frame(width: 44, height: 44).contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(PressScale())
-                                    .accessibilityLabel("Supprimer des pages")
-                                }
-                            }
-                            .offset(x: 10, y: -14)
-                        }
+                    PageFilmstrip(reader: reader) { filmstripCommands }
                         .offset(y: filmstripVisible || reduceMotion ? 0 : 24)
                         .opacity(filmstripVisible ? 1 : 0)
                         .allowsHitTesting(filmstripVisible)
@@ -738,11 +727,7 @@ struct ReaderScreen: View {
                         .frame(height: filmstripVisible ? nil : 0)
                         .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : 24)))
                 }
-                if annotationToolsShown && capabilities.annotations {
-                    annotationBar(width: barWidth)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-                // Pendant le dessin, la palette d'outils d'iOS occupe le bas : seule la barre d'annotation reste.
+                // Pendant le dessin, la palette d'outils d'iOS occupe le bas.
                 if !reader.isDrawing {
                     bottomBar(width: barWidth, aiAndWebInMenu: aiAndWebInMenu, webAllowed: webAllowed)
                 }
@@ -753,6 +738,33 @@ struct ReaderScreen: View {
             .animation(panelAnimation, value: filmstripTrailing)
             .animation(.easeOut(duration: 0.18), value: annotating)
         }
+    }
+
+    /// Commandes fixes de la bande des pages, à côté des vignettes (posées dessus, elles cachaient les deux premières).
+    private var filmstripCommands: some View {
+        VStack(spacing: 0) {
+            // Maquette E0 : toutes les pages en grille, dans le lecteur.
+            Button { sheet = .allPages } label: {
+                Image(systemName: "square.grid.3x3").font(Atelier.font(13, weight: .bold))
+                    .frame(width: 34, height: 34).foregroundStyle(NewLayoutInk.accent)
+                    .background(Atelier.surfaceHigh, in: Circle())
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel("Voir toutes les pages")
+            if capabilities.pageEditing {
+                // #49 : supprimer des pages ferme le lecteur, puis ouvre « Pages du document » sur la page.
+                Button { model.requestPageEdit(documentId: reader.document.id, page: reader.focusSource) } label: {
+                    Image(systemName: "trash").font(Atelier.font(13, weight: .bold))
+                        .frame(width: 34, height: 34).foregroundStyle(Atelier.Tint.japanese)
+                        .background(Atelier.surfaceHigh, in: Circle())
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel("Supprimer des pages")
+            }
+        }
+        .padding(.leading, 6)
     }
 
     /// Capsule du haut : Rechercher, Signet, Affichage (Aa), « … », puis Étudier ; le moniteur la prolonge vers le bas.
@@ -831,13 +843,17 @@ struct ReaderScreen: View {
     static let bottomBarWidths = (full: CGFloat(960), annotate: CGFloat(860), compact: CGFloat(780))
     static let wideTopBar: CGFloat = 1100
     /// Hauteur laissée sous le panneau d'étude flottant en fenêtre étroite : barre du bas (56 + 2 × 6) et sa marge
-    /// basse (12), plus la barre d'Annoter (≈ 66) et l'espace qui la sépare de la barre du bas (10) quand elle est
-    /// ouverte, plus la bande des pages (96 + 10) quand elle est affichée ; rien quand les barres sont masquées. À tenir
+    /// basse (12), plus la bande des pages (96 + 10) quand elle est affichée ; rien quand les barres sont masquées. À tenir
     /// à jour avec `.padding(6)` des barres, `VStack(spacing: 10)` et `.frame(height: 96)` de `PageFilmstrip`.
     private var floatingPanelBottomReserve: CGFloat {
         guard chromeVisible else { return 0 }
         let filmstrip: CGFloat = filmstripMounted && filmstripVisible && !reader.isDrawing ? 106 : 0
-        return (reader.isDrawing ? 0 : 80) + (annotationToolsShown && capabilities.annotations ? 76 : 0) + filmstrip
+        return (reader.isDrawing ? 0 : 80) + filmstrip
+    }
+    /// Même panneau : place laissée en haut pour la barre d'Annoter ouverte (« Terminé » reste visible), soit la barre du
+    /// haut (8 + 56) puis celle d'Annoter (8 + 60).
+    private var floatingPanelTopReserve: CGFloat {
+        chromeVisible && annotationToolsShown && capabilities.annotations ? 132 : 0
     }
     static let wideAnnotationBar: CGFloat = 820
     static let compactAnnotationBar: CGFloat = 420
@@ -1131,31 +1147,36 @@ struct ReaderScreen: View {
 // MARK: - Pellicule des pages
 
 /// Bande de miniatures (comme une planche contact) : touche pour aller à la page.
-struct PageFilmstrip: View {
+struct PageFilmstrip<Commands: View>: View {
     @ObservedObject var reader: ReaderController
+    /// Boutons fixes à gauche des vignettes ; ils ne défilent pas et n'en cachent aucune.
+    @ViewBuilder var commands: Commands
 
     var body: some View {
         // Pages réellement à l'écran : une en page simple, la planche en double page (recette 1.3.2 (59), A2).
         let visible = FilmstripLayout.highlightedPages(current: reader.currentSourcePage, shown: reader.shownSources,
                                                        isDouble: reader.settings.layout == .double)
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 8) {
-                    ForEach(0..<reader.document.pageCount, id: \.self) { page in
-                        FilmstripCell(thumbnails: reader.model.thumbnails, documentId: reader.document.id, fileURL: reader.fileURL, page: page,
-                                      label: reader.document.pageLabel(page),
-                                      visible: visible.contains(page))
-                            .id(page)
-                            .onTapGesture { reader.go(toSource: page) }
+        HStack(spacing: 0) {
+            commands
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 8) {
+                        ForEach(0..<reader.document.pageCount, id: \.self) { page in
+                            FilmstripCell(thumbnails: reader.model.thumbnails, documentId: reader.document.id, fileURL: reader.fileURL, page: page,
+                                          label: reader.document.pageLabel(page),
+                                          visible: visible.contains(page))
+                                .id(page)
+                                .onTapGesture { reader.go(toSource: page) }
+                        }
                     }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-            }
-            .environment(\.layoutDirection, reader.settings.direction == .rightToLeft ? .rightToLeft : .leftToRight)
-            .onAppear { proxy.scrollTo(reader.currentSourcePage, anchor: .center) }
-            .onChange(of: reader.currentSourcePage) { page in
-                withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(page, anchor: .center) }
+                .environment(\.layoutDirection, reader.settings.direction == .rightToLeft ? .rightToLeft : .leftToRight)
+                .onAppear { proxy.scrollTo(reader.currentSourcePage, anchor: .center) }
+                .onChange(of: reader.currentSourcePage) { page in
+                    withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(page, anchor: .center) }
+                }
             }
         }
         .frame(height: 96)

@@ -16,6 +16,8 @@ struct SearchCardOverlay: View {
     let reader: ReaderController
     @Binding var isPresented: Bool
     let barBounds: Anchor<CGRect>?
+    /// Largeur prise à droite du livre par un panneau, barres visibles ou masquées : ses onglets restent dégagés.
+    let trailingPanel: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     // Gardés à la réouverture, comme les résultats du moteur.
     @State private var query = ""
@@ -25,7 +27,8 @@ struct SearchCardOverlay: View {
         GeometryReader { area in
             let gap = Atelier.gap
             let top = (barBounds.map { area[$0].maxY } ?? 44) + gap
-            let width = min(380, max(0, area.size.width - 2 * gap))
+            let right = trailingPanel + gap
+            let width = min(380, max(0, area.size.width - right - gap))
             let height = max(0, min(area.size.height * 0.6, area.size.height - top - gap))
             Group {
                 if isPresented, width > 0, height > 0 {
@@ -40,7 +43,7 @@ struct SearchCardOverlay: View {
             .padding(.top, top)
             // Proposer le plafond à la carte sans lui imposer cette hauteur quand la liste tient.
             .padding(.bottom, max(gap, area.size.height - top - height))
-            .padding(.trailing, gap)
+            .padding(.trailing, right)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isPresented)
         }
     }

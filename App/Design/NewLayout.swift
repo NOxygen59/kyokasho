@@ -23,6 +23,8 @@ extension View {
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1))
+                    // Décor : sans cela, le filet recevait le toucher à la place des `Menu` (« Aa » et « ⋯ » du lecteur).
+                    .allowsHitTesting(false)
             }
     }
 }

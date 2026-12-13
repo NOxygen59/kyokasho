@@ -69,7 +69,7 @@ struct AppWindow<Content: View>: View {
         .frame(width: max(0, shown.width), height: max(0, shown.height))
         .background(Atelier.surface)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1)))
+        .overlay(shape.strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1)).allowsHitTesting(false))
         .atelierShapeShadow(shape, opacity: 0.35, radius: 24, y: 10)
         .overlay(alignment: .bottomTrailing) { if floating { corner(base) } }
         .offset(x: shown.minX, y: shown.minY)

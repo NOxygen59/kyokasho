@@ -130,8 +130,10 @@ struct ResumeRow: View {
                                     .frame(width: 290)  // Retour d'usage du 24/11 : un peu plus petite.
                             }
                         }
-                        .padding(.vertical, 6).padding(.horizontal, 2)
+                        // Place pour l'ombre des cartes, que le défilement coupe à son bord ; reprise dehors.
+                        .padding(.vertical, 20).padding(.horizontal, LibraryView.shadowRoom)
                     }
+                    .padding(.vertical, -14).padding(.horizontal, 2 - LibraryView.shadowRoom)
                 }
             }
         }

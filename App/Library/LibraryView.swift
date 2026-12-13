@@ -67,6 +67,10 @@ struct LibraryView: View {
     /// Espace affiché : Livres & Manuels ou Manga. Simple filtre : il ne réécrit ni document ni progression.
     @AppStorage(LibrarySpace.storageKey) private var space = LibrarySpace.study
     @State private var scrollAnchors: [LibrarySpace: String] = [:]
+    /// Place libre de chaque côté de la grille : marge de l'écran (`Atelier.gap`) et retrait du contenu (6).
+    static let shadowRoom = Atelier.gap + 6
+    /// Place de la grille entière parmi celles des cartes (jamais l'identifiant d'un document).
+    private static let gridPosition = "grid"
     @State private var snapshot: UIView?
     @State private var convertingComics: [LibraryDocument] = []
     @State private var showConvertConfirmation = false
@@ -954,8 +958,15 @@ struct LibraryView: View {
                                     }
                                 }
                                 .padding(.vertical, 6)
+                                .background(GeometryReader { grid in
+                                    Color.clear.preference(key: LibraryCardPositions.self,
+                                        value: [Self.gridPosition: grid.frame(in: .named("library-grid"))])
+                                })
+                                // Le défilement coupe à son bord : place pour l'ombre des couvertures, reprise dehors.
+                                .padding(.horizontal, Self.shadowRoom)
                             }
                             .coordinateSpace(name: "library-grid")
+                            .padding(.horizontal, -Self.shadowRoom)
                             .id(PersonalPadLibrary.isAvailable ? displayedSpace.rawValue : "")
                             .onAppear {
                                 if let anchor = scrollAnchors[displayedSpace], filtered.contains(where: { $0.id == anchor }) {
@@ -968,7 +979,12 @@ struct LibraryView: View {
                             }
                             .onPreferenceChange(LibraryCardPositions.self) { frames in
                                 guard space == displayedSpace else { return }
-                                let first = frames.filter { $0.value.maxY > 0 }.min { lhs, rhs in
+                                // Tout en haut : rien à retrouver. Revenir sur la première carte cacherait son titre de section.
+                                if let grid = frames[Self.gridPosition], grid.minY > -1 {
+                                    scrollAnchors[displayedSpace] = nil
+                                    return
+                                }
+                                let first = frames.filter { $0.key != Self.gridPosition && $0.value.maxY > 0 }.min { lhs, rhs in
                                     lhs.value.minY == rhs.value.minY ? lhs.value.minX < rhs.value.minX : lhs.value.minY < rhs.value.minY
                                 }
                                 if let first, scrollAnchors[displayedSpace] != first.key {
@@ -1322,7 +1338,7 @@ struct LibraryView: View {
                 } label: { Label("Ajouter des pages…", systemImage: "doc.badge.plus") }
                 Button {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { editingPages = PageEditTarget(document: document, page: nil) }
-                } label: { Label("Supprimer des pages…", systemImage: "doc.badge.minus") }
+                } label: { Label("Supprimer des pages…", systemImage: "trash") }
             } label: { Label("Pages", systemImage: "doc.on.doc") }
         }
         if document.capabilities.export {

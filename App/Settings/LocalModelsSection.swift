@@ -37,7 +37,7 @@ struct LocalModelsSection: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .swipeActions {
-                    Button(role: .destructive) { deleting = info } label: { Label("Supprimer", systemImage: "trash") }
+                    Button(role: .destructive) { deleting = info } label: { Label("Supprimer", systemImage: "trash") }.tint(.red)
                 }
                 .contextMenu {
                     Button(role: .destructive) { deleting = info } label: { Label("Supprimer", systemImage: "trash") }

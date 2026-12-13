@@ -359,7 +359,7 @@ final class ThemeManager: ObservableObject {
     /// on réessaie à la fermeture du livre, des Réglages (`applyAppearance`) ou au retour dans l'app (P-2, revue Codex).
     /// `documentSpace` suit la même condition que l'affichage du lecteur (`showsReader`, document présent).
     private var textSizePending = false
-    private var textSizeObservers: [NSObjectProtocol] = []
+    private var observers: [NSObjectProtocol] = []
     private var textSizeRetry: Timer?
 
     private func applyTextSizeIfIdle() {
@@ -392,6 +392,17 @@ final class ThemeManager: ObservableObject {
         let next = Theme.all.first { $0.id == id } ?? theme
         Theme.current = next
         if next != effectiveTheme { effectiveTheme = next }
+        styleWindows()
+    }
+
+    /// Apparence claire ou sombre du thème donnée aux fenêtres elles-mêmes. `preferredColorScheme` ne la donne qu'au
+    /// contenu : les menus d'appui long, présentés par la fenêtre, suivaient le réglage d'iOS (menu noir, thème clair).
+    private func styleWindows() {
+        let style: UIUserInterfaceStyle = effectiveTheme.isLight ? .light : .dark
+        for window in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows)
+        where window.overrideUserInterfaceStyle != style {
+            window.overrideUserInterfaceStyle = style
+        }
     }
 
     /// Apparence choisie (palette générale, palettes d'espace et style), visible tout de suite dans Réglages → Thèmes qui
@@ -436,7 +447,7 @@ final class ThemeManager: ObservableObject {
         appliedAppearance = appearanceRevision
         // Créé une seule fois (`@StateObject` de l'app) : les observateurs vivent autant que l'app. Plusieurs
         // notifications au même plafond ne reconstruisent rien (`applyAppearance` compare la révision).
-        textSizeObservers = [
+        observers = [
             NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil,
                                                    queue: .main) { [weak self] _ in
                 Task { @MainActor in self?.textSizePending = true; self?.applyTextSizeIfIdle() }
@@ -444,6 +455,11 @@ final class ThemeManager: ObservableObject {
             NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil,
                                                    queue: .main) { [weak self] _ in
                 Task { @MainActor in self?.applyTextSizeIfIdle() }
+            },
+            // Fenêtre créée après ce gestionnaire (lancement, deuxième fenêtre).
+            NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil,
+                                                   queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.styleWindows() }
             },
         ]
     }
@@ -599,6 +615,8 @@ struct ThemePickerView: View {
             .clipShape(RoundedRectangle(cornerRadius: Atelier.corner(14)))
             .overlay(RoundedRectangle(cornerRadius: Atelier.corner(14))
                 .strokeBorder(selected ? theme.read : theme.separator, lineWidth: selected ? 2 : 1))
+            // Le motif de l'aperçu ne reçoit pas le toucher : sans forme déclarée, seul le nom choisissait la carte.
+            .contentShape(RoundedRectangle(cornerRadius: Atelier.corner(14)))
         }
         .buttonStyle(PressScale())
         .accessibilityLabel(title)

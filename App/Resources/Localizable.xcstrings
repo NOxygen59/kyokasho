@@ -1,6 +1,27 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Haute": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "High" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Haute" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "高" } }
+      }
+    },
+    "Normale": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Normal" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Normale" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "普通" } }
+      }
+    },
+    "Basse": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Low" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Basse" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "低" } }
+      }
+    },
     "Redimensionner la fenêtre": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Resize the window" } },

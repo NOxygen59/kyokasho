@@ -178,8 +178,10 @@ struct DocumentTileBar: View {
                 } label: {
                     Image(systemName: "plus").font(Atelier.font(15, weight: .bold))
                         .frame(width: 44, height: 44).foregroundStyle(Atelier.textSecondary)
+                        // Fond plein, comme « +N » : la page derrière peut être claire ou sombre.
+                        .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous)
-                            .strokeBorder(Atelier.hairline, style: StrokeStyle(lineWidth: Atelier.border(1.5), dash: [4, 3])))
+                            .strokeBorder(Atelier.hairline, style: StrokeStyle(lineWidth: Atelier.border(1.5), dash: [4, 3])).allowsHitTesting(false))
                 }
                 .accessibilityLabel("Ouvrir un autre document dans un onglet")
             }

@@ -190,7 +190,7 @@ struct LexiconView: View {
             .accessibilityLabel(saved ? String(localized: "Retirer de ma liste") : String(localized: "Enregistrer"))
             if onAddCard != nil {
                 Button { addCard(word) } label: {
-                    Image(systemName: hasCard ? "checkmark.rectangle.stack" : "rectangle.stack.badge.plus")
+                    Image(systemName: hasCard ? "checkmark.circle" : "rectangle.stack.badge.plus")
                         .foregroundStyle(hasCard ? Atelier.textTertiary : Atelier.Tint.japanese).frame(width: 40, height: 44)
                 }
                 .buttonStyle(.plain)

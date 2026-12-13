@@ -277,16 +277,19 @@ struct DictionarySearchView: View {
             Button {
                 if kind == .kanji { openKanji(expression) } else { openWord(expression, reading: reading) }
             } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(expression).font(.custom("HiraginoSans-W6", size: compact ? 16 : 19))
-                            .foregroundStyle(Atelier.textPrimary)
-                        if !reading.isEmpty && reading != expression {
-                            Text(reading).font(.footnote).foregroundStyle(Atelier.textTertiary)
+                // Flèche centrée dans la ligne, comme l'étoile ; seule la traduction s'aligne sur le mot.
+                HStack(spacing: 10) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(expression).font(.custom("HiraginoSans-W6", size: compact ? 16 : 19))
+                                .foregroundStyle(Atelier.textPrimary)
+                            if !reading.isEmpty && reading != expression {
+                                Text(reading).font(.footnote).foregroundStyle(Atelier.textTertiary)
+                            }
                         }
-                    }
-                    if !gloss.isEmpty && !compact {
-                        Text(gloss).font(.footnote).lineLimit(2).foregroundStyle(Atelier.textSecondary)
+                        if !gloss.isEmpty && !compact {
+                            Text(gloss).font(.footnote).lineLimit(2).foregroundStyle(Atelier.textSecondary)
+                        }
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(Atelier.textTertiary)
@@ -405,7 +408,7 @@ struct DictionaryManagerView: View {
                         Toggle("", isOn: Binding(get: { d.enabled }, set: { dictionaryModel.setEnabled(d, $0) })).labelsHidden()
                     }
                     .swipeActions {
-                        Button(role: .destructive) { deleting = d } label: { Label("Supprimer", systemImage: "trash") }
+                        Button(role: .destructive) { deleting = d } label: { Label("Supprimer", systemImage: "trash") }.tint(.red)
                     }
                 }
                 .onMove { dictionaryModel.move(from: $0, to: $1) }
