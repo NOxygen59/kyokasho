@@ -57,12 +57,17 @@ class OvisLoopsWiringTests(unittest.TestCase):
         self.assertNotIn("DocumentAITextStore.write(", RETRY)
         self.assertNotIn("try?", RETRY)
         self.assertEqual(RETRY.count("DocumentAITextStore.replaceLoop("), 2)
-        reading = RETRY[RETRY.index("let text = try await Self.read("):RETRY.index("reader: ovis, page: p)")]
-        steps = ["guard !Task.isCancelled else { break }", "let languages = DocumentAITextStore.translations(", "hasCorrection(", "replaceLoop("]
+        reading = RETRY[RETRY.index("let text = try await Self.read("):RETRY.index("// 2. Vote")]
+        steps = ["guard !Task.isCancelled else { break }", "let languages = DocumentAITextStore.translations(", "hasCorrection(",
+                 "rawRead(documentId: id, reader: ovis, page: p) != old", "replaceLoop("]
         self.assertEqual(sorted(steps, key=reading.index), steps)
         translating = RETRY[RETRY.index("Qwen3VLReader().translate("):]
-        steps = ["guard !Task.isCancelled else { break }", "sourceForTranslation(documentId: id, page: p) == source", "replaceLoop("]
+        steps = ["guard !Task.isCancelled else { break }", "sourceForTranslation(documentId: id, page: p) == source",
+                 "rawRead(documentId: id, reader: item.language, page: p) == old", "replaceLoop("]
         self.assertEqual(sorted(steps, key=translating.index), steps)
+        # Revue Codex P-27 B1 : la liste peut dater, seul un texte qui boucle encore est refait.
+        self.assertIn("guard Self.loops(old), !DocumentAITextStore.hasCorrection(documentId: id, page: p) else {", RETRY)
+        self.assertIn("if wasReread ? old != nil : !Self.loops(old) {", RETRY)
         # Lecture refusée : ses traductions ne sont pas touchées.
         self.assertIn("kept: Set(pages).subtracting(reread.keys)", RETRY)
         self.assertIn("guard progress == nil, !PageShift.isBusy(document.id), !LibraryBackupService.inProgress else { return }", RETRY)

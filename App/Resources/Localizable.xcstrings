@@ -134,6 +134,13 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "查找 OvisOCR2 或翻译重复同一个词或同一句话的页面。手动修正过的页面不检查其识别结果。如果新文本没有改善，将保留原文本。重做期间请保持应用打开。" } }
       }
     },
+    "Le rapport d'analyse n'a pas pu être enregistré.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The analysis report could not be saved." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le rapport d'analyse n'a pas pu être enregistré." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法保存分析报告。" } }
+      }
+    },
     "Haute": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "High" } },

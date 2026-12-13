@@ -57,9 +57,12 @@ final class DocumentAnalysisService: ObservableObject {
 
     private func save(_ r: DocumentAnalysis) {
         cache[r.documentId] = r
-        try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-        if let data = try? JSONEncoder().encode(r) {
-            try? data.write(to: Self.folder.appendingPathComponent("\(r.documentId).json"), options: .atomic)
+        do {
+            try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+            try JSONEncoder().encode(r).write(to: Self.folder.appendingPathComponent("\(r.documentId).json"), options: .atomic)
+        } catch {
+            Diagnostics.failure("analyse_rapport_ecriture", zone: .analyse, error: error, documentId: r.documentId)
+            lastError = String(localized: "Le rapport d'analyse n'a pas pu être enregistré.")
         }
         revision += 1
     }
@@ -268,6 +271,8 @@ final class DocumentAnalysisService: ObservableObject {
         case failed(String)
     }
 
+    private static func loops(_ text: String?) -> Bool { text.map { RepetitionDetector.find(in: $0) != nil } ?? false }
+
     /// Dernière relance d'un document, gardée fenêtre fermée.
     @Published private(set) var loopOutcomes: (documentId: String, pages: [Int: LoopOutcome])?
 
@@ -298,9 +303,14 @@ final class DocumentAnalysisService: ObservableObject {
             let cpuID = ActivityCenter.shared.beginDiagnostic(.analysis, progress: .init(total: document.pageCount, stage: .aiReading))
             var outcomes: [Int: LoopOutcome] = [:] { didSet { self?.loopOutcomes = (id, outcomes) } }
             var failures = 0
+            // Une panne reste dite, même si l'autre langue de la page réussit ou boucle ensuite.
+            func note(_ page: Int, _ outcome: LoopOutcome) {
+                if case .failed = outcomes[page] { return }
+                outcomes[page] = outcome
+            }
             func fail(_ page: Int, _ error: Error, reread: Bool = false) {
                 // Texte coupé par la limite de longueur : refusé comme une boucle, ce n'est pas une panne.
-                if error is TruncatedOutput { outcomes[page] = reread ? .needsTranslation : .stillLooping; return }
+                if error is TruncatedOutput { note(page, reread ? .needsTranslation : .stillLooping); return }
                 failures += 1
                 Diagnostics.failure("boucles_relance_page", zone: .analyse, error: error, documentId: id)
                 outcomes[page] = reread ? .needsTranslation : .failed(error.localizedDescription)
@@ -324,6 +334,12 @@ final class DocumentAnalysisService: ObservableObject {
                 guard !Task.isCancelled else { break }
                 ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(page: p, total: document.pageCount, stage: .aiReading))
                 do {
+                    // La liste peut dater : ne relire que ce qui boucle encore, et que l'utilisateur n'a pas corrigé (DEC-04).
+                    let old = try DocumentAITextStore.rawRead(documentId: id, reader: ovis, page: p)
+                    guard Self.loops(old), !DocumentAITextStore.hasCorrection(documentId: id, page: p) else {
+                        self?.step(done: k + 1)
+                        continue
+                    }
                     let engine = await Task.detached { OCRService.resolve(choice, url: url, pageIndex: p) }.value
                     let ocr = try await service.page(documentId: id, url: url, pageIndex: p, engine: engine)
                     guard !Task.isCancelled else { break }
@@ -332,9 +348,10 @@ final class DocumentAnalysisService: ObservableObject {
                                                    service: service, documentId: id, antiLoop: true)
                     guard !Task.isCancelled else { break }
                     let languages = DocumentAITextStore.translations(documentId: id, page: p)
-                    // Corrigée à la main entre-temps : la correction passe avant toute relecture (DEC-04).
-                    if DocumentAITextStore.hasCorrection(documentId: id, page: p) {
-                        outcomes[p] = .fixed
+                    // Corrigée à la main ou relue ailleurs entre-temps : ce texte-là passe avant le nôtre.
+                    if try DocumentAITextStore.hasCorrection(documentId: id, page: p)
+                        || DocumentAITextStore.rawRead(documentId: id, reader: ovis, page: p) != old {
+                        // Rien à écrire ni à dire : la liste est refaite à la fin.
                     } else if try DocumentAITextStore.replaceLoop(text, documentId: id, reader: ovis, page: p) {
                         base[p] = ocr
                         reread[p] = languages
@@ -349,7 +366,8 @@ final class DocumentAnalysisService: ObservableObject {
                 self?.step(done: k + 1)
             }
             if !pages.isEmpty { await Self.unload(ovis) }
-            // 2. Vote des pages relues, même après un arrêt : l'ancien vote jugeait l'ancienne lecture.
+            // 2. Vote des pages relues, même après un arrêt : l'ancien vote jugeait l'ancienne lecture. Livre jamais analysé :
+            // aucun vote à refaire, et un rapport d'une seule page passerait pour l'analyse du livre (`update` ne fait rien).
             for p in reread.keys.sorted() {
                 await self?.vote(p, documentId: id, base: base[p], error: nil, dictionary: dictionary)
             }
@@ -363,19 +381,26 @@ final class DocumentAnalysisService: ObservableObject {
                 let p = item.page, wasReread = reread[p] != nil
                 ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(page: p, total: document.pageCount, stage: .translation))
                 do {
-                    if let source = try DocumentAITextStore.sourceForTranslation(documentId: id, page: p) {
+                    // Même garde que pour la lecture : seulement une traduction qui boucle encore, ou celle que la relecture a effacée.
+                    let old = try DocumentAITextStore.rawRead(documentId: id, reader: item.language, page: p)
+                    var refused = false
+                    if wasReread ? old != nil : !Self.loops(old) {
+                        // Refaite ou supprimée ailleurs depuis la recherche.
+                    } else if let source = try DocumentAITextStore.sourceForTranslation(documentId: id, page: p) {
                         let text = try await Qwen3VLReader().translate(markdown: source, into: language,
                                                                        glossary: language == .french ? DomainLexicon.shared.glossary : [], antiLoop: true)
                         guard !Task.isCancelled else { break }
-                        // Texte corrigé ou relu pendant la traduction : elle ne lui correspond plus.
+                        // Texte japonais changé pendant la traduction (elle ne lui correspond plus), ou traduction refaite ailleurs.
                         let current = try DocumentAITextStore.sourceForTranslation(documentId: id, page: p) == source
-                        if try !current || !DocumentAITextStore.replaceLoop(text, documentId: id, reader: item.language, page: p) {
-                            missing.insert(p)
-                        }
+                            && DocumentAITextStore.rawRead(documentId: id, reader: item.language, page: p) == old
+                        refused = try !current || !DocumentAITextStore.replaceLoop(text, documentId: id, reader: item.language, page: p)
                     } else {
-                        missing.insert(p)
+                        refused = true
                     }
-                    if missing.contains(p) { outcomes[p] = wasReread ? .needsTranslation : .stillLooping }
+                    if refused {
+                        missing.insert(p)
+                        note(p, wasReread ? .needsTranslation : .stillLooping)
+                    }
                 } catch {
                     guard !Task.isCancelled else { break }
                     missing.insert(p)

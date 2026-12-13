@@ -88,10 +88,11 @@ enum DocumentAITextStore {
     /// (`LoopRetry.replace`). Faux : rien n'a changé, traductions comprises.
     static func replaceLoop(_ text: String, documentId: String, reader: String, page: Int) throws -> Bool {
         let japanese = reader == ModelSpec.ovisocr2.id && OCRTargetLanguage.forDocument(documentId) == .japanese
-        let written = try LoopRetry.replace(at: url(documentId: documentId, reader: reader, page: page), with: text,
-                                            normalize: japanese ? JapaneseOCRText.normalize : { $0 })
-        if written, reader == ModelSpec.ovisocr2.id { removeTranslations(documentId: documentId, page: page) }
-        return written
+        let translations = reader != ModelSpec.ovisocr2.id ? [] : AIPageFile.translationReaders.map {
+            url(documentId: documentId, reader: $0, page: page)
+        }
+        return try LoopRetry.replace(at: url(documentId: documentId, reader: reader, page: page), with: text,
+                                     dropping: translations, normalize: japanese ? JapaneseOCRText.normalize : { $0 })
     }
 
     static func read(documentId: String, reader: String, page: Int) -> String? {
