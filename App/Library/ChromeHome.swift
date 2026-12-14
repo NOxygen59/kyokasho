@@ -34,18 +34,32 @@ struct ChromeHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                HomeTabs(content: content, skin: skin).padding(.horizontal, 6).frame(height: 56).homePanel(skin, radius: 28)
-                HomeSystem(content: content, skin: skin).padding(.horizontal, 6).frame(height: 56).homePanel(skin, radius: 28)
+            // Le moniteur compte dans la hauteur du haut de page : déplié, il pousse la suite au lieu de la couvrir.
+            ZStack(alignment: .topTrailing) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 12) {
+                        HomeTabs(content: content, skin: skin).padding(.horizontal, 6).frame(height: 56).homePanel(skin, radius: 28)
+                        HomeSystem(content: content, skin: skin).padding(.horizontal, 6).frame(height: 56).homePanel(skin, radius: 28)
+                    }
+                    .fixedSize().offset(x: -4)
+                    if wide { LocalAIEnergyCard(plain: true, skin: skin).frame(maxWidth: 690).padding(.top, 8) }
+                    title.padding(.top, wide ? 10 : 40)
+                    // En paysage, les blocs restent à gauche : le moniteur peut descendre à côté d'eux.
+                    if wide, content.full { ChromeBlocks(content: content, wide: true).padding(.top, 14) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if content.monitor {
+                    ResourceMonitorPanel(fillsWidth: true, embedded: true, showsActivities: model.openDocumentId == nil, onArt: true,
+                                         activitiesHeight: wide ? 110 : 64)
+                        .homePanel(skin, radius: 21).frame(width: wide ? 352 : 340).offset(x: 4)
+                        .padding(.top, wide ? 4 : 72)
+                        .transition(.opacity)
+                }
             }
-            .fixedSize().offset(x: -4)
-            if wide { LocalAIEnergyCard(plain: true, skin: skin).frame(maxWidth: 690).padding(.top, 8) }
-            title.padding(.top, wide ? 10 : 40)
             if !wide {
-                // Le conseil ferme la place du moniteur, posé sur l'image.
                 LocalAIEnergyCard(skin: skin).padding(.top, 34)
+                if content.full { ChromeBlocks(content: content, wide: false).padding(.top, 14) }
             }
-            if content.full { ChromeBlocks(content: content, wide: wide).padding(.top, 14) }
             toolbar.padding(.top, wide ? 10 : 22)
             if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
                 HomeFolders(content: content, skin: skin).padding(.top, 8)
@@ -53,15 +67,6 @@ struct ChromeHeader: View {
         }
         .padding(.top, max(28, top + 4))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .topTrailing) {
-            if content.monitor {
-                ResourceMonitorPanel(fillsWidth: true, embedded: true, showsActivities: model.openDocumentId == nil, onArt: true,
-                                     activitiesHeight: wide ? 110 : 64)
-                    .homePanel(skin, radius: 21).frame(width: wide ? 352 : 340).offset(x: 4)
-                    .padding(.top, wide ? max(32, top + 8) : max(100, top + 76))
-                    .transition(.opacity)
-            }
-        }
         .background(alignment: .topLeading) { decor }
     }
 

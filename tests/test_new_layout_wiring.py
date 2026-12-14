@@ -148,6 +148,9 @@ class NewLayoutWiringTests(unittest.TestCase):
                 self.assertIn(part, page)
         self.assertIn("patternsEnabled && width >= ThemeScene.minimumWidth ? themes.effectiveTheme.home : nil", home)
         self.assertIn("@Binding var searching: Bool", controls)  # un `@State` s'y perdait au changement de disposition
+        # Le moniteur réserve sa place : posé par-dessus, il couvrait les commandes d'un dossier.
+        top = source("Library/ChromeHome.swift").split("ZStack(alignment: .topTrailing) {", 1)[1].split("toolbar.padding", 1)[0]
+        self.assertIn("ResourceMonitorPanel(", top)
         # L'image d'une carte déborde de son cadre : elle ne prend aucun toucher.
         self.assertIn(".allowsHitTesting(false)", source("Library/ChromeHome.swift").split("private var art: some View", 1)[1])
         # Zones touchables de 44 points.
