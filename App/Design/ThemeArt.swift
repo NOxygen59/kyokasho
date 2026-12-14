@@ -35,8 +35,8 @@ enum ThemeArt {
 
     /// Planche du thème, montrée par trois touchers ; `nil` : thème sans planche, ou copie du code sans images.
     static func board(_ theme: String, landscape: Bool) -> String? {
-        let file = "\(theme)-planche-\(landscape ? "paysage" : "portrait").jpg"
-        return url(file) == nil ? nil : file
+        // Une seule des deux présente : elle sert dans les deux sens.
+        (landscape ? ["paysage", "portrait"] : ["portrait", "paysage"]).map { "\(theme)-planche-\($0).jpg" }.first { url($0) != nil }
     }
 
     static func clear() { cache.removeAllObjects() }

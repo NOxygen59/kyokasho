@@ -143,7 +143,7 @@ class NewLayoutWiringTests(unittest.TestCase):
         for theme in ("ChromeHome",):
             page = source(f"Library/{theme}.swift")
             for part in ("HomeTabs(", "HomeSystem(", "HomeFilters(", "HomeSpaces(", "HomeTools(", "HomeFolders(",
-                         "LocalAIEnergyCard(", "ResourceMonitorPanel(", ".mockupEgg(", "ResumeRow.collapsedKey",
+                         "LocalAIEnergyCard(", "ResourceMonitorPanel(", "showsActivities: model.openDocumentId == nil", ".mockupEgg(", "ResumeRow.collapsedKey",
                          "HomeDock.reviewCollapsedKey", "ResumeRow.remove(", "HomeDock.reviewLabel(count)"):
                 self.assertIn(part, page)
         self.assertIn("patternsEnabled && width >= ThemeScene.minimumWidth ? themes.effectiveTheme.home : nil", home)

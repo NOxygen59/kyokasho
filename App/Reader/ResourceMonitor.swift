@@ -168,10 +168,13 @@ struct ResourceMonitorPanel: View {
     var stacked = false
     /// Posé sur l'image d'un accueil : replié, une ligne ; déplié, une petite courbe puis une valeur par ligne.
     var onArt = false
+    /// Hauteur au-delà de laquelle la liste des activités défile, pour ne pas couvrir les commandes sous le panneau.
+    var activitiesHeight: CGFloat?
     @ObservedObject private var monitor = ResourceMonitor.shared
     @AppStorage(ResourceMonitor.shownKey) private var shown = false
     @AppStorage("monitor.detailed") private var detailed = false
     @AppStorage("monitor.metric") private var metric = ResourceMonitor.Metric.cpu
+    @State private var listHeight: CGFloat = 32
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Lu pour être redessiné quand la palette change (voir `EnvironmentValues.themeRevision`) : sans cela, le texte
@@ -187,7 +190,17 @@ struct ResourceMonitorPanel: View {
                 header
                 if detailed && expandsDown { chart }
             }
-            if detailed && showsActivities { MonitorActivityList().transition(unfoldTransition) }
+            if detailed && showsActivities {
+                if let activitiesHeight {
+                    ScrollView { MonitorActivityList().background(GeometryReader { list in
+                        Color.clear.onAppear { listHeight = list.size.height }.onChange(of: list.size.height) { listHeight = $0 }
+                    }) }
+                    .frame(height: min(listHeight, activitiesHeight)).padding(.trailing, 8).padding(.bottom, 4)
+                    .transition(unfoldTransition)
+                } else {
+                    MonitorActivityList().transition(unfoldTransition)
+                }
+            }
         }
         .font(.system(size: 11, weight: .semibold, design: .monospaced))
         .foregroundStyle(Atelier.textPrimary)

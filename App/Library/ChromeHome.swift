@@ -23,6 +23,7 @@ extension HomeSkin {
 /// Accueil de « Chrome liquide » : sphère chromée derrière le titre, la reprise et la révision à gauche (paysage) ou côte à
 /// côte (portrait). Il défile avec la liste.
 struct ChromeHeader: View {
+    @EnvironmentObject private var model: AppModel
     let content: HomeContent
     /// Largeur de la fenêtre, et hauteur de l'heure.
     let width: CGFloat
@@ -54,7 +55,8 @@ struct ChromeHeader: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .topTrailing) {
             if content.monitor {
-                ResourceMonitorPanel(fillsWidth: true, embedded: true, onArt: true)
+                ResourceMonitorPanel(fillsWidth: true, embedded: true, showsActivities: model.openDocumentId == nil, onArt: true,
+                                     activitiesHeight: wide ? 110 : 64)
                     .homePanel(skin, radius: 21).frame(width: wide ? 352 : 340).offset(x: 4)
                     .padding(.top, wide ? max(32, top + 8) : max(100, top + 76))
                     .transition(.opacity)
@@ -90,6 +92,8 @@ struct ChromeHeader: View {
                 Text(verbatim: name).font(Atelier.display(64)).lineLimit(1).minimumScaleFactor(0.5)
                     .foregroundStyle(skin.selectedFill)
             }
+            // Même place sans l'image (chinois) : le moniteur déplié ne descend pas sur la suite.
+            .frame(height: wide ? 149 : 172, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
         }
     }
