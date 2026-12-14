@@ -146,7 +146,9 @@ struct ReaderScreen: View {
                 ZStack {
                     PDFViewHost(view: reader.pdfView)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background { if ThemeScene.readerActive { ThemeReaderDecor(theme: Theme.current) } }
                         .clipShape(RoundedRectangle(cornerRadius: docked == nil ? 0 : Atelier.radius, style: .continuous))
+                        .onAppear { reader.applyTone() }
                     LookupHighlightLayer(rects: reader.lookupHighlight)
                     if reader.ocrHighlightMode {
                         OCRHighlightDragLayer(reader: reader, color: ocrHighlightColor)

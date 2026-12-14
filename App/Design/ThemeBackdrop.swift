@@ -20,6 +20,7 @@ struct ThemeBackdrop: View {
                          center: light, startRadius: 0, endRadius: max(size.width, size.height) * 0.9))
             switch theme.backdrop {
             case .plain: break
+            case .seigaiha: Self.seigaiha(&context, size, theme)
             case .paper: Self.paper(&context, size, theme)
             case .swiss: Self.swiss(&context, size, theme)
             case .forest: Self.forest(&context, size, theme)
@@ -36,6 +37,27 @@ struct ThemeBackdrop: View {
     }
 
     // MARK: Motifs
+
+    /// Vagues seigaiha au bas de l'écran (Koï) : chaque écaille recouvre celles du rang précédent.
+    static func seigaiha(_ c: inout GraphicsContext, _ size: CGSize, _ t: Theme) {
+        let rows = 5, pitch: CGFloat = 48
+        for row in 0..<rows {
+            let y = size.height - CGFloat(rows - 1 - row) * 20
+            var x = row.isMultiple(of: 2) ? 0 : pitch / 2
+            while x <= size.width + pitch / 2 {
+                var scale = Path()
+                for radius in [24.0, 16, 8] {
+                    scale.move(to: CGPoint(x: x - radius, y: y))
+                    scale.addArc(center: CGPoint(x: x, y: y), radius: radius, startAngle: .degrees(180), endAngle: .zero, clockwise: false)
+                }
+                var disc = Path()
+                disc.addArc(center: CGPoint(x: x, y: y), radius: 24, startAngle: .degrees(180), endAngle: .zero, clockwise: false)
+                c.fill(disc, with: .color(t.canvas))
+                c.stroke(scale, with: .color(t.read.opacity(0.55)), lineWidth: 1.6)
+                x += pitch
+            }
+        }
+    }
 
     /// Papier millimétré, sous le plan d'intérieur.
     static func grid(_ c: inout GraphicsContext, _ size: CGSize, color: Color, minor: Double, major: Double,

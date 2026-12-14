@@ -66,7 +66,7 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertIn("book.capabilities.chat", source)
         self.assertIn("if !deleted.isEmpty, model.libraryLoaded {", source)
         self.assertIn("window.listing && ownerUnlocked && model.openDocumentId == nil", LAYER)
-        self.assertEqual(LIBRARY.count("if ownerUnlocked {"), 2)
+        self.assertEqual(LIBRARY.count("if ownerUnlocked {"), 3)  # colonne, barre compacte, accueil illustré
         # Pendant une réponse : ni changement de conversation, ni suppression de celle qui s'écrit.
         self.assertIn("guard answering == nil, !loading, !clearing else {\n                library.shown[key] = selectedConversation", CHAT)
         self.assertIn("guard !pending.contains(where: library.isAnswering) else", source)

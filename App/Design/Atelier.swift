@@ -71,11 +71,11 @@ enum Atelier {
                                           compatibleWith: UITraitCollection(preferredContentSizeCategory: textSizeCategory))
     }
 
-    /// Police de l'interface : taille d'origine mise à l'échelle de la taille de texte d'iOS, famille du style
-    /// (`AppStyle.fontDesign`). Le texte de la page (panneau OCR, taille choisie dans les réglages) n'en dépend pas.
-    /// `design` absent : famille du style ; donné (chasse fixe, arrondie) : famille voulue, même taille suivie (P-2).
+    /// Police de l'interface : taille d'origine mise à l'échelle de la taille de texte d'iOS, famille
+    /// du système. Le texte de la page (panneau OCR, taille choisie dans les réglages) n'en dépend pas.
+    /// `design` absent : police du système ; donné (chasse fixe, arrondie) : famille voulue, même taille suivie (P-2).
     static func font(_ size: CGFloat, weight: Font.Weight = .regular, design: Font.Design? = nil) -> Font {
-        let size = scaled(size), design = design ?? AppStyle.current.fontDesign
+        let size = scaled(size), design = design ?? .default
         return .system(size: size, weight: weight, design: design)
     }
     /// Titre d'écran, dans la police du thème.
@@ -172,15 +172,9 @@ extension View {
         } else { self }
     }
 
-    /// Famille du style appliquée aux styles de texte iOS (`.caption`, `.headline`…). `fontDesign` n'existe qu'à
-    /// partir d'iOS 16.1 : en 16.0, ces textes gardent la famille d'iOS (les textes `Atelier.font` suivent quand même).
-    @ViewBuilder
-    func atelierFontDesign() -> some View {
-        // Limite haute de la taille de texte d'iOS, la même que `Atelier.textSizeCategory` (P-2).
-        if #available(iOS 16.1, *) {
-            fontDesign(AppStyle.current.fontDesign).dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        } else { dynamicTypeSize(...DynamicTypeSize.accessibility1) }
-    }
+    /// Limite haute de la taille de texte d'iOS, la même que `Atelier.textSizeCategory` (P-2). Ne pas ajouter `fontDesign`
+    /// ici : posé à la racine, il remplace les polices nommées des titres (constaté le 14/12/2026).
+    func atelierFontDesign() -> some View { dynamicTypeSize(...DynamicTypeSize.accessibility1) }
 
     /// Halo lumineux (bord néon du style Synthwave).
     func atelierGlow(_ color: Color) -> some View { shadow(color: color, radius: 8) }

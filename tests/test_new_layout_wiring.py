@@ -65,11 +65,22 @@ class NewLayoutWiringTests(unittest.TestCase):
         # Recette 1.6.6 : le fond dessiné du thème est aussi celui de la nouvelle présentation.
         self.assertNotIn("Atelier.canvas.ignoresSafeArea() } else { libraryBackdrop }", home)
         self.assertIn("                libraryBackdrop\n", home)
-        self.assertRegex(home, r"VStack\(alignment: \.leading, spacing: Atelier\.gap\) \{\s*newHeader\n")
+        self.assertRegex(home, r"VStack\(alignment: \.leading, spacing: Atelier\.gap\) \{\s*if scene == nil \{ newHeader \}\n")
         # Les outils d'import passent par le menu « Importer » de l'en-tête.
         header = home.split("private var newHeader: some View {", 1)[1].split("private func spaceTab", 1)[0]
         for action in ("showImportOptions = true", "showDrive = true", "showMerge = true", "showImagesToPDF = true"):
             self.assertIn(action, header)
+
+    def test_illustrated_home_keeps_every_command(self):
+        # Accueil illustré (14/12/2026) : il habille les commandes, il n'en retire aucune.
+        home = source("Library/LibraryView.swift")
+        header = home.split("private func themedHeader(", 1)[1].split("    private var resumeItems", 1)[0]
+        for command in ("showReview = true", "showDictionary = true", "showLexicon = true", "ChatWindow.shared.notes = true",
+                        "ChatWindow.shared.listing = true", "statsTapped()", "showTrash = true", "showSettings = true",
+                        "filter = .all", "filter = .inProgress", "filter = .drive", "libraryTools", "LocalAIEnergyCard()"):
+            self.assertIn(command, header)
+        # Étroit, ou motifs coupés : l'accueil habituel.
+        self.assertIn("patternsEnabled && width >= ThemeScene.minimumWidth ? themes.effectiveTheme.scene : nil", home)
 
     def test_home_sidebar_keeps_every_command(self):
         home = source("Library/LibraryView.swift")

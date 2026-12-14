@@ -401,7 +401,9 @@ extension ReaderController {
     }
 
     func applyTone() {
-        pdfView.backgroundColor = settings.background.uiColor
+        // Thème illustré : la page est posée sur le décor, dessiné dessous par `ReaderScreen`.
+        pdfView.isOpaque = !ThemeScene.readerActive
+        pdfView.backgroundColor = ThemeScene.readerActive ? .clear : settings.background.uiColor
     }
 
     /// Pages « Auto » (par défaut) : portrait = une page, paysage = double page. « Simple » ou « Double » choisis :

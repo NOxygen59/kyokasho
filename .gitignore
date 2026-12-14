@@ -31,3 +31,6 @@ __pycache__/
 
 # Vibeflow (base de connaissances locale, hors dépôt)
 .vibeflow/
+
+# Images et films des thèmes : œuvres de tiers, gardées hors du dépôt tant que NOxygen59 n'a pas tranché leur publication
+/App/Themes/

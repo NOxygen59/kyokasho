@@ -13,8 +13,6 @@ struct AppStyle: Equatable {
     var cornerScale: CGFloat = 1
 
     // MARK: Typographie
-    /// Famille du texte latin de l'interface (`Atelier.font`, et les styles de texte iOS à partir d'iOS 16.1).
-    var fontDesign: Font.Design = .default
     /// Police des titres d'écran seulement (`Atelier.display`) ; les commandes gardent la police du système.
     enum TitleFace: Equatable {
         case system(Font.Weight)
@@ -53,10 +51,10 @@ struct AppStyle: Equatable {
     /// Police d'un titre à la taille donnée, déjà mise à l'échelle.
     func titleFont(_ size: CGFloat) -> Font {
         switch titleFace {
-        case .system(let weight): return .system(size: size, weight: weight, design: fontDesign)
+        case .system(let weight): return .system(size: size, weight: weight, design: .default)
         case .expanded: return .system(size: size, weight: .black, design: .default).width(.expanded)
         case .named(let name):
-            guard let font = UIFont(name: name, size: size) else { return .system(size: size, weight: .bold, design: fontDesign) }
+            guard let font = UIFont(name: name, size: size) else { return .system(size: size, weight: .bold, design: .default) }
             return Font(font)
         }
     }

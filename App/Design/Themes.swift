@@ -82,7 +82,7 @@ struct Theme: Identifiable, Equatable {
     }
 
     enum Backdrop: Equatable {
-        case plain, paper, swiss, forest, embers, floorplan, dusk
+        case plain, seigaiha, paper, swiss, forest, embers, floorplan, dusk
         /// Lot du 24/11/2026 (maquette v3 choisie par NOxygen59) : fonds tirés de l'écriture et de l'école japonaises.
         case genko, riso, contour
     }
@@ -132,7 +132,7 @@ struct Theme: Identifiable, Equatable {
         canvas: Color(hex: 0xEDF3F7), surface: Color(hex: 0xFFFFFF), surfaceHigh: Color(hex: 0xDCE9F2),
         ink: Color(hex: 0x0E2540),
         read: Color(hex: 0x14609A), annotate: Color(hex: 0x805500), japanese: Color(hex: 0xB12A1E),
-        ai: Color(hex: 0x55429E), cloud: Color(hex: 0x0B6A68), backdrop: .plain,
+        ai: Color(hex: 0x55429E), cloud: Color(hex: 0x0B6A68), backdrop: .seigaiha,
         isLight: true, onAccent: Color(hex: 0xFFFFFF), contrast: Color(hex: 0x0E2540), shadowTint: Color(hex: 0x0E2540),
         secondaryLevel: 0.82, tertiaryLevel: 0.72,
         style: AppStyle(cornerScale: 0.15, titleFace: .named("HoeflerText-Black"), usesMaterials: false, panelEdge: .doubleLine))
@@ -403,6 +403,7 @@ final class ThemeManager: ObservableObject {
                                                 library: librarySpace, document: documentSpace,
                                                 available: Self.paletteIDs, enabled: PersonalPadLibrary.isAvailable)
         let next = Theme.all.first { $0.id == id } ?? theme
+        if Theme.current != next { ThemeArt.clear() }
         Theme.current = next
         if next != effectiveTheme { effectiveTheme = next }
         styleWindows()
@@ -467,6 +468,12 @@ final class ThemeManager: ObservableObject {
                                                    queue: .main) { [weak self] _ in
                 Task { @MainActor in self?.applyTextSizeIfIdle() }
             },
+            // Première fenêtre de l'app, avant sa première image : film de lancement du thème.
+            NotificationCenter.default.addObserver(forName: UIWindow.didBecomeVisibleNotification, object: nil,
+                                                   queue: nil) { [weak self] note in
+                guard let window = note.object as? UIWindow else { return }
+                MainActor.assumeIsolated { if let self { LaunchFilm.play(on: window, theme: self.effectiveTheme.id) } }
+            },
             // Fenêtre créée après ce gestionnaire (lancement, deuxième fenêtre).
             NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil,
                                                    queue: .main) { [weak self] _ in
@@ -511,6 +518,7 @@ struct ThemePickerView: View {
     @State private var editsManga = false
     @EnvironmentObject private var themes: ThemeManager
     @AppStorage("appearance.themePatterns") private var patternsEnabled = true
+    @AppStorage(ThemeScene.readerKey) private var readerDecor = true
 
     var body: some View {
         ScrollView {
@@ -522,6 +530,8 @@ struct ThemePickerView: View {
                         .font(.subheadline).foregroundStyle(Atelier.textSecondary)
                     Toggle("Motifs de fond", isOn: $patternsEnabled)
                         .font(.subheadline).tint(Atelier.Tint.read).padding(.top, 8)
+                    Toggle("Décor autour des pages", isOn: $readerDecor)
+                        .font(.subheadline).tint(Atelier.Tint.read)
                     AppLanguagePicker()
                 }
                 if PersonalPadLibrary.isAvailable {
@@ -572,7 +582,7 @@ struct ThemePickerView: View {
                 ThemePreview(theme: theme, selected: selected)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(ui: title).font(theme.style.titleFont(Atelier.scaled(17))).foregroundStyle(theme.ink)
-                    Text(ui: theme.atmosphere).font(Atelier.font(12, design: theme.style.fontDesign)).foregroundStyle(theme.secondaryInk)
+                    Text(ui: theme.atmosphere).font(Atelier.font(12)).foregroundStyle(theme.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(14)

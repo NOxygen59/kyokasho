@@ -12,9 +12,9 @@ struct ThemePreview: View {
 
     private var corner: CGFloat { 18 * style.cornerScale }
     private var japaneseFace: String {
-        style.fontDesign == .serif ? "HiraMinProN-W3" : "HiraginoSans-W6"
+        if case .named = style.titleFace { return "HiraMinProN-W6" }
+        return "HiraginoSans-W6"
     }
-    private var design: Font.Design { style.fontDesign }
 
     var body: some View {
         ZStack {
@@ -31,7 +31,7 @@ struct ThemePreview: View {
                     }
                     Spacer()
                     Image(systemName: selected ? "checkmark.circle.fill" : theme.symbol)
-                        .font(.system(size: 23, weight: .light, design: design)).foregroundStyle(theme.read)
+                        .font(Atelier.font(23, weight: .light)).foregroundStyle(theme.read)
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: 10) {
@@ -39,11 +39,11 @@ struct ThemePreview: View {
                         .frame(width: 38, height: 42)
                         .background(theme.japanese.opacity(0.1), in: RoundedRectangle(cornerRadius: corner * 0.5))
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("Texte de la page").font(.system(size: 12, weight: .semibold, design: design)).foregroundStyle(theme.ink)
-                        Text("Lecture · vocabulaire · notes").font(.system(size: 10, design: design)).foregroundStyle(theme.secondaryInk)
+                        Text("Texte de la page").font(Atelier.font(12, weight: .semibold)).foregroundStyle(theme.ink)
+                        Text("Lecture · vocabulaire · notes").font(Atelier.font(10)).foregroundStyle(theme.secondaryInk)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold, design: design)).foregroundStyle(theme.read)
+                    Image(systemName: "arrow.up.right").font(Atelier.font(11, weight: .semibold)).foregroundStyle(theme.read)
                 }
                 .padding(12)
                 .background {

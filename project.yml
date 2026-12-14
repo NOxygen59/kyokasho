@@ -34,6 +34,12 @@ targets:
         excludes:
           - "Config/Local.xcconfig"
           - "Config/Secrets.plist"
+          - "Themes"
+      # Images et films des thèmes, copiés tels quels (dossier absent d'une copie publique du code).
+      - path: App/Themes
+        type: folder
+        buildPhase: resources
+        optional: true
     dependencies:
       - package: KyokashoKit
         product: ReaderCore

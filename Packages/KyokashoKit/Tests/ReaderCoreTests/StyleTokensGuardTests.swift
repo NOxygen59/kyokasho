@@ -249,10 +249,10 @@ final class StyleTokensGuardTests: XCTestCase {
     func testInterfaceReliefAndBordersUseStyleTokens() throws {
         XCTAssertEqual(try count(#"\.shadow\("#), [:], "Ombre en dur : utiliser atelierShadow")
         // Sur un contenu avec du texte, l'ombre franche le dédouble : passer par atelierShapeShadow.
-        XCTAssertEqual(try count(#"\.atelierShadow\("#), ["Design/Atelier.swift": 3, "Design/ThemePreview.swift": 1, "Library/LibraryView.swift": 1])
+        XCTAssertEqual(try count(#"\.atelierShadow\("#), ["Design/Atelier.swift": 3, "Design/ThemeArt.swift": 1, "Design/ThemePreview.swift": 1, "Library/LibraryView.swift": 1])
         XCTAssertEqual(try count(#"\.background\(\.[A-Za-z]+Material"#), [:], "Matière en dur : utiliser Atelier.material")
         // Fond dessiné du thème (motifs) et trait posé sur la page.
-        XCTAssertEqual(try count(#"lineWidth: [0-9]"#), ["Design/ThemeBackdrop.swift": 5, "Reader/ReaderScreen.swift": 1],
+        XCTAssertEqual(try count(#"lineWidth: [0-9]"#), ["Design/ThemeBackdrop.swift": 6, "Reader/ReaderScreen.swift": 1],
                        "Bordure en dur : utiliser Atelier.border(_:)")
     }
 
@@ -291,8 +291,8 @@ final class StyleTokensGuardTests: XCTestCase {
         // Panneau de gauche : outils d'étude masqués en Manga ; sections Manga puis CBZ.
         let library = try read("Library/LibraryView.swift")
         // Trois gardes depuis P-28 E3 (seule présentation) : outils d'étude de la colonne, banc d'essai de la colonne,
-        // Images vers PDF du menu Importer. Les deux de l'ancienne colonne sont parties avec elle.
-        XCTAssertEqual(library.components(separatedBy: "if space != .manga {").count, 4)
+        // Images vers PDF du menu Importer ; la quatrième est l'onglet Révisions de l'accueil illustré. Les deux de l'ancienne colonne sont parties avec elle.
+        XCTAssertEqual(library.components(separatedBy: "if space != .manga {").count, 5)
         XCTAssertTrue(library.contains("return LibrarySections.groupManga(loose)")) // PLAN-T5-001 E2 : hors dossier
         // Tableau de bord : coins arrondis même pour un style à angles droits.
         XCTAssertTrue(library.contains("static var dashboardRadius: CGFloat { max(Atelier.corner(26), 18) }"))

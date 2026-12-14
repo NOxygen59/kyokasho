@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import AVFoundation
+import UIKit
+
+/// Film de lancement du thème (une seconde), puis fondu vers l'accueil. Posé sur la fenêtre, au-dessus de SwiftUI : il ne
+/// rejoue pas quand l'interface est reconstruite, et l'accueil se charge dessous sans l'attendre. iOS décode et
+/// affiche le film hors de l'app : il reste fluide même quand le fil principal prépare la bibliothèque.
+@MainActor
+final class LaunchFilm: UIView {
+    private static var played = false
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+
+    private let player: AVPlayer
+    private var observers: [NSObjectProtocol] = []
+    private var ready: NSKeyValueObservation?
+    private var started = false
+    private var leaving = false
+
+    /// Une seule fois par lancement, sur la première fenêtre. « Réduire les animations » : aucun film.
+    static func play(on window: UIWindow, theme: String) {
+        guard !played, window.windowScene != nil, window.bounds.width > 0 else { return }
+        played = true
+        let orientation = window.bounds.height > window.bounds.width ? "portrait" : "paysage"
+        guard !UIAccessibility.isReduceMotionEnabled, let url = ThemeArt.url("\(theme)-\(orientation).mp4") else { return }
+        let film = LaunchFilm(url: url, frame: window.bounds)
+        window.addSubview(film)
+        film.start()
+    }
+
+    private init(url: URL, frame: CGRect) {
+        player = AVPlayer(url: url)
+        super.init(frame: frame)
+        autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        // Même couleur que l'écran de lancement d'iOS : la première image du film part de là.
+        backgroundColor = UIColor(named: "LaunchBackground")
+        isAccessibilityElement = false
+        accessibilityElementsHidden = true
+        // Film sans piste son : la musique en cours continue, la session audio n'est pas touchée.
+        player.isMuted = true
+        player.allowsExternalPlayback = false
+        player.preventsDisplaySleepDuringVideoPlayback = false
+        player.automaticallyWaitsToMinimizeStalling = false
+        player.actionAtItemEnd = .pause
+        let layer = layer as? AVPlayerLayer
+        layer?.player = player
+        layer?.videoGravity = .resizeAspectFill
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(leave)))
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) non pris en charge") }
+
+    private func start() {
+        for name in [AVPlayerItem.didPlayToEndTimeNotification, AVPlayerItem.failedToPlayToEndTimeNotification] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: player.currentItem, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.leave() }
+            })
+        }
+        // Départ à la première image affichable, pas avant : pendant que l'app se prépare, rien n'est dessiné et le début
+        // du film serait perdu (constaté au simulateur, 14/12/2026).
+        ready = (layer as? AVPlayerLayer)?.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
+            guard layer.isReadyForDisplay else { return }
+            Task { @MainActor in self?.begin() }
+        }
+        // Compté une fois le fil principal libre : film absent ou illisible, l'accueil n'attend pas.
+        DispatchQueue.main.async { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { if self?.started == false { self?.leave() } }
+        }
+    }
+
+    private func begin() {
+        guard !started, !leaving else { return }
+        started = true
+        player.play()
+        // Film interrompu (appel, autre app) : il ne reste jamais devant l'accueil.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.leave() }
+    }
+
+    /// Fondu vers l'accueil, puis tout est rendu. Un toucher pendant le film le passe.
+    @objc private func leave() {
+        guard !leaving else { return }
+        leaving = true
+        isUserInteractionEnabled = false
+        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut]) { self.alpha = 0 } completion: { _ in
+            self.player.pause()
+            (self.layer as? AVPlayerLayer)?.player = nil
+            self.observers.forEach(NotificationCenter.default.removeObserver)
+            self.observers = []
+            self.ready = nil
+            self.removeFromSuperview()
+        }
+    }
+}

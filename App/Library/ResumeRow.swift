@@ -60,12 +60,15 @@ struct ResumeRow: View {
     }
 
     /// ✕ d'une carte : ferme l'onglet d'un livre ouvert ; retire de Reprendre un livre seulement en cours.
-    private func remove(_ document: LibraryDocument) {
+    @MainActor
+    static func remove(_ document: LibraryDocument, model: AppModel) {
         if model.tabs.ids.contains(document.id) { model.closeTab(document.id); return }
-        var all = Self.dismissed(dismissedRaw).filter { id, _ in model.documents.contains { $0.id == id } }
+        var all = dismissed().filter { id, _ in model.documents.contains { $0.id == id } }
         all[document.id] = document.lastPageIndex
-        dismissedRaw = all.map { "\($0.key):\($0.value)" }.sorted().joined(separator: ",")
+        UserDefaults.standard.set(all.map { "\($0.key):\($0.value)" }.sorted().joined(separator: ","), forKey: dismissedKey)
     }
+
+    private func remove(_ document: LibraryDocument) { Self.remove(document, model: model) }
 
     var body: some View {
         if !items.isEmpty {
