@@ -29,7 +29,7 @@ extension DocumentAnalysisService {
         // Aucun texte : un livre jamais cherché reste sans rapport ; sinon l'ancien résultat ne vaut plus.
         if scan.examined == 0, scan.unreadable == 0, report(for: documentId)?.loopCheck == nil { return true }
         return update(documentId, creating: true) {
-            $0.loopCheck = LoopCheck(date: started, scan: scan)
+            $0.loopCheck = LoopCheck(date: started, scan: scan, previous: $0.loopCheck)
             $0.recordLoops(.init(date: started, kind: .search, pages: $0.loops.count))
         }
     }
@@ -39,10 +39,9 @@ extension DocumentAnalysisService {
         let search = loopSearches[documentId]
         guard let before = report(for: documentId)?.loopCheck, progress?.documentId != documentId, !PageShift.isBusy(documentId) else { return }
         let started = Date()
-        let changed: Set<Int>
+        let written: Set<Int>
         do {
-            changed = try await Task.detached { try DocumentAITextStore.pagesWritten(since: before.checked, documentId: documentId) }.value
-                .union(before.pending ?? [])
+            written = try await Task.detached { try DocumentAITextStore.pagesWritten(since: before.checked, documentId: documentId) }.value
         } catch {
             Diagnostics.failure("boucles_actualisation", zone: .analyse, error: error, documentId: documentId, once: true)
             if loopSearches[documentId] == search, before.late != true, report(for: documentId)?.loopCheck == before {
@@ -50,20 +49,18 @@ extension DocumentAnalysisService {
             }
             return
         }
-        let pages = changed.union(before.pages.map(\.page))
+        let pages = written.union(before.pending ?? []).union(before.pages.map(\.page))
         guard !pages.isEmpty || before.late != nil else { return }
         let found = await Self.scanLoops(pages.sorted(), documentId: documentId)
         guard !Task.isCancelled, loopSearches[documentId] == search, progress?.documentId != documentId, !PageShift.isBusy(documentId),
               var check = report(for: documentId)?.loopCheck, check == before else { return }
+        // Texte illisible : sa boucle connue reste, la recherche se dit incomplète, la prochaine ouverture réessaie.
         if found.unreadable > 0 {
-            // L'ancien résultat reste, dit incomplet ; `checked` ne bouge pas, la prochaine ouverture réessaie.
             Diagnostics.failure("boucles_actualisation", zone: .analyse, error: CocoaError(.fileReadUnknown), documentId: documentId, once: true)
-            check.late = true
-            guard check != before else { return }
-        } else {
-            check.replace(pages, with: found, checked: started)
-            guard !changed.isEmpty || check.pages != before.pages || before.late != nil else { return }
         }
+        check.replace(pages, with: found, checked: before.checked)
+        guard !written.isEmpty || check != before else { return }
+        check.checked = started
         update(documentId) { $0.loopCheck = check }
     }
 }

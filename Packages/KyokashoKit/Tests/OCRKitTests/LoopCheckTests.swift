@@ -91,6 +91,56 @@ final class LoopCheckTests: XCTestCase {
         XCTAssertEqual(report.loops.map(\.page), [6])
     }
 
+    private struct Locked: Error {}
+
+    /// Passage 4, B2 : un texte devenu illisible garde sa boucle connue, donc la fiabilité ne remonte pas toute seule.
+    func testUnreadableTextKeepsItsKnownLoop() {
+        var report = report([0: ["ovis": "本文です。"], 1: ["ovis": "本文です。", "fr": loop]])
+        let locked = RepetitionDetector.scan(pages: [0, 1], readers: ["ovis", "fr"], ocrReader: "ovis",
+                                             read: { page, reader in if page == 1, reader == "fr" { throw Locked() }; return "本文です。" },
+                                             corrected: { _ in false })
+        for partial in [false, true] {
+            if partial { report.loopCheck?.replace([1], with: locked, checked: Date()) }
+            else { report.loopCheck = LoopCheck(date: Date(), scan: locked, previous: report.loopCheck) }
+            XCTAssertEqual(report.loops.map(\.page), [1])
+            XCTAssertEqual(report.reliabilityPercent, 50)
+            XCTAssertEqual(report.loopCheck?.unreadable, 1)
+            XCTAssertEqual(report.loopCheck?.pending, [1], "réessayée même si son fichier n'est pas réécrit")
+        }
+        report.loopCheck?.replace([1], with: scan([1: ["ovis": "本文です。", "fr": "Texte."]]), checked: Date())
+        XCTAssertEqual(report.loops, [])
+        XCTAssertEqual(report.loopCheck?.unreadable, 0)
+        XCTAssertNil(report.loopCheck?.pending)
+    }
+
+    /// Passage 4, B1 : la correction à la main cache la lecture en boucle ; annulée, la page est réexaminée.
+    func testCorrectedPageIsCheckedAgainEveryTime() {
+        let corrected = RepetitionDetector.scan(pages: [0, 1], readers: ["ovis"], ocrReader: "ovis",
+                                                read: { page, _ in page == 1 ? self.loop : "本文です。" }, corrected: { $0 == 1 })
+        var check = LoopCheck(date: Date(), scan: corrected)
+        XCTAssertEqual(check.pages, [])
+        XCTAssertEqual(check.pending, [1])
+        check.replace([1], with: scan([1: ["ovis": loop]]), checked: Date())
+        XCTAssertEqual(check.pages.map(\.page), [1])
+        XCTAssertNil(check.pending)
+        // Corrigée entre l'examen et la publication : pareil.
+        XCTAssertEqual(scan([1: ["ovis": loop]]).dropping(reader: "ovis") { _ in true }.corrected, [1])
+    }
+
+    /// Passage 4, B3 : la page restaurée revient avec sa boucle, pas seulement avec son vote.
+    func testRestoredPageComesBackWithItsLoop() {
+        let saved = report([0: ["ovis": loop], 1: ["ovis": "本文です。"]])
+        var live = saved
+        live.pages[0] = nil
+        live.movePages { $0 == 1 ? 0 : nil }
+        live.movePages(returned: [0]) { $0 + 1 }
+        live.pages[0] = saved.pages[0]
+        live.recoverPage(from: saved, page: 0, at: 0)
+        XCTAssertEqual(live.loops.map(\.page), [0])
+        XCTAssertEqual(live.reliabilityPercent, 50)
+        XCTAssertEqual(live.loopCheck?.pending, [0])
+    }
+
     /// Revue Codex, passage 3 : sans ligne comparée, pas de « 100 % ».
     func testNothingComparedIsNotMeasured() {
         var report = DocumentAnalysis(documentId: "livre")

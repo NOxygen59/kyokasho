@@ -74,7 +74,9 @@ class OvisLoopsWiringTests(unittest.TestCase):
         # Un livre dont les pages bougent ou qu'on relit n'est pas réécrit sur un résultat périmé.
         self.assertIn("var check = report(for: documentId)?.loopCheck, check == before else { return }", CHECKS)
         self.assertEqual(CHECKS.count("!PageShift.isBusy(documentId)"), 3)
-        self.assertLess(CHECKS.index("if found.unreadable > 0 {"), CHECKS.index("check.replace(pages"))
+        # Passage 4 : ce qui n'a pas pu être examiné est repris à chaque fois, et garde son ancien résultat.
+        self.assertIn("written.union(before.pending ?? []).union(before.pages.map(\\.page))", CHECKS)
+        self.assertIn("LoopCheck(date: started, scan: scan, previous: $0.loopCheck)", CHECKS)
 
     def test_report_follows_texts_and_is_never_overwritten_when_unreadable(self):
         self.assertIn("if progress == nil, let id = oldValue?.documentId { Task { await refreshLoops(id) } }", SERVICE)

@@ -11,30 +11,51 @@ public struct LoopCheck: Codable, Sendable, Equatable {
     /// Dernier examen, même partiel : un texte écrit après est à réexaminer.
     public var checked: Date
     public var examined: Int
+    /// Textes illisibles au dernier examen : leurs pages sont dans `pending`.
     public var unreadable: Int
     /// Toutes les pages repérées, celles « signalées à tort » comprises (`DocumentAnalysis.loops` les écarte).
     public var pages: [RepetitionDetector.PageLoop]
-    /// Pages restaurées, à réexaminer quelle que soit la date de leurs textes.
+    /// À réexaminer quelle que soit la date de leurs textes : pages restaurées, textes illisibles, et pages corrigées à la main
+    /// (annuler la correction rend l'ancienne lecture sans la réécrire ; revue Codex, passage 4).
     public var pending: [Int]?
-    /// La dernière actualisation n'a pas pu tout relire : le résultat gardé peut dater.
+    /// La dernière actualisation n'a pas pu savoir quels textes ont changé : le résultat gardé peut dater.
     public var late: Bool?
 
-    public init(date: Date, scan: RepetitionDetector.Scan) {
+    /// `previous` : résultat d'avant, gardé pour les seuls textes que cette recherche n'a pas pu lire.
+    public init(date: Date, scan: RepetitionDetector.Scan, previous: LoopCheck? = nil) {
         self.date = date
         checked = date
         examined = scan.examined
         unreadable = scan.unreadable
-        pages = scan.loops
+        pages = Self.loops(scan, keeping: previous?.pages ?? [])
+        pending = Self.waiting(scan)
     }
 
-    /// Remplace le résultat des seules pages réexaminées.
+    /// Un texte illisible n'est pas un texte réparé : sa boucle connue reste.
+    private static func loops(_ scan: RepetitionDetector.Scan, keeping old: [RepetitionDetector.PageLoop]) -> [RepetitionDetector.PageLoop] {
+        var found = scan.loops
+        for loop in old {
+            let kept = loop.sources.filter { scan.unread[loop.page]?.contains($0.reader) == true }
+            guard !kept.isEmpty else { continue }
+            if let i = found.firstIndex(where: { $0.page == loop.page }) { found[i].sources += kept }
+            else { found.append(.init(page: loop.page, sources: kept)) }
+        }
+        return found.sorted { $0.page < $1.page }
+    }
+
+    private static func waiting(_ scan: RepetitionDetector.Scan, and others: [Int] = []) -> [Int]? {
+        let pages = scan.corrected.union(scan.unread.keys).union(others)
+        return pages.isEmpty ? nil : pages.sorted()
+    }
+
+    /// Remplace le résultat des seules pages réexaminées ; `targets` contient toujours `pending`.
     public mutating func replace(_ targets: Set<Int>, with scan: RepetitionDetector.Scan, checked: Date) {
-        pages = (pages.filter { !targets.contains($0.page) } + scan.loops).sorted { $0.page < $1.page }
+        pages = (pages.filter { !targets.contains($0.page) } + Self.loops(scan, keeping: pages)).sorted { $0.page < $1.page }
+        unreadable = scan.unreadable
         // Livre sans aucun texte à la dernière recherche, lu depuis : il y a maintenant de quoi dire « aucune boucle ».
         examined = max(examined, scan.examined)
         self.checked = checked
-        let left = (pending ?? []).filter { !targets.contains($0) }
-        pending = left.isEmpty ? nil : left
+        pending = Self.waiting(scan, and: (pending ?? []).filter { !targets.contains($0) })
         late = nil
     }
 }
@@ -107,10 +128,13 @@ extension DocumentAnalysis {
         loopCheck = check
     }
 
-    /// Page restaurée : ce que l'utilisateur y avait signalé à tort et le texte de ses illustrations reviennent avec elle.
+    /// Page restaurée : sa boucle connue (son vote revient aussi, il ne doit pas passer pour fiable en attendant le réexamen),
+    /// ce que l'utilisateur y avait signalé à tort et le texte de ses illustrations reviennent avec elle.
     public mutating func recoverPage(from saved: DocumentAnalysis, page: Int, at position: Int) {
         let back = (saved.loopRejected ?? []).filter { $0.page == page }.map { RepetitionDetector.PageLoop(page: position, sources: $0.sources) }
         if !back.isEmpty { loopRejected = (loopRejected ?? []) + back }
+        let looping = (saved.loopCheck?.pages ?? []).filter { $0.page == page }.map { RepetitionDetector.PageLoop(page: position, sources: $0.sources) }
+        if let check = loopCheck { loopCheck?.pages = (check.pages + looping).sorted { $0.page < $1.page } }
         if let lines = saved.imageText?[page] { imageText = (imageText ?? [:]).merging([position: lines]) { _, old in old } }
     }
 

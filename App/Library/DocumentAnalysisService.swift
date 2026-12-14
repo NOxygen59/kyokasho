@@ -103,7 +103,7 @@ final class DocumentAnalysisService: ObservableObject {
         }
     }
 
-    /// `creating` : le rapport d'un livre jamais analysé est commencé, sans aucune page votée. Faux : rien n'a changé.
+    /// `creating` : le rapport d'un livre jamais analysé est commencé, sans aucune page votée. Faux : rien n'est enregistré.
     @discardableResult
     func update(_ id: String, creating: Bool = false, _ change: (inout DocumentAnalysis) -> Void) -> Bool {
         if creating, !ensureReport(id) { return false }

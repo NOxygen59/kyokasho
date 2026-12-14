@@ -354,7 +354,7 @@ extension PageShiftRecoveryTests {
             try await PageShift.restorePages(model, document: removed, archiveId: try archiveId(model, doc))
             XCTAssertEqual(try report().loopCheck?.pending, [0])
             XCTAssertEqual(try report().loopCheck?.date, before.loopCheck?.date, "pas de nouvelle recherche complète")
-            XCTAssertEqual(try report().rejectedLoops.map(\.page), [1])
+            XCTAssertEqual(try report().rejectedLoops.map(\.page), [0, 1], "la page revenue garde sa boucle et son rejet")
             XCTAssertEqual(Set(try report().loopRejected?.map(\.page) ?? []), [0, 1])
             XCTAssertEqual(try report().imageText, before.imageText)
         }

@@ -99,17 +99,23 @@ public enum RepetitionDetector {
     public struct Scan: Sendable {
         public let loops: [PageLoop]
         public let examined: Int
-        public let unreadable: Int
+        /// Textes présents mais illisibles : page, puis lecteurs.
+        public let unread: [Int: Set<String>]
+        /// Pages dont la lecture n'a pas été examinée, parce que corrigée à la main.
+        public let corrected: Set<Int>
+        public var unreadable: Int { unread.values.reduce(0) { $0 + $1.count } }
 
         /// Résultat publié : sans les lectures Ovis des pages corrigées à la main depuis leur examen (revue Codex B2,
         /// passage 2) ; les traductions trouvées restent.
         public func dropping(reader: String, where corrected: (Int) -> Bool) -> Scan {
+            var skipped = self.corrected
             let kept: [PageLoop] = loops.compactMap { loop in
                 guard corrected(loop.page) else { return loop }
+                skipped.insert(loop.page)
                 let sources = loop.sources.filter { $0.reader != reader }
                 return sources.isEmpty ? nil : PageLoop(page: loop.page, sources: sources)
             }
-            return Scan(loops: kept, examined: examined, unreadable: unreadable)
+            return Scan(loops: kept, examined: examined, unread: unread, corrected: skipped)
         }
     }
 
@@ -129,21 +135,24 @@ public enum RepetitionDetector {
                             read: (Int, String) throws -> String?, corrected: (Int) -> Bool,
                             cancelled: () -> Bool = { false }) -> Scan {
         var loops: [PageLoop] = []
-        var unreadable = 0
+        var unread: [Int: Set<String>] = [:]
+        var skipped: Set<Int> = []
         var examined = 0
         for page in pages {
             if cancelled() { break }
             var sources: [PageLoop.Source] = []
-            for reader in readers where !(reader == ocrReader && corrected(page)) {
+            for reader in readers {
+                if reader == ocrReader, corrected(page) { skipped.insert(page); continue }
                 let text: String?
-                do { text = try read(page, reader) } catch { unreadable += 1; continue }
+                do { text = try read(page, reader) } catch { unread[page, default: []].insert(reader); continue }
                 guard let text else { continue }
                 examined += 1
-                guard let finding = find(in: text), !(reader == ocrReader && corrected(page)) else { continue }
+                guard let finding = find(in: text) else { continue }
+                if reader == ocrReader, corrected(page) { skipped.insert(page); continue }
                 sources.append(.init(reader: reader, finding: finding, digest: digest(text)))
             }
             if !sources.isEmpty { loops.append(PageLoop(page: page, sources: sources)) }
         }
-        return Scan(loops: loops, examined: examined, unreadable: unreadable)
+        return Scan(loops: loops, examined: examined, unread: unread, corrected: skipped)
     }
 }
