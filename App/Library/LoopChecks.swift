@@ -50,7 +50,7 @@ extension DocumentAnalysisService {
             return
         }
         let pages = written.union(before.pending ?? []).union(before.pages.map(\.page))
-        guard !pages.isEmpty || before.late != nil else { return }
+        guard !pages.isEmpty || before.late != nil || before.unreadable > 0 else { return }
         let found = await Self.scanLoops(pages.sorted(), documentId: documentId)
         guard !Task.isCancelled, loopSearches[documentId] == search, progress?.documentId != documentId, !PageShift.isBusy(documentId),
               var check = report(for: documentId)?.loopCheck, check == before else { return }

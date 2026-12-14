@@ -83,6 +83,8 @@ public enum RepetitionDetector {
             public let reader: String
             public let finding: Finding
             public let digest: String
+            /// Lecture cachée par une correction à la main : gardée, mais ni montrée ni comptée (voir `LoopCheck`).
+            public var hidden: Bool?
         }
 
         public var page: Int
@@ -103,6 +105,7 @@ public enum RepetitionDetector {
         public let unread: [Int: Set<String>]
         /// Pages dont la lecture n'a pas été examinée, parce que corrigée à la main.
         public let corrected: Set<Int>
+        let ocrReader: String
         public var unreadable: Int { unread.values.reduce(0) { $0 + $1.count } }
 
         /// Résultat publié : sans les lectures Ovis des pages corrigées à la main depuis leur examen (revue Codex B2,
@@ -115,7 +118,7 @@ public enum RepetitionDetector {
                 let sources = loop.sources.filter { $0.reader != reader }
                 return sources.isEmpty ? nil : PageLoop(page: loop.page, sources: sources)
             }
-            return Scan(loops: kept, examined: examined, unread: unread, corrected: skipped)
+            return Scan(loops: kept, examined: examined, unread: unread, corrected: skipped, ocrReader: ocrReader)
         }
     }
 
@@ -153,6 +156,6 @@ public enum RepetitionDetector {
             }
             if !sources.isEmpty { loops.append(PageLoop(page: page, sources: sources)) }
         }
-        return Scan(loops: loops, examined: examined, unread: unread, corrected: skipped)
+        return Scan(loops: loops, examined: examined, unread: unread, corrected: skipped, ocrReader: ocrReader)
     }
 }

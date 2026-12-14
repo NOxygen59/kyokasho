@@ -31,11 +31,16 @@ public struct LoopCheck: Codable, Sendable, Equatable {
         pending = Self.waiting(scan)
     }
 
-    /// Un texte illisible n'est pas un texte réparé : sa boucle connue reste.
+    /// Un texte illisible n'est pas un texte réparé : sa boucle connue reste. Celle d'une lecture corrigée à la main reste
+    /// cachée : la correction annulée, elle revient même si la lecture ne peut pas être relue (revue Codex, passage 5).
     private static func loops(_ scan: RepetitionDetector.Scan, keeping old: [RepetitionDetector.PageLoop]) -> [RepetitionDetector.PageLoop] {
         var found = scan.loops
         for loop in old {
-            let kept = loop.sources.filter { scan.unread[loop.page]?.contains($0.reader) == true }
+            let kept: [RepetitionDetector.PageLoop.Source] = loop.sources.compactMap { source in
+                var source = source
+                source.hidden = scan.corrected.contains(loop.page) && source.reader == scan.ocrReader ? true : nil
+                return source.hidden == true || scan.unread[loop.page]?.contains(source.reader) == true ? source : nil
+            }
             guard !kept.isEmpty else { continue }
             if let i = found.firstIndex(where: { $0.page == loop.page }) { found[i].sources += kept }
             else { found.append(.init(page: loop.page, sources: kept)) }
@@ -93,7 +98,7 @@ extension DocumentAnalysis {
         (loopCheck?.pages ?? []).compactMap { loop in
             let known = (loopRejected ?? []).filter { $0.page == loop.page }.flatMap(\.sources)
             let sources = loop.sources.filter { source in
-                known.contains { $0.reader == source.reader && $0.digest == source.digest } == rejected
+                source.hidden != true && known.contains { $0.reader == source.reader && $0.digest == source.digest } == rejected
             }
             return sources.isEmpty ? nil : .init(page: loop.page, sources: sources)
         }

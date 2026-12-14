@@ -127,6 +127,35 @@ final class LoopCheckTests: XCTestCase {
         XCTAssertEqual(scan([1: ["ovis": loop]]).dropping(reader: "ovis") { _ in true }.corrected, [1])
     }
 
+    /// Passage 5, B1 : boucle connue, corrigée à la main, correction annulée, puis lecture refusée : la boucle revient.
+    func testLoopHiddenByACorrectionComesBackEvenUnreadable() throws {
+        var report = report([1: ["ovis": loop]])
+        func again(corrected: Bool) -> RepetitionDetector.Scan {
+            RepetitionDetector.scan(pages: [1], readers: ["ovis"], ocrReader: "ovis", read: { _, _ in throw Locked() }, corrected: { _ in corrected })
+        }
+        report.loopCheck?.replace([1], with: again(corrected: true), checked: Date())
+        XCTAssertEqual(report.loops, [])
+        XCTAssertEqual(report.reliabilityPercent, 100)
+        report = try JSONDecoder().decode(DocumentAnalysis.self, from: JSONEncoder().encode(report))
+        report.movePages { $0 + 1 }
+        report.movePages { $0 - 1 }
+        report.loopCheck?.replace([1], with: again(corrected: false), checked: Date())
+        XCTAssertEqual(report.loops.map(\.page), [1])
+        report.loopCheck?.replace([1], with: scan([1: ["ovis": "本文です。"]]), checked: Date())
+        XCTAssertEqual(report.loopCheck?.pages, [])
+    }
+
+    /// Passage 5, B2 : la seule page illisible est retirée du livre ; un examen sans page efface l'avis.
+    func testRemovedUnreadablePageLeavesNoWarning() {
+        var report = DocumentAnalysis(documentId: "livre")
+        report.loopCheck = LoopCheck(date: Date(), scan: RepetitionDetector.scan(
+            pages: [0], readers: ["ovis"], ocrReader: "ovis", read: { _, _ in throw Locked() }, corrected: { _ in false }))
+        report.movePages { _ in nil }
+        XCTAssertNil(report.loopCheck?.pending)
+        report.loopCheck?.replace([], with: scan([:]), checked: Date())
+        XCTAssertEqual(report.loopCheck?.unreadable, 0)
+    }
+
     /// Passage 4, B3 : la page restaurée revient avec sa boucle, pas seulement avec son vote.
     func testRestoredPageComesBackWithItsLoop() {
         let saved = report([0: ["ovis": loop], 1: ["ovis": "本文です。"]])

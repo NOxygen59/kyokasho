@@ -45,7 +45,8 @@ private struct PageNumberRow: View {
         .onAppear { text = String(value) }
         // Compté pendant la frappe : exporter sans quitter le champ prend bien le numéro tapé.
         .onChange(of: text) { if focused, let typed = PageNumberInput.value($0, in: range) { value = typed } }
-        .onChange(of: value) { if PageNumberInput.value(text, in: range) != $0 { text = String($0) } }
+        // Pendant la frappe seulement, un début de numéro (« 1 » pour « 12 ») reste affiché tel quel.
+        .onChange(of: value) { if !focused || PageNumberInput.value(text, in: range) != $0 { text = String($0) } }
         // Champ quitté : il montre le numéro réellement retenu.
         .onChange(of: focused) { if !$0 { text = String(value) } }
     }
