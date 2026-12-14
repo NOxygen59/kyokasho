@@ -402,8 +402,9 @@ extension ReaderController {
 
     func applyTone() {
         // Thème illustré : la page est posée sur le décor, dessiné dessous par `ReaderScreen`.
-        pdfView.isOpaque = !ThemeScene.readerActive
-        pdfView.backgroundColor = ThemeScene.readerActive ? .clear : settings.background.uiColor
+        let decor = ThemeScene.readerActive(settings)
+        pdfView.isOpaque = !decor
+        pdfView.backgroundColor = decor ? .clear : settings.background.uiColor
     }
 
     /// Pages « Auto » (par défaut) : portrait = une page, paysage = double page. « Simple » ou « Double » choisis :
@@ -431,7 +432,11 @@ extension ReaderController {
         // Double page : l'autre page a pu être choisie dans le panneau. Une reconstruction repart de la page courante.
         if pdf != nil, before.layout == .double { currentSourcePage = page }
         update(settings: model.readerDefaults.applying(document.settingsOverride))
-        if pdf != nil, !isBuilding, settings != before { go(toSource: page, animated: false) }
+        guard pdf != nil, !isBuilding, settings != before else { return }
+        // Recadrer tout de suite : `go` annule le recadrage différé de `update`, et la double page gardait le zoom de la
+        // page simple, coupée à droite (retour de NOxygen59, 14/12/2026).
+        pdfView.fitToPage()
+        go(toSource: page, animated: false)
     }
 
     func update(settings newSettings: ReaderSettings) {

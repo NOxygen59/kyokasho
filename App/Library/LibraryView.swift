@@ -73,6 +73,8 @@ struct LibraryView: View {
     /// Accueil illustré : livres retirés de « Reprendre », et liste descendue (les cartes du bas se rangent).
     @AppStorage(ResumeRow.dismissedKey) private var resumeDismissed = ""
     @State private var homeScrolled = false
+    @AppStorage(ResumeRow.collapsedKey) private var resumeCollapsed = false
+    @AppStorage(HomeDock.reviewCollapsedKey) private var reviewCollapsed = false
     private static let pagePosition = "page"
     @State private var convertingComics: [LibraryDocument] = []
     @State private var showConvertConfirmation = false
@@ -210,6 +212,7 @@ struct LibraryView: View {
                 batch = BatchDeletion()
             })
             .modifier(ChatWindowLayer())
+            .modifier(HomeLaunch())
             .overlay(alignment: .top) { noticeBanner }
     }
 
@@ -223,8 +226,14 @@ struct LibraryView: View {
                 Group {
                     if let scene = homeScene(width: geo.size.width) {
                         // Le timbre du bandeau part du bord de l'écran ; le texte reste sous l'heure et les bannières.
-                        main(scene: scene, width: geo.size.width, top: geo.safeAreaInsets.top)
-                            .padding(.horizontal, 20).ignoresSafeArea(.container, edges: [.top, .bottom])
+                        let side = ThemeScene.sideWidth(geo.size.width), top = geo.safeAreaInsets.top
+                        HStack(alignment: .top, spacing: 18) {
+                            main(scene: scene, width: geo.size.width - 40 - (side > 0 ? side + 18 : 0), top: top, hasSide: side > 0)
+                            if side > 0 {
+                                HomeSide(scene: scene, width: side, monitor: monitorVisible).padding(.top, top + 8).padding(.bottom, 34)
+                            }
+                        }
+                        .padding(.horizontal, 20).ignoresSafeArea(.container, edges: [.top, .bottom])
                     } else if landscape {
                         HStack(alignment: .top, spacing: Atelier.gap) {
                             sidebar.frame(width: 248)
@@ -568,7 +577,7 @@ struct LibraryView: View {
                 Image(systemName: icon).font(Atelier.font(13, weight: .semibold))
                 Text(ui: title).font(Atelier.font(12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 if count > 0 {
-                    Text("\(count)").font(Atelier.font(11, weight: .bold).monospacedDigit()).foregroundStyle(Atelier.textSecondary)
+                    Text(verbatim: TrashReminder.badge(count)).font(Atelier.font(11, weight: .bold).monospacedDigit()).foregroundStyle(Atelier.textSecondary)
                 }
             }
             .foregroundStyle(Atelier.textPrimary)
@@ -776,6 +785,7 @@ struct LibraryView: View {
                 .onDisappear { cancelStatsBurst() }
             CapsuleButton(icon: "trash", label: model.trashedDocuments.isEmpty
                           ? String(localized: "Corbeille") : String(localized: "Corbeille") + ", \(model.trashedDocuments.count)") { showTrash = true }
+                        .overlay(alignment: .topTrailing) { if !model.trashedDocuments.isEmpty { HomeBadge(text: TrashReminder.badge(model.trashedDocuments.count)).scaleEffect(0.85).offset(x: 4, y: -2).allowsHitTesting(false) } }
             CapsuleButton(icon: "gearshape", label: String(localized: "Réglages")) { showSettings = true }
         }
         .padding(10)
@@ -808,54 +818,70 @@ struct LibraryView: View {
     }
 
     /// Espaces, recherche, Nouveau dossier, Sélectionner, Importer.
+    /// Sans place pour une recherche lisible, elle passe sur sa propre ligne.
     private var libraryTools: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 6) {
-                spaceTab(.study, title: String(localized: "Livres & Manuels"), icon: "books.vertical")
-                spaceTab(.manga, title: String(localized: "Manga"), icon: "book")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { spaceTabs; searchField; libraryCommands }
+            VStack(spacing: 10) {
+                HStack(spacing: 10) { spaceTabs; Spacer(minLength: 0); libraryCommands }
+                searchField
             }
-            .fixedSize()
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textTertiary)
-                TextField("Rechercher", text: $search).foregroundStyle(Atelier.textPrimary)
+        }
+    }
+
+    private var spaceTabs: some View {
+        HStack(spacing: 6) {
+            spaceTab(.study, title: String(localized: "Livres & Manuels"), icon: "books.vertical")
+            spaceTab(.manga, title: String(localized: "Manga"), icon: "book")
+        }
+        .fixedSize()
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textTertiary)
+            TextField("Rechercher", text: $search).foregroundStyle(Atelier.textPrimary)
+        }
+        .padding(.horizontal, 16).frame(height: 52)
+        .frame(minWidth: 200, idealWidth: 200, maxWidth: .infinity)
+        .newLayoutBar(radius: 26)
+    }
+
+    @ViewBuilder
+    private var libraryCommands: some View {
+        NewLayoutIconButton(icon: "folder.badge.plus", label: String(localized: "Nouveau dossier"), size: 52) {
+            folderName = ""
+            folderNaming = .create(moving: [])
+        }
+        .newLayoutBar(radius: 26)
+        if !model.documents.isEmpty {
+            let title = selecting ? String(localized: "Terminé") : String(localized: "Sélectionner")
+            let icon = selecting ? "checkmark" : "checklist"
+            let toggle = { selecting.toggle(); if !selecting { batch = BatchDeletion() } }
+            // Texte agrandi d'iOS (P-2) : sans place pour le titre entier, l'icône seule plutôt que « Sélection… ».
+            ViewThatFits(in: .horizontal) {
+                NewLayoutPillButton(icon: icon, title: title, active: selecting, action: toggle)
+                    .fixedSize()
+                    .newLayoutBar(radius: 24)
+                NewLayoutIconButton(icon: icon, label: title, active: selecting, size: 52, action: toggle)
+                    .newLayoutBar(radius: 26)
             }
-            .padding(.horizontal, 16).frame(height: 52)
-            .frame(maxWidth: .infinity)
-            .newLayoutBar(radius: 26)
-            NewLayoutIconButton(icon: "folder.badge.plus", label: String(localized: "Nouveau dossier"), size: 52) {
-                folderName = ""
-                folderNaming = .create(moving: [])
+        }
+        Menu {
+            Button { showImportOptions = true } label: { Label("Fichiers", systemImage: "folder") }
+            Button { showDrive = true } label: { Label("Google Drive", systemImage: "externaldrive.badge.icloud") }
+            Divider()
+            Button { showMerge = true } label: { Label("Fusionner des PDF", systemImage: "doc.on.doc") }
+            if space != .manga {
+                Button { showImagesToPDF = true } label: { Label("Images vers PDF", systemImage: "photo.on.rectangle.angled") }
             }
-            .newLayoutBar(radius: 26)
-            if !model.documents.isEmpty {
-                let title = selecting ? String(localized: "Terminé") : String(localized: "Sélectionner")
-                let icon = selecting ? "checkmark" : "checklist"
-                let toggle = { selecting.toggle(); if !selecting { batch = BatchDeletion() } }
-                // Texte agrandi d'iOS (P-2) : sans place pour le titre entier, l'icône seule plutôt que « Sélection… ».
-                ViewThatFits(in: .horizontal) {
-                    NewLayoutPillButton(icon: icon, title: title, active: selecting, action: toggle)
-                        .fixedSize()
-                        .newLayoutBar(radius: 24)
-                    NewLayoutIconButton(icon: icon, label: title, active: selecting, size: 52, action: toggle)
-                        .newLayoutBar(radius: 26)
-                }
-            }
-            Menu {
-                Button { showImportOptions = true } label: { Label("Fichiers", systemImage: "folder") }
-                Button { showDrive = true } label: { Label("Google Drive", systemImage: "externaldrive.badge.icloud") }
-                Divider()
-                Button { showMerge = true } label: { Label("Fusionner des PDF", systemImage: "doc.on.doc") }
-                if space != .manga {
-                    Button { showImagesToPDF = true } label: { Label("Images vers PDF", systemImage: "photo.on.rectangle.angled") }
-                }
-            } label: {
-                Label("Importer", systemImage: "plus")
-                    .font(Atelier.font(15, weight: .bold))
-                    .padding(.horizontal, 18).frame(height: 52)
-                    .foregroundStyle(NewLayoutInk.onAccent)
-                    .background(NewLayoutInk.accent, in: Capsule())
-                    .fixedSize() // jamais « Impo… » en texte agrandi : la recherche cède la place (P-2)
-            }
+        } label: {
+            Label("Importer", systemImage: "plus")
+                .font(Atelier.font(15, weight: .bold))
+                .padding(.horizontal, 18).frame(height: 52)
+                .foregroundStyle(NewLayoutInk.onAccent)
+                .background(NewLayoutInk.accent, in: Capsule())
+                .fixedSize() // jamais « Impo… » en texte agrandi : la recherche cède la place (P-2)
         }
     }
 
@@ -874,6 +900,7 @@ struct LibraryView: View {
                         .onDisappear { cancelStatsBurst() }
                     CapsuleButton(icon: "trash", label: model.trashedDocuments.isEmpty
                                   ? String(localized: "Corbeille") : String(localized: "Corbeille") + ", \(model.trashedDocuments.count)") { showTrash = true }
+                        .overlay(alignment: .topTrailing) { if !model.trashedDocuments.isEmpty { HomeBadge(text: TrashReminder.badge(model.trashedDocuments.count)).scaleEffect(0.85).offset(x: 4, y: -2).allowsHitTesting(false) } }
                     CapsuleButton(icon: "gearshape", label: String(localized: "Réglages")) { showSettings = true }
                 }
             } tabs: {
@@ -949,9 +976,17 @@ struct LibraryView: View {
         }
     }
 
-    private func main(scene: ThemeScene? = nil, width: CGFloat = 0, top: CGFloat = 0) -> some View {
-        VStack(alignment: .leading, spacing: Atelier.gap) {
+    private func main(scene: ThemeScene? = nil, width: CGFloat = 0, top: CGFloat = 0, hasSide: Bool = false) -> some View {
+        // Le moniteur a toujours sa place, jamais posé sur le contenu : colonne de droite de l'accueil illustré
+        // (`HomeSide`), colonne à lui quand il est déroulé, sinon sa ligne en haut de la liste.
+        let monitorRow = monitorVisible && !hasSide && (scene != nil || !monitorDetailed)
+        let monitorColumn = monitorVisible && monitorDetailed && scene == nil
+        return VStack(alignment: .leading, spacing: Atelier.gap) {
             if scene == nil { newHeader }
+            if monitorRow {
+                ResourceMonitorPanel(expandsDown: true, fillsWidth: true, showsActivities: model.openDocumentId == nil)
+                    .padding(.top, top).transition(.opacity)
+            }
             ZStack(alignment: .topTrailing) {
                 VStack(alignment: .leading, spacing: Atelier.gap) {
                     let empty = filtered.isEmpty && folderLayout.tiles.isEmpty && currentFolder == nil
@@ -963,7 +998,7 @@ struct LibraryView: View {
                             ScrollView {
                                 VStack(alignment: .leading, spacing: 18) {
                                 // Accueil illustré : le bandeau défile avec la liste ; la recherche y reste même sans résultat.
-                                if let scene { themedHeader(scene, width: width, top: top) }
+                                if let scene { themedHeader(scene, width: width, top: monitorRow ? 0 : top) }
                                 if empty { emptyState.frame(minHeight: 320) }
                                 // Sections « Manuels », « Livres », « Non classés » (recette 1.3.2 (61), E5) : chacune s'allonge
                                 // avec ses documents, les suivantes descendent d'autant.
@@ -1030,7 +1065,7 @@ struct LibraryView: View {
                                 })
                                 }
                                 // Place des cartes du bas sous le dernier livre.
-                                .padding(.bottom, scene != nil && showsHomeCards ? HomeCards.height + 58 : scene != nil ? 34 : 0)
+                                .padding(.bottom, scene != nil && showsHomeCards ? HomeDock.height(resume: !resumeItems.isEmpty && !resumeCollapsed, review: space != .manga && !reviewCollapsed) + 58 : scene != nil ? 34 : 0)
                                 .background(GeometryReader { page in
                                     Color.clear.preference(key: LibraryCardPositions.self,
                                         value: [Self.pagePosition: page.frame(in: .named("library-grid"))])
@@ -1072,9 +1107,8 @@ struct LibraryView: View {
                         if selecting { selectionBar.padding(.bottom, scene != nil ? 24 : 0) }
                     }
                 }
-                // Moniteur déroulé : les documents s'arrêtent avant lui. Replié, il se pose sur le coin sans réserver
-                // de colonne.
-                .padding(.trailing, monitorVisible && monitorDetailed ? Self.monitorWidth + Atelier.gap : 0)
+                // Moniteur déroulé : les documents s'arrêtent avant lui.
+                .padding(.trailing, monitorColumn ? Self.monitorWidth + Atelier.gap : 0)
                 // La liste prend sa nouvelle largeur d'un coup : animée, toute la grille se recalculait à chaque image
                 // et le défilement saccadait pendant l'animation (recette 1.3.2 (65), point 6). Seul le moniteur s'anime.
                 .transaction { $0.animation = nil }
@@ -1085,17 +1119,16 @@ struct LibraryView: View {
                 .scaleEffect(reduceMotion ? 1 : 1 + (folderEntering ? -0.05 : 0.05) * (1 - folderProgress), anchor: .top)
                 .overlay(alignment: .bottom) {
                     if let scene, showsHomeCards, !homeScrolled {
-                        HomeCards(scene: scene, documents: resumeItems, reviewCount: space == .manga ? nil : review.counts.total,
-                                  close: { ResumeRow.remove($0, model: model) }, review: { showReview = true })
-                            .padding(.horizontal, 14).padding(.bottom, 34)
+                        HomeDock(scene: scene, documents: resumeItems, reviewCount: space == .manga ? nil : review.counts.total,
+                                 width: width, review: { showReview = true })
+                            .padding(.horizontal, 6).padding(.bottom, 34)
                             .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                     }
                 }
                 .animation(.easeOut(duration: 0.22), value: homeScrolled)
-                if monitorVisible {
-                    ResourceMonitorPanel(expandsDown: true, fillsWidth: monitorDetailed, showsActivities: model.openDocumentId == nil)
-                        .frame(width: monitorDetailed ? Self.monitorWidth : nil)
-                        .padding(.top, top)
+                if monitorColumn {
+                    ResourceMonitorPanel(expandsDown: true, fillsWidth: true, showsActivities: model.openDocumentId == nil)
+                        .frame(width: Self.monitorWidth)
                         .transition(reduceMotion ? .opacity
                                     : .asymmetric(insertion: .opacity.combined(with: .offset(x: 24)),
                                                   removal: .opacity.combined(with: .offset(x: 24))))

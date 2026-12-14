@@ -12,9 +12,11 @@ Les sections datées d'avant le 14/12/2026 ci-dessous restent comme historique.
 
 | Élément | Rôle |
 |---|---|
-| `ThemeScene` (`ThemeArt.swift`) | composition d'un thème : image du bandeau, cartes du bas, décor du lecteur. Koï est le pilote ; les douze autres suivent |
+| `ThemeScene` (`ThemeArt.swift`) | composition d'un thème : image du bandeau, cartes du bas, images de droite (`side`), décor du lecteur, maquette. Koï, thème de base, est le pilote ; les douze autres suivent |
+| `HomeDock`, `HomeSide` (`ThemedHome.swift`) | bas de l'accueil : reprise et révision se replient **séparément** en pilules ; colonne de droite : moniteur à place fixe, puis images entières du thème. Trois touchers sur une image : la maquette (`MockupEgg`) |
+| `TrashReminder` | nombre sur la corbeille, « 10+ » au-delà de dix, rappel une fois par lancement |
 | `ThemedHome.swift` | briques de l'accueil illustré ; affiché à partir de 760 pt et avec les motifs actifs, sinon l'accueil habituel |
-| `appearance.readerDecor` | « Décor autour des pages » : images sous les pages du lecteur, jamais devant une commande |
+| `appearance.readerDecor` | « Décor autour des pages » : images sous les pages du lecteur, jamais devant une commande ; une couleur de fond choisie pour la lecture passe avant |
 | `LaunchFilm` | film de lancement du thème (une seconde environ), une fois par lancement, passé d'un toucher ; absent avec « Réduire les animations » ou si le fichier manque |
 | `AppStyle.titleFace` | police du titre : système, système élargie, ou police nommée d'iOS (repli système si elle manque) |
 

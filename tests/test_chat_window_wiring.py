@@ -111,6 +111,8 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertEqual(screen.count("side == .study && studyTab == .chat"), 2)
         body = display[display.index("func setSinglePageForChat("):display.index("func update(settings")]
         self.assertIn("if pdf != nil, before.layout == .double { currentSourcePage = page }", body)
+        # Le retour en double page recadre avant d'aller à la page : `go` annule le recadrage différé.
+        self.assertLess(body.index("pdfView.fitToPage()"), body.index("go(toSource: page, animated: false)"))
         for writer in ("persist", "setDocumentOverride", "updateSettings", "UserDefaults"):
             self.assertNotIn(writer, body)
 

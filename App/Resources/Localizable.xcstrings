@@ -1,6 +1,138 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Si tu choisis une couleur de fond pour la lecture, elle passe avant le décor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you choose a background color for reading, it takes priority over the decor."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si tu choisis une couleur de fond pour la lecture, elle passe avant le décor."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果为阅读选择了背景颜色，则优先显示该颜色。"
+          }
+        }
+      }
+    },
+    "L'IA locale chauffe l'iPad et vide vite la batterie : branche-le pour les longues analyses.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local AI warms the iPad up and drains the battery quickly: plug it in for long analyses."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'IA locale chauffe l'iPad et vide vite la batterie : branche-le pour les longues analyses."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地 AI 会让 iPad 发热并快速耗电：长时间分析时请接通电源。"
+          }
+        }
+      }
+    },
+    "Replier la révision": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse review"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replier la révision"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起复习"
+          }
+        }
+      }
+    },
+    "Déplier la révision": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expand review"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplier la révision"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开复习"
+          }
+        }
+      }
+    },
+    "Maquette du thème": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme mockup"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maquette du thème"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题设计稿"
+          }
+        }
+      }
+    },
+    "La corbeille est bien remplie (%lld documents) : pense à la vider.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The trash is quite full (%lld documents): remember to empty it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La corbeille est bien remplie (%lld documents) : pense à la vider."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回收站内容较多（%lld 个文档）：记得清空。"
+          }
+        }
+      }
+    },
     "Décor autour des pages": {
       "localizations": {
         "en": {
@@ -29367,28 +29499,6 @@
         }
       }
     },
-    "IA locale et batterie": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local AI and battery"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "IA locale et batterie"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本地 AI 与电池"
-          }
-        }
-      }
-    },
     "IA locale modèles OvisOCR Qwen GLM MeCab UniDic téléchargement chat furigana nettoyage netteté": {
       "localizations": {
         "en": {
@@ -34071,28 +34181,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "新导入文档的分类和选择标记会立即重建。"
-          }
-        }
-      }
-    },
-    "Les modèles d'IA locaux (OvisOCR2, GLM-OCR, Qwen) font travailler la puce à plein : la batterie baisse vite et l'iPad chauffe. Branche-le pour les longues analyses.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local AI models (OvisOCR2, GLM-OCR, Qwen) run the chip at full power: the battery drains fast and the iPad gets warm. Plug it in for long analyses."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les modèles d'IA locaux (OvisOCR2, GLM-OCR, Qwen) font travailler la puce à plein : la batterie baisse vite et l'iPad chauffe. Branche-le pour les longues analyses."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本地 AI 模型（OvisOCR2、GLM-OCR、Qwen）会让芯片全力运行：电量下降很快，iPad 会发热。长时间分析时请接通电源。"
           }
         }
       }

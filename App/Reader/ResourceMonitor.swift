@@ -164,6 +164,8 @@ struct ResourceMonitorPanel: View {
     var embedded = false
     /// Accueil seulement : la liste des activités, relevée tant que le panneau reste déplié.
     var showsActivities = false
+    /// Colonne étroite de l'accueil illustré : une valeur par ligne.
+    var stacked = false
     @ObservedObject private var monitor = ResourceMonitor.shared
     @AppStorage(ResourceMonitor.shownKey) private var shown = false
     @AppStorage("monitor.detailed") private var detailed = false
@@ -204,7 +206,19 @@ struct ResourceMonitorPanel: View {
 
     @ViewBuilder
     private var header: some View {
-        if valuesOnOwnRow {
+        if stacked {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 0) {
+                    Image(systemName: "gauge.medium").font(Atelier.font(16, weight: .semibold)).foregroundStyle(Atelier.Tint.read)
+                    Spacer(minLength: 0)
+                    headerButtons
+                }
+                VStack(spacing: 8) { values(stretched: true) }
+                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                    .padding(.bottom, 6)
+            }
+            .buttonStyle(.plain)
+        } else if valuesOnOwnRow {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Image(systemName: "gauge.medium").foregroundStyle(Atelier.Tint.read)
@@ -293,12 +307,13 @@ struct ResourceMonitorPanel: View {
     private func value(_ m: ResourceMonitor.Metric, _ text: String, stretched: Bool = false) -> some View {
         let label = HStack(spacing: 3) {
             Text(m.title).foregroundStyle(detailed && metric == m ? Atelier.Tint.read : Atelier.textTertiary)
+            if stacked { Spacer(minLength: 4) }
             // Largeur fixe, celle de la plus grande valeur possible (police à chasse fixe) : la barre du lecteur ne
             // bouge plus de gauche à droite quand les chiffres changent (demande de NOxygen59, 08/12/2026).
             Text(m.widestValue).hidden().overlay(alignment: .trailing) { Text(text) }
         }
         .lineLimit(1)
-        .fixedSize()
+        .fixedSize(horizontal: !stacked, vertical: true)
         if detailed {
             Button { metric = m } label: {
                 label.padding(.horizontal, 5).padding(.vertical, 2)

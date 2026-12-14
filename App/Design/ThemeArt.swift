@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import ImageIO
+import ReaderCore
 import SwiftUI
 import UIKit
 
@@ -17,7 +18,8 @@ enum ThemeArt {
 
     /// Image réduite à `points` de large (jamais agrandie), décodée une fois.
     static func image(_ file: String, width points: CGFloat) -> UIImage? {
-        let pixels = Int(points * UIScreen.main.scale)
+        // Par paliers : une fenêtre qu'on redimensionne ne garde pas une copie par largeur.
+        let pixels = (Int(points * UIScreen.main.scale) + 63) / 64 * 64
         let key = "\(file)|\(pixels)" as NSString
         if let cached = cache.object(forKey: key) { return cached }
         guard let url = url(file), let source = CGImageSourceCreateWithURL(url as CFURL, nil),
@@ -64,16 +66,33 @@ struct ThemeScene: Equatable {
     let resumeArt: String
     let reviewArt: String
     let reader: [Placed]
+    /// Images de la colonne de droite de l'accueil, de haut en bas : autant qu'il en tient.
+    let side: [Side]
+    /// Maquette d'origine du thème, montrée par trois touchers sur ses images.
+    let mockup: String
+    struct Side: Equatable {
+        let file: String
+        /// Largeur, en part de la colonne.
+        let width: CGFloat
+        var degrees: Double = 0
+        var alignment: HorizontalAlignment = .center
+    }
+
+    /// Texte posé sur une image : encre foncée cernée de blanc, quel que soit le thème (demande du 14/12/2026).
+    static let artInk = Color(hex: 0x0E2540), artHalo = Color(hex: 0xFFFFFF)
 
     /// Largeur à partir de laquelle l'accueil illustré tient sans gêner les commandes.
     static let minimumWidth: CGFloat = 760
+    /// Colonne de droite (images, moniteur) ; 0 si la fenêtre est trop étroite.
+    static func sideWidth(_ width: CGFloat) -> CGFloat { width >= 1200 ? 230 : width >= 1000 ? 190 : 0 }
     static let patternsKey = "appearance.themePatterns"
     static let readerKey = "appearance.readerDecor"
 
-    /// Décor autour des pages : thème illustré, motifs et option actifs.
-    static var readerActive: Bool {
+    /// Décor autour des pages : thème illustré, motifs et option actifs. Une couleur de fond choisie pour la lecture passe
+    /// avant : le décor ne remplace que celle d'origine.
+    static func readerActive(_ settings: ReaderSettings) -> Bool {
         func on(_ key: String) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
-        return Theme.current.scene != nil && on(patternsKey) && on(readerKey)
+        return Theme.current.scene != nil && settings.background == ReaderSettings().background && on(patternsKey) && on(readerKey)
     }
 
     static let koi = ThemeScene(
@@ -83,7 +102,13 @@ struct ThemeScene: Equatable {
         reader: [Placed(file: "koi-iris.png", x: 80, y: 130, width: 200, degrees: 3),
                  Placed(file: "koi-grue50.png", x: 60, y: 400, width: 240, degrees: -4),
                  Placed(file: "koi-poisson.png", x: 1042, y: 500, width: 296),
-                 Placed(file: "koi-cygne.jpg", x: 1090, y: 700, width: 200, degrees: 3)])
+                 Placed(file: "koi-cygne.jpg", x: 1090, y: 700, width: 200, degrees: 3)],
+        side: [Side(file: "koi-grue100.png", width: 0.9, degrees: 2, alignment: .trailing),
+               Side(file: "koi-chevaux.png", width: 0.82, degrees: -2, alignment: .leading),
+               Side(file: "koi-cheval.png", width: 0.96, degrees: 2),
+               Side(file: "koi-grue50.png", width: 0.84, degrees: -1.5, alignment: .leading),
+               Side(file: "koi-cascade.png", width: 0.7, degrees: 1.5, alignment: .trailing)],
+        mockup: "koi-maquette.jpg")
 }
 
 extension Theme {

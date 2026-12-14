@@ -82,6 +82,25 @@ class NewLayoutWiringTests(unittest.TestCase):
         # Étroit, ou motifs coupés : l'accueil habituel.
         self.assertIn("patternsEnabled && width >= ThemeScene.minimumWidth ? themes.effectiveTheme.scene : nil", home)
 
+    def test_illustrated_home_review_of_14_12(self):
+        home, themed = source("Library/LibraryView.swift"), source("Library/ThemedHome.swift")
+        # Le moniteur a sa place (colonne, ligne ou colonne à lui) : jamais posé sur le contenu.
+        self.assertIn("HomeSide(scene: scene, width: side, monitor: monitorVisible)", home)
+        self.assertIn("let monitorRow = monitorVisible && !hasSide && (scene != nil || !monitorDetailed)", home)
+        self.assertEqual(home.count("if monitorVisible"), 0)
+        # Reprise et révision se replient séparément, et le choix est gardé.
+        self.assertIn("@AppStorage(ResumeRow.collapsedKey)", themed)
+        self.assertIn("@AppStorage(HomeDock.reviewCollapsedKey)", themed)
+        # Corbeille : nombre partout, « 10+ » au-delà, rappel une fois par lancement.
+        self.assertEqual(home.count("TrashReminder.badge("), 3)
+        self.assertIn('count > limit ? "\\(limit)+" : "\\(count)"', themed)
+        self.assertIn("guard !Self.reminded else { return }", themed)
+        # Trois touchers sur les images : la maquette.
+        self.assertIn("onTapGesture(count: 3)", themed)
+        # Ouverture directe : pas de film.
+        self.assertIn(".modifier(HomeLaunch())", home)
+        self.assertIn("LaunchFilm.cancel()", themed)
+
     def test_home_sidebar_keeps_every_command(self):
         home = source("Library/LibraryView.swift")
         new = home.split("private var newSidebarContent: some View {", 1)[1].split("private var newSidebarFooter", 1)[0]

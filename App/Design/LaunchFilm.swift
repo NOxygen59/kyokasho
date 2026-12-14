@@ -10,6 +10,7 @@ import UIKit
 @MainActor
 final class LaunchFilm: UIView {
     private static var played = false
+    private static weak var current: LaunchFilm?
     override class var layerClass: AnyClass { AVPlayerLayer.self }
 
     private let player: AVPlayer
@@ -26,7 +27,14 @@ final class LaunchFilm: UIView {
         guard !UIAccessibility.isReduceMotionEnabled, let url = ThemeArt.url("\(theme)-\(orientation).mp4") else { return }
         let film = LaunchFilm(url: url, frame: window.bounds)
         window.addSubview(film)
+        current = film
         film.start()
+    }
+
+    /// Ouverture directe (PDF, rappel, livre) : pas de film, ou le film posé s'en va tout de suite.
+    static func cancel() {
+        played = true
+        current?.close()
     }
 
     private init(url: URL, frame: CGRect) {
@@ -63,6 +71,10 @@ final class LaunchFilm: UIView {
             guard layer.isReadyForDisplay else { return }
             Task { @MainActor in self?.begin() }
         }
+        // L'app passe derrière (appel, autre app) : rien à reprendre au retour.
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.close() }
+        })
         // Compté une fois le fil principal libre : film absent ou illisible, l'accueil n'attend pas.
         DispatchQueue.main.async { [weak self] in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { if self?.started == false { self?.leave() } }
@@ -73,8 +85,8 @@ final class LaunchFilm: UIView {
         guard !started, !leaving else { return }
         started = true
         player.play()
-        // Film interrompu (appel, autre app) : il ne reste jamais devant l'accueil.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.leave() }
+        // Film d'une seconde : bloqué en route, il ne reste pas devant l'accueil.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in self?.leave() }
     }
 
     /// Fondu vers l'accueil, puis tout est rendu. Un toucher pendant le film le passe.
@@ -82,13 +94,16 @@ final class LaunchFilm: UIView {
         guard !leaving else { return }
         leaving = true
         isUserInteractionEnabled = false
-        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut]) { self.alpha = 0 } completion: { _ in
-            self.player.pause()
-            (self.layer as? AVPlayerLayer)?.player = nil
-            self.observers.forEach(NotificationCenter.default.removeObserver)
-            self.observers = []
-            self.ready = nil
-            self.removeFromSuperview()
-        }
+        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut]) { self.alpha = 0 } completion: { _ in self.close() }
+    }
+
+    private func close() {
+        leaving = true
+        player.pause()
+        (layer as? AVPlayerLayer)?.player = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        ready = nil
+        removeFromSuperview()
     }
 }

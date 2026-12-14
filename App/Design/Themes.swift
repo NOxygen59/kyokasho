@@ -444,7 +444,7 @@ final class ThemeManager: ObservableObject {
         // Créé après `KyokashoApp.init`, donc après la restauration : une ancienne sauvegarde peut ramener un ancien thème.
         Self.migrateStoredThemes()
         let id = UserDefaults.standard.string(forKey: "theme.id")
-        let theme = Theme.all.first { $0.id == id } ?? .chrome
+        let theme = Theme.all.first { $0.id == id } ?? .koi
         self.theme = theme
         effectiveTheme = theme
         librarySpace = UserDefaults.standard.string(forKey: LibrarySpace.storageKey)
@@ -485,24 +485,20 @@ final class ThemeManager: ObservableObject {
     /// Thèmes remplacés : sans effet quand aucun ancien choix n'est enregistré.
     private static func migrateStoredThemes() {
         let defaults = UserDefaults.standard
-        let changes = ThemeMigration.changes { defaults.string(forKey: $0) }
+        let changes = ThemeMigration.changes(available: paletteIDs, spaces: PersonalPadLibrary.isAvailable) { defaults.string(forKey: $0) }
         guard !changes.isEmpty else { return }
+        // Valeur absente : la clé est retirée.
         for (key, id) in changes { defaults.set(id, forKey: key) }
         Diagnostics.log("Thèmes remplacés : \(changes.count) choix repris", "affichage")
     }
 
-    /// Un seul thème pour toute l'app. L'espace principal n'a plus de choix à part : une ancienne exception est retirée,
-    /// sinon le thème choisi ne s'y verrait pas. Celle du manga reste, elle se règle juste à côté.
+    /// Un seul thème pour toute l'app. L'espace principal n'a plus de choix à part (`ThemeMigration` a repris l'ancien) ;
+    /// celui du manga se règle juste à côté.
     func select(_ theme: Theme) {
         UserDefaults.standard.set(theme.id, forKey: "theme.id")
-        UserDefaults.standard.removeObject(forKey: LibrarySpace.study.paletteKey)
-        spacePalettes[.study] = nil
         self.theme = theme
         refreshEffectiveTheme()
     }
-
-    /// Thème de l'app tel qu'il est vu dans l'espace principal.
-    var mainThemeID: String { spacePalettes[.study] ?? theme.id }
 }
 
 extension Color {
@@ -532,6 +528,8 @@ struct ThemePickerView: View {
                         .font(.subheadline).tint(Atelier.Tint.read).padding(.top, 8)
                     Toggle("Décor autour des pages", isOn: $readerDecor)
                         .font(.subheadline).tint(Atelier.Tint.read)
+                    Text("Si tu choisis une couleur de fond pour la lecture, elle passe avant le décor.")
+                        .font(.footnote).foregroundStyle(Atelier.textSecondary)
                     AppLanguagePicker()
                 }
                 if PersonalPadLibrary.isAvailable {
@@ -544,12 +542,12 @@ struct ThemePickerView: View {
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 14)], spacing: 14) {
                     if editsManga {
-                        card(themes.theme(id: themes.mainThemeID), title: String(localized: "Comme toute l'app"),
+                        card(themes.theme, title: String(localized: "Comme toute l'app"),
                              selected: themes.paletteID(for: .manga) == nil) { themes.selectPalette(nil, for: .manga) }
                     }
                     ForEach(Theme.all) { theme in
                         card(theme, title: theme.name,
-                             selected: (editsManga ? themes.paletteID(for: .manga) : themes.mainThemeID) == theme.id) {
+                             selected: (editsManga ? themes.paletteID(for: .manga) : themes.theme.id) == theme.id) {
                             if editsManga { themes.selectPalette(theme.id, for: .manga) } else { themes.select(theme) }
                         }
                     }

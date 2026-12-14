@@ -40,11 +40,14 @@ struct IntroTourView: View {
                 // Première page : la langue, avant de lire le reste. Quitter ici ne marque pas la visite comme vue :
                 // elle reprend dans la bonne langue au lancement suivant.
                 VStack(spacing: 18) {
-                    Image(systemName: "globe")
-                        .font(Atelier.font(54, weight: .light))
-                        .foregroundStyle(Atelier.Tint.read)
-                        .frame(height: 70)
-                    Text("Langue de l'app").font(Atelier.display(28)).foregroundStyle(Atelier.textPrimary)
+                    // Première page : le nom de l'app, dans le titre du thème.
+                    Text(verbatim: "Kyōkasho").font(Atelier.display(60)).foregroundStyle(Atelier.textPrimary)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                    if let scene = Theme.current.scene {
+                        Text(verbatim: scene.motto).font(.custom("HiraMinProN-W6", size: 16)).tracking(1.6).foregroundStyle(Atelier.Tint.read)
+                            .accessibilityHidden(true)
+                    }
+                    Text("Langue de l'app").font(Atelier.display(24)).foregroundStyle(Atelier.textPrimary)
                     AppLanguagePicker().frame(maxWidth: 520)
                     Text("Tu pourras la changer plus tard dans Réglages → Général → Thèmes et couleurs.")
                         .font(.footnote).foregroundStyle(Atelier.textSecondary).multilineTextAlignment(.center)
@@ -81,7 +84,41 @@ struct IntroTourView: View {
             .keyboardShortcut(.defaultAction)
         }
         .padding(24)
-        .background(Atelier.surface.ignoresSafeArea())
+        .background(IntroDecor())
+    }
+}
+
+/// Décor de la présentation : fond et images du thème choisi (Koï à la première ouverture), en retrait des textes.
+private struct IntroDecor: View {
+    var body: some View {
+        GeometryReader { geo in
+            let theme = Theme.current
+            ZStack {
+                ThemeBackdrop(theme: theme)
+                // Images seulement si les marges sont assez larges pour ne pas toucher le texte (520 points).
+                if let scene = theme.scene, geo.size.width >= 960 {
+                    let margin = (geo.size.width - 560) / 2
+                    let tall = geo.size.height > geo.size.width
+                    HStack(alignment: .top) {
+                        column([scene.banner, scene.reviewArt, scene.resumeArt], width: margin * 0.8)
+                        Spacer(minLength: 0)
+                        // Sous « Passer ».
+                        column(scene.side.prefix(tall ? 4 : 3).map(\.file), width: margin * (tall ? 0.7 : 0.5)).padding(.top, 110)
+                    }
+                    .padding(.horizontal, margin * 0.1).padding(.bottom, 150)
+                }
+            }
+        }
+        .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    private func column(_ files: [String], width: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(files.enumerated()), id: \.offset) { index, file in
+                if index > 0 { Spacer(minLength: 16) }
+                ThemeSticker(file: file, width: index == 0 ? width : width * 0.8).rotationEffect(.degrees(index == 0 ? 0 : index.isMultiple(of: 2) ? 3 : -3))
+            }
+        }
     }
 }
 
