@@ -69,7 +69,11 @@ class OvisLoopsWiringTests(unittest.TestCase):
     def test_opening_again_does_not_search_again(self):
         # R-9 : seuls la première ouverture et « Chercher à nouveau » cherchent dans tout le livre.
         self.assertIn("if report?.loopCheck == nil { search() } else { Task { await service.refreshLoops(document.id) } }", VIEW)
-        self.assertEqual(VIEW.count("search()"), 3, "ouverture, bouton, définition")
+        # Ouverte pendant la première analyse : la recherche part à la fin, seulement sans résultat gardé.
+        ended = VIEW[VIEW.index(".onChange(of: running == nil) { idle in"):VIEW.index(".onDisappear")]
+        self.assertIn("if !idle {\n                searching?.cancel(); searching = nil; shown = nil\n            } else if report?.loopCheck == nil {", ended)
+        self.assertEqual(ended.count("search()"), 1)
+        self.assertEqual(VIEW.count("search()"), 4, "ouverture, fin d'une première analyse, bouton, définition")
         self.assertNotIn("pageCount", CHECKS)
         # Un livre dont les pages bougent ou qu'on relit n'est pas réécrit sur un résultat périmé.
         self.assertIn("var check = report(for: documentId)?.loopCheck, check == before else { return }", CHECKS)

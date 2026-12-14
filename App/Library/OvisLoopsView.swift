@@ -58,8 +58,15 @@ struct OvisLoopsView: View {
             guard running == nil else { return }
             if report?.loopCheck == nil { search() } else { Task { await service.refreshLoops(document.id) } }
         }
-        // Fin de la relance : le service réexamine lui-même les pages touchées.
-        .onChange(of: running == nil) { if !$0 { searching?.cancel(); searching = nil; shown = nil } }
+        .onChange(of: running == nil) { idle in
+            if !idle {
+                searching?.cancel(); searching = nil; shown = nil
+            } else if report?.loopCheck == nil {
+                // Fenêtre ouverte pendant la première analyse : la première recherche attendait sa fin (relecture finale Codex).
+                // Avec un résultat gardé, le service réexamine lui-même les pages touchées.
+                search()
+            }
+        }
         .onDisappear { searching?.cancel() }
     }
 
