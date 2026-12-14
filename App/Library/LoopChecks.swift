@@ -9,11 +9,11 @@ import OCRKit
 extension DocumentAnalysisService {
     /// Examine ces pages (lecture seule, hors du fil principal). Fichier absent = page pas encore lue ou traduite : absence
     /// normale, silencieuse. Texte brut du lecteur, jamais la correction à la main (revue Codex B2).
-    nonisolated static func scanLoops(_ pages: [Int], documentId: String) async -> RepetitionDetector.Scan {
+    nonisolated static func scanLoops(_ pages: [Int], documentId: String, language: OCRTargetLanguage) async -> RepetitionDetector.Scan {
         let scan = Task.detached(priority: .userInitiated) {
             RepetitionDetector.scan(
                 pages: pages, readers: [ModelSpec.ovisocr2.id] + AIPageFile.translationReaders, ocrReader: ModelSpec.ovisocr2.id,
-                read: { try DocumentAITextStore.rawRead(documentId: documentId, reader: $1, page: $0) },
+                read: { try DocumentAITextStore.rawRead(documentId: documentId, reader: $1, page: $0, language: language) },
                 corrected: { DocumentAITextStore.hasCorrection(documentId: documentId, page: $0) },
                 cancelled: { Task.isCancelled })
         }
@@ -22,9 +22,9 @@ extension DocumentAnalysisService {
         return found.dropping(reader: ModelSpec.ovisocr2.id) { DocumentAITextStore.hasCorrection(documentId: documentId, page: $0) }
     }
 
-    /// Recherche complète finie. `started`, `language` : relevés au départ ; un texte écrit ou une langue changée pendant la
-    /// recherche sera réexaminé. Faux : rien n'est publié,
-    /// la recherche est périmée (`search`, voir `beginLoopSearch`) ou le rapport n'a pas pu être enregistré.
+    /// Recherche complète finie. `started`, `language` : relevés au départ ; un texte écrit pendant la recherche, ou une langue
+    /// changée, sera réexaminé. Faux : rien n'est publié, la recherche est périmée (`search`, voir `beginLoopSearch`) ou le
+    /// rapport n'a pas pu être enregistré.
     func recordLoopSearch(_ scan: RepetitionDetector.Scan, started: Date, language: OCRTargetLanguage, search: Int,
                           documentId: String) -> Bool {
         guard loopSearches[documentId] == search, !PageShift.isBusy(documentId) else { return false }
@@ -54,7 +54,7 @@ extension DocumentAnalysisService {
         }
         let pages = written.union(before.pending ?? []).union(before.pages.map(\.page))
         guard !pages.isEmpty || before.late != nil || before.unreadable > 0 || before.examined != texts else { return }
-        let found = await Self.scanLoops(pages.sorted(), documentId: documentId)
+        let found = await Self.scanLoops(pages.sorted(), documentId: documentId, language: language)
         guard !Task.isCancelled, loopSearches[documentId] == search, progress?.documentId != documentId, !PageShift.isBusy(documentId),
               var check = report(for: documentId)?.loopCheck, check == before else { return }
         // Texte illisible : sa boucle connue reste, la recherche se dit incomplète, la prochaine ouverture réessaie.

@@ -280,7 +280,7 @@ struct OvisLoopsView: View {
         let search = service.beginLoopSearch(document.id)
         searching = Task {
             let started = Date(), language = OCRTargetLanguage.forDocument(document.id)
-            let found = await DocumentAnalysisService.scanLoops(Array(0..<document.pageCount), documentId: document.id)
+            let found = await DocumentAnalysisService.scanLoops(Array(0..<document.pageCount), documentId: document.id, language: language)
             // Arrêtée pour une relance ou par une nouvelle recherche : `searching` n'est plus la sienne.
             if Task.isCancelled {
                 _ = journey.cancel("boucles_recherche")

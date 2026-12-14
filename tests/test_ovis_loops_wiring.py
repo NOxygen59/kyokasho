@@ -62,7 +62,7 @@ class OvisLoopsWiringTests(unittest.TestCase):
         for forbidden in (".write(", "removeItem", "writeCorrection", "removeTranslation", "retryLoops", "replaceLoop"):
             self.assertNotIn(forbidden, search)
         # Revue Codex B2 : texte brut du lecteur, jamais la correction à la main.
-        self.assertIn("try DocumentAITextStore.rawRead(documentId: documentId, reader: $1, page: $0)", CHECKS)
+        self.assertIn("try DocumentAITextStore.rawRead(documentId: documentId, reader: $1, page: $0, language: language)", CHECKS)
         self.assertIn("corrected: { DocumentAITextStore.hasCorrection(documentId: documentId, page: $0) }", CHECKS)
         self.assertIn("found.dropping(reader: ModelSpec.ovisocr2.id)", CHECKS)
 
@@ -85,6 +85,10 @@ class OvisLoopsWiringTests(unittest.TestCase):
         self.assertLess(CHECKS.index("language = OCRTargetLanguage.forDocument(documentId)"), CHECKS.index("await Self.scanLoops("))
         self.assertIn("pagesWritten(since: since, ", CHECKS)
         self.assertIn("check.language = language", CHECKS)
+        # Tout le livre est lu dans cette langue, même si le réglage change pendant la recherche.
+        self.assertIn("scanLoops(pages.sorted(), documentId: documentId, language: language)", CHECKS)
+        self.assertIn("scanLoops(Array(0..<document.pageCount), documentId: document.id, language: language)", VIEW)
+        self.assertIn("(language ?? .forDocument(documentId)) == .japanese", read("App/Library/DocumentAITextStore.swift"))
         self.assertLess(VIEW.index("language = OCRTargetLanguage.forDocument(document.id)"), VIEW.index("scanLoops("))
         self.assertIn("before.late != nil || before.unreadable > 0 || before.examined != texts else { return }", CHECKS)
         # Passage 5, B3 : hors frappe, le champ montre toujours la page réellement retenue.

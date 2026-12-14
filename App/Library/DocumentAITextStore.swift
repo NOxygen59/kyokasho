@@ -139,14 +139,15 @@ enum DocumentAITextStore {
     /// Texte brut d'un lecteur pour la recherche des boucles (P-23) : jamais la correction à la main (contrairement à
     /// `read`), même normalisation. nil si le fichier n'existe pas (absence normale) ; toute autre erreur est levée,
     /// pour qu'une lecture illisible ne passe pas pour une page sans boucle (revue Codex B1).
-    static func rawRead(documentId: String, reader: String, page: Int) throws -> String? {
+    /// `language` : une recherche lit tout le livre dans la langue relevée à son départ, même si le réglage change entre-temps.
+    static func rawRead(documentId: String, reader: String, page: Int, language: OCRTargetLanguage? = nil) throws -> String? {
         let text: String
         do {
             text = try String(contentsOf: url(documentId: documentId, reader: reader, page: page), encoding: .utf8)
         } catch where DiagnosticFileError.isMissing(error) {
             return nil
         }
-        return !AIPageFile.translationReaders.contains(reader) && OCRTargetLanguage.forDocument(documentId) == .japanese
+        return !AIPageFile.translationReaders.contains(reader) && (language ?? .forDocument(documentId)) == .japanese
             ? JapaneseOCRText.normalize(text) : text
     }
 
