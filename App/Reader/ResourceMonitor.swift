@@ -166,6 +166,8 @@ struct ResourceMonitorPanel: View {
     var showsActivities = false
     /// Colonne étroite de l'accueil illustré : une valeur par ligne.
     var stacked = false
+    /// Posé sur l'image d'un accueil : replié, une ligne ; déplié, une petite courbe puis une valeur par ligne.
+    var onArt = false
     @ObservedObject private var monitor = ResourceMonitor.shared
     @AppStorage(ResourceMonitor.shownKey) private var shown = false
     @AppStorage("monitor.detailed") private var detailed = false
@@ -178,9 +180,13 @@ struct ResourceMonitorPanel: View {
     var body: some View {
         let _ = themeRevision
         VStack(alignment: .leading, spacing: 6) {
-            if detailed && !expandsDown { chart }
-            header
-            if detailed && expandsDown { chart }
+            if onArt {
+                artPanel
+            } else {
+                if detailed && !expandsDown { chart }
+                header
+                if detailed && expandsDown { chart }
+            }
             if detailed && showsActivities { MonitorActivityList().transition(unfoldTransition) }
         }
         .font(.system(size: 11, weight: .semibold, design: .monospaced))
@@ -228,6 +234,30 @@ struct ResourceMonitorPanel: View {
         }
     }
 
+    @ViewBuilder
+    private var artPanel: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "gauge.medium").foregroundStyle(Atelier.Tint.read)
+            if detailed { Text("Moniteur").font(Atelier.font(13, weight: .bold)) } else { values(stretched: false) }
+            Spacer(minLength: 0)
+            headerButtons
+        }
+        .buttonStyle(.plain)
+        if detailed {
+            Chart(monitor.samples) { s in
+                AreaMark(x: .value("t", s.id), y: .value(metric.title, metric.value(s))).foregroundStyle(Atelier.Tint.read.opacity(0.3))
+                LineMark(x: .value("t", s.id), y: .value(metric.title, metric.value(s))).foregroundStyle(Atelier.Tint.read)
+            }
+            .chartXAxis(.hidden).chartYAxis { AxisMarks { _ in AxisGridLine() } }
+            .frame(height: 48).padding(.trailing, 8)
+            .accessibilityLabel("\(metric.title), 90 dernières secondes")
+            .transition(unfoldTransition)
+            VStack(spacing: 2) { values(stretched: true) }.font(.system(size: 13, weight: .semibold, design: .monospaced))
+                .buttonStyle(.plain).padding(.trailing, 8).padding(.bottom, 4)
+                .transition(unfoldTransition)
+        }
+    }
+
     private var twoRows: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
@@ -265,7 +295,7 @@ struct ResourceMonitorPanel: View {
         Button { detailed.toggle() } label: {
             Image(systemName: "chevron.down")
                 .font(Atelier.font(14, weight: .bold))
-                .rotationEffect(.degrees((detailed ? 180 : 0) + (expandsDown ? 0 : 180)))
+                .rotationEffect(.degrees((detailed ? 180 : 0) + (expandsDown || onArt ? 0 : 180)))
                 .frame(width: 40, height: 32)
                 .contentShape(Rectangle())
         }
@@ -318,13 +348,13 @@ struct ResourceMonitorPanel: View {
     private func value(_ m: ResourceMonitor.Metric, _ text: String, stretched: Bool = false) -> some View {
         let label = HStack(spacing: 3) {
             Text(m.title).foregroundStyle(detailed && metric == m ? Atelier.Tint.read : Atelier.textTertiary)
-            if stacked { Spacer(minLength: 4) }
+            if stacked || (onArt && detailed) { Spacer(minLength: 4) }
             // Largeur fixe, celle de la plus grande valeur possible (police à chasse fixe) : la barre du lecteur ne
             // bouge plus de gauche à droite quand les chiffres changent (demande de NOxygen59, 08/12/2026).
             Text(m.widestValue).hidden().overlay(alignment: .trailing) { Text(text) }
         }
         .lineLimit(1)
-        .fixedSize(horizontal: !stacked, vertical: true)
+        .fixedSize(horizontal: !stacked && !(onArt && detailed), vertical: true)
         if detailed {
             Button { metric = m } label: {
                 label.padding(.horizontal, 5).padding(.vertical, 2)

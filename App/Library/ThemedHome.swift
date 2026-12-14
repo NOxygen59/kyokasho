@@ -19,7 +19,7 @@ struct HomeBanner<Icons: View, Tabs: View, Filters: View>: View {
     var body: some View {
         let art = scene.bannerWidth * min(1, width / 1366)
         HStack(alignment: .top, spacing: 40) {
-            ThemeSticker(file: scene.banner, width: art).frame(width: art, alignment: .top).mockupEgg(scene)
+            ThemeSticker(file: scene.banner, width: art).frame(width: art, alignment: .top).mockupEgg("koi")
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .center) {
                     Text(verbatim: title).font(Atelier.display(64)).foregroundStyle(Atelier.textPrimary)
@@ -360,25 +360,36 @@ struct HomeSide: View {
                     .frame(maxWidth: .infinity, alignment: Alignment(horizontal: item.alignment, vertical: .center))
             }
         }
-        .mockupEgg(scene)
+        .mockupEgg("koi")
     }
 }
 
-/// Trois touchers sur les images d'un thème : sa maquette d'origine, plein écran. Un toucher la referme.
+/// Trois touchers sur les images ou le titre d'un thème : sa planche, plein écran, dans le sens de l'écran. Un toucher la
+/// referme.
 private struct MockupEgg: ViewModifier {
-    let file: String
+    let theme: String
     @State private var shown = false
 
     func body(content: Content) -> some View {
         content
-            .overlay { Color.clear.contentShape(Rectangle()).onTapGesture(count: 3) { shown = ThemeArt.url(file) != nil }.accessibilityHidden(true) }
+            .overlay {
+                Color.clear.contentShape(Rectangle()).onTapGesture(count: 3) { shown = ThemeArt.board(theme, landscape: true) != nil }
+                    .accessibilityHidden(true)
+            }
             .fullScreenCover(isPresented: $shown) {
-                ZStack {
-                    Atelier.canvas.ignoresSafeArea()
-                    if let image = ThemeArt.image(file, width: 1366) {
-                        Image(uiImage: image).resizable().scaledToFit().ignoresSafeArea()
+                GeometryReader { geo in
+                    // Relu à chaque rotation : l'autre planche prend la place.
+                    let landscape = geo.size.width > geo.size.height
+                    ZStack {
+                        Atelier.canvas
+                        if let file = ThemeArt.board(theme, landscape: landscape),
+                           let image = ThemeArt.image(file, width: landscape ? 1366 : 1024) {
+                            Image(uiImage: image).resizable().scaledToFit()
+                        }
                     }
                 }
+                .ignoresSafeArea()
+                .statusBarHidden()
                 .contentShape(Rectangle()).onTapGesture { shown = false }
                 .accessibilityElement(children: .ignore).accessibilityLabel("Maquette du thème").accessibilityAddTraits(.isButton)
                 .accessibilityAction { shown = false }
@@ -387,7 +398,7 @@ private struct MockupEgg: ViewModifier {
 }
 
 extension View {
-    func mockupEgg(_ scene: ThemeScene) -> some View { modifier(MockupEgg(file: scene.mockup)) }
+    func mockupEgg(_ theme: String) -> some View { modifier(MockupEgg(theme: theme)) }
 }
 
 /// Corbeille : nombre affiché, et rappel de la vider.

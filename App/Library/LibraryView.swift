@@ -234,6 +234,10 @@ struct LibraryView: View {
                             }
                         }
                         .padding(.horizontal, 20).ignoresSafeArea(.container, edges: [.top, .bottom])
+                    } else if let home = homeLook(width: geo.size.width) {
+                        // Mise en page propre au thème : elle va d'un bord à l'autre, la marge est dans la page.
+                        main(home: home, width: geo.size.width, top: geo.safeAreaInsets.top)
+                            .padding(.horizontal, HomeLook.margin - 6).ignoresSafeArea(.container, edges: [.top, .bottom])
                     } else if landscape {
                         HStack(alignment: .top, spacing: Atelier.gap) {
                             sidebar.frame(width: 248)
@@ -440,6 +444,11 @@ struct LibraryView: View {
         patternsEnabled && width >= ThemeScene.minimumWidth ? themes.effectiveTheme.scene : nil
     }
 
+    /// Accueil à mise en page propre du thème affiché, aux mêmes conditions.
+    private func homeLook(width: CGFloat) -> HomeLook? {
+        patternsEnabled && width >= ThemeScene.minimumWidth ? themes.effectiveTheme.home : nil
+    }
+
     @ViewBuilder
     private var libraryBackdrop: some View {
         if PersonalPadLibrary.isAvailable {
@@ -485,6 +494,7 @@ struct LibraryView: View {
                     Text(space == .manga ? "漫画 · lecture de manga" : "教科書 · atelier de lecture").font(Atelier.font(11)).foregroundStyle(Atelier.textTertiary)
                 }
             }
+            .mockupEgg(themes.effectiveTheme.id)
     }
 
     private var libraryRows: some View {
@@ -769,6 +779,7 @@ struct LibraryView: View {
 
     private var compactTitle: some View {
         Text(verbatim: spaceTitle).font(Atelier.display(22)).foregroundStyle(Atelier.textPrimary).lineLimit(1)
+            .mockupEgg(themes.effectiveTheme.id)
     }
 
     private var compactFilter: some View {
@@ -954,6 +965,28 @@ struct LibraryView: View {
         }
     }
 
+    /// Les mêmes commandes, pour les accueils à mise en page propre (`HomeLook`).
+    private var homeContent: HomeContent {
+        let study = model.documents.filter { !$0.isInMangaSpace }.count
+        return HomeContent(
+            space: space, count: filtered.count, studyCount: study, mangaCount: model.documents.count - study,
+            filter: $filter, search: $search, selecting: selecting,
+            reviewCount: space == .manga ? nil : review.counts.total, trashCount: model.trashedDocuments.count,
+            notesCount: model.notesToReview, notesMark: AnyView(dueMark(model.noteDueBadge)),
+            resume: resumeItems, folders: currentFolder == nil ? folderLayout.tiles : [], monitor: monitorVisible,
+            full: currentFolder == nil && search.isEmpty, dashboardIcon: dashboardIcon,
+            review: { showReview = true }, dictionary: { showDictionary = true },
+            lexicon: space == .study ? { showLexicon = true } : nil, notes: { ChatWindow.shared.notes = true },
+            conversations: ownerUnlocked ? { ChatWindow.shared.listing = true } : nil,
+            dashboard: { statsTapped() }, dashboardGone: { cancelStatsBurst() },
+            trash: { showTrash = true }, settings: { showSettings = true }, show: { showSpace($0) },
+            newFolder: { folderName = ""; folderNaming = .create(moving: []) },
+            toggleSelecting: model.documents.isEmpty ? nil : { selecting.toggle(); if !selecting { batch = BatchDeletion() } },
+            importFiles: { showImportOptions = true }, importDrive: { showDrive = true }, merge: { showMerge = true },
+            imagesToPDF: space == .manga ? nil : { showImagesToPDF = true },
+            openFolder: { showFolder($0.id) }, folderMenu: { AnyView(folderMenu($0)) })
+    }
+
     private var resumeItems: [LibraryDocument] {
         ResumeRow.documents(tabs: model.tabs.ids, all: model.documents, manga: space == .manga, dismissed: ResumeRow.dismissed(resumeDismissed))
     }
@@ -963,18 +996,20 @@ struct LibraryView: View {
         currentFolder == nil && filter == .all && search.isEmpty && !selecting && (space != .manga || !resumeItems.isEmpty)
     }
 
+    private func showSpace(_ value: LibrarySpace) {
+        guard space != value else { return }
+        selecting = false
+        openFolderId = nil
+        batch = BatchDeletion()
+        captureAppearance()
+        space = value
+        themes.showLibrarySpace(value)
+    }
+
     private func spaceTab(_ value: LibrarySpace, title: String, icon: String) -> some View {
         let on = space == value
         let count = model.documents.filter { $0.isInMangaSpace == (value == .manga) }.count
-        return Button {
-            guard !on else { return }
-            selecting = false
-            openFolderId = nil
-            batch = BatchDeletion()
-            captureAppearance()
-            space = value
-            themes.showLibrarySpace(value)
-        } label: {
+        return Button { showSpace(value) } label: {
             Label { Text(ui: "\(title) · \(count)") } icon: { Image(systemName: icon) }
                 .font(Atelier.font(14, weight: .semibold))
                 .padding(.horizontal, 14).padding(.vertical, 9)
@@ -1005,14 +1040,16 @@ struct LibraryView: View {
         }
     }
 
-    private func main(scene: ThemeScene? = nil, width: CGFloat = 0, top: CGFloat = 0, hasSide: Bool = false) -> some View {
+    private func main(scene: ThemeScene? = nil, home: HomeLook? = nil, width: CGFloat = 0, top: CGFloat = 0, hasSide: Bool = false) -> some View {
         // Le moniteur a toujours sa place, jamais posé sur le contenu : colonne de droite de l'accueil illustré
         // (`HomeSide`), colonne à lui quand il est déroulé, sinon sa ligne en haut de la liste.
         // Fenêtre étroite : la ligne, même déroulée ; une colonne de 300 pt y cacherait des commandes.
-        let monitorColumn = monitorVisible && monitorDetailed && scene == nil && width >= Self.monitorWidth + 480
-        let monitorRow = monitorVisible && !hasSide && !monitorColumn
+        let ownHeader = scene != nil || home != nil
+        let monitorColumn = monitorVisible && monitorDetailed && !ownHeader && width >= Self.monitorWidth + 480
+        let monitorRow = monitorVisible && !hasSide && !monitorColumn && home == nil
+        let room = home == nil ? Self.shadowRoom : HomeLook.margin
         return VStack(alignment: .leading, spacing: Atelier.gap) {
-            if scene == nil { newHeader }
+            if !ownHeader { newHeader }
             if monitorRow {
                 ResourceMonitorPanel(expandsDown: true, fillsWidth: true, showsActivities: model.openDocumentId == nil)
                     .padding(.top, top).transition(.opacity)
@@ -1020,7 +1057,7 @@ struct LibraryView: View {
             ZStack(alignment: .topTrailing) {
                 VStack(alignment: .leading, spacing: Atelier.gap) {
                     let empty = filtered.isEmpty && folderLayout.tiles.isEmpty && currentFolder == nil
-                    if empty && scene == nil {
+                    if empty && !ownHeader {
                         emptyState
                     } else {
                         ScrollViewReader { proxy in
@@ -1029,12 +1066,22 @@ struct LibraryView: View {
                                 VStack(alignment: .leading, spacing: 18) {
                                 // Accueil illustré : le bandeau défile avec la liste ; la recherche y reste même sans résultat.
                                 if let scene { themedHeader(scene, width: width, top: monitorRow ? 0 : top) }
+                                if let home {
+                                    Group {
+                                        switch home {
+                                        case .chrome: ChromeHeader(content: homeContent, width: width, top: top)
+                                        }
+                                    }
+                                    .padding(.bottom, -8)
+                                }
                                 if empty { emptyState.frame(minHeight: 320) }
                                 // Sections « Manuels », « Livres », « Non classés » (recette 1.3.2 (61), E5) : chacune s'allonge
                                 // avec ses documents, les suivantes descendent d'autant.
                                 // À gauche, sous les titres : centrée (défaut), la grille s'en décalait dès que les colonnes
                                 // atteignaient 220 pt (portrait ; NOxygen59, 13/12/2026).
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 180, maximum: 220), spacing: 22)], alignment: .leading, spacing: 26) {
+                                LazyVGrid(columns: [home.map { GridItem(.adaptive(minimum: $0.cardWidth, maximum: 320), spacing: 16) }
+                                                    ?? GridItem(.adaptive(minimum: 180, maximum: 220), spacing: 22)],
+                                          alignment: .leading, spacing: home == nil ? 26 : 14) {
                                     if let folder = currentFolder {
                                         // Dossier ouvert (PLAN-T5-001, E2) : ses documents seulement, en une section.
                                         Section {
@@ -1045,7 +1092,7 @@ struct LibraryView: View {
                                             openFolderHeader(folder)
                                         }
                                     } else {
-                                    if !folderLayout.tiles.isEmpty {
+                                    if home == nil, !folderLayout.tiles.isEmpty {
                                         // Dossiers en tête de l'espace (DEC-T5-08 : ordre alphabétique de la base).
                                         Section {
                                             ForEach(folderLayout.tiles) { tile in
@@ -1077,6 +1124,8 @@ struct LibraryView: View {
                                                 documentCard(document)
                                             }
                                         } header: {
+                                            // Une seule catégorie : le titre de la liste suffit aux accueils à mise en page propre.
+                                            if home == nil || sections.count > 1 {
                                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                                 AtelierLabel(section.title, tint: space == .manga ? Atelier.Tint.japanese : section.category == .textbook ? Atelier.Tint.read
                                                              : section.category == .book ? Atelier.Tint.annotate : Atelier.textTertiary)
@@ -1084,10 +1133,12 @@ struct LibraryView: View {
                                                 Spacer()
                                             }
                                             .padding(.top, 8)
+                                            }
                                         }
                                     }
                                     }
                                 }
+                                .environment(\.homeLook, home)
                                 .padding(.vertical, 6)
                                 .background(GeometryReader { grid in
                                     Color.clear.preference(key: LibraryCardPositions.self,
@@ -1095,16 +1146,16 @@ struct LibraryView: View {
                                 })
                                 }
                                 // Place des cartes du bas sous le dernier livre.
-                                .padding(.bottom, scene != nil && showsHomeCards ? HomeDock.height(resume: !resumeItems.isEmpty && !resumeCollapsed, review: space != .manga && !reviewCollapsed) + 58 : scene != nil ? 34 : 0)
+                                .padding(.bottom, scene != nil && showsHomeCards ? HomeDock.height(resume: !resumeItems.isEmpty && !resumeCollapsed, review: space != .manga && !reviewCollapsed) + 58 : ownHeader ? 34 : 0)
                                 .background(GeometryReader { page in
                                     Color.clear.preference(key: LibraryCardPositions.self,
                                         value: [Self.pagePosition: page.frame(in: .named("library-grid"))])
                                 })
                                 // Le défilement coupe à son bord : place pour l'ombre des couvertures, reprise dehors.
-                                .padding(.horizontal, Self.shadowRoom)
+                                .padding(.horizontal, room)
                             }
                             .coordinateSpace(name: "library-grid")
-                            .padding(.horizontal, -Self.shadowRoom)
+                            .padding(.horizontal, -room)
                             .id(PersonalPadLibrary.isAvailable ? displayedSpace.rawValue : "")
                             .onAppear {
                                 if let anchor = scrollAnchors[displayedSpace], filtered.contains(where: { $0.id == anchor }) {
@@ -1134,7 +1185,7 @@ struct LibraryView: View {
                                 }
                             }
                         }
-                        if selecting { selectionBar.padding(.bottom, scene != nil ? 24 : 0) }
+                        if selecting { selectionBar.padding(.bottom, ownHeader ? 24 : 0) }
                     }
                 }
                 // Moniteur déroulé : les documents s'arrêtent avant lui.
@@ -1224,9 +1275,9 @@ struct LibraryView: View {
         .overlay(alignment: .topLeading) {
             if document.isInMangaSpace {
                 // Format fixe pour un .cbz ; simple rangement pour un PDF.
-                mangaMark(archive: document.isComicArchive).allowsHitTesting(false)
+                mangaMark(archive: document.isComicArchive).modifier(HomeMarkInset()).allowsHitTesting(false)
             } else if let category = document.category, studyCategoriesDiffer {
-                categoryMark(category).allowsHitTesting(false)
+                categoryMark(category).modifier(HomeMarkInset()).allowsHitTesting(false)
             }
         }
         // L'indicateur reste au-dessus du bouton lui-même. Dans le contenu du
@@ -1234,13 +1285,13 @@ struct LibraryView: View {
         // bibliothèque après un redémarrage (constaté sur iPad, 30/10/2026).
         .overlay(alignment: .topTrailing) {
             if selecting {
-                selectionMark(batch.selected.contains(document.id))
+                selectionMark(batch.selected.contains(document.id)).modifier(HomeMarkInset())
                     .allowsHitTesting(false)
             }
         }
         // Nouvelle présentation : repère des livres déjà ouverts (onglet) ou proposés dans « Reprendre ».
         .overlay(alignment: .topTrailing) {
-            if !selecting { resumeMark(document).allowsHitTesting(false) }
+            if !selecting { resumeMark(document).modifier(HomeMarkInset()).allowsHitTesting(false) }
         }
         .background {
             if PersonalPadLibrary.isAvailable {
@@ -1589,17 +1640,37 @@ private struct AnalysisProgressLine: View {
     }
 }
 
+/// Repère posé sur la couverture : décalé du cadre de la carte, dans un accueil à mise en page propre.
+private struct HomeMarkInset: ViewModifier {
+    @Environment(\.homeLook) private var home
+    func body(content: Content) -> some View { content.padding(home?.markInset ?? 0) }
+}
+
 /// Carte de document : couverture, titre, progression façon cartouche de plan.
 struct DocumentCard: View {
     @EnvironmentObject private var model: AppModel
     let document: LibraryDocument
     @State private var image: UIImage?
+    @Environment(\.homeLook) private var home
 
     private var progress: Double {
         Double(min(document.lastPageIndex + 1, document.pageCount)) / Double(max(document.pageCount, 1))
     }
 
     var body: some View {
+        Group {
+            switch home {
+            case .chrome:
+                ChromeCard(document: document, image: image)
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 4) }
+            case nil: standard
+            }
+        }
+        .onAppear(perform: load)
+        .onChange(of: document.id) { _ in load() }
+    }
+
+    private var standard: some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .topTrailing) {
                 if Theme.current.scene != nil {
@@ -1646,8 +1717,6 @@ struct DocumentCard: View {
             }
             AnalysisProgressLine(documentId: document.id)
         }
-        .onAppear(perform: load)
-        .onChange(of: document.id) { _ in load() }
     }
 
     private func load() {

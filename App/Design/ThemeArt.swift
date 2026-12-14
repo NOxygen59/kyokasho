@@ -33,6 +33,12 @@ enum ThemeArt {
         return result
     }
 
+    /// Planche du thème, montrée par trois touchers ; `nil` : thème sans planche, ou copie du code sans images.
+    static func board(_ theme: String, landscape: Bool) -> String? {
+        let file = "\(theme)-planche-\(landscape ? "paysage" : "portrait").jpg"
+        return url(file) == nil ? nil : file
+    }
+
     static func clear() { cache.removeAllObjects() }
 }
 
@@ -68,8 +74,6 @@ struct ThemeScene: Equatable {
     let reader: [Placed]
     /// Images de la colonne de droite de l'accueil, de haut en bas : autant qu'il en tient.
     let side: [Side]
-    /// Maquette d'origine du thème, montrée par trois touchers sur ses images.
-    let mockup: String
     struct Side: Equatable {
         let file: String
         /// Largeur, en part de la colonne.
@@ -107,8 +111,7 @@ struct ThemeScene: Equatable {
                Side(file: "koi-chevaux.png", width: 0.82, degrees: -2, alignment: .leading),
                Side(file: "koi-cheval.png", width: 0.96, degrees: 2),
                Side(file: "koi-grue50.png", width: 0.84, degrees: -1.5, alignment: .leading),
-               Side(file: "koi-cascade.png", width: 0.7, degrees: 1.5, alignment: .trailing)],
-        mockup: "koi-maquette.jpg")
+               Side(file: "koi-cascade.png", width: 0.7, degrees: 1.5, alignment: .trailing)])
 }
 
 extension Theme {

@@ -65,7 +65,7 @@ class NewLayoutWiringTests(unittest.TestCase):
         # Recette 1.6.6 : le fond dessiné du thème est aussi celui de la nouvelle présentation.
         self.assertNotIn("Atelier.canvas.ignoresSafeArea() } else { libraryBackdrop }", home)
         self.assertIn("                libraryBackdrop\n", home)
-        self.assertRegex(home, r"VStack\(alignment: \.leading, spacing: Atelier\.gap\) \{\s*if scene == nil \{ newHeader \}\n")
+        self.assertRegex(home, r"VStack\(alignment: \.leading, spacing: Atelier\.gap\) \{\s*if !ownHeader \{ newHeader \}\n")
         # Les outils d'import passent par le menu « Importer » de l'en-tête.
         header = home.split("private var newHeader: some View {", 1)[1].split("private func spaceTab", 1)[0]
         for action in ("showImportOptions = true", "showDrive = true", "showMerge = true", "showImagesToPDF = true"):
@@ -86,8 +86,8 @@ class NewLayoutWiringTests(unittest.TestCase):
         home, themed = source("Library/LibraryView.swift"), source("Library/ThemedHome.swift")
         # Le moniteur a sa place (colonne, ligne ou colonne à lui) : jamais posé sur le contenu.
         self.assertIn("HomeSide(scene: scene, width: side, monitor: monitorVisible)", home)
-        self.assertIn("scene == nil && width >= Self.monitorWidth + 480", home)
-        self.assertIn("let monitorRow = monitorVisible && !hasSide && !monitorColumn", home)
+        self.assertIn("!ownHeader && width >= Self.monitorWidth + 480", home)
+        self.assertIn("let monitorRow = monitorVisible && !hasSide && !monitorColumn && home == nil", home)
         self.assertNotIn("main()", home)
         selection = home.split("private var selectionBar: some View {", 1)[1].split("private var selectionCount", 1)[0]
         self.assertIn("ScrollView(.horizontal", selection)
@@ -103,8 +103,10 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertEqual(home.count("TrashReminder.badge("), 3)
         self.assertIn('count > limit ? "\\(limit)+" : "\\(count)"', themed)
         self.assertIn("guard !Self.reminded else { return }", themed)
-        # Trois touchers sur les images : la maquette.
+        # Trois touchers sur les images ou le titre : la planche, dans le sens de l'écran.
         self.assertIn("onTapGesture(count: 3)", themed)
+        self.assertIn("ThemeArt.board(theme, landscape: landscape)", themed)
+        self.assertEqual(home.count(".mockupEgg(themes.effectiveTheme.id)"), 2)
         # Fond choisi, même celui d'origine : avant le décor, pour un livre comme pour toute l'app.
         self.assertIn("document.settingsOverride.background == nil && ThemeScene.readerActive(settings)", source("Reader/ReaderController+Display.swift"))
         self.assertIn("if reader.showsThemeDecor {", source("Reader/ReaderScreen.swift"))
@@ -127,6 +129,30 @@ class NewLayoutWiringTests(unittest.TestCase):
         # Ouverture directe : pas de film.
         self.assertIn(".modifier(HomeLaunch())", home)
         self.assertIn("LaunchFilm.cancel()", themed)
+
+    def test_own_layout_homes_keep_every_command(self):
+        home, controls = source("Library/LibraryView.swift"), source("Library/HomeControls.swift")
+        content = home.split("private var homeContent: HomeContent {", 1)[1].split("    private var resumeItems", 1)[0]
+        for command in ("showReview = true", "showDictionary = true", "showLexicon = true", "ChatWindow.shared.notes = true",
+                        "ChatWindow.shared.listing = true", "statsTapped()", "cancelStatsBurst()", "showTrash = true",
+                        "showSettings = true", "showSpace($0)", "folderNaming = .create(moving: [])", "selecting.toggle()",
+                        "showImportOptions = true", "showDrive = true", "showMerge = true", "showImagesToPDF = true",
+                        "showFolder($0.id)", "folderMenu($0)"):
+            self.assertIn(command, content)
+        # Chaque mise en page pose tous les groupes de commandes, le conseil, le moniteur et les deux blocs repliables.
+        for theme in ("ChromeHome",):
+            page = source(f"Library/{theme}.swift")
+            for part in ("HomeTabs(", "HomeSystem(", "HomeFilters(", "HomeSpaces(", "HomeTools(", "HomeFolders(",
+                         "LocalAIEnergyCard(", "ResourceMonitorPanel(", ".mockupEgg(", "ResumeRow.collapsedKey",
+                         "HomeDock.reviewCollapsedKey", "ResumeRow.remove(", "HomeDock.reviewLabel(count)"):
+                self.assertIn(part, page)
+        self.assertIn("patternsEnabled && width >= ThemeScene.minimumWidth ? themes.effectiveTheme.home : nil", home)
+        self.assertIn("@Binding var searching: Bool", controls)  # un `@State` s'y perdait au changement de disposition
+        # L'image d'une carte déborde de son cadre : elle ne prend aucun toucher.
+        self.assertIn(".allowsHitTesting(false)", source("Library/ChromeHome.swift").split("private var art: some View", 1)[1])
+        # Zones touchables de 44 points.
+        self.assertEqual(controls.count("minHeight: 44"), 2)
+        self.assertIn("width: 44, height: 44", controls)
 
     def test_home_sidebar_keeps_every_command(self):
         home = source("Library/LibraryView.swift")

@@ -12,8 +12,10 @@ Les sections datées d'avant le 14/12/2026 ci-dessous restent comme historique.
 
 | Élément | Rôle |
 |---|---|
-| `ThemeScene` (`ThemeArt.swift`) | composition d'un thème : image du bandeau, cartes du bas, images de droite (`side`), décor du lecteur, maquette. Koï, thème de base, est le pilote ; les douze autres suivent |
-| `HomeDock`, `HomeSide` (`ThemedHome.swift`) | bas de l'accueil : reprise et révision se replient **séparément** en pilules ; colonne de droite : moniteur à place fixe, puis images entières du thème. Trois touchers sur une image : la maquette (`MockupEgg`) |
+| `ThemeScene` (`ThemeArt.swift`) | composition d'un thème : image du bandeau, cartes du bas, images de droite (`side`), décor du lecteur. Koï seul ; les autres thèmes ont leur propre mise en page (`HomeLook`) |
+| `HomeLook`, `HomeContent`, `HomeSkin` (`HomeControls.swift`) | accueils à mise en page propre. `HomeContent` porte une fois toutes les données et commandes ; `HomeSkin`, les couleurs des commandes ; chaque thème n'écrit que sa disposition et sa carte. Premier : `ChromeHome.swift` |
+| `GlyphText`, `GlyphNumber` | titres et chiffres en images, pour une police absente d'iOS ; sans l'image (chinois, copie publique), police de titre du thème |
+| `HomeDock`, `HomeSide` (`ThemedHome.swift`) | bas de l'accueil : reprise et révision se replient **séparément** en pilules ; colonne de droite : moniteur à place fixe, puis images entières du thème. Trois touchers sur une image, ou sur le titre d'un thème sans accueil illustré : la planche du thème, dans le sens de l'écran (`MockupEgg`, fichiers `<id>-planche-paysage.jpg` et `-portrait.jpg`) |
 | `TrashReminder` | nombre sur la corbeille, « 10+ » au-delà de dix, rappel une fois par lancement |
 | `ThemedHome.swift` | briques de l'accueil illustré ; affiché à partir de 760 pt et avec les motifs actifs, sinon l'accueil habituel |
 | `appearance.readerDecor` | « Décor autour des pages » : images sous les pages du lecteur, jamais devant une commande ; une couleur de fond choisie pour la lecture passe avant |

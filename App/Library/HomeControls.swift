@@ -1,0 +1,384 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import ReaderCore
+import SwiftUI
+
+/// Accueil à mise en page propre d'un thème (14/12/2026). Koï garde la sienne (`ThemeScene`).
+enum HomeLook: String {
+    case chrome
+
+    var skin: HomeSkin { .chrome }
+    /// Cartes de la grille : largeur la plus petite, et écarts.
+    var cardWidth: CGFloat { 240 }
+    /// Marge de la page, de chaque côté.
+    static let margin: CGFloat = 36
+    /// Décalage des repères posés sur une carte (catégorie, sélection), quand la couverture a un cadre.
+    var markInset: CGFloat { 9 }
+}
+
+extension Theme {
+    var home: HomeLook? { HomeLook(rawValue: id) }
+}
+
+private struct HomeLookKey: EnvironmentKey {
+    static let defaultValue: HomeLook? = nil
+}
+
+extension EnvironmentValues {
+    /// Accueil affiché autour d'une carte de document.
+    var homeLook: HomeLook? {
+        get { self[HomeLookKey.self] }
+        set { self[HomeLookKey.self] = newValue }
+    }
+}
+
+/// Habillage des commandes d'un accueil : les dispositions changent d'un thème à l'autre, pas les commandes.
+struct HomeSkin {
+    let ink: Color
+    let secondary: Color
+    let selectedFill: LinearGradient
+    let selectedInk: Color
+    let badge: Color
+    let panel: LinearGradient
+    let edge: LinearGradient
+    let progress: LinearGradient
+    let track: Color
+    /// Rayon des commandes : la moitié de leur hauteur pour des capsules.
+    let radius: CGFloat
+    /// Rayon du cadre d'une couverture.
+    let coverRadius: CGFloat
+}
+
+/// Données et commandes de l'accueil, prêtes à être posées dans la mise en page d'un thème.
+struct HomeContent {
+    let space: LibrarySpace
+    let count: Int
+    let studyCount: Int
+    let mangaCount: Int
+    let filter: Binding<LibraryView.Filter>
+    let search: Binding<String>
+    let selecting: Bool
+    /// `nil` : pas de révision dans cet espace (manga).
+    let reviewCount: Int?
+    let trashCount: Int
+    let notesCount: Int
+    let notesMark: AnyView
+    let resume: [LibraryDocument]
+    let folders: [LibraryFolderLayout.Tile]
+    let monitor: Bool
+    /// Accueil complet : ni dossier ouvert ni recherche, qui montrent leurs résultats sans défiler.
+    let full: Bool
+    let dashboardIcon: String
+
+    let review: () -> Void
+    let dictionary: () -> Void
+    /// `nil` : commande absente de cet espace ou de ce mode.
+    let lexicon: (() -> Void)?
+    let notes: () -> Void
+    let conversations: (() -> Void)?
+    let dashboard: () -> Void
+    let dashboardGone: () -> Void
+    let trash: () -> Void
+    let settings: () -> Void
+    let show: (LibrarySpace) -> Void
+    let newFolder: () -> Void
+    let toggleSelecting: (() -> Void)?
+    let importFiles: () -> Void
+    let importDrive: () -> Void
+    let merge: () -> Void
+    let imagesToPDF: (() -> Void)?
+    let openFolder: (LibraryFolder) -> Void
+    let folderMenu: (LibraryFolder) -> AnyView
+}
+
+extension View {
+    func homePanel(_ skin: HomeSkin, radius: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background(shape.fill(skin.panel)).overlay { shape.strokeBorder(skin.edge, lineWidth: Atelier.border(1)).allowsHitTesting(false) }
+    }
+}
+
+/// Commande à texte : onglet, filtre, espace ou action principale.
+struct HomeCommand: View {
+    let skin: HomeSkin
+    let title: String
+    var icon: String?
+    var count = 0
+    var selected = false
+    var padding: CGFloat = 12
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { HomeCommandLabel(skin: skin, title: title, icon: icon, count: count, selected: selected, padding: padding) }
+            .buttonStyle(PressScale())
+            .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+struct HomeCommandLabel: View {
+    let skin: HomeSkin
+    let title: String
+    var icon: String?
+    var count = 0
+    var selected = false
+    var padding: CGFloat = 12
+
+    var body: some View {
+        HStack(spacing: 7) {
+            if let icon { Image(systemName: icon) }
+            Text(verbatim: title).lineLimit(1).fixedSize()
+            if count > 0 { HomeBadge(text: "\(count)") }
+        }
+        .font(Atelier.font(14, weight: .semibold))
+        .padding(.horizontal, padding).frame(minWidth: 44, minHeight: 44)
+        .foregroundStyle(selected ? skin.selectedInk : skin.ink)
+        .background { if selected { RoundedRectangle(cornerRadius: skin.radius, style: .continuous).fill(skin.selectedFill) } }
+        .contentShape(Rectangle())
+    }
+}
+
+/// Commande à icône seule ; `framed` : sur son propre fond.
+struct HomeIcon: View {
+    let skin: HomeSkin
+    let icon: String
+    let label: String
+    var framed = false
+    var selected = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(Atelier.font(16, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .foregroundStyle(selected ? skin.selectedInk : skin.ink)
+                .background { if selected { RoundedRectangle(cornerRadius: skin.radius, style: .continuous).fill(skin.selectedFill) } }
+                .modifier(Framed(skin: skin, on: framed && !selected))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScale()).accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private struct Framed: ViewModifier {
+        let skin: HomeSkin
+        let on: Bool
+        func body(content: Content) -> some View {
+            if on { content.homePanel(skin, radius: skin.radius) } else { content }
+        }
+    }
+}
+
+/// Révisions, Dictionnaire, Lexique, Notes.
+struct HomeTabs: View {
+    let content: HomeContent
+    let skin: HomeSkin
+    var body: some View {
+        HStack(spacing: 2) {
+            if let count = content.reviewCount {
+                HomeCommand(skin: skin, title: String(localized: "Révisions"), count: count, action: content.review)
+                HomeCommand(skin: skin, title: String(localized: "Dictionnaire"), action: content.dictionary)
+            }
+            if let lexicon = content.lexicon { HomeCommand(skin: skin, title: String(localized: "Lexique"), action: lexicon) }
+            HomeCommand(skin: skin, title: String(localized: "Notes"), count: content.notesCount, action: content.notes)
+                .overlay(alignment: .topTrailing) { content.notesMark.scaleEffect(0.75).allowsHitTesting(false) }
+        }
+    }
+}
+
+/// Conversations, tableau de bord, corbeille, réglages.
+struct HomeSystem: View {
+    let content: HomeContent
+    let skin: HomeSkin
+    var body: some View {
+        HStack(spacing: 2) {
+            if let conversations = content.conversations {
+                HomeIcon(skin: skin, icon: "bubble.left.and.bubble.right", label: String(localized: "Conversations"), action: conversations)
+            }
+            HomeIcon(skin: skin, icon: content.dashboardIcon, label: String(localized: "Tableau de bord"), action: content.dashboard)
+                .onDisappear(perform: content.dashboardGone)
+            HomeIcon(skin: skin, icon: "trash", label: content.trashCount == 0
+                     ? String(localized: "Corbeille") : String(localized: "Corbeille") + ", \(content.trashCount)", action: content.trash)
+                .overlay(alignment: .topTrailing) {
+                    if content.trashCount > 0 {
+                        HomeBadge(text: TrashReminder.badge(content.trashCount)).scaleEffect(0.9).offset(x: 3).allowsHitTesting(false)
+                    }
+                }
+            HomeIcon(skin: skin, icon: "gearshape", label: String(localized: "Réglages"), action: content.settings)
+        }
+    }
+}
+
+/// Tous, En cours, Drive.
+struct HomeFilters: View {
+    let content: HomeContent
+    let skin: HomeSkin
+    var body: some View {
+        HStack(spacing: 2) {
+            item(.all, String(localized: "Tous"))
+            item(.inProgress, String(localized: "En cours"))
+            item(.drive, String(localized: "Drive"))
+        }
+    }
+
+    private func item(_ value: LibraryView.Filter, _ title: String) -> some View {
+        HomeCommand(skin: skin, title: title, selected: content.filter.wrappedValue == value) { content.filter.wrappedValue = value }
+    }
+}
+
+/// Livres & Manuels, Manga.
+struct HomeSpaces: View {
+    let content: HomeContent
+    let skin: HomeSkin
+    var body: some View {
+        HStack(spacing: 4) {
+            item(.study, String(localized: "Livres & Manuels"), "books.vertical", content.studyCount)
+            item(.manga, String(localized: "Manga"), "book", content.mangaCount)
+        }
+    }
+
+    private func item(_ value: LibrarySpace, _ title: String, _ icon: String, _ count: Int) -> some View {
+        HomeCommand(skin: skin, title: "\(title) · \(count)", icon: icon, selected: content.space == value) { content.show(value) }
+    }
+}
+
+/// Recherche (une loupe, puis son champ), nouveau dossier, sélection, import.
+struct HomeTools: View {
+    let content: HomeContent
+    let skin: HomeSkin
+    /// Gardé par l'en-tête : dans un `ViewThatFits`, chaque disposition aurait le sien, et le champ se refermerait aussitôt.
+    @Binding var searching: Bool
+    @FocusState private var focused: Bool
+
+    private var open: Bool { searching || !content.search.wrappedValue.isEmpty }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if open {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                    TextField("Rechercher", text: content.search).focused($focused).submitLabel(.search)
+                    Button {
+                        content.search.wrappedValue = ""
+                        searching = false
+                    } label: { Image(systemName: "xmark").frame(width: 36, height: 44).contentShape(Rectangle()) }
+                        .buttonStyle(PressScale()).accessibilityLabel("Fermer la recherche")
+                }
+                .font(Atelier.font(14, weight: .medium)).foregroundStyle(skin.ink)
+                .padding(.leading, 14).frame(width: 200, height: 44).homePanel(skin, radius: skin.radius)
+                .onAppear { focused = searching }
+            } else {
+                HomeIcon(skin: skin, icon: "magnifyingglass", label: String(localized: "Rechercher"), framed: true) { searching = true }
+            }
+            HomeIcon(skin: skin, icon: "folder.badge.plus", label: String(localized: "Nouveau dossier"), framed: true, action: content.newFolder)
+            if let toggle = content.toggleSelecting {
+                HomeIcon(skin: skin, icon: content.selecting ? "checkmark" : "checklist",
+                         label: content.selecting ? String(localized: "Terminé") : String(localized: "Sélectionner"),
+                         framed: true, selected: content.selecting, action: toggle)
+            }
+            Menu {
+                Button(action: content.importFiles) { Label("Fichiers", systemImage: "folder") }
+                Button(action: content.importDrive) { Label("Google Drive", systemImage: "externaldrive.badge.icloud") }
+                Divider()
+                Button(action: content.merge) { Label("Fusionner des PDF", systemImage: "doc.on.doc") }
+                if let images = content.imagesToPDF {
+                    Button(action: images) { Label("Images vers PDF", systemImage: "photo.on.rectangle.angled") }
+                }
+            } label: {
+                HomeCommandLabel(skin: skin, title: String(localized: "Importer"), icon: "plus", selected: true, padding: 16).fixedSize()
+            }
+            // Un menu garde sinon sa largeur d'avant quand la recherche s'ouvre : « Impor ».
+            .fixedSize().id(open)
+        }
+    }
+}
+
+/// Dossiers de l'espace, sur une ligne qui défile.
+struct HomeFolders: View {
+    let content: HomeContent
+    let skin: HomeSkin
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                Text(verbatim: String(localized: "Dossiers") + " · \(content.folders.count)").textCase(.uppercase)
+                    .font(Atelier.font(13, weight: .heavy)).tracking(0.8).foregroundStyle(skin.ink).lineLimit(1).fixedSize()
+                    .padding(.trailing, 4)
+                ForEach(content.folders) { tile in
+                    Button { content.openFolder(tile.folder) } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "folder")
+                            Text(verbatim: tile.folder.name).lineLimit(1).frame(maxWidth: 220).fixedSize()
+                            Text(verbatim: "\(tile.documents.count)").foregroundStyle(skin.secondary)
+                        }
+                        .font(Atelier.font(13, weight: .semibold)).foregroundStyle(skin.ink)
+                        .padding(.horizontal, 12).frame(minHeight: 44)
+                        .homePanel(skin, radius: skin.radius).contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressScale())
+                    .contextMenu { if !content.selecting { content.folderMenu(tile.folder) } }
+                }
+            }
+        }
+    }
+}
+
+/// Progression d'une lecture, aux couleurs du thème.
+struct HomeSkinProgress: View {
+    let skin: HomeSkin
+    let value: Double
+    var height: CGFloat = 4
+    var body: some View {
+        GeometryReader { geo in
+            Capsule().fill(skin.track)
+            Capsule().fill(skin.progress).frame(width: max(height, geo.size.width * value))
+        }
+        .frame(height: height).accessibilityHidden(true)
+    }
+}
+
+extension LibraryDocument {
+    var readingProgress: Double { Double(min(lastPageIndex + 1, pageCount)) / Double(max(pageCount, 1)) }
+}
+
+/// Nombre composé avec des chiffres en image : police Anybody, absente d'iOS. Sans les images, la police de titre du thème.
+struct GlyphNumber: View {
+    let value: Int
+    let size: CGFloat
+    let color: Color
+    var body: some View {
+        let glyphs = String(value).map { ThemeArt.image("anybody-\($0).png", width: 60) }
+        Group {
+            if glyphs.contains(where: { $0 == nil }) {
+                Text(verbatim: "\(value)").font(Atelier.display(size)).lineLimit(1).fixedSize()
+            } else {
+                HStack(spacing: 0) {
+                    ForEach(glyphs.indices, id: \.self) { index in
+                        if let glyph = glyphs[index] {
+                            Image(uiImage: glyph).renderingMode(.template).resizable().scaledToFit().frame(height: size * 1.1)
+                        }
+                    }
+                }
+            }
+        }
+        .foregroundStyle(color)
+        .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: "\(value)"))
+    }
+}
+
+/// Texte fixe en image, dans la langue de l'app ; sans image (chinois, copie publique), `fallback`.
+struct GlyphText<Fallback: View>: View {
+    let file: String
+    let text: String
+    let height: CGFloat
+    var template = false
+    @ViewBuilder let fallback: () -> Fallback
+    static var language: String { String((Bundle.main.preferredLocalizations.first ?? "fr").prefix(2)) }
+    var body: some View {
+        if let image = ThemeArt.image(file, width: height * 4) {
+            Image(uiImage: image).renderingMode(template ? .template : .original).resizable().scaledToFit().frame(height: height)
+                .accessibilityLabel(Text(verbatim: text))
+        } else {
+            fallback()
+        }
+    }
+}

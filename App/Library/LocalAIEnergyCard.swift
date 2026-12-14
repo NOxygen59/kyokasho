@@ -9,6 +9,10 @@ import SwiftUI
 struct LocalAIEnergyCard: View {
     static let acknowledgedKey = "ai.energyNoticeAcknowledged"
 
+    /// Accueil d'un thème : sans fond (`plain`), ou sur le panneau du thème.
+    var plain = false
+    var skin: HomeSkin?
+
     @AppStorage(LocalAIEnergyCard.acknowledgedKey) private var acknowledged = false
     @ObservedObject private var center = AITaskCenter.shared
     @ObservedObject private var analysis = DocumentAnalysisService.shared
@@ -47,8 +51,8 @@ struct LocalAIEnergyCard: View {
                         dismiss
                     }
                 }
-                .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 4)
-                .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
+                .padding(.leading, plain ? 4 : 14).padding(.trailing, 6).padding(.vertical, skin == nil ? 4 : 0)
+                .modifier(Frame(plain: plain, skin: skin))
                 .transition(.opacity)
             case .activeOnBattery:
                 Label("IA locale en cours sur batterie", systemImage: "bolt.batteryblock")
@@ -65,6 +69,16 @@ struct LocalAIEnergyCard: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in
             updateBattery()
+        }
+    }
+
+    private struct Frame: ViewModifier {
+        let plain: Bool
+        let skin: HomeSkin?
+        func body(content: Content) -> some View {
+            if plain { content } else if let skin { content.homePanel(skin, radius: skin.radius) } else {
+                content.background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
+            }
         }
     }
 
