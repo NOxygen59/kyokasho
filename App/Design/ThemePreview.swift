@@ -4,21 +4,21 @@
 import SwiftUI
 
 /// Échantillon natif réutilisé par le sélecteur et les planches de contrôle visuel. Il n'écrit aucun réglage.
-/// Toutes ses valeurs viennent de la palette et du style fournis, jamais du choix global en cours.
+/// Toutes ses valeurs viennent du thème fourni, jamais du choix global en cours.
 struct ThemePreview: View {
     let theme: Theme
-    var style: AppStyle?
+    private var style: AppStyle { theme.style }
     var selected = false
 
-    private var corner: CGFloat { 18 * (style?.cornerScale ?? 1) }
+    private var corner: CGFloat { 18 * style.cornerScale }
     private var japaneseFace: String {
-        style?.fontDesign == .serif || style == nil ? "HiraMinProN-W3" : "HiraginoSans-W6"
+        style.fontDesign == .serif ? "HiraMinProN-W3" : "HiraginoSans-W6"
     }
-    private var design: Font.Design { style?.fontDesign ?? .default }
+    private var design: Font.Design { style.fontDesign }
 
     var body: some View {
         ZStack {
-            ThemeBackdrop(theme: theme, style: style)
+            ThemeBackdrop(theme: theme)
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 5) {
@@ -30,7 +30,7 @@ struct ThemePreview: View {
                         }
                     }
                     Spacer()
-                    Image(systemName: selected ? "checkmark.circle.fill" : (style?.symbol ?? theme.symbol))
+                    Image(systemName: selected ? "checkmark.circle.fill" : theme.symbol)
                         .font(.system(size: 23, weight: .light, design: design)).foregroundStyle(theme.read)
                 }
                 Spacer(minLength: 0)
@@ -47,19 +47,19 @@ struct ThemePreview: View {
                 }
                 .padding(12)
                 .background {
-                    let shape = StyledPanelShape(radius: corner * 0.65, kind: style?.panelShape ?? .rounded)
-                    if style?.panelFill == .glass {
+                    let shape = StyledPanelShape(radius: corner * 0.65, kind: style.panelShape)
+                    if style.panelFill == .glass {
                         shape.fill(.ultraThinMaterial).overlay(shape.fill(theme.surface.opacity(0.55)))
                     } else {
                         shape.fill(theme.surfaceHigh)
-                            .atelierShadow(opacity: 0.20, radius: 8, y: 4, style: style ?? .atelier, tint: theme.shadowTint)
+                            .atelierShadow(opacity: 0.20, radius: 8, y: 4, style: style, tint: theme.shadowTint)
                     }
                 }
                 .overlay {
-                    let shape = StyledPanelShape(radius: corner * 0.65, kind: style?.panelShape ?? .rounded)
-                    shape.strokeBorder(edge, lineWidth: style?.borderScale ?? 1)
-                    if style?.panelEdge == .doubleLine {
-                        shape.inset(by: 4).strokeBorder(theme.read.opacity(0.4), lineWidth: (style?.borderScale ?? 1) * 0.5)
+                    let shape = StyledPanelShape(radius: corner * 0.65, kind: style.panelShape)
+                    shape.strokeBorder(edge, lineWidth: style.borderScale)
+                    if style.panelEdge == .doubleLine {
+                        shape.inset(by: 4).strokeBorder(theme.read.opacity(0.4), lineWidth: style.borderScale * 0.5)
                     }
                 }
             }
@@ -72,7 +72,7 @@ struct ThemePreview: View {
     }
 
     private var edge: Color {
-        switch style?.panelEdge {
+        switch style.panelEdge {
         case .ink: return theme.ink
         case .glow, .doubleLine: return theme.read.opacity(0.85)
         default: return theme.separator

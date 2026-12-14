@@ -78,14 +78,8 @@ enum Atelier {
         let size = scaled(size), design = design ?? AppStyle.current.fontDesign
         return .system(size: size, weight: weight, design: design)
     }
-    static func display(_ size: CGFloat) -> Font {
-        switch AppStyle.current.id {
-        case "swiss", "brutalism": return font(size, weight: .heavy)
-        case "cyberpunk", "synthwave": return font(size, weight: .bold)
-        case "wabisabi", "luxury", "glass": return font(size, weight: .regular)
-        default: return font(size, weight: .semibold)
-        }
-    }
+    /// Titre d'écran, dans la police du thème.
+    static func display(_ size: CGFloat) -> Font { AppStyle.current.titleFont(scaled(size)) }
     /// Petites étiquettes en capitales espacées, style plan d'architecte.
     static var label: Font { font(11, weight: .semibold).width(.expanded) }
     static var mono: Font { font(13, weight: .medium, design: .monospaced) }

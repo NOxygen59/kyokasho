@@ -37,12 +37,16 @@ final class LibrarySpaceTests: XCTestCase {
                                                        document: .manga, available: ["night"], enabled: false), "general")
     }
 
-    /// Recette iPad 1.5.0, point 2.2 : la palette choisie passe en tête, puis reprend sa place.
-    func testSelectedPaletteCardMovesFirstAndReturns() {
-        let all = ["a", "b", "c"]
-        XCTAssertEqual(SpacePaletteOrder.cards(all: all, selected: nil), ["", "a", "b", "c"])
-        XCTAssertEqual(SpacePaletteOrder.cards(all: all, selected: "c"), ["c", "", "a", "b"])
-        XCTAssertEqual(SpacePaletteOrder.cards(all: all, selected: "b"), ["b", "", "a", "c"])
-        XCTAssertEqual(SpacePaletteOrder.cards(all: all, selected: "retired"), ["", "a", "b", "c"])
+    /// Décision du 14/12/2026 : un ancien thème enregistré devient le nouveau, partout où il était choisi ; une seconde
+    /// lecture n'écrit plus rien, et un choix valide, absent ou retiré n'est pas touché.
+    func testRetiredThemesAreReplacedOnce() {
+        var stored = ["theme.id": "papier", LibrarySpace.manga.paletteKey: "sakura", "style.id": "brutalism"]
+        let changes = ThemeMigration.changes { stored[$0] }
+        XCTAssertEqual(changes, ["theme.id": "koi", LibrarySpace.manga.paletteKey: "rose"])
+        stored.merge(changes) { $1 }
+        XCTAssertEqual(ThemeMigration.changes { stored[$0] }, [:])
+        XCTAssertEqual(ThemeMigration.changes { ["theme.id": "showa", LibrarySpace.study.paletteKey: "genko"][$0] }, [:])
+        XCTAssertEqual(ThemeMigration.replacements.count, 13)
+        XCTAssertTrue(Set(ThemeMigration.replacements.values).isDisjoint(with: ThemeMigration.replacements.keys))
     }
 }

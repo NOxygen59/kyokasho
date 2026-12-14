@@ -43,20 +43,6 @@ struct StyledPanelShape: InsettableShape {
             p.addLine(to: CGPoint(x: box.minX, y: box.minY + cut))
             p.closeSubpath()
             return p
-        case .organic:
-            let wide = min(r * 1.4, limit), narrow = r * 0.4
-            var p = Path()
-            p.move(to: CGPoint(x: box.minX + wide, y: box.minY))
-            p.addLine(to: CGPoint(x: box.maxX - narrow, y: box.minY))
-            p.addQuadCurve(to: CGPoint(x: box.maxX, y: box.minY + narrow), control: CGPoint(x: box.maxX, y: box.minY))
-            p.addLine(to: CGPoint(x: box.maxX, y: box.maxY - wide))
-            p.addQuadCurve(to: CGPoint(x: box.maxX - wide, y: box.maxY), control: CGPoint(x: box.maxX, y: box.maxY))
-            p.addLine(to: CGPoint(x: box.minX + narrow, y: box.maxY))
-            p.addQuadCurve(to: CGPoint(x: box.minX, y: box.maxY - narrow), control: CGPoint(x: box.minX, y: box.maxY))
-            p.addLine(to: CGPoint(x: box.minX, y: box.minY + wide))
-            p.addQuadCurve(to: CGPoint(x: box.minX + wide, y: box.minY), control: CGPoint(x: box.minX, y: box.minY))
-            p.closeSubpath()
-            return p
         }
     }
 }

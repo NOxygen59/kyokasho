@@ -146,39 +146,42 @@ final class StyleTokensGuardTests: XCTestCase {
         XCTAssertTrue(root.contains("AnalysisDurationBanner()"))
     }
 
-    /// La liste demandée reste complète : un oubli dans `all` rendrait un style impossible à choisir.
-    func testStylePickerContainsEveryRequestedStyle() throws {
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../../../App/Design/Styles.swift").standardizedFileURL
-        let source = try String(contentsOf: file, encoding: .utf8)
-        let expected = [("atelier", "atelier"), ("brutalism", "brutalism"), ("glass", "glass"),
-                        ("synthwave", "synthwave"), ("swiss", "swiss"), ("wabisabi", "wabiSabi"),
-                        ("clay", "clay"), ("neumorphism", "neumorphism"), ("ethereal", "ethereal"),
-                        ("minimalism", "minimalism"), ("editorial", "editorial"), ("luxury", "luxury"),
-                        ("victorian", "victorian"), ("maximalism", "maximalism"), ("cybercore", "cybercore"),
-                        ("cyberpunk", "cyberpunk"), ("y2k", "y2k"), ("pixel", "pixel"),
-                        ("scrapbook", "scrapbook"), ("sketch", "sketch"), ("bohemian", "bohemian"),
-                        ("surrealism", "surrealism"), ("bento", "bento")]
-        for (id, symbol) in expected {
-            XCTAssertTrue(source.contains("AppStyle(id: \"\(id)\""), "Style absent : \(id)")
-            XCTAssertTrue(source.contains(".\(symbol)"), "Style non exposé dans AppStyle.all : \(id)")
-        }
+    /// Décision de NOxygen59 (14/12/2026) : un thème choisi décide de tout, aucun style ne se règle à part.
+    func testThemeIsTheOnlyAppearanceChoice() throws {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../App").standardizedFileURL
+        let themes = try String(contentsOf: app.appendingPathComponent("Design/Themes.swift"), encoding: .utf8)
+        for gone in ["style.id", "select(style:", "AppStyle.all", "showa"] { XCTAssertFalse(themes.contains(gone), gone) }
+        let styles = try String(contentsOf: app.appendingPathComponent("Design/Styles.swift"), encoding: .utf8)
+        XCTAssertTrue(styles.contains("static var current: AppStyle { Theme.current.style }"))
+        let migration = try XCTUnwrap(themes.range(of: "Self.migrateStoredThemes()"))
+        let read = try XCTUnwrap(themes.range(of: "string(forKey: \"theme.id\")"))
+        XCTAssertLessThan(migration.lowerBound, read.lowerBound, "Remplacer les anciens thèmes avant de lire le choix")
     }
 
-    /// Revue Claude de 05108d3 : un univers n'impose pas son fond à toutes les palettes, et aucun aperçu n'utilise un
-    /// symbole absent d'iOS 16 (nom en simple chaîne : ni le compilateur ni un rendu Mac ne le voient).
-    func testPaletteKeepsItsBackdropAndSymbolsExistOnIOS16() throws {
-        let design = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../../../App/Design").standardizedFileURL
-        let backdrop = try String(contentsOf: design.appendingPathComponent("ThemeBackdrop.swift"), encoding: .utf8)
-        let imposed = try XCTUnwrap(backdrop.range(of: "private var effectiveBackdrop"))
-        let end = try XCTUnwrap(backdrop.range(of: "default: return theme.backdrop"))
-        let cases = backdrop[imposed.upperBound..<end.lowerBound]
-        for id in ["atelier", "wabisabi", "swiss", "brutalism", "synthwave", "luxury"] {
-            XCTAssertFalse(cases.contains("\"\(id)\""), "\(id) ne doit pas imposer son fond")
+    /// Polices et symboles des thèmes : seuls des noms vérifiés pour iOS 16.0 sont admis. Ni le compilateur ni le Mac ne
+    /// signalent une police ou un symbole absent de l'iPad (Riso, recette 1.6.6).
+    func testThemeFontsAndSymbolsExistOnIOS16() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../App/Design/Themes.swift").standardizedFileURL
+        let source = try String(contentsOf: file, encoding: .utf8)
+        func found(_ pattern: String) throws -> Set<String> {
+            let regex = try NSRegularExpression(pattern: pattern)
+            return Set(regex.matches(in: source, range: NSRange(source.startIndex..., in: source)).compactMap {
+                Range($0.range(at: 1), in: source).map { String(source[$0]) }
+            })
         }
-        let themes = try String(contentsOf: design.appendingPathComponent("Themes.swift"), encoding: .utf8)
-        XCTAssertFalse(themes.contains("return \"sun.horizon\""))
+        let fonts = try found(#"\.named\("([^"]+)"\)"#)
+        XCTAssertEqual(fonts, ["HoeflerText-Black", "HoeflerText-BlackItalic", "Cochin-Bold", "Futura-Bold", "Baskerville",
+                               "Rockwell-Bold", "Copperplate-Bold", "AmericanTypewriter-Bold", "BodoniSvtyTwoITCTT-Bold",
+                               "Didot-Italic"])
+        let symbols = try found(#"case "[a-z]+": return "([^"]+)""#)
+        let known: Set<String> = ["bird", "bolt.fill", "chair.lounge", "circle.circle", "circle.grid.3x3.fill",
+                                      "circle.hexagongrid", "cloud", "drop", "flame", "leaf", "leaf.fill",
+                                      "moon.haze", "pencil.line", "photo.artframe", "scribble.variable", "scroll",
+                                      "seal", "shield", "square.grid.3x3", "sun.max", "tram", "water.waves"]
+        XCTAssertFalse(symbols.isEmpty)
+        XCTAssertEqual(symbols.subtracting(known), [], "Symbole à vérifier pour iOS 16.0 avant de l'ajouter ici")
     }
 
     /// Recette 1.6.6 (ligne 2) : Riso invisible sur l'iPad. Un contour de glyphe n'a pas de police de secours : une police
@@ -196,7 +199,7 @@ final class StyleTokensGuardTests: XCTestCase {
 
     /// Fichier → nombre d'usages permis, chacun vérifié à la main le 29/10/2026.
     private let allowed: [String: Int] = [
-        "Design/Styles.swift": 1,            // voile du style Atelier
+        "Design/Styles.swift": 2,            // voile par défaut, graisse `.black` des titres larges
         "Design/Themes.swift": 3,            // encres par défaut des palettes nuit
         "Design/ThemeBackdrop.swift": 1,     // dessin du fond « collines », propre à ce motif
         "Reader/ResourceMonitor.swift": 2,   // masque de dégradé (opacité seulement)
@@ -249,7 +252,7 @@ final class StyleTokensGuardTests: XCTestCase {
         XCTAssertEqual(try count(#"\.atelierShadow\("#), ["Design/Atelier.swift": 3, "Design/ThemePreview.swift": 1, "Library/LibraryView.swift": 1])
         XCTAssertEqual(try count(#"\.background\(\.[A-Za-z]+Material"#), [:], "Matière en dur : utiliser Atelier.material")
         // Fond dessiné du thème (motifs) et trait posé sur la page.
-        XCTAssertEqual(try count(#"lineWidth: [0-9]"#), ["Design/ThemeBackdrop.swift": 13, "Reader/ReaderScreen.swift": 1],
+        XCTAssertEqual(try count(#"lineWidth: [0-9]"#), ["Design/ThemeBackdrop.swift": 5, "Reader/ReaderScreen.swift": 1],
                        "Bordure en dur : utiliser Atelier.border(_:)")
     }
 

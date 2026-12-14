@@ -420,7 +420,7 @@ struct LibraryView: View {
     @ViewBuilder
     private var libraryBackdrop: some View {
         if PersonalPadLibrary.isAvailable {
-            ThemeBackdrop(theme: themes.effectiveTheme, style: themes.style)
+            ThemeBackdrop(theme: themes.effectiveTheme)
                 .id(themes.effectiveTheme.id)
                 .ignoresSafeArea()
         } else {

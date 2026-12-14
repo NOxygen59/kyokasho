@@ -29,13 +29,6 @@ class NewLayoutWiringTests(unittest.TestCase):
             for key in ('"theme.id"', '"style.id"', "paletteKey"):
                 self.assertNotIn(key, text, f"{path} ne doit pas écrire {key}")
 
-    def test_paper_theme_is_new_and_washi_is_unchanged(self):
-        themes = source("Design/Themes.swift")
-        self.assertIn('id: "papier"', themes)
-        self.assertRegex(themes, r"static let all: \[Theme\] = \[[^\]]*\.papier")
-        washi = themes.split("static let washi = Theme(", 1)[1].split(")\n", 1)[0]
-        self.assertNotIn("isLight: true", washi)
-
     def test_reader_has_only_the_new_chrome(self):
         reader = source("Reader/ReaderScreen.swift")
         self.assertIn("newChrome(filmstripTrailing: trailing, width: documentWidth, webAllowed: webAllowed)", reader)

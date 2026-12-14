@@ -1,6 +1,666 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Chrome liquide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liquid chrome"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chrome liquide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "液态铬"
+          }
+        }
+      }
+    },
+    "Koï": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koi"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koï"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "锦鲤"
+          }
+        }
+      }
+    },
+    "Estampe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woodblock print"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estampe"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浮世绘"
+          }
+        }
+      }
+    },
+    "Corbeau": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raven"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corbeau"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "乌鸦"
+          }
+        }
+      }
+    },
+    "Overdrive": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overdrive"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overdrive"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超载"
+          }
+        }
+      }
+    },
+    "Aquarelle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watercolor"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquarelle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "水彩"
+          }
+        }
+      }
+    },
+    "Herbier": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herbarium"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herbier"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "植物标本"
+          }
+        }
+      }
+    },
+    "Tokyo 1992": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokyo 1992"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokyo 1992"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "东京 1992"
+          }
+        }
+      }
+    },
+    "Blason": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coat of arms"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blason"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "纹章"
+          }
+        }
+      }
+    },
+    "Affiche rose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pink poster"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche rose"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粉色海报"
+          }
+        }
+      }
+    },
+    "Vermillon": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vermilion"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vermillon"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "朱红"
+          }
+        }
+      }
+    },
+    "Azur": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azure"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azur"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "碧空"
+          }
+        }
+      }
+    },
+    "Sceau": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sceau"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "印章"
+          }
+        }
+      }
+    },
+    "Métal liquide · bleu et rose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liquid metal · blue and pink"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Métal liquide · bleu et rose"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "液态金属 · 蓝与粉"
+          }
+        }
+      }
+    },
+    "Timbres et vagues · bleu et rouge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stamps and waves · blue and red"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timbres et vagues · bleu et rouge"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邮票与波浪 · 蓝与红"
+          }
+        }
+      }
+    },
+    "Papier d'estampe · indigo et brique": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Print paper · indigo and brick"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papier d'estampe · indigo et brique"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版画纸 · 靛蓝与砖红"
+          }
+        }
+      }
+    },
+    "Noir d'encre · rouge profond": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ink black · deep red"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noir d'encre · rouge profond"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "墨黑 · 深红"
+          }
+        }
+      }
+    },
+    "Nuit néon · rose et cyan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neon night · pink and cyan"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuit néon · rose et cyan"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "霓虹之夜 · 粉与青"
+          }
+        }
+      }
+    },
+    "Brume verte · feuilles et papier": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Green mist · leaves and paper"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brume verte · feuilles et papier"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "绿雾 · 叶与纸"
+          }
+        }
+      }
+    },
+    "Planches botaniques · bleu franc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botanical plates · bold blue"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planches botaniques · bleu franc"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "植物图版 · 纯蓝"
+          }
+        }
+      }
+    },
+    "Bleu de gare · lignes blanches": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Station blue · white lines"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bleu de gare · lignes blanches"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "车站蓝 · 白线"
+          }
+        }
+      }
+    },
+    "Nuit royale · or et bleu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Royal night · gold and blue"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuit royale · or et bleu"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "王室之夜 · 金与蓝"
+          }
+        }
+      }
+    },
+    "Magenta et violet · affiche tramée": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Magenta and violet · halftone poster"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Magenta et violet · affiche tramée"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "洋红与紫 · 网点海报"
+          }
+        }
+      }
+    },
+    "Rouge vif · noir d'imprimerie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bright red · printer's black"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rouge vif · noir d'imprimerie"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鲜红 · 印刷黑"
+          }
+        }
+      }
+    },
+    "Plein ciel · nuages et cyan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open sky · clouds and cyan"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plein ciel · nuages et cyan"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "晴空 · 云与青"
+          }
+        }
+      }
+    },
+    "Encre noire · rouge et vert acide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Black ink · red and acid green"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encre noire · rouge et vert acide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黑墨 · 红与荧光绿"
+          }
+        }
+      }
+    },
+    "Choisis ton thème.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose your theme."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisis ton thème."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择你的主题。"
+          }
+        }
+      }
+    },
+    "Un thème change tout : couleurs, formes, titres et décor. Les pages du manuel ne changent jamais.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A theme changes everything: colors, shapes, titles and decor. Textbook pages never change."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un thème change tout : couleurs, formes, titres et décor. Les pages du manuel ne changent jamais."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题会改变一切：颜色、形状、标题和装饰。教材页面永远不变。"
+          }
+        }
+      }
+    },
+    "Toute l'app": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole app"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toute l'app"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整个应用"
+          }
+        }
+      }
+    },
+    "Comme toute l'app": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same as the whole app"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comme toute l'app"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与整个应用相同"
+          }
+        }
+      }
+    },
     "Fiabilité non mesurée": {
       "localizations": {
         "en": {
@@ -2611,50 +3271,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "更多"
-          }
-        }
-      }
-    },
-    "Papier (encre bleue)": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Papier (encre bleue)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paper (blue ink)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "纸张（蓝墨）"
-          }
-        }
-      }
-    },
-    "Papier washi · encre bleue": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Papier washi · encre bleue"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Washi paper · blue ink"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "和纸 · 蓝墨"
           }
         }
       }
@@ -9347,72 +9963,6 @@
         }
       }
     },
-    "Comme la palette générale": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use the general palette"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comme la palette générale"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用全局配色"
-          }
-        }
-      }
-    },
-    "La palette générale s’applique aux espaces qui utilisent la carte de repli.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The general palette applies to spaces that use the fallback card."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La palette générale s’applique aux espaces qui utilisent la carte de repli."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全局配色适用于选择默认配色卡片的空间。"
-          }
-        }
-      }
-    },
-    "Thèmes par espace sur cet iPad": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Themes by space on this iPad"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thèmes par espace sur cet iPad"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此 iPad 上各空间的主题"
-          }
-        }
-      }
-    },
     "Palette générale": {
       "localizations": {
         "en": {
@@ -14099,72 +14649,6 @@
         }
       }
     },
-    "Angles carrés, grille et ombres décalées": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Square corners, grid and offset shadows"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Angles carrés, grille et ombres décalées"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "方形圆角、网格和错位阴影"
-          }
-        }
-      }
-    },
-    "Angles droits, traits épais, ombres dures": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Square corners, thick lines, hard shadows"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Angles droits, traits épais, ombres dures"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "直角、粗线、硬阴影"
-          }
-        }
-      }
-    },
-    "Angles vifs, néon et ombres franches": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sharp angles, neon and bold shadows"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Angles vifs, néon et ombres franches"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "锐利棱角、霓虹和鲜明阴影"
-          }
-        }
-      }
-    },
     "Animer les changements de fenêtre": {
       "localizations": {
         "en": {
@@ -14847,28 +15331,6 @@
         }
       }
     },
-    "Architecte (plan bleu)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Architect (blueprint)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Architecte (plan bleu)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "建筑师（蓝图）"
-          }
-        }
-      }
-    },
     "Archive UniDic inattendue (pas un .tar.gz).": {
       "localizations": {
         "en": {
@@ -14931,50 +15393,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "恢复存档不一致。"
-          }
-        }
-      }
-    },
-    "Ardoise marine · jaune solaire": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Navy slate · solar yellow"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ardoise marine · jaune solaire"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "海军石板 · 阳光黄"
-          }
-        }
-      }
-    },
-    "Argile et lin · mousse et rouille": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clay and linen · moss and rust"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Argile et lin · mousse et rouille"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "陶土与亚麻 · 苔绿与铁锈"
           }
         }
       }
@@ -15173,50 +15591,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已在 %@ 后停止"
-          }
-        }
-      }
-    },
-    "Atelier": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Atelier"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Atelier"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Atelier"
-          }
-        }
-      }
-    },
-    "Atelier (graphite)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Atelier (graphite)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Atelier (graphite)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Atelier（石墨）"
           }
         }
       }
@@ -16519,28 +16893,6 @@
         }
       }
     },
-    "Bento Grid": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bento Grid"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bento Grid"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bento Grid"
-          }
-        }
-      }
-    },
     "Bibliothèque": {
       "localizations": {
         "en": {
@@ -16717,28 +17069,6 @@
         }
       }
     },
-    "Bleu de Prusse · traits de craie": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prussian blue · chalk lines"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bleu de Prusse · traits de craie"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "普鲁士蓝 · 粉笔线条"
-          }
-        }
-      }
-    },
     "Bleu nuit": {
       "localizations": {
         "en": {
@@ -16779,28 +17109,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "区块“%@”未闭合。"
-          }
-        }
-      }
-    },
-    "Bohemian": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bohemian"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bohemian"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bohemian"
           }
         }
       }
@@ -17069,28 +17377,6 @@
         }
       }
     },
-    "Brutal (crème et encre)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brutal (cream and ink)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brutal (crème et encre)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "粗野（奶油与墨）"
-          }
-        }
-      }
-    },
     "Builds de diagnostic": {
       "localizations": {
         "en": {
@@ -17153,28 +17439,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "词典气泡更紧凑。"
-          }
-        }
-      }
-    },
-    "Bulles chromées, verre et couleur": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chrome bubbles, glass and color"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bulles chromées, verre et couleur"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "镀铬气泡、玻璃和色彩"
           }
         }
       }
@@ -19907,28 +20171,6 @@
         }
       }
     },
-    "Choisis ton style.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose your style."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisis ton style."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择你的风格。"
-          }
-        }
-      }
-    },
     "Choisis un paquet et un modèle dans les réglages des cartes.": {
       "localizations": {
         "en": {
@@ -20079,28 +20321,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "浅色（白纸）"
-          }
-        }
-      }
-    },
-    "Claymorphism": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claymorphism"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claymorphism"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claymorphism"
           }
         }
       }
@@ -20519,28 +20739,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 Intel Mac 上每页需要几分钟。处理器全速运行，风扇声音会很大，这是正常的。要停止，请点按左下角的 OvisOCR2 标签。"
-          }
-        }
-      }
-    },
-    "Conceptual Sketch": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conceptual Sketch"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conceptual Sketch"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conceptual Sketch"
           }
         }
       }
@@ -21931,28 +22129,6 @@
         }
       }
     },
-    "Couleurs fortes, relief et bord lumineux": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Strong colors, relief and glowing edge"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couleurs fortes, relief et bord lumineux"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "浓烈色彩、浮雕和发光边缘"
-          }
-        }
-      }
-    },
     "Couper la page en deux": {
       "localizations": {
         "en": {
@@ -22041,28 +22217,6 @@
         }
       }
     },
-    "Courbes oniriques et profondeur vitrée": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dreamlike curves and glassy depth"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Courbes oniriques et profondeur vitrée"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "梦幻曲线和玻璃质感纵深"
-          }
-        }
-      }
-    },
     "Couverture seule avant les doubles pages": {
       "localizations": {
         "en": {
@@ -22103,28 +22257,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "奶油色"
-          }
-        }
-      }
-    },
-    "Crème et encre · couleurs franches": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cream and ink · bold colors"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Crème et encre · couleurs franches"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "奶油与墨 · 鲜明色彩"
           }
         }
       }
@@ -22389,50 +22521,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "创建免费密钥（DeepL API Free）"
-          }
-        }
-      }
-    },
-    "Cybercore": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cybercore"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cybercore"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cybercore"
-          }
-        }
-      }
-    },
-    "Cyberpunk": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cyberpunk"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cyberpunk"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cyberpunk"
           }
         }
       }
@@ -24615,28 +24703,6 @@
         }
       }
     },
-    "Editorial Design": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Editorial Design"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Editorial Design"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Editorial Design"
-          }
-        }
-      }
-    },
     "Efface les résultats des moteurs OCR et leurs corrections manuelles ; la fiabilité du document devra être recalculée. Les lectures OvisOCR2, leurs traductions, les PDF, notes et cartes restent conservés.": {
       "localizations": {
         "en": {
@@ -25253,72 +25319,6 @@
         }
       }
     },
-    "Encre de charbon · laiton brossé": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Charcoal ink · brushed brass"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Encre de charbon · laiton brossé"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "炭墨 · 拉丝黄铜"
-          }
-        }
-      }
-    },
-    "Encre et or": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ink and gold"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Encre et or"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "墨与金"
-          }
-        }
-      }
-    },
-    "Encre et or, typographie élégante": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ink and gold, elegant typography"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Encre et or, typographie élégante"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "墨与金，优雅字体"
-          }
-        }
-      }
-    },
     "English": {
       "localizations": {
         "en": {
@@ -25865,28 +25865,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "试试其他单词或读音。"
-          }
-        }
-      }
-    },
-    "Ethereal": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ethereal"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ethereal"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ethereal"
           }
         }
       }
@@ -27761,28 +27739,6 @@
         }
       }
     },
-    "Formes sobres, aucun relief superflu": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sober shapes, no needless relief"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Formes sobres, aucun relief superflu"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "简洁造型，无多余浮雕"
-          }
-        }
-      }
-    },
     "Formules": {
       "localizations": {
         "en": {
@@ -28553,28 +28509,6 @@
         }
       }
     },
-    "Glassmorphism": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glassmorphism"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glassmorphism"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glassmorphism"
-          }
-        }
-      }
-    },
     "Glissement": {
       "localizations": {
         "en": {
@@ -28791,50 +28725,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Google 要求每个应用有自己的 ID。依次打开每一步，完成后勾选，然后在底部粘贴 ID。"
-          }
-        }
-      }
-    },
-    "Graphite profond · menthe patinée": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deep graphite · weathered mint"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Graphite profond · menthe patinée"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "深石墨 · 复古薄荷"
-          }
-        }
-      }
-    },
-    "Grille nette, angles droits, sans ombre": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clean grid, square corners, no shadow"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grille nette, angles droits, sans ombre"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清晰网格、直角、无阴影"
           }
         }
       }
@@ -29231,28 +29121,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "版本历史"
-          }
-        }
-      }
-    },
-    "Hiérarchie nette, serif éditoriale": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear hierarchy, editorial serif"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiérarchie nette, serif éditoriale"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "层次清晰，编辑感衬线"
           }
         }
       }
@@ -32073,28 +31941,6 @@
         }
       }
     },
-    "Lagon (jaune et ardoise)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lagoon (yellow and slate)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lagon (jaune et ardoise)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "泻湖（黄与石板）"
-          }
-        }
-      }
-    },
     "Laisse l'app ouverte. Étapes : OCR habituel, puis chaque modèle sur toutes les pages, puis le vote.": {
       "localizations": {
         "en": {
@@ -33037,28 +32883,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "服务器返回 %lld。"
-          }
-        }
-      }
-    },
-    "Le style donne les formes, les bordures, les ombres et les polices. Il propose sa palette ; tu peux en choisir une autre juste en dessous. Les pages du manuel ne changent jamais.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The style sets shapes, borders, shadows and fonts. It suggests its palette; you can choose another one just below. The textbook pages never change."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le style donne les formes, les bordures, les ombres et les polices. Il propose sa palette ; tu peux en choisir une autre juste en dessous. Les pages du manuel ne changent jamais."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "风格决定形状、边框、阴影和字体。它会推荐配色；也可在下方选择其他配色。教材页面绝不会改变。"
           }
         }
       }
@@ -34955,28 +34779,6 @@
         }
       }
     },
-    "Luxury Typography": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Luxury Typography"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Luxury Typography"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Luxury Typography"
-          }
-        }
-      }
-    },
     "MIT (Zhipu AI) — conversion MLX : mlx-community": {
       "localizations": {
         "en": {
@@ -35351,28 +35153,6 @@
         }
       }
     },
-    "Maximalism": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maximalism"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maximalism"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maximalism"
-          }
-        }
-      }
-    },
     "MeCab + UniDic-lite": {
       "localizations": {
         "en": {
@@ -35655,28 +35435,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "缩略图"
-          }
-        }
-      }
-    },
-    "Minimalism": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Minimalism"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Minimalism"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Minimalism"
           }
         }
       }
@@ -37265,28 +37023,6 @@
         }
       }
     },
-    "Neumorphism": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neumorphism"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neumorphism"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neumorphism"
-          }
-        }
-      }
-    },
     "No audio data in file: %@": {
       "localizations": {
         "en": {
@@ -38185,50 +37921,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "每天新卡片：%lld"
-          }
-        }
-      }
-    },
-    "Nuit violette · cyan et rose néon": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Violet night · neon cyan and pink"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nuit violette · cyan et rose néon"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "紫夜 · 霓虹青与粉"
-          }
-        }
-      }
-    },
-    "Nuit violette, bords néon": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Violet night, neon edges"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nuit violette, bords néon"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "紫夜，霓虹边缘"
           }
         }
       }
@@ -40983,28 +40675,6 @@
         }
       }
     },
-    "Palette": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Palette"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Palette"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "配色"
-          }
-        }
-      }
-    },
     "Palette du Pencil qui disparaissait.": {
       "localizations": {
         "en": {
@@ -41049,50 +40719,6 @@
         }
       }
     },
-    "Panneaux flottants, arrondis doux": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Floating panels, soft corners"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Panneaux flottants, arrondis doux"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "浮动面板，柔和圆角"
-          }
-        }
-      }
-    },
-    "Papier ancien · encre brune": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Old paper · brown ink"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Papier ancien · encre brune"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "旧纸 · 棕墨"
-          }
-        }
-      }
-    },
     "Papier blanc (couleurs gardées)": {
       "localizations": {
         "en": {
@@ -41133,50 +40759,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "白纸 · 石墨墨水"
-          }
-        }
-      }
-    },
-    "Papier découpé, couches et contraste": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cut paper, layers and contrast"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Papier découpé, couches et contraste"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "剪纸、层次和对比"
-          }
-        }
-      }
-    },
-    "Papier fibreux · encre et céladon": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fibrous paper · ink and celadon"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Papier fibreux · encre et céladon"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "纤维纸 · 墨与青瓷"
           }
         }
       }
@@ -42233,28 +41815,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "旋转页面"
-          }
-        }
-      }
-    },
-    "Pixel Art": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pixel Art"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pixel Art"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pixel Art"
           }
         }
       }
@@ -44503,28 +44063,6 @@
         }
       }
     },
-    "Relief doux, surfaces ton sur ton": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Soft relief, tone-on-tone surfaces"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Relief doux, surfaces ton sur ton"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "柔和浮雕，同色调表面"
-          }
-        }
-      }
-    },
     "Relire aussi les pages déjà lues": {
       "localizations": {
         "en": {
@@ -45911,28 +45449,6 @@
         }
       }
     },
-    "Rose poudré · nuit de printemps": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Powder pink · spring night"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rose poudré · nuit de printemps"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "粉雾 · 春夜"
-          }
-        }
-      }
-    },
     "Rouge": {
       "localizations": {
         "en": {
@@ -46725,50 +46241,6 @@
         }
       }
     },
-    "Sable (orange et crème)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sand (orange and cream)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sable (orange et crème)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "沙（橙与奶油）"
-          }
-        }
-      }
-    },
-    "Sable chaud · crème et terre cuite": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Warm sand · cream and terracotta"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sable chaud · crème et terre cuite"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暖沙 · 奶油与赤陶"
-          }
-        }
-      }
-    },
     "Saisis un kanji ou touche-en un dans une fiche pour voir ses lectures et ses sens.": {
       "localizations": {
         "en": {
@@ -46831,50 +46303,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "孔版（印刷海报）"
-          }
-        }
-      }
-    },
-    "Shōwa (kissaten rétro)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shōwa (retro kissaten)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shōwa (kissaten rétro)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "昭和（复古咖啡馆）"
-          }
-        }
-      }
-    },
-    "Kokuban (tableau de classe)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kokuban (classroom board)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kokuban (tableau de classe)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "黑板（教室）"
           }
         }
       }
@@ -46945,50 +46373,6 @@
         }
       }
     },
-    "Café des années 70 · moutarde et avocat": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1970s café · mustard and avocado"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Café des années 70 · moutarde et avocat"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "七十年代咖啡馆 · 芥末黄与牛油果绿"
-          }
-        }
-      }
-    },
-    "Tableau vert · craies de couleur": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Green board · coloured chalk"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tableau vert · craies de couleur"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "绿色黑板 · 彩色粉笔"
-          }
-        }
-      }
-    },
     "Bleu nuit · kanji en courbes de niveau": {
       "localizations": {
         "en": {
@@ -47007,28 +46391,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "午夜蓝 · 等高线汉字"
-          }
-        }
-      }
-    },
-    "Sakura (nuit de printemps)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sakura (spring night)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sakura (nuit de printemps)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "樱花（春夜）"
           }
         }
       }
@@ -47491,28 +46853,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "可靠的扫描件、双页"
-          }
-        }
-      }
-    },
-    "Scrapbook": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scrapbook"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scrapbook"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scrapbook"
           }
         }
       }
@@ -48947,28 +48287,6 @@
         }
       }
     },
-    "Surrealism": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Surrealism"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Surrealism"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Surrealism"
-          }
-        }
-      }
-    },
     "Survol et toucher du dictionnaire sur le bon mot.": {
       "localizations": {
         "en": {
@@ -49031,72 +48349,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已暂停（不再出现在复习中）"
-          }
-        }
-      }
-    },
-    "Swiss Design": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Swiss Design"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Swiss Design"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Swiss Design"
-          }
-        }
-      }
-    },
-    "Synthwave": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Synthwave"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Synthwave"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Synthwave"
-          }
-        }
-      }
-    },
-    "Synthwave (néon)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Synthwave (neon)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Synthwave (néon)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Synthwave（霓虹）"
           }
         }
       }
@@ -49277,28 +48529,6 @@
         }
       }
     },
-    "Sépia (papier ancien)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sepia (old paper)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sépia (papier ancien)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "棕褐（旧纸）"
-          }
-        }
-      }
-    },
     "Sépia nuit": {
       "localizations": {
         "en": {
@@ -49317,28 +48547,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "夜间棕褐"
-          }
-        }
-      }
-    },
-    "Sépia, cadres d'encre, serif classique": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sepia, ink frames, classic serif"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sépia, cadres d'encre, serif classique"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "棕褐、墨框、古典衬线"
           }
         }
       }
@@ -49981,28 +49189,6 @@
         }
       }
     },
-    "Terminal sombre, lignes techniques": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dark terminal, technical lines"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminal sombre, lignes techniques"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "深色终端，技术线条"
-          }
-        }
-      }
-    },
     "Terminé": {
       "localizations": {
         "en": {
@@ -50109,50 +49295,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "最近完成"
-          }
-        }
-      }
-    },
-    "Terre (wabi-sabi)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Earth (wabi-sabi)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terre (wabi-sabi)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大地（侘寂）"
-          }
-        }
-      }
-    },
-    "Terre chaude, serif et formes libres": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Warm earth, serif and free shapes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terre chaude, serif et formes libres"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暖土、衬线和自由造型"
           }
         }
       }
@@ -50923,28 +50065,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的阅读空间"
-          }
-        }
-      }
-    },
-    "Tons de terre, serif, formes douces": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Earth tones, serif, soft shapes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tons de terre, serif, formes douces"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大地色调、衬线、柔和造型"
           }
         }
       }
@@ -52115,28 +51235,6 @@
         }
       }
     },
-    "Trait d'étude, papier clair, chasse fixe": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Study line, light paper, monospace"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trait d'étude, papier clair, chasse fixe"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "草图线条、浅色纸张、等宽字体"
-          }
-        }
-      }
-    },
     "Transition": {
       "localizations": {
         "en": {
@@ -52287,28 +51385,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "可以重新下载。已读取的页面仍在缓存中。"
-          }
-        }
-      }
-    },
-    "Tuiles claires et panneaux compacts": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Light tiles and compact panels"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tuiles claires et panneaux compacts"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "浅色方块和紧凑面板"
           }
         }
       }
@@ -53765,50 +52841,6 @@
         }
       }
     },
-    "Verre flouté, formes arrondies": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frosted glass, rounded shapes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verre flouté, formes arrondies"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "磨砂玻璃，圆润造型"
-          }
-        }
-      }
-    },
-    "Verre léger, courbes aériennes": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Light glass, airy curves"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verre léger, courbes aériennes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "轻盈玻璃，空灵曲线"
-          }
-        }
-      }
-    },
     "Version": {
       "localizations": {
         "en": {
@@ -53937,28 +52969,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "绿色"
-          }
-        }
-      }
-    },
-    "Victorian": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Victorian"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Victorian"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Victorian"
           }
         }
       }
@@ -54337,28 +53347,6 @@
         }
       }
     },
-    "Volumes pastel, formes généreuses": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pastel volumes, generous shapes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Volumes pastel, formes généreuses"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "柔和色块，饱满造型"
-          }
-        }
-      }
-    },
     "Vote": {
       "localizations": {
         "en": {
@@ -54619,50 +53607,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "检查课程更新"
-          }
-        }
-      }
-    },
-    "Washi (papier et encre)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Washi (paper and ink)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Washi (papier et encre)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "和纸（纸与墨）"
-          }
-        }
-      }
-    },
-    "Y2K Aesthetic": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Y2K Aesthetic"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Y2K Aesthetic"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Y2K Aesthetic"
           }
         }
       }
