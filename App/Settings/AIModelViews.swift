@@ -783,13 +783,15 @@ struct QwenChatView: View {
     /// l'invite) et le ferme si le modèle s'arrête avant : arrêt, longueur maximale ou erreur (revue Codex 2).
     /// Rend l'avis à montrer si la longueur maximale a coupé la réponse ou la réflexion.
     private func receive(_ stream: AsyncThrowingStream<String, Error>, into index: Int) async throws -> String? {
-        if thinkingOn { messages[index].text += ChatThinking.start }
+        // Relevé au départ : les réglages peuvent changer « Réflexion » pendant la réponse.
+        let thinks = thinkingOn
+        if thinks { messages[index].text += ChatThinking.start }
         // Écrit huit fois par seconde au plus : chaque ajout remet en page toute la réponse, réflexion comprise.
         var pending = "", shown = Date()
         defer {
             if messages.indices.contains(index) {
                 messages[index].text += pending
-                if thinkingOn { messages[index].text = ChatThinking.closed(messages[index].text) }
+                if thinks { messages[index].text = ChatThinking.closed(messages[index].text) }
             }
         }
         do {
@@ -1296,13 +1298,14 @@ enum ShareSheetPresenter {
     }
 }
 
-/// Hauteur visible du chat et bas de son contenu, relevés ensemble.
+/// Place du chat à l'écran, gardée hors de l'état observé (voir `QwenChatView.scroll`).
 private final class ScrollPlace {
     var viewport = ChatViewport.Value()
     /// Fin de la conversation visible ou non avant le dernier changement de hauteur.
     var atEnd = true
 }
 
+/// Hauteur visible du chat et bas de son contenu, relevés ensemble.
 private struct ChatViewport: PreferenceKey {
     struct Value: Equatable {
         var end: CGFloat = 0

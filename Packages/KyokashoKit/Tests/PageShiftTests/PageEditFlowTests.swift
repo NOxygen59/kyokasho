@@ -344,16 +344,19 @@ extension PageShiftRecoveryTests {
                 read: { page, _ in String(repeating: "の", count: 100 + page) }, corrected: { _ in false }))
             before.rejectLoops(page: 0)
             before.rejectLoops(page: 1)
+            before.imageText = [0: ["図"], 1: ["表"]]
             try JSONEncoder().encode(before).write(to: url)
             try await PageShift.removePages(model, document: doc, pages: [0])
             XCTAssertEqual(try report().loops, [])
             XCTAssertEqual(try report().rejectedLoops.map(\.page), [0], "l'ancienne page 1, toujours signalée à tort")
+            XCTAssertEqual(try report().imageText, [0: ["表"]], "le texte des illustrations suit sa page")
             let removed = try XCTUnwrap(model.database.document(id: doc.id))
             try await PageShift.restorePages(model, document: removed, archiveId: try archiveId(model, doc))
             XCTAssertEqual(try report().loopCheck?.pending, [0])
             XCTAssertEqual(try report().loopCheck?.date, before.loopCheck?.date, "pas de nouvelle recherche complète")
             XCTAssertEqual(try report().rejectedLoops.map(\.page), [1])
             XCTAssertEqual(Set(try report().loopRejected?.map(\.page) ?? []), [0, 1])
+            XCTAssertEqual(try report().imageText, before.imageText)
         }
     }
 

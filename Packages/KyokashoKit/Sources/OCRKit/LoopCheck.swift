@@ -88,8 +88,9 @@ extension DocumentAnalysis {
     /// Ajoute une ligne à l'historique (20 gardées au plus).
     public mutating func recordLoops(_ event: LoopEvent) { loopEvents = Array(((loopEvents ?? []) + [event]).suffix(20)) }
 
-    /// Pages ajoutées, supprimées ou revenues : boucles (repérées, écartées, à réexaminer) et textes d'illustrations suivent. `target` rend `nil` pour
-    /// une page retirée ; `returned` : places des pages restaurées, dont les textes reviennent avec leur ancienne date.
+    /// Pages ajoutées, supprimées ou revenues : boucles (repérées, écartées, à réexaminer) et textes d'illustrations suivent.
+    /// `target` rend `nil` pour une page retirée ; `returned` : places des pages restaurées, dont les textes reviennent avec
+    /// leur ancienne date.
     public mutating func movePages(returned: [Int] = [], _ target: (Int) -> Int?) {
         func moved(_ loops: [RepetitionDetector.PageLoop]) -> [RepetitionDetector.PageLoop] {
             loops.compactMap { loop in target(loop.page).map { .init(page: $0, sources: loop.sources) } }.sorted { $0.page < $1.page }

@@ -131,7 +131,7 @@ struct OvisLoopsView: View {
                                 Text("p. \(document.pageLabel(loop.page))")
                                 Text(loop.sources.first?.finding.excerpt ?? "").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                                 Spacer(minLength: 8)
-                                Button("Remettre") { service.update(document.id) { $0.restoreLoops(page: loop.page) } }
+                                Button("Remettre") { change { $0.restoreLoops(page: loop.page) } }
                                     .buttonStyle(.bordered)
                                     .disabled(running != nil || searching != nil)
                             }
@@ -217,7 +217,7 @@ struct OvisLoopsView: View {
             }
             .buttonStyle(.bordered)
             .disabled(service.progress != nil || searching != nil)
-            Button { service.update(document.id) { $0.rejectLoops(page: loop.page) } } label: {
+            Button { change { $0.rejectLoops(page: loop.page) } } label: {
                 Image(systemName: "xmark").frame(width: 44, height: 36).contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
@@ -257,6 +257,12 @@ struct OvisLoopsView: View {
             Diagnostics.failure("boucles_texte_lecture", zone: .analyse, error: error, documentId: document.id)
             shown = ShownText(title: title, body: String(localized: "Ce texte n'a pas pu être lu."))
         }
+    }
+
+    /// Pages en cours d'ajout ou de suppression : leurs numéros changent, rien ne s'écrit dans le rapport entre-temps.
+    private func change(_ edit: (inout DocumentAnalysis) -> Void) {
+        guard !PageShift.isBusy(document.id) else { return }
+        service.update(document.id, edit)
     }
 
     private func search() {

@@ -59,8 +59,8 @@ REGIONS = {
         "    private static func installFiles(": "18dcf111b00e80ae0283b1c2ceac94c320fbce574e89a07652f4fdada198f7ae",
         "    private static func completeReplacement(": "09c0ff27abf67ebcec9b0c298aa80598e1a3531de73b588cf508894c9c310668",
         "    static func reconcile(": "887082029e5073ccfc9c26241de400499cce2a8f707b6d279103011aa75e3bac",
-        # Amendement R-8 (recette 1.7.0, 14/12/2026) : les pages en boucle suivent leur page, pages restaurées comprises, et leurs numéros sont vérifiés avant. Revue Codex du lot.
-        "    private static func prepareAndComplete(": "de7933372b62818d86c855307a4b297d5b16f74925c27c67d82a4428a505234c",
+        # Amendement R-8 (recette 1.7.0, 14/12/2026) : les pages en boucle suivent leur page, pages restaurées comprises, et leurs numéros sont vérifiés avant. Le texte des illustrations suit aussi. Revue Codex du lot.
+        "    private static func prepareAndComplete(": "ebc8639188f969733e2228c140de0f77d37b2934f2c3e530ef2435e7bb80c7fd",
         "    private static func save(": "40f841219e3e7fa243297246fbb541439df35df2aa4787d261a153510d6a3ca8",
         "    private static func shift(": "29f6c1c538c048d9895c4f1d6b3f6670fe33fee6ac7611a2c25d76a3530c2986",
         "    private static func run(": "e07547d56943a4caacd6f7831d625e6a66bd14c478eeca76f3b36a4b86b5afdd",
@@ -78,7 +78,7 @@ BASE_DELTAS = {
     "    private static func installFiles(": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "    private static func completeReplacement(": "6c296ddf4613914945767b3dbee72d6d77ad1b7296e24d0c5a5cf5d7e402b661",
     "    static func reconcile(": "338b8f44b6301d760a0592e076ce6ca56a9e070187ad4c6ac438200f85d2ed44",
-    "    private static func prepareAndComplete(": "c428dc3e4ac16d5abd9a922cc9fbbbd5b66ce29085d733858d5e6564241e46e2",
+    "    private static func prepareAndComplete(": "31db372054fe1eb8a05db8da8a3b026be0b4b2acb707b19eebdf3e1b8bd726f6",
     "    private static func save(": "09c829efd530069596bf4b185005ae49d37d2d89ab1fd8c37aa47e8f129adbbd",
     "    private static func shift(": "7021afad8c451291280fc56266a7445bf8522f1baa13d123f6c6f6dd912f249e",
 }

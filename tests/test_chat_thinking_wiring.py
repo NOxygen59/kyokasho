@@ -21,7 +21,7 @@ class ChatThinkingWiring(unittest.TestCase):
             self.assertIn(fragment, VIEW)
 
     def test_tags_written_around_model_output_only(self):
-        self.assertIn("if thinkingOn { messages[index].text += ChatThinking.start }", VIEW)
+        self.assertIn("let thinks = thinkingOn\n        if thinks { messages[index].text += ChatThinking.start }", VIEW)
         self.assertIn("messages[index].text = ChatThinking.closed(messages[index].text)", VIEW)
         self.assertEqual(VIEW.count("for try await chunk in chat.stream(prompt"), 0)
         self.assertIn("if m.role == .assistant { m.text = answerPart(m.text) }", VIEW)
