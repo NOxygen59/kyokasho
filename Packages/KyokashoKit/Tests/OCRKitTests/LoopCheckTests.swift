@@ -210,11 +210,26 @@ final class LoopCheckTests: XCTestCase {
         XCTAssertEqual(count("ovisocr2-0.md", "ovisocr2-10.md", "fr-0.md"), 3)
         XCTAssertEqual(count("ovisocr2-3.md", "ovisedit-3.md"), 0, "lecture cachée par sa correction")
         XCTAssertEqual(count("ovisocr2-3.md", "ovisedit-3.md", "en-3.md", "ovisocr2-13.md"), 2)
-        XCTAssertEqual(count("glmocr-1.md", ".DS_Store", "fr-1.txt"), 0)
+        XCTAssertEqual(count("glmocr-1.md", ".DS_Store", "fr-1.txt", "ovisocr2-01.md", "ovisocr2-.md"), 0)
         var check = LoopCheck(date: Date(), scan: scan([0: ["ovis": "本文です。"]]))
         XCTAssertEqual(check.examined, 1)
         check.replace([], with: scan([:]), texts: 0, checked: Date())
         XCTAssertEqual(check.examined, 0)
+    }
+
+    /// Relecture finale : la langue normalise les textes ; la changer refait l'examen, une horloge reculée aussi.
+    func testLanguageChangeChecksEveryText() {
+        let then = Date(timeIntervalSince1970: 1_000), now = then.addingTimeInterval(60)
+        var check = LoopCheck(date: then, scan: scan([:]), language: .automatic)
+        XCTAssertEqual(check.changes(language: .automatic, now: now), then)
+        XCTAssertEqual(check.changes(language: .japanese, now: now), .distantPast)
+        XCTAssertEqual(check.changes(language: .automatic, now: then.addingTimeInterval(-1)), .distantPast)
+        check.language = nil
+        XCTAssertEqual(check.changes(language: .japanese, now: now), .distantPast)
+        // L'exemple de Codex : deux variantes d'un même signe, une seule ligne une fois normalisée.
+        let raw = Array(repeating: "図の説明\n图の説明", count: 2).joined(separator: "\n")
+        XCTAssertNil(RepetitionDetector.find(in: raw))
+        XCTAssertNotNil(RepetitionDetector.find(in: JapaneseOCRText.normalize(raw)))
     }
 
     func testHistoryKeepsTheLastTwenty() {

@@ -22,14 +22,16 @@ extension DocumentAnalysisService {
         return found.dropping(reader: ModelSpec.ovisocr2.id) { DocumentAITextStore.hasCorrection(documentId: documentId, page: $0) }
     }
 
-    /// Recherche complète finie. `started` : un texte écrit pendant la recherche sera réexaminé. Faux : rien n'est publié,
+    /// Recherche complète finie. `started`, `language` : relevés au départ ; un texte écrit ou une langue changée pendant la
+    /// recherche sera réexaminé. Faux : rien n'est publié,
     /// la recherche est périmée (`search`, voir `beginLoopSearch`) ou le rapport n'a pas pu être enregistré.
-    func recordLoopSearch(_ scan: RepetitionDetector.Scan, started: Date, search: Int, documentId: String) -> Bool {
+    func recordLoopSearch(_ scan: RepetitionDetector.Scan, started: Date, language: OCRTargetLanguage, search: Int,
+                          documentId: String) -> Bool {
         guard loopSearches[documentId] == search, !PageShift.isBusy(documentId) else { return false }
         // Aucun texte : un livre jamais cherché reste sans rapport ; sinon l'ancien résultat ne vaut plus.
         if scan.examined == 0, scan.unreadable == 0, report(for: documentId)?.loopCheck == nil { return true }
         return update(documentId, creating: true) {
-            $0.loopCheck = LoopCheck(date: started, scan: scan, previous: $0.loopCheck)
+            $0.loopCheck = LoopCheck(date: started, scan: scan, language: language, previous: $0.loopCheck)
             $0.recordLoops(.init(date: started, kind: .search, pages: $0.loops.count))
         }
     }
@@ -38,10 +40,11 @@ extension DocumentAnalysisService {
     func refreshLoops(_ documentId: String) async {
         let search = loopSearches[documentId]
         guard let before = report(for: documentId)?.loopCheck, progress?.documentId != documentId, !PageShift.isBusy(documentId) else { return }
-        let started = Date()
+        let started = Date(), language = OCRTargetLanguage.forDocument(documentId)
+        let since = before.changes(language: language, now: started)
         let written: Set<Int>, texts: Int
         do {
-            (written, texts) = try await Task.detached { try DocumentAITextStore.pagesWritten(since: before.checked, documentId: documentId) }.value
+            (written, texts) = try await Task.detached { try DocumentAITextStore.pagesWritten(since: since, documentId: documentId) }.value
         } catch {
             Diagnostics.failure("boucles_actualisation", zone: .analyse, error: error, documentId: documentId, once: true)
             if loopSearches[documentId] == search, before.late != true, report(for: documentId)?.loopCheck == before {
@@ -59,6 +62,7 @@ extension DocumentAnalysisService {
             Diagnostics.failure("boucles_actualisation", zone: .analyse, error: CocoaError(.fileReadUnknown), documentId: documentId, once: true)
         }
         check.replace(pages, with: found, texts: texts, checked: before.checked)
+        check.language = language
         guard !written.isEmpty || check != before else { return }
         check.checked = started
         update(documentId) { $0.loopCheck = check }

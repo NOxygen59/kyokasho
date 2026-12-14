@@ -279,7 +279,7 @@ struct OvisLoopsView: View {
         let journey = DiagnosticJourney(.analyse, "boucles_recherche", ref: DiagnosticCenter.shared.ref(document.id))
         let search = service.beginLoopSearch(document.id)
         searching = Task {
-            let started = Date()
+            let started = Date(), language = OCRTargetLanguage.forDocument(document.id)
             let found = await DocumentAnalysisService.scanLoops(Array(0..<document.pageCount), documentId: document.id)
             // Arrêtée pour une relance ou par une nouvelle recherche : `searching` n'est plus la sienne.
             if Task.isCancelled {
@@ -287,7 +287,7 @@ struct OvisLoopsView: View {
                 return
             }
             nothingToRead = found.examined == 0 && found.unreadable == 0
-            guard service.recordLoopSearch(found, started: started, search: search, documentId: document.id) else {
+            guard service.recordLoopSearch(found, started: started, language: language, search: search, documentId: document.id) else {
                 // Livre effacé ou pages déplacées : recherche périmée. Sinon le rapport refuse l'écriture, déjà dit à l'écran.
                 if service.loopSearches[document.id] == search, !PageShift.isBusy(document.id) {
                     _ = journey.fail("boucles_enregistrement", cause: .ecriture)

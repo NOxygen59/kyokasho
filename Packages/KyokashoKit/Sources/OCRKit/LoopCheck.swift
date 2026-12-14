@@ -22,9 +22,14 @@ public struct LoopCheck: Codable, Sendable, Equatable {
     /// La dernière actualisation n'a pas pu savoir quels textes ont changé : le résultat gardé peut dater.
     public var late: Bool?
 
+    /// Langue de lecture du livre à cet examen : elle normalise les textes, donc peut révéler ou cacher une boucle sans
+    /// qu'aucun fichier change (relecture finale Codex).
+    public var language: OCRTargetLanguage?
+
     /// `previous` : résultat d'avant, gardé pour les seuls textes que cette recherche n'a pas pu lire.
-    public init(date: Date, scan: RepetitionDetector.Scan, previous: LoopCheck? = nil) {
+    public init(date: Date, scan: RepetitionDetector.Scan, language: OCRTargetLanguage? = nil, previous: LoopCheck? = nil) {
         self.date = date
+        self.language = language
         checked = date
         examined = scan.examined
         unreadable = scan.unreadable
@@ -54,12 +59,20 @@ public struct LoopCheck: Codable, Sendable, Equatable {
         return pages.isEmpty ? nil : pages.sorted()
     }
 
+    /// Réexaminer les textes écrits depuis cette date : tous si la langue a changé, ou si l'horloge a été reculée.
+    public func changes(language: OCRTargetLanguage, now: Date) -> Date {
+        self.language == language && checked <= now ? checked : .distantPast
+    }
+
     /// Textes qu'une recherche complète examinerait, d'après les noms de fichiers du livre (`<lecteur>-<page>.md`) : la lecture
     /// d'une page corrigée à la main n'en est pas.
     public static func examinable(files: [String], ocrReader: String, correctedReader: String, translations: Set<String>) -> Int {
         let texts = files.compactMap { name -> (reader: String, page: String)? in
             guard name.hasSuffix(".md"), let dash = name.lastIndex(of: "-") else { return nil }
-            return (String(name[..<dash]), String(name[name.index(after: dash)...]))
+            let page = String(name[name.index(after: dash)...].dropLast(3))
+            // Seuls les noms que la recherche lira : pas « -01 ».
+            guard let number = Int(page), String(number) == page else { return nil }
+            return (String(name[..<dash]), page)
         }
         let corrected = Set(texts.filter { $0.reader == correctedReader }.map(\.page))
         return texts.filter { translations.contains($0.reader) || ($0.reader == ocrReader && !corrected.contains($0.page)) }.count
