@@ -109,11 +109,11 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertIn("document.settingsOverride.background == nil && ThemeScene.readerActive(settings)", source("Reader/ReaderController+Display.swift"))
         self.assertIn("if reader.showsThemeDecor {", source("Reader/ReaderScreen.swift"))
         self.assertIn("UserDefaults.standard.set(false, forKey: ThemeScene.readerKey)", source("Settings/SettingsView.swift"))
-        # Film : une seule échéance, comptée depuis sa pose.
+        # Film : une seule échéance, en images affichées (un lancement lent ne le supprime pas).
         film = source("Design/LaunchFilm.swift")
-        self.assertNotIn("asyncAfter", film.split("private func begin()", 1)[1])
-        self.assertIn("private let end = DispatchTime.now() + 2", film)
-        self.assertLess(film.index("deadline: end - Self.fade"), film.index("DispatchQueue.main.async {"))
+        self.assertNotIn("asyncAfter", film)
+        self.assertIn("if shown > 1.7 || (!started && shown > 0.8) { leave() }", film)
+        self.assertIn("clock?.invalidate()", film.split("private func close()", 1)[1])
         # Split View étroite : les commandes défilent sous le filtre.
         bar = home.split("private var compactBar: some View {", 1)[1].split("private var compactTitle", 1)[0]
         self.assertIn("ViewThatFits(in: .horizontal)", bar)

@@ -9,7 +9,6 @@ import UIKit
 /// affiche le film hors de l'app : il reste fluide même quand le fil principal prépare la bibliothèque.
 @MainActor
 final class LaunchFilm: UIView {
-    private static let fade = 0.3
     private static var played = false
     private static weak var current: LaunchFilm?
     override class var layerClass: AnyClass { AVPlayerLayer.self }
@@ -19,8 +18,8 @@ final class LaunchFilm: UIView {
     private var ready: NSKeyValueObservation?
     private var started = false
     private var leaving = false
-    /// Dernier instant devant l'accueil, fondu compris : deux secondes après la pose, travail du fil principal inclus.
-    private let end = DispatchTime.now() + 2
+    private var clock: CADisplayLink?
+    private var shown = 0.0
 
     /// Une seule fois par lancement, sur la première fenêtre. « Réduire les animations » : aucun film.
     static func play(on window: UIWindow, theme: String) {
@@ -78,12 +77,17 @@ final class LaunchFilm: UIView {
         observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.close() }
         })
-        // Échéance commune, départ tardif ou film bloqué compris.
-        DispatchQueue.main.asyncAfter(deadline: end - Self.fade) { [weak self] in self?.leave() }
-        // Compté une fois le fil principal libre : film absent ou illisible, l'accueil n'attend pas.
-        DispatchQueue.main.async { [weak self] in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { if self?.started == false { self?.leave() } }
-        }
+        let link = CADisplayLink(target: self, selector: #selector(tick))
+        link.add(to: .main, forMode: .common)
+        clock = link
+    }
+
+    /// Temps compté en images affichées, pas à l'horloge : pendant que le fil principal prépare l'accueil, rien n'est
+    /// utilisable dessous, et des minuteries échues d'un coup supprimaient tout le film (simulateur, 14/12/2026).
+    /// Film absent ou illisible : 0,8 s. Échéance commune, départ tardif ou film bloqué compris : 1,7 s, plus le fondu.
+    @objc private func tick(_ link: CADisplayLink) {
+        shown += min(link.targetTimestamp - link.timestamp, 0.05)
+        if shown > 1.7 || (!started && shown > 0.8) { leave() }
     }
 
     private func begin() {
@@ -97,14 +101,13 @@ final class LaunchFilm: UIView {
         guard !leaving else { return }
         leaving = true
         isUserInteractionEnabled = false
-        let now = DispatchTime.now()
-        guard now < end else { return close() }
-        let left = Double(end.uptimeNanoseconds - now.uptimeNanoseconds) / 1_000_000_000
-        UIView.animate(withDuration: min(Self.fade, left), delay: 0, options: [.curveEaseInOut]) { self.alpha = 0 } completion: { _ in self.close() }
+        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut]) { self.alpha = 0 } completion: { _ in self.close() }
     }
 
     private func close() {
         leaving = true
+        clock?.invalidate() // il retient la vue
+        clock = nil
         player.pause()
         (layer as? AVPlayerLayer)?.player = nil
         observers.forEach(NotificationCenter.default.removeObserver)
