@@ -81,7 +81,7 @@ class OvisLoopsWiringTests(unittest.TestCase):
         # Passage 4 : ce qui n'a pas pu être examiné est repris à chaque fois, et garde son ancien résultat.
         self.assertIn("written.union(before.pending ?? []).union(before.pages.map(\\.page))", CHECKS)
         self.assertIn("LoopCheck(date: started, scan: scan, previous: $0.loopCheck)", CHECKS)
-        self.assertIn("before.late != nil || before.unreadable > 0 else { return }", CHECKS)
+        self.assertIn("before.late != nil || before.unreadable > 0 || before.examined != texts else { return }", CHECKS)
         # Passage 5, B3 : hors frappe, le champ montre toujours la page réellement retenue.
         self.assertIn(".onChange(of: value) { if !focused || ", read("App/Design/PageRangeFields.swift"))
 

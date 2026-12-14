@@ -39,9 +39,9 @@ extension DocumentAnalysisService {
         let search = loopSearches[documentId]
         guard let before = report(for: documentId)?.loopCheck, progress?.documentId != documentId, !PageShift.isBusy(documentId) else { return }
         let started = Date()
-        let written: Set<Int>
+        let written: Set<Int>, texts: Int
         do {
-            written = try await Task.detached { try DocumentAITextStore.pagesWritten(since: before.checked, documentId: documentId) }.value
+            (written, texts) = try await Task.detached { try DocumentAITextStore.pagesWritten(since: before.checked, documentId: documentId) }.value
         } catch {
             Diagnostics.failure("boucles_actualisation", zone: .analyse, error: error, documentId: documentId, once: true)
             if loopSearches[documentId] == search, before.late != true, report(for: documentId)?.loopCheck == before {
@@ -50,7 +50,7 @@ extension DocumentAnalysisService {
             return
         }
         let pages = written.union(before.pending ?? []).union(before.pages.map(\.page))
-        guard !pages.isEmpty || before.late != nil || before.unreadable > 0 else { return }
+        guard !pages.isEmpty || before.late != nil || before.unreadable > 0 || before.examined != texts else { return }
         let found = await Self.scanLoops(pages.sorted(), documentId: documentId)
         guard !Task.isCancelled, loopSearches[documentId] == search, progress?.documentId != documentId, !PageShift.isBusy(documentId),
               var check = report(for: documentId)?.loopCheck, check == before else { return }
@@ -58,7 +58,7 @@ extension DocumentAnalysisService {
         if found.unreadable > 0 {
             Diagnostics.failure("boucles_actualisation", zone: .analyse, error: CocoaError(.fileReadUnknown), documentId: documentId, once: true)
         }
-        check.replace(pages, with: found, checked: before.checked)
+        check.replace(pages, with: found, texts: texts, checked: before.checked)
         guard !written.isEmpty || check != before else { return }
         check.checked = started
         update(documentId) { $0.loopCheck = check }

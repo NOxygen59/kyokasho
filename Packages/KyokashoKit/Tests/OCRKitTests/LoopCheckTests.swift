@@ -30,7 +30,7 @@ final class LoopCheckTests: XCTestCase {
         XCTAssertEqual(report.reliabilityPercent, 50)
         XCTAssertEqual(report.reliability(of: report.pages[1]!), 0)
         // Page relue sans boucle : seul son résultat change.
-        report.loopCheck?.replace([1], with: scan([1: ["ovis": "直した本文です。"]]), checked: Date(timeIntervalSince1970: 9))
+        report.loopCheck?.replace([1], with: scan([1: ["ovis": "直した本文です。"]]), texts: 1, checked: Date(timeIntervalSince1970: 9))
         XCTAssertEqual(report.loops, [])
         XCTAssertEqual(report.reliabilityPercent, 100)
         XCTAssertEqual(report.loopCheck?.date, Date(timeIntervalSince1970: 0), "« Dernière vérification » reste la recherche complète")
@@ -81,7 +81,7 @@ final class LoopCheckTests: XCTestCase {
         XCTAssertEqual(report.loopCheck?.pending, [0])
         report.movePages { $0 + 2 }
         XCTAssertEqual(report.loopCheck?.pending, [2])
-        report.loopCheck?.replace([2, 3], with: scan([:]), checked: Date())
+        report.loopCheck?.replace([2, 3], with: scan([:]), texts: 1, checked: Date())
         XCTAssertNil(report.loopCheck?.pending)
     }
 
@@ -100,14 +100,14 @@ final class LoopCheckTests: XCTestCase {
                                              read: { page, reader in if page == 1, reader == "fr" { throw Locked() }; return "本文です。" },
                                              corrected: { _ in false })
         for partial in [false, true] {
-            if partial { report.loopCheck?.replace([1], with: locked, checked: Date()) }
+            if partial { report.loopCheck?.replace([1], with: locked, texts: 1, checked: Date()) }
             else { report.loopCheck = LoopCheck(date: Date(), scan: locked, previous: report.loopCheck) }
             XCTAssertEqual(report.loops.map(\.page), [1])
             XCTAssertEqual(report.reliabilityPercent, 50)
             XCTAssertEqual(report.loopCheck?.unreadable, 1)
             XCTAssertEqual(report.loopCheck?.pending, [1], "réessayée même si son fichier n'est pas réécrit")
         }
-        report.loopCheck?.replace([1], with: scan([1: ["ovis": "本文です。", "fr": "Texte."]]), checked: Date())
+        report.loopCheck?.replace([1], with: scan([1: ["ovis": "本文です。", "fr": "Texte."]]), texts: 1, checked: Date())
         XCTAssertEqual(report.loops, [])
         XCTAssertEqual(report.loopCheck?.unreadable, 0)
         XCTAssertNil(report.loopCheck?.pending)
@@ -120,7 +120,7 @@ final class LoopCheckTests: XCTestCase {
         var check = LoopCheck(date: Date(), scan: corrected)
         XCTAssertEqual(check.pages, [])
         XCTAssertEqual(check.pending, [1])
-        check.replace([1], with: scan([1: ["ovis": loop]]), checked: Date())
+        check.replace([1], with: scan([1: ["ovis": loop]]), texts: 1, checked: Date())
         XCTAssertEqual(check.pages.map(\.page), [1])
         XCTAssertNil(check.pending)
         // Corrigée entre l'examen et la publication : pareil.
@@ -133,15 +133,15 @@ final class LoopCheckTests: XCTestCase {
         func again(corrected: Bool) -> RepetitionDetector.Scan {
             RepetitionDetector.scan(pages: [1], readers: ["ovis"], ocrReader: "ovis", read: { _, _ in throw Locked() }, corrected: { _ in corrected })
         }
-        report.loopCheck?.replace([1], with: again(corrected: true), checked: Date())
+        report.loopCheck?.replace([1], with: again(corrected: true), texts: 1, checked: Date())
         XCTAssertEqual(report.loops, [])
         XCTAssertEqual(report.reliabilityPercent, 100)
         report = try JSONDecoder().decode(DocumentAnalysis.self, from: JSONEncoder().encode(report))
         report.movePages { $0 + 1 }
         report.movePages { $0 - 1 }
-        report.loopCheck?.replace([1], with: again(corrected: false), checked: Date())
+        report.loopCheck?.replace([1], with: again(corrected: false), texts: 1, checked: Date())
         XCTAssertEqual(report.loops.map(\.page), [1])
-        report.loopCheck?.replace([1], with: scan([1: ["ovis": "本文です。"]]), checked: Date())
+        report.loopCheck?.replace([1], with: scan([1: ["ovis": "本文です。"]]), texts: 1, checked: Date())
         XCTAssertEqual(report.loopCheck?.pages, [])
     }
 
@@ -152,8 +152,9 @@ final class LoopCheckTests: XCTestCase {
             pages: [0], readers: ["ovis"], ocrReader: "ovis", read: { _, _ in throw Locked() }, corrected: { _ in false }))
         report.movePages { _ in nil }
         XCTAssertNil(report.loopCheck?.pending)
-        report.loopCheck?.replace([], with: scan([:]), checked: Date())
+        report.loopCheck?.replace([], with: scan([:]), texts: 0, checked: Date())
         XCTAssertEqual(report.loopCheck?.unreadable, 0)
+        XCTAssertEqual(report.loopCheck?.examined, 0)
     }
 
     /// Passage 4, B3 : la page restaurée revient avec sa boucle, pas seulement avec son vote.
@@ -195,9 +196,25 @@ final class LoopCheckTests: XCTestCase {
         var check = LoopCheck(date: Date(), scan: scan([:]))
         XCTAssertEqual(check.examined, 0)
         check.late = true
-        check.replace([0], with: scan([0: ["ovis": "本文です。"]]), checked: Date())
+        check.replace([0], with: scan([0: ["ovis": "本文です。"]]), texts: 1, checked: Date())
         XCTAssertEqual(check.examined, 1)
         XCTAssertNil(check.late)
+    }
+
+    /// Relecture finale : les textes du livre sont recomptés ; la seule page lue retirée, il n'y a plus rien à examiner.
+    func testExaminableTextsFollowTheFiles() {
+        func count(_ files: String...) -> Int {
+            LoopCheck.examinable(files: files, ocrReader: "ovisocr2", correctedReader: "ovisedit", translations: ["fr", "en"])
+        }
+        XCTAssertEqual(count(), 0)
+        XCTAssertEqual(count("ovisocr2-0.md", "ovisocr2-10.md", "fr-0.md"), 3)
+        XCTAssertEqual(count("ovisocr2-3.md", "ovisedit-3.md"), 0, "lecture cachée par sa correction")
+        XCTAssertEqual(count("ovisocr2-3.md", "ovisedit-3.md", "en-3.md", "ovisocr2-13.md"), 2)
+        XCTAssertEqual(count("glmocr-1.md", ".DS_Store", "fr-1.txt"), 0)
+        var check = LoopCheck(date: Date(), scan: scan([0: ["ovis": "本文です。"]]))
+        XCTAssertEqual(check.examined, 1)
+        check.replace([], with: scan([:]), texts: 0, checked: Date())
+        XCTAssertEqual(check.examined, 0)
     }
 
     func testHistoryKeepsTheLastTwenty() {

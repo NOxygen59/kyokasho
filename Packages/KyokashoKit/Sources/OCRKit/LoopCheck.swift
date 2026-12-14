@@ -10,6 +10,7 @@ public struct LoopCheck: Codable, Sendable, Equatable {
     public var date: Date
     /// Dernier examen, même partiel : un texte écrit après est à réexaminer.
     public var checked: Date
+    /// Textes examinés ; 0 : rien à examiner, ce qui n'est pas « aucune boucle ».
     public var examined: Int
     /// Textes illisibles au dernier examen : leurs pages sont dans `pending`.
     public var unreadable: Int
@@ -53,12 +54,24 @@ public struct LoopCheck: Codable, Sendable, Equatable {
         return pages.isEmpty ? nil : pages.sorted()
     }
 
-    /// Remplace le résultat des seules pages réexaminées ; `targets` contient toujours `pending`.
-    public mutating func replace(_ targets: Set<Int>, with scan: RepetitionDetector.Scan, checked: Date) {
+    /// Textes qu'une recherche complète examinerait, d'après les noms de fichiers du livre (`<lecteur>-<page>.md`) : la lecture
+    /// d'une page corrigée à la main n'en est pas.
+    public static func examinable(files: [String], ocrReader: String, correctedReader: String, translations: Set<String>) -> Int {
+        let texts = files.compactMap { name -> (reader: String, page: String)? in
+            guard name.hasSuffix(".md"), let dash = name.lastIndex(of: "-") else { return nil }
+            return (String(name[..<dash]), String(name[name.index(after: dash)...]))
+        }
+        let corrected = Set(texts.filter { $0.reader == correctedReader }.map(\.page))
+        return texts.filter { translations.contains($0.reader) || ($0.reader == ocrReader && !corrected.contains($0.page)) }.count
+    }
+
+    /// Remplace le résultat des seules pages réexaminées ; `targets` contient toujours `pending`. `texts` : textes présents dans
+    /// tout le livre (`examinable`), recomptés car un texte peut partir sans qu'aucun fichier soit écrit (page retirée,
+    /// traduction effacée ; relecture finale Codex).
+    public mutating func replace(_ targets: Set<Int>, with scan: RepetitionDetector.Scan, texts: Int, checked: Date) {
         pages = (pages.filter { !targets.contains($0.page) } + Self.loops(scan, keeping: pages)).sorted { $0.page < $1.page }
         unreadable = scan.unreadable
-        // Livre sans aucun texte à la dernière recherche, lu depuis : il y a maintenant de quoi dire « aucune boucle ».
-        examined = max(examined, scan.examined)
+        examined = max(0, texts - scan.unreadable)
         self.checked = checked
         pending = Self.waiting(scan, and: (pending ?? []).filter { !targets.contains($0) })
         late = nil
