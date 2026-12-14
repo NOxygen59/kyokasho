@@ -85,6 +85,12 @@ class OvisLoopsWiringTests(unittest.TestCase):
         self.assertLess(CHECKS.index("language = OCRTargetLanguage.forDocument(documentId)"), CHECKS.index("await Self.scanLoops("))
         self.assertIn("pagesWritten(since: since, ", CHECKS)
         self.assertIn("check.language = language", CHECKS)
+        # Une actualisation dépassée (fenêtre fermée, langue remise) ne publie rien : elle reprend dans la langue actuelle.
+        refresh = CHECKS[CHECKS.index("func refreshLoops("):]
+        outdated = "guard language == .forDocument(documentId) else { return await refreshLoops(documentId) }"
+        self.assertLess(refresh.index("await Self.scanLoops("), refresh.index(outdated))
+        self.assertNotIn("await", refresh[refresh.index(outdated) + len(outdated):])
+        self.assertIn("if language != .forDocument(documentId) { Task { await refreshLoops(documentId) } }", CHECKS)
         # Tout le livre est lu dans cette langue, même si le réglage change pendant la recherche.
         self.assertIn("scanLoops(pages.sorted(), documentId: documentId, language: language)", CHECKS)
         self.assertIn("scanLoops(Array(0..<document.pageCount), documentId: document.id, language: language)", VIEW)

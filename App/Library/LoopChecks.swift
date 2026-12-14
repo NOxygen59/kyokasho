@@ -30,6 +30,8 @@ extension DocumentAnalysisService {
         guard loopSearches[documentId] == search, !PageShift.isBusy(documentId) else { return false }
         // Aucun texte : un livre jamais cherché reste sans rapport ; sinon l'ancien résultat ne vaut plus.
         if scan.examined == 0, scan.unreadable == 0, report(for: documentId)?.loopCheck == nil { return true }
+        // Langue changée pendant la recherche : réexamen aussitôt dans la nouvelle.
+        defer { if language != .forDocument(documentId) { Task { await refreshLoops(documentId) } } }
         return update(documentId, creating: true) {
             $0.loopCheck = LoopCheck(date: started, scan: scan, language: language, previous: $0.loopCheck)
             $0.recordLoops(.init(date: started, kind: .search, pages: $0.loops.count))
@@ -57,6 +59,8 @@ extension DocumentAnalysisService {
         let found = await Self.scanLoops(pages.sorted(), documentId: documentId, language: language)
         guard !Task.isCancelled, loopSearches[documentId] == search, progress?.documentId != documentId, !PageShift.isBusy(documentId),
               var check = report(for: documentId)?.loopCheck, check == before else { return }
+        // Langue changée pendant l'examen : ce résultat n'est plus celui du livre, on reprend dans la nouvelle.
+        guard language == .forDocument(documentId) else { return await refreshLoops(documentId) }
         // Texte illisible : sa boucle connue reste, la recherche se dit incomplète, la prochaine ouverture réessaie.
         if found.unreadable > 0 {
             Diagnostics.failure("boucles_actualisation", zone: .analyse, error: CocoaError(.fileReadUnknown), documentId: documentId, once: true)
