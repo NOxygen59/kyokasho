@@ -78,6 +78,8 @@ final class LaunchFilm: UIView {
         // Compté une fois le fil principal libre : film absent ou illisible, l'accueil n'attend pas.
         DispatchQueue.main.async { [weak self] in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { if self?.started == false { self?.leave() } }
+            // Échéance commune, départ tardif ou film bloqué compris : deux secondes au plus avec le fondu.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.7) { self?.leave() }
         }
     }
 
@@ -85,8 +87,6 @@ final class LaunchFilm: UIView {
         guard !started, !leaving else { return }
         started = true
         player.play()
-        // Film d'une seconde : bloqué en route, il ne reste pas devant l'accueil.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in self?.leave() }
     }
 
     /// Fondu vers l'accueil, puis tout est rendu. Un toucher pendant le film le passe.

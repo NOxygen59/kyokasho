@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Suivi du processeur, de la mémoire et de la fluidité, affiché en haut, dans la bibliothèque comme dans le lecteur. La croix le ferme et éteint cet interrupteur. Utile pour observer un ralentissement.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processor, memory and smoothness monitor, shown at the top, in the library and in the reader. The cross closes it and turns this switch off. Useful for observing a slowdown."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suivi du processeur, de la mémoire et de la fluidité, affiché en haut, dans la bibliothèque comme dans le lecteur. La croix le ferme et éteint cet interrupteur. Utile pour observer un ralentissement."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "监控处理器、内存和流畅度，显示在资料库和阅读器的顶部。点按叉号会关闭它，并同时关闭此开关。有助于观察卡顿。"
+          }
+        }
+      }
+    },
     "Si tu choisis une couleur de fond pour la lecture, elle passe avant le décor.": {
       "localizations": {
         "en": {
@@ -47601,28 +47623,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "下一步"
-          }
-        }
-      }
-    },
-    "Suivi du processeur, de la mémoire et de la fluidité, fixé en bas à gauche, dans la bibliothèque comme dans le lecteur. × le masque ; menu « … » du lecteur pour le réafficher. Utile pour observer un ralentissement.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "CPU, memory and smoothness tracking, pinned at the bottom left, in the library and in the reader. × hides it; the reader's “…” menu shows it again. Useful to watch a slowdown."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suivi du processeur, de la mémoire et de la fluidité, fixé en bas à gauche, dans la bibliothèque comme dans le lecteur. × le masque ; menu « … » du lecteur pour le réafficher. Utile pour observer un ralentissement."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "跟踪 CPU、内存和流畅度，固定在左下角，书库和阅读器中都可见。× 可隐藏；阅读器的“…”菜单可重新显示。可用于观察卡顿。"
           }
         }
       }

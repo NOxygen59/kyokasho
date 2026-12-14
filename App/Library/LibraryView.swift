@@ -743,53 +743,77 @@ struct LibraryView: View {
         .accessibilityLabel(Text("Aujourd'hui : \(Int(today / 60)) minutes lues, série de \(stats.currentStreak) jours"))
     }
 
-    /// Portrait : barre compacte en haut.
+    /// Portrait : barre compacte en haut. Sans place (Split View étroite), les commandes passent sous le filtre et défilent.
     private var compactBar: some View {
-        HStack(spacing: 12) {
-            Text(verbatim: spaceTitle).font(Atelier.display(22)).foregroundStyle(Atelier.textPrimary)
-            Spacer()
-            Picker("", selection: $filter) {
-                Text("Tous").tag(Filter.all)
-                Text("En cours").tag(Filter.inProgress)
-                Text("Drive").tag(Filter.drive)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                compactTitle
+                Spacer()
+                compactFilter.frame(width: 260)
+                compactCommands
             }
-            .pickerStyle(.segmented).frame(width: 260)
-            // P-28 E4 : importer et Drive sont dans le bouton « Importer » juste en dessous ; Révisions et Corbeille, qui
-            // n'existaient qu'en paysage, prennent leur place.
-            if space != .manga {
-                CapsuleButton(icon: "rectangle.stack.badge.play", label: review.counts.total > 0
-                              ? String(localized: "Révisions") + ", \(review.counts.total)" : String(localized: "Révisions")) { showReview = true }
-                    .overlay(alignment: .topTrailing) {
-                        if review.counts.total > 0 {
-                            Text("\(review.counts.total)").font(Atelier.font(11, weight: .bold).monospacedDigit())
-                                .foregroundStyle(Atelier.onAccentInk.opacity(0.85))
-                                .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                                .background(Atelier.Tint.japanese, in: Capsule())
-                                .offset(x: 5, y: -3).allowsHitTesting(false).accessibilityHidden(true)
-                        }
-                    }
+            VStack(spacing: 8) {
+                HStack(spacing: 12) {
+                    compactTitle.minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                    compactFilter.frame(maxWidth: 260)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) { compactCommands }.padding(.vertical, 6).padding(.trailing, 6)
+                }
             }
-            CapsuleButton(icon: "character.book.closed.ja", label: String(localized: "Dictionnaire")) { showDictionary = true }
-            // Hors périmètre en Manga (PLAN-LEX-001, § 2) : l'entrée n'existe que pour Livres & Manuels.
-            if space == .study {
-                CapsuleButton(icon: "text.book.closed", label: String(localized: "Lexique")) { showLexicon = true }
-            }
-            CapsuleButton(icon: "note.text", label: model.notesToReview > 0
-                          ? String(localized: "Notes · \(model.notesToReview) à revoir") : String(localized: "Notes")) { ChatWindow.shared.notes = true }
-                .overlay(alignment: .topTrailing) { dueMark(model.noteDueBadge).scaleEffect(0.75).offset(x: 6, y: -6).allowsHitTesting(false) }
-            if ownerUnlocked {
-                CapsuleButton(icon: "bubble.left.and.bubble.right", label: String(localized: "Conversations")) { ChatWindow.shared.listing = true }
-            }
-            // Revue D-07 MODLOC E1 (n°1) : en portrait, la même rafale passe par ce bouton (pas de carte « Temps de lecture »).
-            CapsuleButton(icon: dashboardIcon, label: String(localized: "Tableau de bord")) { statsTapped() }
-                .onDisappear { cancelStatsBurst() }
-            CapsuleButton(icon: "trash", label: model.trashedDocuments.isEmpty
-                          ? String(localized: "Corbeille") : String(localized: "Corbeille") + ", \(model.trashedDocuments.count)") { showTrash = true }
-                        .overlay(alignment: .topTrailing) { if !model.trashedDocuments.isEmpty { HomeBadge(text: TrashReminder.badge(model.trashedDocuments.count)).scaleEffect(0.85).offset(x: 4, y: -2).allowsHitTesting(false) } }
-            CapsuleButton(icon: "gearshape", label: String(localized: "Réglages")) { showSettings = true }
         }
         .padding(10)
         .atelierPanel()
+    }
+
+    private var compactTitle: some View {
+        Text(verbatim: spaceTitle).font(Atelier.display(22)).foregroundStyle(Atelier.textPrimary).lineLimit(1)
+    }
+
+    private var compactFilter: some View {
+        Picker("", selection: $filter) {
+            Text("Tous").tag(Filter.all)
+            Text("En cours").tag(Filter.inProgress)
+            Text("Drive").tag(Filter.drive)
+        }
+        .pickerStyle(.segmented)
+    }
+
+    @ViewBuilder private var compactCommands: some View {
+        // P-28 E4 : importer et Drive sont dans le bouton « Importer » juste en dessous ; Révisions et Corbeille, qui
+        // n'existaient qu'en paysage, prennent leur place.
+        if space != .manga {
+            CapsuleButton(icon: "rectangle.stack.badge.play", label: review.counts.total > 0
+                          ? String(localized: "Révisions") + ", \(review.counts.total)" : String(localized: "Révisions")) { showReview = true }
+                .overlay(alignment: .topTrailing) {
+                    if review.counts.total > 0 {
+                        Text("\(review.counts.total)").font(Atelier.font(11, weight: .bold).monospacedDigit())
+                            .foregroundStyle(Atelier.onAccentInk.opacity(0.85))
+                            .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                            .background(Atelier.Tint.japanese, in: Capsule())
+                            .offset(x: 5, y: -3).allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+            CapsuleButton(icon: "character.book.closed.ja", label: String(localized: "Dictionnaire")) { showDictionary = true }
+        }
+        // Hors périmètre en Manga (PLAN-LEX-001, § 2) : l'entrée n'existe que pour Livres & Manuels.
+        if space == .study {
+            CapsuleButton(icon: "text.book.closed", label: String(localized: "Lexique")) { showLexicon = true }
+        }
+        CapsuleButton(icon: "note.text", label: model.notesToReview > 0
+                      ? String(localized: "Notes · \(model.notesToReview) à revoir") : String(localized: "Notes")) { ChatWindow.shared.notes = true }
+            .overlay(alignment: .topTrailing) { dueMark(model.noteDueBadge).scaleEffect(0.75).offset(x: 6, y: -6).allowsHitTesting(false) }
+        if ownerUnlocked {
+            CapsuleButton(icon: "bubble.left.and.bubble.right", label: String(localized: "Conversations")) { ChatWindow.shared.listing = true }
+        }
+        // Revue D-07 MODLOC E1 (n°1) : en portrait, la même rafale passe par ce bouton (pas de carte « Temps de lecture »).
+        CapsuleButton(icon: dashboardIcon, label: String(localized: "Tableau de bord")) { statsTapped() }
+            .onDisappear { cancelStatsBurst() }
+        CapsuleButton(icon: "trash", label: model.trashedDocuments.isEmpty
+                      ? String(localized: "Corbeille") : String(localized: "Corbeille") + ", \(model.trashedDocuments.count)") { showTrash = true }
+                    .overlay(alignment: .topTrailing) { if !model.trashedDocuments.isEmpty { HomeBadge(text: TrashReminder.badge(model.trashedDocuments.count)).scaleEffect(0.85).offset(x: 4, y: -2).allowsHitTesting(false) } }
+        CapsuleButton(icon: "gearshape", label: String(localized: "Réglages")) { showSettings = true }
     }
 
     // MARK: Planche
@@ -825,6 +849,11 @@ struct LibraryView: View {
             VStack(spacing: 10) {
                 HStack(spacing: 10) { spaceTabs; Spacer(minLength: 0); libraryCommands }
                 searchField
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                spaceTabs
+                searchField
+                HStack(spacing: 10) { libraryCommands }
             }
         }
     }
@@ -907,8 +936,8 @@ struct LibraryView: View {
                 HStack(spacing: 2) {
                     if space != .manga {
                         HomeTab(title: String(localized: "Révisions"), count: review.counts.total) { showReview = true }
+                        HomeTab(title: String(localized: "Dictionnaire")) { showDictionary = true }
                     }
-                    HomeTab(title: String(localized: "Dictionnaire")) { showDictionary = true }
                     if space == .study { HomeTab(title: String(localized: "Lexique")) { showLexicon = true } }
                     HomeTab(title: String(localized: "Notes")) { ChatWindow.shared.notes = true }
                         .overlay(alignment: .topTrailing) { dueMark(model.noteDueBadge).scaleEffect(0.75).allowsHitTesting(false) }

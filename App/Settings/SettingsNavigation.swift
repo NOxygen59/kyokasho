@@ -285,6 +285,11 @@ struct ReaderHelpSettingsView: View {
     @AppStorage(ResourceMonitor.enabledKey) private var monitorEnabled = false
     @AppStorage(ResourceMonitor.shownKey) private var monitorShown = false
 
+    /// Ce qui est vraiment à l'écran : la croix du moniteur ne change que `shownKey`, l'interrupteur restait allumé.
+    private var monitorOn: Binding<Bool> {
+        Binding(get: { monitorEnabled && monitorShown }, set: { monitorEnabled = $0; monitorShown = $0 })
+    }
+
     var body: some View {
         Form {
             Section {
@@ -293,10 +298,9 @@ struct ReaderHelpSettingsView: View {
             }
             DiagnosticsSection()
             Section {
-                Toggle("Afficher le suivi des ressources", isOn: $monitorEnabled)
-                    .onChange(of: monitorEnabled) { if $0 { monitorShown = true } }
+                Toggle("Afficher le suivi des ressources", isOn: monitorOn)
             } header: { Text("Outil avancé") } footer: {
-                Text("Suivi du processeur, de la mémoire et de la fluidité, fixé en bas à gauche, dans la bibliothèque comme dans le lecteur. × le masque ; menu « … » du lecteur pour le réafficher. Utile pour observer un ralentissement.")
+                Text("Suivi du processeur, de la mémoire et de la fluidité, affiché en haut, dans la bibliothèque comme dans le lecteur. La croix le ferme et éteint cet interrupteur. Utile pour observer un ralentissement.")
             }
             Section {
                 NavigationLink("Banc d'essai") { BenchView() }

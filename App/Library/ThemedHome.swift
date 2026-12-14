@@ -406,9 +406,9 @@ struct HomeLaunch: ViewModifier {
             .onChange(of: openedDirectly) { if $0 { LaunchFilm.cancel() } }
             .task {
                 guard !Self.reminded else { return }
+                // Après le film, et la bibliothèque chargée. Vue partie entre-temps : le rappel reste à faire.
+                guard (try? await Task.sleep(nanoseconds: 2_500_000_000)) != nil else { return }
                 Self.reminded = true
-                // Après le film, et la bibliothèque chargée.
-                try? await Task.sleep(nanoseconds: 2_500_000_000)
                 let count = model.trashedDocuments.count
                 if count > TrashReminder.limit {
                     model.showNotice(String(localized: "La corbeille est bien remplie (\(count) documents) : pense à la vider."))

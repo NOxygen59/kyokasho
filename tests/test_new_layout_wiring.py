@@ -88,6 +88,10 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertIn("HomeSide(scene: scene, width: side, monitor: monitorVisible)", home)
         self.assertIn("let monitorRow = monitorVisible && !hasSide && (scene != nil || !monitorDetailed)", home)
         self.assertEqual(home.count("if monitorVisible"), 0)
+        # La croix ferme le moniteur : l'interrupteur des réglages suit ce qui est affiché.
+        settings = source("Settings/SettingsNavigation.swift")
+        self.assertIn('Toggle("Afficher le suivi des ressources", isOn: monitorOn)', settings)
+        self.assertIn("get: { monitorEnabled && monitorShown }, set: { monitorEnabled = $0; monitorShown = $0 }", settings)
         # Reprise et révision se replient séparément, et le choix est gardé.
         self.assertIn("@AppStorage(ResumeRow.collapsedKey)", themed)
         self.assertIn("@AppStorage(HomeDock.reviewCollapsedKey)", themed)
@@ -97,6 +101,18 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertIn("guard !Self.reminded else { return }", themed)
         # Trois touchers sur les images : la maquette.
         self.assertIn("onTapGesture(count: 3)", themed)
+        # Fond choisi, même celui d'origine : avant le décor, pour un livre comme pour toute l'app.
+        self.assertIn("document.settingsOverride.background == nil && ThemeScene.readerActive(settings)", source("Reader/ReaderController+Display.swift"))
+        self.assertIn("if reader.showsThemeDecor {", source("Reader/ReaderScreen.swift"))
+        self.assertIn("UserDefaults.standard.set(false, forKey: ThemeScene.readerKey)", source("Settings/SettingsView.swift"))
+        # Film : une seule échéance, comptée depuis sa pose.
+        film = source("Design/LaunchFilm.swift")
+        self.assertNotIn("asyncAfter", film.split("private func begin()", 1)[1])
+        self.assertIn("deadline: .now() + 1.7", film)
+        # Split View étroite : les commandes défilent sous le filtre.
+        bar = home.split("private var compactBar: some View {", 1)[1].split("private var compactTitle", 1)[0]
+        self.assertIn("ViewThatFits(in: .horizontal)", bar)
+        self.assertIn("ScrollView(.horizontal", bar)
         # Ouverture directe : pas de film.
         self.assertIn(".modifier(HomeLaunch())", home)
         self.assertIn("LaunchFilm.cancel()", themed)

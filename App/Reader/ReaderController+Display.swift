@@ -400,9 +400,12 @@ extension ReaderController {
         }
     }
 
+    /// Un fond choisi pour ce document, même identique à celui d'origine, passe avant le décor du thème.
+    var showsThemeDecor: Bool { document.settingsOverride.background == nil && ThemeScene.readerActive(settings) }
+
     func applyTone() {
         // Thème illustré : la page est posée sur le décor, dessiné dessous par `ReaderScreen`.
-        let decor = ThemeScene.readerActive(settings)
+        let decor = showsThemeDecor
         pdfView.isOpaque = !decor
         pdfView.backgroundColor = decor ? .clear : settings.background.uiColor
     }
@@ -489,6 +492,8 @@ extension ReaderController {
             if let error { Diagnostics.failure("reglages_livre_non_enregistres", zone: .lecteur, error: error, documentId: id) }
         }) { try $0.updateSettings(documentId: id, from: previous, to: new) }
         update(settings: model.readerDefaults.applying(override))
+        // Même couleur, mais choisie : les réglages n'ont pas changé, le décor si.
+        if previous.background != new.background { applyTone() }
     }
 
     /// Moteur choisi dans « Texte du livre » : la copie du lecteur ne change qu'après l'écriture ; `false` : refusée.
