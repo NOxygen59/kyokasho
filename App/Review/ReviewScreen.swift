@@ -59,12 +59,20 @@ struct ReviewScreen: View {
     // MARK: En-tête
 
     private var header: some View {
+        // Petite fenêtre (Slide Over) : sans titre, et les nombres seuls, dans leur couleur ; tout y était écrasé.
+        ViewThatFits(in: .horizontal) {
+            header(full: true)
+            header(full: false)
+        }
+    }
+
+    private func header(full: Bool) -> some View {
         HStack(spacing: 12) {
             CapsuleButton(icon: "xmark", label: String(localized: "Fermer")) { dismiss() }
                 .keyboardShortcut(.escape, modifiers: [])
-            AtelierLabel(String(localized: "Révisions"), tint: Atelier.Tint.japanese)
+            if full { AtelierLabel(String(localized: "Révisions"), tint: Atelier.Tint.japanese) }
             Spacer()
-            countsView
+            countsView(labels: full)
             CapsuleButton(icon: "arrow.uturn.backward", label: String(localized: "Annuler")) { undo() }
                 .keyboardShortcut("z", modifiers: .command)
                 .disabled(undoStack.isEmpty)
@@ -73,21 +81,23 @@ struct ReviewScreen: View {
         }
     }
 
-    private var countsView: some View {
+    private func countsView(labels: Bool) -> some View {
         HStack(spacing: 14) {
-            count(review.counts.new, String(localized: "nouvelles"), Atelier.Tint.cloud)
-            count(review.counts.learning, String(localized: "en cours"), Atelier.Tint.japanese)
-            count(review.counts.review, String(localized: "à revoir"), Atelier.Tint.read)
+            count(review.counts.new, String(localized: "nouvelles"), Atelier.Tint.cloud, labels)
+            count(review.counts.learning, String(localized: "en cours"), Atelier.Tint.japanese, labels)
+            count(review.counts.review, String(localized: "à revoir"), Atelier.Tint.read, labels)
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
         .atelierPanel(radius: 20)
     }
 
-    private func count(_ n: Int, _ label: String, _ tint: Color) -> some View {
+    private func count(_ n: Int, _ label: String, _ tint: Color, _ labels: Bool) -> some View {
         HStack(spacing: 5) {
             Text("\(n)").font(Atelier.mono).foregroundStyle(tint)
-            Text(label).font(Atelier.font(12)).foregroundStyle(Atelier.textTertiary)
+            if labels { Text(label).font(Atelier.font(12)).foregroundStyle(Atelier.textTertiary) }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(n) \(label)"))
     }
 
     // MARK: Carte

@@ -99,6 +99,9 @@ struct HomeTab: View {
 /// Bas de l'accueil : reprendre la lecture et réviser, deux blocs séparés. Chacun se replie en pilule (flèche vers le bas)
 /// et se redéploie (flèche vers le haut) ; le choix est gardé.
 struct HomeDock: View {
+    static func reviewLabel(_ count: Int) -> String {
+        count == 1 ? String(localized: "carte à revoir") : String(localized: "cartes à revoir")
+    }
     static let reviewCollapsedKey = "library.reviewCollapsed"
     private static let cardHeight: CGFloat = 232, pillHeight: CGFloat = 64
 
@@ -259,7 +262,7 @@ private struct HomeReviewCard: View {
                 HStack(alignment: .center, spacing: 14) {
                     Text(verbatim: "\(count)").font(Atelier.display(compact ? 56 : 76)).foregroundStyle(Atelier.textPrimary)
                         .lineLimit(1).minimumScaleFactor(0.5)
-                    Text("cartes à revoir").font(Atelier.font(15, weight: .medium)).foregroundStyle(Atelier.textSecondary)
+                    Text(HomeDock.reviewLabel(count)).font(Atelier.font(15, weight: .medium)).foregroundStyle(Atelier.textSecondary)
                         .frame(maxWidth: 70, alignment: .leading)
                 }
                 Spacer(minLength: 0)
@@ -284,7 +287,7 @@ private struct HomeReviewPill: View {
             FoldButton(collapsed: true, label: String(localized: "Déplier la révision"), action: expand)
             HStack(spacing: 8) {
                 HaloText(text: "\(count)", font: Atelier.display(34))
-                HaloText(text: String(localized: "cartes à revoir"), font: Atelier.font(15, weight: .heavy))
+                HaloText(text: HomeDock.reviewLabel(count), font: Atelier.font(15, weight: .heavy))
             }
             .accessibilityElement(children: .combine)
             HomeButton(title: String(localized: "Commencer"), tint: Atelier.Tint.japanese, action: review)

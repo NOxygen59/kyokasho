@@ -118,6 +118,12 @@ class NewLayoutWiringTests(unittest.TestCase):
         bar = home.split("private var compactBar: some View {", 1)[1].split("private var compactTitle", 1)[0]
         self.assertIn("ViewThatFits(in: .horizontal)", bar)
         self.assertIn("ScrollView(.horizontal", bar)
+        self.assertIn("ViewThatFits(in: .horizontal) { oneRow; twoRows }", source("Reader/ResourceMonitor.swift"))
+        self.assertIn("compactFilter.frame(minWidth: 200, maxWidth: 260)", bar)
+        self.assertEqual(themed.count("HomeDock.reviewLabel(count)"), 2)  # « 1 carte », pas « 1 cartes »
+        review = source("Review/ReviewScreen.swift")
+        self.assertIn("header(full: true)\n            header(full: false)", review)
+        self.assertIn("kUpperCaseNumbersSelector", source("Design/Styles.swift"))
         # Ouverture directe : pas de film.
         self.assertIn(".modifier(HomeLaunch())", home)
         self.assertIn("LaunchFilm.cancel()", themed)

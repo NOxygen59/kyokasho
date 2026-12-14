@@ -55,7 +55,9 @@ struct AppStyle: Equatable {
         case .expanded: return .system(size: size, weight: .black, design: .default).width(.expanded)
         case .named(let name):
             guard let font = UIFont(name: name, size: size) else { return .system(size: size, weight: .bold, design: .default) }
-            return Font(font)
+            // Chiffres à hauteur de capitale : avec ceux d'origine de Hoefler Text, « 1 » se lisait « I ».
+            let lining = [[UIFontDescriptor.FeatureKey.type: kNumberCaseType, .selector: kUpperCaseNumbersSelector]]
+            return Font(UIFont(descriptor: font.fontDescriptor.addingAttributes([.featureSettings: lining]), size: size))
         }
     }
 }

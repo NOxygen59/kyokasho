@@ -219,24 +219,35 @@ struct ResourceMonitorPanel: View {
             }
             .buttonStyle(.plain)
         } else if valuesOnOwnRow {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Image(systemName: "gauge.medium").foregroundStyle(Atelier.Tint.read)
-                    Spacer(minLength: 4)
-                    headerButtons
-                }
-                .buttonStyle(.plain)
-                HStack(spacing: 4) { values(stretched: true) }
-            }
+            twoRows
+        } else if fillsWidth && showsActivities {
+            // Accueil en Slide Over : une seule ligne y était plus large que la fenêtre et poussait tout l'accueil.
+            ViewThatFits(in: .horizontal) { oneRow; twoRows }
         } else {
+            oneRow
+        }
+    }
+
+    private var twoRows: some View {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Image(systemName: "gauge.medium").foregroundStyle(Atelier.Tint.read)
-                values(stretched: false)
-                if fillsWidth { Spacer(minLength: 4) }
+                Spacer(minLength: 4)
                 headerButtons
             }
             .buttonStyle(.plain)
+            HStack(spacing: 4) { values(stretched: true) }
         }
+    }
+
+    private var oneRow: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "gauge.medium").foregroundStyle(Atelier.Tint.read)
+            values(stretched: false)
+            if fillsWidth { Spacer(minLength: 4) }
+            headerButtons
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder

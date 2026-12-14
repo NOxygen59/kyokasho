@@ -754,9 +754,9 @@ struct LibraryView: View {
             }
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
-                    compactTitle.minimumScaleFactor(0.7)
-                    Spacer(minLength: 0)
-                    compactFilter.frame(maxWidth: 260)
+                    // Slide Over (375 pt) : titre et filtre se partagent la place, sinon la barre dépasse à droite.
+                    compactTitle.minimumScaleFactor(0.7).frame(minWidth: 80, maxWidth: .infinity, alignment: .leading)
+                    compactFilter.frame(minWidth: 200, maxWidth: 260)
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) { compactCommands }.padding(.vertical, 6).padding(.trailing, 6)

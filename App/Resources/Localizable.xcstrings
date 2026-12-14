@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "carte à revoir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "card to review"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "carte à revoir"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "张卡片待复习"
+          }
+        }
+      }
+    },
     "Suivi du processeur, de la mémoire et de la fluidité, affiché en haut, dans la bibliothèque comme dans le lecteur. La croix le ferme et éteint cet interrupteur. Utile pour observer un ralentissement.": {
       "localizations": {
         "en": {
