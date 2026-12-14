@@ -237,13 +237,13 @@ struct LibraryView: View {
                     } else if landscape {
                         HStack(alignment: .top, spacing: Atelier.gap) {
                             sidebar.frame(width: 248)
-                            main()
+                            main(width: geo.size.width - 248 - Atelier.gap * 3)
                         }
                         .padding(Atelier.gap)
                     } else {
                         VStack(spacing: Atelier.gap) {
                             compactBar
-                            main()
+                            main(width: geo.size.width - Atelier.gap * 2)
                         }
                         .padding(Atelier.gap)
                     }
@@ -1008,8 +1008,9 @@ struct LibraryView: View {
     private func main(scene: ThemeScene? = nil, width: CGFloat = 0, top: CGFloat = 0, hasSide: Bool = false) -> some View {
         // Le moniteur a toujours sa place, jamais posé sur le contenu : colonne de droite de l'accueil illustré
         // (`HomeSide`), colonne à lui quand il est déroulé, sinon sa ligne en haut de la liste.
-        let monitorRow = monitorVisible && !hasSide && (scene != nil || !monitorDetailed)
-        let monitorColumn = monitorVisible && monitorDetailed && scene == nil
+        // Fenêtre étroite : la ligne, même déroulée ; une colonne de 300 pt y cacherait des commandes.
+        let monitorColumn = monitorVisible && monitorDetailed && scene == nil && width >= Self.monitorWidth + 480
+        let monitorRow = monitorVisible && !hasSide && !monitorColumn
         return VStack(alignment: .leading, spacing: Atelier.gap) {
             if scene == nil { newHeader }
             if monitorRow {
@@ -1374,44 +1375,54 @@ struct LibraryView: View {
 
     /// Barre de la sélection : tout sélectionner, supprimer (première des deux confirmations).
     private var selectionBar: some View {
-        HStack(spacing: 12) {
-            Text("\(batch.selected.count) sélectionné\(batch.selected.count > 1 ? "s" : "")")
-                .font(Atelier.font(14, weight: .semibold)).foregroundStyle(Atelier.textSecondary)
-            Spacer()
-            // Propre à l'espace Manga : le CBZ reste en place, le PDF créé a l'OCR.
-            if space == .manga, !selectedComics.isEmpty {
-                Button("Convertir en PDF (\(selectedComics.count))") {
-                    convertingComics = selectedComics
-                    showConvertConfirmation = true
-                }
-                .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { selectionCount; Spacer(); selectionActions }
+            VStack(alignment: .leading, spacing: 8) {
+                selectionCount
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 12) { selectionActions } }
             }
-            Menu {
-                moveMenuItems(model.documents.filter { batch.selected.contains($0.id) })
-            } label: {
-                Label("Déplacer", systemImage: "folder")
-                    .font(Atelier.font(15, weight: .semibold))
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .foregroundStyle(Atelier.onAccentInk.opacity(0.85))
-                    .background(Atelier.Tint.read, in: RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous))
-            }
-            .disabled(batch.selected.isEmpty)
-            Button("Tout sélectionner") {
-                let comics = DocumentImporter.conversionOrder(visibleDocuments)
-                batch.selectAll(comics.map(\.id) + visibleDocuments.filter { !$0.isComicArchive }.map(\.id))
-            }
-                .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
-            Button(role: .destructive) {
-                batch.requestDeletion()
-                showBatchFirst = batch.step == .firstConfirmation
-            } label: { Label("Supprimer", systemImage: "trash") }
-                .buttonStyle(AtelierButtonStyle(tint: .red))
-                .disabled(batch.selected.isEmpty)
         }
         .padding(12)
         .atelierPanel(radius: 18)
         // Revue Codex après 1.5.6 (P2 n°1) : la sélection suit ce qui est affiché (déplacement, dossier ouvert).
         .onChange(of: visibleDocuments.map(\.id)) { ids in batch.keepOnly(Set(ids)) }
+    }
+
+    private var selectionCount: some View {
+        Text("\(batch.selected.count) sélectionné\(batch.selected.count > 1 ? "s" : "")")
+            .font(Atelier.font(14, weight: .semibold)).foregroundStyle(Atelier.textSecondary)
+    }
+
+    @ViewBuilder private var selectionActions: some View {
+        // Propre à l'espace Manga : le CBZ reste en place, le PDF créé a l'OCR.
+        if space == .manga, !selectedComics.isEmpty {
+            Button("Convertir en PDF (\(selectedComics.count))") {
+                convertingComics = selectedComics
+                showConvertConfirmation = true
+            }
+            .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
+        }
+        Menu {
+            moveMenuItems(model.documents.filter { batch.selected.contains($0.id) })
+        } label: {
+            Label("Déplacer", systemImage: "folder")
+                .font(Atelier.font(15, weight: .semibold))
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .foregroundStyle(Atelier.onAccentInk.opacity(0.85))
+                .background(Atelier.Tint.read, in: RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous))
+        }
+        .disabled(batch.selected.isEmpty)
+        Button("Tout sélectionner") {
+            let comics = DocumentImporter.conversionOrder(visibleDocuments)
+            batch.selectAll(comics.map(\.id) + visibleDocuments.filter { !$0.isComicArchive }.map(\.id))
+        }
+            .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
+        Button(role: .destructive) {
+            batch.requestDeletion()
+            showBatchFirst = batch.step == .firstConfirmation
+        } label: { Label("Supprimer", systemImage: "trash") }
+            .buttonStyle(AtelierButtonStyle(tint: .red))
+            .disabled(batch.selected.isEmpty)
     }
 
     /// Titres des documents choisis (au plus 5), pour les deux questions.

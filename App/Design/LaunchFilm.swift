@@ -9,6 +9,7 @@ import UIKit
 /// affiche le film hors de l'app : il reste fluide même quand le fil principal prépare la bibliothèque.
 @MainActor
 final class LaunchFilm: UIView {
+    private static let fade = 0.3
     private static var played = false
     private static weak var current: LaunchFilm?
     override class var layerClass: AnyClass { AVPlayerLayer.self }
@@ -18,6 +19,8 @@ final class LaunchFilm: UIView {
     private var ready: NSKeyValueObservation?
     private var started = false
     private var leaving = false
+    /// Dernier instant devant l'accueil, fondu compris : deux secondes après la pose, travail du fil principal inclus.
+    private let end = DispatchTime.now() + 2
 
     /// Une seule fois par lancement, sur la première fenêtre. « Réduire les animations » : aucun film.
     static func play(on window: UIWindow, theme: String) {
@@ -75,11 +78,11 @@ final class LaunchFilm: UIView {
         observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.close() }
         })
+        // Échéance commune, départ tardif ou film bloqué compris.
+        DispatchQueue.main.asyncAfter(deadline: end - Self.fade) { [weak self] in self?.leave() }
         // Compté une fois le fil principal libre : film absent ou illisible, l'accueil n'attend pas.
         DispatchQueue.main.async { [weak self] in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { if self?.started == false { self?.leave() } }
-            // Échéance commune, départ tardif ou film bloqué compris : deux secondes au plus avec le fondu.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.7) { self?.leave() }
         }
     }
 
@@ -94,7 +97,10 @@ final class LaunchFilm: UIView {
         guard !leaving else { return }
         leaving = true
         isUserInteractionEnabled = false
-        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut]) { self.alpha = 0 } completion: { _ in self.close() }
+        let now = DispatchTime.now()
+        guard now < end else { return close() }
+        let left = Double(end.uptimeNanoseconds - now.uptimeNanoseconds) / 1_000_000_000
+        UIView.animate(withDuration: min(Self.fade, left), delay: 0, options: [.curveEaseInOut]) { self.alpha = 0 } completion: { _ in self.close() }
     }
 
     private func close() {

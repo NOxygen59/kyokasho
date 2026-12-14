@@ -86,7 +86,11 @@ class NewLayoutWiringTests(unittest.TestCase):
         home, themed = source("Library/LibraryView.swift"), source("Library/ThemedHome.swift")
         # Le moniteur a sa place (colonne, ligne ou colonne à lui) : jamais posé sur le contenu.
         self.assertIn("HomeSide(scene: scene, width: side, monitor: monitorVisible)", home)
-        self.assertIn("let monitorRow = monitorVisible && !hasSide && (scene != nil || !monitorDetailed)", home)
+        self.assertIn("scene == nil && width >= Self.monitorWidth + 480", home)
+        self.assertIn("let monitorRow = monitorVisible && !hasSide && !monitorColumn", home)
+        self.assertNotIn("main()", home)
+        selection = home.split("private var selectionBar: some View {", 1)[1].split("private var selectionCount", 1)[0]
+        self.assertIn("ScrollView(.horizontal", selection)
         self.assertEqual(home.count("if monitorVisible"), 0)
         # La croix ferme le moniteur : l'interrupteur des réglages suit ce qui est affiché.
         settings = source("Settings/SettingsNavigation.swift")
@@ -108,7 +112,8 @@ class NewLayoutWiringTests(unittest.TestCase):
         # Film : une seule échéance, comptée depuis sa pose.
         film = source("Design/LaunchFilm.swift")
         self.assertNotIn("asyncAfter", film.split("private func begin()", 1)[1])
-        self.assertIn("deadline: .now() + 1.7", film)
+        self.assertIn("private let end = DispatchTime.now() + 2", film)
+        self.assertLess(film.index("deadline: end - Self.fade"), film.index("DispatchQueue.main.async {"))
         # Split View étroite : les commandes défilent sous le filtre.
         bar = home.split("private var compactBar: some View {", 1)[1].split("private var compactTitle", 1)[0]
         self.assertIn("ViewThatFits(in: .horizontal)", bar)
