@@ -178,6 +178,7 @@ class NewLayoutWiringTests(unittest.TestCase):
             self.assertIn(".overlay(alignment: .top", egg.split("\n")[1])
         self.assertIn("listRow\n                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id)", home)
         self.assertIn("drive && home?.isList != true ? 46 : 8", home)
+        self.assertIn("if home?.isList == true {\n                Image(systemName: \"book.fill\")", home)
         self.assertIn("!(hasSide && home.dockInSide)", home)
         # Zones touchables de 44 points.
         self.assertEqual(controls.count("minHeight: 44"), 2)

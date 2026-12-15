@@ -347,7 +347,8 @@ struct SceauRow: View {
                 if let category = document.category {
                     Text(category.title).font(Sceau.didot(16)).foregroundStyle(Sceau.bone.opacity(0.8))
                 }
-                if hasSide { progress.padding(.top, 2) }
+                // Compteur à l'écart de l'icône Drive, en bas à droite (relecture Codex de d5b1e56).
+                if hasSide { progress.padding(.top, 2).padding(.trailing, 30) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !hasSide { progress.frame(width: 300).padding(.leading, 12) }

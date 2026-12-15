@@ -1369,11 +1369,7 @@ struct LibraryView: View {
     @ViewBuilder
     private func resumeMark(_ document: LibraryDocument) -> some View {
         if model.tabs.ids.contains(document.id) {
-            Label("Ouvert", systemImage: "book.fill")
-                .font(Atelier.font(11, weight: .bold))
-                .padding(.horizontal, 9).frame(height: 24)
-                .foregroundStyle(NewLayoutInk.onAccent)
-                .background(NewLayoutInk.accent, in: Capsule())
+            OpenMark()
                 .modifier(DriveMarkOffset(drive: document.driveFileId != nil)).padding(.trailing, 8)
                 .accessibilityLabel("Ouvert dans un onglet")
         } else if ResumeRow.documents(tabs: model.tabs.ids, all: model.documents,
@@ -1699,6 +1695,24 @@ private struct AnalysisProgressLine: View {
             .accessibilityElement()
             .accessibilityLabel(Text("Analyse : \(progress.done) sur \(progress.total)"))
         }
+    }
+}
+
+/// Repère « Ouvert » : capsule avec son mot sur une carte ; sur une ligne de liste, l'icône seule, dans le même rond de
+/// 24 pt que « Dans Reprendre », pour ne pas couvrir le compteur de pages (relecture Codex de d5b1e56).
+private struct OpenMark: View {
+    @Environment(\.homeLook) private var home
+    var body: some View {
+        Group {
+            if home?.isList == true {
+                Image(systemName: "book.fill").font(Atelier.font(10, weight: .bold)).frame(width: 24, height: 24)
+                    .background(NewLayoutInk.accent, in: Circle())
+            } else {
+                Label("Ouvert", systemImage: "book.fill").font(Atelier.font(11, weight: .bold))
+                    .padding(.horizontal, 9).frame(height: 24).background(NewLayoutInk.accent, in: Capsule())
+            }
+        }
+        .foregroundStyle(NewLayoutInk.onAccent)
     }
 }
 
