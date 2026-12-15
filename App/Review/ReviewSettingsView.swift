@@ -89,7 +89,7 @@ struct ReviewSettingsView: View {
                 Text("Supprime les images et sons que plus aucune carte n'utilise.")
             }
         }
-        .navigationTitle("Révisions")
+        .navigationTitle("Cartes de révision")
         .alert("Nouveau paquet", isPresented: $askingDeck) {
             TextField("Nom", text: $newDeckName)
             Button("Annuler", role: .cancel) {}
@@ -157,7 +157,7 @@ struct TemplateEditorView: View {
                 }
                 .pickerStyle(.segmented)
                 TextEditor(text: side == 0 ? $template.front : side == 1 ? $template.back : $template.css)
-                    .font(.system(size: 14, design: .monospaced))
+                    .font(Atelier.font(14, design: .monospaced))
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .scrollContentBackground(.hidden)

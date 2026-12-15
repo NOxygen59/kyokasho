@@ -21,6 +21,8 @@ enum CardHTML {
         html,body{margin:0;padding:0;background:\(bg);-webkit-text-size-adjust:none;-webkit-user-select:none}
         .snd{display:inline-block;border:none;border-radius:50%;width:38px;height:38px;margin:6px;font-size:16px;
           background:\(button);color:\(accent);cursor:pointer}
+        /* Le fond du modèle couvre toute la carte, pas seulement la hauteur du texte. */
+        .card{min-height:100vh;box-sizing:border-box}
         \(css)
         </style></head><body><div class="card">\(rewrite(body))</div>
         <script>

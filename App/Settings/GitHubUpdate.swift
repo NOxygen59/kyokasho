@@ -111,7 +111,7 @@ final class GitHubAccount: ObservableObject {
 
     /// Requête à l'API GitHub avec le jeton.
     func apiRequest(_ path: String, accept: String = "application/vnd.github+json") throws -> URLRequest {
-        guard let token else { throw Failure.message(String(localized: "Connecte GitHub dans Réglages → À propos.")) }
+        guard let token else { throw Failure.message(String(localized: "Connecte GitHub dans Réglages → Aide → À propos et mises à jour.")) }
         var request = URLRequest(url: URL(string: "https://api.github.com" + path)!)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue(accept, forHTTPHeaderField: "Accept")
@@ -214,7 +214,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
-/// Réglages → À propos : connexion GitHub (pour la mise à jour par TrollStore).
+/// Réglages → Aide → À propos et mises à jour : connexion GitHub (pour la mise à jour par TrollStore).
 struct GitHubUpdateSection: View {
     @ObservedObject private var account = GitHubAccount.shared
     @AppStorage(GitHubAccount.clientIDKey) private var clientID = ""
@@ -229,7 +229,7 @@ struct GitHubUpdateSection: View {
             } else if let code = account.pending {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Tape ce code sur GitHub :").font(.subheadline)
-                    Text(code.userCode).font(.system(size: 28, weight: .bold, design: .monospaced)).textSelection(.enabled)
+                    Text(code.userCode).font(Atelier.font(28, weight: .bold, design: .monospaced)).textSelection(.enabled)
                     HStack {
                         Button { UIPasteboard.general.string = code.userCode } label: { Label("Copier", systemImage: "doc.on.doc") }
                         Spacer()

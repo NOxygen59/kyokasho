@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import SwiftUI
+import UIKit
 
 /// Système visuel « Atelier » : un outil de studio (graphite, panneaux flottants, grille fine),
 /// une couleur par fonction pour qu'on sache toujours dans quel mode on est.
@@ -51,15 +52,31 @@ enum Atelier {
         AppStyle.current.usesMaterials ? AnyShapeStyle(base) : AnyShapeStyle(surface)
     }
     static let gap: CGFloat = 14
-    /// Panneau d'étude ancré : 420 pt dans la nouvelle présentation (maquette E0), 372 sinon.
-    static var panelWidth: CGFloat { NewLayout.isEnabled ? 420 : 372 }
+    /// Panneau d'étude ancré (maquette E0).
+    static let panelWidth: CGFloat = 420
 
     // MARK: Typographie
 
-    /// Police de l'interface : taille d'origine, famille du style (`AppStyle.fontDesign`). Le japonais (Hiragino), le
-    /// texte à chasse fixe et le texte de la page (panneau OCR, taille choisie dans les réglages) n'en dépendent pas.
-    static func font(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: AppStyle.current.fontDesign)
+    /// Taille de texte d'iOS retenue pour l'interface (P-2, `PLAN-TEXTE-AGRANDI-001`) : celle des Réglages d'iOS,
+    /// plafonnée au premier cran « Accessibilité » pour que barres et panneaux restent utilisables.
+    static var textSizeCategory: UIContentSizeCategory {
+        min(UIApplication.shared.preferredContentSizeCategory, .accessibilityMedium)
+    }
+
+    /// Taille d'interface `size` mise à l'échelle de la taille de texte d'iOS. À la taille par défaut (`.large`),
+    /// l'échelle vaut 1 : rien ne change. Lue à la construction des vues ; un changement de taille dans iOS
+    /// reconstruit l'interface (`ThemeManager.appearanceRevision`).
+    static func scaled(_ size: CGFloat) -> CGFloat {
+        UIFontMetrics.default.scaledValue(for: size,
+                                          compatibleWith: UITraitCollection(preferredContentSizeCategory: textSizeCategory))
+    }
+
+    /// Police de l'interface : taille d'origine mise à l'échelle de la taille de texte d'iOS, famille du style
+    /// (`AppStyle.fontDesign`). Le texte de la page (panneau OCR, taille choisie dans les réglages) n'en dépend pas.
+    /// `design` absent : famille du style ; donné (chasse fixe, arrondie) : famille voulue, même taille suivie (P-2).
+    static func font(_ size: CGFloat, weight: Font.Weight = .regular, design: Font.Design? = nil) -> Font {
+        let size = scaled(size), design = design ?? AppStyle.current.fontDesign
+        return .system(size: size, weight: weight, design: design)
     }
     static func display(_ size: CGFloat) -> Font {
         switch AppStyle.current.id {
@@ -71,7 +88,8 @@ enum Atelier {
     }
     /// Petites étiquettes en capitales espacées, style plan d'architecte.
     static var label: Font { font(11, weight: .semibold).width(.expanded) }
-    static let mono = Font.system(size: 13, weight: .medium, design: .monospaced)
+    static var mono: Font { font(13, weight: .medium, design: .monospaced) }
+    /// `Font.custom(_:size:)` suit déjà la taille de texte d'iOS (relative à `.body`) : rien à ajouter.
     static let jp = Font.custom("HiraginoSans-W3", size: 17)
 }
 
@@ -122,16 +140,20 @@ struct AtelierPanel: ViewModifier {
                 }
             }
             .overlay {
-                let shape = StyledPanelShape(radius: radius, kind: AppStyle.current.panelShape)
-                switch AppStyle.current.panelEdge {
-                case .hairline: shape.strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1))
-                case .ink: shape.strokeBorder(Atelier.textPrimary, lineWidth: Atelier.border(1))
-                case .doubleLine:
-                    shape.strokeBorder(Atelier.Tint.read.opacity(0.8), lineWidth: Atelier.border(1))
-                    shape.inset(by: 5).strokeBorder(Atelier.Tint.read.opacity(0.35), lineWidth: Atelier.border(0.5))
-                case .glow: shape.strokeBorder(Atelier.Tint.read.opacity(0.8), lineWidth: Atelier.border(1))
-                    .atelierGlow(Atelier.Tint.read.opacity(0.55))
+                // Décor : il ne doit pas recevoir le toucher à la place des menus et champs du panneau.
+                Group {
+                    let shape = StyledPanelShape(radius: radius, kind: AppStyle.current.panelShape)
+                    switch AppStyle.current.panelEdge {
+                    case .hairline: shape.strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1))
+                    case .ink: shape.strokeBorder(Atelier.textPrimary, lineWidth: Atelier.border(1))
+                    case .doubleLine:
+                        shape.strokeBorder(Atelier.Tint.read.opacity(0.8), lineWidth: Atelier.border(1))
+                        shape.inset(by: 5).strokeBorder(Atelier.Tint.read.opacity(0.35), lineWidth: Atelier.border(0.5))
+                    case .glow: shape.strokeBorder(Atelier.Tint.read.opacity(0.8), lineWidth: Atelier.border(1))
+                        .atelierGlow(Atelier.Tint.read.opacity(0.55))
+                    }
                 }
+                .allowsHitTesting(false)
             }
     }
 }
@@ -160,7 +182,10 @@ extension View {
     /// partir d'iOS 16.1 : en 16.0, ces textes gardent la famille d'iOS (les textes `Atelier.font` suivent quand même).
     @ViewBuilder
     func atelierFontDesign() -> some View {
-        if #available(iOS 16.1, *) { fontDesign(AppStyle.current.fontDesign) } else { self }
+        // Limite haute de la taille de texte d'iOS, la même que `Atelier.textSizeCategory` (P-2).
+        if #available(iOS 16.1, *) {
+            fontDesign(AppStyle.current.fontDesign).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        } else { dynamicTypeSize(...DynamicTypeSize.accessibility1) }
     }
 
     /// Halo lumineux (bord néon du style Synthwave).
@@ -201,37 +226,6 @@ struct AtelierLabel: View {
 
     var body: some View {
         Text(ui: text).textCase(.uppercase).font(Atelier.label).tracking(1.2).foregroundStyle(tint)
-    }
-}
-
-/// Bouton d'outil carré (barre d'outils verticale).
-struct ToolButton: View {
-    let icon: String
-    let label: String
-    var tint: Color = Atelier.Tint.read
-    var active = false
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(Atelier.font(19, weight: .medium))
-                .frame(width: 46, height: 46)
-                .foregroundStyle(active ? Atelier.onAccentInk.opacity(0.85) : Atelier.textPrimary)
-                .background {
-                    RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous)
-                        .fill(active ? tint : Color.clear)
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    if !active {
-                        Circle().fill(tint).frame(width: 5, height: 5).offset(x: -6, y: -6)
-                    }
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScale())
-        .accessibilityLabel(label)
-        .help(label)
     }
 }
 
@@ -284,40 +278,5 @@ struct AtelierButtonStyle: ButtonStyle {
 struct GridBackground: View {
     var body: some View {
         ThemeBackdrop(theme: Theme.current).ignoresSafeArea()
-    }
-}
-
-/// Onglets en pastilles (panneau d'étude, filtres).
-struct PillTabs<T: Hashable>: View {
-    let items: [(T, String, String)]   // valeur, icône, titre
-    @Binding var selection: T
-    var tint: Color = Atelier.Tint.read
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(items.indices, id: \.self) { i in
-                let (value, icon, title) = items[i]
-                let on = value == selection
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { selection = value }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: icon).font(Atelier.font(13, weight: .semibold))
-                        // Nom seulement sur l'onglet actif : jamais coupé, même dans un panneau étroit.
-                        if on { Text(ui: title).font(Atelier.font(13, weight: .semibold)).lineLimit(1).fixedSize() }
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 7)
-                    .frame(maxWidth: on ? .infinity : nil)
-                    .frame(minWidth: 40)
-                    .foregroundStyle(on ? Atelier.onAccentInk.opacity(0.85) : Atelier.textSecondary)
-                    .background(on ? tint : Color.clear, in: Capsule())
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(title)
-            }
-        }
-        .padding(4)
-        .background(Atelier.surfaceHigh, in: Capsule())
     }
 }

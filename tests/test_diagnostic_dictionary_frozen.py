@@ -15,8 +15,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Empreintes SHA-256 du contenu soumis à la revue `REVUES/DIAG/R2-CODEX-E4-L6-<sha du commit>.md` (E4 lot L6, contrat
 # `E4-L6-CONTRAT.md` ; réouverture accordée par NOxygen59, chat, 04/12/2026 : « Oui, installations »). Avant : `R2-CODEX-E3T5-passage4`.
+# `DictionaryModel.swift` rouvert pour PLAN-DICO-FR-001 (amendement accordé par NOxygen59, chat, 10/12/2026 : « je valide ») :
+# recherche française et exclusion du dictionnaire français → français ; revue `REVUES/DICO-FR/R2-CODEX-DICOFR-*.md`.
 FROZEN = {
-    "App/Dictionary/DictionaryModel.swift": "07e97b9c88aec5eaf92301ce2d6cec9ca6aed32540bf3f78e91d4ebc430cf43b",
+    "App/Dictionary/DictionaryModel.swift": "74cbc7e70f72a2c639ecaa5a853bd41561e19f01dd9aaf4d9a3402317db844f5",
     "App/Dictionary/DictionaryCatalogService.swift": "636d79f04a7043f0a97c516de4e9625eb6e99bf738ba4d9e401e98a27d93b2f0",
 }
 

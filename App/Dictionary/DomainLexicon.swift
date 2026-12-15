@@ -82,7 +82,7 @@ final class DomainLexicon: ObservableObject {
     }
 }
 
-/// Réglages → Japonais → « Lexique du domaine ».
+/// Réglages → Japonais et révision → « Lexique personnel ».
 struct DomainLexiconView: View {
     @ObservedObject private var lexicon = DomainLexicon.shared
     @State private var search = ""
@@ -119,7 +119,7 @@ struct DomainLexiconView: View {
             }
         }
         .searchable(text: $search, prompt: String(localized: "Chercher un terme"))
-        .navigationTitle("Lexique du domaine")
+        .navigationTitle("Lexique personnel")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { editing = DomainLexicon.Entry(term: "", reading: "", meaning: "") } label: { Label("Ajouter", systemImage: "plus") }

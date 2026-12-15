@@ -44,9 +44,9 @@ class Recette164FixesTests(unittest.TestCase):
         self.assertIn("dismissed[doc.id] != doc.lastPageIndex", row)
         self.assertIn(".fixedSize(horizontal: false, vertical: true)", row)
         self.assertIn('Text("Retirer de Reprendre")', row)
-        # Retour d'usage du 24/11 : rangée repliable en pastilles rondes, choix gardé.
+        # Retour d'usage du 24/11 : rangée repliable en pastilles, choix gardé (couverture et titre court depuis le 13/12).
         self.assertIn('@AppStorage("library.resumeCollapsed")', row)
-        self.assertIn("DocumentTileBar.glyph(document.title)", row)
+        self.assertIn("Self.shortTitle(document.title)", row)
         # Demande du 24/11 : ✕ rouge tant que l'onglet est ouvert, gris ensuite ; pastille bleue repliée = onglet ouvert.
         self.assertIn("isOpen ? Color(.systemRed) : Atelier.textSecondary", row)
         # Mesure SSH du 24/11 : rouvrir un livre retiré de Reprendre l'y remet.
@@ -62,7 +62,7 @@ class Recette164FixesTests(unittest.TestCase):
             screen.split("private func bottomTools(", 1)[1].split("private func bottomTail(", 1)[0],
             screen.split("private func annotationTools(", 1)[1].split("private enum AnnotationTool", 1)[0],
             screen.split("private func newActionsCapsule(", 1)[1].split("if monitorEnabled && monitorShown", 1)[0],
-            screen.split("private func newPageArrow(", 1)[1].split("private func railDivider", 1)[0],
+            screen.split("private func newPageArrow(", 1)[1].split("static func colorName", 1)[0],
         ]
         for body in bodies:
             for action in ("selectAnnotationTool(", "stopAnnotating()", "startAnnotating()", "reader.toggleBookmark()",

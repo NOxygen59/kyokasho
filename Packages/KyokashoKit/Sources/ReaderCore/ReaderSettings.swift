@@ -104,12 +104,49 @@ public struct ReaderSettingsOverride: Codable, Equatable, Sendable {
 
     public var isEmpty: Bool { self == ReaderSettingsOverride() }
 
+    /// Clés dont la valeur diffère de `old` ; `NSNull` : revenue au réglage général.
+    func changes(from old: ReaderSettingsOverride) throws -> [String: NSObject] {
+        func keys(_ value: ReaderSettingsOverride) throws -> [String: NSObject] {
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) as? [String: NSObject] ?? [:]
+        }
+        let before = try keys(old), after = try keys(self)
+        return Set(before.keys).union(after.keys).reduce(into: [:]) { changes, key in
+            if before[key] != after[key] { changes[key] = after[key] ?? NSNull() }
+        }
+    }
+
     /// Y a-t-il un choix de lecture à réinitialiser ? L'espace Manga est un rangement, pas un réglage.
     public var hasReaderOverrides: Bool {
         var settings = self
         settings.mangaSpace = nil
         settings.pageFurigana = nil
         return !settings.isEmpty
+    }
+}
+
+extension ReaderSettingsOverride {
+    /// Clé par clé : une valeur inconnue de cette version suit le réglage général, sans emporter les autres réglages du
+    /// livre ni son classement Manga (revue Codex de P-28 E4). Elle reste dans le JSON, voir `LibraryDocument.patchSettings`.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func value<T: Decodable>(_ key: CodingKeys) -> T? { try? container.decode(T.self, forKey: key) }
+        self.init()
+        layout = value(.layout)
+        scrollMode = value(.scrollMode)
+        direction = value(.direction)
+        firstPageAlone = value(.firstPageAlone)
+        autoCrop = value(.autoCrop)
+        splitWidePages = value(.splitWidePages)
+        background = value(.background)
+        transition = value(.transition)
+        preloadCount = value(.preloadCount)
+        tapZonesEnabled = value(.tapZonesEnabled)
+        invertTapZones = value(.invertTapZones)
+        doubleTapZoom = value(.doubleTapZoom)
+        hideBarsOnScroll = value(.hideBarsOnScroll)
+        ocrEngine = value(.ocrEngine)
+        mangaSpace = value(.mangaSpace)
+        pageFurigana = value(.pageFurigana)
     }
 }
 
@@ -124,6 +161,8 @@ public enum OCREngineChoice: String, Codable, CaseIterable, Sendable {
 }
 
 /// Style du lecteur de texte (texte OCR d'une page), inspiré du « lecteur de texte » d'Aidoku.
+/// P-28 E2 (décision de NOxygen59 du 12/12/2026) : plus aucun écran ne le règle ni ne le lit (il n'avait pas d'effet
+/// sur le texte affiché). Gardé dans `AppSettings` pour relire sans perte les réglages et sauvegardes existants.
 public struct TextReaderSettings: Codable, Equatable, Sendable {
     public enum Style: String, Codable, CaseIterable, Sendable { case scroll, pages }
     public enum Font: String, Codable, CaseIterable, Sendable { case gothic, mincho, system }

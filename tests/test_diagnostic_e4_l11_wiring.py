@@ -24,6 +24,66 @@ ENGINE = f"{KIT}/GLMOCREngine.swift"
 SLOT = f"{KIT}/ModelSlot.swift"
 CALLERS = [f"{KIT}/QwenChat.swift", f"{KIT}/OvisOCR2.swift", f"{KIT}/TermExtractor.swift"]
 
+# P-27 (AV-BOUCLES-02, validé par NOxygen59 le 13/12/2026) : pénalité de répétition et refus d'un texte coupé, pour la relance
+# d'une page en boucle seulement ; par défaut, génération inchangée. Chaque ajout est inversé, présent exactement une fois.
+ANTI_LOOP = [
+    ("/// Relance d'une page en boucle : texte arrêté par la limite de longueur, donc coupé.\npublic struct TruncatedOutput: Error {}\n\n/// Réglages de génération. `antiLoop` (PLAN-OVIS-BOUCLES-001, DEC-03) : pénalité de répétition, sur la relance d'une page\n/// en boucle seulement ; sans hasard ni pénalité, le modèle referait la même boucle. 64 jetons : le plus long bloc que\n/// `RepetitionDetector` cherche (60 caractères).\nprivate func generation(maxTokens: Int, antiLoop: Bool) -> GenerateParameters {\n    antiLoop ? GenerateParameters(maxTokens: maxTokens, temperature: 0, repetitionPenalty: 1.1, repetitionContextSize: 64)\n        : GenerateParameters(maxTokens: maxTokens, temperature: 0)\n}\n\n",
+     ''),
+    ('maxTokens: Int = 4096, antiLoop: Bool = false) async throws -> String {\n        guard',
+     'maxTokens: Int = 4096) async throws -> String {\n        guard'),
+    ('generation(maxTokens: maxTokens, antiLoop: antiLoop), context',
+     'GenerateParameters(maxTokens: maxTokens, temperature: 0), context'),
+    ('generation(maxTokens: budget, antiLoop: antiLoop), context',
+     'GenerateParameters(maxTokens: budget, temperature: 0), context'),
+    ('                if antiLoop, result.generationTokenCount >= maxTokens { throw TruncatedOutput() }\n',
+     ''),
+    ('                if antiLoop, result.generationTokenCount >= budget { throw TruncatedOutput() }\n',
+     ''),
+    ('maxTokens: Int = 4096, antiLoop: Bool = false) async throws -> String {\n        try await base.read(input, maxTokens: maxTokens, antiLoop: antiLoop)\n    }\n',
+     'maxTokens: Int = 4096) async throws -> String { try await base.read(input, maxTokens: maxTokens) }\n'),
+    ('maxTokens: Int? = nil,\n                          antiLoop: Bool = false) async',
+     'maxTokens: Int? = nil) async'),
+]
+
+# Amendement du 13/12/2026 (revue Codex P-29 E2, B1) : `QwenChat.stop()` attend la fin du calcul avant de rendre le modèle.
+# Seules ces lignes changent ; sans elles, le fichier est celui de la base.
+CHAT_STOP = [
+    ("import ReaderCore\nimport os\n", "import ReaderCore\n"),
+    ("    /// Dernière réponse demandée : elle tient la session, donc le modèle, jusqu'à sa fin, même annulée.\n"
+     "    private var producing: (task: Task<Void, Never>, stopped: OSAllocatedUnfairLock<Bool>)?\n", ""),
+    ("            let stopped = OSAllocatedUnfairLock(initialState: false)\n            let previous = producing?.task\n", ""),
+    ("                // Une réponse à la fois : attendre la dernière suffit alors pour les avoir toutes attendues.\n"
+     "                await previous?.value\n", ""),
+    ("                do {\n                    if stopped.withLock({ $0 }) { throw CancellationError() }\n", "                do {\n"),
+    ("                            // Jamais `task.cancel()` : avant le premier morceau, la tâche de MLX ne tient pas encore la\n"
+     "                            // session et survivrait à `synchronize()`, modèle en main. Un morceau reçu prouve qu'elle la tient.\n"
+     "                            if stopped.withLock({ $0 }) { throw CancellationError() }\n",
+     "                            try Task.checkCancellation()\n"),
+    ("            producing = (task, stopped)\n            continuation.onTermination = { _ in stopped.withLock { $0 = true } }",
+     "            continuation.onTermination = { _ in task.cancel() }"),
+    (", une fois le calcul en cours vraiment fini.", "."),
+    ("        producing?.stopped.withLock { $0 = true }\n        await producing?.task.value\n        producing = nil\n"
+     "        // MLX calcule dans sa propre tâche, qui finit un peu après l'annulation.\n"
+     "        await session?.synchronize()\n", ""),
+]
+
+# Recette 1.7.0 (14/12/2026, demandes R-2 à R-4 de NOxygen59) : réflexion changée sans recharger le modèle, place en plus pour
+# elle, et fin par longueur maximale signalée. Chaque ajout est inversé, présent exactement une fois, avant `CHAT_STOP`.
+CHAT_THINKING = [
+    ('    private var holding = false\n    private var settings = AIChatSettings()\n    /// Qwen3.5 : réflexion des prochaines questions ; changée sans recharger le modèle. Lue au départ de chaque question.\n    public var thinking = false\n',
+     '    private var holding = false\n'),
+    ('        self.settings = settings\n        thinking = settings.thinking\n        let past: [Chat.Message]',
+     '        let past: [Chat.Message]'),
+    ("    /// Réponse en morceaux, au fil de l'écriture. Une erreur MLX devient une erreur Swift (pas d'arrêt de l'app) ;\n    /// arrêtée par la longueur maximale, elle finit par `TruncatedOutput` après son dernier morceau.\n",
+     "    /// Réponse en morceaux, au fil de l'écriture. Une erreur MLX devient une erreur Swift (pas d'arrêt de l'app).\n"),
+    ('            let previous = producing?.task\n            let thinks = ModelSpec.isQwen35Family(model.id) ? thinking : nil, tokens = settings.tokens(thinking: thinks == true)\n',
+     '            let previous = producing?.task\n'),
+    ('                    // Rien ne calcule plus : la session peut changer de réglages.\n                    if let thinks { session.additionalContext = ["enable_thinking": thinks] }\n                    session.generateParameters.maxTokens = tokens\n                    var cut = false\n                    try await withError {\n                        for try await part in session.streamDetails(to: prompt) {\n',
+     '                    try await withError {\n                        for try await chunk in session.streamResponse(to: prompt) {\n'),
+    ('                            switch part {\n                            case .chunk(let text): continuation.yield(text)\n                            case .info(let info): if case .length = info.stopReason { cut = true }\n                            case .toolCall: break\n                            case .rejectedToolCall:\n                                throw OCRError.engineFailed(String(localized: "Réponse du modèle illisible.", bundle: .main))\n                            }\n                        }\n                    }\n                    if cut { throw TruncatedOutput() }\n',
+     '                            continuation.yield(chunk)\n                        }\n                    }\n'),
+]
+
 # Fonction : (début dans la base, début dans le slot).
 FUNCTIONS = {
     "container": ("    func container(directory: URL", "    func container(directory: URL"),
@@ -101,12 +161,25 @@ FACADE_HEAD = [
     "static let idleDelay: Duration = .seconds(45)",
     "private let slot = ModelSlot<ModelContainer>(effects: .init(",
     "load: { directory, extraEOSTokens in",
+    # Simulateur : pas de Metal, MLX y arrête l'app (13/12/2026) ; l'iPad garde les mêmes appels.
+    "#if targetEnvironment(simulator)",
+    'throw OCRError.engineFailed("L\'IA locale ne fonctionne pas au simulateur.")',
+    "#else",
     "try await VLMModelFactory.shared.loadContainer(",
     "from: LocalOnly(), using: TransformersTokenizerLoader(),",
     "configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))",
+    "#endif",
     "},",
-    "prepare: { MLX.GPU.set(cacheLimit: 256 * 1024 * 1024) },",
-    "clearCache: { MLX.GPU.clearCache() },",
+    "prepare: {",
+    "#if !targetEnvironment(simulator)",
+    "MLX.GPU.set(cacheLimit: 256 * 1024 * 1024)",
+    "#endif",
+    "},",
+    "clearCache: {",
+    "#if !targetEnvironment(simulator)",
+    "MLX.GPU.clearCache()",
+    "#endif",
+    "},",
     "idleSleep: { try? await Task.sleep(for: GLMModel.idleDelay) },",
     "gpu: {",
     "#if targetEnvironment(simulator)",
@@ -169,6 +242,17 @@ def git_text(path):
 def facade(text):
     i = text.index("final class GLMModel: Sendable {")
     return text[i:text.index("\n}\n", i)]
+
+
+def undone(text, changes):
+    for added, former in changes:
+        assert text.count(added) == 1, added
+        text = text.replace(added, former)
+    return text
+
+
+def without_chat_stop(text):
+    return undone(text, CHAT_STOP)
 
 
 class DiagnosticE4L11WiringTests(unittest.TestCase):
@@ -248,7 +332,8 @@ class DiagnosticE4L11WiringTests(unittest.TestCase):
             base = git_text(path)
             if base is None:
                 self.skipTest("Git ou la base indisponible")
-            self.assertEqual(raw(path), base, path)
+            changes = {"QwenChat.swift": CHAT_THINKING + CHAT_STOP, "OvisOCR2.swift": ANTI_LOOP}.get(path.rsplit("/", 1)[1], [])
+            self.assertEqual(undone(raw(path), changes), base, path)
         # La promesse « aucun fichier App » porte sur le lot L11, pas sur les lots qui le suivent.
         out = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", BASE, DELIVERED, "--", "App"],
                              capture_output=True, text=True)

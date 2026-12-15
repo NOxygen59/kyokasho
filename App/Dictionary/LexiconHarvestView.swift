@@ -80,7 +80,7 @@ struct LexiconHarvestView: View {
                 } footer: {
                     Text(TermExtractor.isAvailable(chosenModel)
                          ? String(localized: "L'IA choisie lit les pages déjà lues par OvisOCR2 et propose les termes du métier, avec lecture et sens dans la langue choisie. Environ 20 à 40 s par page ; branche l'iPad pour un livre entier.")
-                         : String(localized: "Télécharge ce modèle dans Réglages → Modèles d'IA, ou choisis-en un autre."))
+                         : String(localized: "Télécharge ce modèle dans Réglages → IA et texte des pages → IA et outils hors ligne, ou choisis-en un autre."))
                 }
                 Section {
                     Button { showImporter = true } label: { Label("Importer un glossaire (CSV, texte)", systemImage: "tablecells") }

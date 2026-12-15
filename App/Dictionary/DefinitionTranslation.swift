@@ -112,7 +112,7 @@ enum DefinitionTranslationHTML {
         } else if hasKey {
             h += "<button data-fr=\"translate\" class=\"fr-go\">\(String(localized: "Traduire en français"))</button>"
         } else {
-            h += "<span class=\"fr-text dim\">\(String(localized: "Ajoute ta clé DeepL (Réglages → Traduction) pour la traduction française."))</span>"
+            h += "<span class=\"fr-text dim\">\(String(localized: "Ajoute ta clé DeepL (Réglages → IA et texte des pages → Traduction en ligne) pour la traduction française."))</span>"
         }
         if let error { h += "<div class=\"fr-text dim\">\(esc(error))</div>" }
         return h + "</div>"

@@ -38,6 +38,18 @@ final class FloatingPanelGeometryTests: XCTestCase {
         XCTAssertEqual(moved.origin, CGPoint(x: 290, y: 170))
     }
 
+    func testOpeningIsCenteredThenKeepsTheChosenPlaceAndSize() {
+        let screen = CGSize(width: 1366, height: 1024), chat = CGSize(width: 1040, height: 850)
+        XCTAssertEqual(FloatingPanelGeometry.opening(origin: nil, size: nil, initial: chat, area: screen, minimum: minimum),
+                       CGRect(x: 163, y: 87, width: 1040, height: 850))
+        XCTAssertEqual(FloatingPanelGeometry.opening(origin: nil, size: nil, initial: chat, area: CGSize(width: 1024, height: 1366), minimum: minimum),
+                       CGRect(x: 0, y: 258, width: 1024, height: 850), "portrait : réduite, jamais hors de l'écran")
+        let chosen = FloatingPanelGeometry.opening(origin: CGPoint(x: 40, y: 60), size: CGSize(width: 700, height: 800), initial: chat, area: screen, minimum: minimum)
+        XCTAssertEqual(chosen, CGRect(x: 40, y: 60, width: 700, height: 800))
+        let keyboard = FloatingPanelGeometry.opening(origin: CGPoint(x: 40, y: 60), size: CGSize(width: 700, height: 800), initial: chat, area: CGSize(width: 1366, height: 600), minimum: minimum)
+        XCTAssertEqual(keyboard, CGRect(x: 40, y: 0, width: 700, height: 600), "clavier ouvert : elle remonte et se réduit")
+    }
+
     func testSmallAndZeroAreasNeverProduceNegativeGeometry() {
         for small in [CGSize(width: 200, height: 180), .zero] {
             let normalized = FloatingPanelGeometry.constrained(start, area: small, minimum: minimum)

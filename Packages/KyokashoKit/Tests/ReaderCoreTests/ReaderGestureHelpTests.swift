@@ -55,9 +55,9 @@ final class ReaderGestureHelpTests: XCTestCase {
         XCTAssertTrue(try read("Reader/ReaderController+OCRHighlight.swift").contains("func handleHighlightPan("))
         XCTAssertTrue(try read("Reader/ReaderArrowKeys.swift").contains("forward ? reader.next() : reader.previous()"))
         let screen = try read("Reader/ReaderScreen.swift")
-        for name in ["reader.lookupMode.toggle()", "private var restoreBarsButton", "private func pageArrow(left: Bool)",
+        for name in ["reader.lookupMode = on", "private var restoreBarsButton", "private func newPageArrow(left: Bool)",
                      "Picker(\"Couleur\", selection: $ocrHighlightColor)", "Button(\"Supprimer le surlignage\"",
-                     "reader.setDrawing(!reader.isDrawing)",
+                     "case .draw: if !reader.isDrawing { reader.setDrawing(true) }",
                      // Point d'accès et feuille de l'aide.
                      // Menu « … » : action passée par le relais `ReaderMenuActions` (revue R2 de la refonte).
                      "menuActions.perform?(.gestureHelp)", "case .gestureHelp: sheet = .gestureHelp",

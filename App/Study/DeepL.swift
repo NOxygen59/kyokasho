@@ -21,8 +21,8 @@ final class DeepLService: ObservableObject {
 
         var errorDescription: String? {
             switch self {
-            case .noKey: return String(localized: "Ajoute ta clé DeepL dans Réglages → Traduction.")
-            case .http(403): return String(localized: "Clé DeepL refusée (vérifie-la dans Réglages → Traduction).")
+            case .noKey: return String(localized: "Ajoute ta clé DeepL dans Réglages → IA et texte des pages → Traduction en ligne.")
+            case .http(403): return String(localized: "Clé DeepL refusée (vérifie-la dans Réglages → IA et texte des pages → Traduction en ligne).")
             case .http(456): return String(localized: "Quota DeepL du mois atteint.")
             case .http(let code): return String(localized: "Erreur DeepL (\(code)).")
             case .badResponse: return String(localized: "Réponse inattendue de DeepL.")

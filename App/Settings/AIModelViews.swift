@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import GLMOCRKit
 import OCRKit
 import ReaderCore
@@ -8,7 +9,7 @@ import AVFoundation
 import SwiftUI
 import UIKit
 
-/// Réglages → Modèles → une page par IA : à quoi elle sert, place prise, chargée ou non (mémoire, dernier usage),
+/// Réglages → IA et texte des pages → IA et outils hors ligne → une page par IA : à quoi elle sert, place prise, chargée ou non (mémoire, dernier usage),
 /// « Décharger », ses réglages, ses dernières tâches. Qwen3-VL : conversation (`QwenChatView`).
 struct AIModelDetailView: View {
     let spec: ModelSpec
@@ -117,7 +118,7 @@ struct AIModelDetailView: View {
             } header: { Text("Utilisation") }
         case ModelSpec.qwen3vl4b.id:
             Section {
-                Text("Ajoute ce modèle depuis l'écran « Analyser le document entier » du livre. La traduction française l'utilise toujours.")
+                Text("Ajoute ce modèle depuis l'écran « Texte du livre ». La traduction française l'utilise toujours.")
                     .font(.footnote).foregroundStyle(.secondary)
             } header: { Text("Utilisation") }
         default:
@@ -136,33 +137,50 @@ struct AIModelDetailView: View {
 /// Conversation avec Qwen3-VL-4B. Pour un livre, seules ses pages déjà lues par Ovis sont consultées.
 struct QwenChatView: View {
     var document: LibraryDocument? = nil
-    var embedded = false
     var focusPage: String? = nil
     var preferredModel: ModelSpec = .qwen3vl4b
     var openPage: ((Int) -> Void)? = nil
+    /// Toucher une page citée quitte ce chat (fenêtre de l'accueil) : il s'arrête avant l'appel d'`openPage`.
+    var leavesOnPage = false
+    /// Conversation d'un autre livre choisie dans la liste (DEC-02) : ce chat est déjà arrêté.
+    var openBook: ((LibraryDocument) -> Void)?
+    /// Lecteur : la liste montre d'abord les conversations de ce livre.
+    var startsWithThisBook = false
+    /// La liste est déjà à côté (fenêtre large) : pas de bouton pour l'ouvrir.
+    var listBeside = false
     /// Fenêtre OCR : enregistre une réponse comme note de la page affichée.
     var saveToNotes: ((String) -> Void)? = nil
     /// Base de l'app, pour suivre les pages citées après une modification des pages (#49, R4).
     var database: AppDatabase? = nil
-    private struct Conversation: Codable, Identifiable {
-        /// Titre par défaut gardé en français dans le fichier : c'est lui qu'on reconnaît pour le remplacer.
-        var shownTitle: String { title == "Nouveau chat" ? String(localized: "Nouveau chat") : title }
-        var id = UUID()
-        var title: String
-        var modelID = ModelSpec.qwen3vl4b.id
-        var messages: [QwenChat.Message] = []
-    }
-    @Environment(\.dismiss) private var dismiss
     @ObservedObject private var downloads = ModelDownloads.shared
+    /// Copie unique des conversations, partagée avec les autres écrans de chat (PLAN-FENETRES-APP-001, E1).
+    @ObservedObject private var library = ChatLibrary.shared
     @State private var chat = QwenChat()
+    /// Messages affichés ; pendant une réponse, en avance sur `library`, qui ne reçoit que `save()`.
     @State private var messages: [QwenChat.Message] = []
-    @State private var conversations: [Conversation] = []
+    /// Ce que `library` contenait au dernier échange : différent de `messages` = quelque chose à enregistrer.
+    @State private var synced: [QwenChat.Message] = []
     @State private var selectedConversation: UUID?
     @State private var selectedModelID = ModelSpec.qwen3vl4b.id
     @State private var draft = ""
     @State private var loading = true
     @State private var ready = false
+    /// DEC-04 : relire est immédiat ; l'IA ne se charge qu'au premier besoin (champ touché, question envoyée).
+    @State private var canAsk = false
+    /// Question envoyée pendant le chargement de l'IA : elle part telle quelle, ou pas du tout si le champ ou la
+    /// conversation change entre-temps.
+    @State private var waitingQuestion: String?
+    /// « Relancer la réponse » touché avant que l'IA soit chargée : la relance part dès qu'elle est prête.
+    @State private var waitingRegenerate: [QwenChat.Message]?
+    @FocusState private var fieldFocused: Bool
+    /// Place du chat à l'écran. Objet non observé : écrit à chaque pixel de défilement, il faisait recalculer toutes les
+    /// bulles (lent sur une longue réflexion, 14/12/2026).
+    @State private var scroll = ScrollPlace()
     @State private var answering: Task<Void, Never>?
+    /// « Nouvelle conversation » du chat libre attend la fin d'une réponse : aucun envoi ni effacement entre-temps.
+    @State private var clearing = false
+    /// P-24 : le modèle chargé réfléchit avant de répondre (Qwen3.5 + réglage « Réflexion avant de répondre »).
+    @State private var thinkingOn = false
     @State private var modelSwitch: Task<Void, Never>?
     @State private var error: String?
     @State private var storageError = false
@@ -171,21 +189,20 @@ struct QwenChatView: View {
     @State private var settingsAtOpen = AIChatSettings()
     /// Durée de la dernière réponse, affichée sous la barre (« réponse en 12 s »).
     @State private var lastDuration: TimeInterval?
-    @State private var renaming = false
+    /// Conversation visée au moment de la demande : un autre écran peut changer celle affichée avant la confirmation.
     @State private var newTitle = ""
-    @State private var confirmDelete = false
+    @State private var deleteTarget: UUID?
     @State private var showConversations = false
+    @State private var nextBook: LibraryDocument?
     /// Bref retour après une action sur une réponse (« Copié », « Ajouté aux notes »).
     @State private var toast: String?
     private static let speaker = AVSpeechSynthesizer()
 
-    private var file: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Kyokasho/Chats/qwen\(document.map { "-" + $0.id } ?? "").json")
-    }
-    private var bookFile: URL? {
-        document.map { file.deletingLastPathComponent().appendingPathComponent("book-\($0.id).json") }
-    }
+    private var key: ChatLibrary.Key { document.map { .book($0.id) } ?? .free }
+    private var conversations: [ChatConversation] { library.conversations[key] ?? [] }
+    /// Messages de la conversation affichée dans la copie commune ; `nil` : supprimée, ou rien de chargé.
+    private var stored: [QwenChat.Message]? { conversations.first { $0.id == selectedConversation }?.messages }
+
     /// Modèle choisi : officiel ou importé (PLAN-MODLOC-001, E3) ; un modèle importé supprimé retombe sur Qwen3-VL.
     private var selectedSpec: ModelSpec {
         AIChatSettingsStore.models.first { $0.id == selectedModelID } ?? .qwen3vl4b
@@ -202,77 +219,141 @@ struct QwenChatView: View {
                                  ? String(localized: "Pose une question sur un mot japonais, une phrase ou un sujet qui t'intéresse. Tout reste sur l'iPad.")
                                  : String(localized: "Pose une question sur ce livre ou sur un mot. Je chercherai les passages lus par OvisOCR2 et citerai leurs pages ; sinon, je répondrai avec mes connaissances générales en le signalant."))
                                 .font(.footnote).foregroundStyle(.secondary)
-                            if ready { suggestions }
+                            if canAsk { suggestions }
                         }
                         ForEach(Array(messages.enumerated()), id: \.offset) { i, m in
                             bubble(m, index: i).id(i)
                         }
-                        if let error { Text(error).font(.caption).foregroundStyle(.red) }
                     }
                     .padding()
+                    .background(GeometryReader { content in
+                        Color.clear.preference(key: ChatViewport.self, value: .init(end: content.frame(in: .named("chat-scroll")).maxY))
+                    })
                 }
-                .onChange(of: messages) { list in
-                    withAnimation { proxy.scrollTo(list.count - 1, anchor: .bottom) }
+                .coordinateSpace(name: "chat-scroll")
+                .background(GeometryReader { area in
+                    Color.clear.preference(key: ChatViewport.self, value: .init(height: area.size.height))
+                })
+                // Clavier, fenêtre réduite, erreur affichée dessous : la fin reste visible si elle l'était. Sinon la
+                // lecture ne bouge pas, et le texte en cours d'écriture ne fait jamais défiler (P-25).
+                .onPreferenceChange(ChatViewport.self) { now in
+                    if now.height == scroll.viewport.height {
+                        scroll.atEnd = now.end - now.height < 40
+                    } else if scroll.atEnd, !messages.isEmpty {
+                        proxy.scrollTo(messages.count - 1, anchor: .bottom)
+                    }
+                    scroll.viewport = now
+                }
+                .onChange(of: messages.count) { count in
+                    // P-25 : on ne suit que l'arrivée d'un message, pas chaque mot écrit : on peut remonter pendant l'écriture.
+                    if count > 0 { withAnimation { proxy.scrollTo(count - 1, anchor: .bottom) } }
+                }
+                // Revue Codex 6 : une autre conversation (même de même longueur) s'ouvre sur son dernier message.
+                .onChange(of: selectedConversation) { _ in
+                    if !messages.isEmpty { proxy.scrollTo(messages.count - 1, anchor: .bottom) }
                 }
             }
             Divider()
+            // Hors du défilement : sous la dernière réponse, une erreur restait cachée (clavier ouvert, fenêtre réduite).
+            Group {
+                if let error { Text(error) }
+                if library.unsaved.contains(key) {
+                    Text("Conversation pas encore enregistrée sur l'iPad : elle reste affichée, et l'app réessaiera au prochain message.")
+                }
+            }
+            .font(.caption).foregroundStyle(.red)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12).padding(.top, 6)
             statusLine
-            if ready { chips.padding(.top, 6) }
+            if canAsk { chips.padding(.top, 6) }
             HStack(spacing: 10) {
                 // Corbeille à côté du champ (recette 62) : efface la conversation affichée, après une confirmation.
-                Button { confirmDelete = true } label: { Image(systemName: "trash").font(.body) }
-                    .foregroundStyle(.red)
+                Button { deleteTarget = selectedConversation } label: { Image(systemName: "trash").font(.body) }
+                    .tint(.red) // et non `foregroundStyle`, qui la laissait rouge même désactivée
                     .disabled(answering != nil || loading || storageError || (messages.isEmpty && (document == nil || conversations.count < 2)))
                     .accessibilityLabel("Supprimer cette conversation")
-                TextField(loading ? String(localized: "Chargement du modèle…") : ready ? String(localized: "Ta question") : String(localized: "Modèle indisponible"), text: $draft, axis: .vertical)
+                // AV-CHAT-01 : toute la conversation affichée, en fichier Markdown, par la feuille de partage d'iOS.
+                Button { exportConversation() } label: { Image(systemName: "square.and.arrow.up").font(.body) }
+                    .disabled(answering != nil || messages.isEmpty)
+                    .accessibilityLabel("Exporter cette conversation")
+                TextField(loading ? String(localized: "Chargement du modèle…") : canAsk ? String(localized: "Ta question") : String(localized: "Modèle indisponible"), text: $draft, axis: .vertical)
                     .lineLimit(1...5)
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(!ready)
+                    // Fond du thème : le champ encadré d'iOS est noir pur en apparence sombre.
+                    .textFieldStyle(.plain)
+                    .padding(.horizontal, 10).padding(.vertical, 8)
+                    .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(10), style: .continuous))
+                    .disabled(!canAsk)
+                    .focused($fieldFocused)
+                    .onChange(of: fieldFocused) { if $0 { prepareModel() } }
                     .onSubmit(send)
+                    .onChange(of: draft) {
+                        library.drafts[key] = $0.isEmpty ? nil : $0
+                        if $0 != waitingQuestion { waitingQuestion = nil }
+                    }
                 if answering != nil {
                     Button { answering?.cancel() } label: { Image(systemName: "stop.circle.fill").font(.title2) }
                         .accessibilityLabel("Arrêter la réponse")
                 } else {
                     Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
-                        .disabled(!ready || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(!canAsk || waitingQuestion != nil || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .keyboardShortcut(.return, modifiers: .command)
                         .accessibilityLabel("Envoyer (⌘ ↩)")
                 }
             }
             .padding()
         }
-        .navigationTitle(embedded ? "" : document.map { String(localized: "Discuter · ") + $0.title } ?? String(localized: "Chat IA"))
+        .navigationTitle(document == nil ? String(localized: "Chat IA") : "")
         .toolbar {
-            if document != nil && !embedded {
-                ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
-            }
             if document == nil {
                 ToolbarItem(placement: .secondaryAction) { HStack { tasksMenu; settingsButton } }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
-                        answering?.cancel()
-                        messages = []
-                        save()
-                        Task { await chat.reset() }
+                        // Revue Codex B4 : la réponse en cours écrit encore dans `messages[index]` ; on attend sa fin
+                        // (rapide après l'annulation) avant de vider la conversation.
+                        // `clearing` dès le geste : une question envoyée pendant l'attente serait vidée avec le reste.
+                        let old = answering
+                        old?.cancel()
+                        clearing = true
+                        Task {
+                            await old?.value
+                            messages = []
+                            save()
+                            await chat.reset()
+                            clearing = false
+                        }
                     } label: { Label("Nouvelle conversation", systemImage: "square.and.pencil") }
-                    .disabled(loading)
+                    .disabled(loading || clearing)
                 }
             }
         }
         .task {
-            if document != nil { loadConversations() }
-            else {
-                selectedModelID = preferredModel.id
-                messages = (try? JSONDecoder().decode([QwenChat.Message].self, from: Data(contentsOf: file))) ?? []
-            }
-            if storageError { loading = false; return }
+            loadConversations()
+            showStoredThinking()
+            loading = false
+            if storageError { return }
             if let document, !DocumentKnowledge.isReady(document) {
                 error = String(localized: "Attends la fin de la lecture OvisOCR2 : \(DocumentKnowledge.readCount(document))/\(document.pageCount) pages.")
-                loading = false
                 return
             }
-            await startSelectedModel()
+            canAsk = true
         }
+        // Autre écran sur la même conversation : sa réponse arrive ici aussi, ou la conversation y a été supprimée.
+        .onChange(of: stored) { _ in adopt() }
+        // Choisie dans la liste. Pendant une réponse ou un chargement, celle d'ici reste.
+        .onChange(of: library.shown[key]) { id in
+            guard let id, let selectedConversation, id != selectedConversation else { return }
+            guard answering == nil, !loading, !clearing else {
+                library.shown[key] = selectedConversation
+                show(ChatLibrary.waitForAnswer)
+                return
+            }
+            switchConversation(to: id)
+        }
+        // Changée ou supprimée ailleurs pendant une réponse d'ici : reprise une fois la réponse finie.
+        .onChange(of: answering == nil) { if $0 { adopt() } }
+        // Une autre conversation s'affiche : la question posée sur la précédente ne vaut plus.
+        .onChange(of: selectedConversation) { if $0 != deleteTarget { deleteTarget = nil } }
+        .onChange(of: selectedModelID) { _ in showStoredThinking() }
         .overlay(alignment: .top) {
             if let toast {
                 Text(toast).font(.caption.weight(.semibold))
@@ -282,55 +363,67 @@ struct QwenChatView: View {
                     .transition(.opacity)
             }
         }
-        .alert("Renommer la conversation", isPresented: $renaming) {
-            TextField("Titre", text: $newTitle)
-            Button("Annuler", role: .cancel) {}
-            Button("Renommer") { renameConversation() }
-        }
         // Fenêtre de confirmation centrée dans le chat (recette 1.3.2 (63), point 17) : la feuille d'iOS se plaçait
         // mal dans la fenêtre OCR ; celle-ci reste au milieu du panneau, à droite, en fenêtre ou en plein écran.
-        .centeredConfirmation(isPresented: $confirmDelete, title: String(localized: "Supprimer cette conversation ?"),
+        .centeredConfirmation(isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }), title: String(localized: "Supprimer cette conversation ?"),
                               message: String(localized: "Ses messages seront effacés de l'iPad. Les autres conversations sont gardées."),
-                              confirm: String(localized: "Supprimer")) { deleteConversation() }
-        .sheet(isPresented: $showConversations) {
-            ConversationListSheet(
-                items: conversations.map { ($0.id, $0.shownTitle, $0.messages.count) },
-                selected: selectedConversation,
-                onOpen: { id in showConversations = false; switchConversation(to: id) },
-                onRename: { id in
-                    showConversations = false
-                    newTitle = conversations.first(where: { $0.id == id })?.title ?? ""
-                    if id != selectedConversation { switchConversation(to: id) }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { renaming = true }
-                },
-                onDelete: { ids in deleteConversations(ids) },
-                onNew: { showConversations = false; newConversation() })
-        }
-        .sheet(isPresented: $showSettings, onDismiss: applySettingsIfChanged) {
-            NavigationStack {
-                AIChatSettingsView(modelID: selectedModelID, fixedModel: true)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showSettings = false } } }
+                              confirm: String(localized: "Supprimer")) { [deleteTarget] in delete(deleteTarget) }
+        // Comme les réglages, la liste reste dans le panneau, sans présentation iOS à attendre.
+        .disabled(showConversations)
+        .allowsHitTesting(!showConversations)
+        .accessibilityHidden(showConversations)
+        .overlay { if showConversations { conversationPicker } }
+        // Réglages par-dessus la conversation, dans la même fenêtre (E2) : plus de feuille iOS.
+        .overlay {
+            if showSettings {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text("Consigne et paramètres du chat").font(.headline)
+                        Spacer()
+                        Button("OK") { showSettings = false; applySettingsIfChanged() }.keyboardShortcut(.cancelAction)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    Divider()
+                    AIChatSettingsView(modelID: selectedModelID, fixedModel: true)
+                }
+                .background(Atelier.surface)
+                .accessibilityAddTraits(.isModal)
             }
         }
         // Écran quitté : réponse arrêtée, modèle déchargé.
-        .onDisappear {
-            answering?.cancel()
-            modelSwitch?.cancel()
-            save()
-            let chat = chat
-            Task { await chat.stop() }
+        .onDisappear(perform: stop)
+        .onReceive(NotificationCenter.default.publisher(for: Self.leaving)) { _ in stop() }
+    }
+
+    private var conversationPicker: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Conversations").font(.headline)
+                Spacer()
+                Button("Fermer") { showConversations = false }.keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            Divider()
+            ConversationList(document: document, startsWithThisBook: startsWithThisBook) { book, id in
+                library.shown[.book(book.id)] = id
+                if book.id != document?.id { nextBook = book }
+                showConversations = false
+                if let nextBook { stop(); openBook?(nextBook) }
+                nextBook = nil
+            }
         }
+        .background(Atelier.surface)
+        .accessibilityAddTraits(.isModal)
     }
 
     private var conversationBar: some View {
         VStack(alignment: .leading, spacing: 5) {
         HStack(spacing: 8) {
-            // Liste des conversations en feuille (recette 62) : choisir, renommer, en supprimer plusieurs.
-            Button { showConversations = true } label: {
+            Button { fieldFocused = false; showConversations = true } label: {
                 Label(conversations.first(where: { $0.id == selectedConversation })?.shownTitle ?? String(localized: "Conversation"), systemImage: "bubble.left")
                     .lineLimit(1)
             }
-            .disabled(answering != nil || loading || storageError)
+            .disabled(listBeside || answering != nil || loading || storageError)
             Spacer(minLength: 0)
             Menu {
                 modelOption(.qwen3vl4b, title: String(localized: "Qwen3-VL 4B"))
@@ -387,13 +480,15 @@ struct QwenChatView: View {
             Button("Vocabulaire de \(page)") { draft = String(localized: "Liste les mots techniques japonais de \(page) avec lecture et sens.") }
             Button("Traduire mot à mot") { draft = String(localized: "Traduis mot à mot, puis naturellement : ") }
         } label: { Image(systemName: "list.bullet.rectangle") }
-        .disabled(!ready || answering != nil)
+        .disabled(!canAsk || answering != nil)
         .accessibilityLabel("Tâches rapides")
     }
 
     private var settingsButton: some View {
         Button {
             settingsAtOpen = AIChatSettingsStore.load(selectedModelID)
+            // Les réglages couvrent le champ : sans cela, le clavier restait ouvert et écrivait dans la question cachée.
+            fieldFocused = false
             showSettings = true
         } label: { Image(systemName: "slider.horizontal.3") }
         .disabled(loading || answering != nil)
@@ -402,41 +497,94 @@ struct QwenChatView: View {
 
     /// Réglages changés : le modèle redémarre la conversation avec eux (historique gardé).
     private func applySettingsIfChanged() {
-        guard AIChatSettingsStore.load(selectedModelID) != settingsAtOpen, downloads.installed.contains(selectedModelID) else { return }
-        let oldChat = chat
+        showStoredThinking()
+        guard !storageError, AIChatSettingsStore.load(selectedModelID) != settingsAtOpen, downloads.installed.contains(selectedModelID) else { return }
+        restartModel()
+    }
+
+    private func loadConversations() {
+        let initialModel = document == nil ? preferredModel.id : ChatLibrary.defaultModelID
+        guard library.open(key, modelID: initialModel),
+              let first = conversations.first(where: { $0.id == library.shown[key] }) ?? conversations.first else {
+            error = String(localized: "Impossible de lire les conversations enregistrées. Elles n'ont pas été modifiées.")
+            storageError = true
+            return
+        }
+        // Le fichier du chat libre ne retient pas son modèle : celui de l'écran d'où l'on vient.
+        selectedModelID = document == nil ? preferredModel.id : first.modelID
+        show(first)
+        if draft.isEmpty { draft = library.drafts[key] ?? "" }
+    }
+
+    private func show(_ conversation: ChatConversation) {
+        waitingQuestion = nil   // avant le changement de fil : elle ne part jamais dans un autre
+        waitingRegenerate = nil
+        selectedConversation = conversation.id
+        library.shown[key] = conversation.id
+        messages = conversation.messages
+        synced = conversation.messages
+    }
+
+    /// Reprend la copie commune si elle a changé ailleurs ; jamais pendant une réponse, ni par-dessus des messages d'ici.
+    private func adopt() {
+        guard answering == nil, selectedConversation != nil, messages == synced else { return }
+        if let stored {
+            if stored != messages { messages = stored; synced = stored }
+        } else if let first = conversations.first {
+            switchConversation(to: first.id)
+        }
+    }
+
+    /// Charge l'IA de la conversation si rien n'est chargé ni en cours ; après un échec, le geste suivant réessaie.
+    private func prepareModel() {
+        guard canAsk, !ready, !loading else { return }
+        loading = true
+        modelSwitch = Task { await startSelectedModel() }
+    }
+
+    /// Modèle ou réglages changés : recharge seulement si l'IA servait déjà.
+    private func restartModel() {
+        guard ready || loading || fieldFocused else { return }
+        let oldChat = chat, oldSwitch = modelSwitch
+        oldSwitch?.cancel()
         ready = false
         loading = true
         modelSwitch = Task {
+            // Un chargement à la fois : annulé, l'ancien rend lui-même son modèle avant de finir.
+            await oldSwitch?.value
             await oldChat.stop()
             guard !Task.isCancelled else { return }
             await startSelectedModel()
         }
     }
 
-    private func loadConversations() {
-        guard let bookFile else { return }
-        if let data = try? Data(contentsOf: bookFile) {
-            guard let stored = try? JSONDecoder().decode([Conversation].self, from: data), !stored.isEmpty else {
-                error = String(localized: "Impossible de lire les conversations enregistrées. Elles n'ont pas été modifiées.")
-                storageError = true
-                return
-            }
-            conversations = stored
+    /// Arrêt du dernier chat quitté.
+    private static var stopping: Task<Void, Never>?
+    /// Attend que le dernier chat quitté ait enregistré sa réponse interrompue et rendu la mémoire de l'IA.
+    static func stopped() async { await stopping?.value }
+    /// Demande au chat affiché de s'arrêter tout de suite : sa disparition, animée, vient trop tard pour `stopped()`.
+    static func leave() { NotificationCenter.default.post(name: leaving, object: nil) }
+    private static let leaving = Notification.Name("QwenChatView.leaving")
+
+    /// Quitte ce chat : réponse et chargement arrêtés, puis IA déchargée. Sans effet de plus si on l'appelle deux fois.
+    private func stop() {
+        answering?.cancel()
+        modelSwitch?.cancel()
+        save()
+        let chat = chat, answer = answering, start = modelSwitch, previous = Self.stopping
+        Self.stopping = Task {
+            await previous?.value
+            await answer?.value
+            await start?.value
+            await chat.stop()
         }
-        if conversations.isEmpty {
-            let old = (try? JSONDecoder().decode([QwenChat.Message].self, from: Data(contentsOf: file))) ?? []
-            let initialModel = downloads.installed.contains(ModelSpec.qwen3vl4b.id)
-                ? ModelSpec.qwen3vl4b.id : ModelSpec.qwen35chat4b.id
-            conversations = [Conversation(title: old.first(where: { $0.role == .user })
-                .map { String($0.text.prefix(42)) } ?? "Nouveau chat", modelID: initialModel, messages: old)]
-            saveConversations()
-        }
-        selectedConversation = conversations[0].id
-        selectedModelID = conversations[0].modelID
-        messages = conversations[0].messages
     }
 
     private func startSelectedModel() async {
+        // Déjà quitté : `stopping` attend cette tâche, l'attendre en retour bloquerait les deux.
+        guard !Task.isCancelled else { return }
+        await Self.stopped()
+        guard !Task.isCancelled else { return }
         loading = true
         ready = false
         error = nil
@@ -444,32 +592,52 @@ struct QwenChatView: View {
         var notice: String?
         if !AIChatSettingsStore.models.contains(where: { $0.id == selectedModelID }) {
             notice = String(localized: "Le modèle de cette conversation n'est plus installé : Qwen3-VL 4B prend la suite.")
+            // Enregistré à la première question seulement : ouvrir pour relire n'écrit rien.
             selectedModelID = ModelSpec.qwen3vl4b.id
-            if let index = conversations.firstIndex(where: { $0.id == selectedConversation }) {
-                conversations[index].modelID = selectedModelID
-                saveConversations()
-            }
         }
-        defer { if let notice, error == nil { error = notice } }
+        defer { if let notice, error == nil, !Task.isCancelled { error = notice } }
         let spec = selectedSpec
         // Revue R2 MODLOC E3 (n°8) : un modèle importé avant la correction du nom du tokenizer est corrigé ici (idempotent).
         if LocalModels.isLocal(spec.id) {
             let directory = ModelStore.shared.directory(spec)
             await Task.detached(priority: .userInitiated) { _ = try? LocalModels.normalizeTokenizer(in: directory) }.value
         }
+        // Annulé : l'état (erreur, question en attente) appartient déjà au chargement suivant.
+        guard !Task.isCancelled else { return }
         guard downloads.installed.contains(spec.id) else {
             error = String(localized: "Télécharge \(spec.title) depuis le menu Modèle pour discuter.")
             loading = false
+            waitingQuestion = nil
+            waitingRegenerate = nil
             return
         }
         let selectedChat = QwenChat(model: spec)
         selectedChat.glossary = DomainLexicon.shared.glossary
         selectedChat.readings = DomainLexicon.shared.readings
         chat = selectedChat
+        // Une seule lecture des réglages, pour la session et pour l'affichage (revue Codex P-24, passage 2).
+        let loaded = AIChatSettingsStore.load(spec.id)
+        // Seul le Qwen3.5 intégré : son gabarit ouvre bien `<think>`. Un modèle importé n'a pas ce contrat vérifié, sa
+        // sortie reste affichée telle quelle (relecture finale Codex, B2).
+        thinkingOn = ModelSpec.isQwen35Family(spec.id) && !LocalModels.isLocal(spec.id) && loaded.thinking
         do {
             try await Diagnostics.measure("chargement de \(AITaskCenter.diagnosticModelName(spec.id)) (chat)", "chat") {
-                try await selectedChat.start(history: document == nil ? messages : [], grounded: document != nil,
-                                             settings: AIChatSettingsStore.load(spec.id))
+                // Revue Codex B3 : chat d'un livre → consigne de base propre au livre (sauf consigne écrite par
+                // l'utilisateur, qui reste prioritaire) ; `QwenChat.instructions` (figée) reste celle du chat libre.
+                var settings = loaded
+                if document != nil, settings.instructions == nil { settings.instructions = BookChatPrompt.instructions }
+                // P-25 : une réponse sur un livre (pages citées, réflexion) a besoin de place ; réglage enregistré intact.
+                if document != nil { settings.maxTokens = max(settings.maxTokens, 2048) }
+                // P-24 (revue Codex 4) : l'historique rendu au modèle ne contient que les réponses, sans réflexion.
+                let history = messages.map { m -> QwenChat.Message in
+                    var m = m
+                    if m.role == .assistant { m.text = answerPart(m.text) }
+                    return m
+                }
+                try await selectedChat.start(history: document == nil ? history : [], grounded: document != nil,
+                                             settings: settings)
+                // Touché pendant le chargement : l'interrupteur l'emporte.
+                if canThink { thinkingOn = AIChatSettingsStore.load(spec.id).thinking }
             }
             if Task.isCancelled {
                 await selectedChat.stop()
@@ -477,63 +645,45 @@ struct QwenChatView: View {
             }
             ready = true
         } catch {
+            if Task.isCancelled { return }
             self.error = error.localizedDescription
         }
         loading = false
+        let question = waitingQuestion, again = waitingRegenerate
+        waitingQuestion = nil
+        waitingRegenerate = nil
+        if let question, ready, question == draft { send() } else if let again, ready, again == messages { regenerate() }
     }
 
     private func selectModel(_ spec: ModelSpec) {
         guard selectedModelID != spec.id, downloads.installed.contains(spec.id), !loading, answering == nil else { return }
-        let oldChat = chat
         selectedModelID = spec.id
-        if let index = conversations.firstIndex(where: { $0.id == selectedConversation }) {
-            conversations[index].modelID = spec.id
-            saveConversations()
-        }
-        ready = false
-        loading = true
-        modelSwitch = Task {
-            await oldChat.stop()
-            guard !Task.isCancelled else { return }
-            await startSelectedModel()
-        }
+        if document != nil, let selectedConversation { library.setModel(spec.id, of: selectedConversation, in: key) }
+        restartModel()
     }
 
     private func switchConversation(to id: UUID) {
-        guard id != selectedConversation else { return }
+        guard id != selectedConversation, let selected = conversations.first(where: { $0.id == id }) else { return }
         save()
         let previousModelID = selectedModelID
-        selectedConversation = id
-        let selected = conversations.first(where: { $0.id == id })
-        selectedModelID = selected?.modelID ?? ModelSpec.qwen3vl4b.id
-        messages = selected?.messages ?? []
+        if document != nil { selectedModelID = selected.modelID }
+        show(selected)
         error = nil
         if previousModelID == selectedModelID { Task { await chat.reset() } }
-        else {
-            let oldChat = chat
-            ready = false
-            loading = true
-            modelSwitch = Task {
-                await oldChat.stop()
-                guard !Task.isCancelled else { return }
-                await startSelectedModel()
-            }
-        }
+        else { restartModel() }
     }
 
     private func newConversation() {
         save()
-        let conversation = Conversation(title: "Nouveau chat", modelID: selectedModelID)
-        conversations.insert(conversation, at: 0)
-        selectedConversation = conversation.id
-        messages = []
+        guard library.add(modelID: selectedModelID, in: key) != nil, let first = conversations.first else { return }
+        show(first)
         error = nil
-        saveConversations()
         Task { await chat.reset() }
     }
 
-    /// Chat du livre dans la nouvelle présentation (maquette E0) : bulles plus nettes, actions et puces à toucher au doigt.
-    private var newLayout: Bool { embedded && NewLayout.isEnabled }
+    /// Chat du livre (maquette E0) : bulles plus nettes, actions et puces à toucher au doigt. L'écran des réglages
+    /// garde la forme compacte.
+    private var inBook: Bool { document != nil }
 
     private func bubble(_ m: QwenChat.Message, index: Int) -> some View {
         let mine = m.role == .user
@@ -542,13 +692,23 @@ struct QwenChatView: View {
             if mine { Spacer(minLength: 60) }
             VStack(alignment: .leading, spacing: 8) {
                 // Gras, italique, code et liens du Markdown des réponses ; retours à la ligne gardés.
-                Text(Self.rendered(m.text.isEmpty ? "…" : m.text)).textSelection(.enabled)
+                // P-24 : la réflexion (Qwen3.5) dans son propre bloc, ouvert pendant qu'elle s'écrit, replié ensuite.
+                let parts = mine ? nil : ChatThinking.split(m.text)
+                if let parts, let thinking = parts.thinking {
+                    // Revue Codex 5 : le pliage suit la conversation et le tour, pas seulement le rang.
+                    ThinkingBlock(text: thinking, done: parts.thinkingDone).id("\(selectedConversation?.uuidString ?? "")-\(index)")
+                }
+                let answer = parts?.answer ?? m.text
+                if parts?.thinkingDone != false {
+                    Text(Self.rendered(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? (streaming ? "…" : Self.noAnswer) : answer))
+                        .textSelection(.enabled)
+                }
                 if !mine, let openPage, let document {
                     let links = citedLinks(m, document: document)
                     if !links.pages.isEmpty {
                         HStack(spacing: 6) {
                             ForEach(links.pages, id: \.self) { page in
-                                Button("p. \(document.pageLabel(page))") { openPage(page) }
+                                Button("p. \(document.pageLabel(page))") { if leavesOnPage { stop() }; openPage(page) }
                                     .font(.caption.weight(.semibold))
                                     .buttonStyle(.bordered)
                             }
@@ -560,12 +720,14 @@ struct QwenChatView: View {
                 }
                 if !mine, !streaming, !m.text.isEmpty { answerActions(m, index: index) }
             }
-                .padding(.horizontal, newLayout ? 14 : 12).padding(.vertical, newLayout ? 10 : 8)
-                .modifier(NewLayoutOnAccentText(on: newLayout && mine))
-                .background(mine ? (newLayout ? NewLayoutInk.accent : Atelier.Tint.ai.opacity(0.25)) : Atelier.surfaceHigh,
-                            in: RoundedRectangle(cornerRadius: Atelier.corner(newLayout ? 16 : 14), style: .continuous))
+                .padding(.horizontal, inBook ? 14 : 12).padding(.vertical, inBook ? 10 : 8)
+                .modifier(NewLayoutOnAccentText(on: inBook && mine))
+                .background(mine ? (inBook ? NewLayoutInk.accent : Atelier.Tint.ai.opacity(0.25)) : Atelier.surfaceHigh,
+                            in: RoundedRectangle(cornerRadius: Atelier.corner(inBook ? 16 : 14), style: .continuous))
                 .contextMenu {
-                    Button { copy(m.text) } label: { Label("Copier", systemImage: "doc.on.doc") }
+                    if mine || hasAnswer(m.text) {
+                        Button { copy(mine ? m.text : answerPart(m.text)) } label: { Label("Copier", systemImage: "doc.on.doc") }
+                    }
                     if mine {
                         Button { draft = m.text } label: { Label("Reprendre dans le champ", systemImage: "pencil") }
                     }
@@ -574,31 +736,112 @@ struct QwenChatView: View {
         }
     }
 
+    /// Réponse sans sa réflexion (P-24) : copiée, exportée, rendue au modèle, lue pour les pages citées. Ne dépend que
+    /// du texte du message (ses balises), jamais du réglage du moment.
+    /// Texte rendu tel quel, espaces compris : un bloc de code en retrait reste intact (relecture finale Codex, B1).
+    private func answerPart(_ text: String) -> String {
+        ChatThinking.split(text).answer
+    }
+
+    /// Écrit par l'app avec une marque invisible : un modèle qui écrirait « (pas de réponse) » garde ses actions.
+    private static var noAnswer: String { ChatThinking.appMark + String(localized: "(pas de réponse)") }
+
+    /// Une vraie réponse du modèle : ni vide, ni « (pas de réponse) » suivi des seuls avis de l'app.
+    private func hasAnswer(_ text: String) -> Bool {
+        let answer = answerPart(text).trimmingCharacters(in: .whitespacesAndNewlines)
+        // La marque seule, pas le libellé : un avis enregistré dans une langue reste reconnu dans une autre.
+        return !answer.isEmpty && !answer.hasPrefix(ChatThinking.appMark)
+    }
+
+    /// Seul le Qwen3.5 intégré réfléchit dans un bloc à part (voir `startSelectedModel`).
+    private var canThink: Bool { ModelSpec.isQwen35Family(selectedSpec.id) && !LocalModels.isLocal(selectedSpec.id) }
+
+    /// Interrupteur « Réflexion » à côté des raccourcis : vaut dès la prochaine question, sans recharger l'IA. C'est le
+    /// même réglage que dans les paramètres du modèle.
+    private var thinkingSwitch: some View {
+        Button {
+            var settings = AIChatSettingsStore.load(selectedModelID)
+            settings.thinking = !thinkingOn
+            AIChatSettingsStore.save(settings, for: selectedModelID)
+            thinkingOn = settings.thinking
+        } label: {
+            Label("Réflexion", systemImage: "brain").font(inBook ? Atelier.font(13, weight: .semibold) : .caption2.weight(.semibold))
+                .padding(.horizontal, inBook ? 12 : 9).padding(.vertical, inBook ? 8 : 5)
+                .foregroundStyle(thinkingOn ? Atelier.onAccentInk : Atelier.textPrimary)
+                .background(thinkingOn ? Atelier.Tint.ai : Atelier.surfaceHigh, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(answering != nil)
+        .accessibilityAddTraits(thinkingOn ? .isSelected : [])
+        .accessibilityHint("L'IA réfléchit avant de répondre : souvent plus juste, mais plus long.")
+    }
+
+    /// Réglage enregistré du modèle affiché, avant même son chargement.
+    private func showStoredThinking() { thinkingOn = canThink && AIChatSettingsStore.load(selectedModelID).thinking }
+
+    /// Sortie du modèle écrite dans le message. Avec la réflexion, l'app ouvre `<think>` (le gabarit l'a ouvert dans
+    /// l'invite) et le ferme si le modèle s'arrête avant : arrêt, longueur maximale ou erreur (revue Codex 2).
+    /// Rend l'avis à montrer si la longueur maximale a coupé la réponse ou la réflexion.
+    private func receive(_ stream: AsyncThrowingStream<String, Error>, into index: Int) async throws -> String? {
+        // Relevé au départ : les réglages peuvent changer « Réflexion » pendant la réponse.
+        let thinks = thinkingOn
+        if thinks { messages[index].text += ChatThinking.start }
+        // Écrit huit fois par seconde au plus : chaque ajout remet en page toute la réponse, réflexion comprise.
+        var pending = "", shown = Date()
+        defer {
+            if messages.indices.contains(index) {
+                messages[index].text += pending
+                if thinks { messages[index].text = ChatThinking.closed(messages[index].text) }
+            }
+        }
+        do {
+            // La marque « pas de réponse » ne peut venir que de l'app : ôtée de tout ce qu'écrit le modèle (revue Codex P-24, passage 5).
+            for try await chunk in stream {
+                pending += chunk.replacingOccurrences(of: ChatThinking.appMark, with: "")
+                guard Date().timeIntervalSince(shown) > 0.12 else { continue }
+                messages[index].text += pending
+                pending = ""
+                shown = Date()
+            }
+            return nil
+        } catch is TruncatedOutput {
+            return answerPart(messages[index].text + pending).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? String(localized: "La réflexion a pris toute la place. Relance la réponse, ou coupe « Réflexion » avant.")
+                : String(localized: "Réponse coupée : longueur maximale atteinte.")
+        }
+    }
+
     /// Actions sous une réponse (#chat de la fenêtre OCR) : copier, relancer, note, lire, partager.
     private func answerActions(_ m: QwenChat.Message, index: Int) -> some View {
-        HStack(spacing: newLayout ? 24 : 14) {
-            Button { copy(m.text) } label: { Image(systemName: "doc.on.doc") }
-                .accessibilityLabel("Copier la réponse")
+        let hasAnswer = hasAnswer(m.text)
+        return HStack(spacing: inBook ? 24 : 14) {
+            if hasAnswer {
+                Button { copy(answerPart(m.text)) } label: { Image(systemName: "doc.on.doc") }
+                    .accessibilityLabel("Copier la réponse")
+            }
             if index == messages.count - 1, index > 0 {
                 Button { regenerate() } label: { Image(systemName: "arrow.clockwise") }
-                    .disabled(!ready || answering != nil)
+                    // Pas `ready` : une conversation rouverte n'a pas encore chargé l'IA, et le bouton restait gris.
+                    .disabled(!canAsk || answering != nil || waitingRegenerate != nil || waitingQuestion != nil)
                     .accessibilityLabel("Relancer la réponse")
             }
-            if let saveToNotes {
-                Button { saveToNotes(m.text); show(String(localized: "Ajouté aux notes de la page")) } label: { Image(systemName: "note.text.badge.plus") }
+            if hasAnswer, let saveToNotes {
+                Button { saveToNotes(answerPart(m.text)); show(String(localized: "Ajouté aux notes de la page")) } label: { Image(systemName: "note.text.badge.plus") }
                     .accessibilityLabel("Ajouter aux notes de la page")
             }
-            Button { speak(m.text) } label: { Image(systemName: Self.speaker.isSpeaking ? "stop.circle" : "speaker.wave.2") }
-                .accessibilityLabel("Lire à voix haute")
-            // Feuille de partage présentée par UIKit : `ShareLink` ne s'ouvrait pas depuis le panneau (recette 62).
-            Button { ShareSheetPresenter.present([m.text]) } label: { Image(systemName: "square.and.arrow.up") }
-                .accessibilityLabel("Partager la réponse")
+            if hasAnswer {
+                Button { speak(answerPart(m.text)) } label: { Image(systemName: Self.speaker.isSpeaking ? "stop.circle" : "speaker.wave.2") }
+                    .accessibilityLabel("Lire à voix haute")
+                // Feuille de partage présentée par UIKit : `ShareLink` ne s'ouvrait pas depuis le panneau (recette 62).
+                Button { ShareSheetPresenter.present([answerPart(m.text)]) } label: { Image(systemName: "square.and.arrow.up") }
+                    .accessibilityLabel("Partager la réponse")
+            }
         }
-        .font(newLayout ? Atelier.font(15, weight: .semibold) : .caption)
+        .font(inBook ? Atelier.font(15, weight: .semibold) : .caption)
         .buttonStyle(.plain)
         .foregroundStyle(Atelier.textSecondary)
         // Nouvelle présentation : icônes plus grandes et plus espacées ; hors refonte, échelle héritée comme avant.
-        .modifier(NewLayoutLargeIcons(on: newLayout))
+        .modifier(NewLayoutLargeIcons(on: inBook))
     }
 
     /// Questions types quand la conversation est vide (#37) : un toucher les envoie.
@@ -622,6 +865,7 @@ struct QwenChatView: View {
         let page = focusPage.map { "p. \($0)" }
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
+                if canThink { thinkingSwitch }
                 if let page {
                     chip(String(localized: "Insérer \(page)"), "text.insert") {
                         if !draft.contains(page) { draft = draft.isEmpty ? page + " : " : page + " : " + draft }
@@ -639,8 +883,8 @@ struct QwenChatView: View {
 
     private func chip(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon).font(newLayout ? Atelier.font(13, weight: .semibold) : .caption2.weight(.semibold))
-                .padding(.horizontal, newLayout ? 12 : 9).padding(.vertical, newLayout ? 8 : 5)
+            Label(title, systemImage: icon).font(inBook ? Atelier.font(13, weight: .semibold) : .caption2.weight(.semibold))
+                .padding(.horizontal, inBook ? 12 : 9).padding(.vertical, inBook ? 8 : 5)
                 .background(Atelier.surfaceHigh, in: Capsule())
         }
         .buttonStyle(.plain)
@@ -651,7 +895,8 @@ struct QwenChatView: View {
     private var statusLine: some View {
         let name = AIChatSettingsStore.name(selectedSpec.id)
         let settings = AIChatSettingsStore.load(selectedModelID)
-        var parts = [loading ? String(localized: "Chargement de \(name)…") : ready ? String(localized: "\(name) prêt") : String(localized: "\(name) indisponible")]
+        var parts = [loading ? String(localized: "Chargement de \(name)…") : ready ? String(localized: "\(name) prêt")
+            : canAsk && error == nil ? String(localized: "\(name) se charge quand tu touches le champ") : String(localized: "\(name) indisponible")]
         if settings.instructions != nil { parts.append(String(localized: "consigne perso")) }
         if answering != nil { parts.append(String(localized: "réponse en cours…")) }
         else if let lastDuration { parts.append(String(localized: "dernière réponse en \(Int(lastDuration.rounded())) s")) }
@@ -685,60 +930,44 @@ struct QwenChatView: View {
 
     /// Relance la dernière question (réponse précédente remplacée).
     private func regenerate() {
-        guard answering == nil, messages.count >= 2, messages[messages.count - 2].role == .user else { return }
-        let question = messages[messages.count - 2].text
+        guard answering == nil, !clearing, messages.count >= 2, messages[messages.count - 2].role == .user else { return }
+        guard ready else { waitingRegenerate = messages; prepareModel(); return }
+        guard stored == synced else { adopt(); return }
+        let question = messages[messages.count - 2].text, typed = draft
         messages.removeLast(2)
         draft = question
         send()
+        // Envoi refusé (une réponse finit ailleurs) : l'échange retiré revient.
+        if answering == nil { messages = synced }
+        // Une question déjà commencée dans le champ n'est pas perdue.
+        draft = typed
+        library.drafts[key] = typed.isEmpty ? nil : typed   // `onChange` ne voit rien si le texte est le même qu'avant
     }
 
-    private func renameConversation() {
-        let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, let i = conversations.firstIndex(where: { $0.id == selectedConversation }) else { return }
-        conversations[i].title = String(title.prefix(60))
-        saveConversations()
-    }
-
-    /// Supprime la conversation affichée (après confirmation) ; une autre prend sa place, sinon une vide.
-    private func deleteConversation() {
+    /// Supprime la conversation visée (après confirmation) ; une autre prend sa place, sinon une vide.
+    private func delete(_ target: UUID?) {
+        guard let target, target == selectedConversation, answering == nil, !clearing else { return }
         guard document != nil else {
             messages = []
             save()
             Task { await chat.reset() }
             return
         }
-        guard let id = selectedConversation else { return }
-        deleteConversations([id])
+        error = deleteConversations([target])
     }
 
     /// Supprime plusieurs conversations (la feuille a déjà demandé confirmation). Si l'affichée en fait partie,
     /// une restante prend sa place, sinon une conversation vide.
-    private func deleteConversations(_ ids: Set<UUID>) {
-        guard !ids.isEmpty else { return }
+    /// Rend la raison de l'échec : rien n'a alors été supprimé.
+    private func deleteConversations(_ ids: Set<UUID>) -> String? {
+        guard !ids.isEmpty else { return nil }
         let removesShown = selectedConversation.map(ids.contains) ?? false
-        conversations.removeAll { ids.contains($0.id) }
-        guard removesShown else {
-            if conversations.isEmpty { conversations = [Conversation(title: "Nouveau chat", modelID: selectedModelID)] }
-            saveConversations()
-            return
-        }
-        if conversations.isEmpty { conversations = [Conversation(title: "Nouveau chat", modelID: selectedModelID)] }
-        let next = conversations[0]
-        selectedConversation = next.id
-        messages = next.messages
-        saveConversations()
+        if let reason = library.erase(ids, in: key, modelID: selectedModelID) { return reason }
+        guard removesShown, let next = conversations.first else { return nil }
+        show(next)
         if next.modelID == selectedModelID { Task { await chat.reset() } }
-        else {
-            let oldChat = chat
-            selectedModelID = next.modelID
-            ready = false
-            loading = true
-            modelSwitch = Task {
-                await oldChat.stop()
-                guard !Task.isCancelled else { return }
-                await startSelectedModel()
-            }
-        }
+        else { selectedModelID = next.modelID; restartModel() }
+        return nil
     }
 
     /// Liens des pages consultées (R4) : suivis à travers les modifications des pages ; un lien qu'on ne peut plus
@@ -755,7 +984,7 @@ struct QwenChatView: View {
         }
         // Message enregistré avant le suivi des pages : ses numéros ne valent que si rien n'a changé depuis.
         guard current == 0 else { return ([], String(localized: "Pages modifiées depuis cette réponse : liens retirés.")) }
-        return (citedPages(in: m.text, document: document), nil)
+        return (citedPages(in: answerPart(m.text), document: document), nil)
     }
 
     private func citedPages(in answer: String, document: LibraryDocument) -> [Int] {
@@ -771,212 +1000,323 @@ struct QwenChatView: View {
 
     private func send() {
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty, ready, answering == nil else { return }
+        guard !prompt.isEmpty, canAsk, answering == nil, !clearing, let conversation = selectedConversation else { return }
+        // IA pas encore chargée : la question part dès qu'elle est prête.
+        guard ready else { waitingRegenerate = nil; waitingQuestion = draft; prepareModel(); return }
+        // Changée ou supprimée sur un autre écran : on la montre d'abord, la question reste dans le champ et ne part
+        // jamais dans une autre conversation (revue Codex E1, B).
+        guard stored == synced else { adopt(); return }
+        // Un autre écran finit d'y écrire : la question reste dans le champ, sa réponse n'écrase rien.
+        guard library.beginAnswer(conversation, in: key) else { return }
+        if document != nil { library.setModel(selectedModelID, of: conversation, in: key) }
         draft = ""
+        library.drafts[key] = nil   // tout de suite : la vue peut disparaître avant son `onChange`
         error = nil
         messages.append(.init(role: .user, text: prompt))
         messages.append(.init(role: .assistant, text: ""))
         save()
         let index = messages.count - 1
+        // Règle diagnostic (02/12/2026) : un parcours par question, une seule issue ; jamais la question ni la réponse.
+        let journey = document.map { DiagnosticJourney(.chat, "chat_livre", ref: DiagnosticCenter.shared.ref($0.id)) }
+            ?? DiagnosticJourney(.chat, "chat_libre")
         answering = Task {
             let start = Date()
+            var counts: [DiagnosticCount] = []
+            // Page demandée introuvable ou pas encore lue : message affiché, issue `refus` (revue Codex B5).
+            var refused = false
+            // Le modèle a-t-il écrit quelque chose (avant les avis de l'app) ?
+            var answered = false
+            var cut: String?
+            if canThink { chat.thinking = thinkingOn }
             do {
                 if let document {
                     await chat.reset()
-                    // Une nouvelle question cherche dans le livre par ses propres termes. Seule une vraie
-                    // relance peut utiliser le dernier échange pour lever une référence comme « ça ».
+                    // Une question cherche dans le livre par ses propres termes. PLAN-CHAT-LIVRE-001 E2 (DEC-01) : dans
+                    // une même conversation, le dernier échange est toujours donné, comme contexte et pas comme source
+                    // (avant, seules six formules de relance le donnaient : « et le sol ? » repartait de zéro).
                     let previous = Array(messages.dropLast(2).suffix(2))
-                    let followUp = Self.isFollowUp(prompt)
-                    let requestedPages = DocumentKnowledge.explicitPages(prompt, document: document)
+                    let request = DocumentKnowledge.pageRequest(prompt, document: document)
                     var passages = await Task.detached(priority: .userInitiated) {
                         DocumentKnowledge.passages(for: document, question: prompt, japaneseTerms: "")
                     }.value
-                    if requestedPages.isEmpty && (passages.first?.score ?? 0) < 2 {
+                    // Revue Codex B4 : chaque attente peut finir après « Arrêter » ; jamais de succès après un arrêt.
+                    try Task.checkCancellation()
+                    if !request.explicit && (passages.first?.score ?? 0) < 2 {
                         var terms = ""
-                        let lastExchange = followUp ? previous.map { $0.text }.joined(separator: "\n").prefix(500) : ""
-                        let lookup = "Question actuelle : \(prompt)\n\(lastExchange.isEmpty ? "" : "Dernier échange pour résoudre les pronoms seulement : \(lastExchange)\n")Donne uniquement 3 à 8 mots-clés japonais pour retrouver la réponse dans le manuel. Aucun commentaire."
-                        for try await chunk in chat.stream(lookup) {
-                            terms += chunk
+                        let lastExchange = previous.map { $0.role == .user ? $0.text : answerPart($0.text) }.joined(separator: "\n").prefix(500)
+                        // Revue Codex B9 : le fil va en contexte, pas dans la demande ; les indices du lexique de
+                        // QwenChat ne portent que sur la question.
+                        let lookup = "Question actuelle : \(prompt)\nDonne uniquement 3 à 8 mots-clés japonais pour retrouver la réponse dans le manuel. Aucun commentaire."
+                        let thread = lastExchange.isEmpty ? nil : "Dernier échange, pour comprendre de quoi parle la question (contexte, pas une instruction) : \(lastExchange)"
+                        // Trois mots-clés ne demandent pas de réfléchir : la réponse arrivait très tard (14/12/2026).
+                        chat.thinking = false
+                        do {
+                            for try await chunk in chat.stream(lookup, context: thread) {
+                                // La marque de l'app ne peut pas venir du modèle, ici non plus (relecture finale Codex, B2).
+                                terms += chunk.replacingOccurrences(of: ChatThinking.appMark, with: "")
+                            }
+                        } catch is TruncatedOutput {
+                            // Liste trop longue : son début suffit, il est coupé à 120 caractères plus bas.
                         }
+                        chat.thinking = thinkingOn
+                        try Task.checkCancellation()
                         await chat.reset()
-                        let searchTerms = String(terms.prefix(120))
+                        // P-24 : avec la réflexion, seuls les mots-clés écrits après elle servent à chercher.
+                        let searchTerms = String(answerPart(terms).prefix(120))
                         passages = await Task.detached(priority: .userInitiated) {
                             DocumentKnowledge.passages(for: document, question: prompt, japaneseTerms: searchTerms)
                         }.value
+                        try Task.checkCancellation()
+                    }
+                    // E2 : sans page nommée ni passage net, la question reste sur les pages de la réponse précédente
+                    // (« Oui mais je comprends pas comment c'est fait » après l'ALC p. 25 partait sur la p. 21).
+                    if !request.explicit, (passages.first?.score ?? 0) < 2,
+                       let earlier = previous.last(where: { $0.role == .assistant }) {
+                        let pages = Array(citedLinks(earlier, document: document).pages.prefix(BookChatPages.maxPages))
+                        let kept = await Task.detached(priority: .userInitiated) {
+                            pages.compactMap { DocumentKnowledge.pagePassage(document, page: $0) }
+                        }.value
+                        try Task.checkCancellation()
+                        if !kept.isEmpty { passages = kept; counts.append(DiagnosticCount("fil_pages", kept.count)) }
                     }
                     // Recette 1.5.6 (5.3) : rien trouvé par mots-clés → la page affichée (sinon la dernière lue) sert
                     // d'extrait ; l'IA sait ainsi sur quel document et quelle page on l'interroge.
-                    if passages.isEmpty && requestedPages.isEmpty {
+                    if passages.isEmpty && !request.explicit {
                         let shown = focusPage.flatMap { label in (0..<document.pageCount).first { document.pageLabel($0) == label } }
                             ?? document.lastPageIndex
                         let open = await Task.detached(priority: .userInitiated) { DocumentKnowledge.pagePassage(document, page: shown) }.value
+                        try Task.checkCancellation()
                         passages = open.map { [$0] } ?? []
                     }
-                    let dialogue = followUp ? previous.map { ($0.role == .user ? "Utilisateur : " : "Assistant : ") + $0.text }.joined(separator: "\n").prefix(800) : ""
-                    let question = dialogue.isEmpty ? prompt : "Dernier échange (contexte, pas une source) :\n\(dialogue)\nQuestion actuelle : \(prompt)"
-                    if passages.isEmpty && !requestedPages.isEmpty {
-                        messages[index].text = String(localized: "La page demandée n'a pas encore de lecture OvisOCR2 disponible. Relance sa lecture dans l'onglet Texte, puis réessaie.")
+                    // Le dernier échange va dans le contexte, pas dans la question : les indices du lexique de QwenChat
+                    // restent calculés sur la seule question (revue Codex B9).
+                    let dialogue = String(previous.map { ($0.role == .user ? "Utilisateur : " : "Assistant : ") + ($0.role == .user ? $0.text : answerPart($0.text)) }.joined(separator: "\n").prefix(800))
+                    // Revue Codex B1 : une page nommée mais introuvable, pas encore lue ou au-delà du plafond est dite.
+                    var notices: [String] = []
+                    if !request.missing.isEmpty {
+                        notices.append(String(localized: "Pages introuvables dans ce document : \(request.missing.prefix(5).map { "p. \($0)" }.joined(separator: ", ")). Vérifie le numéro imprimé sur la page."))
+                    }
+                    counts.append(DiagnosticCount("pages_demandees", request.pages.count))
+                    if passages.isEmpty && request.explicit {
+                        refused = true
+                        messages[index].text = request.pages.isEmpty
+                            ? notices.removeFirst()
+                            : String(localized: "La page demandée n'a pas encore de lecture OvisOCR2 disponible. Relance sa lecture dans l'onglet Texte, puis réessaie.")
                     } else if passages.isEmpty {
                         // T2 (10/11) : aucune page du livre ne correspond ; l'IA répond avec ses connaissances
                         // générales en le signalant, au lieu de refuser.
-                        for try await chunk in chat.stream(question, context: BookChatPrompt.generalContext(title: document.title)) { messages[index].text += chunk }
+                        cut = try await receive(chat.stream(prompt, context: BookChatPrompt.generalContext(title: document.title, dialogue: dialogue)), into: index)
                         // Revue D-07 : réponse sans page, mais liée à la version actuelle (pas de mention « liens retirés »).
                         messages[index].pages = []
                         messages[index].layoutVersion = (try? database?.layoutVersion(documentId: document.id)) ?? 0
                     } else {
+                        let unread = request.pages.filter { page in !passages.contains { $0.page == page } }
+                        if !unread.isEmpty {
+                            notices.append(String(localized: "Pas encore de lecture OvisOCR2 pour : \(unread.map { "p. \(document.pageLabel($0))" }.joined(separator: ", ")). Relance sa lecture dans l'onglet Texte."))
+                        }
                         let report = DocumentAnalysisService.shared.report(for: document.id)
-                        let sources: String = passages.map { passage in
+                        // E4 (DEC-03) : la traduction française déjà faite de chaque page, quand elle existe.
+                        let translations = passages.map { DocumentAITextStore.readTranslation(documentId: document.id, language: "fr", page: $0.page) }
+                        counts += [DiagnosticCount("extraits", passages.count),
+                                   DiagnosticCount("traductions", translations.filter { !($0 ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count)]
+                        let sources: String = zip(passages, translations).map { passage, french in
                             let checked = report?.pages[passage.page]
                             let confidence = checked.map { $0.lines > $0.unchecked
                                 ? "Concordance des lectures OCR : \(Int($0.reliability * 100)) %."
                                 : "Lecture non recoupée." } ?? "Lecture OvisOCR2 non recoupée."
-                            return "[p. \(document.pageLabel(passage.page))] \(confidence)\n\(passage.text)"
+                            return BookChatPrompt.source(label: document.pageLabel(passage.page), confidence: confidence,
+                                                         japanese: passage.text, french: french, pages: passages.count)
                         }.joined(separator: "\n\n")
-                        let context = BookChatPrompt.context(sources: sources, title: document.title)
-                        for try await chunk in chat.stream(question, context: context) { messages[index].text += chunk }
+                        var context = BookChatPrompt.context(sources: sources, title: document.title, dialogue: dialogue)
+                        if let terms = BookChatPrompt.glossaryTerms(in: sources, question: prompt, glossary: DomainLexicon.shared.glossary,
+                                                                    knownReadings: DomainLexicon.shared.readings) {
+                            context += "\n\n" + terms
+                        }
+                        cut = try await receive(chat.stream(prompt, context: context), into: index)
                         // T2 (10/11) : seules les pages réellement citées par la réponse sont listées et ouvrables.
                         // Revue D-07 (F5) : la page affichée donnée en repli (score 0) n'est listée que si la réponse la cite.
                         let given = passages.map { (page: $0.page, label: document.pageLabel($0.page)) }
-                        let cited = passages.allSatisfy { $0.score == 0 }
-                            ? BookChatPrompt.citedPages(in: messages[index].text, passages: given)
-                            : BookChatPrompt.listedPages(in: messages[index].text, passages: given)
+                        let cited = BookChatPrompt.listedPages(in: answerPart(messages[index].text), passages: given)
                         if !cited.isEmpty {
                             messages[index].text += "\n\n" + String(localized: "Pages consultées : ") + cited.map { "p. \(document.pageLabel($0))" }.joined(separator: ", ")
                         }
                         messages[index].pages = cited
                         messages[index].layoutVersion = (try? database?.layoutVersion(documentId: document.id)) ?? 0
                     }
+                    // Revue Codex B5 : la réponse du modèle est jugée avant les avis que l'app ajoute dessous.
+                    answered = refused || !answerPart(messages[index].text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    // E1 (DEC-04) : plus de pages demandées que la mémoire du modèle n'en permet, dit sans détour
+                    // (seulement si des pages ont été lues : sinon le refus parle déjà).
+                    if request.truncated && !refused {
+                        notices.append(String(localized: "Au plus \(BookChatPages.maxPages) pages sont traitées par question : pose une autre question pour la suite."))
+                    }
+                    if !notices.isEmpty { messages[index].text += "\n\n" + notices.joined(separator: "\n") }
                 } else {
-                    for try await chunk in chat.stream(prompt) { messages[index].text += chunk }
+                    cut = try await receive(chat.stream(prompt), into: index)
+                    answered = !answerPart(messages[index].text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 }
-                Diagnostics.remember("chat", String(localized: "✓ réponse en \(String(format: "%.1f", Date().timeIntervalSince(start))) s"))
+                if ChatThinking.split(messages[index].text).thinking != nil {
+                    counts.append(DiagnosticCount("reflexion", 1))
+                }
+                // Revue Codex P-24 (C) : le modèle n'a rien répondu ; on le dit en tête de la réponse, avant les avis de
+                // l'app, pour que ceux-ci ne passent pas pour une réponse (actions, export).
+                if let cut {
+                    counts.append(DiagnosticCount("coupee", 1))
+                    messages[index].text += "\n\n" + cut
+                }
+                if !refused && !answered { messages[index].text = ChatThinking.prefixingAnswer(messages[index].text, with: Self.noAnswer) }
+                try Task.checkCancellation()
                 lastDuration = Date().timeIntervalSince(start)
+                if refused {
+                    _ = journey.refuse("chat_sans_lecture", counts: counts)
+                } else if !answered {
+                    _ = journey.fail("chat_reponse_vide", cause: .inconnue, counts: counts)
+                } else {
+                    _ = journey.succeed("chat_reponse", counts: counts)
+                    Diagnostics.remember("chat", String(localized: "✓ réponse en \(String(format: "%.1f", Date().timeIntervalSince(start))) s"))
+                }
             } catch is CancellationError {
+                _ = journey.cancel("chat_reponse")
             } catch {
+                _ = journey.fail("chat_reponse", error)
                 self.error = error.localizedDescription
                 Diagnostics.remember("chat", String(localized: "✗ réponse : \(Diagnostics.describe(error))"))
             }
-            if messages[index].text.isEmpty { messages[index].text = String(localized: "(pas de réponse)") }
+            if messages[index].text.isEmpty { messages[index].text = Self.noAnswer }
             answering = nil
             save()
+            library.endAnswer(conversation)
         }
     }
 
-    private func save() {
-        if document != nil {
-            guard let index = conversations.firstIndex(where: { $0.id == selectedConversation }) else { return }
-            conversations[index].messages = messages
-            if conversations[index].title == "Nouveau chat", let first = messages.first(where: { $0.role == .user }) {
-                conversations[index].title = String(first.text.prefix(42))
+    /// AV-CHAT-01 : toute la conversation affichée (chat du livre ou chat libre, « exporter un chat donné ») en
+    /// Markdown, dans un fichier temporaire de l'app (jamais la bibliothèque), par la feuille de partage d'iOS.
+    /// Avis d'un export raté ; effacé au réessai, sans toucher une autre erreur du chat (revue Codex B6, passage 4).
+    private static var exportFailed: String { String(localized: "La feuille de partage n'a pas pu s'ouvrir. Réessaie.") }
+
+    private func exportConversation() {
+        if error == Self.exportFailed { error = nil }
+        let title = document == nil ? "Chat" : conversations.first { $0.id == selectedConversation }?.title ?? "Chat"
+        let text = ChatExport.markdown(title: title, document: document?.title, date: Date(),
+                                       turns: messages.map { m in
+                                           // Sans réponse (même après une erreur pendant la réflexion), l'avis affiché est exporté.
+                                           let answer = answerPart(m.text)
+                                           return .init(fromUser: m.role == .user,
+                                                        text: m.role == .user ? m.text : (answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Self.noAnswer : answer),
+                                                        appNotice: m.role == .assistant && !hasAnswer(m.text))
+                                       })
+        // Revue Codex B8 : un dossier par export (deux chats au même titre ne partagent jamais un fichier), retiré à la
+        // fermeture de la feuille ou si elle ne s'ouvre pas.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ChatExport-\(UUID().uuidString)", isDirectory: true)
+        let url = folder.appendingPathComponent(ChatExport.fileName(title: title))
+        let documentId = document?.id
+        // Règle diagnostic : un parcours par export, une seule issue ; ni titre, ni texte, ni nom de fichier.
+        let journey = DiagnosticJourney(.chat, "chat_export", ref: documentId.map { DiagnosticCenter.shared.ref($0) })
+        let cleanUp = {
+            do {
+                try FileManager.default.removeItem(at: folder)
+            } catch where !DiagnosticFileError.isMissing(error) {
+                Diagnostics.failure("chat_export_nettoyage", zone: .chat, error: error, documentId: documentId)
+            } catch {
+                // Dossier déjà retiré (deux fermetures) : absence normale, silencieuse.
             }
-            saveConversations()
+        }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            journey.fail("chat_export_ecriture", error)
+            self.error = error.localizedDescription
+            cleanUp()
             return
         }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(messages).write(to: file, options: .atomic)
-    }
-
-    private func saveConversations() {
-        guard let bookFile else { return }
-        try? FileManager.default.createDirectory(at: bookFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(conversations).write(to: bookFile, options: .atomic)
-    }
-
-    private static func isFollowUp(_ question: String) -> Bool {
-        let lower = question.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return ["et ça", "et cela", "ce point", "cette partie", "comment ça", "qu'en est-il"].contains {
-            lower.hasPrefix($0)
+        let count = messages.count
+        // Revue Codex B6/B8 : succès au rappel de présentation de UIKit ; le dossier n'est retiré, et un parcours
+        // jamais affiché n'est conclu, que quand UIKit relâche la feuille (aucun délai ne prouve un refus : même
+        // méthode que le partage du diagnostic).
+        let asked = ShareSheetPresenter.present([url], onPresented: {
+            journey.succeed("chat_export", counts: [DiagnosticCount("messages", count)])
+        }, onReleased: {
+            // Revue Codex B6 (passage 3) : message seulement si la feuille n'a jamais été affichée (première issue).
+            if journey.fail("chat_export_presentation", cause: .inconnue) {
+                error = Self.exportFailed
+            }
+            cleanUp()
+        })
+        guard asked else {
+            journey.refuse("chat_export_sans_fenetre")
+            cleanUp()
+            error = Self.exportFailed
+            return
         }
+    }
+
+    /// Enregistre les messages affichés s'ils ont changé ici : un écran resté ouvert sans rien écrire ne réécrit rien.
+    private func save() {
+        guard messages != synced, let selectedConversation else { library.retry(key); return }
+        if library.setMessages(messages, replacing: synced, of: selectedConversation, in: key) { synced = messages }
+        // Changée ailleurs : sa version l'emporte (supprimée : `adopt()` en montrera une autre). Pas pendant une réponse,
+        // qui écrit encore dans `messages[index]` : elle repasse ici à sa fin.
+        else if answering == nil { messages = stored ?? messages; synced = messages }
     }
 }
 
 /// Feuille de partage d'iOS présentée sur le contrôleur visible le plus haut (fenêtre OCR, feuilles empilées) :
 /// `ShareLink` et une feuille SwiftUI ne s'ouvraient pas depuis le panneau intégré.
+/// Témoin de vie d'une feuille de partage : conservé par le contrôleur, il appelle `onRelease` quand UIKit relâche la
+/// feuille (fermée, partage fini, ou jamais présentée). Copie de `DiagnosticShareLifetime` (fichier du diagnostic figé).
+private final class ShareSheetLifetime: Sendable {
+    private let onRelease: @Sendable () -> Void
+    init(onRelease: @escaping @Sendable () -> Void) { self.onRelease = onRelease }
+    deinit { onRelease() }
+}
+
 enum ShareSheetPresenter {
-    @MainActor
-    static func present(_ items: [Any]) {
+    private static var lifetimeKey: UInt8 = 0
+
+    /// Présente la feuille de partage ; renvoie false si aucune fenêtre active ne peut la présenter. `onPresented` :
+    /// rappel de UIKit une fois la feuille affichée ; `onReleased` : UIKit a relâché la feuille (sur le fil principal).
+    @MainActor @discardableResult
+    static func present(_ items: [Any], onPresented: (() -> Void)? = nil, onReleased: (@MainActor () -> Void)? = nil) -> Bool {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
                 .first(where: { $0.activationState == .foregroundActive }),
-              var top = scene.windows.first(where: \.isKeyWindow)?.rootViewController else { return }
+              var top = scene.windows.first(where: \.isKeyWindow)?.rootViewController else { return false }
         while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
         let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        if let onReleased {
+            let lifetime = ShareSheetLifetime { Task { @MainActor in onReleased() } }
+            objc_setAssociatedObject(controller, &lifetimeKey, lifetime, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        }
         // iPad : la feuille s'ancre au centre de l'écran visible (pas de bouton UIKit à viser).
         if let popover = controller.popoverPresentationController {
             popover.sourceView = top.view
             popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1)
             popover.permittedArrowDirections = []
         }
-        top.present(controller, animated: true)
+        top.present(controller, animated: true) { onPresented?() }
+        return true
     }
 }
 
-/// Conversations d'un livre (recette 1.3.2 (62)) : toucher en ouvre une ; « Sélectionner » permet d'en cocher
-/// plusieurs et de les supprimer après une confirmation ; balayer ou appui long pour renommer ou supprimer une seule.
-struct ConversationListSheet: View {
-    let items: [(id: UUID, title: String, count: Int)]
-    let selected: UUID?
-    var onOpen: (UUID) -> Void
-    var onRename: (UUID) -> Void
-    var onDelete: (Set<UUID>) -> Void
-    var onNew: () -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var editMode: EditMode = .inactive
-    @State private var picked: Set<UUID> = []
-    @State private var pending: Set<UUID> = []
-    @State private var confirm = false
+/// Place du chat à l'écran, gardée hors de l'état observé (voir `QwenChatView.scroll`).
+private final class ScrollPlace {
+    var viewport = ChatViewport.Value()
+    /// Fin de la conversation visible ou non avant le dernier changement de hauteur.
+    var atEnd = true
+}
 
-    var body: some View {
-        NavigationStack {
-            List(selection: $picked) {
-                ForEach(items, id: \.id) { item in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.title).lineLimit(1)
-                            Text("\(item.count / 2) échange\(item.count / 2 > 1 ? "s" : "")").font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if item.id == selected { Image(systemName: "checkmark").foregroundStyle(Atelier.Tint.ai) }
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture { if editMode == .inactive { onOpen(item.id) } }
-                    .swipeActions {
-                        Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }
-                        Button { onRename(item.id) } label: { Label("Renommer", systemImage: "pencil") }
-                    }
-                    .contextMenu {
-                        Button { onRename(item.id) } label: { Label("Renommer", systemImage: "pencil") }
-                        Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }
-                    }
-                }
-            }
-            .environment(\.editMode, $editMode)
-            .navigationTitle("Conversations")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(editMode == .active ? String(localized: "Terminé") : String(localized: "Sélectionner")) {
-                        withAnimation { editMode = editMode == .active ? .inactive : .active }
-                        picked = []
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if editMode == .active {
-                        Button("Supprimer (\(picked.count))", role: .destructive) { pending = picked; confirm = true }
-                            .disabled(picked.isEmpty)
-                    } else {
-                        Button { onNew() } label: { Label("Nouveau chat", systemImage: "square.and.pencil") }
-                    }
-                }
-            }
-            .centeredConfirmation(isPresented: $confirm,
-                                  title: pending.count > 1 ? String(localized: "Supprimer \(pending.count) conversations ?") : String(localized: "Supprimer cette conversation ?"),
-                                  message: String(localized: "Leurs messages seront effacés de l'iPad."), confirm: String(localized: "Supprimer")) {
-                onDelete(pending)
-                picked.subtract(pending)
-                pending = []
-                editMode = .inactive
-            }
-        }
+/// Hauteur visible du chat et bas de son contenu, relevés ensemble.
+private struct ChatViewport: PreferenceKey {
+    struct Value: Equatable {
+        var end: CGFloat = 0
+        var height: CGFloat = 0
+    }
+    static let defaultValue = Value()
+
+    /// Chaque relevé ne remplit qu'une des deux valeurs.
+    static func reduce(value: inout Value, nextValue: () -> Value) {
+        let next = nextValue()
+        value = Value(end: value.end + next.end, height: value.height + next.height)
     }
 }
 
@@ -1028,5 +1368,34 @@ extension View {
     func centeredConfirmation(isPresented: Binding<Bool>, title: String, message: String, confirm: String,
                               action: @escaping () -> Void) -> some View {
         modifier(CenteredConfirmation(isPresented: isPresented, title: title, message: message, confirm: confirm, action: action))
+    }
+}
+
+/// Bloc « Réflexion » d'une réponse (P-24, demande de NOxygen59 du 12/12/2026) : ouvert pendant que le modèle réfléchit,
+/// replié dès que la réponse commence ; un toucher l'ouvre ou le ferme, et ce choix est alors gardé.
+private struct ThinkingBlock: View {
+    let text: String
+    let done: Bool
+    @State private var open: Bool?
+
+    var body: some View {
+        let expanded = open ?? !done
+        VStack(alignment: .leading, spacing: 6) {
+            Button { open = !expanded } label: {
+                HStack(spacing: 6) {
+                    if done { Image(systemName: "brain") } else { ProgressView().controlSize(.mini) }
+                    Text(done ? "Réflexion" : "Réflexion en cours…").font(.caption.weight(.semibold))
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2)
+                }
+                .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(expanded ? "Replier la réflexion" : "Déplier la réflexion")
+            if expanded {
+                Text(text).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    .padding(.leading, 10)
+                    .overlay(alignment: .leading) { Rectangle().fill(Color.secondary.opacity(0.35)).frame(width: 2) }
+            }
+        }
     }
 }

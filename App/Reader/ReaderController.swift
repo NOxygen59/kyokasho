@@ -124,6 +124,10 @@ final class ReaderController: NSObject, ObservableObject {
     @Published var ocrHighlightMode = false
     /// Geste à un doigt du mode surlignage, créé à sa première activation.
     var ocrHighlightPan: UIPanGestureRecognizer?
+    /// Point où le doigt s'est posé pour surligner, dans `pdfView`.
+    var ocrHighlightTouchDown = CGPoint.zero
+    /// Chat affiché : une seule page à l'écran, sans toucher au réglage du livre ni au réglage général.
+    var singlePageForChat = false
     /// Toucher simple de la gomme, à côté du glisser (revue après recette 1.4.8, P2 5).
     var ocrEraseTap: UITapGestureRecognizer?
     /// Double page paginée : pan interne limité à un doigt pour laisser démarrer le pincement (`tuneDoublePageGestures`).
@@ -1130,6 +1134,9 @@ extension ReaderController: UIGestureRecognizerDelegate {
         MainActor.assumeIsolated {
             // Nouveau contact : on oublie l'appui long précédent.
             if gestureRecognizer === longPressWatcher { pressWasLong = false }
+            if gestureRecognizer === ocrHighlightPan, gestureRecognizer.numberOfTouches == 0 {
+                ocrHighlightTouchDown = touch.location(in: pdfView)
+            }
         }
         return true
     }
@@ -1322,6 +1329,13 @@ final class ReaderPDFView: PDFView {
             let preserve = UserDefaults.standard.object(forKey: Self.preserveViewportKey) as? Bool ?? true
             if viewport.fitted {
                 self.fitToPage()
+                // P-3 : en défilement continu, changer la taille puis le zoom renvoie la vue en haut du livre (rotation
+                // de la page 268 vers la page 1, reproduit au simulateur) alors que `currentPage` annonce encore la
+                // bonne page : on retourne à la page lue sans comparer. Le mode paginé garde déjà sa page (essayé), on
+                // ne le touche pas.
+                if self.displayMode == .singlePageContinuous || self.displayMode == .twoUpContinuous {
+                    self.go(to: viewport.page)
+                }
             } else if preserve {
                 self.restoreViewport(viewport)
             } else {

@@ -304,15 +304,33 @@ extension AppDatabase {
         try writer.write { db in
             guard var document = try LibraryDocument.fetchOne(db, key: documentId) else { return }
             let before = LibrarySpace(document: document)
-            var settings = document.settingsOverride
-            settings.mangaSpace = inManga ? true : nil
-            document.settingsOverride = settings
+            try document.patchSettings(["mangaSpace": inManga ? NSNumber(value: true) : NSNull()])
             try db.execute(sql: "UPDATE document SET settingsJSON = ? WHERE id = ?", arguments: [document.settingsJSON, documentId])
             // PLAN-T5-001, E2 : les dossiers sont propres à un espace (DEC-T5-02). Un document qui change d'espace
             // sort de son dossier dans la même écriture : il ne reste jamais rangé dans un dossier de l'autre espace.
             if LibrarySpace(document: document) != before {
                 try db.execute(sql: "UPDATE document SET folderId = NULL WHERE id = ?", arguments: [documentId])
             }
+        }
+    }
+
+    /// Enregistre seulement les réglages changés entre `old` et `new` : une copie du livre restée en arrière (lecteur
+    /// rouvert avant la publication d'une écriture) ne remet pas les autres à leur ancienne valeur.
+    public func updateSettings(documentId: String, from old: ReaderSettingsOverride, to new: ReaderSettingsOverride) throws {
+        try patchSettings(documentId: documentId, new.changes(from: old))
+    }
+
+    /// Change seulement le moteur OCR du document ; `nil` : réglage général.
+    public func updateOCREngine(documentId: String, engine: OCREngineChoice?) throws {
+        try patchSettings(documentId: documentId, ["ocrEngine": engine.map { $0.rawValue as NSString } ?? NSNull()])
+    }
+
+    /// Refusé sans rien écrire si le JSON du livre est illisible.
+    private func patchSettings(documentId: String, _ changes: [String: NSObject]) throws {
+        try writer.write { db in
+            guard var document = try LibraryDocument.fetchOne(db, key: documentId) else { return }
+            try document.patchSettings(changes)
+            try db.execute(sql: "UPDATE document SET settingsJSON = ? WHERE id = ?", arguments: [document.settingsJSON, documentId])
         }
     }
 

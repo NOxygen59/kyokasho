@@ -37,7 +37,7 @@ public enum AppTour {
             list.append(
         IntroStep(icon: "rectangle.split.2x1", title: String(localized: "Deux espaces", bundle: .main),
                   how: String(localized: "En haut de l'accueil, passe de Livres & Manuels à Manga. Les .cbz vont dans Manga ; un PDF s'y range d'un appui long sur sa carte. La rangée du haut montre tes documents ouverts.", bundle: .main),
-                  why: String(localized: "Chaque espace garde ses documents et, si tu veux, son propre thème (Réglages → Thèmes).", bundle: .main)))
+                  why: String(localized: "Chaque espace garde ses documents et, si tu veux, son propre thème (Réglages → Général → Thèmes et couleurs).", bundle: .main)))
         }
         list += [
         IntroStep(icon: "book", title: String(localized: "Lire", bundle: .main),
@@ -47,7 +47,7 @@ public enum AppTour {
                   how: String(localized: "Dans la barre d'outils, « Texte de la page » (あ) ouvre le panneau Texte : l'app lit la page scannée (OCR), y compris le japonais vertical, et la met en forme avec furigana et traduction. Le bouton あ de la barre du haut pose les furigana sur la page.", bundle: .main),
                   why: String(localized: "Un scan n'est qu'une image : l'OCR en fait du texte que tu peux chercher, copier et comprendre.", bundle: .main)),
         IntroStep(icon: "character.book.closed.ja", title: String(localized: "Le dictionnaire", bundle: .main),
-                  how: mac ? String(localized: "Clique un mot de la page ou du panneau Texte, ou tiens Maj et passe la souris dessus. Réglages → Dictionnaires installe tout le catalogue en un bouton.", bundle: .main) : String(localized: "Touche un mot de la page ou du panneau Texte. Avec un clavier, tiens Maj et passe la souris sur un mot. Réglages → Dictionnaires installe tout le catalogue en un bouton.", bundle: .main),
+                  how: mac ? String(localized: "Clique un mot de la page ou du panneau Texte, ou tiens Maj et passe la souris dessus. Réglages → Japonais et révision → Dictionnaires installe tout le catalogue en un bouton.", bundle: .main) : String(localized: "Touche un mot de la page ou du panneau Texte. Avec un clavier, tiens Maj et passe la souris sur un mot. Réglages → Japonais et révision → Dictionnaires installe tout le catalogue en un bouton.", bundle: .main),
                   why: String(localized: "Lecture et sens d'un mot sans quitter la page ; tu peux le garder pour le réviser.", bundle: .main)),
         IntroStep(icon: "highlighter", title: String(localized: "Annoter", bundle: .main),
                   how: mac ? String(localized: "Notes, signets et surligneur : glisse sur le texte de la page pour le surligner.", bundle: .main) : String(localized: "Notes, signets, dessin au Pencil, et le surligneur : glisse sur le texte de la page pour le surligner.", bundle: .main),
@@ -56,7 +56,7 @@ public enum AppTour {
                   how: String(localized: "« Révisions » propose chaque jour les mots gardés, au bon moment.", bundle: .main),
                   why: String(localized: "Revoir juste avant d'oublier : c'est ce qui fait retenir.", bundle: .main)),
         IntroStep(icon: "sparkles", title: String(localized: "L'IA locale", bundle: .main),
-                  how: mac ? String(localized: "Réglages → Modèles d'IA : OvisOCR2 lit les pages, NDLOCR-Lite fait l'OCR rapide et Qwen3.5-9B répond à tes questions sur le livre, dans la langue de l'app. Tout tourne sur ce Mac, hors ligne.", bundle: .main) : String(localized: "OvisOCR2 lit les pages mieux que l'OCR simple ; Qwen traduit et répond à tes questions sur le livre. Tout tourne sur l'iPad, hors ligne.", bundle: .main),
+                  how: mac ? String(localized: "Réglages → IA et texte des pages → IA et outils hors ligne : OvisOCR2 lit les pages, NDLOCR-Lite fait l'OCR rapide et Qwen3.5-9B répond à tes questions sur le livre, dans la langue de l'app. Tout tourne sur ce Mac, hors ligne.", bundle: .main) : String(localized: "OvisOCR2 lit les pages mieux que l'OCR simple ; Qwen traduit et répond à tes questions sur le livre. Tout tourne sur l'iPad, hors ligne.", bundle: .main),
                   why: mac ? String(localized: "Rien ne part sur Internet. Un seul modèle est chargé à la fois ; sur batterie, préfère les lectures courtes.", bundle: .main) : String(localized: "Rien ne part sur Internet, mais la batterie baisse vite : branche l'iPad pour les longues lectures.", bundle: .main)),
         IntroStep(icon: "chart.bar.xaxis", title: String(localized: "Suivre ton travail", bundle: .main),
                   how: String(localized: "L'accueil montre ton temps de lecture et l'avancée des analyses ; le panneau des performances montre ce que fait l'app et ce qu'elle consomme.", bundle: .main),
@@ -101,16 +101,21 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.6.8", "2026-12-10", published: false, String(localized: "Journal de diagnostic lisible", bundle: .main), added: [
-            String(localized: "Réglages → Diagnostic → « Voir le journal » : bilan des erreurs par zone (dernière heure ou 24 h) et filtres par niveau et par zone.", bundle: .main),
-            String(localized: "Diagnostic : « Partager le diagnostic » prépare une copie nettoyée du journal et du relevé, jamais les fichiers bruts.", bundle: .main),
-            String(localized: "Diagnostic : le journal suit aussi l'installation d'un dictionnaire, le lancement de l'app, les notes et rappels, l'ouverture d'un livre, les modifications de pages et le modèle d'IA local.", bundle: .main),
+    public static let current = ReleaseNotes("1.7.0", "2026-12-13", published: false, String(localized: "Une fenêtre pour le chat et les notes", bundle: .main), added: [
+            String(localized: "Une fenêtre pour l'app : le chat et les notes de l'accueil s'ouvrent dans une fenêtre à déplacer et à agrandir ; l'accueil reste utilisable derrière.", bundle: .main),
+            String(localized: "Conversations : celles de tous les livres réunies dans une liste, depuis l'accueil et le lecteur ; renommer, supprimer, en choisir plusieurs.", bundle: .main),
+            String(localized: "Chat avec Qwen3.5 : la réflexion de l'IA s'affiche pendant qu'elle réfléchit, puis se replie au-dessus de la réponse.", bundle: .main),
+            String(localized: "« Pages en boucle » : relire ou retraduire les pages où l'IA s'est répétée, une par une ou toutes. Si le nouveau texte est vide, coupé ou boucle encore, l'ancien reste.", bundle: .main),
+            String(localized: "Menus rangés : appui long sur un livre plus court, avec les sous-menus Organiser, Pages et Exporter ; dans le lecteur, « Ce livre » et le moteur de lecture sont dans le menu « … ».", bundle: .main),
+            String(localized: "Stockage : le détail de la place prise par l'app, dossier par dossier.", bundle: .main),
         ], fixed: [
-            String(localized: "Diagnostic : effacer le journal ou le relevé demande une confirmation.", bundle: .main),
-            String(localized: "Import : la question « Livre, manuel ou manga ? » ne se perd plus ; un livre déjà à la corbeille est signalé au lieu d'être rouvert.", bundle: .main),
-            String(localized: "Dictionnaire : toucher ✓ dit « Déjà dans tes cartes » au lieu de chercher « ✓ ».", bundle: .main),
-            String(localized: "Export : un export fermé ou raté ne laisse plus de fichiers temporaires.", bundle: .main),
-            String(localized: "Vignettes : après un ajout, un retrait de pages ou une restauration, les nouvelles pages ne restent plus grises jusqu'à la relance.", bundle: .main),
+            String(localized: "Export en images ou en PDF annoté : l'app ne lit plus tout le texte du livre avant de commencer.", bundle: .main),
+            String(localized: "Chat : on peut remonter dans la conversation pendant que l'IA écrit.", bundle: .main),
+            String(localized: "Surligneur : le premier caractère touché est bien pris.", bundle: .main),
+            String(localized: "Corrections gardées au remplacement d'un PDF : avec deux lignes identiques, la correction revient sur la bonne.", bundle: .main),
+            String(localized: "Une conversation vide mais renommée reste dans la liste.", bundle: .main),
+        ], removed: [
+            String(localized: "Réglages « Nouvelle présentation » et « Documents ouverts compacts » : la nouvelle présentation vaut partout.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

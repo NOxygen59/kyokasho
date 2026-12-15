@@ -416,7 +416,20 @@ extension ReaderController {
     func resolved(_ s: ReaderSettings) -> ReaderSettings {
         var s = s
         if s.layout == .auto { s.layout = portraitMode == true ? .single : .double }
+        if singlePageForChat { s.layout = .single }
         return s
+    }
+
+    /// Onglet Chat affiché ou quitté (demande de NOxygen59, 13/12/2026) : page simple sur la page sélectionnée, puis la
+    /// disposition réglée, relue à ce moment-là (rotation ou réglage changé entre-temps compris).
+    func setSinglePageForChat(_ on: Bool) {
+        guard on != singlePageForChat else { return }
+        singlePageForChat = on
+        let page = focusSource, before = settings
+        // Double page : l'autre page a pu être choisie dans le panneau. Une reconstruction repart de la page courante.
+        if pdf != nil, before.layout == .double { currentSourcePage = page }
+        update(settings: model.readerDefaults.applying(document.settingsOverride))
+        if pdf != nil, !isBuilding, settings != before { go(toSource: page, animated: false) }
     }
 
     func update(settings newSettings: ReaderSettings) {
@@ -463,10 +476,20 @@ extension ReaderController {
             override.mangaSpace = document.settingsOverride.mangaSpace
             override.pageFurigana = document.settingsOverride.pageFurigana
         }
+        let id = document.id, previous = document.settingsOverride, new = override
         document.settingsOverride = override
-        let doc = document
-        model.persist { try $0.save(doc) }
+        model.persist(conclusion: { error in
+            if let error { Diagnostics.failure("reglages_livre_non_enregistres", zone: .lecteur, error: error, documentId: id) }
+        }) { try $0.updateSettings(documentId: id, from: previous, to: new) }
         update(settings: model.readerDefaults.applying(override))
+    }
+
+    /// Moteur choisi dans « Texte du livre » : la copie du lecteur ne change qu'après l'écriture ; `false` : refusée.
+    func setBookEngine(_ engine: OCREngineChoice?) async -> Bool {
+        guard await model.setOCREngine(document.id, engine) else { return false }
+        document.settingsOverride.ocrEngine = engine
+        update(settings: model.readerDefaults.applying(document.settingsOverride))
+        return true
     }
 
     /// La page source `index` devient la page « 1 » (numéros affichés comme dans le manuel imprimé).

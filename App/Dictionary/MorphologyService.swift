@@ -7,7 +7,7 @@ import OCRKit
 import ReaderCore
 import SwiftUI
 
-/// MeCab + UniDic : téléchargement (Réglages → Modèles), chargement au lancement, branchement sur les furigana
+/// MeCab + UniDic : téléchargement (Réglages → IA et texte des pages → IA et outils hors ligne), chargement au lancement, branchement sur les furigana
 /// (page et panneau). Sans lui, les lectures viennent de l'analyseur d'iOS.
 @MainActor
 final class MorphologyService: ObservableObject {
@@ -127,7 +127,7 @@ final class MorphologyService: ObservableObject {
     private var currentDownload: URLSessionDownloadTask?
 }
 
-/// Réglages → Modèles : analyseur japonais.
+/// Réglages → IA et texte des pages → IA et outils hors ligne : analyseur japonais.
 struct MorphologySection: View {
     @ObservedObject private var service = MorphologyService.shared
 

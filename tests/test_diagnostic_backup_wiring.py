@@ -29,7 +29,10 @@ RESTORE = ROOT / "Packages/KyokashoKit/Sources/ReaderCore/LibraryRestore.swift"
 # E4 L3 : gel levé par `PLANS/AV-DIAG-014.md` (accord de NOxygen59 du 02/12), parcours sauvegarde et restauration selon
 # `REVUES/DIAG/E4-L3-CONTRAT.md` ; contenu relu et approuvé : revue R2 Codex du code L3, passages 2 et 3,
 # `REVUES/DIAG/R2-CODEX-E4-L3-passage2-527d714.md` et `R2-CODEX-E4-L3-passage3-3bf3377.md`, VERDICT OK).
-APP_SHA256 = "81478e9803a46200f92b7be6d12958292882614739a04d70422f6d7bfe4da01c"
+# D-7 (amendement « Oui, amende », NOxygen59, chat du 10/12/2026) : purge des `tmp/BackupApp-<UUID>` inchangés depuis
+# 24 h (date de la copie partagée rafraîchie à la fermeture de la feuille, choix A), au lancement (relevé puis retrait hors du fil principal) ; dossier de travail effacé aussi quand la préparation
+# ou la copie échoue ; revue R2 Codex `REVUES/DIAG/R2-CODEX-D7-*.md` (passages 1 à 3 À CORRIGER, corrigés).
+APP_SHA256 = "bfe79bfc26f0b1198e562075eea5a096f99f60fb393d7ec7997979c4e1133c3f"
 HOUSEKEEPING_SHA256 = "b472e9e0ec7c99bdd682f49ee2fa888e944caa1a75c55c52125e547c9248603b"
 
 
@@ -48,6 +51,43 @@ class DiagnosticBackupFrozenTests(unittest.TestCase):
         self.assertIn('public static func stagingURL(support: URL, id: String) -> URL {\n'
                       '        support.appendingPathComponent("RestoreStaging", isDirectory: true).appendingPathComponent(id, isDirectory: true)\n'
                       '    }', restore)
+
+
+class BackupTemporaryPurgeWiringTests(unittest.TestCase):
+    """D-7 : chaque dossier `BackupApp-*` est effacé en cas d'échec, ou purgé au plus tard au lancement suivant."""
+
+    def setUp(self):
+        self.app = APP.read_text(encoding="utf-8")
+
+    def test_launch_snapshots_then_removes_off_the_main_thread_before_any_restore_work(self):
+        launch = self.app.split("static func applyPendingRestoreOnce() {", 1)[1].split("\n    }\n", 1)[0]
+        snapshot = launch.index("let staleBackups = BackupTemporaryPurge.leftovers(in: FileManager.default.temporaryDirectory)")
+        removal = launch.index("if !staleBackups.isEmpty { Task.detached(priority: .utility) { BackupTemporaryPurge.remove(staleBackups) } }")
+        self.assertLess(launch.index("restoreChecked = true"), snapshot)
+        self.assertLess(snapshot, removal)
+        self.assertLess(removal, launch.index("LibraryRestore.pending(support: support)"))
+        self.assertEqual(self.app.count("BackupTemporaryPurge."), 3, "relevé et retrait au lancement, date rafraîchie à la fermeture du partage")
+
+    def test_share_sheet_close_refreshes_the_folder_date_before_forgetting_it(self):
+        sheet = self.app.split(".sheet(item: Binding(get: { shareURL.map(SharedFile.init) }, set: {", 1)[1].split("})) { file in", 1)[0]
+        mark = sheet.index("if let shared = shareURL { BackupTemporaryPurge.markUsed(shared.deletingLastPathComponent()) }")
+        self.assertLess(sheet.index("guard $0 == nil else { return }"), mark)
+        self.assertLess(mark, sheet.index("shareURL = nil"))
+
+    def test_backup_cleans_every_failure_after_creating_its_folder(self):
+        backup = self.app.split("static func performBackup(", 1)[1].split("\n    // MARK: Restaurer", 1)[0]
+        create = backup.index("try fm.createDirectory(at: work, withIntermediateDirectories: true)")
+        # Après la création, chaque `try` est dans un `do` dont le `catch` efface `work` puis relance.
+        after = backup[create + len("try fm.createDirectory"):]
+        cleanup = 'LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface_echec")'
+        self.assertEqual(after.count(cleanup), 2)
+        self.assertLess(after.index("do {"), after.index("let source = try source(model, work: work)"))
+        self.assertLess(after.index("let source = try source(model, work: work)"), after.index(cleanup))
+        second = after.split(cleanup, 1)[1]
+        self.assertLess(second.index("do {"), second.index("try DocumentImporter.sha256(of: zip)"))
+        self.assertLess(second.index("try fm.copyItem(at: zip, to: target)"), second.index(cleanup))
+        tries = [line.strip() for line in after.splitlines() if "try " in line and "removeTemporary" not in line]
+        self.assertEqual(len(tries), 5, tries)  # source, tâche détachée et écriture, empreinte, copie
 
 
 if __name__ == "__main__":

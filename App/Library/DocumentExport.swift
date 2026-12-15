@@ -340,8 +340,7 @@ struct DocumentExportSheet: View {
                 .disabled(working != nil)
                 if format.usesPages {
                     Section("Pages (\(document.pageCount) dans le PDF)") {
-                        Stepper("De la page \(first)", value: $first, in: 1...max(1, last))
-                        Stepper("À la page \(last)", value: $last, in: first...max(first, document.pageCount))
+                        PageRangeFields(first: $first, last: $last, count: document.pageCount)
                         Button("Tout le document") { first = 1; last = document.pageCount }
                     }
                     .disabled(working != nil)
@@ -406,7 +405,8 @@ struct DocumentExportSheet: View {
         let forward: ExportPreflight.Capture = { DiagnosticCenter.shared.emit($0.level, $0) }
         if format == .annotated || format == .images || format == .markdown {
             switch ExportPreflight.annotations(journey: journey, forward: forward, read: { capture in
-                try ExportReads.annotations(model.database, documentId: doc.id, pages: pages, report: capture)
+                try ExportReads.annotations(model.database, documentId: doc.id, pages: pages, includingOCR: format == .markdown,
+                                            report: capture)
             }) {
             case .ready(let read): annotations = read
             case .stopped:

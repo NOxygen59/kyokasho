@@ -278,7 +278,7 @@ public enum OCRError: LocalizedError, Equatable {
         case .noTextLayer: return String(localized: "Cette page n'a pas de texte intégré (c'est probablement une image) : utilise Apple Vision.", bundle: .main)
         case .renderFailed: return String(localized: "Impossible de préparer l'image de la page.", bundle: .main)
         case .cancelled: return String(localized: "OCR annulé.", bundle: .main)
-        case .modelMissing(let name): return String(localized: "Modèle « \(name) » pas téléchargé : Réglages → Modèles d'IA et outils.", bundle: .main)
+        case .modelMissing(let name): return String(localized: "Modèle « \(name) » pas téléchargé : Réglages → IA et texte des pages → IA et outils hors ligne.", bundle: .main)
         case .engineFailed(let message): return message
         }
     }

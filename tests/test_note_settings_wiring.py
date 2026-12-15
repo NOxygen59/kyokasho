@@ -23,7 +23,7 @@ class NoteSettingsWiringTests(unittest.TestCase):
 
     def test_notes_screen_has_single_and_multiple_settings(self):
         notes = (APP / "Notes/NotesView.swift").read_text(encoding="utf-8")
-        self.assertIn("NoteSettingsView(database: model.database, noteId: note.id)", notes)
+        self.assertIn("NoteSettingsView(database: model.database, noteId: noteId)", notes)
         self.assertIn("List(selection: $selection)", notes)
         self.assertIn("try database.apply(change, to: ids)", notes)
         for action in ("Échéance", "Priorité", "Classeur", "Étiquette"):

@@ -27,11 +27,13 @@ enum DocumentKnowledge {
 
     /// La reformulation japonaise vient de Qwen ; seuls les mots effectivement présents dans le manuel comptent.
     static func passages(for document: LibraryDocument, question: String, japaneseTerms: String,
-                         limit: Int = 4) -> [Passage] {
+                         limit: Int = BookChatPages.maxPages) -> [Passage] {
         let terms = searchTerms(question + " " + japaneseTerms)
-        let cited = explicitPages(question, document: document)
-        if !cited.isEmpty {
-            return cited.sorted().prefix(limit).compactMap { page in
+        // Revue Codex B1 : une question qui nomme des pages n'est jamais remplacée par une recherche libre, même si
+        // aucune de ces pages n'existe ou n'est lue (l'app le dit à l'utilisateur).
+        let request = pageRequest(question, document: document)
+        if request.explicit {
+            return request.pages.prefix(limit).compactMap { page in
                 guard let content = DocumentAITextStore.read(documentId: document.id, reader: ModelSpec.ovisocr2.id, page: page),
                       !content.isEmpty else { return nil }
                 return Passage(page: page, text: String(content.prefix(3500)), score: 100)
@@ -79,13 +81,9 @@ enum DocumentKnowledge {
         return Passage(page: page, text: String(content.prefix(3500)), score: 0)
     }
 
-    static func explicitPages(_ question: String, document: LibraryDocument) -> Set<Int> {
-        guard let expression = try? NSRegularExpression(pattern: #"(?i)\b(?:p\.?\s*|pages?\s+)(\d+|[ivxlcdm]+)\b"#) else { return [] }
-        let range = NSRange(question.startIndex..<question.endIndex, in: question)
-        return Set(expression.matches(in: question, range: range).compactMap { match in
-            guard let numberRange = Range(match.range(at: 1), in: question) else { return nil }
-            let label = String(question[numberRange])
-            return (0..<document.pageCount).first { document.pageLabel($0).caseInsensitiveCompare(label) == .orderedSame }
-        })
+    /// Pages nommées dans la question, dans l'ordre, intervalles dépliés (« page 53 à la 54 » : PLAN-CHAT-LIVRE-001 E1),
+    /// avec celles qui manquent et le dépassement du plafond (revue Codex B1).
+    static func pageRequest(_ question: String, document: LibraryDocument) -> BookChatPages.Request {
+        BookChatPages.request(in: question, pageCount: document.pageCount, label: document.pageLabel)
     }
 }

@@ -5,7 +5,7 @@ import PencilKit
 import ReaderCore
 import SwiftUI
 
-/// Fenêtre flottante d'une note : déplaçable (en-tête), redimensionnable (coin bas-droit, doigt / Pencil / souris).
+/// Note ouverte dans le lecteur, dans la fenêtre commune de l'app (`AppWindow`).
 /// Contenu à taille fixe (on défile dedans si la fenêtre est petite) : texte au clavier et dessin au Pencil
 /// en même temps (le Pencil dessine, le doigt écrit / défile ; « doigt » permet aussi de dessiner au doigt).
 struct NoteWindow: View {
@@ -14,62 +14,34 @@ struct NoteWindow: View {
     /// Zone où la fenêtre peut aller.
     let area: CGSize
 
-    @AppStorage("note.width") private var width = 420.0
-    @AppStorage("note.height") private var height = 380.0
-    @AppStorage("note.x") private var x = 80.0
-    @AppStorage("note.y") private var y = 120.0
-    @GestureState private var move: CGSize = .zero
-    @GestureState private var resize: CGSize = .zero
     @State private var tool = NoteCanvas.Tool.pen(.black)
     @State private var fingerDraws = false
     /// Réglages de rangement ouverts (PLAN-T4-001 E3, DEC-T4-09 A).
     @State private var showSettings = false
 
-    private static let minSize = CGSize(width: 260, height: 200)
-
     var body: some View {
-        let w = min(max(Self.minSize.width, width + resize.width), area.width)
-        let h = min(max(Self.minSize.height, height + resize.height), area.height)
-        let left = min(max(0, x + move.width), max(0, area.width - w))
-        let top = min(max(0, y + move.height), max(0, area.height - h))
-        VStack(spacing: 0) {
-            header
-                .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
-                    .updating($move) { v, s, _ in s = v.translation }
-                    .onEnded { v in
-                        x = min(max(0, x + v.translation.width), max(0, area.width - w))
-                        y = min(max(0, y + v.translation.height), max(0, area.height - h))
-                    })
-            Divider().overlay(Atelier.hairline)
-            NoteCanvas(note: note, tool: tool, fingerDraws: fingerDraws) { text, drawing in
-                // Note supprimée entre-temps : surtout ne pas la recréer.
-                guard var updated = reader.notes.first(where: { $0.id == note.id }) else { return }
-                if let text { updated.body = text }
-                if let drawing { updated.drawing = drawing }
-                reader.saveNote(updated)
+        AppWindow(key: "note", title: String(localized: "Note · p. \(reader.document.pageLabel(current.pageIndex))"), area: area,
+                  initial: CGSize(width: 420, height: 380), minimum: CGSize(width: 300, height: 220), narrowBelow: 0,
+                  leavesFull: reader.placingAnchorFor != nil, onClose: { reader.openNote = nil }) {
+            VStack(spacing: 0) {
+                tools
+                Divider().overlay(Atelier.hairline)
+                NoteCanvas(note: note, tool: tool, fingerDraws: fingerDraws) { text, drawing in
+                    // Note supprimée entre-temps : surtout ne pas la recréer.
+                    guard var updated = reader.notes.first(where: { $0.id == note.id }) else { return }
+                    if let text { updated.body = text }
+                    if let drawing { updated.drawing = drawing }
+                    reader.saveNote(updated)
+                }
+                .id(note.id)
             }
-            .id(note.id)
         }
-        .frame(width: w, height: h)
-        .background(Atelier.surface)
-        .clipShape(RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous)
-            .strokeBorder(Atelier.Tint.annotate.opacity(0.45), lineWidth: Atelier.border(1)))
-        .overlay(alignment: .bottomTrailing) { resizeHandle(w: w, h: h) }
-        .atelierShapeShadow(RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous), opacity: 0.5, radius: 20, y: 8)
-        .offset(x: left, y: top)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .transaction { if move != .zero || resize != .zero { $0.animation = nil } }
     }
 
     private var current: PageComment { reader.notes.first { $0.id == note.id } ?? note }
 
-    private var header: some View {
+    private var tools: some View {
         HStack(spacing: 10) {
-            Image(systemName: "line.3.horizontal").foregroundStyle(Atelier.textTertiary)
-            Text("Note · p. \(reader.document.pageLabel(current.pageIndex))")
-                .font(Atelier.font(13, weight: .semibold)).foregroundStyle(Atelier.textSecondary).lineLimit(1)
-            Spacer(minLength: 4)
             toolButton(.pen(.black), icon: "pencil.tip", color: Atelier.contrastInk)
             toolButton(.pen(.systemRed), icon: "pencil.tip", color: .red)
             toolButton(.pen(.systemBlue), icon: "pencil.tip", color: .blue)
@@ -79,21 +51,22 @@ struct NoteWindow: View {
                     .foregroundStyle(fingerDraws ? Atelier.Tint.annotate : Atelier.textSecondary)
             }
             .accessibilityLabel(fingerDraws ? String(localized: "Le doigt écrit du texte") : String(localized: "Dessiner au doigt ou à la souris"))
+            Spacer(minLength: 4)
             anchorButton
             Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3").foregroundStyle(Atelier.textSecondary) }
                 .accessibilityLabel("Ranger la note (échéance, priorité, classeur, étiquettes, archive)")
                 .popover(isPresented: $showSettings) {
-                    NoteSettingsView(database: reader.model.database, noteId: note.id) { reader.model.refreshNotesToReview() }
+                    NotePane(title: String(localized: "Ranger la note"), close: { showSettings = false }) {
+                        NoteSettingsView(database: reader.model.database, noteId: note.id) { reader.model.refreshNotesToReview() }
+                    }
                         .frame(minWidth: 380, minHeight: 560)
+                        // La police de l'en-tête (demi-grasse) passait dans la fenêtre « Ranger la note ».
+                        .font(nil)
                 }
-            Button { reader.openNote = nil } label: { Image(systemName: "xmark").foregroundStyle(Atelier.textSecondary) }
-                .accessibilityLabel("Fermer la note")
         }
         .font(Atelier.font(14, weight: .semibold))
         .buttonStyle(.plain)
-        .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(Atelier.surfaceHigh.opacity(0.6))
-        .contentShape(Rectangle())
+        .padding(.horizontal, 12).padding(.vertical, 6)
     }
 
     /// Ancre : aller au mot ancré (lien) ; appui long → déplacer l'ancre. Sans ancre : la poser.
@@ -132,22 +105,6 @@ struct NoteWindow: View {
                 .padding(3)
                 .background(tool == target ? Atelier.Tint.annotate.opacity(0.35) : .clear, in: RoundedRectangle(cornerRadius: Atelier.corner(5)))
         }
-    }
-
-    private func resizeHandle(w: CGFloat, h: CGFloat) -> some View {
-        Image(systemName: "arrow.down.right.and.arrow.up.left")
-            .rotationEffect(.degrees(90))
-            .font(Atelier.font(11, weight: .bold))
-            .foregroundStyle(Atelier.textTertiary)
-            .frame(width: 30, height: 30)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                .updating($resize) { v, s, _ in s = v.translation }
-                .onEnded { v in
-                    width = min(max(Self.minSize.width, width + v.translation.width), area.width)
-                    height = min(max(Self.minSize.height, height + v.translation.height), area.height)
-                })
-            .accessibilityLabel("Redimensionner la note")
     }
 }
 

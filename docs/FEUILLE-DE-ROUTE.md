@@ -218,7 +218,7 @@ s'il y en a, sinon l'étape suivante non cochée (§ 7 bis puis § 8). Pas de si
   Fond de page (`PageTone`), nettoyage des scans (`ScanSharpening` + `PageCleaner`, caches mémoire 8 + disque
   `Caches/Sharpened`), redessin sans reconstruire `ReaderPDFView.redrawVisiblePages()`.
 - Pages : `turnTarget` (double page), flèches. Menu « … » : Affichage (fond, furigana + couleur, nettoyage, zones OCR),
-  Cette page, notes, nouvelle note flottante, quota DeepL, moniteur, réglages du document.
+  Cette page, Ce livre (texte du livre, cartes, orientation, réglages), notes, nouvelle note flottante, quota DeepL, moniteur.
 - Dictionnaire au toucher / survol / Pencil : `lookup(at:fromHover:)` : d'abord l'OCR « réel » de la page
   (`realOCR`, avant la couche texte cachée des PDF photo), sinon texte du PDF (≥ 8 caractères) ; **mot entier**
   (`wordStart(in:at:)`, découpage du dictionnaire) ; repère OCR ↔ page par `PageFrame` (rotations ✅ Mac).

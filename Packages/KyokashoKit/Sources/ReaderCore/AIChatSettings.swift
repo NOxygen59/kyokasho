@@ -46,6 +46,14 @@ public struct AIChatSettings: Codable, Equatable, Sendable {
     /// Température réellement utilisée.
     public func effectiveTemperature(grounded: Bool) -> Double { temperature ?? (grounded ? 0 : 0.3) }
 
+    /// Place donnée en plus à la réflexion : partagée avec la réponse, une longue réflexion la coupait (14/12/2026).
+    public static let thinkingTokens = 2048
+
+    /// Longueur totale permise pour une réponse ; le plafond reste celui de la mémoire (`maxTokensRange`).
+    public func tokens(thinking: Bool) -> Int {
+        thinking ? min(maxTokens + Self.thinkingTokens, Self.maxTokensRange.upperBound) : maxTokens
+    }
+
     /// Consigne réellement utilisée.
     public func effectiveInstructions(default fallback: String) -> String { instructions ?? fallback }
 

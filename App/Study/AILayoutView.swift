@@ -54,7 +54,7 @@ struct AILayoutView: View {
                     }
                     .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.ai))
                 } else {
-                    Text("Télécharge OvisOCR2 dans Réglages → Modèles d'IA et outils.").font(.caption).foregroundStyle(Atelier.textTertiary)
+                    Text("Télécharge OvisOCR2 dans Réglages → IA et texte des pages → IA et outils hors ligne.").font(.caption).foregroundStyle(Atelier.textTertiary)
                 }
             }
             if let error { Text(error).font(.caption).foregroundStyle(.red) }
@@ -190,8 +190,13 @@ struct AILayoutView: View {
                      url: URL, page: Int) async -> String {
         let blocks = AILayout.blocks(markdown)
         func text(_ s: String) async -> String {
-            // Français : texte simplement échappé (pas de dictionnaire japonais au toucher).
-            if french { return "<span lang=\"\(Self.translationLanguage)\">\(FuriganaTextView.escape(s))</span>" }
+            // Traduction : pas de dictionnaire japonais au toucher. En français, chaque mot ouvre sa définition dans le
+            // dictionnaire français → français (PLAN-DICO-FR-001) ; une autre langue reste du texte simple.
+            if french {
+                let language = Self.translationLanguage
+                let inner = language == "fr" ? FuriganaTextView.frenchMarkup(s) : FuriganaTextView.escape(s)
+                return "<span lang=\"\(language)\">\(inner)</span>"
+            }
             var result = ""
             for part in FormulaMarkup.parts(s) {
                 switch part {
@@ -473,7 +478,7 @@ struct AILayoutLanguageBar: View {
             }
         } else {
             // Sans Qwen3-VL ni traduction gardée : un message plutôt qu'une barre vide.
-            Label("Traduction hors ligne : télécharge Qwen3-VL dans Réglages → Modèles d'IA et outils.",
+            Label("Traduction hors ligne : télécharge Qwen3-VL dans Réglages → IA et texte des pages → IA et outils hors ligne.",
                   systemImage: "character.bubble")
                 .font(.caption)
                 .foregroundStyle(Atelier.textTertiary)
@@ -481,31 +486,13 @@ struct AILayoutLanguageBar: View {
     }
 
     /// Langue de traduction (français par défaut) : chaque langue a ses propres fichiers, les deux restent gardés.
-    /// Nouvelle présentation (maquette E0) : choix FR / EN visible, au lieu de la petite pastille-menu.
-    @ViewBuilder
+    /// Choix FR / EN visible (maquette E0).
     private var languageMenu: some View {
-        if NewLayout.isEnabled {
-            Picker("Langue de traduction", selection: $language) {
-                ForEach(TranslationLanguage.allCases) { Text(verbatim: $0.rawValue.uppercased()).tag($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-            .frame(width: 96)
-            .accessibilityLabel("Langue de traduction : \(target.title)")
-        } else {
-            oldLanguageMenu
+        Picker("Langue de traduction", selection: $language) {
+            ForEach(TranslationLanguage.allCases) { Text(verbatim: $0.rawValue.uppercased()).tag($0.rawValue) }
         }
-    }
-
-    private var oldLanguageMenu: some View {
-        Menu {
-            Picker("Langue de traduction", selection: $language) {
-                ForEach(TranslationLanguage.allCases) { Text($0.title).tag($0.rawValue) }
-            }
-        } label: {
-            Text(target.rawValue.uppercased()).font(.caption2.weight(.bold))
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Atelier.surfaceHigh, in: Capsule())
-        }
+        .pickerStyle(.segmented)
+        .frame(width: 96)
         .accessibilityLabel("Langue de traduction : \(target.title)")
     }
 

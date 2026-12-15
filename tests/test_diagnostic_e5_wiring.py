@@ -3,6 +3,7 @@
 
 """PLAN-DIAG-001 E5 : raccords que les tests du paquet ne peuvent pas exercer dans SwiftUI et UIKit."""
 
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -108,6 +109,36 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         l11 = "tests/test_diagnostic_e4_l11_wiring.py"
         old = git("show", f"{BASE}:{l11}").decode()
         new = (ROOT / l11).read_text(encoding="utf-8")
+        # Amendement du 13/12/2026 (session au simulateur) : MLX y arrêtait l'app. Seules des lignes de garde s'ajoutent
+        # à la façade attendue ; sans elles, le texte est celui de la base.
+        new = new.replace('''    # Simulateur : pas de Metal, MLX y arrête l'app (13/12/2026) ; l'iPad garde les mêmes appels.
+    "#if targetEnvironment(simulator)",
+    'throw OCRError.engineFailed("L\\'IA locale ne fonctionne pas au simulateur.")',
+    "#else",
+''', "").replace('''extraEOSTokens))",
+    "#endif",
+''', '''extraEOSTokens))",
+''')
+        for effect in ("MLX.GPU.set(cacheLimit: 256 * 1024 * 1024)", "MLX.GPU.clearCache()"):
+            new = new.replace(f'''{{",
+    "#if !targetEnvironment(simulator)",
+    "{effect}",
+    "#endif",
+    "}},",''', f'''{{ {effect} }},",''')
+        # Amendement du 13/12/2026 (P-29 E2, B1) : l'ajout permis dans `QwenChat.swift` est une liste fermée, contrôlée par
+        # L11 ; on la retire ici, le reste du comparateur est celui de la base.
+        new = re.sub(r"# Amendement du 13/12/2026 \(revue Codex P-29 E2.*?\n\]\n\n", "", new, count=1, flags=re.S)
+        # P-27 (AV-BOUCLES-02, 13/12/2026) : même liste fermée pour `OvisOCR2.swift`.
+        new = re.sub(r"# P-27 \(AV-BOUCLES-02.*?\n\]\n\n", "", new, count=1, flags=re.S)
+        # Recette 1.7.0 (14/12/2026, R-2 à R-4) : même liste fermée pour la réflexion dans `QwenChat.swift`.
+        # Le bloc retiré est figé par son empreinte : l'élargir demande une nouvelle revue (Codex, passage 2).
+        thinking = re.search(r"# Recette 1\.7\.0 \(14/12/2026.*?\n\]\n\n", new, flags=re.S).group(0)
+        self.assertEqual(hashlib.sha256(thinking.encode("utf-8")).hexdigest(),
+                         "a6dbce06e814c09faadd53a1f00b0373b84fb141199f1bcb201894a4279ec96c")
+        new = new.replace(thinking, "", 1)
+        new = re.sub(r"def undone\(text, changes\):\n.*?    return undone\(text, CHAT_STOP\)\n\n\n", "", new, count=1, flags=re.S)
+        new = new.replace('            changes = {"QwenChat.swift": CHAT_THINKING + CHAT_STOP, "OvisOCR2.swift": ANTI_LOOP}.get(path.rsplit("/", 1)[1], [])\n', "")
+        new = new.replace("undone(raw(path), changes)", "raw(path)")
         caller_check = "    def test_callers_unchanged(self):"
         self.assertEqual(re.sub(r"^DELIVERED = .*\n", "", new.split(caller_check)[0], flags=re.M), old.split(caller_check)[0])
         self.assertEqual(new.split(caller_check)[1].split("        # La promesse", 1)[0],
@@ -227,6 +258,21 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertIn("objc_setAssociatedObject(controller, &Self.lifetimeKey, lifetime", present)
         self.assertIn("withExtendedLifetime(lifetime)", present)
         self.assertIn("self?.presentationReleased(id: id)", present)
+        # D-4 (dette du passage 4 Codex E5C, amendement NOxygen59 du 10/12/2026) : chaque appel est ancré à son rappel.
+        # Le retrait suit la fin d'activité ou la libération du témoin, jamais l'ouverture de la feuille.
+        self.assertRegex(present, r"let lifetime = DiagnosticShareLifetime \{ \[weak self\] in\s*"
+                                  r"Task \{ @MainActor in self\?\.presentationReleased\(id: id\) \}\s*\}")
+        self.assertRegex(present, r"controller\.completionWithItemsHandler = \{ \[weak self, lifetime\] _, _, _, _ in\s*"
+                                  r"withExtendedLifetime\(lifetime\) \{\s*_ = Task \{ @MainActor in self\?\.finishDelivery\(id: id\) \}\s*\}\s*\}")
+        opened = present.split("presenter.present(controller, animated: true) {", 1)[1]
+        self.assertNotRegex(opened, r"finishDelivery\(|presentationReleased\(|\.finish\(")
+        # Revue R2 lot 1 passage 1 : un helper appelé à l'ouverture passerait ; corps exact du rappel de présentation,
+        # et dans tout le fichier, seulement les appels connus (déclaration + 3 appels ; déclaration + 1 appel).
+        self.assertRegex(present, r"presenter\.present\(controller, animated: true\) \{ \[weak self, weak controller\] in\s*"
+                                  r"guard let self, let controller, self\.delivery\?\.lease\.id == id else \{ return \}\s*"
+                                  r"self\.delivery\?\.onRefusal = nil\s*controller\.presentationController\?\.delegate = self\s*\}\s*return true")
+        self.assertEqual(len(re.findall(r"finishDelivery\(", button)), 4)
+        self.assertEqual(len(re.findall(r"presentationReleased\(", button)), 2)
         self.assertIn("deinit { onRelease() }", button)
         released = block(button, "private func presentationReleased(")
         self.assertIn("guard let delivery, delivery.lease.id == id else { return }", released)
@@ -246,13 +292,16 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         for family in ("journal", "energy"):
             self.assertIn(f"DiagnosticEraseButton(family: .{family})", settings)
         actions = block(confirmation, "var body: some View {")
-        self.assertIn("Button(title, role: .destructive) { confirm = true }", actions)
+        self.assertIn("Button(title, role: .destructive) { refused = false; confirm = true }", actions)
         self.assertIn(".disabled(share.eraseUnavailable)", actions)
-        self.assertRegex(actions, r"\.confirmationDialog\(title, isPresented: \$confirm[^\n]+\{\s*Button\(title, role: \.destructive\) \{ Task \{ await share\.erase\(family\) \} \}")
+        # D-1 (amendement NOxygen59 du 10/12/2026) : un refus d'effacement s'affiche au lieu de rester sans réponse.
+        self.assertRegex(actions, r"\.confirmationDialog\(title, isPresented: \$confirm[^\n]+\{\s*Button\(title, role: \.destructive\) \{ Task \{ refused = !\(await share\.erase\(family\)\) \} \}")
+        self.assertIn("if refused { refusedNotice }", actions)
+        self.assertIn('Label("Effacement non lancé",', block(confirmation, "private var refusedNotice:"))
         self.assertIn('Button("Annuler", role: .cancel) {}', actions)
         share = code(f"{APP}/DiagnosticExportButton.swift")
         erase = block(share, "func erase(_ family:")
-        self.assertRegex(erase, r"guard !eraseUnavailable, !activityIsVisible else \{ return \}\s*eraseUnavailable = true\s*defer \{ eraseUnavailable = false \}\s*preparation\?\.cancel\(\)\s*guard let result = await Diagnostics.eraseUnshared\(family\) else \{ return \}")
+        self.assertRegex(erase, r"guard !eraseUnavailable, !activityIsVisible else \{ return false \}\s*eraseUnavailable = true\s*defer \{ eraseUnavailable = false \}\s*preparation\?\.cancel\(\)\s*guard let result = await Diagnostics.eraseUnshared\(family\) else \{ return false \}")
         self.assertIn("activity?.presentingViewController != nil || activity?.viewIfLoaded?.window != nil",
                       block(share, "private var activityIsVisible:"))
         self.assertNotIn("activity = nil", block(share, "private func finishDelivery("))
@@ -277,15 +326,16 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         share = code(f"{APP}/DiagnosticExportButton.swift")
         self.assertIn("@Published private(set) var incompleteErases: Set<DiagnosticFileMigration.Family> = []", share)
         erase = block(share, "func erase(_ family:")
-        self.assertRegex(erase, r"guard let result = await Diagnostics.eraseUnshared\(family\) else \{ return \}\s*if result.familyComplete, result.privateCopyComplete \{\s*incompleteErases.remove\(family\)\s*\} else \{\s*incompleteErases.insert\(family\)")
+        self.assertRegex(erase, r"guard let result = await Diagnostics.eraseUnshared\(family\) else \{ return false \}\s*if result.familyComplete, result.privateCopyComplete \{\s*incompleteErases.remove\(family\)\s*\} else \{\s*incompleteErases.insert\(family\)")
         # Revue R2 passage 2 (G2) : un refus ne touche pas l'avis ; seule la famille demandée change. Corps exact.
+        # D-1 (10/12/2026) : `false` sur les deux refus, `true` seulement après un effacement tenté.
         expected = (
-            "func erase(_ family: DiagnosticFileMigration.Family) async { "
-            "guard !eraseUnavailable, !activityIsVisible else { return } "
+            "func erase(_ family: DiagnosticFileMigration.Family) async -> Bool { "
+            "guard !eraseUnavailable, !activityIsVisible else { return false } "
             "eraseUnavailable = true defer { eraseUnavailable = false } preparation?.cancel() "
-            "guard let result = await Diagnostics.eraseUnshared(family) else { return } "
+            "guard let result = await Diagnostics.eraseUnshared(family) else { return false } "
             "if result.familyComplete, result.privateCopyComplete { incompleteErases.remove(family) } "
-            "else { incompleteErases.insert(family) } }"
+            "else { incompleteErases.insert(family) } return true }"
         )
         self.assertEqual(" ".join(erase.split()), expected)
         self.assertEqual(re.findall(r"incompleteErases[.\s]*\w*", share),

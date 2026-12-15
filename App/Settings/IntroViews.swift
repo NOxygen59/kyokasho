@@ -156,7 +156,7 @@ struct IntroPresenter: ViewModifier {
 struct IntroSettingsView: View {
     var body: some View {
         Form { IntroSettingsSection() }
-            .navigationTitle("Visite et nouveautés")
+            .navigationTitle("Visite guidée et nouveautés")
     }
 }
 

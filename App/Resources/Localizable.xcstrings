@@ -1,6 +1,961 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Fiabilité non mesurée": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reliability not measured"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fiabilité non mesurée"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可靠度未测量"
+          }
+        }
+      }
+    },
+    "Vérification incomplète : des textes n'ont pas pu être relus. Le résultat affiché peut dater.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incomplete check: some texts could not be read again. The result shown may be out of date."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérification incomplète : des textes n'ont pas pu être relus. Le résultat affiché peut dater."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查不完整：部分文本无法重新读取，显示的结果可能已过时。"
+          }
+        }
+      }
+    },
+    "Le rapport d'analyse de ce livre est illisible : rien n'a été changé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This book's analysis report can't be read: nothing was changed."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le rapport d'analyse de ce livre est illisible : rien n'a été changé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取本书的分析报告：未作任何更改。"
+          }
+        }
+      }
+    },
+    "%lld page(s) en boucle, comptées comme non fiables": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld looping page(s), counted as unreliable"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld page(s) en boucle, comptées comme non fiables"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 页重复循环，计为不可靠"
+          }
+        }
+      }
+    },
+    "Signalées à tort (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrongly flagged (%lld)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signalées à tort (%lld)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "误报（%lld）"
+          }
+        }
+      }
+    },
+    "Remettre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put back"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remettre"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复"
+          }
+        }
+      }
+    },
+    "Elles ne reviennent dans la liste que si leur texte change et boucle à nouveau.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They only return to the list if their text changes and loops again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elles ne reviennent dans la liste que si leur texte change et boucle à nouveau."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅当其文本发生变化并再次循环时，才会重新出现在列表中。"
+          }
+        }
+      }
+    },
+    "Dernière vérification : %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last check: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernière vérification : %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次检查：%@"
+          }
+        }
+      }
+    },
+    "Historique": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historique"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "历史记录"
+          }
+        }
+      }
+    },
+    "Recherche : %lld page(s) en boucle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search: %lld looping page(s)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche : %lld page(s) en boucle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索：%lld 页重复循环"
+          }
+        }
+      }
+    },
+    "Relance : %lld page(s) corrigée(s) sur %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry: %lld of %lld page(s) fixed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relance : %lld page(s) corrigée(s) sur %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试：%lld 页已修正，共 %lld 页"
+          }
+        }
+      }
+    },
+    "Signalée à tort : retirer de la liste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrongly flagged: remove from the list"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signalée à tort : retirer de la liste"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "误报：从列表中移除"
+          }
+        }
+      }
+    },
+    "À la page": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To page"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À la page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到第几页"
+          }
+        }
+      }
+    },
+    "La réflexion a pris toute la place. Relance la réponse, ou coupe « Réflexion » avant.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reasoning took all the space. Retry the answer, or turn off “Reasoning” first."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La réflexion a pris toute la place. Relance la réponse, ou coupe « Réflexion » avant."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "思考占满了全部长度。请重新生成回答，或先关闭“思考”。"
+          }
+        }
+      }
+    },
+    "Réponse coupée : longueur maximale atteinte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer cut off: maximum length reached."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réponse coupée : longueur maximale atteinte."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回答被截断：已达到最大长度。"
+          }
+        }
+      }
+    },
+    "Réponse du modèle illisible.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model's answer could not be read."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réponse du modèle illisible."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取模型的回答。"
+          }
+        }
+      }
+    },
+    "L'IA réfléchit avant de répondre : souvent plus juste, mais plus long.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI reasons before answering: often more accurate, but slower."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'IA réfléchit avant de répondre : souvent plus juste, mais plus long."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 会先思考再回答：通常更准确，但更慢。"
+          }
+        }
+      }
+    },
+    "Une fenêtre pour le chat et les notes": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "A window for chat and notes" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Une fenêtre pour le chat et les notes" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "对话与笔记窗口" } }
+      }
+    },
+    "Une fenêtre pour l'app : le chat et les notes de l'accueil s'ouvrent dans une fenêtre à déplacer et à agrandir ; l'accueil reste utilisable derrière.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "A window for the app: chat and notes open from the home screen in a window you can move and resize; the home screen stays usable behind it." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Une fenêtre pour l'app : le chat et les notes de l'accueil s'ouvrent dans une fenêtre à déplacer et à agrandir ; l'accueil reste utilisable derrière." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "应用内窗口：从主页打开的对话和笔记显示在可移动、可调整大小的窗口中，后面的主页仍可使用。" } }
+      }
+    },
+    "Conversations : celles de tous les livres réunies dans une liste, depuis l'accueil et le lecteur ; renommer, supprimer, en choisir plusieurs.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Conversations: those of all your books in one list, from the home screen and the reader; rename, delete, select several." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Conversations : celles de tous les livres réunies dans une liste, depuis l'accueil et le lecteur ; renommer, supprimer, en choisir plusieurs." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "对话：所有书籍的对话集中在一个列表中，可从主页和阅读器打开；可重命名、删除、多选。" } }
+      }
+    },
+    "Chat avec Qwen3.5 : la réflexion de l'IA s'affiche pendant qu'elle réfléchit, puis se replie au-dessus de la réponse.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Chat with Qwen3.5: the AI's reasoning appears while it thinks, then folds above the answer." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chat avec Qwen3.5 : la réflexion de l'IA s'affiche pendant qu'elle réfléchit, puis se replie au-dessus de la réponse." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "使用 Qwen3.5 对话：AI 思考时会显示思考过程，随后折叠在回答上方。" } }
+      }
+    },
+    "« Pages en boucle » : relire ou retraduire les pages où l'IA s'est répétée, une par une ou toutes. Si le nouveau texte est vide, coupé ou boucle encore, l'ancien reste.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "“Looping pages”: read or translate again the pages where the AI repeated itself, one by one or all at once. If the new text is empty, cut off or still looping, the old one stays." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "« Pages en boucle » : relire ou retraduire les pages où l'IA s'est répétée, une par une ou toutes. Si le nouveau texte est vide, coupé ou boucle encore, l'ancien reste." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "“循环页面”：可逐页或全部重新识别、重新翻译 AI 出现重复的页面。如果新文本为空、被截断或仍在循环，则保留旧文本。" } }
+      }
+    },
+    "Menus rangés : appui long sur un livre plus court, avec les sous-menus Organiser, Pages et Exporter ; dans le lecteur, « Ce livre » et le moteur de lecture sont dans le menu « … ».": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tidier menus: a shorter long-press menu on a book, with Organize, Pages and Export submenus; in the reader, “This book” and the reading engine are in the “…” menu." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Menus rangés : appui long sur un livre plus court, avec les sous-menus Organiser, Pages et Exporter ; dans le lecteur, « Ce livre » et le moteur de lecture sont dans le menu « … »." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "菜单更整洁：长按书籍的菜单更短，包含整理、页面和导出子菜单；在阅读器中，“本书”和识别引擎位于“…”菜单。" } }
+      }
+    },
+    "Stockage : le détail de la place prise par l'app, dossier par dossier.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Storage: details of the space the app uses, folder by folder." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Stockage : le détail de la place prise par l'app, dossier par dossier." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "存储：按文件夹显示应用占用空间的详情。" } }
+      }
+    },
+    "Export en images ou en PDF annoté : l'app ne lit plus tout le texte du livre avant de commencer.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Export as images or annotated PDF: the app no longer reads the whole book's text before starting." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Export en images ou en PDF annoté : l'app ne lit plus tout le texte du livre avant de commencer." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "导出为图片或带批注的 PDF：应用不再在开始前读取整本书的文本。" } }
+      }
+    },
+    "Chat : on peut remonter dans la conversation pendant que l'IA écrit.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Chat: you can scroll up in the conversation while the AI is writing." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chat : on peut remonter dans la conversation pendant que l'IA écrit." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "对话：AI 书写时可以向上滚动查看对话。" } }
+      }
+    },
+    "Surligneur : le premier caractère touché est bien pris.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Highlighter: the first character touched is now included." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Surligneur : le premier caractère touché est bien pris." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "荧光笔：现在会包含最先触碰的字符。" } }
+      }
+    },
+    "Corrections gardées au remplacement d'un PDF : avec deux lignes identiques, la correction revient sur la bonne.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Corrections kept when a PDF is replaced: with two identical lines, the correction returns to the right one." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Corrections gardées au remplacement d'un PDF : avec deux lignes identiques, la correction revient sur la bonne." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "替换 PDF 时保留的更正：有两行相同文本时，更正会回到正确的一行。" } }
+      }
+    },
+    "Une conversation vide mais renommée reste dans la liste.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "An empty conversation that was renamed stays in the list." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Une conversation vide mais renommée reste dans la liste." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已重命名的空对话会保留在列表中。" } }
+      }
+    },
+    "Réglages « Nouvelle présentation » et « Documents ouverts compacts » : la nouvelle présentation vaut partout.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "“New layout” and “Compact open documents” settings: the new layout now applies everywhere." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réglages « Nouvelle présentation » et « Documents ouverts compacts » : la nouvelle présentation vaut partout." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "移除“新版布局”和“紧凑显示已打开文档”设置：新版布局现已全面启用。" } }
+      }
+    },
+    "Livres supprimés": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Deleted books" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Livres supprimés" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已删除的书籍" } }
+      }
+    },
+    "Choisis une conversation.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Choose a conversation." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Choisis une conversation." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "请选择一个对话。" } }
+      }
+    },
+    "Attends la fin de la réponse.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Wait for the answer to finish." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Attends la fin de la réponse." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "请等待回答结束。" } }
+      }
+    },
+    "Aucune conversation.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No conversations." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucune conversation." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有对话。" } }
+      }
+    },
+    "Certaines conversations sont illisibles. Elles n'ont pas été modifiées.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Some conversations cannot be read. They have not been changed." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Certaines conversations sont illisibles. Elles n'ont pas été modifiées." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "部分对话无法读取，未作任何更改。" } }
+      }
+    },
+    "Ces livres n'existent plus : leurs conversations peuvent seulement être effacées.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "These books no longer exist: their conversations can only be deleted." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ces livres n'existent plus : leurs conversations peuvent seulement être effacées." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "这些书籍已不存在：其对话只能删除。" } }
+      }
+    },
+    "Titre pas encore enregistré sur l'iPad. Renomme à nouveau pour réessayer.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Title not saved on the iPad yet. Rename again to retry." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Titre pas encore enregistré sur l'iPad. Renomme à nouveau pour réessayer." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "标题尚未保存到 iPad。请再次重命名以重试。" } }
+      }
+    },
+    "Lu par %@": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Read by %@" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lu par %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "识别引擎：%@" } }
+      }
+    },
+    "Plus, lecture en cours": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "More, reading in progress" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Plus, lecture en cours" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "更多，正在识别" } }
+      }
+    },
+    "Plus, échec de la lecture": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "More, reading failed" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Plus, échec de la lecture" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "更多，识别失败" } }
+      }
+    },
+    "Chercher à nouveau": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Search again" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chercher à nouveau" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新查找" } }
+      }
+    },
+    "Tout relancer (%lld)": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Redo all (%lld)" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Tout relancer (%lld)" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全部重做（%lld）" } }
+      }
+    },
+    "Relire": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Read again" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Relire" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新识别" } }
+      }
+    },
+    "Retraduire": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Translate again" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Retraduire" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新翻译" } }
+      }
+    },
+    "Dernière relance : %lld page(s) corrigée(s) sur %lld.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Last run: %lld of %lld page(s) fixed." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Dernière relance : %lld page(s) corrigée(s) sur %lld." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "上次重做：已修复 %lld 页，共 %lld 页。" } }
+      }
+    },
+    "À retraduire (« Texte du livre ») : p. %@": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "To translate again (“Book text”): p. %@" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "À retraduire (« Texte du livre ») : p. %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "需要重新翻译（“书籍文本”）：第 %@ 页" } }
+      }
+    },
+    "Boucle encore : ancien texte gardé.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Still looping: old text kept." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Boucle encore : ancien texte gardé." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "仍然重复：已保留原文本。" } }
+      }
+    },
+    "Installe Qwen3-VL-4B : ces pages ont des traductions à refaire.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Install Qwen3-VL-4B: these pages have translations to redo." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Installe Qwen3-VL-4B : ces pages ont des traductions à refaire." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "请安装 Qwen3-VL-4B：这些页面有需要重做的翻译。" } }
+      }
+    },
+    "Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture. L'ancien texte est gardé si le nouveau ne vaut pas mieux. Pendant une relance, laisse l'app ouverte.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Finds pages where OvisOCR2 or the translation repeated the same word or sentence. The reading of pages corrected by hand is not examined. The old text is kept if the new one is no better. Keep the app open while pages are being redone." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture. L'ancien texte est gardé si le nouveau ne vaut pas mieux. Pendant une relance, laisse l'app ouverte." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "查找 OvisOCR2 或翻译重复同一个词或同一句话的页面。手动修正过的页面不检查其识别结果。如果新文本没有改善，将保留原文本。重做期间请保持应用打开。" } }
+      }
+    },
+    "Le rapport d'analyse n'a pas pu être enregistré.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The analysis report could not be saved." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le rapport d'analyse n'a pas pu être enregistré." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法保存分析报告。" } }
+      }
+    },
+    "Haute": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "High" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Haute" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "高" } }
+      }
+    },
+    "Normale": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Normal" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Normale" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "普通" } }
+      }
+    },
+    "Basse": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Low" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Basse" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "低" } }
+      }
+    },
+    "Redimensionner la fenêtre": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Resize the window" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Redimensionner la fenêtre" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "调整窗口大小" } }
+      }
+    },
+    "%@ se charge quand tu touches le champ": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%@ loads when you tap the field" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "%@ se charge quand tu touches le champ" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "点按输入框时加载 %@" } }
+      }
+    },
+    "Conversation pas encore enregistrée sur l'iPad : elle reste affichée, et l'app réessaiera au prochain message.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Conversation not saved on the iPad yet: it stays on screen, and the app will try again with the next message." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Conversation pas encore enregistrée sur l'iPad : elle reste affichée, et l'app réessaiera au prochain message." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "对话尚未保存到 iPad：内容仍会显示，应用会在下一条消息时重试。" } }
+      }
+    },
+    "Pages introuvables dans ce document : %@. Vérifie le numéro imprimé sur la page.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Pages not found in this document: %@. Check the number printed on the page." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Pages introuvables dans ce document : %@. Vérifie le numéro imprimé sur la page." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "本文档中找不到这些页：%@。请核对页面上印的页码。" } }
+      }
+    },
+    "Pas encore de lecture OvisOCR2 pour : %@. Relance sa lecture dans l'onglet Texte.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No OvisOCR2 reading yet for: %@. Run its reading again in the Text tab." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Pas encore de lecture OvisOCR2 pour : %@. Relance sa lecture dans l'onglet Texte." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "尚无 OvisOCR2 识别结果：%@。请在“文本”标签中重新识别。" } }
+      }
+    },
+    "La feuille de partage n'a pas pu s'ouvrir. Réessaie.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The share sheet could not open. Try again." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "La feuille de partage n'a pas pu s'ouvrir. Réessaie." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法打开共享面板。请重试。" } }
+      }
+    },
+    "Exporter cette conversation": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Export this conversation" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Exporter cette conversation" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "导出此对话" } }
+      }
+    },
+    "Au plus %lld pages sont traitées par question : pose une autre question pour la suite.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "At most %lld pages are handled per question: ask another question for the rest." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Au plus %lld pages sont traitées par question : pose une autre question pour la suite." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "每个问题最多处理 %lld 页：其余部分请再提一个问题。" } }
+      }
+    },
+    "Calcul…": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Calculating…" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Calcul…" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "计算中…" } }
+      }
+    },
+    "Une partie n'a pas pu être lue : tailles incomplètes.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Part of it could not be read: sizes are incomplete." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Une partie n'a pas pu être lue : tailles incomplètes." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "部分内容无法读取：大小不完整。" } }
+      }
+    },
+    "Vide": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Empty" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Vide" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "空" } }
+      }
+    },
+    "Réflexion": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reasoning" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réflexion" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "思考" } }
+      }
+    },
+    "Réflexion en cours…": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reasoning…" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Réflexion en cours…" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "思考中…" } }
+      }
+    },
+    "Replier la réflexion": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Collapse the reasoning" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Replier la réflexion" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "收起思考" } }
+      }
+    },
+    "Déplier la réflexion": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Expand the reasoning" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Déplier la réflexion" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "展开思考" } }
+      }
+    },
+    "Ce texte n'existe plus : relance la recherche.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This text no longer exists: run the search again." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ce texte n'existe plus : relance la recherche." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "此文本已不存在：请重新搜索。" } }
+      }
+    },
+    "Ce texte n'a pas pu être lu.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This text could not be read." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ce texte n'a pas pu être lu." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法读取此文本。" } }
+      }
+    },
+    "Aucun texte à examiner : lance d'abord l'analyse du document.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No text to examine: run the document analysis first." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucun texte à examiner : lance d'abord l'analyse du document." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有可检查的文本：请先运行文档分析。" } }
+      }
+    },
+    "Chat du livre et boucles d'Ovis": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Book chat and Ovis loops" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chat du livre et boucles d'Ovis" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "书籍对话与 Ovis 循环" } }
+      }
+    },
+    "Chat d'un livre : « p. 53 à 55 » lit les pages demandées, la question suivante garde le fil, la réponse explique comme un cours et s'appuie aussi sur la traduction française des pages.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Book chat: “p. 53 to 55” reads the requested pages, the next question keeps the thread, answers explain like a lesson and also use the French translation of the pages." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chat d'un livre : « p. 53 à 55 » lit les pages demandées, la question suivante garde le fil, la réponse explique comme un cours et s'appuie aussi sur la traduction française des pages." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "书籍对话：“第53到55页”会读取所请求的页面，下一个问题延续上下文，回答像讲课一样解释，并参考页面的法语翻译。" } }
+      }
+    },
+    "Chat : « Exporter cette conversation » enregistre le chat en Markdown vers Fichiers ou une autre app.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Chat: “Export this conversation” saves the chat as Markdown to Files or another app." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chat : « Exporter cette conversation » enregistre le chat en Markdown vers Fichiers ou une autre app." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "对话：“导出此对话”将对话以 Markdown 保存到“文件”或其他应用。" } }
+      }
+    },
+    "Analyse d'un document : « Chercher les boucles » liste les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase, avec la miniature de la page et le texte entier.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Document analysis: “Find loops” lists pages where OvisOCR2 or the translation repeated the same word or sentence, with the page thumbnail and the full text." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Analyse d'un document : « Chercher les boucles » liste les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase, avec la miniature de la page et le texte entier." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "文档分析：“查找循环”列出 OvisOCR2 或翻译重复同一个词或同一句话的页面，并显示页面缩略图和完整文本。" } }
+      }
+    },
+    "Fenêtre texte OCR : à gauche ou à droite, d'un toucher sur les icônes de sa barre (aussi dans Réglages).": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "OCR text window: left or right, with one tap on the icons in its bar (also in Settings)." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fenêtre texte OCR : à gauche ou à droite, d'un toucher sur les icônes de sa barre (aussi dans Réglages)." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "OCR 文本窗口：轻点其栏中的图标即可放在左侧或右侧（也可在设置中选择）。" } }
+      }
+    },
+    "Le texte de l'app suit la taille de texte d'iOS, jusqu'au premier cran Accessibilité.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The app's text follows the iOS text size, up to the first Accessibility step." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le texte de l'app suit la taille de texte d'iOS, jusqu'au premier cran Accessibilité." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "应用文字跟随 iOS 的文字大小，最高到第一档辅助功能大小。" } }
+      }
+    },
+    "Dictionnaires : toucher un mot français cherche dans le dictionnaire français.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Dictionaries: tapping a French word looks it up in the French dictionary." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Dictionnaires : toucher un mot français cherche dans le dictionnaire français." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "词典：轻点法语单词会在法语词典中查找。" } }
+      }
+    },
+    "Lecteur : en défilement continu, tourner l'iPad garde la page lue.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reader: in continuous scrolling, rotating the iPad keeps the page you are reading." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Lecteur : en défilement continu, tourner l'iPad garde la page lue." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "阅读器：在连续滚动模式下旋转 iPad 会保持当前阅读的页面。" } }
+      }
+    },
+    "Moniteur : les chiffres ne font plus bouger la barre.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Monitor: the numbers no longer make the bar move." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Moniteur : les chiffres ne font plus bouger la barre." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "监视器：数字变化不再使栏移动。" } }
+      }
+    },
+    "Sauvegarde partagée : la copie temporaire est retirée après usage.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Shared backup: the temporary copy is removed after use." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Sauvegarde partagée : la copie temporaire est retirée après usage." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "共享备份：临时副本在使用后会被移除。" } }
+      }
+    },
+    "Diagnostic : un effacement refusé est expliqué.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Diagnostics: a refused erase is explained." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Diagnostic : un effacement refusé est expliqué." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断：拒绝清除时会说明原因。" } }
+      }
+    },
+    "Chercher les boucles": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Find loops" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Chercher les boucles" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "查找循环" } }
+      }
+    },
+    "Aucune boucle détectée.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No loop detected." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aucune boucle détectée." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "未检测到循环。" } }
+      }
+    },
+    "Recherche incomplète : %lld texte(s) illisible(s).": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Incomplete search: %lld unreadable text(s)." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Recherche incomplète : %lld texte(s) illisible(s)." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "搜索不完整：%lld 个文本无法读取。" } }
+      }
+    },
+    "motif répété": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "repeated pattern" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "motif répété" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重复片段" } }
+      }
+    },
+    "lecture…": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "reading…" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "lecture…" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在读取……" } }
+      }
+    },
+    "Aller à la page…": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Go to page…" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aller à la page…" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "前往页面……" } }
+      }
+    },
+    "Aller": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Go" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Aller" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "前往" } }
+      }
+    },
+    "Ajoute ce modèle depuis l'écran « Texte du livre ». La traduction française l'utilise toujours.": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Ajoute ce modèle depuis l'écran « Texte du livre ». La traduction française l'utilise toujours." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Add this model from the book's “Book text” screen. The French translation always uses it." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "在本书的“全书文本”页面添加此模型。法语翻译始终使用它。" } }
+      }
+    },
+    "Organiser": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Organiser" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Organize" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "整理" } }
+      }
+    },
+    "Ce livre": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Ce livre" } },
+        "en": { "stringUnit": { "state": "translated", "value": "This book" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "本书" } }
+      }
+    },
+    "Texte du livre": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Texte du livre" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Book text" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全书文本" } }
+      }
+    },
+    "Texte du livre · %@": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Texte du livre · %@" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Book text · %@" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全书文本 · %@" } }
+      }
+    },
+    "Texte du livre : fiabilité %lld %%": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Texte du livre : fiabilité %lld %%" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Book text: reliability %lld %%" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全书文本：可靠度 %lld %%" } }
+      }
+    },
+    "ligne répétée": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "repeated line" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "ligne répétée" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重复行" } }
+      }
+    },
+    "Pages en boucle": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Looping pages" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Pages en boucle" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "循环页面" } }
+      }
+    },
+    "Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Finds pages where OvisOCR2 or the translation repeated the same word or sentence. The reading of pages corrected by hand is not examined." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "查找 OvisOCR2 或翻译重复同一个词或同一句话的页面。手动修正过的页面不检查其识别结果。" } }
+      }
+    },
+    "Traduction anglaise": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "English translation" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Traduction anglaise" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "英语翻译" } }
+      }
+    },
+    "%@, %@ : « %@ »": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%1$@, %2$@: “%3$@”" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "%@, %@ : « %@ »" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%1$@，%2$@：“%3$@”" } }
+      }
+    },
     "Journal de diagnostic lisible": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Readable diagnostic log" } },
@@ -48,6 +1003,69 @@
         "en": { "stringUnit": { "state": "translated", "value": "Dictionary: tapping ✓ says “Already in your cards” instead of searching for “✓”." } },
         "fr": { "stringUnit": { "state": "translated", "value": "Dictionnaire : toucher ✓ dit « Déjà dans tes cartes » au lieu de chercher « ✓ »." } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "词典：点按 ✓ 会显示“已在你的卡片中”，而不是搜索“✓”。" } }
+      }
+    },
+    "Effacement non lancé": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Deletion not started" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Effacement non lancé" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "未开始删除" } }
+      }
+    },
+    "Un partage du diagnostic est ouvert, peut-être dans une autre fenêtre, ou un effacement est déjà en cours. Ferme la fenêtre de partage, puis réessaie.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "A diagnostic share is open, perhaps in another window, or a deletion is already running. Close the share sheet, then try again." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Un partage du diagnostic est ouvert, peut-être dans une autre fenêtre, ou un effacement est déjà en cours. Ferme la fenêtre de partage, puis réessaie." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "诊断分享已打开（可能在另一个窗口中），或删除已在进行。请关闭分享窗口后重试。" } }
+      }
+    },
+    "Wiktionnaire (français → français)": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Wiktionary (French → French)" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Wiktionnaire (français → français)" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "维基词典（法语 → 法语）" } }
+      }
+    },
+    "Définitions des mots français : touche un mot de la traduction pour savoir ce qu'il veut dire. Gros fichier (1,2 Go une fois installé).": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Definitions of French words: tap a word in the translation to see what it means. Large file (1.2 GB once installed)." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Définitions des mots français : touche un mot de la traduction pour savoir ce qu'il veut dire. Gros fichier (1,2 Go une fois installé)." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "法语词语的释义：点按译文中的词语即可查看其含义。文件较大（安装后约 1.2 GB）。" } }
+      }
+    },
+    "CC BY-SA (contributeurs du Wiktionnaire, via kaikki.org)": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "CC BY-SA (Wiktionary contributors, via kaikki.org)" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "CC BY-SA (contributeurs du Wiktionnaire, via kaikki.org)" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "CC BY-SA（维基词典贡献者，经由 kaikki.org）" } }
+      }
+    },
+    "Côté": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Side" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Côté" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "侧边" } }
+      }
+    },
+    "Passer le panneau à gauche": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Move the panel to the left" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Passer le panneau à gauche" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "将面板移到左侧" } }
+      }
+    },
+    "Passer le panneau à droite": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Move the panel to the right" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Passer le panneau à droite" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "将面板移到右侧" } }
+      }
+    },
+    "Ancrer le panneau à gauche": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Dock the panel on the left" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Ancrer le panneau à gauche" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "将面板停靠在左侧" } }
       }
     },
     "Export : un export fermé ou raté ne laisse plus de fichiers temporaires.": {
@@ -267,11 +1285,11 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "此时间范围内无法分类的日志行" } }
       }
     },
-    "Lignes sans date fiable (tout le journal lu)": {
+    "Lignes sans date fiable (journaux courant et précédent)": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Lines without a reliable timestamp (across both logs)" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Lignes sans date fiable (tout le journal lu)" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "时间戳不可靠的日志行（所有已读取的日志）" } }
+        "fr": { "stringUnit": { "state": "translated", "value": "Lignes sans date fiable (journaux courant et précédent)" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "时间戳不可靠的日志行（当前和上一个日志）" } }
       }
     },
     "Mémoire du dernier état (Mo) : %lld": {
@@ -1443,28 +2461,6 @@
         }
       }
     },
-    "Réviser maintenant · %lld": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réviser maintenant · %lld"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review now · %lld"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "立即复习 · %lld"
-          }
-        }
-      }
-    },
     "Dans Reprendre": {
       "localizations": {
         "fr": {
@@ -1659,50 +2655,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "和纸 · 蓝墨"
-          }
-        }
-      }
-    },
-    "Nouvelle présentation": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nouvelle présentation"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New layout"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新版界面"
-          }
-        }
-      }
-    },
-    "Lecteur et accueil redessinés, aux couleurs de ton thème. Désactivée, tout redevient comme avant.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lecteur et accueil redessinés, aux couleurs de ton thème. Désactivée, tout redevient comme avant."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Redesigned reader and home screen, in your theme's colours. Turn it off to get everything back as before."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新设计的阅读器和主页，采用你的主题颜色。关闭后一切恢复原样。"
           }
         }
       }
@@ -3199,28 +4151,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "学习"
-          }
-        }
-      }
-    },
-    "Importer et convertir": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import and convert"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Importer et convertir"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导入与转换"
           }
         }
       }
@@ -5117,46 +6047,46 @@
         }
       }
     },
-    "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → Modèles → MeCab + UniDic).": {
+    "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → IA et texte des pages → IA et outils hors ligne → MeCab + UniDic).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To also see the other words on the page, install the Japanese analyzer (Settings → Models → MeCab + UniDic)."
+            "value": "To also see the other words on the page, install the Japanese analyzer (Settings → AI and page text → AI and offline tools → MeCab + UniDic)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → Modèles → MeCab + UniDic)."
+            "value": "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → IA et texte des pages → IA et outils hors ligne → MeCab + UniDic)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "若要同时查看此页的其他词语，请安装日语分析器（设置 → 模型 → MeCab + UniDic）。"
+            "value": "若要同时查看此页的其他词语，请安装日语分析器（设置 → AI 与页面文本 → AI 和离线工具 → MeCab + UniDic）。"
           }
         }
       }
     },
-    "Pour voir aussi les autres mots de la page, installe ou active un dictionnaire (Réglages → Dictionnaires).": {
+    "Pour voir aussi les autres mots de la page, installe ou active un dictionnaire (Réglages → Japonais et révision → Dictionnaires).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To also see the other words on the page, install or enable a dictionary (Settings → Dictionaries)."
+            "value": "To also see the other words on the page, install or enable a dictionary (Settings → Japanese and review → Dictionaries)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour voir aussi les autres mots de la page, installe ou active un dictionnaire (Réglages → Dictionnaires)."
+            "value": "Pour voir aussi les autres mots de la page, installe ou active un dictionnaire (Réglages → Japonais et révision → Dictionnaires)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "若要同时查看此页的其他词语，请安装或启用词典（设置 → 词典）。"
+            "value": "若要同时查看此页的其他词语，请安装或启用词典（设置 → 日语与复习 → 词典）。"
           }
         }
       }
@@ -6213,28 +7143,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已有另一张卡片使用此词语和读音。"
-          }
-        }
-      }
-    },
-    "À réviser aujourd'hui (nouvelles comprises)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To review today (new ones included)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À réviser aujourd'hui (nouvelles comprises)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今天需复习（含新卡片）"
           }
         }
       }
@@ -7757,46 +8665,46 @@
         }
       }
     },
-    "Active 辞 dans la barre d'outils, puis touche un mot de la page. Avec une souris ou un trackpad, tiens Maj et passe le curseur sur le mot.": {
+    "Active 辞 dans la barre du bas, puis touche un mot de la page. Avec une souris ou un trackpad, tiens Maj et passe le curseur sur le mot.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on 辞 in the toolbar, then tap a word on the page. With a mouse or trackpad, hold Shift and move the pointer over the word."
+            "value": "Turn on 辞 in the bottom bar, then tap a word on the page. With a mouse or trackpad, hold Shift and move the pointer over the word."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active 辞 dans la barre d'outils, puis touche un mot de la page. Avec une souris ou un trackpad, tiens Maj et passe le curseur sur le mot."
+            "value": "Active 辞 dans la barre du bas, puis touche un mot de la page. Avec une souris ou un trackpad, tiens Maj et passe le curseur sur le mot."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开工具栏中的「辞」，然后轻点页面上的词。使用鼠标或触控板时，按住 Shift 并把指针移到词上。"
+            "value": "打开底部栏中的「辞」，然后轻点页面上的词。使用鼠标或触控板时，按住 Shift 并把指针移到词上。"
           }
         }
       }
     },
-    "Active le surligneur dans la barre d'outils, puis glisse sur le texte. Un appui long sur ce bouton change la couleur ; toucher un surlignage permet de le copier ou de le supprimer.": {
+    "Touche Annoter dans la barre du bas, puis Surligner le texte, et glisse sur le texte. Un appui long sur ce bouton change la couleur ; toucher un surlignage permet de le copier ou de le supprimer.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on the highlighter in the toolbar, then drag over the text. Press and hold that button to change the colour; tap a highlight to copy or delete it."
+            "value": "Tap Annotate in the bottom bar, then Highlight text, and drag over the text. Press and hold that button to change the colour; tap a highlight to copy or delete it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active le surligneur dans la barre d'outils, puis glisse sur le texte. Un appui long sur ce bouton change la couleur ; toucher un surlignage permet de le copier ou de le supprimer."
+            "value": "Touche Annoter dans la barre du bas, puis Surligner le texte, et glisse sur le texte. Un appui long sur ce bouton change la couleur ; toucher un surlignage permet de le copier ou de le supprimer."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开工具栏中的荧光笔，然后在文字上拖动。长按该按钮可更换颜色；轻点一处高亮可复制或删除它。"
+            "value": "轻点底部栏中的“批注”，再点“高亮文字”，然后在文字上拖动。长按该按钮可更换颜色；轻点一处高亮可复制或删除它。"
           }
         }
       }
@@ -7823,24 +8731,24 @@
         }
       }
     },
-    "Active le crayon dans la barre d'outils pour dessiner avec l'Apple Pencil. Le bouton main revient à la lecture.": {
+    "Touche Annoter dans la barre du bas pour écrire avec l'Apple Pencil. Terminé, dans la barre d'annotation, revient à la lecture.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on the pen in the toolbar to draw with the Apple Pencil. The hand button goes back to reading."
+            "value": "Tap Annotate in the bottom bar to write with the Apple Pencil. Done, in the annotation bar, goes back to reading."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Active le crayon dans la barre d'outils pour dessiner avec l'Apple Pencil. Le bouton main revient à la lecture."
+            "value": "Touche Annoter dans la barre du bas pour écrire avec l'Apple Pencil. Terminé, dans la barre d'annotation, revient à la lecture."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开工具栏中的画笔即可用 Apple Pencil 书写。手形按钮可返回阅读。"
+            "value": "轻点底部栏中的“批注”即可用 Apple Pencil 书写。点批注栏中的“完成”返回阅读。"
           }
         }
       }
@@ -8439,28 +9347,6 @@
         }
       }
     },
-    "%@, page %@ sur %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, page %@ of %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, page %@ sur %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@，第 %@ 页，共 %@ 页"
-          }
-        }
-      }
-    },
     "Comme la palette générale": {
       "localizations": {
         "en": {
@@ -8545,50 +9431,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "默认配色"
-          }
-        }
-      }
-    },
-    "Documents ouverts compacts": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compact open documents"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Documents ouverts compacts"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "紧凑显示已打开的文档"
-          }
-        }
-      }
-    },
-    "Ouverts": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouverts"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已打开"
           }
         }
       }
@@ -8923,24 +9765,24 @@
         }
       }
     },
-    " Dictionnaires à télécharger (Réglages → Dictionnaires → Catalogue) : ": {
+    " Dictionnaires à télécharger (Réglages → Japonais et révision → Dictionnaires → Catalogue) : ": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": " Dictionaries to download (Settings → Dictionaries → Catalog): "
+            "value": " Dictionaries to download (Settings → Japanese and review → Dictionaries → Catalog): "
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": " Dictionnaires à télécharger (Réglages → Dictionnaires → Catalogue) : "
+            "value": " Dictionnaires à télécharger (Réglages → Japonais et révision → Dictionnaires → Catalogue) : "
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": " 需下载的词典（设置 → 词典 → 目录）："
+            "value": " 需下载的词典（设置 → 日语与复习 → 词典 → 目录）："
           }
         }
       }
@@ -9627,24 +10469,24 @@
         }
       }
     },
-    "%@ n'est pas téléchargé (Réglages → Modèles) : mise en page par géométrie.": {
+    "%@ n'est pas téléchargé (Réglages → IA et texte des pages → IA et outils hors ligne) : mise en page par géométrie.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ is not downloaded (Settings → Models): layout from geometry instead."
+            "value": "%@ is not downloaded (Settings → AI and page text → AI and offline tools): layout from geometry instead."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ n'est pas téléchargé (Réglages → Modèles) : mise en page par géométrie."
+            "value": "%@ n'est pas téléchargé (Réglages → IA et texte des pages → IA et outils hors ligne) : mise en page par géométrie."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 尚未下载（设置 → 模型）：改用几何方式分析版面。"
+            "value": "%@ 尚未下载（设置 → AI 与页面文本 → AI 和离线工具）：改用几何方式分析版面。"
           }
         }
       }
@@ -12267,28 +13109,6 @@
         }
       }
     },
-    "Ajoute ce modèle depuis l'écran « Analyser le document entier » du livre. La traduction française l'utilise toujours.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add this model from the book's “Analyze the whole document” screen. French translation always uses it."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajoute ce modèle depuis l'écran « Analyser le document entier » du livre. La traduction française l'utilise toujours."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请在本书的“分析整个文档”界面添加此模型。法语翻译始终使用它。"
-          }
-        }
-      }
-    },
     "Ajoute d'abord le texte de référence des images.": {
       "localizations": {
         "en": {
@@ -12377,46 +13197,46 @@
         }
       }
     },
-    "Ajoute ta clé DeepL (Réglages → Traduction) pour la traduction française.": {
+    "Ajoute ta clé DeepL (Réglages → IA et texte des pages → Traduction en ligne) pour la traduction française.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add your DeepL key (Settings → Translation) for French translation."
+            "value": "Add your DeepL key (Settings → AI and page text → Online translation) for French translation."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute ta clé DeepL (Réglages → Traduction) pour la traduction française."
+            "value": "Ajoute ta clé DeepL (Réglages → IA et texte des pages → Traduction en ligne) pour la traduction française."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加你的 DeepL 密钥（设置 → 翻译）即可翻译成法语。"
+            "value": "添加你的 DeepL 密钥（设置 → AI 与页面文本 → 在线翻译）即可翻译成法语。"
           }
         }
       }
     },
-    "Ajoute ta clé DeepL dans Réglages → Traduction.": {
+    "Ajoute ta clé DeepL dans Réglages → IA et texte des pages → Traduction en ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add your DeepL key in Settings → Translation."
+            "value": "Add your DeepL key in Settings → AI and page text → Online translation."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute ta clé DeepL dans Réglages → Traduction."
+            "value": "Ajoute ta clé DeepL dans Réglages → IA et texte des pages → Traduction en ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → 翻译中添加 DeepL 密钥。"
+            "value": "请在设置 → AI 与页面文本 → 在线翻译中添加 DeepL 密钥。"
           }
         }
       }
@@ -12949,28 +13769,6 @@
         }
       }
     },
-    "Analyse : fiabilité %lld %%": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analysis: reliability %lld %%"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analyse : fiabilité %lld %%"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分析：可靠度 %lld %%"
-          }
-        }
-      }
-    },
     "Analyse d'un document : le bouton Arrêter fonctionne.": {
       "localizations": {
         "en": {
@@ -13121,28 +13919,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "更安全的 AI 分析"
-          }
-        }
-      }
-    },
-    "Analyse · %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analysis · %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analyse · %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分析 · %@"
           }
         }
       }
@@ -13825,28 +14601,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "外观、导览和新功能"
-          }
-        }
-      }
-    },
-    "Apple Pencil": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Pencil"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Pencil"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Pencil"
           }
         }
       }
@@ -15545,28 +16299,6 @@
         }
       }
     },
-    "Banc d'essai OCR": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OCR benchmark"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Banc d'essai OCR"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OCR 测试台"
-          }
-        }
-      }
-    },
     "Bande des pages animée, pages visibles mises en avant.": {
       "localizations": {
         "en": {
@@ -15629,50 +16361,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI 版面语言栏始终可见，切换无需重新加载。"
-          }
-        }
-      }
-    },
-    "Barre horizontale": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Horizontal bar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Barre horizontale"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "水平工具栏"
-          }
-        }
-      }
-    },
-    "Barre verticale": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vertical bar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Barre verticale"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "垂直工具栏"
           }
         }
       }
@@ -19483,24 +20171,24 @@
         }
       }
     },
-    "Clé DeepL refusée (vérifie-la dans Réglages → Traduction).": {
+    "Clé DeepL refusée (vérifie-la dans Réglages → IA et texte des pages → Traduction en ligne).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DeepL key rejected (check it in Settings → Translation)."
+            "value": "DeepL key rejected (check it in Settings → AI and page text → Online translation)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clé DeepL refusée (vérifie-la dans Réglages → Traduction)."
+            "value": "Clé DeepL refusée (vérifie-la dans Réglages → IA et texte des pages → Traduction en ligne)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "DeepL 密钥被拒绝（请在设置 → 翻译中检查）。"
+            "value": "DeepL 密钥被拒绝（请在设置 → AI 与页面文本 → 在线翻译中检查）。"
           }
         }
       }
@@ -19655,28 +20343,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "天井怎么读？"
-          }
-        }
-      }
-    },
-    "Comparer au texte OCR de la page · accepter les corrections dans la vérification.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compare with the page's OCR text · accept corrections in the check."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comparer au texte OCR de la page · accepter les corrections dans la vérification."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "与页面 OCR 文本比较 · 在检查中接受更正。"
           }
         }
       }
@@ -19923,24 +20589,24 @@
         }
       }
     },
-    "Connecte GitHub dans Réglages → À propos.": {
+    "Connecte GitHub dans Réglages → Aide → À propos et mises à jour.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect GitHub in Settings → About."
+            "value": "Connect GitHub in Settings → Help → About and updates."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connecte GitHub dans Réglages → À propos."
+            "value": "Connecte GitHub dans Réglages → Aide → À propos et mises à jour."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → 关于中连接 GitHub。"
+            "value": "请在设置 → 帮助 → 关于和更新中连接 GitHub。"
           }
         }
       }
@@ -21001,28 +21667,6 @@
         }
       }
     },
-    "Corrections IA (%lld)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI corrections (%lld)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corrections IA (%lld)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 更正（%lld）"
-          }
-        }
-      }
-    },
     "Corrections OvisOCR2": {
       "localizations": {
         "en": {
@@ -21573,28 +22217,6 @@
         }
       }
     },
-    "Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans le document choisi. Le fichier contient le texte de ton livre : ne le publie pas.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Creates a single text file with everything OvisOCR2 has read in the chosen document. The file contains your book's text: do not publish it."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans le document choisi. Le fichier contient le texte de ton livre : ne le publie pas."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "创建一个文本文件，包含 OvisOCR2 在所选文档中读取的全部内容。此文件包含你的书的文字：请勿公开。"
-          }
-        }
-      }
-    },
     "Créer": {
       "localizations": {
         "en": {
@@ -21987,28 +22609,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "起始页"
-          }
-        }
-      }
-    },
-    "De la page %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "From page %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De la page %lld"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从第 %lld 页"
           }
         }
       }
@@ -22427,28 +23027,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "页面绘制"
-          }
-        }
-      }
-    },
-    "Dessiner (Apple Pencil)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Draw (Apple Pencil)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dessiner (Apple Pencil)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "绘图（Apple Pencil）"
           }
         }
       }
@@ -23065,28 +23643,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "聊聊这本书"
-          }
-        }
-      }
-    },
-    "Discuter · ": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Discuss · "
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Discuter · "
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "讨论 ·"
           }
         }
       }
@@ -23901,28 +24457,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "移动锚点"
-          }
-        }
-      }
-    },
-    "Déplacer la barre d'outils": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move the toolbar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Déplacer la barre d'outils"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移动工具栏"
           }
         }
       }
@@ -25687,6 +26221,138 @@
         }
       }
     },
+    "Lectures OvisOCR2…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OvisOCR2 readings…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lectures OvisOCR2…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OvisOCR2 识别结果……"
+          }
+        }
+      }
+    },
+    "Extraire et partager": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extract and share"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extraire et partager"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提取并分享"
+          }
+        }
+      }
+    },
+    "Préparation…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Préparation…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在准备……"
+          }
+        }
+      }
+    },
+    "Les lectures de ce livre n'ont pas pu être comptées. Partage le journal de diagnostic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This book's readings could not be counted. Share the diagnostic log."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les lectures de ce livre n'ont pas pu être comptées. Partage le journal de diagnostic."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法统计这本书的识别结果。请分享诊断日志。"
+          }
+        }
+      }
+    },
+    "Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans ce livre, puis ouvre la fenêtre de partage. Le fichier contient le texte de ton livre : ne le publie pas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creates a single text file with everything OvisOCR2 read in this book, then opens the share sheet. The file contains your book's text: do not publish it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans ce livre, puis ouvre la fenêtre de partage. Le fichier contient le texte de ton livre : ne le publie pas."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将 OvisOCR2 在本书中识别的全部内容生成一个文本文件，然后打开分享窗口。该文件包含你书中的文字：请勿公开。"
+          }
+        }
+      }
+    },
+    "OvisOCR2 n'a encore lu aucune page de ce livre : rien à extraire.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OvisOCR2 has not read any page of this book yet: nothing to extract."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OvisOCR2 n'a encore lu aucune page de ce livre : rien à extraire."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OvisOCR2 尚未识别本书的任何页面：没有可提取的内容。"
+          }
+        }
+      }
+    },
     "Exports, fichiers en cours": {
       "localizations": {
         "en": {
@@ -25793,28 +26459,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法提取：%@"
-          }
-        }
-      }
-    },
-    "Extraire les lectures OvisOCR2 d'un document": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Extract a document's OvisOCR2 readings"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Extraire les lectures OvisOCR2 d'un document"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "提取文档的 OvisOCR2 识别结果"
           }
         }
       }
@@ -26215,28 +26859,6 @@
         }
       }
     },
-    "Fermer l'onglet %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close the %@ tab"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fermer l'onglet %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭 %@ 标签页"
-          }
-        }
-      }
-    },
     "Fermer la note": {
       "localizations": {
         "en": {
@@ -26299,28 +26921,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭学习面板"
-          }
-        }
-      }
-    },
-    "Fermer « %@ »": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close “%@”"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fermer « %@ »"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭“%@”"
           }
         }
       }
@@ -26853,24 +27453,24 @@
         }
       }
     },
-    "Fixe à droite": {
+    "Fixe sur le côté": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pinned right"
+            "value": "Pinned to the side"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fixe à droite"
+            "value": "Fixe sur le côté"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "固定在右侧"
+            "value": "固定在侧边"
           }
         }
       }
@@ -28191,28 +28791,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Google 要求每个应用有自己的 ID。依次打开每一步，完成后勾选，然后在底部粘贴 ID。"
-          }
-        }
-      }
-    },
-    "Gothique": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gothic"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gothique"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "黑体"
           }
         }
       }
@@ -29603,46 +30181,46 @@
         }
       }
     },
-    "Importe un dictionnaire Yomitan (.zip) dans Réglages → Dictionnaires.": {
+    "Importe un dictionnaire Yomitan (.zip) dans Réglages → Japonais et révision → Dictionnaires.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import a Yomitan dictionary (.zip) in Settings → Dictionaries."
+            "value": "Import a Yomitan dictionary (.zip) in Settings → Japanese and review → Dictionaries."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Importe un dictionnaire Yomitan (.zip) dans Réglages → Dictionnaires."
+            "value": "Importe un dictionnaire Yomitan (.zip) dans Réglages → Japonais et révision → Dictionnaires."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → 词典中导入 Yomitan 词典（.zip）。"
+            "value": "请在设置 → 日语与复习 → 词典中导入 Yomitan 词典（.zip）。"
           }
         }
       }
     },
-    "Importe un dictionnaire Yomitan dans Réglages → Japonais → Dictionnaires.": {
+    "Importe un dictionnaire Yomitan dans Réglages → Japonais et révision → Dictionnaires.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import a Yomitan dictionary in Settings → Japanese → Dictionaries."
+            "value": "Import a Yomitan dictionary in Settings → Japanese and review → Dictionaries."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Importe un dictionnaire Yomitan dans Réglages → Japonais → Dictionnaires."
+            "value": "Importe un dictionnaire Yomitan dans Réglages → Japonais et révision → Dictionnaires."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → 日语 → 词典中导入 Yomitan 词典。"
+            "value": "请在设置 → 日语与复习 → 词典中导入 Yomitan 词典。"
           }
         }
       }
@@ -30193,28 +30771,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "横屏“Atelier”界面、学习面板、DeepL、简化的 Google Drive。"
-          }
-        }
-      }
-    },
-    "Interligne": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Line spacing"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Interligne"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "行距"
           }
         }
       }
@@ -31935,28 +32491,6 @@
         }
       }
     },
-    "Le Pencil cherche dans le dictionnaire": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Pencil looks up the dictionary"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le Pencil cherche dans le dictionnaire"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用 Pencil 查词典"
-          }
-        }
-      }
-    },
     "Le bouton あ ouvre le panneau Texte : l'app lit la page scannée (OCR) et la met en forme, avec furigana et traduction.": {
       "localizations": {
         "en": {
@@ -32815,28 +33349,6 @@
         }
       }
     },
-    "Lecteur de texte": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Text reader"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lecteur de texte"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文本阅读器"
-          }
-        }
-      }
-    },
     "Lecteur personnel de cours et de manuels. Usage strictement personnel, non distribué.": {
       "localizations": {
         "en": {
@@ -33189,24 +33701,24 @@
         }
       }
     },
-    "Lecture automatique des scans et présentation du texte": {
+    "Lecture automatique des scans et options OCR": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatic scan reading and text layout"
+            "value": "Automatic scan reading and OCR options"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lecture automatique des scans et présentation du texte"
+            "value": "Lecture automatique des scans et options OCR"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "自动识别扫描件和文本版面"
+            "value": "自动识别扫描件和 OCR 选项"
           }
         }
       }
@@ -33383,28 +33895,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "阅读 · 词汇 · 笔记"
-          }
-        }
-      }
-    },
-    "Lectures IA": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI readings"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lectures IA"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 识别结果"
           }
         }
       }
@@ -33867,28 +34357,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "室内设计词库新增行业词汇及法语释义。"
-          }
-        }
-      }
-    },
-    "Lexique du domaine": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Domain lexicon"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lexique du domaine"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "领域词库"
           }
         }
       }
@@ -34707,50 +35175,6 @@
         }
       }
     },
-    "Manuels %@ · Livres %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Textbooks %1$@ · Books %2$@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manuels %@ · Livres %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "教材 %1$@ · 书籍 %2$@"
-          }
-        }
-      }
-    },
-    "Marges horizontales : %lld pt": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Horizontal margins: %lld pt"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Marges horizontales : %lld pt"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "水平边距：%lld pt"
-          }
-        }
-      }
-    },
     "Markdown": {
       "localizations": {
         "en": {
@@ -35015,28 +35439,6 @@
         }
       }
     },
-    "Mesure…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Measuring…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mesure…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在测量……"
-          }
-        }
-      }
-    },
     "Mettre %lld CBZ à la corbeille ?": {
       "localizations": {
         "en": {
@@ -35231,28 +35633,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "移到废纸篓？"
-          }
-        }
-      }
-    },
-    "Mincho": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mincho"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mincho"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "明朝体"
           }
         }
       }
@@ -36027,24 +36407,24 @@
         }
       }
     },
-    "Modèle « %@ » pas téléchargé : Réglages → Modèles d'IA et outils.": {
+    "Modèle « %@ » pas téléchargé : Réglages → IA et texte des pages → IA et outils hors ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Model “%@” not downloaded: Settings → AI models and tools."
+            "value": "Model “%@” not downloaded: Settings → AI and page text → AI and offline tools."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modèle « %@ » pas téléchargé : Réglages → Modèles d'IA et outils."
+            "value": "Modèle « %@ » pas téléchargé : Réglages → IA et texte des pages → IA et outils hors ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "模型“%@”未下载：设置 → AI 模型和工具。"
+            "value": "模型“%@”未下载：设置 → AI 与页面文本 → AI 和离线工具。"
           }
         }
       }
@@ -36067,28 +36447,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "模型"
-          }
-        }
-      }
-    },
-    "Modèles d'IA et outils": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI models and tools"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modèles d'IA et outils"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 模型和工具"
           }
         }
       }
@@ -36353,6 +36711,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "单词或句子"
+          }
+        }
+      }
+    },
+    "Le moteur n'a pas pu être enregistré. Le choix précédent est gardé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The engine could not be saved. Your previous choice is kept."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le moteur n'a pas pu être enregistré. Le choix précédent est gardé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存引擎设置，已保留之前的选择。"
           }
         }
       }
@@ -38095,24 +38475,24 @@
         }
       }
     },
-    "OCR moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache police interligne furigana": {
+    "OCR moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache furigana": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OCR engine scans Vision NDLOCR PP-OCR Ovis AI reading automatic cache font line spacing furigana"
+            "value": "OCR engine scans Vision NDLOCR PP-OCR Ovis AI reading automatic cache furigana"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "OCR moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache police interligne furigana"
+            "value": "OCR moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache furigana"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OCR 引擎 扫描 Vision NDLOCR PP-OCR Ovis AI 识别 自动 缓存 字体 行距 振假名"
+            "value": "OCR 引擎 扫描 Vision NDLOCR PP-OCR Ovis AI 识别 自动 缓存 振假名"
           }
         }
       }
@@ -38223,28 +38603,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "阅读器顶部的标签页可在书之间切换；打开过多时会提醒。"
-          }
-        }
-      }
-    },
-    "Onglets ouverts": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open tabs"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Onglets ouverts"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已打开的标签页"
           }
         }
       }
@@ -39107,28 +39465,6 @@
         }
       }
     },
-    "Ouvrir les outils": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open the tools"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvrir les outils"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开工具"
-          }
-        }
-      }
-    },
     "Ouvrir un autre document dans un onglet": {
       "localizations": {
         "en": {
@@ -39323,28 +39659,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "OvisOCR2 正在排版此页……（约 30 秒）"
-          }
-        }
-      }
-    },
-    "OvisOCR2 n'a encore lu aucune page de « %@ ».": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OvisOCR2 has not read any page of “%@” yet."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OvisOCR2 n'a encore lu aucune page de « %@ »."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OvisOCR2 尚未读取“%@”的任何页面。"
           }
         }
       }
@@ -40713,28 +41027,6 @@
         }
       }
     },
-    "Panneau d'étude": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Study panel"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Panneau d'étude"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "学习面板"
-          }
-        }
-      }
-    },
     "Panneau en plein écran": {
       "localizations": {
         "en": {
@@ -42033,28 +42325,6 @@
         }
       }
     },
-    "Place prise par l'app": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Space used by the app"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Place prise par l'app"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "应用占用空间"
-          }
-        }
-      }
-    },
     "Place sur l'iPad": {
       "localizations": {
         "en": {
@@ -42319,28 +42589,6 @@
         }
       }
     },
-    "Police, taille et présentation du texte": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Font, size and text layout"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Police, taille et présentation du texte"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字体、大小和文本版面"
-          }
-        }
-      }
-    },
     "Pose une question sur ce livre. Je chercherai les passages lus par OvisOCR2 et indiquerai les pages utilisées.": {
       "localizations": {
         "en": {
@@ -42447,28 +42695,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "每个聊天模型：通用指令、预设（总结、解释公式、日语老师、逐词翻译）、温度、长度……"
-          }
-        }
-      }
-    },
-    "Pour corriger à la main : « Brut », puis appui long sur la ligne.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To correct by hand: “Raw”, then long-press the line."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pour corriger à la main : « Brut », puis appui long sur la ligne."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手动更正：“原始”，然后长按该行。"
           }
         }
       }
@@ -42957,28 +43183,6 @@
         }
       }
     },
-    "Présentation du texte": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Text layout"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Présentation du texte"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文本版面"
-          }
-        }
-      }
-    },
     "Pénalité de répétition": {
       "localizations": {
         "en": {
@@ -43353,24 +43557,24 @@
         }
       }
     },
-    "Qwen3.5 réfléchit d'abord (la réflexion s'affiche dans la réponse). Souvent plus juste en maths, mais 2 à 5 fois plus long.": {
+    "Qwen3.5 réfléchit d'abord (sa réflexion s'affiche à part, dans un bloc repliable). Souvent plus juste en maths, mais 2 à 5 fois plus long.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qwen3.5 thinks first (the thinking shows in the answer). Often more accurate in math, but 2 to 5 times slower."
+            "value": "Qwen3.5 thinks first (its reasoning shows separately, in a collapsible block). Often more accurate in math, but 2 to 5 times slower."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qwen3.5 réfléchit d'abord (la réflexion s'affiche dans la réponse). Souvent plus juste en maths, mais 2 à 5 fois plus long."
+            "value": "Qwen3.5 réfléchit d'abord (sa réflexion s'affiche à part, dans un bloc repliable). Souvent plus juste en maths, mais 2 à 5 fois plus long."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Qwen3.5 会先思考（思考内容显示在回答中）。数学上通常更准确，但慢 2 到 5 倍。"
+            "value": "Qwen3.5 会先思考（思考内容单独显示在可折叠的区块中）。数学上通常更准确，但慢 2 到 5 倍。"
           }
         }
       }
@@ -44559,28 +44763,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "重命名对话"
-          }
-        }
-      }
-    },
-    "Rentrer la bande des pages": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tuck the page strip away"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rentrer la bande des pages"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收起页面条"
           }
         }
       }
@@ -46191,28 +46373,6 @@
         }
       }
     },
-    "Résoudre un problème et vérifier les mises à jour": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solve a problem and check for updates"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Résoudre un problème et vérifier les mises à jour"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "解决问题并检查更新"
-          }
-        }
-      }
-    },
     "Résultats": {
       "localizations": {
         "en": {
@@ -46451,28 +46611,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "目标记忆率：%lld %%"
-          }
-        }
-      }
-    },
-    "Rétracter la barre": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Collapse the bar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rétracter la barre"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收起工具栏"
           }
         }
       }
@@ -46895,24 +47033,24 @@
         }
       }
     },
-    "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → Lecture des scans, ou le bouton du moteur dans le panneau Texte.": {
+    "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages → Options OCR avancées, ou le bouton du moteur dans le panneau Texte.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Without a model, Apple Vision already reads Japanese (less well). NDLOCR-Lite is made for Japanese books (vertical columns). PP-OCRv5 also places each character for the dictionary. Engine choice: Settings → Scan reading, or the engine button in the Text panel."
+            "value": "Without a model, Apple Vision already reads Japanese (less well). NDLOCR-Lite is made for Japanese books (vertical columns). PP-OCRv5 also places each character for the dictionary. Engine choice: Settings → AI and page text → Recognize page text → Advanced OCR options, or the engine button in the Text panel."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → Lecture des scans, ou le bouton du moteur dans le panneau Texte."
+            "value": "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages → Options OCR avancées, ou le bouton du moteur dans le panneau Texte."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有模型时，Apple Vision 也能读日语（效果较差）。NDLOCR-Lite 专为日语书籍（竖排）设计。PP-OCRv5 还用于为词典定位每个字符。引擎选择：设置 → 扫描识别，或文本面板中的引擎按钮。"
+            "value": "没有模型时，Apple Vision 也能读日语（效果较差）。NDLOCR-Lite 专为日语书籍（竖排）设计。PP-OCRv5 还用于为词典定位每个字符。引擎选择：设置 → AI 与页面文本 → 识别页面文本 → 高级 OCR 选项，或文本面板中的引擎按钮。"
           }
         }
       }
@@ -48787,28 +48925,6 @@
         }
       }
     },
-    "Surligner l'OCR en glissant": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Highlight OCR by dragging"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Surligner l'OCR en glissant"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "拖动高亮 OCR 文本"
-          }
-        }
-      }
-    },
     "Surligneur sur le texte lu par l'OCR, avec gomme et annulation (⌘ Z).": {
       "localizations": {
         "en": {
@@ -49465,28 +49581,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "大小"
-          }
-        }
-      }
-    },
-    "Taille : %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Size: %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Taille : %lld"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "大小：%lld"
           }
         }
       }
@@ -50657,28 +50751,6 @@
         }
       }
     },
-    "Thèmes": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Themes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thèmes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主题"
-          }
-        }
-      }
-    },
     "Thèmes : huit univers très différents, avec un aperçu complet. Les palettes se choisissent à part et gardent leur motif.": {
       "localizations": {
         "en": {
@@ -50741,28 +50813,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "主题和颜色"
-          }
-        }
-      }
-    },
-    "Thèmes, double page, fenêtre OCR et Pencil": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Themes, double page, OCR window and Pencil"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thèmes, double page, fenêtre OCR et Pencil"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主题、双页、OCR 窗口和 Pencil"
           }
         }
       }
@@ -51049,28 +51099,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "点按页面上要锚定笔记的词"
-          }
-        }
-      }
-    },
-    "Touche un document : le fichier se prépare, puis la fenêtre de partage s'ouvre pour l'enregistrer ou l'envoyer.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap a document: the file is prepared, then the share window opens so you can save or send it."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Touche un document : le fichier se prépare, puis la fenêtre de partage s'ouvre pour l'enregistrer ou l'envoyer."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "点按文档：准备好文件后会打开共享窗口，可保存或发送。"
           }
         }
       }
@@ -51691,24 +51719,24 @@
         }
       }
     },
-    "Traduction DeepL : ajoute ta clé dans Réglages → Traduction.": {
+    "Traduction DeepL : ajoute ta clé dans Réglages → IA et texte des pages → Traduction en ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DeepL translation: add your key in Settings → Translation."
+            "value": "DeepL translation: add your key in Settings → AI and page text → Online translation."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traduction DeepL : ajoute ta clé dans Réglages → Traduction."
+            "value": "Traduction DeepL : ajoute ta clé dans Réglages → IA et texte des pages → Traduction en ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "DeepL 翻译：请在设置 → 翻译中添加密钥。"
+            "value": "DeepL 翻译：请在设置 → AI 与页面文本 → 在线翻译中添加密钥。"
           }
         }
       }
@@ -51801,24 +51829,24 @@
         }
       }
     },
-    "Traduction hors ligne : télécharge Qwen3-VL dans Réglages → Modèles d'IA et outils.": {
+    "Traduction hors ligne : télécharge Qwen3-VL dans Réglages → IA et texte des pages → IA et outils hors ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Offline translation: download Qwen3-VL in Settings → AI models and tools."
+            "value": "Offline translation: download Qwen3-VL in Settings → AI and page text → AI and offline tools."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traduction hors ligne : télécharge Qwen3-VL dans Réglages → Modèles d'IA et outils."
+            "value": "Traduction hors ligne : télécharge Qwen3-VL dans Réglages → IA et texte des pages → IA et outils hors ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "离线翻译：请在设置 → AI 模型和工具中下载 Qwen3-VL。"
+            "value": "离线翻译：请在设置 → AI 与页面文本 → AI 和离线工具中下载 Qwen3-VL。"
           }
         }
       }
@@ -52417,68 +52445,68 @@
         }
       }
     },
-    "Télécharge OvisOCR2 (et si tu veux GLM-OCR) dans Réglages → Modèles d'IA et outils.": {
+    "Télécharge OvisOCR2 (et si tu veux GLM-OCR) dans Réglages → IA et texte des pages → IA et outils hors ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download OvisOCR2 (and GLM-OCR if you like) in Settings → AI models and tools."
+            "value": "Download OvisOCR2 (and GLM-OCR if you like) in Settings → AI and page text → AI and offline tools."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Télécharge OvisOCR2 (et si tu veux GLM-OCR) dans Réglages → Modèles d'IA et outils."
+            "value": "Télécharge OvisOCR2 (et si tu veux GLM-OCR) dans Réglages → IA et texte des pages → IA et outils hors ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → AI 模型和工具中下载 OvisOCR2（也可下载 GLM-OCR）。"
+            "value": "请在设置 → AI 与页面文本 → AI 和离线工具中下载 OvisOCR2（也可下载 GLM-OCR）。"
           }
         }
       }
     },
-    "Télécharge OvisOCR2 dans Réglages → Modèles d'IA et outils.": {
+    "Télécharge OvisOCR2 dans Réglages → IA et texte des pages → IA et outils hors ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download OvisOCR2 in Settings → AI models and tools."
+            "value": "Download OvisOCR2 in Settings → AI and page text → AI and offline tools."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Télécharge OvisOCR2 dans Réglages → Modèles d'IA et outils."
+            "value": "Télécharge OvisOCR2 dans Réglages → IA et texte des pages → IA et outils hors ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → AI 模型和工具中下载 OvisOCR2。"
+            "value": "请在设置 → AI 与页面文本 → AI 和离线工具中下载 OvisOCR2。"
           }
         }
       }
     },
-    "Télécharge ce modèle dans Réglages → Modèles d'IA, ou choisis-en un autre.": {
+    "Télécharge ce modèle dans Réglages → IA et texte des pages → IA et outils hors ligne, ou choisis-en un autre.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download this model in Settings → AI models, or choose another."
+            "value": "Download this model in Settings → AI and page text → AI and offline tools, or choose another."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Télécharge ce modèle dans Réglages → Modèles d'IA, ou choisis-en un autre."
+            "value": "Télécharge ce modèle dans Réglages → IA et texte des pages → IA et outils hors ligne, ou choisis-en un autre."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → AI 模型中下载此模型，或选择其他模型。"
+            "value": "请在设置 → AI 与页面文本 → AI 和离线工具中下载此模型，或选择其他模型。"
           }
         }
       }
@@ -54089,28 +54117,6 @@
         }
       }
     },
-    "Visite et nouveautés": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tour and what's new"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visite et nouveautés"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导览和新功能"
-          }
-        }
-      }
-    },
     "Visite guidée et nouveautés": {
       "localizations": {
         "en": {
@@ -55563,24 +55569,24 @@
         }
       }
     },
-    "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance": {
+    "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance banc essai OCR": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "diagnostics bugs log errors monitor CPU RAM FPS performance"
+            "value": "diagnostics bugs log errors monitor CPU RAM FPS performance OCR benchmark"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance"
+            "value": "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance banc essai OCR"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "诊断 错误 日志 监视器 CPU RAM FPS 性能"
+            "value": "诊断 错误 日志 监视器 CPU RAM FPS 性能 OCR 测试台"
           }
         }
       }
@@ -56003,28 +56009,6 @@
         }
       }
     },
-    "lecture…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "reading…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "lecture…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在读取……"
-          }
-        }
-      }
-    },
     "lignes confirmées par au moins deux lectures": {
       "localizations": {
         "en": {
@@ -56065,28 +56049,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "读取文档页面并提取文字"
-          }
-        }
-      }
-    },
-    "livre ouvert à l'écran": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "book open on screen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "livre ouvert à l'écran"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "书在屏幕上打开"
           }
         }
       }
@@ -57433,24 +57395,24 @@
         }
       }
     },
-    "À droite en paysage, elle dispose de sa propre colonne. En portrait, la fenêtre apparaît par-dessus la page. Tu peux aussi changer sa position depuis les boutons de son en-tête.": {
+    "Fixe en paysage, elle dispose de sa propre colonne, du côté choisi. En portrait, la fenêtre apparaît par-dessus la page, du même côté. Tu peux aussi changer sa position depuis les boutons de son en-tête.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On the right in landscape, it has its own column. In portrait, the window appears over the page. You can also change its position from the buttons in its header."
+            "value": "Pinned in landscape, it has its own column on the chosen side. In portrait, the window appears over the page, on the same side. You can also change its position from the buttons in its header."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À droite en paysage, elle dispose de sa propre colonne. En portrait, la fenêtre apparaît par-dessus la page. Tu peux aussi changer sa position depuis les boutons de son en-tête."
+            "value": "Fixe en paysage, elle dispose de sa propre colonne, du côté choisi. En portrait, la fenêtre apparaît par-dessus la page, du même côté. Tu peux aussi changer sa position depuis les boutons de son en-tête."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "横屏时在右侧，有自己的一栏。竖屏时窗口显示在页面上方。也可通过标题栏的按钮更改位置。"
+            "value": "横屏固定时，它在所选一侧拥有独立的一栏。竖屏时，窗口显示在页面上方的同一侧。你也可以通过其标题栏中的按钮更改位置。"
           }
         }
       }
@@ -57539,50 +57501,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在废纸篓中"
-          }
-        }
-      }
-    },
-    "À la page %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To page %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À la page %lld"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "到第 %lld 页"
-          }
-        }
-      }
-    },
-    "À propos": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "About"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À propos"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关于"
           }
         }
       }
@@ -58001,28 +57919,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "到"
-          }
-        }
-      }
-    },
-    "à la page %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "to page %lld"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "à la page %lld"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "到第 %lld 页"
           }
         }
       }
@@ -58533,24 +58429,24 @@
         }
       }
     },
-    "Chaque espace garde ses documents et, si tu veux, son propre thème (Réglages → Thèmes).": {
+    "Chaque espace garde ses documents et, si tu veux, son propre thème (Réglages → Général → Thèmes et couleurs).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each space keeps its own documents and, if you like, its own theme (Settings → Themes)."
+            "value": "Each space keeps its own documents and, if you like, its own theme (Settings → General → Themes and colors)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque espace garde ses documents et, si tu veux, son propre thème (Réglages → Thèmes)."
+            "value": "Chaque espace garde ses documents et, si tu veux, son propre thème (Réglages → Général → Thèmes et couleurs)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个空间保留各自的文档，也可以使用各自的主题（设置 → 主题）。"
+            "value": "每个空间保留各自的文档，也可以使用各自的主题（设置 → 通用 → 主题和颜色）。"
           }
         }
       }
@@ -58621,46 +58517,46 @@
         }
       }
     },
-    "Clique un mot de la page ou du panneau Texte, ou tiens Maj et passe la souris dessus. Réglages → Dictionnaires installe tout le catalogue en un bouton.": {
+    "Clique un mot de la page ou du panneau Texte, ou tiens Maj et passe la souris dessus. Réglages → Japonais et révision → Dictionnaires installe tout le catalogue en un bouton.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Click a word on the page or in the Text panel, or hold Shift and hover over it. Settings → Dictionaries installs the whole catalog with one button."
+            "value": "Click a word on the page or in the Text panel, or hold Shift and hover over it. Settings → Japanese and review → Dictionaries installs the whole catalog with one button."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clique un mot de la page ou du panneau Texte, ou tiens Maj et passe la souris dessus. Réglages → Dictionnaires installe tout le catalogue en un bouton."
+            "value": "Clique un mot de la page ou du panneau Texte, ou tiens Maj et passe la souris dessus. Réglages → Japonais et révision → Dictionnaires installe tout le catalogue en un bouton."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点按页面或“文本”面板中的词语，或按住 Shift 并将指针悬停其上。在“设置 → 词典”中一键安装全部词典。"
+            "value": "点按页面或“文本”面板中的词语，或按住 Shift 并将指针悬停其上。在“设置 → 日语与复习 → 词典”中一键安装全部词典。"
           }
         }
       }
     },
-    "Touche un mot de la page ou du panneau Texte. Avec un clavier, tiens Maj et passe la souris sur un mot. Réglages → Dictionnaires installe tout le catalogue en un bouton.": {
+    "Touche un mot de la page ou du panneau Texte. Avec un clavier, tiens Maj et passe la souris sur un mot. Réglages → Japonais et révision → Dictionnaires installe tout le catalogue en un bouton.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap a word on the page or in the Text panel. With a keyboard, hold Shift and hover over a word. Settings → Dictionaries installs the whole catalog with one button."
+            "value": "Tap a word on the page or in the Text panel. With a keyboard, hold Shift and hover over a word. Settings → Japanese and review → Dictionaries installs the whole catalog with one button."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Touche un mot de la page ou du panneau Texte. Avec un clavier, tiens Maj et passe la souris sur un mot. Réglages → Dictionnaires installe tout le catalogue en un bouton."
+            "value": "Touche un mot de la page ou du panneau Texte. Avec un clavier, tiens Maj et passe la souris sur un mot. Réglages → Japonais et révision → Dictionnaires installe tout le catalogue en un bouton."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轻点页面或“文本”面板中的词语。连接键盘时，按住 Shift 并将指针悬停在词语上。在“设置 → 词典”中一键安装全部词典。"
+            "value": "轻点页面或“文本”面板中的词语。连接键盘时，按住 Shift 并将指针悬停在词语上。在“设置 → 日语与复习 → 词典”中一键安装全部词典。"
           }
         }
       }
@@ -58687,24 +58583,24 @@
         }
       }
     },
-    "Réglages → Modèles d'IA : OvisOCR2 lit les pages, NDLOCR-Lite fait l'OCR rapide et Qwen3.5-9B répond à tes questions sur le livre, dans la langue de l'app. Tout tourne sur ce Mac, hors ligne.": {
+    "Réglages → IA et texte des pages → IA et outils hors ligne : OvisOCR2 lit les pages, NDLOCR-Lite fait l'OCR rapide et Qwen3.5-9B répond à tes questions sur le livre, dans la langue de l'app. Tout tourne sur ce Mac, hors ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settings → AI models: OvisOCR2 reads pages, NDLOCR-Lite does fast OCR and Qwen3.5-9B answers your questions about the book, in the app's language. Everything runs on this Mac, offline."
+            "value": "Settings → AI and page text → AI and offline tools: OvisOCR2 reads pages, NDLOCR-Lite does fast OCR and Qwen3.5-9B answers your questions about the book, in the app's language. Everything runs on this Mac, offline."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Réglages → Modèles d'IA : OvisOCR2 lit les pages, NDLOCR-Lite fait l'OCR rapide et Qwen3.5-9B répond à tes questions sur le livre, dans la langue de l'app. Tout tourne sur ce Mac, hors ligne."
+            "value": "Réglages → IA et texte des pages → IA et outils hors ligne : OvisOCR2 lit les pages, NDLOCR-Lite fait l'OCR rapide et Qwen3.5-9B répond à tes questions sur le livre, dans la langue de l'app. Tout tourne sur ce Mac, hors ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设置 → AI 模型：OvisOCR2 识别页面，NDLOCR-Lite 进行快速 OCR，Qwen3.5-9B 用应用语言回答你关于书籍的问题。全部在这台 Mac 上离线运行。"
+            "value": "设置 → AI 与页面文本 → AI 和离线工具：OvisOCR2 识别页面，NDLOCR-Lite 进行快速 OCR，Qwen3.5-9B 用应用语言回答你关于书籍的问题。全部在这台 Mac 上离线运行。"
           }
         }
       }
@@ -59079,28 +58975,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "主页：已打开文档一栏完整显示标题和信息。"
-          }
-        }
-      }
-    },
-    "Manga · CBZ": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manga · CBZ"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manga · CBZ"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "漫画 · CBZ"
           }
         }
       }
@@ -60509,28 +60383,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "文档内搜索：找到的词会在页面上高亮两秒。"
-          }
-        }
-      }
-    },
-    "Banc": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Banc"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bench"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "测试台"
           }
         }
       }

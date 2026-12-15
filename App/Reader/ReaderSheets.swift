@@ -12,8 +12,10 @@ import WebKit
 struct AIPageSheet: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var reader: ReaderController
-    var openWeb: () -> Void
+    /// `nil` quand la fenêtre est trop étroite pour le navigateur à côté (même règle que les barres du lecteur).
+    var openWeb: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var image: UIImage?
     @State private var prompts: [AIPrompt] = []
     @State private var copied: String?
@@ -53,7 +55,14 @@ struct AIPageSheet: View {
                                 .buttonStyle(.borderedProminent)
                             Text("Colle-la ensuite dans claude.ai (ou une autre IA), puis colle un prompt ci-dessous.")
                                 .font(.footnote).foregroundStyle(.secondary)
-                            Button { openWeb() } label: { Label("Ouvrir le navigateur à côté", systemImage: "sidebar.trailing") }
+                            if let openWeb {
+                                Button { openWeb() } label: { Label("Ouvrir le navigateur à côté", systemImage: "sidebar.trailing") }
+                            } else if let url = [WebView.shared.url].compactMap({ $0 }).first(where: { ["http", "https"].contains($0.scheme ?? "") })
+                                        ?? URL(string: "https://claude.ai/new") {
+                                // Page vide (`about:blank`) ou adresse non web : Safari ne l'ouvrirait pas ; claude.ai à la place.
+                                // Fenêtre trop étroite pour la colonne : le site s'ouvre dans Safari (revue Codex de P-28 E3).
+                                Button { openURL(url) } label: { Label("Ouvrir dans Safari", systemImage: "safari") }
+                            }
                         }
                     }
                 }
@@ -69,7 +78,7 @@ struct AIPageSheet: View {
                             Button("Image + texte") { copyBoth(prompt) }.buttonStyle(.bordered)
                         }
                         .swipeActions {
-                            Button(role: .destructive) { deletePrompt(prompt) } label: { Label("Supprimer", systemImage: "trash") }
+                            Button(role: .destructive) { deletePrompt(prompt) } label: { Label("Supprimer", systemImage: "trash") }.tint(.red)
                             Button { editingPrompt = prompt } label: { Label("Modifier", systemImage: "pencil") }
                         }
                     }

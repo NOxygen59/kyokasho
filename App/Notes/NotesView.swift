@@ -4,7 +4,8 @@
 import ReaderCore
 import SwiftUI
 
-/// Écran « Notes » de l'accueil (PLAN-T4-001, étape E2 ; plan approuvé par NOxygen59 le 11/11/2026).
+/// « Notes » de l'accueil (PLAN-T4-001, étape E2 ; plan approuvé par NOxygen59 le 11/11/2026), dans la fenêtre de l'app
+/// depuis PLAN-FENETRES-APP-001 E4.
 ///
 /// Toutes les notes de tous les livres, groupées par échéance (En retard, Aujourd'hui, Cette semaine, Plus tard, Sans
 /// échéance), avec filtres (classeur, étiquette, priorité, livre, texte) et la vue « Archivées » (DEC-T4-D). Toucher une
@@ -17,8 +18,7 @@ import SwiftUI
 /// Calcul pur testé : `NoteListing`. Lecture en base hors du fil principal, sans les dessins (`organizedNotes`).
 struct NotesView: View {
     @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    /// Note choisie : l'appelant ouvre son livre **après** la fermeture de cet écran (`onDismiss`, revue DeepSeek F9).
+    /// Note choisie : l'appelant ouvre son livre, ce qui ferme la fenêtre.
     var onOpen: (PageComment) -> Void = { _ in }
     @State private var notes: [OrganizedNote] = []
     @State private var loadError: String?
@@ -29,16 +29,30 @@ struct NotesView: View {
     /// Sélection multiple (E3) : actif quand `selecting`.
     @State private var selecting = false
     @State private var selection = Set<String>()
-    /// Note dont on règle le rangement (feuille `NoteSettingsView`).
-    @State private var settingsFor: PageComment?
-    @State private var choosingDue = false
-    @State private var remindersSettings = false
+    /// Volet ouvert dans la fenêtre : à droite de la liste, ou par-dessus si la place manque.
+    private enum Pane: Equatable { case settings(noteId: String), due, reminders }
+    @State private var pane: Pane?
+    /// Lecture la plus récente : l'accueil change derrière la fenêtre, une lecture plus ancienne ne l'emporte jamais.
+    @State private var reloadSerial = 0
     @State private var chosenDue = NoteSettingsView.defaultDue()
     @State private var actionError: String?
 
     private var sections: [NoteListing.Section] {
-        NoteListing.sections(notes, filter: filter, today: Date(),
+        NoteListing.sections(activeNotes, filter: filter, today: Date(),
                              documentTitles: Dictionary(model.documents.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a }))
+    }
+
+    /// Notes des livres de la bibliothèque : un livre mis à la corbeille derrière la fenêtre emporte les siennes aussitôt,
+    /// sans attendre la relecture.
+    private var activeNotes: [OrganizedNote] {
+        let ids = Set(model.documents.map(\.id))
+        return notes.filter { ids.contains($0.note.documentId) }
+    }
+
+    /// Volet et sélection ne gardent que des notes encore là.
+    private func dropMissing() {
+        selection.formIntersection(visibleIds)
+        if case .settings(let noteId) = pane, !activeNotes.contains(where: { $0.id == noteId }) { pane = nil }
     }
 
     /// Livres qui ont des notes (filtre « Livre »), par titre.
@@ -48,85 +62,132 @@ struct NotesView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List(selection: $selection) {
-                Section {
-                    Picker("", selection: $filter.archived) {
-                        Text("À faire").tag(false)
-                        Text("Archivées").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    // Recette 1.5.7 (4.1) : ce qu'on regarde se lit d'un coup d'œil (combien, quels filtres).
-                    if loaded, loadError == nil {
-                        Text(summary).font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
-                    }
-                    if !activeFilters.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) {
-                                ForEach(activeFilters, id: \.id) { chip in
-                                    Button { chip.clear() } label: {
-                                        Label(chip.label, systemImage: "xmark.circle.fill").font(Atelier.font(12, weight: .medium))
-                                            .padding(.horizontal, 10).padding(.vertical, 5)
-                                            .background(Atelier.Tint.read.opacity(0.15), in: Capsule())
+        GeometryReader { geo in
+            let wide = geo.size.width >= 720
+            ZStack(alignment: .trailing) {
+                VStack(spacing: 0) {
+                    bar
+                    List(selection: $selection) {
+                        Section {
+                            Picker("", selection: $filter.archived) {
+                                Text("À faire").tag(false)
+                                Text("Archivées").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            // Recette 1.5.7 (4.1) : ce qu'on regarde se lit d'un coup d'œil (combien, quels filtres).
+                            if loaded, loadError == nil {
+                                Text(summary).font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
+                            }
+                            if !activeFilters.isEmpty {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+                                        ForEach(activeFilters, id: \.id) { chip in
+                                            Button { chip.clear() } label: {
+                                                Label(chip.label, systemImage: "xmark.circle.fill").font(Atelier.font(12, weight: .medium))
+                                                    .padding(.horizontal, 10).padding(.vertical, 5)
+                                                    .background(Atelier.Tint.read.opacity(0.15), in: Capsule())
+                                            }
+                                            .buttonStyle(.plain)
+                                            .accessibilityLabel(String(localized: "Retirer le filtre \(chip.label)"))
+                                        }
                                     }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel(String(localized: "Retirer le filtre \(chip.label)"))
                                 }
                             }
                         }
-                    }
-                }
-                if let loadError {
-                    // Revue DeepSeek F7 : une lecture en échec n'est jamais présentée comme « aucune note ».
-                    Text(String(localized: "Notes illisibles : \(loadError)")).foregroundStyle(.red)
-                } else if loaded && sections.isEmpty {
-                    Text(emptyText).foregroundStyle(Atelier.textSecondary)
-                }
-                if let actionError {
-                    Text(actionError).foregroundStyle(.red)
-                }
-                ForEach(sections, id: \.group) { section in
-                    Section {
-                        ForEach(section.notes) { item in
-                            noteRow(item)
+                        if let loadError {
+                            // Revue DeepSeek F7 : une lecture en échec n'est jamais présentée comme « aucune note ».
+                            Text(String(localized: "Notes illisibles : \(loadError)")).foregroundStyle(.red)
+                            Button("Réessayer") { Task { await reload() } }
+                        } else if loaded && sections.isEmpty {
+                            Text(emptyText).foregroundStyle(Atelier.textSecondary)
                         }
-                    } header: {
-                        sectionHeader(section)
+                        if let actionError {
+                            Text(actionError).foregroundStyle(.red)
+                        }
+                        ForEach(sections, id: \.group) { section in
+                            Section {
+                                ForEach(section.notes) { item in
+                                    noteRow(item)
+                                }
+                            } header: {
+                                sectionHeader(section)
+                            }
+                        }
+                    }
+                    .environment(\.editMode, .constant(selecting ? .active : .inactive))
+                    // Revue DeepSeek D-07 F1 : jamais de note choisie qui n'est plus affichée (filtre, onglet, recherche).
+                    .onChange(of: filter) { _ in selection.formIntersection(visibleIds) }
+                    if selecting {
+                        Divider().overlay(Atelier.hairline)
+                        HStack(spacing: 18) { selectionBar }.labelStyle(.iconOnly).frame(minHeight: 44).padding(.horizontal, 16)
                     }
                 }
-            }
-            .environment(\.editMode, .constant(selecting ? .active : .inactive))
-            // Revue DeepSeek D-07 F1 : jamais de note choisie qui n'est plus affichée (filtre, onglet, recherche).
-            .onChange(of: filter) { _ in selection.formIntersection(visibleIds) }
-            .searchable(text: $filter.text, prompt: String(localized: "Chercher dans les notes"))
-            .navigationTitle("Notes")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } }
-                // Relecture finale f2b3d49 (N5) : « Choisir » à gauche avec le filtre, « OK » seul à droite (iOS 16 peut
-                // replier deux éléments de droite dans un menu).
-                ToolbarItemGroup(placement: .navigationBarLeading) {
-                    filterMenu
-                    // PLAN-NOTIF-001 E4 : heure et rappel par défaut, autorisation des notifications.
-                    Button { remindersSettings = true } label: { Image(systemName: "bell") }
-                        .accessibilityLabel("Rappels")
-                    Button(selecting ? String(localized: "Terminé") : String(localized: "Choisir")) {
-                        selecting.toggle()
-                        selection = []
-                    }
-                    .disabled(!selecting && notes.isEmpty)
-                }
-                ToolbarItemGroup(placement: .bottomBar) {
-                    if selecting { selectionBar }
+                .padding(.trailing, wide && pane != nil ? Self.paneWidth : 0)
+                if let pane {
+                    paneView(pane)
+                        .frame(maxWidth: wide ? Self.paneWidth : .infinity)
+                        .overlay(alignment: .leading) { if wide { Divider().overlay(Atelier.hairline) } }
                 }
             }
-            .sheet(item: $settingsFor, onDismiss: { Task { await reload() } }) { note in
-                NoteSettingsView(database: model.database, noteId: note.id) { model.refreshNotesToReview() }
-            }
-            .sheet(isPresented: $choosingDue) { dueSheet }
-            .sheet(isPresented: $remindersSettings, onDismiss: { model.refreshNotesToReview() }) { NoteReminderSettingsView() }
-            .task { await reload() }
         }
+        .background(Atelier.surface)
+        // Au premier affichage, puis à chaque livre ajouté, mis à la corbeille ou restauré derrière la fenêtre.
+        .task(id: model.documents.map(\.id)) { await reload() }
+        .onChange(of: model.documents.map(\.id)) { _ in dropMissing() }
+        // Volet fermé ou fenêtre fermée : pastille de l'accueil et rappels programmés à jour.
+        .onChange(of: pane) { _ in model.refreshNotesToReview() }
+        .onDisappear { model.refreshNotesToReview() }
+    }
+
+    private static let paneWidth: CGFloat = 360
+
+    @ViewBuilder
+    private func paneView(_ pane: Pane) -> some View {
+        let close = { self.pane = nil }
+        switch pane {
+        case .settings(let noteId):
+            NotePane(title: String(localized: "Ranger la note"), close: close) {
+                NoteSettingsView(database: model.database, noteId: noteId) {
+                    model.refreshNotesToReview()
+                    Task { await reload() }
+                }
+                .id(noteId)
+            }
+        case .due:
+            NotePane(title: String(localized: "Échéance"), button: String(localized: "Annuler"), close: close) { duePane }
+        case .reminders:
+            NotePane(title: String(localized: "Rappels"), close: close) { NoteReminderSettingsView() }
+        }
+    }
+
+    /// Dans le contenu, pas dans une barre de navigation (voir `NotePane`).
+    private var bar: some View {
+        HStack(spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textTertiary)
+                TextField("Chercher dans les notes", text: $filter.text)
+                if !filter.text.isEmpty {
+                    Button { filter.text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Atelier.textTertiary) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Effacer")
+                }
+            }
+            .padding(.horizontal, 12).frame(height: 38)
+            .background(Atelier.surfaceHigh, in: Capsule())
+            filterMenu.labelStyle(.iconOnly).frame(width: 44, height: 44)
+            // PLAN-NOTIF-001 E4 : heure et rappel par défaut, autorisation des notifications.
+            Button { pane = .reminders } label: { Image(systemName: "bell").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                .accessibilityLabel("Rappels")
+            Button(selecting ? String(localized: "Terminé") : String(localized: "Choisir")) {
+                selecting.toggle()
+                selection = []
+                // « Ranger » garderait des réglages dépassés après une action sur plusieurs notes.
+                pane = nil
+            }
+            .frame(minHeight: 44)
+            .disabled(!selecting && notes.isEmpty)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 6)
     }
 
     private var emptyText: String {
@@ -167,7 +228,7 @@ struct NotesView: View {
             Button { open(item.note) } label: { row(item) }
                 .buttonStyle(.plain)
                 .contextMenu {
-                    Button { settingsFor = item.note } label: { Label("Ranger…", systemImage: "slider.horizontal.3") }
+                    Button { pane = .settings(noteId: item.id) } label: { Label("Ranger…", systemImage: "slider.horizontal.3") }
                     archiveButton([item.id], archived: item.organization.archived)
                 }
                 .swipeActions(edge: .trailing) {
@@ -194,7 +255,7 @@ struct NotesView: View {
             Button("Aujourd'hui") { apply(.due(NoteDay.string(Date())), to: ids) }
             Button("Demain") { apply(.due(NoteDay.string(NoteDay.calendar.date(byAdding: .day, value: 1, to: Date()) ?? Date())), to: ids) }
             Button("Dans 7 jours") { apply(.due(NoteDay.string(NoteSettingsView.defaultDue())), to: ids) }
-            Button("Choisir une date…") { choosingDue = true }
+            Button("Choisir une date…") { pane = .due }
             Button("Sans échéance", role: .destructive) { apply(.due(nil), to: ids) }
         } label: { Label("Échéance", systemImage: "calendar") }
         .disabled(none)
@@ -226,30 +287,26 @@ struct NotesView: View {
 
     private var visibleIds: Set<String> { Set(sections.flatMap(\.notes).map(\.id)) }
 
-    private var dueSheet: some View {
-        NavigationStack {
+    private var duePane: some View {
+        ScrollView {
             DatePicker(String(localized: "Avant le"), selection: $chosenDue, displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .environment(\.calendar, NoteDay.calendar)
-                .padding()
-                .navigationTitle("Échéance")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Annuler") { choosingDue = false } }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Appliquer") {
-                            apply(.due(NoteDay.string(chosenDue)), to: Array(selection))
-                            choosingDue = false
-                        }
-                    }
-                }
+            Button("Appliquer") {
+                apply(.due(NoteDay.string(chosenDue)), to: Array(selection))
+                pane = nil
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(selection.isEmpty)
         }
-        .presentationDetents([.medium, .large])
+        .padding()
     }
 
     /// Écrit hors du fil principal, puis relit l'écran et la pastille. Tout ou rien (une transaction).
     private func apply(_ change: NoteChange, to ids: [String]) {
         guard !ids.isEmpty else { return }
+        guard Set(ids).isSubset(of: Set(activeNotes.map(\.id))) else { return dropMissing() }
+        if case .settings(let noteId) = pane, ids.contains(noteId) { pane = nil }
         let database = model.database
         Task {
             let result = await Task.detached(priority: .userInitiated) { Result { try database.apply(change, to: ids) } }.value
@@ -260,7 +317,6 @@ struct NotesView: View {
             // Une note archivée ou désarchivée quitte la vue affichée : la sélection ne garde que ce qui reste visible ;
             // plus rien de choisi après un lot → fin du mode sélection (revue D-07 F16).
             await reload()
-            selection.formIntersection(visibleIds)
             if selecting, selection.isEmpty, case .success = result { selecting = false }
             model.refreshNotesToReview()
         }
@@ -375,22 +431,27 @@ struct NotesView: View {
 
     private func open(_ note: PageComment) {
         onOpen(note)
-        dismiss()
     }
 
     private func reload() async {
+        reloadSerial += 1
+        let serial = reloadSerial
         let database = model.database, excluded = model.trashedDocumentIds
         let result = await Task.detached(priority: .userInitiated) { () -> Result<([OrganizedNote], [NoteFolder], [NoteTag]), Error> in
             Result { (try database.organizedNotes(includeArchived: true, excludingDocuments: excluded),
                       try database.noteFolders(), try database.noteTags()) }
         }.value
+        guard serial == reloadSerial else { return }
         switch result {
         case .success(let value):
             (notes, folders, tags) = value
             loadError = nil
         case .failure(let error):
+            // Rien de périmé à l'écran : ni liste, ni action possible dessus.
+            notes = []
             loadError = error.localizedDescription
         }
+        dropMissing()
         loaded = true
     }
 

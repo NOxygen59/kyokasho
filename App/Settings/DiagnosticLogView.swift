@@ -69,7 +69,7 @@ struct DiagnosticLogView: View {
                     LabeledContent { Text(row.count, format: .number) } label: { zoneLabel(row.id) }
                 }
             }
-            LabeledContent("Lignes sans date fiable (tout le journal lu)") { Text(summary.undated, format: .number) }
+            LabeledContent("Lignes sans date fiable (journaux courant et précédent)") { Text(summary.undated, format: .number) }
             LabeledContent("Lignes non classables dans la fenêtre") { Text(summary.unclassified, format: .number) }
             LabeledContent("Journal courant") { Text(statusLabel(journal.currentStatus)) }
             LabeledContent("Journal précédent") { Text(statusLabel(journal.previousStatus)) }

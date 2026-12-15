@@ -6,6 +6,7 @@ import MLX
 import MLXLMCommon
 import OCRKit
 import ReaderCore
+import os
 
 /// Conversation avec Qwen3-VL-4B (le seul de nos modèles fait pour discuter ; OvisOCR2 et GLM-OCR ne font que lire).
 /// `start` charge le modèle et le **garde** tant que la conversation est ouverte (compté comme utilisé : jamais
@@ -40,6 +41,11 @@ public final class QwenChat: @unchecked Sendable {
     private let model: ModelSpec
     private var session: ChatSession?
     private var holding = false
+    private var settings = AIChatSettings()
+    /// Qwen3.5 : réflexion des prochaines questions ; changée sans recharger le modèle. Lue au départ de chaque question.
+    public var thinking = false
+    /// Dernière réponse demandée : elle tient la session, donc le modèle, jusqu'à sa fin, même annulée.
+    private var producing: (task: Task<Void, Never>, stopped: OSAllocatedUnfairLock<Bool>)?
 
     public init(store: ModelStore = .shared, model: ModelSpec = .qwen3vl4b) {
         self.store = store
@@ -62,6 +68,8 @@ public final class QwenChat: @unchecked Sendable {
         }
         let container = try await GLMModel.shared.acquire(directory: store.directory(model), extraEOSTokens: [])
         holding = true
+        self.settings = settings
+        thinking = settings.thinking
         let past: [Chat.Message] = history.map { $0.role == .user ? .user($0.text) : .assistant($0.text) }
         let parameters = GenerateParameters(maxTokens: settings.maxTokens,
                                             temperature: Float(settings.effectiveTemperature(grounded: grounded)),
@@ -94,7 +102,8 @@ public final class QwenChat: @unchecked Sendable {
         return text + ")"
     }
 
-    /// Réponse en morceaux, au fil de l'écriture. Une erreur MLX devient une erreur Swift (pas d'arrêt de l'app).
+    /// Réponse en morceaux, au fil de l'écriture. Une erreur MLX devient une erreur Swift (pas d'arrêt de l'app) ;
+    /// arrêtée par la longueur maximale, elle finit par `TruncatedOutput` après son dernier morceau.
     public func stream(_ prompt: String, context: String? = nil) -> AsyncThrowingStream<String, Error> {
         var prompt = Self.hints(for: prompt, glossary: glossary, knownReadings: readings).map { prompt + "\n\n" + $0 } ?? prompt
         if let context { prompt += "\n\n" + context }
@@ -102,28 +111,53 @@ public final class QwenChat: @unchecked Sendable {
             return AsyncThrowingStream { $0.finish(throwing: OCRError.engineFailed(String(localized: "Conversation pas démarrée.", bundle: .main))) }
         }
         return AsyncThrowingStream { continuation in
+            let stopped = OSAllocatedUnfairLock(initialState: false)
+            let previous = producing?.task
+            let thinks = ModelSpec.isQwen35Family(model.id) ? thinking : nil, tokens = settings.tokens(thinking: thinks == true)
             let task = Task {
+                // Une réponse à la fois : attendre la dernière suffit alors pour les avoir toutes attendues.
+                await previous?.value
                 do {
+                    if stopped.withLock({ $0 }) { throw CancellationError() }
+                    // Rien ne calcule plus : la session peut changer de réglages.
+                    if let thinks { session.additionalContext = ["enable_thinking": thinks] }
+                    session.generateParameters.maxTokens = tokens
+                    var cut = false
                     try await withError {
-                        for try await chunk in session.streamResponse(to: prompt) {
-                            try Task.checkCancellation()
-                            continuation.yield(chunk)
+                        for try await part in session.streamDetails(to: prompt) {
+                            // Jamais `task.cancel()` : avant le premier morceau, la tâche de MLX ne tient pas encore la
+                            // session et survivrait à `synchronize()`, modèle en main. Un morceau reçu prouve qu'elle la tient.
+                            if stopped.withLock({ $0 }) { throw CancellationError() }
+                            switch part {
+                            case .chunk(let text): continuation.yield(text)
+                            case .info(let info): if case .length = info.stopReason { cut = true }
+                            case .toolCall: break
+                            case .rejectedToolCall:
+                                throw OCRError.engineFailed(String(localized: "Réponse du modèle illisible.", bundle: .main))
+                            }
                         }
                     }
+                    if cut { throw TruncatedOutput() }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
                 }
             }
-            continuation.onTermination = { _ in task.cancel() }
+            producing = (task, stopped)
+            continuation.onTermination = { _ in stopped.withLock { $0 = true } }
         }
     }
 
     /// Nouvelle conversation (le modèle reste chargé).
     public func reset() async { await session?.clear() }
 
-    /// Écran quitté : modèle rendu et déchargé (la mémoire revient à l'iPad).
+    /// Écran quitté : modèle rendu et déchargé (la mémoire revient à l'iPad), une fois le calcul en cours vraiment fini.
     public func stop() async {
+        producing?.stopped.withLock { $0 = true }
+        await producing?.task.value
+        producing = nil
+        // MLX calcule dans sa propre tâche, qui finit un peu après l'annulation.
+        await session?.synchronize()
         session = nil
         guard holding else { return }
         holding = false

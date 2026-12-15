@@ -17,8 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 # gardés à part contre la base `63b80b7` (`test_diagnostic_e4_a4_guards.py`).
 # Amendement D-6 (accord de NOxygen59 du 10/12/2026, `NUIT-2026-12-10-ETAT.md`) : nettoyage de `tmp/Export/<uuid>`
 # d'un run fermé, remplacé ou en échec ; empreinte soumise à la R2 Codex D-6.
+# Amendement LENT (accord de NOxygen59 du 13/12/2026 : « ok pour corriger LENT aussi ») : OCR lu pour le Markdown
+# seulement ; revue `R2-CODEX-S6-LENT-P5.md`.
+# Amendement R-1 (recette 1.7.0, demande de NOxygen59 du 14/12/2026) : les deux `Stepper` des pages deviennent
+# `PageRangeFields` (numéro à taper) ; rien d'autre ne change. Empreinte soumise à la revue Codex du lot.
 FROZEN = {
-    "App/Library/DocumentExport.swift": "42caa20957c366fce3104154314460cd6ff9aa8c1a7e1892d6fcaa8b6061be08",
+    "App/Library/DocumentExport.swift": "0abba0f6191c0f9e03dbad14c2ff67951be4e8ae38435269d001a1f5734bbdb0",
 }
 
 

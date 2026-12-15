@@ -107,7 +107,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .pencil: return String(localized: "Dessiner, surligner ou chercher un mot avec le Pencil")
         case .dictionaries: return String(localized: "Ajouter les dictionnaires des fiches de mots")
         case .lexicon: return String(localized: "Tes termes, leurs lectures et leurs sens")
-        case .ocr: return String(localized: "Lecture automatique des scans et présentation du texte")
+        case .ocr: return String(localized: "Lecture automatique des scans et options OCR")
         case .translation: return String(localized: "Configurer DeepL pour les traductions à la demande")
         case .models: return String(localized: "Voir les outils conseillés et gérer leurs téléchargements")
         case .cards: return String(localized: "Rythme de révision, modèles de cartes et export Anki")
@@ -128,14 +128,14 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .pencil: return String(localized: "stylet doigt dessin encre notes")
         case .dictionaries: return String(localized: "Yomitan vocabulaire kanji fiches")
         case .lexicon: return String(localized: "glossaire domaine mots personnels")
-        case .ocr: return String(localized: "OCR moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache police interligne furigana")
+        case .ocr: return String(localized: "OCR moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache furigana")
         case .translation: return String(localized: "DeepL français traduction internet")
         case .models: return String(localized: "IA locale modèles OvisOCR Qwen GLM MeCab UniDic téléchargement chat furigana nettoyage netteté")
         case .cards: return String(localized: "Anki révisions cartes FSRS export")
         case .storage: return String(localized: "cache place disque mémoire fichiers")
         case .backup: return String(localized: "sauvegarde restauration copie dossier fichiers icloud drive")
         case .drive: return String(localized: "Google Drive compte connexion import")
-        case .diagnostics: return String(localized: "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance")
+        case .diagnostics: return String(localized: "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance banc essai OCR")
         case .about: return String(localized: "GitHub compte connexion version mise à jour installation crédits licences")
         }
     }
@@ -251,17 +251,22 @@ struct StudyPanelSettingsView: View {
     @AppStorage(ReaderPDFView.preserveViewportKey) private var preserveViewport = true
     @AppStorage(StudyPanelMotion.storageKey) private var animateTransitions = true
     @AppStorage(StudyPanelMotion.stableGesturesKey) private var stablePanelGestures = true
+    @AppStorage(StudyPanelMotion.leftSideKey) private var panelOnLeft = false
 
     var body: some View {
         Form {
             Section {
                 Picker("Position", selection: $mode) {
-                    Text("Fixe à droite").tag(StudyPanelMode.docked)
+                    Text("Fixe sur le côté").tag(StudyPanelMode.docked)
                     Text("Fenêtre déplaçable").tag(StudyPanelMode.floating)
                     Text("Plein écran").tag(StudyPanelMode.full)
                 }
+                Picker("Côté", selection: $panelOnLeft) {
+                    Text("À droite").tag(false)
+                    Text("À gauche").tag(true)
+                }
             } header: { Text("Fenêtre texte OCR") } footer: {
-                Text("À droite en paysage, elle dispose de sa propre colonne. En portrait, la fenêtre apparaît par-dessus la page. Tu peux aussi changer sa position depuis les boutons de son en-tête.")
+                Text("Fixe en paysage, elle dispose de sa propre colonne, du côté choisi. En portrait, la fenêtre apparaît par-dessus la page, du même côté. Tu peux aussi changer sa position depuis les boutons de son en-tête.")
             }
             Section {
                 Toggle("Animer les changements de fenêtre", isOn: $animateTransitions)
@@ -292,6 +297,11 @@ struct ReaderHelpSettingsView: View {
                     .onChange(of: monitorEnabled) { if $0 { monitorShown = true } }
             } header: { Text("Outil avancé") } footer: {
                 Text("Suivi du processeur, de la mémoire et de la fluidité, fixé en bas à gauche, dans la bibliothèque comme dans le lecteur. × le masque ; menu « … » du lecteur pour le réafficher. Utile pour observer un ralentissement.")
+            }
+            Section {
+                NavigationLink("Banc d'essai") { BenchView() }
+            } footer: {
+                Text("Images + texte de référence : taux d'erreur de caractères et temps de chaque moteur.")
             }
         }.navigationTitle("Aide au diagnostic")
     }

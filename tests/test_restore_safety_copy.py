@@ -32,7 +32,7 @@ class RestoreSafetyCopyWiringTests(unittest.TestCase):
         app = (ROOT / "App/Library/LibraryBackupService.swift").read_text(encoding="utf-8")
         backup = app.split("static func performBackup(", 1)[1].split("\n    // MARK: Restaurer", 1)[0]
         write = backup.index("try LibraryBackup.write(source, to: zip, appVersion: version)")
-        verified = backup.index("let verified = fingerprint ? try DocumentImporter.sha256(of: zip) : nil")
+        verified = backup.index("verified = fingerprint ? try DocumentImporter.sha256(of: zip) : nil")  # D-7 : dans le do de la copie
         copy = backup.index("try fm.copyItem(at: zip, to: target)")
         self.assertLess(write, verified)
         self.assertLess(verified, copy)

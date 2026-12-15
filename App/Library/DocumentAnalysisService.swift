@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import Foundation
 import GLMOCRKit
 import OCRKit
@@ -26,10 +27,17 @@ final class DocumentAnalysisService: ObservableObject {
         var cancelling = false
     }
 
-    @Published private(set) var progress: Progress?
+    @Published private(set) var progress: Progress? {
+        didSet {
+            // Analyse, traduction ou relance finie : les pages en boucle, donc la fiabilité, suivent les nouveaux textes.
+            if progress == nil, let id = oldValue?.documentId { Task { await refreshLoops(id) } }
+        }
+    }
     /// Change à chaque enregistrement d'un rapport (les vues relisent `report(for:)`).
     @Published private(set) var revision = 0
-    @Published private(set) var lastError: String?
+    @Published private(set) var lastError: String? { didSet { errorDocumentId = nil } }
+    /// Livre concerné par `lastError` quand elle n'a de sens que pour lui (`setError`) : jamais montrée sur un autre.
+    private(set) var errorDocumentId: String?
     /// Cache de lecture, **pas** publié : `report(for:)` peut être appelé pendant l'affichage.
     private var cache: [String: DocumentAnalysis] = [:]
     private var task: Task<Void, Never>?
@@ -54,27 +62,69 @@ final class DocumentAnalysisService: ObservableObject {
         return r
     }
 
-    private func save(_ r: DocumentAnalysis) {
+    /// Faux : écriture refusée, déjà dite à l'écran. La version en mémoire reste la bonne (elle suit les textes) et part
+    /// avec le prochain enregistrement.
+    @discardableResult
+    private func save(_ r: DocumentAnalysis) -> Bool {
         cache[r.documentId] = r
-        try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-        if let data = try? JSONEncoder().encode(r) {
-            try? data.write(to: Self.folder.appendingPathComponent("\(r.documentId).json"), options: .atomic)
+        defer { revision += 1 }
+        do {
+            try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+            try JSONEncoder().encode(r).write(to: Self.folder.appendingPathComponent("\(r.documentId).json"), options: .atomic)
+        } catch {
+            Diagnostics.failure("analyse_rapport_ecriture", zone: .analyse, error: error, documentId: r.documentId)
+            setError(String(localized: "Le rapport d'analyse n'a pas pu être enregistré."), for: r.documentId)
+            return false
         }
-        revision += 1
+        return true
+    }
+
+    private func setError(_ message: String, for documentId: String) {
+        lastError = message
+        errorDocumentId = documentId
     }
 
     /// Relit le rapport enregistré, le modifie et le réenregistre (jamais une copie périmée).
     func setCorrectionError(_ message: String?) { lastError = message }
 
-    func update(_ id: String, _ change: (inout DocumentAnalysis) -> Void) {
-        guard var r = report(for: id) else { return }
+    /// Commence le rapport d'un livre jamais analysé. Faux : écriture refusée, ou rapport présent mais illisible, jamais remplacé.
+    private func ensureReport(_ id: String) -> Bool {
+        if report(for: id) != nil { return true }
+        do {
+            let data = try Data(contentsOf: Self.folder.appendingPathComponent("\(id).json"))
+            _ = try JSONDecoder().decode(DocumentAnalysis.self, from: data)
+            return true
+        } catch where DiagnosticFileError.isMissing(error) {
+            return save(DocumentAnalysis(documentId: id))
+        } catch {
+            Diagnostics.failure("analyse_rapport_lecture", zone: .analyse, error: error, documentId: id)
+            setError(String(localized: "Le rapport d'analyse de ce livre est illisible : rien n'a été changé."), for: id)
+            return false
+        }
+    }
+
+    /// `creating` : le rapport d'un livre jamais analysé est commencé, sans aucune page votée. Faux : rien n'est enregistré.
+    @discardableResult
+    func update(_ id: String, creating: Bool = false, _ change: (inout DocumentAnalysis) -> Void) -> Bool {
+        if creating, !ensureReport(id) { return false }
+        guard var r = report(for: id) else { return false }
         change(&r)
-        save(r)
+        return save(r)
+    }
+
+    /// Numéro de la dernière recherche de boucles : une recherche plus récente, des pages déplacées ou l'oubli du livre
+    /// périment celles d'avant, qui ne publient plus rien.
+    private(set) var loopSearches: [String: Int] = [:]
+    func beginLoopSearch(_ id: String) -> Int {
+        loopSearches[id, default: 0] += 1
+        return loopSearches[id] ?? 0
     }
 
     /// Le protocole PageShift installe un rapport final sur disque : oublier uniquement son cache.
     func reloadAfterPageShift(_ id: String) {
         cache[id] = nil
+        forgetLoopOutcomes(id)
+        _ = beginLoopSearch(id)
         revision += 1
     }
 
@@ -94,6 +144,8 @@ final class DocumentAnalysisService: ObservableObject {
 
     func forget(_ id: String) {
         cache[id] = nil
+        forgetLoopOutcomes(id)
+        _ = beginLoopSearch(id)
         try? FileManager.default.removeItem(at: Self.folder.appendingPathComponent("\(id).json"))
         try? FileManager.default.removeItem(at: Self.folder.appendingPathComponent(id, isDirectory: true))
         revision += 1
@@ -124,6 +176,7 @@ final class DocumentAnalysisService: ObservableObject {
         guard progress == nil, !PageShift.isBusy(document.id), !LibraryBackupService.inProgress else { return }
         lastError = nil
         let id = document.id
+        guard ensureReport(id) else { return }
         let url = model.storage.url(for: id)
         let choice = model.settings(for: document).ocrEngine
         let service = model.ocr
@@ -135,7 +188,6 @@ final class DocumentAnalysisService: ObservableObject {
         let readers = Self.readers.filter { options?.readers.contains($0) ?? true }
         let reread = options?.reread ?? false
         let ovis = ModelSpec.ovisocr2.id
-        if report(for: id) == nil { save(DocumentAnalysis(documentId: id)) }
         update(id) {
             $0.engines = Array(Set($0.engines + readers)).sorted { a, b in
                 (Self.readers.firstIndex(of: a) ?? 99) < (Self.readers.firstIndex(of: b) ?? 99)
@@ -207,47 +259,217 @@ final class DocumentAnalysisService: ObservableObject {
             for p in pages {
                 guard !Task.isCancelled else { return }
                 ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(page: p, total: document.pageCount, stage: .voting))
-                var page: DocumentAnalysis.Page
-                if let b = base[p], b.engine != OCREngineID.pdfText {
-                    // Toutes les lectures gardées comptent, même d'un modèle non relancé cette fois.
-                    let readings = Self.readers.reduce(into: [String: String]()) { r, reader in
-                        r[reader] = DocumentAITextStore.read(documentId: id, reader: reader, page: p)
-                    }
-                    page = await Task.detached {
-                        // OvisOCR2 conseillé d'abord (#41), surtout utile sur les scans.
-                        await DocumentAnalysis.vote(source: p, base: b, readings: readings, preferred: ovis) { candidates in
-                            await DocumentAnalysisService.preferred(candidates, dictionary: dictionary)
-                        }
-                    }.value
-                } else {
-                    page = .init(source: p, baseEngine: base[p]?.engine ?? "")
-                }
-                page.error = errors[p]
-                // PDF à texte intégré : ce qu'Ovis voit en plus (images d'illustration).
-                var extra: [String]?
-                if let b = base[p], b.engine == OCREngineID.pdfText,
-                   let reading = DocumentAITextStore.read(documentId: id, reader: ovis, page: p) {
-                    extra = DocumentAnalysis.textOutsideBase(b.text, reading: reading)
-                }
-                self.update(id) { report in
-                    if let extra {
-                        var map = report.imageText ?? [:]
-                        map[p] = extra.isEmpty ? nil : extra
-                        report.imageText = map
-                    }
-                    // Désaccords déjà réglés (appliqués ou « garder tel quel ») : ils le restent.
-                    let settled = Set(report.pages[p]?.disagreements.filter(\.settled).map(\.line) ?? [])
-                    for i in page.disagreements.indices where settled.contains(page.disagreements[i].line) {
-                        page.disagreements[i].settled = true
-                    }
-                    report.pages[p] = page
-                    report.date = Date()
-                }
+                await self.vote(p, documentId: id, base: base[p], error: errors[p], dictionary: dictionary)
                 self.step(done: p + 1)
             }
             if let r = self.report(for: id) {
                 Diagnostics.log("analyse finie : fiabilité \(Int(r.reliability * 100)) %, \(r.openDisagreements) désaccord(s), \(r.errorPages) page(s) en erreur", "analyse")
             }
+        }
+    }
+
+    /// Compare les lectures d'une page et range le résultat dans le rapport ; désaccords déjà réglés gardés.
+    private func vote(_ p: Int, documentId id: String, base: OCRPage?, error: String?, dictionary: DictionaryModel) async {
+        let ovis = ModelSpec.ovisocr2.id
+        var page: DocumentAnalysis.Page
+        if let b = base, b.engine != OCREngineID.pdfText {
+            // Toutes les lectures gardées comptent, même d'un modèle non relancé cette fois.
+            let readings = Self.readers.reduce(into: [String: String]()) { r, reader in
+                r[reader] = DocumentAITextStore.read(documentId: id, reader: reader, page: p)
+            }
+            page = await Task.detached {
+                // OvisOCR2 conseillé d'abord (#41), surtout utile sur les scans.
+                await DocumentAnalysis.vote(source: p, base: b, readings: readings, preferred: ovis) { candidates in
+                    await DocumentAnalysisService.preferred(candidates, dictionary: dictionary)
+                }
+            }.value
+        } else {
+            page = .init(source: p, baseEngine: base?.engine ?? "")
+        }
+        page.error = error
+        // PDF à texte intégré : ce qu'Ovis voit en plus (images d'illustration).
+        var extra: [String]?
+        if let b = base, b.engine == OCREngineID.pdfText,
+           let reading = DocumentAITextStore.read(documentId: id, reader: ovis, page: p) {
+            extra = DocumentAnalysis.textOutsideBase(b.text, reading: reading)
+        }
+        update(id) { report in
+            if let extra {
+                var map = report.imageText ?? [:]
+                map[p] = extra.isEmpty ? nil : extra
+                report.imageText = map
+            }
+            // Désaccords déjà réglés (appliqués ou « garder tel quel ») : ils le restent.
+            let settled = Set(report.pages[p]?.disagreements.filter(\.settled).map(\.line) ?? [])
+            for i in page.disagreements.indices where settled.contains(page.disagreements[i].line) {
+                page.disagreements[i].settled = true
+            }
+            report.pages[p] = page
+            report.date = Date()
+        }
+    }
+
+    /// Ce qu'est devenue une page relancée (AV-BOUCLES-02).
+    enum LoopOutcome: Equatable {
+        case fixed
+        /// Nouveau texte refusé (boucle, vide ou coupé) : l'ancien est gardé.
+        case stillLooping
+        /// Page relue, donc anciennes traductions (ces langues) effacées, mais au moins une n'a pas pu être refaite.
+        case needsTranslation(Set<String>)
+        case failed(String)
+    }
+
+    /// Le bilan compte en numéros de page : pages déplacées ou livre effacé, il ne veut plus rien dire.
+    private func forgetLoopOutcomes(_ id: String) {
+        if loopOutcomes?.documentId == id { loopOutcomes = nil }
+    }
+
+    private static func loops(_ text: String?) -> Bool { text.map { RepetitionDetector.find(in: $0) != nil } ?? false }
+
+    /// Dernière relance d'un document, gardée fenêtre fermée.
+    @Published private(set) var loopOutcomes: (documentId: String, pages: [Int: LoopOutcome])?
+
+    /// Relance les pages en boucle données (PLAN-OVIS-BOUCLES-001, AV-BOUCLES-02) : OvisOCR2 sur les lectures en boucle,
+    /// vote de ces pages, puis Qwen3-VL sur les traductions. Un nouveau texte ne remplace l'ancien que s'il est bon
+    /// (`DocumentAITextStore.replaceLoop`) ; arrêtée, chaque fichier est l'ancien ou le nouveau, jamais un texte coupé.
+    func retryLoops(_ loops: [RepetitionDetector.PageLoop], in document: LibraryDocument, model: AppModel) {
+        guard document.capabilities.study, !loops.isEmpty else { return }
+        guard progress == nil, !PageShift.isBusy(document.id), !LibraryBackupService.inProgress else { return }
+        lastError = nil
+        let id = document.id, ovis = ModelSpec.ovisocr2.id
+        let pages = loops.filter { $0.sources.contains { $0.reader == ovis } }.map(\.page).sorted()
+        let looping = Dictionary(loops.map { ($0.page, Set($0.sources.map(\.reader)).subtracting([ovis])) }, uniquingKeysWith: { $0.union($1) })
+        // Relire efface les traductions de la page : jamais sans pouvoir les refaire.
+        if !Qwen3VLReader().isAvailable,
+           looping.values.contains(where: { !$0.isEmpty }) || pages.contains(where: { !DocumentAITextStore.translations(documentId: id, page: $0).isEmpty }) {
+            setError(String(localized: "Installe Qwen3-VL-4B : ces pages ont des traductions à refaire."), for: id)
+            return
+        }
+        let url = model.storage.url(for: id), choice = model.settings(for: document).ocrEngine
+        let service = model.ocr, dictionary = model.dictionary
+        let journey = DiagnosticJourney(.analyse, "boucles_relance", ref: DiagnosticCenter.shared.ref(id))
+        loopOutcomes = (id, [:])
+        progress = Progress(documentId: id, phase: String(localized: "Lecture \(Self.name(ovis))"), done: 0, total: pages.count, phaseStarted: Date())
+        UIApplication.shared.isIdleTimerDisabled = true
+        taskDocumentId = id
+        task = Task { [weak self] in
+            let cpuID = ActivityCenter.shared.beginDiagnostic(.analysis, progress: .init(total: document.pageCount, stage: .aiReading))
+            var outcomes: [Int: LoopOutcome] = [:] { didSet { self?.loopOutcomes = (id, outcomes) } }
+            var failures = 0
+            // Une panne reste dite, même si l'autre langue de la page réussit ou boucle ensuite.
+            func note(_ page: Int, _ outcome: LoopOutcome) {
+                if case .failed = outcomes[page] { return }
+                outcomes[page] = outcome
+            }
+            func fail(_ page: Int, _ error: Error, reread: Set<String>? = nil) {
+                // Texte coupé par la limite de longueur : refusé comme une boucle, ce n'est pas une panne.
+                if error is TruncatedOutput { note(page, reread.map(LoopOutcome.needsTranslation) ?? .stillLooping); return }
+                failures += 1
+                Diagnostics.failure("boucles_relance_page", zone: .analyse, error: error, documentId: id)
+                outcomes[page] = reread.map(LoopOutcome.needsTranslation) ?? .failed(error.localizedDescription)
+            }
+            defer {
+                ActivityCenter.shared.endDiagnostic(cpuID)
+                UIApplication.shared.isIdleTimerDisabled = false
+                let counts = [DiagnosticCount("demandees", loops.count), DiagnosticCount("corrigees", outcomes.values.filter { $0 == .fixed }.count),
+                              DiagnosticCount("en_boucle", outcomes.values.filter { $0 == .stillLooping }.count), DiagnosticCount("erreurs", failures)]
+                if Task.isCancelled { _ = journey.cancel("boucles_relance", counts: counts) }
+                else if failures > 0 { _ = journey.fail("boucles_relance", cause: .inconnue, counts: counts) }
+                else { _ = journey.succeed("boucles_relance", counts: counts) }
+                if !outcomes.isEmpty {
+                    let fixed = outcomes.values.filter { $0 == .fixed }.count
+                    self?.update(id) { $0.recordLoops(.init(date: Date(), kind: .retry, pages: outcomes.count, fixed: fixed)) }
+                }
+                self?.revision += 1
+                self?.progress = nil
+                self?.task = nil
+                self?.taskDocumentId = nil
+            }
+            // 1. Lectures : `reread` retient les langues que la page avait avant que sa nouvelle lecture les efface.
+            var base: [Int: OCRPage] = [:], reread: [Int: Set<String>] = [:]
+            for (k, p) in pages.enumerated() {
+                guard !Task.isCancelled else { break }
+                ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(page: p, total: document.pageCount, stage: .aiReading))
+                do {
+                    // La liste peut dater : ne relire que ce qui boucle encore, et que l'utilisateur n'a pas corrigé (DEC-04).
+                    let old = try DocumentAITextStore.rawRead(documentId: id, reader: ovis, page: p)
+                    guard Self.loops(old), !DocumentAITextStore.hasCorrection(documentId: id, page: p) else {
+                        self?.step(done: k + 1)
+                        continue
+                    }
+                    let engine = await Task.detached { OCRService.resolve(choice, url: url, pageIndex: p) }.value
+                    let ocr = try await service.page(documentId: id, url: url, pageIndex: p, engine: engine)
+                    guard !Task.isCancelled else { break }
+                    // Deux fois la longueur habituelle : une page vraiment longue ne doit pas passer pour coupée.
+                    let text = try await Self.read(ovis, url: url, page: p, maxTokens: min(4096, Self.tokenBudget(ocr) * 2),
+                                                   service: service, documentId: id, antiLoop: true)
+                    guard !Task.isCancelled else { break }
+                    let languages = DocumentAITextStore.translations(documentId: id, page: p)
+                    // Corrigée à la main ou relue ailleurs entre-temps : ce texte-là passe avant le nôtre.
+                    if try DocumentAITextStore.hasCorrection(documentId: id, page: p)
+                        || DocumentAITextStore.rawRead(documentId: id, reader: ovis, page: p) != old {
+                        // Rien à écrire ni à dire : la liste est refaite à la fin.
+                    } else if try DocumentAITextStore.replaceLoop(text, documentId: id, reader: ovis, page: p) {
+                        base[p] = ocr
+                        reread[p] = languages
+                        outcomes[p] = languages.isEmpty ? .fixed : .needsTranslation(languages)
+                    } else {
+                        outcomes[p] = .stillLooping
+                    }
+                } catch {
+                    guard !Task.isCancelled else { break }
+                    fail(p, error)
+                }
+                self?.step(done: k + 1)
+            }
+            if !pages.isEmpty { await Self.unload(ovis) }
+            // 2. Vote des pages relues, même après un arrêt : l'ancien vote jugeait l'ancienne lecture. Livre jamais analysé :
+            // aucun vote à refaire, et un rapport d'une seule page passerait pour l'analyse du livre. Son rapport peut exister
+            // sans vote (résultat des boucles, ou votes effacés) : seuls les votes comptent (revue Codex, passage 2, B1).
+            for p in reread.keys.sorted() where self?.report(for: id)?.pages.isEmpty == false {
+                await self?.vote(p, documentId: id, base: base[p], error: nil, dictionary: dictionary)
+            }
+            // 3. Traductions. Une page à la lecture refusée garde aussi les siennes.
+            let todo = LoopRetry.translations(looping: looping, reread: reread, kept: Set(pages).subtracting(reread.keys))
+            guard !Task.isCancelled, !todo.isEmpty else { return }
+            self?.phase(String(localized: "Traduction (Qwen3-VL)"), total: todo.count)
+            var missing: Set<Int> = [], written = Set(reread.keys)
+            for (k, item) in todo.enumerated() {
+                guard !Task.isCancelled, let language = TranslationLanguage(rawValue: item.language) else { break }
+                let p = item.page, wasReread = reread[p] != nil
+                ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(page: p, total: document.pageCount, stage: .translation))
+                do {
+                    // Même garde que pour la lecture : seulement une traduction qui boucle encore, ou celle que la relecture a effacée.
+                    let old = try DocumentAITextStore.rawRead(documentId: id, reader: item.language, page: p)
+                    var refused = false
+                    if wasReread ? old != nil : !Self.loops(old) {
+                        // Refaite ou supprimée ailleurs depuis la recherche.
+                    } else if let source = try DocumentAITextStore.sourceForTranslation(documentId: id, page: p) {
+                        let text = try await Qwen3VLReader().translate(markdown: source, into: language,
+                                                                       glossary: language == .french ? DomainLexicon.shared.glossary : [], antiLoop: true)
+                        guard !Task.isCancelled else { break }
+                        // Texte japonais changé pendant la traduction (elle ne lui correspond plus), ou traduction refaite ailleurs.
+                        let current = try DocumentAITextStore.sourceForTranslation(documentId: id, page: p) == source
+                            && DocumentAITextStore.rawRead(documentId: id, reader: item.language, page: p) == old
+                        refused = try !current || !DocumentAITextStore.replaceLoop(text, documentId: id, reader: item.language, page: p)
+                        if !refused { written.insert(p) }
+                    } else {
+                        refused = true
+                    }
+                    if refused {
+                        missing.insert(p)
+                        note(p, reread[p].map(LoopOutcome.needsTranslation) ?? .stillLooping)
+                    }
+                } catch {
+                    guard !Task.isCancelled else { break }
+                    missing.insert(p)
+                    fail(p, error, reread: reread[p])
+                }
+                // Dernière langue de la page : corrigée si toutes ont réussi, et si quelque chose a bien été refait.
+                if written.contains(p), !missing.contains(p), !todo[(k + 1)...].contains(where: { $0.page == p }) { outcomes[p] = .fixed }
+                self?.step(done: k + 1)
+            }
+            await Qwen3VLReader().unload()
         }
     }
 
@@ -365,12 +587,13 @@ final class DocumentAnalysisService: ObservableObject {
         return min(4096, max(384, chars * 2 + 256))
     }
 
-    private static func read(_ reader: String, url: URL, page: Int, maxTokens: Int, service: OCRService, documentId: String) async throws -> String {
+    private static func read(_ reader: String, url: URL, page: Int, maxTokens: Int, service: OCRService, documentId: String,
+                             antiLoop: Bool = false) async throws -> String {
         let rotation = await service.additionalRotation(documentId: documentId, pageIndex: page)
         switch reader {
         case ModelSpec.ovisocr2.id:
             return try await OvisOCR2Reader(language: OCRTargetLanguage.forDocument(documentId))
-                .read(.pdfPage(url: url, index: page, additionalRotation: rotation), maxTokens: maxTokens)
+                .read(.pdfPage(url: url, index: page, additionalRotation: rotation), maxTokens: maxTokens, antiLoop: antiLoop)
         case ModelSpec.qwen3vl4b.id:
             return try await Qwen3VLReader(language: OCRTargetLanguage.forDocument(documentId))
                 .read(.pdfPage(url: url, index: page, additionalRotation: rotation), maxTokens: maxTokens)

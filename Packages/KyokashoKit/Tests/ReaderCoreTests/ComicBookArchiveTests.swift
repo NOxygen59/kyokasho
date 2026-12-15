@@ -136,6 +136,120 @@ final class ComicBookArchiveTests: XCTestCase {
         XCTAssertEqual(saved.settingsOverride.direction, .rightToLeft)
     }
 
+    /// P-28 E4 : le moteur choisi dans « Texte du livre » ne réécrit ni l'espace ni les autres réglages du livre.
+    func testOCREngineUpdateKeepsOtherSettings() throws {
+        let database = try AppDatabase.inMemory()
+        var document = LibraryDocument(id: "a", title: "t", originalFileName: "m.pdf", pageCount: 1, fileSize: 1)
+        var settings = ReaderSettingsOverride()
+        settings.direction = .rightToLeft
+        settings.mangaSpace = true
+        document.settingsOverride = settings
+        try database.save(document)
+        try database.updateOCREngine(documentId: "a", engine: .vision)
+        settings.ocrEngine = .vision
+        XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsOverride, settings)
+        try database.updateOCREngine(documentId: "a", engine: nil)
+        settings.ocrEngine = nil
+        XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsOverride, settings)
+    }
+
+    /// Revue Codex de P-28 E4 : ce que cette version ne comprend pas est gardé, jamais réencodé ni effacé.
+    func testOCREngineUpdateNeverLosesUnreadableSettings() throws {
+        let database = try AppDatabase.inMemory()
+        var document = LibraryDocument(id: "a", title: "t", originalFileName: "m.pdf", pageCount: 1, fileSize: 1)
+        document.settingsJSON = #"{"direction":"rightToLeft","futur":7,"ocrEngine":"inconnu"}"#
+        try database.save(document)
+        try database.updateOCREngine(documentId: "a", engine: .vision)
+        var saved = try XCTUnwrap(database.document(id: "a"))
+        XCTAssertEqual(saved.settingsJSON, #"{"direction":"rightToLeft","futur":7,"ocrEngine":"vision"}"#)
+        XCTAssertEqual(saved.settingsOverride.direction, .rightToLeft)
+        try database.updateOCREngine(documentId: "a", engine: nil)
+        XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsJSON, #"{"direction":"rightToLeft","futur":7}"#)
+
+        // Illisible ou pas un objet : refusé, rien n'est écrit.
+        for json in ["{cassé", "[1]"] {
+            saved.settingsJSON = json
+            try database.save(saved)
+            XCTAssertThrowsError(try database.updateOCREngine(documentId: "a", engine: .vision), json)
+            XCTAssertThrowsError(try database.updateOCREngine(documentId: "a", engine: nil), json)
+            XCTAssertThrowsError(try database.updateMangaSpace(documentId: "a", inManga: true), json)
+            XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsJSON, json)
+        }
+
+        saved.settingsJSON = nil
+        try database.save(saved)
+        try database.updateOCREngine(documentId: "a", engine: .auto)
+        XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsOverride.ocrEngine, .auto)
+        try database.updateOCREngine(documentId: "a", engine: nil)
+        XCTAssertNil(try XCTUnwrap(database.document(id: "a")).settingsJSON)
+    }
+
+    /// Revue Codex de P-28 E4 : le lecteur ouvert avec une copie en retard change la pagination sans ramener l'ancien moteur,
+    /// ni perdre une clé inconnue ; sa copie en mémoire garde aussi cette clé (le numéro de page 1 enregistre la fiche entière).
+    func testStaleReaderCopyOnlyWritesItsOwnChange() throws {
+        let database = try AppDatabase.inMemory()
+        var stale = LibraryDocument(id: "a", title: "t", originalFileName: "m.pdf", pageCount: 1, fileSize: 1)
+        stale.settingsJSON = #"{"firstPageAlone":true,"futur":0.1,"ocrEngine":"auto"}"#
+        try database.save(stale)
+        for engine in [OCREngineChoice.vision, nil] {
+            try database.updateOCREngine(documentId: "a", engine: engine)
+            let old = stale.settingsOverride
+            var new = old
+            new.direction = old.direction == nil ? .rightToLeft : nil
+            new.firstPageAlone = nil
+            try database.updateSettings(documentId: "a", from: old, to: new)
+            let saved = try XCTUnwrap(database.document(id: "a"))
+            XCTAssertEqual(saved.settingsOverride.ocrEngine, engine)
+            XCTAssertEqual(saved.settingsOverride.direction, new.direction)
+            XCTAssertNil(saved.settingsOverride.firstPageAlone)
+            XCTAssertTrue(try XCTUnwrap(saved.settingsJSON).contains("futur"))
+            stale.settingsOverride = new
+            XCTAssertEqual(stale.settingsOverride, new)
+            XCTAssertTrue(try XCTUnwrap(stale.settingsJSON).contains("futur"))
+        }
+    }
+
+    /// Revue Codex de P-28 E4 : une valeur inconnue ne cache ni le classement Manga ni les autres réglages, et reste écrite.
+    func testUnknownValueHidesNothingElse() throws {
+        let database = try AppDatabase.inMemory()
+        var document = LibraryDocument(id: "a", title: "t", originalFileName: "m.pdf", pageCount: 1, fileSize: 1)
+        document.settingsJSON = #"{"autoCrop":true,"direction":"future","ocrEngine":"inconnu"}"#
+        XCTAssertEqual(document.settingsOverride.autoCrop, true)
+        XCTAssertNil(document.settingsOverride.direction)
+        try database.save(document)
+        try database.updateMangaSpace(documentId: "a", inManga: true)
+        XCTAssertTrue(try XCTUnwrap(database.document(id: "a")).isInMangaSpace)
+        try database.updateOCREngine(documentId: "a", engine: .vision)
+        XCTAssertEqual(try XCTUnwrap(database.document(id: "a")).settingsJSON,
+                       #"{"autoCrop":true,"direction":"future","mangaSpace":true,"ocrEngine":"vision"}"#)
+    }
+
+    /// Le décodage est écrit à la main : un réglage ajouté et oublié dans `init(from:)` serait perdu à la relecture.
+    func testEverySettingSurvivesDecoding() throws {
+        var settings = ReaderSettingsOverride()
+        let defaults = ReaderSettings()
+        settings.layout = defaults.layout
+        settings.scrollMode = defaults.scrollMode
+        settings.direction = defaults.direction
+        settings.firstPageAlone = true
+        settings.autoCrop = true
+        settings.splitWidePages = true
+        settings.background = defaults.background
+        settings.transition = defaults.transition
+        settings.preloadCount = 2
+        settings.tapZonesEnabled = true
+        settings.invertTapZones = true
+        settings.doubleTapZoom = true
+        settings.hideBarsOnScroll = true
+        settings.ocrEngine = .vision
+        settings.mangaSpace = true
+        settings.pageFurigana = true
+        for child in Mirror(reflecting: settings).children {
+            XCTAssertFalse(Mirror(reflecting: child.value).children.isEmpty, "réglage à ajouter ici : \(child.label ?? "?")")
+        }
+        XCTAssertEqual(try JSONDecoder().decode(ReaderSettingsOverride.self, from: JSONEncoder().encode(settings)), settings)
+    }
+
     /// Le CBZ est déjà stocké en PDF, et l'identifiant est l'empreinte du fichier : sans contenu différent, la conversion
     /// retomberait sur le même document.
     func testConversionCreatesASeparatePDFWithFullCapabilities() throws {

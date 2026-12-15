@@ -190,7 +190,7 @@ struct LexiconView: View {
             .accessibilityLabel(saved ? String(localized: "Retirer de ma liste") : String(localized: "Enregistrer"))
             if onAddCard != nil {
                 Button { addCard(word) } label: {
-                    Image(systemName: hasCard ? "checkmark.rectangle.stack" : "rectangle.stack.badge.plus")
+                    Image(systemName: hasCard ? "checkmark.circle" : "rectangle.stack.badge.plus")
                         .foregroundStyle(hasCard ? Atelier.textTertiary : Atelier.Tint.japanese).frame(width: 40, height: 44)
                 }
                 .buttonStyle(.plain)
@@ -244,7 +244,7 @@ struct LexiconView: View {
     private var list: some View {
         if !dictionaryModel.hasTermDictionaries {
             message(String(localized: "Aucun dictionnaire installé"),
-                    String(localized: "Importe un dictionnaire Yomitan dans Réglages → Japonais → Dictionnaires."))
+                    String(localized: "Importe un dictionnaire Yomitan dans Réglages → Japonais et révision → Dictionnaires."))
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {

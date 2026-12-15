@@ -96,10 +96,18 @@ A4_PREFLIGHT_DELTA = (
     "        // garde ses messages ; une seule issue est réservée, et les replis captés gardent leur niveau.\n",
     "        // garde ses messages ; le journal reçoit une seule issue, et les replis captés gardent leur niveau.\n",
 )
+# Amendement LENT (accord de NOxygen59 du 13/12/2026) : OCR lu pour le Markdown seulement. Seul delta de code.
+LENT_PREFLIGHT_DELTA = (
+    "pages: pages, includingOCR: format == .markdown,\n                                            report: capture)\n",
+    "pages: pages, report: capture)\n",
+)
 PREFLIGHT_START = "        // Une lecture de la base qui échoue arrête l'export ici"
 
 # Deltas E4 autorisés : (texte actuel, texte de la base). Chacun présent exactement une fois.
 ALLOWED = [
+    # Amendement R-1 (demande de NOxygen59 du 14/12/2026) : numéro de page à taper.
+    ('                        PageRangeFields(first: $first, last: $last, count: document.pageCount)\n',
+     '                        Stepper("De la page \\(first)", value: $first, in: 1...max(1, last))\n                        Stepper("À la page \\(last)", value: $last, in: first...max(first, document.pageCount))\n'),
     ("            // E4 lot L2 : cet échec devient l'issue du parcours d'export (étape `export_egalisation`), "
      "réservée une seule fois.\n",
      '            Diagnostics.error("export : pages égalisées indisponibles pour doc \\(Diagnostics.ref(documentId))", "export")\n'),
@@ -138,7 +146,8 @@ CONCLUSION = """            await MainActor.run {
 # Liaison directe du paramètre `capture` (A3) : le tampon d'ExportPreflight reçoit les replis du lecteur E3.
 BINDINGS = [
     """switch ExportPreflight.annotations(journey: journey, forward: forward, read: { capture in
-                try ExportReads.annotations(model.database, documentId: doc.id, pages: pages, report: capture)
+                try ExportReads.annotations(model.database, documentId: doc.id, pages: pages, includingOCR: format == .markdown,
+                                            report: capture)
             }) {""",
     """switch ExportPreflight.cards(journey: journey, hasTemplate: picked != nil, forward: forward, read: { capture in
                 guard let picked else { preconditionFailure("ExportPreflight.cards ne lit pas sans modèle") }
@@ -305,9 +314,10 @@ class E4A4ExportGuards(unittest.TestCase):
     def test_preflight_zone_identical_to_reviewed_a3(self):
         text = EXPORT.read_text(encoding="utf-8")
         zone = cut(text, PREFLIGHT_START, "        // Paquet complet")
-        now, then = A4_PREFLIGHT_DELTA
-        self.assertEqual(zone.count(now), 1, "delta A4 attendu une seule fois")
-        self.assertEqual(digest(zone.replace(now, then)), A3_PREFLIGHT,
+        for now, then in (A4_PREFLIGHT_DELTA, LENT_PREFLIGHT_DELTA):
+            self.assertEqual(zone.count(now), 1, "delta A4 ou LENT attendu une seule fois")
+            zone = zone.replace(now, then)
+        self.assertEqual(digest(zone), A3_PREFLIGHT,
                          "lectures préalables différentes de la zone A3 approuvée (valeurs, sorties, appels)")
 
     def test_conclusion_is_first_and_unconditional_on_the_same_root(self):

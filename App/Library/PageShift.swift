@@ -639,7 +639,7 @@ enum PageShift {
                 guard value.documentId == document.id else { throw fail(String(localized: "Rapport associé à un autre document.")) }
                 // RET-048 (#74) : comme les brouillons et les lectures IA, une page hors du document arrête l'opération
                 // avant le journal ; un rapport déjà incohérent ne doit pas être décalé en silence.
-                guard value.pages.keys.allSatisfy({ $0 >= 0 && $0 < document.pageCount }) else {
+                guard value.pageNumbers.allSatisfy({ $0 >= 0 && $0 < document.pageCount }) else {
                     throw fail(String(localized: "Le rapport d'analyse porte une page inattendue : rien n'est modifié."))
                 }
                 // Seules les pages retirées sortent du rapport (décision de NOxygen59) ; l'original reste dans la copie.
@@ -649,12 +649,16 @@ enum PageShift {
                     moved.source = target
                     return (target, moved)
                 })
+                // Pages en boucle et textes d'illustrations : ils suivent leur page ; une page revenue sera réexaminée seule.
+                value.movePages(returned: plan.map { Array($0.positions.values) } ?? [], mapping.target(of:))
                 // Restauration : les pages revenues retrouvent leur analyse, gardée dans la copie de la suppression.
                 if let plan, let savedReport, fm.fileExists(atPath: savedReport.path) {
                     let saved = try JSONDecoder().decode(DocumentAnalysis.self, from: Data(contentsOf: savedReport))
                     guard saved.documentId == document.id else { throw fail(String(localized: "Rapport archivé associé à un autre document.")) }
                     for (id, position) in plan.positions {
-                        guard let index = plan.originalIndices[id], var page = saved.pages[index] else { continue }
+                        guard let index = plan.originalIndices[id] else { continue }
+                        value.recoverPage(from: saved, page: index, at: position)
+                        guard var page = saved.pages[index] else { continue }
                         page.source = position
                         value.pages[position] = page
                     }
@@ -939,9 +943,7 @@ enum PageShift {
             Diagnostics.failure("corrections_resultat_illisible", error: error, documentId: sourceDocumentId, once: true)
             return
         }
-        let entries = page.lines.compactMap { line in
-            line.originalText.map { KeptCorrection(original: $0, corrected: line.text) }
-        }
+        let entries = StashedCorrections.entries(of: page)
         try CorrectionAsideStore.shared.keep(pageIndex: pageIndex, engine: engine, entries: entries,
                                              documentId: newDocumentId, sourceDocumentId: sourceDocumentId)
     }

@@ -175,6 +175,18 @@ struct FuriganaTextView: View {
         return out
     }
 
+    /// Texte français échappé dont chaque mot est touchable (`span[data-q]`, mêmes événements que le japonais) :
+    /// le toucher ouvre sa définition dans le dictionnaire français → français (PLAN-DICO-FR-001).
+    static func frenchMarkup(_ s: String) -> String {
+        var out = "", last = s.startIndex
+        for range in FrenchLookup.words(in: s) {
+            let word = escape(String(s[range]))
+            out += escape(String(s[last..<range.lowerBound])) + "<span data-q=\"\(word)\">\(word)</span>"
+            last = range.upperBound
+        }
+        return out + escape(String(s[last...]))
+    }
+
     static func escape(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
@@ -199,6 +211,7 @@ struct FuriganaTextView: View {
         table{border-collapse:collapse;margin:.4em 0 .8em} td{border:1px solid \(line);padding:2px 8px}
         rt{font-size:.5em;color:\(FuriganaLayer.Tint.current.panelHex)} span[data-q]{cursor:pointer} span.hit{background:\(accent)55;border-radius:3px}
         span.doubt{text-decoration:underline solid #ff9f0a;background:#ff9f0a2e}
+        div.deepl{font:15px/1.45 -apple-system,system-ui,sans-serif;white-space:pre-wrap}
         </style></head><body\(vertical ? " class=\"vertical\"" : "")>\(body)
         <script>
         function size(){window.webkit.messageHandlers.kyokasho.postMessage({type:'height',value:document.body.scrollHeight})}

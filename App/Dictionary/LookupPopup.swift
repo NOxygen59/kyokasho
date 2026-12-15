@@ -134,7 +134,7 @@ struct LookupPopup: View {
     @ObservedObject var session: LookupSession
     /// Clés des cartes existantes (✓ dans les résultats).
     var added: Set<String> = []
-    /// Nouvelle présentation (maquette E0) : grande fiche du premier mot au-dessus des définitions, **seulement** dans
+    /// Grande fiche du premier mot (maquette E0) au-dessus des définitions, **seulement** dans
     /// le lecteur et son panneau ; les écrans Dictionnaire et Lexique de l'accueil restent inchangés.
     var showsWordCard = false
     /// Ajoute une carte ; renvoie un petit message à afficher (doublon, erreur…), ou `nil`.
@@ -150,14 +150,15 @@ struct LookupPopup: View {
     @State private var translateError: String?
     @State private var editingFrench = false
     @State private var frenchDraft = ""
-    @AppStorage(NewLayout.storageKey) private var newLayoutPreference = NewLayout.defaultEnabled
-    private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference && showsWordCard }
     /// Ajout de carte en cours depuis la fiche : un second toucher n'est pas compté comme doublon (revue R2 Codex).
     @State private var addingCard = false
 
     /// Premier mot trouvé, s'il n'a que des définitions anglaises (traduction française possible).
     private var englishTerm: TermResult? {
+        // Une définition du dictionnaire français → français est déjà en français : pas de traduction DeepL à proposer
+        // (le repérage de l'anglais, par lettres ASCII, la prendrait pour de l'anglais ; PLAN-DICO-FR-001).
         guard let term = session.currentTerms.first,
+              !FrenchLookup.isFrenchMonolingual(title: term.definitions.first?.dictionaryTitle ?? ""),
               DefinitionTranslations.isEnglish(DefinitionTranslations.source(term)) else { return nil }
         return term
     }
@@ -208,13 +209,13 @@ struct LookupPopup: View {
             .foregroundStyle(Atelier.textSecondary)
             .padding(.horizontal, 14).padding(.vertical, 10)
             Divider().overlay(Atelier.hairline)
-            if newLayout, dictionaryModel.hasTermDictionaries, let term = session.currentTerms.first {
+            if showsWordCard, dictionaryModel.hasLookupDictionaries, let term = session.currentTerms.first {
                 wordCard(term)
             }
-            if !dictionaryModel.hasTermDictionaries {
+            if !dictionaryModel.hasLookupDictionaries {
                 VStack(spacing: 8) {
                     Text("Aucun dictionnaire").font(.headline).foregroundStyle(Atelier.textPrimary)
-                    Text("Importe un dictionnaire Yomitan (.zip) dans Réglages → Dictionnaires.")
+                    Text("Importe un dictionnaire Yomitan (.zip) dans Réglages → Japonais et révision → Dictionnaires.")
                         .multilineTextAlignment(.center).foregroundStyle(Atelier.textSecondary)
                 }
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -254,7 +255,7 @@ struct LookupPopup: View {
         }
         .background(Atelier.surface)
         .clipShape(RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous).strokeBorder(Atelier.Tint.japanese.opacity(0.35), lineWidth: Atelier.border(1)))
+        .overlay(RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous).strokeBorder(Atelier.Tint.japanese.opacity(0.35), lineWidth: Atelier.border(1)).allowsHitTesting(false))
         .atelierShapeShadow(RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous), opacity: 0.55, radius: 24, y: 10)
     }
 

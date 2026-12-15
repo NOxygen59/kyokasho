@@ -7,29 +7,12 @@ import UIKit
 
 /// Préférences de l'accueil personnel, invisibles sur Mac et iPhone.
 enum PersonalPadLibrary {
-    static let compactDocumentsKey = "appearance.ipadLibrary.compactDocuments"
-
     static var isAvailable: Bool {
         #if targetEnvironment(macCatalyst)
         return false
         #else
         return UIDevice.current.userInterfaceIdiom == .pad && !ProcessInfo.processInfo.isiOSAppOnMac
         #endif
-    }
-}
-
-/// Nouvelle présentation (refonte graphique, PLAN-REFONTE-001) : lecteur et accueil iPad redessinés ; leurs couleurs
-/// restent celles du thème actif (avenant AV-REFONTE-01). Désactivée par défaut ; désactivée, tout redevient comme
-/// avant. Clé à part : elle n'écrit jamais `theme.id`, `style.id` ni les palettes d'espace, et une ancienne version
-/// qui ne la connaît pas l'ignore.
-enum NewLayout {
-    static let storageKey = "appearance.readerRefresh"
-    static let defaultEnabled = false
-
-    /// Réservée à l'iPad, comme l'accueil personnel (le Mac garde sa présentation).
-    static var isAvailable: Bool { PersonalPadLibrary.isAvailable }
-    static var isEnabled: Bool {
-        isAvailable && (UserDefaults.standard.object(forKey: storageKey) as? Bool ?? defaultEnabled)
     }
 }
 
@@ -367,6 +350,39 @@ final class ThemeManager: ObservableObject {
     func showDocument(in space: LibrarySpace?) {
         documentSpace = space
         refreshEffectiveTheme()
+        // Lecteur fermé (`AppModel.openDocumentId` à nil) : la taille de texte changée pendant la lecture s'applique.
+        if space == nil { applyTextSizeIfIdle() }
+    }
+
+    /// Taille de texte d'iOS changée, pas encore appliquée. Reconstruire la racine recrée le lecteur (PDF rechargé) et
+    /// ferme toute feuille ouverte (Réglages, tableau de bord, notes…) : on attend un écran sans livre ni feuille, puis
+    /// on réessaie à la fermeture du livre, des Réglages (`applyAppearance`) ou au retour dans l'app (P-2, revue Codex).
+    /// `documentSpace` suit la même condition que l'affichage du lecteur (`showsReader`, document présent).
+    private var textSizePending = false
+    private var observers: [NSObjectProtocol] = []
+    private var textSizeRetry: Timer?
+
+    private func applyTextSizeIfIdle() {
+        // Un seul minuteur à la fois : chaque appel (notification, retour dans l'app, minuteur) annule le précédent.
+        textSizeRetry?.invalidate()
+        textSizeRetry = nil
+        guard textSizePending, documentSpace == nil else { return }
+        // Feuille ouverte : aucune notification commune à leur fermeture ; on revient voir chaque seconde, et
+        // seulement tant qu'une taille attend (revue Codex, passage 2 : Notes fermée, tailles mélangées sinon).
+        guard !Self.sheetPresented else {
+            textSizeRetry = Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in
+                Task { @MainActor in self?.applyTextSizeIfIdle() }
+            }
+            return
+        }
+        textSizePending = false
+        applyAppearance()
+    }
+
+    /// Une feuille, une alerte ou un plein écran est présenté par-dessus la racine.
+    private static var sheetPresented: Bool {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+            .contains { $0.rootViewController?.presentedViewController != nil }
     }
 
     private func refreshEffectiveTheme() {
@@ -376,6 +392,17 @@ final class ThemeManager: ObservableObject {
         let next = Theme.all.first { $0.id == id } ?? theme
         Theme.current = next
         if next != effectiveTheme { effectiveTheme = next }
+        styleWindows()
+    }
+
+    /// Apparence claire ou sombre du thème donnée aux fenêtres elles-mêmes. `preferredColorScheme` ne la donne qu'au
+    /// contenu : les menus d'appui long, présentés par la fenêtre, suivaient le réglage d'iOS (menu noir, thème clair).
+    private func styleWindows() {
+        let style: UIUserInterfaceStyle = effectiveTheme.isLight ? .light : .dark
+        for window in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows)
+        where window.overrideUserInterfaceStyle != style {
+            window.overrideUserInterfaceStyle = style
+        }
     }
 
     /// Apparence choisie (palette générale, palettes d'espace et style), visible tout de suite dans Réglages → Thèmes qui
@@ -383,7 +410,8 @@ final class ThemeManager: ObservableObject {
     /// ou une autre carte d'espace ne reconstruisait rien à la fermeture des Réglages (recette iPad 1.5.0, point 2.3).
     var appearanceRevision: String {
         let spaces = LibrarySpace.allCases.map { $0.rawValue + "=" + (spacePalettes[$0] ?? "") }.joined(separator: ",")
-        return theme.id + "|" + style.id + "|" + spaces
+        // La taille de texte d'iOS en fait partie : `Atelier.font` la lit à la construction des vues (P-2).
+        return theme.id + "|" + style.id + "|" + spaces + "|" + Atelier.textSizeCategory.rawValue
     }
 
     /// Palette réellement affichée et style : change aussi quand on passe d'un espace à l'autre (`themeRevision`).
@@ -417,6 +445,23 @@ final class ThemeManager: ObservableObject {
         refreshEffectiveTheme()
         AppStyle.current = style
         appliedAppearance = appearanceRevision
+        // Créé une seule fois (`@StateObject` de l'app) : les observateurs vivent autant que l'app. Plusieurs
+        // notifications au même plafond ne reconstruisent rien (`applyAppearance` compare la révision).
+        observers = [
+            NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil,
+                                                   queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.textSizePending = true; self?.applyTextSizeIfIdle() }
+            },
+            NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil,
+                                                   queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.applyTextSizeIfIdle() }
+            },
+            // Fenêtre créée après ce gestionnaire (lancement, deuxième fenêtre).
+            NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil,
+                                                   queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.styleWindows() }
+            },
+        ]
     }
 
     /// Choisir un style applique aussi sa palette proposée (décision du 29/10/2026) ; une autre palette peut être
@@ -453,23 +498,10 @@ struct ThemePickerView: View {
     @State private var editedSpace: LibrarySpace = .study
     @EnvironmentObject private var themes: ThemeManager
     @AppStorage("appearance.themePatterns") private var patternsEnabled = true
-    @AppStorage(PersonalPadLibrary.compactDocumentsKey) private var compactDocuments = true
-    @AppStorage(NewLayout.storageKey) private var newLayout = NewLayout.defaultEnabled
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                if NewLayout.isAvailable {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Toggle("Nouvelle présentation", isOn: $newLayout)
-                            .font(Atelier.font(17, weight: .semibold))
-                            .tint(Atelier.Tint.cloud)
-                        Text("Lecteur et accueil redessinés, aux couleurs de ton thème. Désactivée, tout redevient comme avant.")
-                            .font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
-                    }
-                    .padding(16)
-                    .atelierPanel()
-                }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Choisis ton style.").font(.title2.weight(.semibold))
                         .foregroundStyle(Atelier.textPrimary)
@@ -483,7 +515,6 @@ struct ThemePickerView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Thèmes par espace sur cet iPad").font(.headline)
                         spacePalettes
-                        Toggle("Documents ouverts compacts", isOn: $compactDocuments)
                     }
                     .tint(Atelier.Tint.read)
                 }
@@ -520,7 +551,7 @@ struct ThemePickerView: View {
             .padding(22)
         }
         .background(Atelier.canvas)
-        .navigationTitle("Thèmes")
+        .navigationTitle("Thèmes et couleurs")
     }
 
     private var spacePalettes: some View {
@@ -584,6 +615,8 @@ struct ThemePickerView: View {
             .clipShape(RoundedRectangle(cornerRadius: Atelier.corner(14)))
             .overlay(RoundedRectangle(cornerRadius: Atelier.corner(14))
                 .strokeBorder(selected ? theme.read : theme.separator, lineWidth: selected ? 2 : 1))
+            // Le motif de l'aperçu ne reçoit pas le toucher : sans forme déclarée, seul le nom choisissait la carte.
+            .contentShape(RoundedRectangle(cornerRadius: Atelier.corner(14)))
         }
         .buttonStyle(PressScale())
         .accessibilityLabel(title)

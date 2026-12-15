@@ -242,12 +242,17 @@ public struct DictionaryImporter: Sendable {
             try Task.checkCancellation()
             let end = min(start + batchSize, rows.count)
             let slice = rows[start..<end]
-            try database.writer.write { db in
-                let statement = try db.cachedStatement(sql: sql)
-                for case let row as [Any] in slice {
-                    guard let values = map(row) else { continue }
-                    try statement.execute(arguments: StatementArguments(values))
-                    inserted += 1
+            // Le glossaire réécrit en JSON par `map` crée des objets Foundation libérés seulement à la sortie du pool :
+            // sans pool par lot, un gros dictionnaire (Wiktionnaire, 2,7 millions d'entrées) gardait tout un fichier
+            // converti en mémoire (pic mesuré à 6,5 Go sur Mac, PLAN-DICO-FR-001).
+            try autoreleasepool {
+                try database.writer.write { db in
+                    let statement = try db.cachedStatement(sql: sql)
+                    for case let row as [Any] in slice {
+                        guard let values = map(row) else { continue }
+                        try statement.execute(arguments: StatementArguments(values))
+                        inserted += 1
+                    }
                 }
             }
             start = end
