@@ -465,11 +465,11 @@ struct LibraryView: View {
     }
 
     /// Place sous le dernier livre : les cartes fixées en bas (Koï, « Azur ») ne le cachent pas.
-    private func bottomRoom(scene: ThemeScene?, home: HomeLook?) -> CGFloat {
+    private func bottomRoom(scene: ThemeScene?, home: HomeLook?, hasSide: Bool) -> CGFloat {
         if scene != nil && showsHomeCards {
             return HomeDock.height(resume: !resumeItems.isEmpty && !resumeCollapsed, review: space != .manga && !reviewCollapsed) + 58
         }
-        if let home, home.hasDock, showsHomeCards { return home.dockHeight + 60 }
+        if let home, home.hasDock, showsHomeCards, !(hasSide && home.dockInSide) { return home.dockHeight + 60 }
         return scene != nil || home != nil ? 34 : 0
     }
 
@@ -478,7 +478,7 @@ struct LibraryView: View {
         let side = home.sideWidth(for: width)
         return HStack(spacing: 0) {
             if side > 0, home == .tokyo { TokyoSide(content: homeContent, top: top) } else if side > 0, !home.sideOnRight { CorbeauSide(content: homeContent, top: top) }
-            main(home: home, width: width - side, top: top).padding(.horizontal, HomeLook.margin - 6)
+            main(home: home, width: width - side, top: top, hasSide: side > 0).padding(.horizontal, HomeLook.margin - 6)
             if side > 0, home.sideOnRight { SceauSide(content: homeContent, top: top) }
         }
         .environment(\.homeHasSide, side > 0)
@@ -1207,7 +1207,7 @@ struct LibraryView: View {
                                 })
                                 }
                                 // Place des cartes du bas sous le dernier livre.
-                                .padding(.bottom, bottomRoom(scene: scene, home: home))
+                                .padding(.bottom, bottomRoom(scene: scene, home: home, hasSide: hasSide))
                                 .background(GeometryReader { page in
                                     Color.clear.preference(key: LibraryCardPositions.self,
                                         value: [Self.pagePosition: page.frame(in: .named("library-grid"))])
@@ -1374,7 +1374,7 @@ struct LibraryView: View {
                 .padding(.horizontal, 9).frame(height: 24)
                 .foregroundStyle(NewLayoutInk.onAccent)
                 .background(NewLayoutInk.accent, in: Capsule())
-                .padding(.top, document.driveFileId != nil ? 46 : 8).padding(.trailing, 8)
+                .modifier(DriveMarkOffset(drive: document.driveFileId != nil)).padding(.trailing, 8)
                 .accessibilityLabel("Ouvert dans un onglet")
         } else if ResumeRow.documents(tabs: model.tabs.ids, all: model.documents,
                                       manga: document.isInMangaSpace).contains(where: { $0.id == document.id }) {
@@ -1382,7 +1382,7 @@ struct LibraryView: View {
                 .frame(width: 24, height: 24)
                 .foregroundStyle(NewLayoutInk.accent)
                 .background(Atelier.surface, in: Circle())
-                .padding(.top, document.driveFileId != nil ? 46 : 8).padding(.trailing, 8)
+                .modifier(DriveMarkOffset(drive: document.driveFileId != nil)).padding(.trailing, 8)
                 .accessibilityLabel("Dans Reprendre")
         }
     }
@@ -1702,6 +1702,14 @@ private struct AnalysisProgressLine: View {
     }
 }
 
+/// Repère « Ouvert » ou « Dans Reprendre » : sur une carte, il descend sous l'icône Drive du haut ; une ligne de liste
+/// porte son icône Drive en bas, le repère reste en haut (relecture Codex de e94a686).
+private struct DriveMarkOffset: ViewModifier {
+    let drive: Bool
+    @Environment(\.homeLook) private var home
+    func body(content: Content) -> some View { content.padding(.top, drive && home?.isList != true ? 46 : 8) }
+}
+
 /// Repère posé sur la couverture : décalé du cadre de la carte, dans un accueil à mise en page propre.
 private struct HomeMarkInset: ViewModifier {
     @Environment(\.homeLook) private var home
@@ -1731,14 +1739,9 @@ struct DocumentCard: View {
             case .chrome:
                 ChromeCard(document: document, image: image)
                     .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 4) }
-            case .sceau:
-                SceauRow(document: document, image: image, index: index)
-            case .tokyo:
-                TokyoRow(document: document, image: image, index: index)
-            case .aquarelle:
-                AquarelleRow(document: document, image: image)
-            case .corbeau:
-                CorbeauRow(document: document, image: image, index: index)
+            case .sceau, .tokyo, .aquarelle, .corbeau:
+                listRow
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 16).padding(.bottom, 4) }
             case .overdrive:
                 OverdriveCard(document: document, image: image, index: index)
                     .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 4) }
@@ -1753,6 +1756,16 @@ struct DocumentCard: View {
         }
         .onAppear(perform: load)
         .onChange(of: document.id) { _ in load() }
+    }
+
+    /// Ligne des accueils en liste.
+    @ViewBuilder private var listRow: some View {
+        switch home {
+        case .sceau: SceauRow(document: document, image: image, index: index)
+        case .tokyo: TokyoRow(document: document, image: image, index: index)
+        case .aquarelle: AquarelleRow(document: document, image: image)
+        default: CorbeauRow(document: document, image: image, index: index)
+        }
     }
 
     private var standard: some View {

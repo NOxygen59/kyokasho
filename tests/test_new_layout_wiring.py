@@ -170,6 +170,15 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertIn("if home.isList { return GridItem(.flexible(), spacing: 0) }", home)
         self.assertIn("guard let home, !home.isList else { return 1 }", home)
         self.assertIn("if side > 0, home.sideOnRight { SceauSide(content: homeContent, top: top) }", home)
+        # Relecture Codex de e94a686 : triple appui sous le moniteur, analyse visible sur les lignes, repère hors de
+        # l'icône Drive, pas de place pour un dock absent.
+        corbeau = source("Library/CorbeauHome.swift")
+        self.assertEqual(corbeau.count('.mockupEgg("corbeau")\n'), 2)
+        for egg in corbeau.split('.mockupEgg("corbeau")')[1:]:
+            self.assertIn(".overlay(alignment: .top", egg.split("\n")[1])
+        self.assertIn("listRow\n                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id)", home)
+        self.assertIn("drive && home?.isList != true ? 46 : 8", home)
+        self.assertIn("!(hasSide && home.dockInSide)", home)
         # Zones touchables de 44 points.
         self.assertEqual(controls.count("minHeight: 44"), 2)
         self.assertIn("width: 44, height: 44", controls)

@@ -104,9 +104,10 @@ struct CorbeauSide: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // Triple appui posé sur le timbre seul, sous le moniteur (relecture Codex de e94a686).
             StampImage(file: "corbeau-japon.png", width: Corbeau.side, shadow: .clear)
-                .overlay(alignment: .topLeading) { monitor.padding(.leading, 20).padding(.top, max(18, top)) }
                 .mockupEgg("corbeau")
+                .overlay(alignment: .topLeading) { monitor.padding(.leading, 20).padding(.top, max(18, top)) }
             CorbeauPanel(content: content)
         }
         .frame(width: Corbeau.side).frame(maxHeight: .infinity, alignment: .top)
@@ -144,8 +145,9 @@ struct CorbeauHeader: View {
                     }
                     .frame(maxWidth: 556)
                     StampImage(file: "corbeau-japon.png", width: 420, shadow: .clear)
+                        .mockupEgg("corbeau")
                         .overlay(alignment: .topTrailing) { monitor.padding(.trailing, 36).padding(.top, max(18, top)) }
-                        .mockupEgg("corbeau").padding(.trailing, -HomeLook.margin)
+                        .padding(.trailing, -HomeLook.margin)
                 }
                 .padding(.bottom, 12)
             }
@@ -240,6 +242,8 @@ struct CorbeauRow: View {
                     .font(Atelier.font(12, weight: .semibold).monospacedDigit()).foregroundStyle(Corbeau.ink).frame(minWidth: 44, alignment: .leading)
             }
             .padding(.leading, 12)
+            // Place du repère « Ouvert » ou « Dans Reprendre », en haut à droite (relecture Codex de e94a686).
+            .padding(.trailing, 32)
         }
         .padding(.vertical, 8).frame(height: 74)
         .overlay(alignment: .bottom) { Rectangle().fill(Corbeau.ink).frame(height: 2) }

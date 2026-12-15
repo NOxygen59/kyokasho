@@ -54,6 +54,8 @@ enum HomeLook: String {
         guard width >= 1180 else { return 0 }
         return self == .corbeau ? Corbeau.side : self == .tokyo ? Tokyo.side : self == .sceau ? Sceau.side : 0
     }
+    /// En paysage, Reprendre et la révision sont dans la colonne fixe : pas de dock en bas.
+    var dockInSide: Bool { self == .tokyo || self == .sceau }
     /// La colonne fixe est à droite (« Sceau ») plutôt qu'à gauche.
     var sideOnRight: Bool { self == .sceau }
 
