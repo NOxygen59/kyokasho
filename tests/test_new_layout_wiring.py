@@ -141,11 +141,14 @@ class NewLayoutWiringTests(unittest.TestCase):
             self.assertIn(command, content)
         # Chaque mise en page pose tous les groupes de commandes, le conseil, le moniteur et les deux blocs repliables.
         # « Azur » et « Blason » partagent leurs cartes et leur dock (ArchHome).
-        for files in (("ChromeHome",), ("AzurHome", "ArchHome"), ("BlasonHome", "ArchHome"), ("RoseHome",), ("OverdriveHome",)):
+        # « Sceau » écrit sa révision à sa façon (« cartes à collecter »).
+        for files in (("ChromeHome",), ("AzurHome", "ArchHome"), ("BlasonHome", "ArchHome"), ("RoseHome",), ("OverdriveHome",),
+                      ("CorbeauHome",), ("AquarelleHome",), ("TokyoHome",), ("SceauHome",)):
             page = "".join(source(f"Library/{name}.swift") for name in files)
+            label = '"cartes à collecter"' if files == ("SceauHome",) else "HomeDock.reviewLabel(count)"
             for part in ("HomeTabs(", "HomeSystem(", "HomeFilters(", "HomeSpaces(", "HomeTools(", "HomeFolders(",
                          "LocalAIEnergyCard(", "ResourceMonitorPanel(", "showsActivities: model.openDocumentId == nil", ".mockupEgg(", "ResumeRow.collapsedKey",
-                         "HomeDock.reviewCollapsedKey", "ResumeRow.remove(", "HomeDock.reviewLabel(count)"):
+                         "HomeDock.reviewCollapsedKey", "ResumeRow.remove(", label):
                 self.assertIn(part, page)
         self.assertIn("patternsEnabled && width >= ThemeScene.minimumWidth ? themes.effectiveTheme.home : nil", home)
         self.assertIn("@Binding var searching: Bool", controls)  # un `@State` s'y perdait au changement de disposition
@@ -155,12 +158,18 @@ class NewLayoutWiringTests(unittest.TestCase):
         # L'image d'une carte déborde de son cadre : elle ne prend aucun toucher.
         self.assertIn(".allowsHitTesting(false)", source("Library/ChromeHome.swift").split("private var art: some View", 1)[1])
         for name, part in (("ArchHome", "private var sky: some View"), ("RoseHome", "private var band: some View"),
-                           ("OverdriveHome", "private var stripes: some View")):
+                           ("OverdriveHome", "private var stripes: some View"), ("CorbeauHome", "struct StampImage: View"),
+                           ("AquarelleHome", "struct AquarelleBackdrop: View"), ("TokyoHome", "struct TokyoBackdrop: View"),
+                           ("SceauHome", "private struct SceauLogo: View"), ("SceauHome", "private struct SceauSoul: View")):
             self.assertIn(".allowsHitTesting(false)", source(f"Library/{name}.swift").split(part, 1)[1])
         # Rang des cartes à la racine et dans un dossier (relecture Codex de 19dfd5a).
         self.assertEqual(home.count("rankedCard(item.document, index: item.index, home: home, columns: columns)"), 2)
         # Dock fixé en bas (« Azur », « Blason ») : caché pendant le défilement, comme celui de Koï.
         self.assertIn("if let home, home.hasDock, showsHomeCards, !homeScrolled { homeDock(home, width: width) }", home)
+        # Listes (« Corbeau », « Aquarelle », « Tokyo », « Sceau ») : une seule colonne ; colonne fixe en paysage.
+        self.assertIn("if home.isList { return GridItem(.flexible(), spacing: 0) }", home)
+        self.assertIn("guard let home, !home.isList else { return 1 }", home)
+        self.assertIn("if side > 0, home.sideOnRight { SceauSide(content: homeContent, top: top) }", home)
         # Zones touchables de 44 points.
         self.assertEqual(controls.count("minHeight: 44"), 2)
         self.assertIn("width: 44, height: 44", controls)

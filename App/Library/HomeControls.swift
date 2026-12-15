@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Accueil à mise en page propre d'un thème (14/12/2026). Koï garde la sienne (`ThemeScene`).
 enum HomeLook: String {
-    case chrome, azur, blason, rose, overdrive
+    case chrome, azur, blason, rose, overdrive, corbeau, aquarelle, tokyo, sceau
 
     var skin: HomeSkin {
         switch self {
@@ -15,15 +15,47 @@ enum HomeLook: String {
         case .blason: .blason
         case .rose: .rose
         case .overdrive: .overdrive
+        case .corbeau: .corbeau
+        case .aquarelle: .aquarelle
+        case .tokyo: .tokyo
+        case .sceau: .sceau
         }
     }
     /// Cartes de la grille : largeur la plus petite et la plus grande.
-    var cardWidth: CGFloat { self == .blason ? 232 : self == .azur ? 238 : self == .rose || self == .overdrive ? 244 : 240 }
-    var cardMaxWidth: CGFloat { self == .chrome ? 320 : 300 }
+    /// Liste (« Corbeau », « Aquarelle ») : une seule colonne, chaque document est une ligne.
+    var isList: Bool { [.corbeau, .aquarelle, .tokyo, .sceau].contains(self) }
+    var cardWidth: CGFloat {
+        switch self {
+        case .chrome: 240
+        case .azur: 238
+        case .blason: 232
+        case .rose, .overdrive: 244
+        case .corbeau, .aquarelle, .tokyo, .sceau: 360
+        }
+    }
+    var cardMaxWidth: CGFloat { self == .chrome ? 320 : isList ? .infinity : 300 }
     /// Écart entre deux cartes d'une ligne.
-    var cardGap: CGFloat { self == .blason ? 30 : self == .azur ? 24 : self == .rose ? 18 : self == .overdrive ? 14 : 16 }
-    /// Cartes en arches, Reprendre et réviser fixés en bas de l'écran comme Koï ; sinon dans l'en-tête.
-    var hasDock: Bool { self == .azur || self == .blason }
+    var cardGap: CGFloat {
+        switch self {
+        case .chrome: 16
+        case .azur: 24
+        case .blason: 30
+        case .rose: 18
+        case .overdrive: 14
+        case .corbeau, .aquarelle, .tokyo, .sceau: 0
+        }
+    }
+    /// Reprendre (et parfois la révision) fixé en bas de l'écran comme Koï ; sinon dans l'en-tête.
+    var hasDock: Bool { [.azur, .blason, .corbeau, .tokyo, .sceau].contains(self) }
+    /// Hauteur du dock, pour la place réservée sous le dernier document.
+    var dockHeight: CGFloat { self == .corbeau ? 260 : self == .tokyo ? 190 : self == .sceau ? 330 : ArchDock.height }
+    /// Colonne fixe à gauche de la page (« Corbeau » en paysage), ou 0.
+    func sideWidth(for width: CGFloat) -> CGFloat {
+        guard width >= 1180 else { return 0 }
+        return self == .corbeau ? Corbeau.side : self == .tokyo ? Tokyo.side : self == .sceau ? Sceau.side : 0
+    }
+    /// La colonne fixe est à droite (« Sceau ») plutôt qu'à gauche.
+    var sideOnRight: Bool { self == .sceau }
 
     /// Fond fixe, derrière la liste qui défile.
     @ViewBuilder var backdrop: some View {
@@ -33,6 +65,10 @@ enum HomeLook: String {
         case .blason: BlasonBackdrop()
         case .rose: RoseHome.magenta.ignoresSafeArea()
         case .overdrive: OverdriveBackdrop()
+        case .corbeau: Corbeau.paper.ignoresSafeArea()
+        case .aquarelle: AquarelleBackdrop()
+        case .tokyo: TokyoBackdrop()
+        case .sceau: SceauBackdrop()
         }
     }
 
@@ -54,6 +90,11 @@ enum HomeLook: String {
         case .blason: leading ? EdgeInsets(top: 198, leading: 18, bottom: 0, trailing: 0) : EdgeInsets(top: 40, leading: 0, bottom: 0, trailing: 34)
         case .rose: EdgeInsets(top: 17, leading: 17, bottom: 0, trailing: 17)
         case .overdrive: EdgeInsets(top: 10, leading: 16, bottom: 0, trailing: 16)
+        // Sous le titre de la ligne.
+        case .corbeau: leading ? EdgeInsets(top: 46, leading: 138, bottom: 0, trailing: 0) : EdgeInsets(top: 4, leading: 0, bottom: 0, trailing: 0)
+        case .aquarelle: leading ? EdgeInsets(top: 44, leading: 0, bottom: 0, trailing: 0) : EdgeInsets(top: 4, leading: 0, bottom: 0, trailing: 0)
+        case .tokyo: leading ? EdgeInsets(top: 44, leading: 0, bottom: 0, trailing: 0) : EdgeInsets(top: 6, leading: 0, bottom: 0, trailing: 6)
+        case .sceau: leading ? EdgeInsets(top: 44, leading: 0, bottom: 0, trailing: 0) : EdgeInsets(top: 6, leading: 0, bottom: 0, trailing: 6)
         }
     }
 }
@@ -81,6 +122,50 @@ extension EnvironmentValues {
     var homeCardIndex: Int {
         get { self[HomeCardIndexKey.self] }
         set { self[HomeCardIndexKey.self] = newValue }
+    }
+
+    /// La page a sa colonne fixe à gauche (`HomeLook.sideWidth`).
+    var homeHasSide: Bool {
+        get { self[HomeHasSideKey.self] }
+        set { self[HomeHasSideKey.self] = newValue }
+    }
+
+    /// Accueil en paysage (largeur d'au moins 1180 pt).
+    var homeWide: Bool {
+        get { self[HomeWideKey.self] }
+        set { self[HomeWideKey.self] = newValue }
+    }
+}
+
+private struct HomeWideKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private struct HomeHasSideKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+/// Marge à droite de la liste, où « Corbeau » pose ses timbres ; rien pour les autres accueils.
+struct HomeGridRoom: ViewModifier {
+    let home: HomeLook?
+    @Environment(\.homeHasSide) private var hasSide
+    @Environment(\.homeWide) private var wide
+
+    func body(content: Content) -> some View {
+        if home == .aquarelle && wide {
+            // L'arbre occupe la droite : la liste reste à gauche, comme l'en-tête.
+            content.frame(maxWidth: 722, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+        } else if home == .tokyo {
+            content.modifier(TokyoBoard())
+        } else if home == .sceau {
+            content.modifier(SceauBoard())
+        } else if home == .corbeau {
+            let room: CGFloat = hasSide ? 316 : 300
+            content.padding(.trailing, room)
+                .background(alignment: .topTrailing) { CorbeauStamps(width: room - (hasSide ? 26 : 60)) }
+        } else {
+            content
+        }
     }
 }
 

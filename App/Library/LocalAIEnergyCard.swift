@@ -50,6 +50,8 @@ struct LocalAIEnergyCard: View {
                         message(lines: nil)
                         dismiss
                     }
+                    // Sur le panneau arrondi d'un thème, le texte collait au bord du haut (NOxygen59, 15/12/2026).
+                    .padding(.top, skin == nil || plain ? 0 : 12)
                 }
                 .padding(.leading, plain ? 4 : 14).padding(.trailing, 6).padding(.vertical, skin == nil ? 4 : 0)
                 .modifier(Frame(plain: plain, skin: skin))

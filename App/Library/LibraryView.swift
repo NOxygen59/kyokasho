@@ -236,9 +236,7 @@ struct LibraryView: View {
                         .padding(.horizontal, 20).ignoresSafeArea(.container, edges: [.top, .bottom])
                     } else if let home = homeLook(width: geo.size.width) {
                         // Mise en page propre au thème : elle va d'un bord à l'autre, la marge est dans la page.
-                        main(home: home, width: geo.size.width, top: geo.safeAreaInsets.top)
-                            .padding(.horizontal, HomeLook.margin - 6).ignoresSafeArea(.container, edges: [.top, .bottom])
-                            .background { home.backdrop }
+                        homePage(home, width: geo.size.width, top: geo.safeAreaInsets.top)
                     } else if landscape {
                         HStack(alignment: .top, spacing: Atelier.gap) {
                             sidebar.frame(width: 248)
@@ -449,16 +447,17 @@ struct LibraryView: View {
     /// Colonnes et lignes de la grille ; à part, sans quoi le compilateur renonce à vérifier `main`.
     private static func gridItem(_ home: HomeLook?) -> GridItem {
         guard let home else { return GridItem(.adaptive(minimum: 180, maximum: 220), spacing: 22) }
+        if home.isList { return GridItem(.flexible(), spacing: 0) }
         return GridItem(.adaptive(minimum: home.cardWidth, maximum: home.cardMaxWidth), spacing: home.cardGap)
     }
 
     /// Cartes par ligne d'un accueil à mise en page propre, pour faire onduler « Azur ».
     private static func columns(_ home: HomeLook?, width: CGFloat) -> Int {
-        guard let home else { return 1 }
+        guard let home, !home.isList else { return 1 }
         return Int((width - 2 * HomeLook.margin + home.cardGap) / (home.cardWidth + home.cardGap))
     }
 
-    private static func rowSpacing(_ home: HomeLook?) -> CGFloat { home == nil ? 26 : home?.hasDock == true ? 40 : 14 }
+    private static func rowSpacing(_ home: HomeLook?) -> CGFloat { home == nil ? 26 : home?.isList == true ? 0 : home?.hasDock == true ? 40 : 14 }
 
     /// Carte avec son rang dans la section, et son décalage sur la ligne (« Azur »).
     private func rankedCard(_ document: LibraryDocument, index: Int, home: HomeLook?, columns: Int) -> some View {
@@ -470,8 +469,22 @@ struct LibraryView: View {
         if scene != nil && showsHomeCards {
             return HomeDock.height(resume: !resumeItems.isEmpty && !resumeCollapsed, review: space != .manga && !reviewCollapsed) + 58
         }
-        if home?.hasDock == true && showsHomeCards { return ArchDock.height + 60 }
+        if let home, home.hasDock, showsHomeCards { return home.dockHeight + 60 }
         return scene != nil || home != nil ? 34 : 0
+    }
+
+    /// Accueil à mise en page propre : la colonne fixe du thème s'il en a une, puis la page qui défile.
+    private func homePage(_ home: HomeLook, width: CGFloat, top: CGFloat) -> some View {
+        let side = home.sideWidth(for: width)
+        return HStack(spacing: 0) {
+            if side > 0, home == .tokyo { TokyoSide(content: homeContent, top: top) } else if side > 0, !home.sideOnRight { CorbeauSide(content: homeContent, top: top) }
+            main(home: home, width: width - side, top: top).padding(.horizontal, HomeLook.margin - 6)
+            if side > 0, home.sideOnRight { SceauSide(content: homeContent, top: top) }
+        }
+        .environment(\.homeHasSide, side > 0)
+        .environment(\.homeWide, width >= 1180)
+        .ignoresSafeArea(.container, edges: [.top, .bottom])
+        .background { home.backdrop }
     }
 
     @ViewBuilder
@@ -482,11 +495,17 @@ struct LibraryView: View {
         case .blason: BlasonHeader(content: homeContent, width: width, top: top)
         case .rose: RoseHeader(content: homeContent, width: width, top: top)
         case .overdrive: OverdriveHeader(content: homeContent, width: width, top: top)
+        case .corbeau: CorbeauHeader(content: homeContent, width: width, top: top)
+        case .aquarelle: AquarelleHeader(content: homeContent, width: width, top: top)
+        case .tokyo: TokyoHeader(content: homeContent, width: width, top: top)
+        case .sceau: SceauHeader(content: homeContent, width: width, top: top)
         }
     }
 
     private func homeDock(_ home: HomeLook, width: CGFloat) -> some View {
-        ArchDock(look: home, content: homeContent, width: width)
+        Group {
+            if home == .corbeau { CorbeauDock(content: homeContent, width: width).padding(.horizontal, 6) } else if home == .tokyo { TokyoDock(content: homeContent).padding(.horizontal, 6) } else if home == .sceau { SceauDock(content: homeContent).padding(.horizontal, 6) } else { ArchDock(look: home, content: homeContent, width: width) }
+        }
             .padding(.horizontal, 6).padding(.bottom, 34)
             .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
     }
@@ -1180,6 +1199,7 @@ struct LibraryView: View {
                                     }
                                 }
                                 .environment(\.homeLook, home)
+                                .modifier(HomeGridRoom(home: home))
                                 .padding(.vertical, 6)
                                 .background(GeometryReader { grid in
                                     Color.clear.preference(key: LibraryCardPositions.self,
@@ -1319,7 +1339,7 @@ struct LibraryView: View {
                 // Format fixe pour un .cbz ; simple rangement pour un PDF.
                 mangaMark(archive: document.isComicArchive).modifier(HomeMarkInset(leading: true)).allowsHitTesting(false)
             } else if let category = document.category, studyCategoriesDiffer {
-                categoryMark(category).modifier(HomeMarkInset(leading: true)).allowsHitTesting(false)
+                categoryMark(category).modifier(HomeMarkInset(leading: true, hiddenInList: true)).allowsHitTesting(false)
             }
         }
         // L'indicateur reste au-dessus du bouton lui-même. Dans le contenu du
@@ -1686,7 +1706,11 @@ private struct AnalysisProgressLine: View {
 private struct HomeMarkInset: ViewModifier {
     @Environment(\.homeLook) private var home
     let leading: Bool
-    func body(content: Content) -> some View { content.padding(home?.markInset(leading: leading) ?? EdgeInsets()) }
+    /// Les lignes de liste écrivent déjà la catégorie sous le titre.
+    var hiddenInList = false
+    func body(content: Content) -> some View {
+        content.padding(home?.markInset(leading: leading) ?? EdgeInsets()).opacity(hiddenInList && home?.isList == true ? 0 : 1)
+    }
 }
 
 /// Carte de document : couverture, titre, progression façon cartouche de plan.
@@ -1707,6 +1731,14 @@ struct DocumentCard: View {
             case .chrome:
                 ChromeCard(document: document, image: image)
                     .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 4) }
+            case .sceau:
+                SceauRow(document: document, image: image, index: index)
+            case .tokyo:
+                TokyoRow(document: document, image: image, index: index)
+            case .aquarelle:
+                AquarelleRow(document: document, image: image)
+            case .corbeau:
+                CorbeauRow(document: document, image: image, index: index)
             case .overdrive:
                 OverdriveCard(document: document, image: image, index: index)
                     .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 4) }
