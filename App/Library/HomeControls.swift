@@ -466,6 +466,7 @@ struct RankedDocument: Identifiable {
     var id: String { document.id }
 }
 
-extension LibrarySections.Section {
-    var ranked: [RankedDocument] { documents.enumerated().map { RankedDocument(index: $0.offset, document: $0.element) } }
+extension Array where Element == LibraryDocument {
+    /// Les documents dans l'ordre affiché, chacun avec son rang.
+    var ranked: [RankedDocument] { enumerated().map { RankedDocument(index: $0.offset, document: $0.element) } }
 }

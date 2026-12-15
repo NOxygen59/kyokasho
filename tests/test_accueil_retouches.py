@@ -28,6 +28,7 @@ class HomeTouchUpTests(unittest.TestCase):
         home = (LIBRARY / "LibraryView.swift").read_text(encoding="utf-8")
         self.assertIn("GridItem(.adaptive(minimum: 180, maximum: 220), spacing: 22)", home)
         self.assertIn("home == nil ? 26 :", home)
+        self.assertIn("LazyVGrid(columns: [Self.gridItem(home)], alignment: .leading,", home)
 
 
 if __name__ == "__main__":

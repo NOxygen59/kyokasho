@@ -1125,8 +1125,9 @@ struct LibraryView: View {
                                     if let folder = currentFolder {
                                         // Dossier ouvert (PLAN-T5-001, E2) : ses documents seulement, en une section.
                                         Section {
-                                            ForEach(currentFolderDocuments) { document in
-                                                documentCard(document)
+                                            // Rang et vague comme à la racine (relecture Codex de 19dfd5a).
+                                            ForEach(currentFolderDocuments.ranked) { item in
+                                                rankedCard(item.document, index: item.index, home: home, columns: columns)
                                             }
                                         } header: {
                                             openFolderHeader(folder)
@@ -1160,7 +1161,7 @@ struct LibraryView: View {
                                     }
                                     ForEach(sections, id: \.title) { section in
                                         Section {
-                                            ForEach(section.ranked) { item in
+                                            ForEach(section.documents.ranked) { item in
                                                 rankedCard(item.document, index: item.index, home: home, columns: columns)
                                             }
                                         } header: {

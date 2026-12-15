@@ -133,10 +133,9 @@ struct ArchDock: View {
                 }
             }
             // Tous les livres ouverts : au-delà de trois, la ligne défile.
-            if wide {
-                ViewThatFits(in: .horizontal) { covers; ScrollView(.horizontal, showsIndicators: false) { covers } }
-                    .frame(maxWidth: 3 * 48, alignment: .trailing)
-            }
+            // Tous les livres ouverts, en portrait aussi : au-delà de la largeur, la ligne défile (relecture Codex de 19dfd5a).
+            ViewThatFits(in: .horizontal) { covers; ScrollView(.horizontal, showsIndicators: false) { covers } }
+                .frame(maxWidth: (wide ? 3 : 2) * 48, alignment: .trailing)
             VStack(spacing: 4) {
                 HomeCommand(skin: skin, title: String(localized: "Continuer"), selected: true, padding: 24) { model.openDocumentId = document.id }
                     .accessibilityLabel(Text("Reprendre « \(document.title) »"))
@@ -196,7 +195,7 @@ struct ArchShape: Shape {
     var top: CGFloat
     var bottom: CGFloat
     func path(in rect: CGRect) -> Path {
-        let t = min(top, rect.width / 2, rect.height / 2), b = min(bottom, rect.width / 2)
+        let t = max(0, min(top, rect.width / 2, rect.height / 2)), b = max(0, min(bottom, rect.width / 2))
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: rect.minY + t))
         path.addArc(center: CGPoint(x: rect.minX + t, y: rect.minY + t), radius: t, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)

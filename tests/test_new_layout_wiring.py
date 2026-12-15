@@ -157,6 +157,8 @@ class NewLayoutWiringTests(unittest.TestCase):
         for name, part in (("ArchHome", "private var sky: some View"), ("RoseHome", "private var band: some View"),
                            ("OverdriveHome", "private var stripes: some View")):
             self.assertIn(".allowsHitTesting(false)", source(f"Library/{name}.swift").split(part, 1)[1])
+        # Rang des cartes à la racine et dans un dossier (relecture Codex de 19dfd5a).
+        self.assertEqual(home.count("rankedCard(item.document, index: item.index, home: home, columns: columns)"), 2)
         # Dock fixé en bas (« Azur », « Blason ») : caché pendant le défilement, comme celui de Koï.
         self.assertIn("if let home, home.hasDock, showsHomeCards, !homeScrolled { homeDock(home, width: width) }", home)
         # Zones touchables de 44 points.
