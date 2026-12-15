@@ -116,8 +116,8 @@ enum HomeLook: String {
         // Sur l'estampe, sous le fil.
         case .estampe: EdgeInsets(top: 22, leading: 0, bottom: 0, trailing: 0)
         case .herbier: EdgeInsets(top: 14, leading: 14, bottom: 0, trailing: 14)
-        // Sous le trait noir, à gauche de la couverture.
-        case .vermillon: EdgeInsets(top: 10, leading: 0, bottom: 0, trailing: 92)
+        // À gauche sous le numéro (relecture Codex de 9d75ac3) ; à droite sous le trait noir, à gauche de la couverture.
+        case .vermillon: leading ? EdgeInsets(top: 62, leading: 6, bottom: 0, trailing: 0) : EdgeInsets(top: 10, leading: 0, bottom: 0, trailing: 92)
         }
     }
 }
@@ -439,7 +439,7 @@ struct HomeTools: View {
                     Button {
                         content.search.wrappedValue = ""
                         searching = false
-                    } label: { Image(systemName: "xmark").frame(width: 36, height: 44).contentShape(Rectangle()) }
+                    } label: { Image(systemName: "xmark").frame(width: 44, height: 44).contentShape(Rectangle()) }
                         .buttonStyle(PressScale()).accessibilityLabel("Fermer la recherche")
                 }
                 .font(Atelier.font(14, weight: .medium)).foregroundStyle(skin.ink)

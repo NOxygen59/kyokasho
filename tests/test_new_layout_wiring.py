@@ -179,7 +179,9 @@ class NewLayoutWiringTests(unittest.TestCase):
         for egg in corbeau.split('.mockupEgg("corbeau")')[1:]:
             self.assertIn(".overlay(alignment: .top", egg.split("\n")[1])
         self.assertIn("listRow\n                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id)", home)
-        self.assertIn("drive && home?.isList != true ? 46 : 8", home)
+        self.assertIn("drive && home?.isList != true ? 46 : base", home)
+        self.assertIn("selectionMark(batch.selected.contains(document.id)).modifier(DriveMarkOffset(drive: document.driveFileId != nil, base: 0))", home)
+        self.assertIn('Image(systemName: "xmark").frame(width: 44, height: 44)', source("Library/HomeControls.swift"))
         # Lot 5 : « Estampe » garde sa colonne en portrait ; la page a une largeur imposée (sinon l'en-tête la poussait
         # hors de l'écran) ; la catégorie écrite dans la carte remplace la pastille.
         controls_src = source("Library/HomeControls.swift")

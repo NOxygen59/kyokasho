@@ -1362,8 +1362,9 @@ struct LibraryView: View {
         // bibliothèque après un redémarrage (constaté sur iPad, 30/10/2026).
         .overlay(alignment: .topTrailing) {
             if selecting {
-                selectionMark(batch.selected.contains(document.id)).modifier(HomeMarkInset(leading: false))
-                    .allowsHitTesting(false)
+                // Sous l'icône Drive, comme « Ouvert » (relecture Codex de 9d75ac3).
+                selectionMark(batch.selected.contains(document.id)).modifier(DriveMarkOffset(drive: document.driveFileId != nil, base: 0))
+                    .modifier(HomeMarkInset(leading: false)).allowsHitTesting(false)
             }
         }
         // Nouvelle présentation : repère des livres déjà ouverts (onglet) ou proposés dans « Reprendre ».
@@ -1735,8 +1736,10 @@ private struct OpenMark: View {
 /// porte son icône Drive en bas, le repère reste en haut (relecture Codex de e94a686).
 private struct DriveMarkOffset: ViewModifier {
     let drive: Bool
+    /// Décalage sans icône Drive.
+    var base: CGFloat = 8
     @Environment(\.homeLook) private var home
-    func body(content: Content) -> some View { content.padding(.top, drive && home?.isList != true ? 46 : 8) }
+    func body(content: Content) -> some View { content.padding(.top, drive && home?.isList != true ? 46 : base) }
 }
 
 /// Repère posé sur la couverture : décalé du cadre de la carte, dans un accueil à mise en page propre.
