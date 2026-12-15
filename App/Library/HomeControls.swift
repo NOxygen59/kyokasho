@@ -6,23 +6,30 @@ import SwiftUI
 
 /// Accueil à mise en page propre d'un thème (14/12/2026). Koï garde la sienne (`ThemeScene`).
 enum HomeLook: String {
-    case chrome, azur
+    case chrome, azur, blason
 
     var skin: HomeSkin {
         switch self {
         case .chrome: .chrome
         case .azur: .azur
+        case .blason: .blason
         }
     }
     /// Cartes de la grille : largeur la plus petite et la plus grande.
-    var cardWidth: CGFloat { self == .azur ? 238 : 240 }
-    var cardMaxWidth: CGFloat { self == .azur ? 300 : 320 }
-    /// Reprendre et réviser fixés en bas de l'écran, comme Koï ; sinon dans l'en-tête.
-    var hasDock: Bool { self == .azur }
+    var cardWidth: CGFloat { self == .blason ? 232 : self == .azur ? 238 : 240 }
+    var cardMaxWidth: CGFloat { self == .chrome ? 320 : 300 }
+    /// Écart entre deux cartes d'une ligne.
+    var cardGap: CGFloat { self == .blason ? 30 : self == .azur ? 24 : 16 }
+    /// Cartes en arches, Reprendre et réviser fixés en bas de l'écran comme Koï ; sinon dans l'en-tête.
+    var hasDock: Bool { self != .chrome }
 
     /// Fond fixe, derrière la liste qui défile.
     @ViewBuilder var backdrop: some View {
-        if self == .azur { AzurBackdrop() }
+        switch self {
+        case .chrome: EmptyView()
+        case .azur: AzurBackdrop()
+        case .blason: BlasonBackdrop()
+        }
     }
 
     /// Décalage vertical d'une carte : les cartes d'« Azur » ondulent sur la ligne.
@@ -40,6 +47,7 @@ enum HomeLook: String {
         case .chrome: EdgeInsets(top: 9, leading: 9, bottom: 9, trailing: 9)
         // Dans l'arche : la catégorie au pied du ciel, les repères de droite sous la courbe.
         case .azur: leading ? EdgeInsets(top: 168, leading: 150, bottom: 0, trailing: 0) : EdgeInsets(top: 40, leading: 0, bottom: 0, trailing: 34)
+        case .blason: leading ? EdgeInsets(top: 198, leading: 18, bottom: 0, trailing: 0) : EdgeInsets(top: 40, leading: 0, bottom: 0, trailing: 34)
         }
     }
 }
@@ -87,6 +95,10 @@ struct HomeSkin {
     let coverRadius: CGFloat
     /// Halo autour des panneaux, ou rien.
     var ring: Color?
+    /// Second filet, 5 pt à l'intérieur du bord (« Blason »), ou rien.
+    var innerLine: Color?
+    /// Police des commandes, sinon celle de l'app.
+    var commandFont: Font?
 }
 
 /// Données et commandes de l'accueil, prêtes à être posées dans la mise en page d'un thème.
@@ -136,6 +148,7 @@ extension View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return background(shape.fill(skin.panel)).background(shape.stroke(skin.ring ?? .clear, lineWidth: Atelier.border(10)))
             .overlay { shape.strokeBorder(skin.edge, lineWidth: Atelier.border(1)).allowsHitTesting(false) }
+            .overlay { if let line = skin.innerLine { shape.strokeBorder(line, lineWidth: Atelier.border(1)).padding(5).allowsHitTesting(false) } }
     }
 }
 
@@ -170,7 +183,7 @@ struct HomeCommandLabel: View {
             Text(verbatim: title).lineLimit(1).fixedSize()
             if count > 0 { HomeBadge(text: "\(count)") }
         }
-        .font(Atelier.font(14, weight: .semibold))
+        .font(skin.commandFont ?? Atelier.font(14, weight: .semibold))
         .padding(.horizontal, padding).frame(minWidth: 44, minHeight: 44)
         .foregroundStyle(selected ? skin.selectedInk : skin.ink)
         .background { if selected { RoundedRectangle(cornerRadius: skin.radius, style: .continuous).fill(skin.selectedFill) } }
@@ -213,8 +226,11 @@ struct HomeIcon: View {
 struct HomeTabs: View {
     let content: HomeContent
     let skin: HomeSkin
+    /// En colonne dans « Blason ».
+    var vertical = false
     var body: some View {
-        HStack(spacing: 2) {
+        let layout = vertical ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 2))
+        return layout {
             if let count = content.reviewCount {
                 HomeCommand(skin: skin, title: String(localized: "Révisions"), count: count, action: content.review)
                 HomeCommand(skin: skin, title: String(localized: "Dictionnaire"), action: content.dictionary)

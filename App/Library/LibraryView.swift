@@ -449,16 +449,16 @@ struct LibraryView: View {
     /// Colonnes et lignes de la grille ; à part, sans quoi le compilateur renonce à vérifier `main`.
     private static func gridItem(_ home: HomeLook?) -> GridItem {
         guard let home else { return GridItem(.adaptive(minimum: 180, maximum: 220), spacing: 22) }
-        return GridItem(.adaptive(minimum: home.cardWidth, maximum: home.cardMaxWidth), spacing: home == .azur ? 24 : 16)
+        return GridItem(.adaptive(minimum: home.cardWidth, maximum: home.cardMaxWidth), spacing: home.cardGap)
     }
 
     /// Cartes par ligne d'un accueil à mise en page propre, pour faire onduler « Azur ».
     private static func columns(_ home: HomeLook?, width: CGFloat) -> Int {
         guard let home else { return 1 }
-        return Int((width - 2 * HomeLook.margin + 24) / (home.cardWidth + 24))
+        return Int((width - 2 * HomeLook.margin + home.cardGap) / (home.cardWidth + home.cardGap))
     }
 
-    private static func rowSpacing(_ home: HomeLook?) -> CGFloat { home == nil ? 26 : home == .azur ? 40 : 14 }
+    private static func rowSpacing(_ home: HomeLook?) -> CGFloat { home == nil ? 26 : home?.hasDock == true ? 40 : 14 }
 
     /// Carte avec son rang dans la section, et son décalage sur la ligne (« Azur »).
     private func rankedCard(_ document: LibraryDocument, index: Int, home: HomeLook?, columns: Int) -> some View {
@@ -470,7 +470,7 @@ struct LibraryView: View {
         if scene != nil && showsHomeCards {
             return HomeDock.height(resume: !resumeItems.isEmpty && !resumeCollapsed, review: space != .manga && !reviewCollapsed) + 58
         }
-        if home?.hasDock == true && showsHomeCards { return AzurDock.height + 60 }
+        if home?.hasDock == true && showsHomeCards { return ArchDock.height + 60 }
         return scene != nil || home != nil ? 34 : 0
     }
 
@@ -479,11 +479,12 @@ struct LibraryView: View {
         switch home {
         case .chrome: ChromeHeader(content: homeContent, width: width, top: top)
         case .azur: AzurHeader(content: homeContent, width: width, top: top)
+        case .blason: BlasonHeader(content: homeContent, width: width, top: top)
         }
     }
 
-    private func homeDock(width: CGFloat) -> some View {
-        AzurDock(content: homeContent, width: width)
+    private func homeDock(_ home: HomeLook, width: CGFloat) -> some View {
+        ArchDock(look: home, content: homeContent, width: width)
             .padding(.horizontal, 6).padding(.bottom, 34)
             .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
     }
@@ -1236,7 +1237,7 @@ struct LibraryView: View {
                 .opacity(0.25 + 0.75 * folderProgress)
                 .scaleEffect(reduceMotion ? 1 : 1 + (folderEntering ? -0.05 : 0.05) * (1 - folderProgress), anchor: .top)
                 .overlay(alignment: .bottom) {
-                    if home?.hasDock == true, showsHomeCards, !homeScrolled { homeDock(width: width) }
+                    if let home, home.hasDock, showsHomeCards, !homeScrolled { homeDock(home, width: width) }
                     if let scene, showsHomeCards, !homeScrolled {
                         HomeDock(scene: scene, documents: resumeItems, reviewCount: space == .manga ? nil : review.counts.total,
                                  width: width, review: { showReview = true })
@@ -1703,8 +1704,8 @@ struct DocumentCard: View {
             case .chrome:
                 ChromeCard(document: document, image: image)
                     .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 4) }
-            case .azur:
-                AzurCard(document: document, image: image, index: index)
+            case .some(let look):
+                ArchCard(look: look, document: document, image: image, index: index)
                     .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 30).padding(.bottom, 4) }
             case nil: standard
             }
