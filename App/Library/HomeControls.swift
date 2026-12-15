@@ -6,22 +6,24 @@ import SwiftUI
 
 /// Accueil à mise en page propre d'un thème (14/12/2026). Koï garde la sienne (`ThemeScene`).
 enum HomeLook: String {
-    case chrome, azur, blason
+    case chrome, azur, blason, rose, overdrive
 
     var skin: HomeSkin {
         switch self {
         case .chrome: .chrome
         case .azur: .azur
         case .blason: .blason
+        case .rose: .rose
+        case .overdrive: .overdrive
         }
     }
     /// Cartes de la grille : largeur la plus petite et la plus grande.
-    var cardWidth: CGFloat { self == .blason ? 232 : self == .azur ? 238 : 240 }
+    var cardWidth: CGFloat { self == .blason ? 232 : self == .azur ? 238 : self == .rose || self == .overdrive ? 244 : 240 }
     var cardMaxWidth: CGFloat { self == .chrome ? 320 : 300 }
     /// Écart entre deux cartes d'une ligne.
-    var cardGap: CGFloat { self == .blason ? 30 : self == .azur ? 24 : 16 }
+    var cardGap: CGFloat { self == .blason ? 30 : self == .azur ? 24 : self == .rose ? 18 : self == .overdrive ? 14 : 16 }
     /// Cartes en arches, Reprendre et réviser fixés en bas de l'écran comme Koï ; sinon dans l'en-tête.
-    var hasDock: Bool { self != .chrome }
+    var hasDock: Bool { self == .azur || self == .blason }
 
     /// Fond fixe, derrière la liste qui défile.
     @ViewBuilder var backdrop: some View {
@@ -29,6 +31,8 @@ enum HomeLook: String {
         case .chrome: EmptyView()
         case .azur: AzurBackdrop()
         case .blason: BlasonBackdrop()
+        case .rose: RoseHome.magenta.ignoresSafeArea()
+        case .overdrive: OverdriveBackdrop()
         }
     }
 
@@ -48,6 +52,8 @@ enum HomeLook: String {
         // Dans l'arche : la catégorie au pied du ciel, les repères de droite sous la courbe.
         case .azur: leading ? EdgeInsets(top: 168, leading: 150, bottom: 0, trailing: 0) : EdgeInsets(top: 40, leading: 0, bottom: 0, trailing: 34)
         case .blason: leading ? EdgeInsets(top: 198, leading: 18, bottom: 0, trailing: 0) : EdgeInsets(top: 40, leading: 0, bottom: 0, trailing: 34)
+        case .rose: EdgeInsets(top: 17, leading: 17, bottom: 0, trailing: 17)
+        case .overdrive: EdgeInsets(top: 10, leading: 16, bottom: 0, trailing: 16)
         }
     }
 }

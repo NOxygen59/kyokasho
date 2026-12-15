@@ -480,6 +480,8 @@ struct LibraryView: View {
         case .chrome: ChromeHeader(content: homeContent, width: width, top: top)
         case .azur: AzurHeader(content: homeContent, width: width, top: top)
         case .blason: BlasonHeader(content: homeContent, width: width, top: top)
+        case .rose: RoseHeader(content: homeContent, width: width, top: top)
+        case .overdrive: OverdriveHeader(content: homeContent, width: width, top: top)
         }
     }
 
@@ -1703,6 +1705,12 @@ struct DocumentCard: View {
             switch home {
             case .chrome:
                 ChromeCard(document: document, image: image)
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 4) }
+            case .overdrive:
+                OverdriveCard(document: document, image: image, index: index)
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 4) }
+            case .rose:
+                RoseCard(document: document, image: image, index: index)
                     .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 4) }
             case .some(let look):
                 ArchCard(look: look, document: document, image: image, index: index)

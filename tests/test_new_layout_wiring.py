@@ -140,8 +140,9 @@ class NewLayoutWiringTests(unittest.TestCase):
                         "showFolder($0.id)", "folderMenu($0)"):
             self.assertIn(command, content)
         # Chaque mise en page pose tous les groupes de commandes, le conseil, le moniteur et les deux blocs repliables.
-        for theme in ("ChromeHome",):
-            page = source(f"Library/{theme}.swift")
+        # « Azur » et « Blason » partagent leurs cartes et leur dock (ArchHome).
+        for files in (("ChromeHome",), ("AzurHome", "ArchHome"), ("BlasonHome", "ArchHome"), ("RoseHome",), ("OverdriveHome",)):
+            page = "".join(source(f"Library/{name}.swift") for name in files)
             for part in ("HomeTabs(", "HomeSystem(", "HomeFilters(", "HomeSpaces(", "HomeTools(", "HomeFolders(",
                          "LocalAIEnergyCard(", "ResourceMonitorPanel(", "showsActivities: model.openDocumentId == nil", ".mockupEgg(", "ResumeRow.collapsedKey",
                          "HomeDock.reviewCollapsedKey", "ResumeRow.remove(", "HomeDock.reviewLabel(count)"):
@@ -153,6 +154,11 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertIn("ResourceMonitorPanel(", top)
         # L'image d'une carte déborde de son cadre : elle ne prend aucun toucher.
         self.assertIn(".allowsHitTesting(false)", source("Library/ChromeHome.swift").split("private var art: some View", 1)[1])
+        for name, part in (("ArchHome", "private var sky: some View"), ("RoseHome", "private var band: some View"),
+                           ("OverdriveHome", "private var stripes: some View")):
+            self.assertIn(".allowsHitTesting(false)", source(f"Library/{name}.swift").split(part, 1)[1])
+        # Dock fixé en bas (« Azur », « Blason ») : caché pendant le défilement, comme celui de Koï.
+        self.assertIn("if let home, home.hasDock, showsHomeCards, !homeScrolled { homeDock(home, width: width) }", home)
         # Zones touchables de 44 points.
         self.assertEqual(controls.count("minHeight: 44"), 2)
         self.assertIn("width: 44, height: 44", controls)
