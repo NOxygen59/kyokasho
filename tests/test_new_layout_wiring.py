@@ -188,6 +188,14 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertLess(controls_src.index("if self == .estampe { return Estampe.side }"), controls_src.index("guard width >= 1180 else { return 0 }"))
         self.assertIn(".frame(width: width - side)", home)
         self.assertIn(".opacity(hiddenInList && home?.writesCategory == true ? 0 : 1)", home)
+        # Sans images, l'app compile : le dossier des thèmes existe toujours grâce à un fichier versionné
+        # (vérifié le 15/12/2026 : sans lui, Xcode refusait de copier le dossier absent).
+        self.assertTrue((APP / "Themes" / "LISEZ-MOI.md").is_file())
+        gitignore = (APP.parent / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("/App/Themes/*\n", gitignore)
+        self.assertIn("!/App/Themes/LISEZ-MOI.md\n", gitignore)
+        # Estampe : le timbre de Reprendre a sa place réservée, sans couvrir le titre ni le numéro de page.
+        self.assertIn(".padding(.trailing, 210)", source("Library/EstampeHome.swift"))
         for card in ("EstampeCard(", "HerbierCard(", "VermillonCard("):
             self.assertIn("AnalysisProgressLine(", home.split(card, 1)[1].split("case .", 1)[0])
         self.assertIn("if home?.isList == true {\n                Image(systemName: \"book.fill\")", home)

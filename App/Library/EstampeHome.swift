@@ -286,6 +286,8 @@ struct EstampeDock: View {
                     Text(verbatim: "p. \(document.pageLabel(document.lastPageIndex)) / \(document.pageLabel(document.pageCount - 1))")
                         .font(Estampe.cochin(22)).foregroundStyle(Estampe.ink.opacity(0.8)).fixedSize()
                 }
+                // Place du timbre décoratif : il couvrait la fin du titre et le numéro de page.
+                .padding(.trailing, 210)
                 HomeSkinProgress(skin: .estampe, value: document.readingProgress, height: 5).frame(maxWidth: 300)
                 Spacer(minLength: 4)
                 HStack(spacing: 10) {
@@ -301,7 +303,9 @@ struct EstampeDock: View {
         }
         .padding(.horizontal, 30).padding(.vertical, 20)
         .estampeFrame()
-        .overlay(alignment: .topTrailing) { EstampePrint(file: "estampe-starburster.png", width: 140).padding(.top, 34).padding(.trailing, 70) }
+        .overlay(alignment: .topTrailing) {
+            if !resumeCollapsed { EstampePrint(file: "estampe-starburster.png", width: 140).padding(.top, 34).padding(.trailing, 50) }
+        }
         .frame(maxWidth: .infinity)
     }
 

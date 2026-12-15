@@ -33,4 +33,6 @@ __pycache__/
 .vibeflow/
 
 # Images et films des thèmes : œuvres de tiers, gardées hors du dépôt tant que NOxygen59 n'a pas tranché leur publication
-/App/Themes/
+/App/Themes/*
+# Seul fichier gardé : le dossier doit exister pour que l'app compile sans les images.
+!/App/Themes/LISEZ-MOI.md
