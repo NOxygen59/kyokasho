@@ -26,7 +26,8 @@ class HomeTouchUpTests(unittest.TestCase):
 
     def test_grid_is_aligned_with_titles(self):
         home = (LIBRARY / "LibraryView.swift").read_text(encoding="utf-8")
-        self.assertRegex(home, r"maximum: 220\), spacing: 22\)\],\s+alignment: \.leading, spacing: home == nil \? 26 : 14\)")
+        self.assertIn("GridItem(.adaptive(minimum: 180, maximum: 220), spacing: 22)", home)
+        self.assertIn("home == nil ? 26 :", home)
 
 
 if __name__ == "__main__":

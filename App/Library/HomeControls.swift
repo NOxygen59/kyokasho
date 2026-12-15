@@ -6,19 +6,50 @@ import SwiftUI
 
 /// Accueil à mise en page propre d'un thème (14/12/2026). Koï garde la sienne (`ThemeScene`).
 enum HomeLook: String {
-    case chrome
+    case chrome, azur
 
-    var skin: HomeSkin { .chrome }
-    /// Cartes de la grille : largeur la plus petite, et écarts.
-    var cardWidth: CGFloat { 240 }
+    var skin: HomeSkin {
+        switch self {
+        case .chrome: .chrome
+        case .azur: .azur
+        }
+    }
+    /// Cartes de la grille : largeur la plus petite et la plus grande.
+    var cardWidth: CGFloat { self == .azur ? 238 : 240 }
+    var cardMaxWidth: CGFloat { self == .azur ? 300 : 320 }
+    /// Reprendre et réviser fixés en bas de l'écran, comme Koï ; sinon dans l'en-tête.
+    var hasDock: Bool { self == .azur }
+
+    /// Fond fixe, derrière la liste qui défile.
+    @ViewBuilder var backdrop: some View {
+        if self == .azur { AzurBackdrop() }
+    }
+
+    /// Décalage vertical d'une carte : les cartes d'« Azur » ondulent sur la ligne.
+    func wave(_ index: Int, columns: Int) -> CGFloat {
+        guard self == .azur, columns > 1 else { return 0 }
+        // Distance au milieu de la ligne : 0 au centre, 12 à côté, 34 aux bords (maquette : 394, 406, 428).
+        let distance = abs(Double(index % columns) - Double(columns - 1) / 2)
+        return distance < 0.5 ? 0 : distance <= 1 ? 12 : 34
+    }
     /// Marge de la page, de chaque côté.
     static let margin: CGFloat = 36
-    /// Décalage des repères posés sur une carte (catégorie, sélection), quand la couverture a un cadre.
-    var markInset: CGFloat { 9 }
+    /// Décalage des repères posés sur une carte : à gauche la catégorie, à droite la sélection et « Ouvert ».
+    func markInset(leading: Bool) -> EdgeInsets {
+        switch self {
+        case .chrome: EdgeInsets(top: 9, leading: 9, bottom: 9, trailing: 9)
+        // Dans l'arche : la catégorie au pied du ciel, les repères de droite sous la courbe.
+        case .azur: leading ? EdgeInsets(top: 168, leading: 150, bottom: 0, trailing: 0) : EdgeInsets(top: 40, leading: 0, bottom: 0, trailing: 34)
+        }
+    }
 }
 
 extension Theme {
     var home: HomeLook? { HomeLook(rawValue: id) }
+}
+
+private struct HomeCardIndexKey: EnvironmentKey {
+    static let defaultValue = 0
 }
 
 private struct HomeLookKey: EnvironmentKey {
@@ -30,6 +61,12 @@ extension EnvironmentValues {
     var homeLook: HomeLook? {
         get { self[HomeLookKey.self] }
         set { self[HomeLookKey.self] = newValue }
+    }
+
+    /// Rang d'une carte dans sa section (« Azur » le montre en grand).
+    var homeCardIndex: Int {
+        get { self[HomeCardIndexKey.self] }
+        set { self[HomeCardIndexKey.self] = newValue }
     }
 }
 
@@ -48,6 +85,8 @@ struct HomeSkin {
     let radius: CGFloat
     /// Rayon du cadre d'une couverture.
     let coverRadius: CGFloat
+    /// Halo autour des panneaux, ou rien.
+    var ring: Color?
 }
 
 /// Données et commandes de l'accueil, prêtes à être posées dans la mise en page d'un thème.
@@ -95,7 +134,8 @@ struct HomeContent {
 extension View {
     func homePanel(_ skin: HomeSkin, radius: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return background(shape.fill(skin.panel)).overlay { shape.strokeBorder(skin.edge, lineWidth: Atelier.border(1)).allowsHitTesting(false) }
+        return background(shape.fill(skin.panel)).background(shape.stroke(skin.ring ?? .clear, lineWidth: Atelier.border(10)))
+            .overlay { shape.strokeBorder(skin.edge, lineWidth: Atelier.border(1)).allowsHitTesting(false) }
     }
 }
 
@@ -381,4 +421,29 @@ struct GlyphText<Fallback: View>: View {
             fallback()
         }
     }
+}
+
+/// Étoile à quatre branches creusées.
+struct HomeSparkle: Shape {
+    func path(in rect: CGRect) -> Path {
+        let c = CGPoint(x: rect.midX, y: rect.midY), r = rect.width / 2, k = r * 0.14
+        var path = Path()
+        path.move(to: CGPoint(x: c.x, y: c.y - r))
+        path.addQuadCurve(to: CGPoint(x: c.x + r, y: c.y), control: CGPoint(x: c.x + k, y: c.y - k))
+        path.addQuadCurve(to: CGPoint(x: c.x, y: c.y + r), control: CGPoint(x: c.x + k, y: c.y + k))
+        path.addQuadCurve(to: CGPoint(x: c.x - r, y: c.y), control: CGPoint(x: c.x - k, y: c.y + k))
+        path.addQuadCurve(to: CGPoint(x: c.x, y: c.y - r), control: CGPoint(x: c.x - k, y: c.y - k))
+        return path
+    }
+}
+
+/// Document avec son rang dans sa section, pour les cartes qui le montrent.
+struct RankedDocument: Identifiable {
+    let index: Int
+    let document: LibraryDocument
+    var id: String { document.id }
+}
+
+extension LibrarySections.Section {
+    var ranked: [RankedDocument] { documents.enumerated().map { RankedDocument(index: $0.offset, document: $0.element) } }
 }

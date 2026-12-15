@@ -79,8 +79,8 @@ struct ChromeHeader: View {
                     .mockupEgg("chrome").offset(x: width - (wide ? 1366 : 1024) + art.minX - HomeLook.margin, y: art.minY)
             }
             Group {
-                Sparkle().fill(HomeSkin.light.opacity(0.9)).frame(width: 44, height: 44).offset(x: wide ? 526 : 570, y: wide ? 168 : 130)
-                Sparkle().fill(HomeSkin.light.opacity(0.7)).frame(width: 18, height: 18).offset(x: wide ? 503 : 548, y: wide ? 227 : 187)
+                HomeSparkle().fill(HomeSkin.light.opacity(0.9)).frame(width: 44, height: 44).offset(x: wide ? 526 : 570, y: wide ? 168 : 130)
+                HomeSparkle().fill(HomeSkin.light.opacity(0.7)).frame(width: 18, height: 18).offset(x: wide ? 503 : 548, y: wide ? 227 : 187)
             }
             .offset(x: -HomeLook.margin).allowsHitTesting(false)
         }
@@ -129,19 +129,6 @@ struct ChromeHeader: View {
     }
 }
 
-/// Étoile à quatre branches creusées.
-private struct Sparkle: Shape {
-    func path(in rect: CGRect) -> Path {
-        let c = CGPoint(x: rect.midX, y: rect.midY), r = rect.width / 2, k = r * 0.14
-        var path = Path()
-        path.move(to: CGPoint(x: c.x, y: c.y - r))
-        path.addQuadCurve(to: CGPoint(x: c.x + r, y: c.y), control: CGPoint(x: c.x + k, y: c.y - k))
-        path.addQuadCurve(to: CGPoint(x: c.x, y: c.y + r), control: CGPoint(x: c.x + k, y: c.y + k))
-        path.addQuadCurve(to: CGPoint(x: c.x - r, y: c.y), control: CGPoint(x: c.x - k, y: c.y + k))
-        path.addQuadCurve(to: CGPoint(x: c.x, y: c.y - r), control: CGPoint(x: c.x - k, y: c.y - k))
-        return path
-    }
-}
 
 /// Reprendre et réviser. Chacun se replie en pilule ; le choix est partagé avec les autres accueils.
 private struct ChromeBlocks: View {
@@ -214,18 +201,23 @@ private struct ChromeBlocks: View {
                     .accessibilityLabel(Text("Reprendre « \(document.title) »"))
                 HomeIcon(skin: skin, icon: "xmark", label: close) { ResumeRow.remove(document, model: model) }
                 Spacer(minLength: 0)
-                ForEach(content.resume.dropFirst().prefix(3)) { other in
-                    Button { model.openDocumentId = other.id } label: {
-                        ResumeCover(document: other, width: 37, height: 52, radius: 2).frame(width: 44, height: 52).contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressScale())
-                    .contextMenu {
-                        Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
-                            Label(model.tabs.ids.contains(other.id) ? "Fermer l'onglet" : "Retirer de Reprendre", systemImage: "xmark")
+                // Tous les livres ouverts : au-delà de trois, la ligne défile (relecture Codex de c20f291).
+                let covers = HStack(spacing: 0) {
+                    ForEach(content.resume.dropFirst()) { other in
+                        Button { model.openDocumentId = other.id } label: {
+                            ResumeCover(document: other, width: 37, height: 52, radius: 2).frame(width: 44, height: 52).contentShape(Rectangle())
                         }
+                        .buttonStyle(PressScale())
+                        .contextMenu {
+                            Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
+                                Label(model.tabs.ids.contains(other.id) ? "Fermer l'onglet" : "Retirer de Reprendre", systemImage: "xmark")
+                            }
+                        }
+                        .accessibilityLabel(Text("Reprendre « \(other.title) »"))
                     }
-                    .accessibilityLabel(Text("Reprendre « \(other.title) »"))
                 }
+                ViewThatFits(in: .horizontal) { covers; ScrollView(.horizontal, showsIndicators: false) { covers } }
+                    .frame(maxWidth: 3 * 44, alignment: .trailing)
             }
         }
         .padding(.horizontal, 26).padding(.vertical, 18)
