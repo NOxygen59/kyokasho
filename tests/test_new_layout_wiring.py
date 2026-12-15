@@ -143,7 +143,8 @@ class NewLayoutWiringTests(unittest.TestCase):
         # « Azur » et « Blason » partagent leurs cartes et leur dock (ArchHome).
         # « Sceau » écrit sa révision à sa façon (« cartes à collecter »).
         for files in (("ChromeHome",), ("AzurHome", "ArchHome"), ("BlasonHome", "ArchHome"), ("RoseHome",), ("OverdriveHome",),
-                      ("CorbeauHome",), ("AquarelleHome",), ("TokyoHome",), ("SceauHome",)):
+                      ("CorbeauHome",), ("AquarelleHome",), ("TokyoHome",), ("SceauHome",),
+                      ("EstampeHome",), ("HerbierHome",), ("VermillonHome",)):
             page = "".join(source(f"Library/{name}.swift") for name in files)
             label = '"cartes à collecter"' if files == ("SceauHome",) else "HomeDock.reviewLabel(count)"
             for part in ("HomeTabs(", "HomeSystem(", "HomeFilters(", "HomeSpaces(", "HomeTools(", "HomeFolders(",
@@ -160,7 +161,8 @@ class NewLayoutWiringTests(unittest.TestCase):
         for name, part in (("ArchHome", "private var sky: some View"), ("RoseHome", "private var band: some View"),
                            ("OverdriveHome", "private var stripes: some View"), ("CorbeauHome", "struct StampImage: View"),
                            ("AquarelleHome", "struct AquarelleBackdrop: View"), ("TokyoHome", "struct TokyoBackdrop: View"),
-                           ("SceauHome", "private struct SceauLogo: View"), ("SceauHome", "private struct SceauSoul: View")):
+                           ("SceauHome", "private struct SceauLogo: View"), ("SceauHome", "private struct SceauSoul: View"),
+                           ("EstampeHome", "struct EstampeBackdrop: View"), ("HerbierHome", "struct HerbierBackdrop: View")):
             self.assertIn(".allowsHitTesting(false)", source(f"Library/{name}.swift").split(part, 1)[1])
         # Rang des cartes à la racine et dans un dossier (relecture Codex de 19dfd5a).
         self.assertEqual(home.count("rankedCard(item.document, index: item.index, home: home, columns: columns)"), 2)
@@ -178,6 +180,14 @@ class NewLayoutWiringTests(unittest.TestCase):
             self.assertIn(".overlay(alignment: .top", egg.split("\n")[1])
         self.assertIn("listRow\n                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id)", home)
         self.assertIn("drive && home?.isList != true ? 46 : 8", home)
+        # Lot 5 : « Estampe » garde sa colonne en portrait ; la page a une largeur imposée (sinon l'en-tête la poussait
+        # hors de l'écran) ; la catégorie écrite dans la carte remplace la pastille.
+        controls_src = source("Library/HomeControls.swift")
+        self.assertLess(controls_src.index("if self == .estampe { return Estampe.side }"), controls_src.index("guard width >= 1180 else { return 0 }"))
+        self.assertIn(".frame(width: width - side)", home)
+        self.assertIn(".opacity(hiddenInList && home?.writesCategory == true ? 0 : 1)", home)
+        for card in ("EstampeCard(", "HerbierCard(", "VermillonCard("):
+            self.assertIn("AnalysisProgressLine(", home.split(card, 1)[1].split("case .", 1)[0])
         self.assertIn("if home?.isList == true {\n                Image(systemName: \"book.fill\")", home)
         self.assertIn("!(hasSide && home.dockInSide)", home)
         # Zones touchables de 44 points.

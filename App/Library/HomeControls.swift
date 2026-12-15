@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Accueil à mise en page propre d'un thème (14/12/2026). Koï garde la sienne (`ThemeScene`).
 enum HomeLook: String {
-    case chrome, azur, blason, rose, overdrive, corbeau, aquarelle, tokyo, sceau
+    case chrome, azur, blason, rose, overdrive, corbeau, aquarelle, tokyo, sceau, estampe, herbier, vermillon
 
     var skin: HomeSkin {
         switch self {
@@ -19,11 +19,16 @@ enum HomeLook: String {
         case .aquarelle: .aquarelle
         case .tokyo: .tokyo
         case .sceau: .sceau
+        case .estampe: .estampe
+        case .herbier: .herbier
+        case .vermillon: .vermillon
         }
     }
     /// Cartes de la grille : largeur la plus petite et la plus grande.
     /// Liste (« Corbeau », « Aquarelle ») : une seule colonne, chaque document est une ligne.
     var isList: Bool { [.corbeau, .aquarelle, .tokyo, .sceau].contains(self) }
+    /// La carte écrit elle-même la catégorie (listes, « Estampe ») : pas de pastille par-dessus.
+    var writesCategory: Bool { isList || self == .estampe || self == .herbier || self == .vermillon }
     var cardWidth: CGFloat {
         switch self {
         case .chrome: 240
@@ -31,9 +36,12 @@ enum HomeLook: String {
         case .blason: 232
         case .rose, .overdrive: 244
         case .corbeau, .aquarelle, .tokyo, .sceau: 360
+        case .estampe: 200
+        case .herbier: 280
+        case .vermillon: 246
         }
     }
-    var cardMaxWidth: CGFloat { self == .chrome ? 320 : isList ? .infinity : 300 }
+    var cardMaxWidth: CGFloat { self == .chrome ? 320 : self == .estampe ? 232 : self == .herbier ? 340 : self == .vermillon ? 330 : isList ? .infinity : 300 }
     /// Écart entre deux cartes d'une ligne.
     var cardGap: CGFloat {
         switch self {
@@ -43,14 +51,19 @@ enum HomeLook: String {
         case .rose: 18
         case .overdrive: 14
         case .corbeau, .aquarelle, .tokyo, .sceau: 0
+        case .estampe: 26
+        case .herbier: 16
+        case .vermillon: 16
         }
     }
     /// Reprendre (et parfois la révision) fixé en bas de l'écran comme Koï ; sinon dans l'en-tête.
-    var hasDock: Bool { [.azur, .blason, .corbeau, .tokyo, .sceau].contains(self) }
+    var hasDock: Bool { [.azur, .blason, .corbeau, .tokyo, .sceau, .estampe, .herbier].contains(self) }
     /// Hauteur du dock, pour la place réservée sous le dernier document.
-    var dockHeight: CGFloat { self == .corbeau ? 260 : self == .tokyo ? 190 : self == .sceau ? 330 : ArchDock.height }
+    var dockHeight: CGFloat { self == .corbeau ? 260 : self == .tokyo ? 190 : self == .sceau ? 330 : self == .estampe ? EstampeDock.height : self == .herbier ? HerbierDock.height : ArchDock.height }
     /// Colonne fixe à gauche de la page (« Corbeau » en paysage), ou 0.
     func sideWidth(for width: CGFloat) -> CGFloat {
+        // « Estampe » garde sa colonne dans les deux orientations.
+        if self == .estampe { return Estampe.side }
         guard width >= 1180 else { return 0 }
         return self == .corbeau ? Corbeau.side : self == .tokyo ? Tokyo.side : self == .sceau ? Sceau.side : 0
     }
@@ -71,6 +84,9 @@ enum HomeLook: String {
         case .aquarelle: AquarelleBackdrop()
         case .tokyo: TokyoBackdrop()
         case .sceau: SceauBackdrop()
+        case .estampe: EstampeBackdrop()
+        case .herbier: HerbierBackdrop()
+        case .vermillon: Vermillon.red.ignoresSafeArea().allowsHitTesting(false)
         }
     }
 
@@ -97,6 +113,11 @@ enum HomeLook: String {
         case .aquarelle: leading ? EdgeInsets(top: 44, leading: 0, bottom: 0, trailing: 0) : EdgeInsets(top: 4, leading: 0, bottom: 0, trailing: 0)
         case .tokyo: leading ? EdgeInsets(top: 44, leading: 0, bottom: 0, trailing: 0) : EdgeInsets(top: 6, leading: 0, bottom: 0, trailing: 6)
         case .sceau: leading ? EdgeInsets(top: 44, leading: 0, bottom: 0, trailing: 0) : EdgeInsets(top: 6, leading: 0, bottom: 0, trailing: 6)
+        // Sur l'estampe, sous le fil.
+        case .estampe: EdgeInsets(top: 22, leading: 0, bottom: 0, trailing: 0)
+        case .herbier: EdgeInsets(top: 14, leading: 14, bottom: 0, trailing: 14)
+        // Sous le trait noir, à gauche de la couverture.
+        case .vermillon: EdgeInsets(top: 10, leading: 0, bottom: 0, trailing: 92)
         }
     }
 }
@@ -339,8 +360,17 @@ struct HomeTabs: View {
 struct HomeSystem: View {
     let content: HomeContent
     let skin: HomeSkin
+    /// Deux par deux, dans la colonne étroite d'« Estampe ».
+    var grid = false
     var body: some View {
-        HStack(spacing: 2) {
+        if grid {
+            LazyVGrid(columns: [GridItem(.fixed(44), spacing: 4), GridItem(.fixed(44))], spacing: 4) { icons }.frame(width: 92)
+        } else {
+            HStack(spacing: 2) { icons }
+        }
+    }
+
+    @ViewBuilder private var icons: some View {
             if let conversations = content.conversations {
                 HomeIcon(skin: skin, icon: "bubble.left.and.bubble.right", label: String(localized: "Conversations"), action: conversations)
             }
@@ -354,7 +384,6 @@ struct HomeSystem: View {
                     }
                 }
             HomeIcon(skin: skin, icon: "gearshape", label: String(localized: "Réglages"), action: content.settings)
-        }
     }
 }
 

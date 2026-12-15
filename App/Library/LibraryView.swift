@@ -477,14 +477,26 @@ struct LibraryView: View {
     private func homePage(_ home: HomeLook, width: CGFloat, top: CGFloat) -> some View {
         let side = home.sideWidth(for: width)
         return HStack(spacing: 0) {
-            if side > 0, home == .tokyo { TokyoSide(content: homeContent, top: top) } else if side > 0, !home.sideOnRight { CorbeauSide(content: homeContent, top: top) }
+            if side > 0, !home.sideOnRight { homeSide(home, top: top) }
+            // Largeur imposée : un en-tête trop large poussait la page hors de l'écran (Estampe en portrait).
             main(home: home, width: width - side, top: top, hasSide: side > 0).padding(.horizontal, HomeLook.margin - 6)
+                .frame(width: width - side)
             if side > 0, home.sideOnRight { SceauSide(content: homeContent, top: top) }
         }
         .environment(\.homeHasSide, side > 0)
         .environment(\.homeWide, width >= 1180)
         .ignoresSafeArea(.container, edges: [.top, .bottom])
         .background { home.backdrop }
+    }
+
+    /// Colonne fixe de gauche du thème.
+    @ViewBuilder
+    private func homeSide(_ home: HomeLook, top: CGFloat) -> some View {
+        switch home {
+        case .tokyo: TokyoSide(content: homeContent, top: top)
+        case .estampe: EstampeSide(content: homeContent, top: top)
+        default: CorbeauSide(content: homeContent, top: top)
+        }
     }
 
     @ViewBuilder
@@ -499,12 +511,15 @@ struct LibraryView: View {
         case .aquarelle: AquarelleHeader(content: homeContent, width: width, top: top)
         case .tokyo: TokyoHeader(content: homeContent, width: width, top: top)
         case .sceau: SceauHeader(content: homeContent, width: width, top: top)
+        case .estampe: EstampeHeader(content: homeContent, width: width, top: top)
+        case .herbier: HerbierHeader(content: homeContent, width: width, top: top)
+        case .vermillon: VermillonHeader(content: homeContent, width: width, top: top)
         }
     }
 
     private func homeDock(_ home: HomeLook, width: CGFloat) -> some View {
         Group {
-            if home == .corbeau { CorbeauDock(content: homeContent, width: width).padding(.horizontal, 6) } else if home == .tokyo { TokyoDock(content: homeContent).padding(.horizontal, 6) } else if home == .sceau { SceauDock(content: homeContent).padding(.horizontal, 6) } else { ArchDock(look: home, content: homeContent, width: width) }
+            if home == .corbeau { CorbeauDock(content: homeContent, width: width).padding(.horizontal, 6) } else if home == .tokyo { TokyoDock(content: homeContent).padding(.horizontal, 6) } else if home == .sceau { SceauDock(content: homeContent).padding(.horizontal, 6) } else if home == .estampe { EstampeDock(content: homeContent, width: width).padding(.horizontal, 6) } else if home == .herbier { HerbierDock(content: homeContent, width: width).padding(.horizontal, 6) } else { ArchDock(look: home, content: homeContent, width: width) }
         }
             .padding(.horizontal, 6).padding(.bottom, 34)
             .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -1731,7 +1746,7 @@ private struct HomeMarkInset: ViewModifier {
     /// Les lignes de liste écrivent déjà la catégorie sous le titre.
     var hiddenInList = false
     func body(content: Content) -> some View {
-        content.padding(home?.markInset(leading: leading) ?? EdgeInsets()).opacity(hiddenInList && home?.isList == true ? 0 : 1)
+        content.padding(home?.markInset(leading: leading) ?? EdgeInsets()).opacity(hiddenInList && home?.writesCategory == true ? 0 : 1)
     }
 }
 
@@ -1753,6 +1768,15 @@ struct DocumentCard: View {
             case .chrome:
                 ChromeCard(document: document, image: image)
                     .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 4) }
+            case .vermillon:
+                VermillonCard(document: document, image: image, index: index)
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 14).padding(.bottom, 4) }
+            case .herbier:
+                HerbierCard(document: document, image: image, index: index)
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 6) }
+            case .estampe:
+                EstampeCard(document: document, image: image, index: index)
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.bottom, -6) }
             case .sceau, .tokyo, .aquarelle, .corbeau:
                 listRow
                     .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 16).padding(.bottom, 4) }
