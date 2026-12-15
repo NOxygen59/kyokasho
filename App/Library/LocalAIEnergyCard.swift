@@ -9,6 +9,10 @@ import SwiftUI
 struct LocalAIEnergyCard: View {
     static let acknowledgedKey = "ai.energyNoticeAcknowledged"
 
+    /// Accueil d'un thème : sans fond (`plain`), ou sur le panneau du thème.
+    var plain = false
+    var skin: HomeSkin?
+
     @AppStorage(LocalAIEnergyCard.acknowledgedKey) private var acknowledged = false
     @ObservedObject private var center = AITaskCenter.shared
     @ObservedObject private var analysis = DocumentAnalysisService.shared
@@ -35,17 +39,23 @@ struct LocalAIEnergyCard: View {
             case .hidden:
                 EmptyView()
             case .general:
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("IA locale et batterie", systemImage: "bolt.batteryblock")
-                        .font(Atelier.font(13, weight: .semibold)).foregroundStyle(Atelier.Tint.ai)
-                    Text("Les modèles d'IA locaux (OvisOCR2, GLM-OCR, Qwen) font travailler la puce à plein : la batterie baisse vite et l'iPad chauffe. Branche-le pour les longues analyses.")
-                        .font(Atelier.font(12)).foregroundStyle(Atelier.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Compris") { acknowledged = true }
-                        .font(Atelier.font(12, weight: .semibold))
+                // Large : une ligne discrète ; colonne étroite : le bouton passe dessous.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) {
+                        message(lines: 1).fixedSize()
+                        Spacer(minLength: 0)
+                        dismiss
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        message(lines: nil)
+                        dismiss
+                    }
+                    // Sur le panneau arrondi d'un thème, le texte collait au bord du haut (NOxygen59, 15/12/2026).
+                    .padding(.top, skin == nil || plain ? 0 : 12)
                 }
-                .padding(12)
-                .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
+                .padding(.leading, plain ? 4 : 14).padding(.trailing, 6).padding(.vertical, skin == nil ? 4 : 0)
+                .modifier(Frame(plain: plain, skin: skin))
+                .transition(.opacity)
             case .activeOnBattery:
                 Label("IA locale en cours sur batterie", systemImage: "bolt.batteryblock")
                     .font(Atelier.font(12, weight: .semibold)).foregroundStyle(Atelier.Tint.ai)
@@ -64,7 +74,33 @@ struct LocalAIEnergyCard: View {
         }
     }
 
+    private struct Frame: ViewModifier {
+        let plain: Bool
+        let skin: HomeSkin?
+        func body(content: Content) -> some View {
+            if plain { content } else if let skin { content.homePanel(skin, radius: skin.radius) } else {
+                content.background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
+            }
+        }
+    }
+
     private func updateBattery() {
         onBattery = UIDevice.current.batteryState == .unplugged
+    }
+
+    private func message(lines: Int?) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "bolt.batteryblock").font(Atelier.font(17, weight: .semibold)).foregroundStyle(Atelier.Tint.ai)
+            Text("L'IA locale chauffe l'iPad et vide vite la batterie : branche-le pour les longues analyses.")
+                .font(Atelier.font(13, weight: .medium)).foregroundStyle(Atelier.textPrimary).lineLimit(lines)
+        }
+    }
+
+    private var dismiss: some View {
+        Button { withAnimation(.easeOut(duration: 0.2)) { acknowledged = true } } label: {
+            Text("Compris").font(Atelier.font(13, weight: .bold)).foregroundStyle(Atelier.Tint.read)
+                .padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(PressScale())
     }
 }

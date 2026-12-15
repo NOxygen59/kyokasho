@@ -66,7 +66,7 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertIn("book.capabilities.chat", source)
         self.assertIn("if !deleted.isEmpty, model.libraryLoaded {", source)
         self.assertIn("window.listing && ownerUnlocked && model.openDocumentId == nil", LAYER)
-        self.assertEqual(LIBRARY.count("if ownerUnlocked {"), 2)
+        self.assertEqual(LIBRARY.count("if ownerUnlocked {"), 3)  # colonne, barre compacte, accueil illustré
         # Pendant une réponse : ni changement de conversation, ni suppression de celle qui s'écrit.
         self.assertIn("guard answering == nil, !loading, !clearing else {\n                library.shown[key] = selectedConversation", CHAT)
         self.assertIn("guard !pending.contains(where: library.isAnswering) else", source)
@@ -111,6 +111,8 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertEqual(screen.count("side == .study && studyTab == .chat"), 2)
         body = display[display.index("func setSinglePageForChat("):display.index("func update(settings")]
         self.assertIn("if pdf != nil, before.layout == .double { currentSourcePage = page }", body)
+        # Le retour en double page recadre avant d'aller à la page : `go` annule le recadrage différé.
+        self.assertLess(body.index("pdfView.fitToPage()"), body.index("go(toSource: page, animated: false)"))
         for writer in ("persist", "setDocumentOverride", "updateSettings", "UserDefaults"):
             self.assertNotIn(writer, body)
 

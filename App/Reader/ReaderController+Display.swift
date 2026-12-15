@@ -400,8 +400,14 @@ extension ReaderController {
         }
     }
 
+    /// Un fond choisi pour ce document, même identique à celui d'origine, passe avant le décor du thème.
+    var showsThemeDecor: Bool { document.settingsOverride.background == nil && ThemeScene.readerActive(settings) }
+
     func applyTone() {
-        pdfView.backgroundColor = settings.background.uiColor
+        // Thème illustré : la page est posée sur le décor, dessiné dessous par `ReaderScreen`.
+        let decor = showsThemeDecor
+        pdfView.isOpaque = !decor
+        pdfView.backgroundColor = decor ? .clear : settings.background.uiColor
     }
 
     /// Pages « Auto » (par défaut) : portrait = une page, paysage = double page. « Simple » ou « Double » choisis :
@@ -429,7 +435,11 @@ extension ReaderController {
         // Double page : l'autre page a pu être choisie dans le panneau. Une reconstruction repart de la page courante.
         if pdf != nil, before.layout == .double { currentSourcePage = page }
         update(settings: model.readerDefaults.applying(document.settingsOverride))
-        if pdf != nil, !isBuilding, settings != before { go(toSource: page, animated: false) }
+        guard pdf != nil, !isBuilding, settings != before else { return }
+        // Recadrer tout de suite : `go` annule le recadrage différé de `update`, et la double page gardait le zoom de la
+        // page simple, coupée à droite (retour de NOxygen59, 14/12/2026).
+        pdfView.fitToPage()
+        go(toSource: page, animated: false)
     }
 
     func update(settings newSettings: ReaderSettings) {
@@ -482,6 +492,8 @@ extension ReaderController {
             if let error { Diagnostics.failure("reglages_livre_non_enregistres", zone: .lecteur, error: error, documentId: id) }
         }) { try $0.updateSettings(documentId: id, from: previous, to: new) }
         update(settings: model.readerDefaults.applying(override))
+        // Même couleur, mais choisie : les réglages n'ont pas changé, le décor si.
+        if previous.background != new.background { applyTone() }
     }
 
     /// Moteur choisi dans « Texte du livre » : la copie du lecteur ne change qu'après l'écriture ; `false` : refusée.

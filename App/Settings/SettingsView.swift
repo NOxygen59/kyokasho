@@ -162,6 +162,8 @@ struct ReaderSettingsSections: View {
                 Text("Blanc").tag(ReaderSettings.Background.white)
                 Text("Sépia").tag(ReaderSettings.Background.sepia)
             }
+            // Revenir exprès à la couleur d'origine est un choix : le décor du thème ne la remplace plus.
+            .onChange(of: settings.background) { if $0 == ReaderSettings().background { UserDefaults.standard.set(false, forKey: ThemeScene.readerKey) } }
             Toggle("Rogner les marges blanches", isOn: $settings.autoCrop)
             Toggle("Couper les doubles pages scannées", isOn: $settings.splitWidePages)
         } header: {

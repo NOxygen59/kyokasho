@@ -3,6 +3,28 @@
 
 # Styles de l'app : jetons et inventaire
 
+**14/12/2026 — un seul choix, décision de NOxygen59 :** 22 thèmes complets (`Theme.all`). Chaque `Theme` porte ses
+couleurs **et** son `AppStyle` ; `AppStyle.current` est celui du thème choisi. Plus de style et de palette à combiner, plus
+de liste `AppStyle.all` ni `featured`. Shōwa est retiré. `ThemeMigration` convertit les anciens choix enregistrés.
+Les sections datées d'avant le 14/12/2026 ci-dessous restent comme historique.
+
+### Thèmes illustrés (14/12/2026)
+
+| Élément | Rôle |
+|---|---|
+| `ThemeScene` (`ThemeArt.swift`) | composition d'un thème : image du bandeau, cartes du bas, images de droite (`side`), décor du lecteur. Koï seul ; les autres thèmes ont leur propre mise en page (`HomeLook`) |
+| `HomeLook`, `HomeContent`, `HomeSkin` (`HomeControls.swift`) | accueils à mise en page propre. `HomeContent` porte une fois toutes les données et commandes ; `HomeSkin`, les couleurs des commandes ; chaque thème n'écrit que sa disposition et sa carte : `ChromeHome`, `RoseHome`, `OverdriveHome` (Reprendre et révision dans l'en-tête), `AzurHome`, `BlasonHome` (cartes en arches et dock fixé en bas, communs dans `ArchHome.swift` : `ArchCard`, `ArchDock`, `ArchShape`), `CorbeauHome`, `AquarelleHome`, `TokyoHome`, `SceauHome` (liste en une colonne, `HomeLook.isList` ; en paysage, colonne fixe de Corbeau et Tokyo à gauche, de Sceau à droite, `sideWidth`, `sideOnRight` ; décor de liste par `HomeGridRoom`), `EstampeHome` (colonne fixe à gauche dans les deux orientations, cartes « estampes suspendues »), `HerbierHome` (planches et dock à blocs décalés), `VermillonHome` (devise géante, Reprendre et révision en gélules dans l'en-tête) ; `writesCategory` : la carte écrit sa catégorie, la pastille est masquée. `LiningFont` : police nommée à chiffres à hauteur de capitale ; `HomeGlow` : halo flou sans ombre en dur |
+| `GlyphText`, `GlyphNumber` | titres et chiffres en images, pour une police absente d'iOS ; sans l'image (chinois, copie publique), police de titre du thème |
+| `HomeDock`, `HomeSide` (`ThemedHome.swift`) | bas de l'accueil : reprise et révision se replient **séparément** en pilules ; colonne de droite : moniteur à place fixe, puis images entières du thème. Trois touchers sur une image, ou sur le titre d'un thème sans accueil illustré : la planche du thème, dans le sens de l'écran (`MockupEgg`, fichiers `<id>-planche-paysage.jpg` et `-portrait.jpg`) |
+| `TrashReminder` | nombre sur la corbeille, « 10+ » au-delà de dix, rappel une fois par lancement |
+| `ThemedHome.swift` | briques de l'accueil illustré ; affiché à partir de 760 pt et avec les motifs actifs, sinon l'accueil habituel |
+| `appearance.readerDecor` | « Décor autour des pages » : images sous les pages du lecteur, jamais devant une commande ; une couleur de fond choisie pour la lecture passe avant |
+| `LaunchFilm` | film de lancement du thème (une seconde environ), une fois par lancement, passé d'un toucher ; absent avec « Réduire les animations » ou si le fichier manque |
+| `AppStyle.titleFace` | police du titre : système, système élargie, ou police nommée d'iOS (repli système si elle manque) |
+
+Images et films vivent dans `App/Themes/`, **ignoré par Git** : œuvres de tiers, dépôt public. Sans ce dossier, l'app se
+construit et s'affiche, sans images ni films. Ne pas poser `fontDesign` à la racine : il remplace les polices nommées.
+
 **05/11/2026 — sélection resserrée sur décision de NOxygen59 :** huit univers principaux, 23 identifiants conservés pour compatibilité. Motifs, aperçus et silhouettes de panneaux retravaillés ; voir [la refonte des thèmes](REFONTE-THEMES-2026-11-05.md). Les tableaux historiques ci-dessous ne décrivent pas tous le nouveau sélecteur.
 
 
@@ -54,13 +76,12 @@ dessins, les furigana dessinés sur la page, les fichiers exportés.
 | `AppStyle.panelFill` | fond des panneaux `AtelierPanel` : plein, ou verre flouté (plus coûteux en GPU) | plein |
 | `AppStyle.panelEdge` / `.atelierGlow(_:)` | bord des panneaux : trait fin, encre pleine, ou néon de la couleur de lecture | trait fin |
 | `.atelierSheet()` | fenêtre d'iOS habillée (#44) : fond du thème, coins du style (arrondis d'iOS pour Atelier) ; iOS 16.4 et plus, sinon apparence d'iOS | appliquée aux Réglages et aux feuilles du lecteur (pagination et réglages du document, recherche, IA, cartes) |
-| `AppStyle.defaultTheme`, `summary` | palette proposée avec le style (remplaçable), ligne affichée dans le choix | `atelier` |
-| `AppStyle.fontDesign` / `Atelier.font(_:weight:)` | famille du texte latin de l'interface (taille d'origine gardée) ; `atelierFontDesign()` l'applique aux styles de texte iOS dès iOS 16.1 | `.default` |
+| `Atelier.font(_:weight:)` | texte latin de l'interface, police du système pour tous les thèmes | système |
 | `Atelier.scrim` | voile derrière une fenêtre au premier plan | noir |
 
 ### Mesures et typographie
 
-`Atelier.gap` (14), `Atelier.panelWidth` (372) : encore fixes. `Atelier.display(_:)` et `Atelier.label` suivent `fontDesign` ; `Atelier.mono` (chasse fixe) et `Atelier.jp` (Hiragino) gardent leur famille, voulue.
+`Atelier.gap` (14), `Atelier.panelWidth` (372) : encore fixes. `Atelier.display(_:)` suit `titleFace` ; `Atelier.mono` (chasse fixe) et `Atelier.jp` (Hiragino) gardent leur famille, voulue.
 
 Gardes automatiques (`StyleTokensGuardTests`) : aucun nouveau blanc ou noir en dur dans `App/` ; aucun arrondi en dur, sauf les 2 dessins posés sur la page (`ReaderScreen`, `Path(roundedRect:)`) ; aucune ombre ni matière en dur ; aucune épaisseur de bordure en dur, sauf le fond dessiné du thème et un trait posé sur la page.
 

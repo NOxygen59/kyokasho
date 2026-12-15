@@ -23,7 +23,7 @@ class DynamicTypeWiringTests(unittest.TestCase):
 
     def test_same_cap_for_native_text_styles(self):
         design = re.search(r"func atelierFontDesign\(\).*?\n    \}", ATELIER, re.S).group(0)
-        self.assertEqual(design.count("dynamicTypeSize(...DynamicTypeSize.accessibility1)"), 2)
+        self.assertEqual(design.count("dynamicTypeSize(...DynamicTypeSize.accessibility1)"), 1)
 
     def test_size_change_waits_for_reader_and_sheets(self):
         self.assertIn("UIContentSizeCategory.didChangeNotification", THEMES)
@@ -39,7 +39,7 @@ class DynamicTypeWiringTests(unittest.TestCase):
         self.assertIn("if space == nil { applyTextSizeIfIdle() }", show)
 
     def test_library_header_never_truncates_buttons(self):
-        header = re.search(r"private var newHeader: some View \{.*?if currentFolder == nil", LIBRARY, re.S).group(0)
+        header = re.search(r"private var libraryTools: some View \{.*?// MARK: Accueil illustré", LIBRARY, re.S).group(0)
         self.assertIn("ViewThatFits(in: .horizontal)", header)
         self.assertIn("NewLayoutIconButton(icon: icon, label: title", header)
         self.assertIn(".fixedSize() // jamais « Impo… »", header)

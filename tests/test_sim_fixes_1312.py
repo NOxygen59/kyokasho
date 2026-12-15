@@ -68,6 +68,8 @@ class SimulatorFixes(unittest.TestCase):
         chrome = read("Reader/ReaderScreen.swift")
         chrome = chrome[chrome.index("private func newChrome("):chrome.index("private func newActionsCapsule(")]
         self.assertLess(chrome.index("annotationBar(width: barWidth)"), chrome.index("PageFilmstrip(reader: reader)"))
+        # Moniteur affiché : la barre d'Annoter passe dessous, pas derrière (14/12/2026).
+        self.assertIn(".frame(height: annotationToolsShown && capabilities.annotations ? nil : 56, alignment: .top)", chrome)
 
     def test_highlight_starts_where_the_finger_landed(self):
         highlight = read("Reader/ReaderController+OCRHighlight.swift")

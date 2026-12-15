@@ -16,9 +16,8 @@ enum PersonalPadLibrary {
     }
 }
 
-/// Un thème = une palette : fonds, une couleur par fonction, un fond dessiné (`ThemeBackdrop`), et sa variante
-/// (lot 3 des styles, planche choisie par NOxygen59 le 29/10/2026) : **nuit** (fonds sombres, tous les thèmes
-/// d'origine), **clair** ou **sépia** (fonds clairs : interface iOS en mode clair, encres foncées).
+/// Un thème complet : fonds, une couleur par fonction, un fond dessiné (`ThemeBackdrop`), une forme (`AppStyle`), et sa
+/// variante **nuit** (fonds sombres) ou **claire** (interface iOS en mode clair, encres foncées).
 struct Theme: Identifiable, Equatable {
     let id: String
     let name: String
@@ -33,7 +32,7 @@ struct Theme: Identifiable, Equatable {
     let ai: Color
     let cloud: Color
     /// Fond de la bibliothèque et du dictionnaire, dessiné ici (aucune image tierce).
-    var backdrop: Backdrop = .grid
+    var backdrop: Backdrop = .plain
     /// Variante claire (clair, sépia) : mode clair d'iOS et encres ci-dessous inversées.
     var isLight = false
     /// Texte ou icône posé sur une couleur de fonction pleine (noir sur les teintes claires des thèmes nuit).
@@ -45,6 +44,8 @@ struct Theme: Identifiable, Equatable {
     /// Opacités de l'encre pour la légende et l'indication : relevées en clair pour garder 4,5:1 sur les panneaux.
     var secondaryLevel: Double = 0.74
     var tertiaryLevel: Double = 0.60
+    /// Formes, titres et relief : un thème est complet, rien ne se règle à part.
+    var style = AppStyle()
 
     /// Niveaux communs : une légende reste lisible sur le panneau le plus clair.
     var secondaryInk: Color { ink.opacity(secondaryLevel) }
@@ -54,76 +55,191 @@ struct Theme: Identifiable, Equatable {
 
     var atmosphere: String {
         switch id {
-        case "atelier": return String(localized: "Graphite profond · menthe patinée")
+        case "chrome": return String(localized: "Métal liquide · bleu et rose")
+        case "koi": return String(localized: "Timbres et vagues · bleu et rouge")
+        case "estampe": return String(localized: "Papier d'estampe · indigo et brique")
+        case "corbeau": return String(localized: "Noir d'encre · rouge profond")
+        case "overdrive": return String(localized: "Nuit néon · rose et cyan")
+        case "aquarelle": return String(localized: "Brume verte · feuilles et papier")
+        case "herbier": return String(localized: "Planches botaniques · bleu franc")
+        case "tokyo": return String(localized: "Bleu de gare · lignes blanches")
+        case "blason": return String(localized: "Nuit royale · or et bleu")
+        case "rose": return String(localized: "Magenta et violet · affiche tramée")
+        case "vermillon": return String(localized: "Rouge vif · noir d'imprimerie")
+        case "azur": return String(localized: "Plein ciel · nuages et cyan")
+        case "sceau": return String(localized: "Encre noire · rouge et vert acide")
         case "clair": return String(localized: "Papier blanc · encre graphite")
-        case "papier": return String(localized: "Papier washi · encre bleue")
-        case "sepia": return String(localized: "Papier ancien · encre brune")
-        case "brutal": return String(localized: "Crème et encre · couleurs franches")
         case "swiss": return String(localized: "Blanc, noir · rouge suisse")
-        case "synthwave": return String(localized: "Nuit violette · cyan et rose néon")
-        case "terre": return String(localized: "Argile et lin · mousse et rouille")
         case "foret": return String(localized: "Sous-bois · sauge et rouge argile")
         case "braise": return String(localized: "Prune veloutée · cuivre doux")
-        case "sable": return String(localized: "Sable chaud · crème et terre cuite")
-        case "lagon": return String(localized: "Ardoise marine · jaune solaire")
-        case "washi": return String(localized: "Papier fibreux · encre et céladon")
-        case "architecte": return String(localized: "Bleu de Prusse · traits de craie")
         case "interieur": return String(localized: "Chêne fumé · lignes d'intérieur")
         case "soir": return String(localized: "Prune nocturne · lumière ambrée")
-        case "encre": return String(localized: "Encre de charbon · laiton brossé")
-        case "sakura": return String(localized: "Rose poudré · nuit de printemps")
         case "genko": return String(localized: "Feuille d'exercice · cases vertes")
         case "riso": return String(localized: "Trame rose et bleue · impression décalée")
-        case "showa": return String(localized: "Café des années 70 · moutarde et avocat")
-        case "kokuban": return String(localized: "Tableau vert · craies de couleur")
         case "contour": return String(localized: "Bleu nuit · kanji en courbes de niveau")
         default: return ""
         }
     }
 
     enum Backdrop: Equatable {
-        case plain, grid, paper, engraving, blocks, swiss, neon, earth, forest, embers, dunes, waves
-        case washi, blueprint, floorplan, dusk, ink, sakura
+        case plain, seigaiha, paper, swiss, forest, embers, floorplan, dusk
         /// Lot du 24/11/2026 (maquette v3 choisie par NOxygen59) : fonds tirés de l'écriture et de l'école japonaises.
-        case genko, riso, showa, kokuban, contour
+        case genko, riso, contour
     }
 
     /// Repère visuel du thème, utilisé dans les aperçus sans texte supplémentaire à traduire.
     var symbol: String {
         switch id {
-        case "atelier": return "pencil.and.ruler"
+        case "chrome": return "circle.hexagongrid"
+        case "koi": return "water.waves"
+        case "estampe": return "scroll"
+        case "corbeau": return "bird"
+        case "overdrive": return "bolt.fill"
+        case "aquarelle": return "drop"
+        case "herbier": return "leaf.fill"
+        case "tokyo": return "tram"
+        case "blason": return "shield"
+        case "rose": return "photo.artframe"
+        case "vermillon": return "circle.circle"
+        case "azur": return "cloud"
+        case "sceau": return "seal"
         case "clair": return "sun.max"
-        case "papier": return "book"
-        case "sepia": return "book.closed"
-        case "brutal": return "square.stack.3d.up.fill"
         case "swiss": return "square.grid.3x3"
-        case "synthwave": return "sunset" // `sun.horizon` n'existe qu'à partir d'iOS 17.
-        case "terre": return "circle.hexagongrid"
         case "foret": return "leaf"
         case "braise": return "flame"
-        case "sable": return "wind"
-        case "lagon": return "water.waves"
-        case "washi": return "doc.text"
-        case "architecte": return "compass.drawing"
         case "interieur": return "chair.lounge"
         case "soir": return "moon.haze"
-        case "encre": return "paintbrush.pointed"
-        case "sakura": return "camera.macro"
         case "genko": return "pencil.line"
         case "riso": return "circle.grid.3x3.fill"
-        case "showa": return "cup.and.saucer"
-        case "kokuban": return "studentdesk"
-        case "contour": return "mountain.2"
+        case "contour": return "scribble.variable"
         default: return "circle"
         }
     }
 
-    static let atelier = Theme(
-        id: "atelier", name: String(localized: "Atelier (graphite)"),
-        canvas: Color(hex: 0x101619), surface: Color(hex: 0x1C252A), surfaceHigh: Color(hex: 0x2A353C),
-        ink: Color(hex: 0xEFF4F2),
-        read: Color(hex: 0x81D8CB), annotate: Color(hex: 0xF0C775), japanese: Color(hex: 0xFA9A8D),
-        ai: Color(hex: 0xBFB0EF), cloud: Color(hex: 0x91BDEC), backdrop: .grid)
+    // Planche de Claude Design choisie par NOxygen59 (14/12/2026) : 13 thèmes. Chaque couleur de fonction tient 4,5:1 sur les
+    // trois fonds et sous le texte posé dessus (`ThemeContrastTests`).
+    static let chrome = Theme(
+        id: "chrome", name: String(localized: "Chrome liquide"),
+        canvas: Color(hex: 0x080A18), surface: Color(hex: 0x141835), surfaceHigh: Color(hex: 0x222858),
+        ink: Color(hex: 0xF0F1FF),
+        read: Color(hex: 0x9DB0FF), annotate: Color(hex: 0xFFD98A), japanese: Color(hex: 0xFF9BE2),
+        ai: Color(hex: 0xC9ABFF), cloud: Color(hex: 0x80E6F5), backdrop: .plain,
+        onAccent: Color(hex: 0x0A0C1E), secondaryLevel: 0.86, tertiaryLevel: 0.78,
+        style: AppStyle(cornerScale: 1.2, titleFace: .expanded, panelFill: .glass))
+
+    static let koi = Theme(
+        id: "koi", name: String(localized: "Koï"),
+        canvas: Color(hex: 0xEDF3F7), surface: Color(hex: 0xFFFFFF), surfaceHigh: Color(hex: 0xDCE9F2),
+        ink: Color(hex: 0x0E2540),
+        read: Color(hex: 0x14609A), annotate: Color(hex: 0x805500), japanese: Color(hex: 0xB12A1E),
+        ai: Color(hex: 0x55429E), cloud: Color(hex: 0x0B6A68), backdrop: .seigaiha,
+        isLight: true, onAccent: Color(hex: 0xFFFFFF), contrast: Color(hex: 0x0E2540), shadowTint: Color(hex: 0x0E2540),
+        secondaryLevel: 0.82, tertiaryLevel: 0.72,
+        style: AppStyle(cornerScale: 0.15, titleFace: .named("HoeflerText-Black"), usesMaterials: false, panelEdge: .doubleLine))
+
+    static let estampe = Theme(
+        id: "estampe", name: String(localized: "Estampe"),
+        canvas: Color(hex: 0xEFE6CF), surface: Color(hex: 0xFAF5E6), surfaceHigh: Color(hex: 0xE5DABC),
+        ink: Color(hex: 0x1F2A2B),
+        read: Color(hex: 0x1F4E79), annotate: Color(hex: 0x76520A), japanese: Color(hex: 0x9E3418),
+        ai: Color(hex: 0x57457F), cloud: Color(hex: 0x3D5C2A), backdrop: .plain,
+        isLight: true, onAccent: Color(hex: 0xFAF4E3), contrast: Color(hex: 0x1F2A2B), shadowTint: Color(hex: 0x1F2A2B),
+        secondaryLevel: 0.82, tertiaryLevel: 0.72,
+        style: AppStyle(cornerScale: 0.15, titleFace: .named("Cochin-Bold"), usesMaterials: false, panelEdge: .doubleLine))
+
+    static let corbeau = Theme(
+        id: "corbeau", name: String(localized: "Corbeau"),
+        canvas: Color(hex: 0xE9E3DD), surface: Color(hex: 0xF8F5F1), surfaceHigh: Color(hex: 0xDDD5CD),
+        ink: Color(hex: 0x0E0E0E),
+        read: Color(hex: 0xB3141B), annotate: Color(hex: 0x6E4B00), japanese: Color(hex: 0x8F0F45),
+        ai: Color(hex: 0x3E2E99), cloud: Color(hex: 0x0D5560), backdrop: .plain,
+        isLight: true, onAccent: Color(hex: 0xFFFFFF), contrast: Color(hex: 0x0E0E0E), shadowTint: Color(hex: 0x0E0E0E),
+        secondaryLevel: 0.82, tertiaryLevel: 0.72,
+        style: AppStyle(cornerScale: 0, titleFace: .expanded, shadowKind: .hard(offset: 5), borderScale: 2, usesMaterials: false, panelEdge: .ink))
+
+    static let overdrive = Theme(
+        id: "overdrive", name: String(localized: "Overdrive"),
+        canvas: Color(hex: 0x06030A), surface: Color(hex: 0x170A22), surfaceHigh: Color(hex: 0x2A1140),
+        ink: Color(hex: 0xFFF0FA),
+        read: Color(hex: 0xFF5FB4), annotate: Color(hex: 0xFFD45C), japanese: Color(hex: 0xFF9D8A),
+        ai: Color(hex: 0xC39BFF), cloud: Color(hex: 0x62C8FF), backdrop: .plain,
+        onAccent: Color(hex: 0x14041A), secondaryLevel: 0.86, tertiaryLevel: 0.78,
+        style: AppStyle(cornerScale: 0.2, titleFace: .named("Futura-Bold"), borderScale: 1.5, usesMaterials: false, panelEdge: .glow, panelShape: .chamfered))
+
+    static let aquarelle = Theme(
+        id: "aquarelle", name: String(localized: "Aquarelle"),
+        canvas: Color(hex: 0xE3E4E0), surface: Color(hex: 0xF5F5F2), surfaceHigh: Color(hex: 0xD6D9D0),
+        ink: Color(hex: 0x20261F),
+        read: Color(hex: 0x3F5E30), annotate: Color(hex: 0x6E4C0E), japanese: Color(hex: 0x8E3A2B),
+        ai: Color(hex: 0x524872), cloud: Color(hex: 0x2C5862), backdrop: .plain,
+        isLight: true, onAccent: Color(hex: 0xF8F8F4), contrast: Color(hex: 0x20261F), shadowTint: Color(hex: 0x20261F),
+        secondaryLevel: 0.82, tertiaryLevel: 0.72,
+        style: AppStyle(cornerScale: 1.2, titleFace: .named("Baskerville"), shadowKind: .none, usesMaterials: false))
+
+    static let herbier = Theme(
+        id: "herbier", name: String(localized: "Herbier"),
+        canvas: Color(hex: 0xF2F1EA), surface: Color(hex: 0xFFFFFF), surfaceHigh: Color(hex: 0xE4E6DA),
+        ink: Color(hex: 0x13203A),
+        read: Color(hex: 0x1450B0), annotate: Color(hex: 0x855000), japanese: Color(hex: 0xB4231B),
+        ai: Color(hex: 0x6B3A8E), cloud: Color(hex: 0x2B6A24), backdrop: .plain,
+        isLight: true, onAccent: Color(hex: 0xFFFFFF), contrast: Color(hex: 0x13203A), shadowTint: Color(hex: 0x13203A),
+        secondaryLevel: 0.82, tertiaryLevel: 0.72,
+        style: AppStyle(cornerScale: 0, titleFace: .named("Rockwell-Bold"), shadowKind: .hard(offset: 5), usesMaterials: false))
+
+    static let tokyo = Theme(
+        id: "tokyo", name: String(localized: "Tokyo 1992"),
+        canvas: Color(hex: 0x34609F), surface: Color(hex: 0x234A8A), surfaceHigh: Color(hex: 0x2F5A9E),
+        ink: Color(hex: 0xFFFFFF),
+        read: Color(hex: 0xD2F4FF), annotate: Color(hex: 0xFFE9AE), japanese: Color(hex: 0xFFDCD4),
+        ai: Color(hex: 0xEADFFF), cloud: Color(hex: 0xD2F9DE), backdrop: .plain,
+        onAccent: Color(hex: 0x10264D), secondaryLevel: 0.86, tertiaryLevel: 0.78,
+        style: AppStyle(cornerScale: 0.1, titleFace: .named("Futura-Bold"), shadowKind: .none, usesMaterials: false, panelEdge: .doubleLine))
+
+    static let blason = Theme(
+        id: "blason", name: String(localized: "Blason"),
+        canvas: Color(hex: 0x08080A), surface: Color(hex: 0x121328), surfaceHigh: Color(hex: 0x1D1F42),
+        ink: Color(hex: 0xF7F1DC),
+        read: Color(hex: 0xF5D45E), annotate: Color(hex: 0xFFB067), japanese: Color(hex: 0xFF9C92),
+        ai: Color(hex: 0xBCADFF), cloud: Color(hex: 0x85B5FF), backdrop: .plain,
+        onAccent: Color(hex: 0x0B0A06), secondaryLevel: 0.86, tertiaryLevel: 0.78,
+        style: AppStyle(cornerScale: 0.2, titleFace: .named("Copperplate-Bold"), usesMaterials: false, panelEdge: .doubleLine))
+
+    static let rose = Theme(
+        id: "rose", name: String(localized: "Affiche rose"),
+        canvas: Color(hex: 0x9C1562), surface: Color(hex: 0x2A1670), surfaceHigh: Color(hex: 0x3A2486),
+        ink: Color(hex: 0xFFF4FA),
+        read: Color(hex: 0xFFB7DC), annotate: Color(hex: 0xFFE59A), japanese: Color(hex: 0xFFD0C2),
+        ai: Color(hex: 0xD9CCFF), cloud: Color(hex: 0xB5F0F0), backdrop: .plain,
+        onAccent: Color(hex: 0x1E0E52), secondaryLevel: 0.86, tertiaryLevel: 0.78,
+        style: AppStyle(cornerScale: 1.2, titleFace: .named("AmericanTypewriter-Bold"), usesMaterials: false))
+
+    static let vermillon = Theme(
+        id: "vermillon", name: String(localized: "Vermillon"),
+        canvas: Color(hex: 0xFB3F2C), surface: Color(hex: 0xFFF1E8), surfaceHigh: Color(hex: 0xFFD8CB),
+        ink: Color(hex: 0x120201),
+        read: Color(hex: 0x1C0503), annotate: Color(hex: 0x2E1C00), japanese: Color(hex: 0x3A0016),
+        ai: Color(hex: 0x1E0A45), cloud: Color(hex: 0x00252A), backdrop: .plain,
+        isLight: true, onAccent: Color(hex: 0xFFF1E8), contrast: Color(hex: 0x120201), shadowTint: Color(hex: 0x120201),
+        secondaryLevel: 0.92, tertiaryLevel: 0.85,
+        style: AppStyle(cornerScale: 0.1, titleFace: .named("BodoniSvtyTwoITCTT-Bold"), shadowKind: .none, usesMaterials: false))
+
+    static let azur = Theme(
+        id: "azur", name: String(localized: "Azur"),
+        canvas: Color(hex: 0x1233B4), surface: Color(hex: 0x0D2178), surfaceHigh: Color(hex: 0x19309A),
+        ink: Color(hex: 0xFFFFFF),
+        read: Color(hex: 0xA8F1FF), annotate: Color(hex: 0xFFE59C), japanese: Color(hex: 0xFFD0DF),
+        ai: Color(hex: 0xE2D6FF), cloud: Color(hex: 0xC4F7D8), backdrop: .plain,
+        onAccent: Color(hex: 0x0A1550), secondaryLevel: 0.86, tertiaryLevel: 0.78,
+        style: AppStyle(cornerScale: 1.3, titleFace: .named("HoeflerText-BlackItalic"), panelFill: .glass))
+
+    static let sceau = Theme(
+        id: "sceau", name: String(localized: "Sceau"),
+        canvas: Color(hex: 0x0A0506), surface: Color(hex: 0x180B0D), surfaceHigh: Color(hex: 0x2B1417),
+        ink: Color(hex: 0xF5E9E6),
+        read: Color(hex: 0xC9F26B), annotate: Color(hex: 0xFFBE6E), japanese: Color(hex: 0xFF8A80),
+        ai: Color(hex: 0xD7A8FF), cloud: Color(hex: 0x83DCD0), backdrop: .plain,
+        onAccent: Color(hex: 0x0E0708), secondaryLevel: 0.86, tertiaryLevel: 0.78,
+        style: AppStyle(cornerScale: 0.15, titleFace: .named("Didot-Italic"), usesMaterials: false))
 
     static let foret = Theme(
         id: "foret", name: String(localized: "Forêt (rouge et vert)"),
@@ -139,35 +255,6 @@ struct Theme: Identifiable, Equatable {
         read: Color(hex: 0xF0A18C), annotate: Color(hex: 0xEEC481), japanese: Color(hex: 0xFFAAA1),
         ai: Color(hex: 0xCFADD6), cloud: Color(hex: 0xA6BCD9), backdrop: .embers)
 
-    static let sable = Theme(
-        id: "sable", name: String(localized: "Sable (orange et crème)"),
-        canvas: Color(hex: 0x1C1914), surface: Color(hex: 0x2C261F), surfaceHigh: Color(hex: 0x3D342A),
-        ink: Color(hex: 0xF8F1E5),
-        read: Color(hex: 0xDEC39B), annotate: Color(hex: 0xE9C06C), japanese: Color(hex: 0xF2AE80),
-        ai: Color(hex: 0xCDB9DE), cloud: Color(hex: 0xA8C8D4), backdrop: .dunes)
-
-    static let lagon = Theme(
-        id: "lagon", name: String(localized: "Lagon (jaune et ardoise)"),
-        canvas: Color(hex: 0x111D21), surface: Color(hex: 0x1D2D33), surfaceHigh: Color(hex: 0x2C3F46),
-        ink: Color(hex: 0xEBF4F2),
-        read: Color(hex: 0xEAD66F), annotate: Color(hex: 0xE3C990), japanese: Color(hex: 0x99C7CB),
-        ai: Color(hex: 0xBEB9E4), cloud: Color(hex: 0x78DCE0), backdrop: .waves)
-
-    static let washi = Theme(
-        id: "washi", name: String(localized: "Washi (papier et encre)"),
-        canvas: Color(hex: 0x1D1C18), surface: Color(hex: 0x2C2A24), surfaceHigh: Color(hex: 0x3C3930),
-        ink: Color(hex: 0xF5EFE1),
-        read: Color(hex: 0xB8CCAA), annotate: Color(hex: 0xE1C38B), japanese: Color(hex: 0xEBA493),
-        ai: Color(hex: 0xC9B9D9), cloud: Color(hex: 0xA6C2CD), backdrop: .washi)
-
-    /// Grille d'architecte : le thème du manuel.
-    static let architecte = Theme(
-        id: "architecte", name: String(localized: "Architecte (plan bleu)"),
-        canvas: Color(hex: 0x101E30), surface: Color(hex: 0x1D3046), surfaceHigh: Color(hex: 0x2B435D),
-        ink: Color(hex: 0xEFF6FC),
-        read: Color(hex: 0xA0D6F1), annotate: Color(hex: 0xEED39A), japanese: Color(hex: 0xF5A294),
-        ai: Color(hex: 0xC6BDF1), cloud: Color(hex: 0xA3D8D0), backdrop: .blueprint)
-
     static let interieur = Theme(
         id: "interieur", name: String(localized: "Intérieur (plan et chêne)"),
         canvas: Color(hex: 0x1C1D1B), surface: Color(hex: 0x2B2C27), surfaceHigh: Color(hex: 0x3B3C34),
@@ -182,36 +269,8 @@ struct Theme: Identifiable, Equatable {
         read: Color(hex: 0xF2BF94), annotate: Color(hex: 0xEBD299), japanese: Color(hex: 0xF7A7A3),
         ai: Color(hex: 0xD0B9ED), cloud: Color(hex: 0xAFC9E8), backdrop: .dusk)
 
-    static let encre = Theme(
-        id: "encre", name: String(localized: "Encre et or"),
-        canvas: Color(hex: 0x101211), surface: Color(hex: 0x20221F), surfaceHigh: Color(hex: 0x30332D),
-        ink: Color(hex: 0xF4F0E4),
-        read: Color(hex: 0xD9C28C), annotate: Color(hex: 0xEDDAAB), japanese: Color(hex: 0xEBA496),
-        ai: Color(hex: 0xCBBFE2), cloud: Color(hex: 0xB2C7D0), backdrop: .ink)
-
-    static let sakura = Theme(
-        id: "sakura", name: String(localized: "Sakura (nuit de printemps)"),
-        canvas: Color(hex: 0x211921), surface: Color(hex: 0x302530), surfaceHigh: Color(hex: 0x423440),
-        ink: Color(hex: 0xFBEFF3),
-        read: Color(hex: 0xB9D1BF), annotate: Color(hex: 0xE9D0A8), japanese: Color(hex: 0xF1B1CB),
-        ai: Color(hex: 0xD1C1EB), cloud: Color(hex: 0xB4CCE6), backdrop: .sakura)
-
     // Lot du 24/11/2026 (maquette `THEMES-ORIGINAUX-v3`) : contrastes calculés, chaque couleur de fonction tient 4,5:1
     // sur les trois fonds et sous le texte posé dessus (`onAccent`).
-    static let showa = Theme(
-        id: "showa", name: String(localized: "Shōwa (kissaten rétro)"),
-        canvas: Color(hex: 0x261A13), surface: Color(hex: 0x35261C), surfaceHigh: Color(hex: 0x473425),
-        ink: Color(hex: 0xFBEEDA),
-        read: Color(hex: 0xF3B53F), annotate: Color(hex: 0xF29B5B), japanese: Color(hex: 0xFF8F78),
-        ai: Color(hex: 0xD3B8F2), cloud: Color(hex: 0xA9D39A), backdrop: .showa, onAccent: Color(hex: 0x1E140D))
-
-    static let kokuban = Theme(
-        id: "kokuban", name: String(localized: "Kokuban (tableau de classe)"),
-        canvas: Color(hex: 0x1E3832), surface: Color(hex: 0x27453E), surfaceHigh: Color(hex: 0x32544B),
-        ink: Color(hex: 0xF2F4EE),
-        read: Color(hex: 0xF2E38B), annotate: Color(hex: 0xF5C38A), japanese: Color(hex: 0xF7B3C2),
-        ai: Color(hex: 0xD6C9F7), cloud: Color(hex: 0xA9D4F5), backdrop: .kokuban, onAccent: Color(hex: 0x15241F))
-
     static let contour = Theme(
         id: "contour", name: String(localized: "Contour (kanji en relief)"),
         canvas: Color(hex: 0x10131C), surface: Color(hex: 0x1A1F2C), surfaceHigh: Color(hex: 0x252B3B),
@@ -247,37 +306,6 @@ struct Theme: Identifiable, Equatable {
         isLight: true, onAccent: Color(hex: 0xFFFFFF), contrast: Color(hex: 0x1B2226), shadowTint: Color(hex: 0x1B2226),
         secondaryLevel: 0.82, tertiaryLevel: 0.72)
 
-    /// Couleurs de la maquette Washi de la refonte (PLAN-REFONTE-001, AV-REFONTE-01) : papier, encre bleue. Identifiant
-    /// distinct de `washi` (thème sombre d'origine, inchangé). Vert relevé à `1C7356` pour tenir 4,5:1 sur le fond.
-    static let papier = Theme(
-        id: "papier", name: String(localized: "Papier (encre bleue)"),
-        canvas: Color(hex: 0xEEEDE8), surface: Color(hex: 0xFFFFFF), surfaceHigh: Color(hex: 0xF3F2EE),
-        ink: Color(hex: 0x1E272C),
-        read: Color(hex: 0x1C7356), annotate: Color(hex: 0x8A5A00), japanese: Color(hex: 0xB5402F),
-        ai: Color(hex: 0x6347B8), cloud: Color(hex: 0x2C4A86), backdrop: .paper,
-        isLight: true, onAccent: Color(hex: 0xFFFFFF), contrast: Color(hex: 0x1E272C), shadowTint: Color(hex: 0x1E272C),
-        secondaryLevel: 0.82, tertiaryLevel: 0.72)
-
-    /// Variante sépia de la planche du 29/10/2026.
-    static let sepia = Theme(
-        id: "sepia", name: String(localized: "Sépia (papier ancien)"),
-        canvas: Color(hex: 0xEFE4D0), surface: Color(hex: 0xF8F0E1), surfaceHigh: Color(hex: 0xE6D8BE),
-        ink: Color(hex: 0x3B2A1A),
-        read: Color(hex: 0x1C6457), annotate: Color(hex: 0x845000), japanese: Color(hex: 0xA53A24),
-        ai: Color(hex: 0x5E4A9E), cloud: Color(hex: 0x2F5F8A), backdrop: .engraving,
-        isLight: true, onAccent: Color(hex: 0xFFF8EC), contrast: Color(hex: 0x3B2A1A), shadowTint: Color(hex: 0x3B2A1A),
-        secondaryLevel: 0.82, tertiaryLevel: 0.75)
-
-    // Palettes proposées par les styles du premier lot (S2, 29/10/2026).
-    static let brutal = Theme(
-        id: "brutal", name: String(localized: "Brutal (crème et encre)"),
-        canvas: Color(hex: 0xFFF4D6), surface: Color(hex: 0xFFFFFF), surfaceHigh: Color(hex: 0xFFEFB0),
-        ink: Color(hex: 0x111111),
-        read: Color(hex: 0x0050C8), annotate: Color(hex: 0x8A4B00), japanese: Color(hex: 0xB0154F),
-        ai: Color(hex: 0x5B2DB8), cloud: Color(hex: 0x006D5B), backdrop: .blocks,
-        isLight: true, onAccent: Color(hex: 0xFFFFFF), contrast: Color(hex: 0x111111), shadowTint: Color(hex: 0x111111),
-        secondaryLevel: 0.82, tertiaryLevel: 0.72)
-
     static let swiss = Theme(
         id: "swiss", name: String(localized: "Suisse (blanc et rouge)"),
         canvas: Color(hex: 0xF2F2F2), surface: Color(hex: 0xFFFFFF), surfaceHigh: Color(hex: 0xE6E6E6),
@@ -285,29 +313,14 @@ struct Theme: Identifiable, Equatable {
         read: Color(hex: 0xC01F14), annotate: Color(hex: 0x8A5A00), japanese: Color(hex: 0x9E1B32),
         ai: Color(hex: 0x3F3FBF), cloud: Color(hex: 0x1F5FA8), backdrop: .swiss,
         isLight: true, onAccent: Color(hex: 0xFFFFFF), contrast: Color(hex: 0x111111), shadowTint: Color(hex: 0x111111),
-        secondaryLevel: 0.82, tertiaryLevel: 0.72)
+        secondaryLevel: 0.82, tertiaryLevel: 0.72,
+        style: AppStyle(cornerScale: 0, titleFace: .system(.heavy), shadowKind: .none, usesMaterials: false))
 
-    static let synthwave = Theme(
-        id: "synthwave", name: String(localized: "Synthwave (néon)"),
-        canvas: Color(hex: 0x140A26), surface: Color(hex: 0x221238), surfaceHigh: Color(hex: 0x321C4E),
-        ink: Color(hex: 0xF6EEFF),
-        read: Color(hex: 0x5CF2E6), annotate: Color(hex: 0xFFD166), japanese: Color(hex: 0xFF6EC7),
-        ai: Color(hex: 0xB69CFF), cloud: Color(hex: 0x7FB7FF), backdrop: .neon)
-
-    static let terre = Theme(
-        id: "terre", name: String(localized: "Terre (wabi-sabi)"),
-        canvas: Color(hex: 0xE9E2D6), surface: Color(hex: 0xF3EEE5), surfaceHigh: Color(hex: 0xDDD3C3),
-        ink: Color(hex: 0x2E2A24),
-        read: Color(hex: 0x3F5A2E), annotate: Color(hex: 0x7A4A12), japanese: Color(hex: 0x8E3B2A),
-        ai: Color(hex: 0x5A4A78), cloud: Color(hex: 0x3D5A6B), backdrop: .earth,
-        isLight: true, onAccent: Color(hex: 0xFBF7EF), contrast: Color(hex: 0x2E2A24), shadowTint: Color(hex: 0x2E2A24),
-        secondaryLevel: 0.82, tertiaryLevel: 0.75)
-
-    static let all: [Theme] = [.atelier, .clair, .papier, .sepia, .brutal, .swiss, .synthwave, .terre, .washi, .architecte, .interieur, .soir, .encre, .sakura,
-                               .foret, .braise, .sable, .lagon, .genko, .riso, .showa, .kokuban, .contour]
+    static let all: [Theme] = [.chrome, .koi, .estampe, .corbeau, .overdrive, .aquarelle, .herbier, .tokyo, .blason, .rose, .vermillon, .azur, .sceau,
+                               .clair, .swiss, .foret, .braise, .interieur, .soir, .genko, .riso, .contour]
 
     /// Thème en cours (lu par `Atelier`). Changé par `ThemeManager`.
-    static var current: Theme = .atelier
+    static var current: Theme = .chrome
 
     /// Couleurs du thème en cours pour le HTML du dictionnaire (`GlossaryRenderer.palette`).
     static var cssPalette: [String: String] {
@@ -318,12 +331,11 @@ struct Theme: Identifiable, Equatable {
     }
 }
 
-/// Choix de la palette (`Theme`) et du style (`AppStyle`), gardés entre deux lancements. Les valeurs publiées
+/// Choix du thème, gardé entre deux lancements. Les valeurs publiées
 /// rafraîchissent l'interface sans remplacer sa racine, afin de conserver les fenêtres et la navigation en cours.
 @MainActor
 final class ThemeManager: ObservableObject {
     @Published private(set) var theme: Theme
-    @Published private(set) var style: AppStyle
     @Published private(set) var effectiveTheme: Theme
     @Published private var spacePalettes: [LibrarySpace: String] = [:]
     private var librarySpace: LibrarySpace
@@ -332,6 +344,7 @@ final class ThemeManager: ObservableObject {
     private static let paletteIDs = Set(Theme.all.map(\.id))
 
     func paletteID(for space: LibrarySpace) -> String? { spacePalettes[space] }
+    func theme(id: String) -> Theme { Theme.all.first { $0.id == id } ?? theme }
 
     func selectPalette(_ id: String?, for space: LibrarySpace) {
         guard PersonalPadLibrary.isAvailable else { return }
@@ -390,6 +403,7 @@ final class ThemeManager: ObservableObject {
                                                 library: librarySpace, document: documentSpace,
                                                 available: Self.paletteIDs, enabled: PersonalPadLibrary.isAvailable)
         let next = Theme.all.first { $0.id == id } ?? theme
+        if Theme.current != next { ThemeArt.clear() }
         Theme.current = next
         if next != effectiveTheme { effectiveTheme = next }
         styleWindows()
@@ -411,11 +425,11 @@ final class ThemeManager: ObservableObject {
     var appearanceRevision: String {
         let spaces = LibrarySpace.allCases.map { $0.rawValue + "=" + (spacePalettes[$0] ?? "") }.joined(separator: ",")
         // La taille de texte d'iOS en fait partie : `Atelier.font` la lit à la construction des vues (P-2).
-        return theme.id + "|" + style.id + "|" + spaces + "|" + Atelier.textSizeCategory.rawValue
+        return theme.id + "|" + spaces + "|" + Atelier.textSizeCategory.rawValue
     }
 
-    /// Palette réellement affichée et style : change aussi quand on passe d'un espace à l'autre (`themeRevision`).
-    var effectiveRevision: String { effectiveTheme.id + "|" + style.id }
+    /// Thème réellement affiché : change aussi quand on passe d'un espace à l'autre (`themeRevision`).
+    var effectiveRevision: String { effectiveTheme.id }
     /// Apparence appliquée à toute l'app : identité de la racine, mise à jour seulement à la fermeture des Réglages
     /// (`applyAppearance`). Les couleurs sont lues dans des valeurs globales que SwiftUI ne surveille pas : seule une
     /// reconstruction garantit que toutes les vues, UIKit et pages web comprises, prennent la nouvelle apparence ;
@@ -427,12 +441,11 @@ final class ThemeManager: ObservableObject {
     }
 
     init() {
+        // Créé après `KyokashoApp.init`, donc après la restauration : une ancienne sauvegarde peut ramener un ancien thème.
+        Self.migrateStoredThemes()
         let id = UserDefaults.standard.string(forKey: "theme.id")
-        let styleId = UserDefaults.standard.string(forKey: "style.id")
-        let theme = Theme.all.first { $0.id == id } ?? .atelier
-        let style = AppStyle.all.first { $0.id == styleId } ?? .atelier
+        let theme = Theme.all.first { $0.id == id } ?? .koi
         self.theme = theme
-        self.style = style
         effectiveTheme = theme
         librarySpace = UserDefaults.standard.string(forKey: LibrarySpace.storageKey)
             .flatMap(LibrarySpace.init(rawValue:)) ?? .study
@@ -443,7 +456,6 @@ final class ThemeManager: ObservableObject {
             }
         }
         refreshEffectiveTheme()
-        AppStyle.current = style
         appliedAppearance = appearanceRevision
         // Créé une seule fois (`@StateObject` de l'app) : les observateurs vivent autant que l'app. Plusieurs
         // notifications au même plafond ne reconstruisent rien (`applyAppearance` compare la révision).
@@ -456,6 +468,12 @@ final class ThemeManager: ObservableObject {
                                                    queue: .main) { [weak self] _ in
                 Task { @MainActor in self?.applyTextSizeIfIdle() }
             },
+            // Première fenêtre de l'app, avant sa première image : film de lancement du thème.
+            NotificationCenter.default.addObserver(forName: UIWindow.didBecomeVisibleNotification, object: nil,
+                                                   queue: nil) { [weak self] note in
+                guard let window = note.object as? UIWindow else { return }
+                MainActor.assumeIsolated { if let self { LaunchFilm.play(on: window, theme: self.effectiveTheme.id) } }
+            },
             // Fenêtre créée après ce gestionnaire (lancement, deuxième fenêtre).
             NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil,
                                                    queue: .main) { [weak self] _ in
@@ -464,22 +482,19 @@ final class ThemeManager: ObservableObject {
         ]
     }
 
-    /// Choisir un style applique aussi sa palette proposée (décision du 29/10/2026) ; une autre palette peut être
-    /// choisie ensuite, elle est gardée jusqu'au prochain changement de style.
-    func select(style: AppStyle) {
-        guard style != self.style else { return }
-        UserDefaults.standard.set(style.id, forKey: "style.id")
-        AppStyle.current = style
-        if let palette = Theme.all.first(where: { $0.id == style.defaultTheme }), palette != theme {
-            UserDefaults.standard.set(palette.id, forKey: "theme.id")
-            theme = palette
-        }
-        self.style = style
-        refreshEffectiveTheme()
+    /// Thèmes remplacés : sans effet quand aucun ancien choix n'est enregistré.
+    private static func migrateStoredThemes() {
+        let defaults = UserDefaults.standard
+        let changes = ThemeMigration.changes(available: paletteIDs, spaces: PersonalPadLibrary.isAvailable) { defaults.string(forKey: $0) }
+        guard !changes.isEmpty else { return }
+        // Valeur absente : la clé est retirée.
+        for (key, id) in changes { defaults.set(id, forKey: key) }
+        Diagnostics.log("Thèmes remplacés : \(changes.count) choix repris", "affichage")
     }
 
+    /// Un seul thème pour toute l'app. L'espace principal n'a plus de choix à part (`ThemeMigration` a repris l'ancien) ;
+    /// celui du manga se règle juste à côté.
     func select(_ theme: Theme) {
-        guard theme != self.theme else { return }
         UserDefaults.standard.set(theme.id, forKey: "theme.id")
         self.theme = theme
         refreshEffectiveTheme()
@@ -493,60 +508,50 @@ extension Color {
     }
 }
 
-/// Réglages → Apparence : le vrai motif reste visible au-dessus d'un échantillon d'interface.
+/// Réglages → Thèmes : une carte par thème, avec son vrai fond, ses couleurs et ses formes.
 struct ThemePickerView: View {
-    @State private var editedSpace: LibrarySpace = .study
+    /// iPad : le manga peut garder son propre thème.
+    @State private var editsManga = false
     @EnvironmentObject private var themes: ThemeManager
     @AppStorage("appearance.themePatterns") private var patternsEnabled = true
+    @AppStorage(ThemeScene.readerKey) private var readerDecor = true
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Choisis ton style.").font(.title2.weight(.semibold))
+                    Text("Choisis ton thème.").font(.title2.weight(.semibold))
                         .foregroundStyle(Atelier.textPrimary)
-                    Text("Le style donne les formes, les bordures, les ombres et les polices. Il propose sa palette ; tu peux en choisir une autre juste en dessous. Les pages du manuel ne changent jamais.")
+                    Text("Un thème change tout : couleurs, formes, titres et décor. Les pages du manuel ne changent jamais.")
                         .font(.subheadline).foregroundStyle(Atelier.textSecondary)
                     Toggle("Motifs de fond", isOn: $patternsEnabled)
                         .font(.subheadline).tint(Atelier.Tint.read).padding(.top, 8)
+                    Toggle("Décor autour des pages", isOn: $readerDecor)
+                        .font(.subheadline).tint(Atelier.Tint.read)
+                    Text("Si tu choisis une couleur de fond pour la lecture, elle passe avant le décor.")
+                        .font(.footnote).foregroundStyle(Atelier.textSecondary)
                     AppLanguagePicker()
                 }
                 if PersonalPadLibrary.isAvailable {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Thèmes par espace sur cet iPad").font(.headline)
-                        spacePalettes
+                    HStack(spacing: 4) {
+                        segment(manga: false, title: String(localized: "Toute l'app"))
+                        segment(manga: true, title: String(localized: "Manga"))
                     }
-                    .tint(Atelier.Tint.read)
+                    .padding(4)
+                    .background(Atelier.surfaceHigh, in: Capsule())
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 14)], spacing: 14) {
-                    ForEach(AppStyle.featured) { style in
-                        Button { themes.select(style: style) } label: { styleCard(style) }
-                            .buttonStyle(PressScale())
-                            .accessibilityLabel(style.name)
-                            .accessibilityValue(themes.style == style ? String(localized: "Sélectionné") : style.summary)
-                            .accessibilityAddTraits(themes.style == style ? .isSelected : [])
+                    if editsManga {
+                        card(themes.theme, title: String(localized: "Comme toute l'app"),
+                             selected: themes.paletteID(for: .manga) == nil) { themes.selectPalette(nil, for: .manga) }
                     }
-                }
-                HStack {
-                    Text("Sélectionné").foregroundStyle(Atelier.textSecondary)
-                    Text(ui: themes.style.name).foregroundStyle(Atelier.textPrimary)
-                }.font(.subheadline)
-                DisclosureGroup("Palette") {
-                if PersonalPadLibrary.isAvailable {
-                    Text("La palette générale s’applique aux espaces qui utilisent la carte de repli.")
-                        .font(.footnote).foregroundStyle(Atelier.textSecondary)
-                }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 18)], spacing: 18) {
                     ForEach(Theme.all) { theme in
-                        Button { themes.select(theme) } label: { card(theme) }
-                            .buttonStyle(PressScale())
-                            .accessibilityLabel(theme.name)
-                            .accessibilityValue(themes.theme == theme ? String(localized: "Sélectionné") : theme.atmosphere)
-                            .accessibilityAddTraits(themes.theme == theme ? .isSelected : [])
+                        card(theme, title: theme.name,
+                             selected: (editsManga ? themes.paletteID(for: .manga) : themes.theme.id) == theme.id) {
+                            if editsManga { themes.selectPalette(theme.id, for: .manga) } else { themes.select(theme) }
+                        }
                     }
-                }.padding(.top, 12)
                 }
-                .font(.title3.weight(.semibold)).foregroundStyle(Atelier.textPrimary)
             }
             .padding(22)
         }
@@ -554,38 +559,9 @@ struct ThemePickerView: View {
         .navigationTitle("Thèmes et couleurs")
     }
 
-    private var spacePalettes: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 4) {
-                spaceSegment(.study, title: String(localized: "Kyōkasho"))
-                spaceSegment(.manga, title: String(localized: "Manga"))
-            }
-            .padding(4)
-            .background(Atelier.surfaceHigh, in: Capsule())
-            .frame(maxWidth: .infinity)
-
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 14)], spacing: 14) {
-                ForEach(spaceCardOrder, id: \.self) { id in
-                    if id.isEmpty {
-                        spaceCard(themes.theme, id: nil, title: String(localized: "Comme la palette générale"))
-                    } else if let theme = Theme.all.first(where: { $0.id == id }) {
-                        spaceCard(theme, id: theme.id, title: theme.name)
-                    }
-                }
-            }
-            .animation(.spring(response: 0.4, dampingFraction: 0.86), value: spaceCardOrder)
-        }
-    }
-
-    /// Ordre des cartes de l'espace : la palette choisie passe en tête ; désélectionnée, elle reprend sa place
-    /// (recette iPad 1.5.0, point 2.2). Chaîne vide = carte « Comme la palette générale », déjà première.
-    private var spaceCardOrder: [String] {
-        SpacePaletteOrder.cards(all: Theme.all.map(\.id), selected: themes.paletteID(for: editedSpace))
-    }
-
-    private func spaceSegment(_ space: LibrarySpace, title: String) -> some View {
-        let selected = editedSpace == space
-        return Button { editedSpace = space } label: {
+    private func segment(manga: Bool, title: String) -> some View {
+        let selected = editsManga == manga
+        return Button { editsManga = manga } label: {
             Text(ui: title)
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 16)
@@ -597,74 +573,28 @@ struct ThemePickerView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func spaceCard(_ theme: Theme, id: String?, title: String) -> some View {
-        let selected = themes.paletteID(for: editedSpace) == id
-        return Button { themes.selectPalette(id, for: editedSpace) } label: {
+    private func card(_ theme: Theme, title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        let shape = RoundedRectangle(cornerRadius: theme.style.cornerScale * 14, style: .continuous)
+        return Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
-                ThemePreview(theme: theme, style: themes.style, selected: selected)
-                HStack {
-                    Text(ui: title).font(.subheadline.weight(.semibold))
-                    Spacer()
-                    if selected { Image(systemName: "checkmark.circle.fill").accessibilityHidden(true) }
+                ThemePreview(theme: theme, selected: selected)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(ui: title).font(theme.style.titleFont(Atelier.scaled(17))).foregroundStyle(theme.ink)
+                    Text(ui: theme.atmosphere).font(Atelier.font(12)).foregroundStyle(theme.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundStyle(theme.ink)
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
                 .background(theme.surface)
             }
-            .clipShape(RoundedRectangle(cornerRadius: Atelier.corner(14)))
-            .overlay(RoundedRectangle(cornerRadius: Atelier.corner(14))
-                .strokeBorder(selected ? theme.read : theme.separator, lineWidth: selected ? 2 : 1))
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(selected ? theme.read : theme.separator, lineWidth: selected ? 2 : 1))
             // Le motif de l'aperçu ne reçoit pas le toucher : sans forme déclarée, seul le nom choisissait la carte.
-            .contentShape(RoundedRectangle(cornerRadius: Atelier.corner(14)))
+            .contentShape(shape)
         }
         .buttonStyle(PressScale())
         .accessibilityLabel(title)
+        .accessibilityValue(selected ? String(localized: "Sélectionné") : theme.atmosphere)
         .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    /// Aperçu complet : mêmes motifs, couleurs, formes et relief que le style réellement choisi.
-    private func styleCard(_ s: AppStyle) -> some View {
-        let on = themes.style == s
-        let palette = Theme.all.first { $0.id == s.defaultTheme } ?? .atelier
-        let corner = 18 * s.cornerScale
-        return VStack(alignment: .leading, spacing: 0) {
-            ThemePreview(theme: palette, style: s, selected: on)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(ui: s.name).font(.system(size: 16, weight: .semibold, design: s.fontDesign)).foregroundStyle(palette.ink)
-                Text(ui: s.summary).font(.system(size: 12, design: s.fontDesign)).foregroundStyle(palette.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 90, alignment: .topLeading)
-            .background(palette.surface)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous)
-            .strokeBorder(on ? palette.read : palette.separator, lineWidth: on ? 2 : 1))
-        .contentShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-    }
-
-    private func card(_ t: Theme) -> some View {
-        let on = themes.theme == t
-        return HStack(spacing: 12) {
-            HStack(spacing: 3) {
-                ForEach(Array([t.canvas, t.read, t.japanese].enumerated()), id: \.offset) { _, color in
-                    Capsule().fill(color).frame(width: 12, height: 38)
-                }
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(ui: t.name).font(Atelier.font(14, weight: .semibold)).foregroundStyle(t.ink)
-                Text(ui: t.atmosphere).font(Atelier.font(11)).foregroundStyle(t.secondaryInk)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(t.read)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 80, alignment: .leading)
-        .background(t.surface, in: RoundedRectangle(cornerRadius: Atelier.corner(14)))
-        .overlay(RoundedRectangle(cornerRadius: Atelier.corner(14))
-            .strokeBorder(on ? t.read : t.separator, lineWidth: on ? 2 : 1))
-        .contentShape(RoundedRectangle(cornerRadius: Atelier.corner(14)))
     }
 }

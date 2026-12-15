@@ -146,7 +146,9 @@ struct ReaderScreen: View {
                 ZStack {
                     PDFViewHost(view: reader.pdfView)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background { if reader.showsThemeDecor { ThemeReaderDecor(theme: Theme.current) } }
                         .clipShape(RoundedRectangle(cornerRadius: docked == nil ? 0 : Atelier.radius, style: .continuous))
+                        .onAppear { reader.applyTone() }
                     LookupHighlightLayer(rects: reader.lookupHighlight)
                     if reader.ocrHighlightMode {
                         OCRHighlightDragLayer(reader: reader, color: ocrHighlightColor)
@@ -695,7 +697,9 @@ struct ReaderScreen: View {
                 // « Étudier » en icône quand le panneau ou le navigateur est ouvert, ou si la place manque.
                 newActionsCapsule(compact: side != nil || barWidth < Self.wideTopBar, slim: top.slim,
                                   aiAndWebInMenu: aiAndWebInMenu, webAllowed: webAllowed).fixedSize()
-                .frame(height: 56, alignment: .top)
+                // Le moniteur prolonge la capsule sans pousser le reste ; avec la barre d'Annoter, sa hauteur compte,
+                // sinon il la recouvrait (retour de NOxygen59, 14/12/2026).
+                .frame(height: annotationToolsShown && capabilities.annotations ? nil : 56, alignment: .top)
                 .zIndex(1)
             }
             .padding(.horizontal, Atelier.gap)

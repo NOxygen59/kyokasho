@@ -7,8 +7,6 @@ import SwiftUI
 /// très peu opaques, sans image ni animation (batterie) ; le hasard est fixé (même dessin à chaque affichage).
 struct ThemeBackdrop: View {
     let theme: Theme
-    /// La palette reste indépendante du style ; les aperçus de palettes passent explicitement nil.
-    var style: AppStyle? = .current
     @AppStorage("appearance.themePatterns") private var patternsEnabled = true
 
     var body: some View {
@@ -20,53 +18,48 @@ struct ThemeBackdrop: View {
             let light = CGPoint(x: size.width * 0.95, y: 0)
             context.fill(rect, with: .radialGradient(Gradient(colors: [theme.read.opacity(0.065), .clear]),
                          center: light, startRadius: 0, endRadius: max(size.width, size.height) * 0.9))
-            switch effectiveBackdrop {
+            switch theme.backdrop {
             case .plain: break
-            case .grid: Self.grid(&context, size, color: theme.read, minor: 0.035, major: 0.075, spacing: 32)
+            case .seigaiha: Self.seigaiha(&context, size, theme)
             case .paper: Self.paper(&context, size, theme)
-            case .engraving: Self.engraving(&context, size, theme)
-            case .blocks: Self.blocks(&context, size, theme)
             case .swiss: Self.swiss(&context, size, theme)
-            case .neon: Self.neon(&context, size, theme)
-            case .earth: Self.earth(&context, size, theme)
             case .forest: Self.forest(&context, size, theme)
             case .embers: Self.embers(&context, size, theme)
-            case .dunes: Self.contours(&context, size, theme, water: false)
-            case .waves: Self.contours(&context, size, theme, water: true)
-            case .washi: Self.washi(&context, size, theme)
-            case .blueprint: Self.blueprint(&context, size, theme)
             case .floorplan: Self.floorplan(&context, size, theme)
             case .dusk: Self.dusk(&context, size, theme)
-            case .ink: Self.ink(&context, size, theme)
-            case .sakura: Self.sakura(&context, size, theme)
             case .genko: Self.genko(&context, size, theme)
             case .riso: Self.riso(&context, size, theme)
-            case .showa: Self.showa(&context, size, theme)
-            case .kokuban: Self.kokuban(&context, size, theme)
             case .contour: Self.contour(&context, size, theme)
             }
-            if let style { Self.signature(&context, size, theme, style) }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    /// La palette garde son motif (Sakura reste Sakura) et le style ajoute sa signature. Seuls les styles dont l'identité
-    /// tient au fond l'imposent : le verre reste nu, et les styles numériques ne récupèrent ni feuilles ni vagues.
-    /// Aucune préférence enregistrée n'est réécrite.
-    private var effectiveBackdrop: Theme.Backdrop {
-        switch style?.id {
-        case "cybercore", "cyberpunk", "pixel": return .grid
-        case "glass": return .plain
-        case "minimalism", "editorial", "clay", "neumorphism": return .plain
-        case "scrapbook": return .paper
-        default: return theme.backdrop
+    // MARK: Motifs
+
+    /// Vagues seigaiha au bas de l'écran (Koï) : chaque écaille recouvre celles du rang précédent.
+    static func seigaiha(_ c: inout GraphicsContext, _ size: CGSize, _ t: Theme) {
+        let rows = 5, pitch: CGFloat = 48
+        for row in 0..<rows {
+            let y = size.height - CGFloat(rows - 1 - row) * 20
+            var x = row.isMultiple(of: 2) ? 0 : pitch / 2
+            while x <= size.width + pitch / 2 {
+                var scale = Path()
+                for radius in [24.0, 16, 8] {
+                    scale.move(to: CGPoint(x: x - radius, y: y))
+                    scale.addArc(center: CGPoint(x: x, y: y), radius: radius, startAngle: .degrees(180), endAngle: .zero, clockwise: false)
+                }
+                var disc = Path()
+                disc.addArc(center: CGPoint(x: x, y: y), radius: 24, startAngle: .degrees(180), endAngle: .zero, clockwise: false)
+                c.fill(disc, with: .color(t.canvas))
+                c.stroke(scale, with: .color(t.read.opacity(0.55)), lineWidth: 1.6)
+                x += pitch
+            }
         }
     }
 
-    // MARK: Motifs
-
-    /// Papier millimétré d'atelier (le fond d'origine).
+    /// Papier millimétré, sous le plan d'intérieur.
     static func grid(_ c: inout GraphicsContext, _ size: CGSize, color: Color, minor: Double, major: Double,
                      spacing: CGFloat = 28) {
         func lines(every step: CGFloat) -> Path {
@@ -79,65 +72,6 @@ struct ThemeBackdrop: View {
         }
         c.stroke(lines(every: spacing), with: .color(color.opacity(minor)), lineWidth: 0.5)
         c.stroke(lines(every: spacing * 5), with: .color(color.opacity(major)), lineWidth: 0.6)
-    }
-
-    /// Papier washi : fibres courtes et longues dans tous les sens, quelques nuages plus clairs.
-    static func washi(_ c: inout GraphicsContext, _ size: CGSize, _ t: Theme) {
-        var rng = Seeded(7)
-        for _ in 0..<6 {
-            let r = CGFloat(rng.next(120, 340))
-            let center = CGPoint(x: CGFloat(rng.next(0, 1)) * size.width, y: CGFloat(rng.next(0, 1)) * size.height)
-            c.fill(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r * 0.7, width: 2 * r, height: 1.4 * r)),
-                   with: .radialGradient(Gradient(colors: [t.ink.opacity(0.035), .clear]), center: center,
-                                         startRadius: 0, endRadius: r))
-        }
-        let count = min(600, Int(size.width * size.height / 1100))
-        var fibers = Path(), long = Path()
-        for i in 0..<count {
-            let start = CGPoint(x: CGFloat(rng.next(0, 1)) * size.width, y: CGFloat(rng.next(0, 1)) * size.height)
-            let isLong = i % 9 == 0
-            let length = CGFloat(isLong ? rng.next(40, 110) : rng.next(6, 22))
-            let angle = rng.next(0, .pi * 2)
-            let end = CGPoint(x: start.x + cos(angle) * length, y: start.y + sin(angle) * length)
-            let bend = CGPoint(x: (start.x + end.x) / 2 + CGFloat(rng.next(-8, 8)),
-                               y: (start.y + end.y) / 2 + CGFloat(rng.next(-8, 8)))
-            var p = Path()
-            p.move(to: start)
-            p.addQuadCurve(to: end, control: bend)
-            if isLong { long.addPath(p) } else { fibers.addPath(p) }
-        }
-        c.stroke(fibers, with: .color(t.ink.opacity(0.055)), lineWidth: 0.6)
-        c.stroke(long, with: .color(t.ink.opacity(0.075)), lineWidth: 0.8)
-    }
-
-    /// Plan bleu d'architecte : grille dans la couleur de lecture, cotes le long des bords, repères de trame.
-    static func blueprint(_ c: inout GraphicsContext, _ size: CGSize, _ t: Theme) {
-        grid(&c, size, color: t.read, minor: 0.035, major: 0.085, spacing: 24)
-        let ink = t.read.opacity(0.24)
-        var cotes = Path()
-        // Cotes horizontales en haut, verticales à gauche : trait, petites barres obliques aux extrémités.
-        let y = 36.0, x = 36.0
-        for (a, b) in [(0.08, 0.34), (0.34, 0.62), (0.62, 0.9)] {
-            let x0 = size.width * a, x1 = size.width * b
-            cotes.move(to: CGPoint(x: x0, y: y)); cotes.addLine(to: CGPoint(x: x1, y: y))
-            for xe in [x0, x1] { cotes.move(to: CGPoint(x: xe - 4, y: y + 4)); cotes.addLine(to: CGPoint(x: xe + 4, y: y - 4)) }
-            c.draw(Text(verbatim: "\(Int((b - a) * 10000))").font(.system(size: 9, weight: .medium, design: .monospaced))
-                    .foregroundColor(ink), at: CGPoint(x: (x0 + x1) / 2, y: y - 9))
-        }
-        for (a, b) in [(0.12, 0.48), (0.48, 0.86)] {
-            let y0 = size.height * a, y1 = size.height * b
-            cotes.move(to: CGPoint(x: x, y: y0)); cotes.addLine(to: CGPoint(x: x, y: y1))
-            for ye in [y0, y1] { cotes.move(to: CGPoint(x: x - 4, y: ye + 4)); cotes.addLine(to: CGPoint(x: x + 4, y: ye - 4)) }
-        }
-        c.stroke(cotes, with: .color(ink), lineWidth: 0.8)
-        // Repères de trame (cercles numérotés) en bas.
-        for (i, a) in [0.2, 0.5, 0.8].enumerated() {
-            let center = CGPoint(x: size.width * a, y: size.height - 30)
-            c.stroke(Path(ellipseIn: CGRect(x: center.x - 10, y: center.y - 10, width: 20, height: 20)),
-                     with: .color(ink), lineWidth: 0.8)
-            c.draw(Text(String(UnicodeScalar(65 + i)!)).font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundColor(ink),
-                   at: center)
-        }
     }
 
     /// Plan d'intérieur discret : murs, cloisons, portes (arc d'ouverture), fenêtres, en bas à droite.
@@ -210,51 +144,6 @@ struct ThemeBackdrop: View {
         }
     }
 
-    /// Encre et or : grands traits de pinceau dorés à peine visibles, filet doré le long des bords.
-    static func ink(_ c: inout GraphicsContext, _ size: CGSize, _ t: Theme) {
-        var rng = Seeded(3)
-        for k in 0..<3 {
-            var stroke = Path()
-            let y = size.height * (0.25 + 0.28 * CGFloat(k))
-            stroke.move(to: CGPoint(x: -20, y: y + CGFloat(rng.next(-40, 40))))
-            stroke.addCurve(to: CGPoint(x: size.width + 20, y: y + CGFloat(rng.next(-60, 60))),
-                            control1: CGPoint(x: size.width * 0.3, y: y + CGFloat(rng.next(-120, 120))),
-                            control2: CGPoint(x: size.width * 0.7, y: y + CGFloat(rng.next(-120, 120))))
-            c.stroke(stroke, with: .color(t.read.opacity(0.035)), style: StrokeStyle(lineWidth: CGFloat(rng.next(10, 26)), lineCap: .round))
-            c.stroke(stroke, with: .color(t.read.opacity(0.085)), lineWidth: 0.6)
-        }
-        c.stroke(Path(CGRect(origin: .zero, size: size).insetBy(dx: 24, dy: 24)), with: .color(t.read.opacity(0.16)), lineWidth: 0.6)
-        c.stroke(Path(CGRect(origin: .zero, size: size).insetBy(dx: 29, dy: 29)), with: .color(t.read.opacity(0.1)), lineWidth: 0.4)
-    }
-
-    /// Sakura : quelques pétales posés, plus nombreux vers le coin haut droit.
-    static func sakura(_ c: inout GraphicsContext, _ size: CGSize, _ t: Theme) {
-        var branch = Path()
-        branch.move(to: CGPoint(x: size.width * 1.02, y: size.height * 0.02))
-        branch.addCurve(to: CGPoint(x: size.width * 0.65, y: size.height * 0.34),
-                        control1: CGPoint(x: size.width * 0.86, y: size.height * 0.11),
-                        control2: CGPoint(x: size.width * 0.89, y: size.height * 0.25))
-        c.stroke(branch, with: .color(t.japanese.opacity(0.11)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
-        var rng = Seeded(11)
-        let count = min(72, max(12, Int(size.width * size.height / 14000)))
-        for _ in 0..<count {
-            // Tirage biaisé vers le coin haut droit.
-            let u = rng.next(0, 1), v = rng.next(0, 1)
-            let p = CGPoint(x: size.width * CGFloat(1 - u * u), y: size.height * CGFloat(v * v))
-            let s = CGFloat(rng.next(5, 12))
-            var petal = Path()
-            petal.move(to: CGPoint(x: 0, y: -s * 0.65))
-            petal.addLine(to: CGPoint(x: s * 0.28, y: -s))
-            petal.addCurve(to: CGPoint(x: 0, y: s), control1: CGPoint(x: s * 1.1, y: -s * 0.4),
-                          control2: CGPoint(x: s * 0.8, y: s * 0.5))
-            petal.addCurve(to: CGPoint(x: -s * 0.28, y: -s), control1: CGPoint(x: -s * 0.8, y: s * 0.5),
-                          control2: CGPoint(x: -s * 1.1, y: -s * 0.4))
-            petal.closeSubpath()
-            let placed = petal.applying(CGAffineTransform(rotationAngle: CGFloat(rng.next(0, .pi * 2)))
-                .concatenating(CGAffineTransform(translationX: p.x, y: p.y)))
-            c.fill(placed, with: .color(t.japanese.opacity(rng.next(0.07, 0.18))))
-        }
-    }
 }
 
 /// Hasard reproductible (même dessin à chaque affichage).

@@ -48,6 +48,7 @@ struct ResumeRow: View {
 
     @AppStorage(ResumeRow.dismissedKey) private var dismissedRaw = ""
     /// Rangée repliée en pastilles (retour d'usage du 24/11), gardée d'une ouverture à l'autre.
+    static let collapsedKey = "library.resumeCollapsed"
     @AppStorage("library.resumeCollapsed") private var collapsed = false
 
     private var items: [LibraryDocument] {
@@ -60,12 +61,15 @@ struct ResumeRow: View {
     }
 
     /// ✕ d'une carte : ferme l'onglet d'un livre ouvert ; retire de Reprendre un livre seulement en cours.
-    private func remove(_ document: LibraryDocument) {
+    @MainActor
+    static func remove(_ document: LibraryDocument, model: AppModel) {
         if model.tabs.ids.contains(document.id) { model.closeTab(document.id); return }
-        var all = Self.dismissed(dismissedRaw).filter { id, _ in model.documents.contains { $0.id == id } }
+        var all = dismissed().filter { id, _ in model.documents.contains { $0.id == id } }
         all[document.id] = document.lastPageIndex
-        dismissedRaw = all.map { "\($0.key):\($0.value)" }.sorted().joined(separator: ",")
+        UserDefaults.standard.set(all.map { "\($0.key):\($0.value)" }.sorted().joined(separator: ","), forKey: dismissedKey)
     }
+
+    private func remove(_ document: LibraryDocument) { Self.remove(document, model: model) }
 
     var body: some View {
         if !items.isEmpty {
@@ -86,39 +90,7 @@ struct ResumeRow: View {
                     .accessibilityLabel(collapsed ? Text("Déplier Reprendre") : Text("Replier Reprendre"))
                 }
                 if collapsed {
-                    // Couverture et titre court (NOxygen59, 13/12/2026) : l'initiale seule confondait deux livres en « R ».
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(items) { document in
-                                Button { model.openDocumentId = document.id } label: {
-                                    HStack(spacing: 8) {
-                                        ResumeCover(document: document, width: 27, height: 36, radius: 4)
-                                        Text(verbatim: Self.shortTitle(document.title)).font(Atelier.font(13, weight: .semibold))
-                                            .lineLimit(1).fixedSize().foregroundStyle(Atelier.textPrimary)
-                                    }
-                                    .padding(.leading, 8).padding(.trailing, 14).frame(minHeight: 48)
-                                    .background(Atelier.surfaceHigh, in: Capsule())
-                                    // Demande du 24/11 : petite pastille bleue = livre encore ouvert dans un onglet.
-                                    .overlay(alignment: .topTrailing) {
-                                        if model.tabs.ids.contains(document.id) {
-                                            Circle().fill(Color(.systemBlue)).frame(width: 12, height: 12)
-                                                .overlay(Circle().stroke(Atelier.canvas, lineWidth: Atelier.border(2)))
-                                                .offset(x: -3, y: 1)
-                                        }
-                                    }
-                                }
-                                .buttonStyle(PressScale())
-                                .contextMenu {
-                                    Button(role: .destructive) { remove(document) } label: {
-                                        model.tabs.ids.contains(document.id)
-                                            ? Label("Fermer l'onglet", systemImage: "xmark")
-                                            : Label("Retirer de Reprendre", systemImage: "xmark")
-                                    }
-                                }
-                                .accessibilityLabel(Text("Reprendre « \(document.title) »"))
-                            }
-                        }
-                    }
+                    ResumePills(items: items)
                 } else {
                     // Défile au-delà de trois cartes (beaucoup d'onglets ouverts).
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -134,6 +106,48 @@ struct ResumeRow: View {
                         .padding(.vertical, 20).padding(.horizontal, LibraryView.shadowRoom)
                     }
                     .padding(.vertical, -14).padding(.horizontal, 2 - LibraryView.shadowRoom)
+                }
+            }
+        }
+    }
+}
+
+/// Reprendre replié : une pastille par livre, couverture et titre court (NOxygen59, 13/12/2026 : l'initiale seule
+/// confondait deux livres en « R »). Appui long : fermer ou retirer.
+struct ResumePills: View {
+    @EnvironmentObject private var model: AppModel
+    let items: [LibraryDocument]
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(items) { document in
+                    Button { model.openDocumentId = document.id } label: {
+                        HStack(spacing: 8) {
+                            ResumeCover(document: document, width: 27, height: 36, radius: 4)
+                            Text(verbatim: ResumeRow.shortTitle(document.title)).font(Atelier.font(13, weight: .semibold))
+                                .lineLimit(1).fixedSize().foregroundStyle(Atelier.textPrimary)
+                        }
+                        .padding(.leading, 8).padding(.trailing, 14).frame(minHeight: 48)
+                        .background(Atelier.surfaceHigh, in: Capsule())
+                        // Demande du 24/11 : petite pastille bleue = livre encore ouvert dans un onglet.
+                        .overlay(alignment: .topTrailing) {
+                            if model.tabs.ids.contains(document.id) {
+                                Circle().fill(Color(.systemBlue)).frame(width: 12, height: 12)
+                                    .overlay(Circle().stroke(Atelier.canvas, lineWidth: Atelier.border(2)))
+                                    .offset(x: -3, y: 1)
+                            }
+                        }
+                    }
+                    .buttonStyle(PressScale())
+                    .contextMenu {
+                        Button(role: .destructive) { ResumeRow.remove(document, model: model) } label: {
+                            model.tabs.ids.contains(document.id)
+                                ? Label("Fermer l'onglet", systemImage: "xmark")
+                                : Label("Retirer de Reprendre", systemImage: "xmark")
+                        }
+                    }
+                    .accessibilityLabel(Text("Reprendre « \(document.title) »"))
                 }
             }
         }

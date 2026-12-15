@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 NOxygen59
-"""Thèmes du 24/11/2026 (Genkō, Riso, Shōwa, Kokuban, Contour) : palettes listées, fonds branchés, textes traduits,
-contrastes de la maquette. Le rendu réel des fonds se vérifie sur l'iPad."""
+"""Thèmes du 24/11/2026 (Genkō, Riso, Contour) et du 14/12/2026 (13 thèmes) : palettes listées, textes traduits,
+contrastes des maquettes. Le rendu réel des fonds se vérifie sur l'iPad."""
 
 import json
 import re
@@ -9,7 +9,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-IDS = ["genko", "riso", "showa", "kokuban", "contour"]
+DRAWN = ["genko", "riso", "contour"]
+NEW = ["chrome", "koi", "estampe", "corbeau", "overdrive", "aquarelle", "herbier", "tokyo", "blason", "rose", "vermillon",
+       "azur", "sceau"]
+IDS = NEW + DRAWN
 
 
 def source(path):
@@ -33,10 +36,14 @@ class ThemesLot2411Tests(unittest.TestCase):
         backdrop = source("App/Design/ThemeBackdrop.swift")
         drawings = source("App/Design/ThemeBackdropJapon.swift")
         all_line = re.search(r"static let all: \[Theme\] = \[(.*?)\]", themes, re.S).group(1)
+        listed = re.findall(r"\.(\w+)", all_line)
+        self.assertEqual(set(listed), set(NEW + DRAWN + ["clair", "swiss", "foret", "braise", "interieur", "soir"]))
+        self.assertEqual(len(listed), 22)
         for theme_id in IDS:
             self.assertIn(f".{theme_id}", all_line)
             self.assertIn(f'id: "{theme_id}"', themes)
             self.assertIn(f'case "{theme_id}": return "', themes)  # symbole et ambiance
+        for theme_id in DRAWN:
             self.assertIn(f"case .{theme_id}: Self.{theme_id}(&context, size, theme)", backdrop)
             self.assertIn(f"static func {theme_id}(", drawings)
 
@@ -46,6 +53,14 @@ class ThemesLot2411Tests(unittest.TestCase):
         for theme_id in IDS:
             block = themes.split(f'id: "{theme_id}"', 1)[1].split("static let", 1)[0]
             colors = dict(re.findall(r"(\w+): Color\(hex: 0x([0-9A-F]{6})\)", block))
+            # Texte, légende et indication, aux opacités du thème (niveaux communs si absents).
+            levels = [float((re.search(rf"{name}Level: ([0-9.]+)", block) or [0, default])[1])
+                      for name, default in (("secondary", 0.74), ("tertiary", 0.60))]
+            for ground in ("canvas", "surface", "surfaceHigh"):
+                for level in [0.96] + levels:
+                    mix = "".join(f"{round(int(colors['ink'][i:i + 2], 16) * level + int(colors[ground][i:i + 2], 16) * (1 - level)):02X}"
+                                  for i in (0, 2, 4))
+                    self.assertGreaterEqual(ratio(mix, colors[ground]), 4.5, f"{theme_id} encre {level}/{ground}")
             on_accent = colors.get("onAccent", "000000")
             for function in ("read", "annotate", "japanese", "ai", "cloud"):
                 for ground in ("canvas", "surface", "surfaceHigh"):

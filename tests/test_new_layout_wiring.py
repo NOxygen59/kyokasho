@@ -29,13 +29,6 @@ class NewLayoutWiringTests(unittest.TestCase):
             for key in ('"theme.id"', '"style.id"', "paletteKey"):
                 self.assertNotIn(key, text, f"{path} ne doit pas écrire {key}")
 
-    def test_paper_theme_is_new_and_washi_is_unchanged(self):
-        themes = source("Design/Themes.swift")
-        self.assertIn('id: "papier"', themes)
-        self.assertRegex(themes, r"static let all: \[Theme\] = \[[^\]]*\.papier")
-        washi = themes.split("static let washi = Theme(", 1)[1].split(")\n", 1)[0]
-        self.assertNotIn("isLight: true", washi)
-
     def test_reader_has_only_the_new_chrome(self):
         reader = source("Reader/ReaderScreen.swift")
         self.assertIn("newChrome(filmstripTrailing: trailing, width: documentWidth, webAllowed: webAllowed)", reader)
@@ -72,11 +65,144 @@ class NewLayoutWiringTests(unittest.TestCase):
         # Recette 1.6.6 : le fond dessiné du thème est aussi celui de la nouvelle présentation.
         self.assertNotIn("Atelier.canvas.ignoresSafeArea() } else { libraryBackdrop }", home)
         self.assertIn("                libraryBackdrop\n", home)
-        self.assertRegex(home, r"VStack\(alignment: \.leading, spacing: Atelier\.gap\) \{\s*newHeader\n")
+        self.assertRegex(home, r"VStack\(alignment: \.leading, spacing: Atelier\.gap\) \{\s*if !ownHeader \{ newHeader \}\n")
         # Les outils d'import passent par le menu « Importer » de l'en-tête.
         header = home.split("private var newHeader: some View {", 1)[1].split("private func spaceTab", 1)[0]
         for action in ("showImportOptions = true", "showDrive = true", "showMerge = true", "showImagesToPDF = true"):
             self.assertIn(action, header)
+
+    def test_illustrated_home_keeps_every_command(self):
+        # Accueil illustré (14/12/2026) : il habille les commandes, il n'en retire aucune.
+        home = source("Library/LibraryView.swift")
+        header = home.split("private func themedHeader(", 1)[1].split("    private var resumeItems", 1)[0]
+        for command in ("showReview = true", "showDictionary = true", "showLexicon = true", "ChatWindow.shared.notes = true",
+                        "ChatWindow.shared.listing = true", "statsTapped()", "showTrash = true", "showSettings = true",
+                        "filter = .all", "filter = .inProgress", "filter = .drive", "libraryTools", "LocalAIEnergyCard()"):
+            self.assertIn(command, header)
+        # Étroit, ou motifs coupés : l'accueil habituel.
+        self.assertIn("patternsEnabled && width >= ThemeScene.minimumWidth ? themes.effectiveTheme.scene : nil", home)
+
+    def test_illustrated_home_review_of_14_12(self):
+        home, themed = source("Library/LibraryView.swift"), source("Library/ThemedHome.swift")
+        # Le moniteur a sa place (colonne, ligne ou colonne à lui) : jamais posé sur le contenu.
+        self.assertIn("HomeSide(scene: scene, width: side, monitor: monitorVisible)", home)
+        self.assertIn("!ownHeader && width >= Self.monitorWidth + 480", home)
+        self.assertIn("let monitorRow = monitorVisible && !hasSide && !monitorColumn && home == nil", home)
+        self.assertNotIn("main()", home)
+        selection = home.split("private var selectionBar: some View {", 1)[1].split("private var selectionCount", 1)[0]
+        self.assertIn("ScrollView(.horizontal", selection)
+        self.assertEqual(home.count("if monitorVisible"), 0)
+        # La croix ferme le moniteur : l'interrupteur des réglages suit ce qui est affiché.
+        settings = source("Settings/SettingsNavigation.swift")
+        self.assertIn('Toggle("Afficher le suivi des ressources", isOn: monitorOn)', settings)
+        self.assertIn("get: { monitorEnabled && monitorShown }, set: { monitorEnabled = $0; monitorShown = $0 }", settings)
+        # Reprise et révision se replient séparément, et le choix est gardé.
+        self.assertIn("@AppStorage(ResumeRow.collapsedKey)", themed)
+        self.assertIn("@AppStorage(HomeDock.reviewCollapsedKey)", themed)
+        # Corbeille : nombre partout, « 10+ » au-delà, rappel une fois par lancement.
+        self.assertEqual(home.count("TrashReminder.badge("), 3)
+        self.assertIn('count > limit ? "\\(limit)+" : "\\(count)"', themed)
+        self.assertIn("guard !Self.reminded else { return }", themed)
+        # Trois touchers sur les images ou le titre : la planche, dans le sens de l'écran.
+        self.assertIn("onTapGesture(count: 3)", themed)
+        self.assertIn("ThemeArt.board(theme, landscape: landscape)", themed)
+        self.assertEqual(home.count(".mockupEgg(themes.effectiveTheme.id)"), 2)
+        # Fond choisi, même celui d'origine : avant le décor, pour un livre comme pour toute l'app.
+        self.assertIn("document.settingsOverride.background == nil && ThemeScene.readerActive(settings)", source("Reader/ReaderController+Display.swift"))
+        self.assertIn("if reader.showsThemeDecor {", source("Reader/ReaderScreen.swift"))
+        self.assertIn("UserDefaults.standard.set(false, forKey: ThemeScene.readerKey)", source("Settings/SettingsView.swift"))
+        # Film : une seule échéance, en images affichées (un lancement lent ne le supprime pas).
+        film = source("Design/LaunchFilm.swift")
+        self.assertNotIn("asyncAfter", film)
+        self.assertIn("if shown > 1.7 || (!started && shown > 0.8) { leave() }", film)
+        self.assertIn("clock?.invalidate()", film.split("private func close()", 1)[1])
+        # Split View étroite : les commandes défilent sous le filtre.
+        bar = home.split("private var compactBar: some View {", 1)[1].split("private var compactTitle", 1)[0]
+        self.assertIn("ViewThatFits(in: .horizontal)", bar)
+        self.assertIn("ScrollView(.horizontal", bar)
+        self.assertIn("ViewThatFits(in: .horizontal) { oneRow; twoRows }", source("Reader/ResourceMonitor.swift"))
+        self.assertIn("compactFilter.frame(minWidth: 200, maxWidth: 260)", bar)
+        self.assertEqual(themed.count("HomeDock.reviewLabel(count)"), 2)  # « 1 carte », pas « 1 cartes »
+        review = source("Review/ReviewScreen.swift")
+        self.assertIn("header(full: true)\n            header(full: false)", review)
+        self.assertIn("kUpperCaseNumbersSelector", source("Design/Styles.swift"))
+        # Ouverture directe : pas de film.
+        self.assertIn(".modifier(HomeLaunch())", home)
+        self.assertIn("LaunchFilm.cancel()", themed)
+
+    def test_own_layout_homes_keep_every_command(self):
+        home, controls = source("Library/LibraryView.swift"), source("Library/HomeControls.swift")
+        content = home.split("private var homeContent: HomeContent {", 1)[1].split("    private var resumeItems", 1)[0]
+        for command in ("showReview = true", "showDictionary = true", "showLexicon = true", "ChatWindow.shared.notes = true",
+                        "ChatWindow.shared.listing = true", "statsTapped()", "cancelStatsBurst()", "showTrash = true",
+                        "showSettings = true", "showSpace($0)", "folderNaming = .create(moving: [])", "selecting.toggle()",
+                        "showImportOptions = true", "showDrive = true", "showMerge = true", "showImagesToPDF = true",
+                        "showFolder($0.id)", "folderMenu($0)"):
+            self.assertIn(command, content)
+        # Chaque mise en page pose tous les groupes de commandes, le conseil, le moniteur et les deux blocs repliables.
+        # « Azur » et « Blason » partagent leurs cartes et leur dock (ArchHome).
+        # « Sceau » écrit sa révision à sa façon (« cartes à collecter »).
+        for files in (("ChromeHome",), ("AzurHome", "ArchHome"), ("BlasonHome", "ArchHome"), ("RoseHome",), ("OverdriveHome",),
+                      ("CorbeauHome",), ("AquarelleHome",), ("TokyoHome",), ("SceauHome",),
+                      ("EstampeHome",), ("HerbierHome",), ("VermillonHome",)):
+            page = "".join(source(f"Library/{name}.swift") for name in files)
+            label = '"cartes à collecter"' if files == ("SceauHome",) else "HomeDock.reviewLabel(count)"
+            for part in ("HomeTabs(", "HomeSystem(", "HomeFilters(", "HomeSpaces(", "HomeTools(", "HomeFolders(",
+                         "LocalAIEnergyCard(", "ResourceMonitorPanel(", "showsActivities: model.openDocumentId == nil", ".mockupEgg(", "ResumeRow.collapsedKey",
+                         "HomeDock.reviewCollapsedKey", "ResumeRow.remove(", label):
+                self.assertIn(part, page)
+        self.assertIn("patternsEnabled && width >= ThemeScene.minimumWidth ? themes.effectiveTheme.home : nil", home)
+        self.assertIn("@Binding var searching: Bool", controls)  # un `@State` s'y perdait au changement de disposition
+        # Le moniteur réserve sa place : posé par-dessus, il couvrait les commandes d'un dossier.
+        top = source("Library/ChromeHome.swift").split("ZStack(alignment: .topTrailing) {", 1)[1].split("toolbar.padding", 1)[0]
+        self.assertIn("ResourceMonitorPanel(", top)
+        # L'image d'une carte déborde de son cadre : elle ne prend aucun toucher.
+        self.assertIn(".allowsHitTesting(false)", source("Library/ChromeHome.swift").split("private var art: some View", 1)[1])
+        for name, part in (("ArchHome", "private var sky: some View"), ("RoseHome", "private var band: some View"),
+                           ("OverdriveHome", "private var stripes: some View"), ("CorbeauHome", "struct StampImage: View"),
+                           ("AquarelleHome", "struct AquarelleBackdrop: View"), ("TokyoHome", "struct TokyoBackdrop: View"),
+                           ("SceauHome", "private struct SceauLogo: View"), ("SceauHome", "private struct SceauSoul: View"),
+                           ("EstampeHome", "struct EstampeBackdrop: View"), ("HerbierHome", "struct HerbierBackdrop: View")):
+            self.assertIn(".allowsHitTesting(false)", source(f"Library/{name}.swift").split(part, 1)[1])
+        # Rang des cartes à la racine et dans un dossier (relecture Codex de 19dfd5a).
+        self.assertEqual(home.count("rankedCard(item.document, index: item.index, home: home, columns: columns)"), 2)
+        # Dock fixé en bas (« Azur », « Blason ») : caché pendant le défilement, comme celui de Koï.
+        self.assertIn("if let home, home.hasDock, showsHomeCards, !homeScrolled { homeDock(home, width: width) }", home)
+        # Listes (« Corbeau », « Aquarelle », « Tokyo », « Sceau ») : une seule colonne ; colonne fixe en paysage.
+        self.assertIn("if home.isList { return GridItem(.flexible(), spacing: 0) }", home)
+        self.assertIn("guard let home, !home.isList else { return 1 }", home)
+        self.assertIn("if side > 0, home.sideOnRight { SceauSide(content: homeContent, top: top) }", home)
+        # Relecture Codex de e94a686 : triple appui sous le moniteur, analyse visible sur les lignes, repère hors de
+        # l'icône Drive, pas de place pour un dock absent.
+        corbeau = source("Library/CorbeauHome.swift")
+        self.assertEqual(corbeau.count('.mockupEgg("corbeau")\n'), 2)
+        for egg in corbeau.split('.mockupEgg("corbeau")')[1:]:
+            self.assertIn(".overlay(alignment: .top", egg.split("\n")[1])
+        self.assertIn("listRow\n                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id)", home)
+        self.assertIn("drive && home?.isList != true ? 46 : base", home)
+        self.assertIn("selectionMark(batch.selected.contains(document.id)).modifier(DriveMarkOffset(drive: document.driveFileId != nil, base: 0))", home)
+        self.assertIn('Image(systemName: "xmark").frame(width: 44, height: 44)', source("Library/HomeControls.swift"))
+        # Lot 5 : « Estampe » garde sa colonne en portrait ; la page a une largeur imposée (sinon l'en-tête la poussait
+        # hors de l'écran) ; la catégorie écrite dans la carte remplace la pastille.
+        controls_src = source("Library/HomeControls.swift")
+        self.assertLess(controls_src.index("if self == .estampe { return Estampe.side }"), controls_src.index("guard width >= 1180 else { return 0 }"))
+        self.assertIn(".frame(width: width - side)", home)
+        self.assertIn(".opacity(hiddenInList && home?.writesCategory == true ? 0 : 1)", home)
+        # Sans images, l'app compile : le dossier des thèmes existe toujours grâce à un fichier versionné
+        # (vérifié le 15/12/2026 : sans lui, Xcode refusait de copier le dossier absent).
+        self.assertTrue((APP / "Themes" / "LISEZ-MOI.md").is_file())
+        gitignore = (APP.parent / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("/App/Themes/*\n", gitignore)
+        self.assertIn("!/App/Themes/LISEZ-MOI.md\n", gitignore)
+        # Estampe : le timbre de Reprendre a sa place réservée, sans couvrir le titre ni le numéro de page.
+        self.assertIn(".padding(.trailing, 210)", source("Library/EstampeHome.swift"))
+        for card in ("EstampeCard(", "HerbierCard(", "VermillonCard("):
+            self.assertIn("AnalysisProgressLine(", home.split(card, 1)[1].split("case .", 1)[0])
+        self.assertIn("if home?.isList == true {\n                Image(systemName: \"book.fill\")", home)
+        self.assertIn("!(hasSide && home.dockInSide)", home)
+        # Zones touchables de 44 points.
+        self.assertEqual(controls.count("minHeight: 44"), 2)
+        self.assertIn("width: 44, height: 44", controls)
 
     def test_home_sidebar_keeps_every_command(self):
         home = source("Library/LibraryView.swift")
