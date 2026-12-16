@@ -35,4 +35,11 @@ final class AILayoutTests: XCTestCase {
         let blocks = AILayout.blocks("<script>alert(1)</script>天井<b>と</b>&amp;壁\n<a href=\"x\">床</a>")
         XCTAssertEqual(blocks, [.paragraph("alert(1)天井と&壁床")])
     }
+
+    /// 16/12/2026, page 138 du manuel : « ○読書<br>○化粧 » s'affichait collé sur une ligne.
+    func testCellKeepsItsLines() {
+        let blocks = AILayout.blocks("<table><tr><th>照度<br>(lx)</th><td>○読書<br/>○<b>化粧</b><BR></td><td></td></tr></table>")
+        XCTAssertEqual(blocks, [.table([[AILayout.Cell(text: "照度\n(lx)", header: true),
+                                         AILayout.Cell(text: "○読書\n○化粧"), AILayout.Cell(text: "")]])])
+    }
 }

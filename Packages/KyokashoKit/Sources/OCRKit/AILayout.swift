@@ -17,6 +17,7 @@ public enum AILayout {
     }
 
     public struct Cell: Equatable, Sendable {
+        /// Les `<br>` de l'IA y sont des `\n` : sans eux, les listes d'une case se collent.
         public var text: String
         public var colspan = 1
         public var rowspan = 1
@@ -101,7 +102,8 @@ public enum AILayout {
                     guard let m = matches(name + #"\s*=\s*"?(\d+)"#, in: cell[2]).first, let v = Int(m[1]) else { return 1 }
                     return min(max(v, 1), 50)
                 }
-                cells.append(Cell(text: inline(cell[3]), colspan: attr("colspan"), rowspan: attr("rowspan"), header: cell[1] == "th"))
+                let lines = matches(#"(.*?)(?:<br\s*/?>|$)"#, in: cell[3]).map { inline($0[1]) }.filter { !$0.isEmpty }
+                cells.append(Cell(text: lines.joined(separator: "\n"), colspan: attr("colspan"), rowspan: attr("rowspan"), header: cell[1] == "th"))
             }
             if !cells.isEmpty { result.append(cells) }
         }

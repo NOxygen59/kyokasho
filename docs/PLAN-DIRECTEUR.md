@@ -232,6 +232,8 @@ Une anomalie critique démontrée peut modifier cet ordre, avec justification en
 
 ## 8. Point de reprise pour le prochain chat
 
+**Tableaux de la page OCR (16/12/2026)** : `claude/tableaux`, depuis `416d347`. Un grand tableau défile dans son cadre au lieu d'être écrasé dans le panneau, les en-têtes ont une bordure, les lignes d'une case sont gardées. Rendu vérifié sur Mac (WebKit, cinq tableaux réels) ; le glissement au doigt reste à essayer sur l'iPad.
+
 **Thèmes (14/12/2026)** : lot 1 de THEMES-13 sur `claude/themes-13`, depuis `5af09e4`. Le dossier `App/Themes/` (44 films, images de Koï et de Chrome, 26 planches, titres en images) est local : le recopier depuis l'atelier de design avant de construire ailleurs. Suite : candidate sur demande, recette iPad des treize accueils (Koï, Chrome, Azur, Blason, Rose, Overdrive, Corbeau, Aquarelle, Tokyo, Sceau, Estampe, Herbier, Vermillon).
 
 **Retours de la recette 1.7.0 (14/12/2026)** : dix demandes codées sur `claude/retours-1.7.0`, depuis `53974fd`. Le résultat des boucles vit dans le rapport d'analyse (`LoopCheck`), champs facultatifs : ce qui n'a pas pu être examiné (illisible, corrigé à la main, page restaurée) reste dans `pending` et garde sa boucle connue. Suite : candidate sur demande de NOxygen59, puis recette iPad.

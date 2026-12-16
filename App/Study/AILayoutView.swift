@@ -236,9 +236,13 @@ struct AILayoutView: View {
         .formula .frac>span:first-child{border-bottom:1px solid;padding:0 .15em}
         .formula .radicand{border-top:1px solid;padding:0 .12em}
         /* Retour d'usage du 24/11 : rien ne doit dépasser la largeur du panneau, sinon toute la page est réduite pour
-           tenir (texte trop petit). Tableaux à la largeur du panneau, mots coupés au besoin ; formule large défilante. */
+           tenir (texte trop petit). Formule ou tableau large : il défile dans son propre cadre (16/12 : 15 colonnes
+           serrées dans le panneau s'écrivaient un caractère par ligne). Texte vertical : ancienne règle gardée. */
         body{overflow-wrap:anywhere}
         table{width:100%;max-width:100%;table-layout:fixed} td,th{word-break:break-word}
+        body:not(.vertical) .wide{overflow-x:auto;margin:.4em 0 .8em}
+        body:not(.vertical) .wide table{width:max-content;min-width:100%;max-width:none;table-layout:auto;margin:0}
+        body:not(.vertical) .wide :is(td,th){max-width:9em;word-break:normal;overflow-wrap:break-word;line-height:1.6}
         img,svg{max-width:100%;height:auto}
         .formula{max-width:100%;overflow-x:auto;vertical-align:bottom}
         </style>
@@ -290,17 +294,19 @@ struct AILayoutView: View {
                 for item in items { body += "<li>\(await text(item))</li>" }
                 body += "</ul>"
             case .table(let rows):
-                body += "<table\(b)>"
+                body += "<div class=\"wide\"\(b)><table>"
                 for row in rows {
                     body += "<tr>"
                     for cell in row {
                         let tag = cell.header ? "th" : "td"
                         let span = (cell.colspan > 1 ? " colspan=\"\(cell.colspan)\"" : "") + (cell.rowspan > 1 ? " rowspan=\"\(cell.rowspan)\"" : "")
-                        body += "<\(tag)\(span)>\(await text(cell.text))</\(tag)>"
+                        var lines: [String] = []
+                        for line in cell.text.components(separatedBy: "\n") { lines.append(await text(line)) }
+                        body += "<\(tag)\(span)>\(lines.joined(separator: "<br>"))</\(tag)>"
                     }
                     body += "</tr>"
                 }
-                body += "</table>"
+                body += "</table></div>"
             case .figure:
                 break  // traitées plus haut (grille)
             }

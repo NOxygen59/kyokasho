@@ -208,7 +208,7 @@ struct FuriganaTextView: View {
         body.vertical{writing-mode:vertical-rl;text-orientation:mixed;height:460px;max-width:100%;overflow-x:auto;overflow-y:hidden}
         body.vertical ruby{ruby-position:over}
         p,h2,h3,td{margin:0 0 .6em} h2{font-size:1.35em} h3{font-size:1.15em}
-        table{border-collapse:collapse;margin:.4em 0 .8em} td{border:1px solid \(line);padding:2px 8px}
+        table{border-collapse:collapse;margin:.4em 0 .8em} td,th{border:1px solid \(line);padding:2px 8px}
         rt{font-size:.5em;color:\(FuriganaLayer.Tint.current.panelHex)} span[data-q]{cursor:pointer} span.hit{background:\(accent)55;border-radius:3px}
         span.doubt{text-decoration:underline solid #ff9f0a;background:#ff9f0a2e}
         div.deepl{font:15px/1.45 -apple-system,system-ui,sans-serif;white-space:pre-wrap}
