@@ -159,21 +159,28 @@ public enum DeepReading {
             .replacingOccurrences(of: "−", with: "-")
     }
 
-    /// Vrai si le texte d'une case n'est plus nulle part dans la grille. Une case fusionnée ou coupée garde son texte ; un
-    /// signe lu autrement (漬, 潰) n'est pas une perte non plus, sauf dans une case qui porte un chiffre.
-    static func lost(_ cell: String, _ grid: [[String]]) -> Bool {
-        let mine = letters(cell)
-        guard !value(cell).isEmpty, !grid.joined().map(value).joined().contains(value(cell)) else { return false }
-        return mine.contains(where: \.isNumber) || !grid.joined().contains {
-            let other = letters($0)
-            return 4 * other.count >= 3 * mine.count && sameSigns(mine, other)
+    /// Vrai si le texte d'une case de `old` n'est plus dans `new`. Une case de `new` déjà présente telle quelle dans `old` ne
+    /// justifie qu'elle-même (« 1500円 » ne remplace pas « 500円 »). Une case fusionnée ou coupée garde son texte ; un signe lu
+    /// autrement (漬, 潰) n'est pas une perte, sauf dans une case qui porte un nombre.
+    static func lost(_ cell: String, _ old: [[String]], _ new: [[String]]) -> Bool {
+        let mine = value(cell), after = new.joined().map(value)
+        guard !mine.isEmpty, !after.contains(mine) else { return false }
+        func numbers(_ text: String) -> Set<String> {
+            Set(AILayout.matches(#"-?[0-9一二三四五六七八九十百千万]+(?:[.,][0-9]+)*"#, in: text).map { $0[0] })
+        }
+        let known = Set(old.joined().map(value)), free = after.filter { !known.contains($0) }, own = numbers(mine), signs = letters(mine)
+        if own.isEmpty, free.joined().contains(mine) { return false }
+        return !free.contains { other in
+            if other.contains(mine) { return own.isSubset(of: numbers(other)) }
+            let read = letters(other)
+            return own.isEmpty && 4 * read.count >= 3 * signs.count && sameSigns(signs, read)
         }
     }
 
     /// Grilles de tailles différentes : vrai si la nouvelle a moins de valeurs, et qu'une ancienne est perdue.
     static func losesCell(_ old: [[String]], _ new: [[String]]) -> Bool {
         func count(_ grid: [[String]]) -> Int { Set(grid.joined().map(value)).subtracting([""]).count }
-        return count(new) < count(old) && old.joined().contains { lost($0, new) }
+        return count(new) < count(old) && old.joined().contains { lost($0, old, new) }
     }
 
     /// Vrai si la relecture porte presque les mêmes signes, dans n'importe quel ordre : garde contre une zone mal lue.
@@ -303,7 +310,7 @@ public enum DeepReading {
                 if let old, old.count == new.cells.count, old[0].count == new.cells[0].count {
                     doubts += zip(old.joined(), new.cells.joined()).filter { value($0) != value($1) }.count
                     // Case vidée dont la valeur n'est plus nulle part : la grille d'OvisOCR3 reste.
-                    if zip(old.joined(), new.cells.joined()).contains(where: { value($1).isEmpty && lost($0, new.cells) }) { continue }
+                    if zip(old.joined(), new.cells.joined()).contains(where: { value($1).isEmpty && lost($0, old, new.cells) }) { continue }
                 } else {
                     doubts += 1  // les deux IA ne voient pas le même tableau
                     if let old, losesCell(old, new.cells) { continue }

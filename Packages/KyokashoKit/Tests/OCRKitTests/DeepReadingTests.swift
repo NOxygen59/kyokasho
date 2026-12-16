@@ -165,9 +165,18 @@ final class DeepReadingTests: XCTestCase {
         XCTAssertEqual(emptied.doubts, 1)
         // Deux cases réunies en une : rien n'est perdu, la nouvelle grille est prise.
         XCTAssertFalse(D.losesCell([["床", "面積"]], [["床面積"]]))
-        XCTAssertFalse(D.lost("レトルト漬け物", [["レトルト潰け物", ""]]))
-        XCTAssertTrue(D.lost("500円", [["100円", "床"]]))
-        XCTAssertTrue(D.lost("床下収納", [["床", ""]]))
+        func gone(_ old: [String], _ new: [String]) -> Bool { D.lost(old[0], [old], [new]) }
+        XCTAssertFalse(gone(["レトルト漬け物"], ["レトルト潰け物", ""]))
+        XCTAssertFalse(gone(["子供500円", "大人"], ["大人 子供500円"]))
+        XCTAssertTrue(gone(["床下収納"], ["床", ""]))
+        // Un autre prix ou un libellé contraire, déjà là, ne remplace pas la case disparue.
+        XCTAssertTrue(gone(["500円", "1500円"], ["", "1500円"]))
+        XCTAssertTrue(gone(["500円", "1500円"], ["", "2500円"]))
+        XCTAssertTrue(gone(["五百円", "大人"], ["", "千五百円"]))
+        XCTAssertTrue(D.losesCell([["施設利用可", "施設利用不可"]], [["施設利用不可"]]))
+        let child = merge([zone("table", "<table><tr><td>大人</td><td>1500円</td></tr><tr><td>子供</td><td>500円</td></tr></table>")],
+                          [0: .init(text: "<fcel>大人<fcel>1500円<nl><fcel>子供<ecel><nl>", state: .ok)])
+        XCTAssertTrue(child.markdown.contains("<td>500円"))
     }
 
     /// Échange relu du disque : toute boîte ou tout numéro faux le rend inutilisable, sans jamais arrêter l'app.

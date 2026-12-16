@@ -26,6 +26,10 @@ extension DocumentAnalysisService {
         // Pages commencées et pas finies, relecture arrêtée comprise : elles reprennent à la bonne IA.
         // Lu hors du fil principal : un livre entier fait des centaines de petits fichiers.
         var started = await Self.unfinished(id, pages)
+        guard !Task.isCancelled else {
+            _ = journey.cancel("lecture_duo", counts: [DiagnosticCount("demandees", pages.count)])
+            return [:]
+        }
         let todo = pages.filter { reread || started[$0] != nil || !FileManager.default.fileExists(atPath: Self.rawURL(id, ovis, $0).path) }
         phase(String(localized: "Lecture à deux IA"), total: todo.count)
         var errors: [Int: String] = [:], finished = 0, doubts = 0, done: [DeepChain.Stage: Int] = [:]
@@ -92,7 +96,10 @@ extension DocumentAnalysisService {
     /// `nonisolated async` : hors du fil principal, et l'arrêt de l'analyse coupe aussi ce parcours.
     nonisolated private static func unfinished(_ id: String, _ pages: [Int]) async -> [Int: DeepReading.Exchange] {
         var started: [Int: DeepReading.Exchange] = [:]
-        for page in pages where !Task.isCancelled { started[page] = unfinished(id, page) }
+        for page in pages {
+            if Task.isCancelled { break }
+            started[page] = unfinished(id, page)
+        }
         return started
     }
 
