@@ -159,21 +159,16 @@ public enum DeepReading {
             .replacingOccurrences(of: "−", with: "-")
     }
 
-    /// Vrai si le texte d'une case de `old` n'est plus dans `new`. Une case de `new` déjà présente telle quelle dans `old` ne
-    /// justifie qu'elle-même (« 1500円 » ne remplace pas « 500円 »). Une case fusionnée ou coupée garde son texte ; un signe lu
-    /// autrement (漬, 潰) n'est pas une perte, sauf dans une case qui porte un nombre.
+    /// Vrai si le texte d'une case de `old` n'est plus dans `new`. Un nombre doit y être une case identique : fusionné ou
+    /// coupé, on ne sait plus à quoi il se rapporte, et la grille d'OvisOCR3 est plus sûre. Un texte peut être fusionné, coupé,
+    /// ou lu avec un autre signe (漬, 潰), mais pas justifié par une case qui était déjà là.
     static func lost(_ cell: String, _ old: [[String]], _ new: [[String]]) -> Bool {
         let mine = value(cell), after = new.joined().map(value)
         guard !mine.isEmpty, !after.contains(mine) else { return false }
-        func numbers(_ text: String) -> Set<String> {
-            Set(AILayout.matches(#"-?[0-9一二三四五六七八九十百千万]+(?:[.,][0-9]+)*"#, in: text).map { $0[0] })
-        }
-        let known = Set(old.joined().map(value)), free = after.filter { !known.contains($0) }, own = numbers(mine), signs = letters(mine)
-        if own.isEmpty, free.joined().contains(mine) { return false }
-        return !free.contains { other in
-            if other.contains(mine) { return own.isSubset(of: numbers(other)) }
-            let read = letters(other)
-            return own.isEmpty && 4 * read.count >= 3 * signs.count && sameSigns(signs, read)
+        let signs = letters(mine), known = Set(old.joined().map(value)), free = after.filter { !known.contains($0) }
+        if signs.contains(where: \.isNumber) { return true }
+        return !free.joined().contains(mine) && !free.map(letters).contains {
+            $0.count == signs.count && !$0.contains(where: \.isNumber) && sameSigns(signs, $0)
         }
     }
 
