@@ -41,5 +41,8 @@ final class AILayoutTests: XCTestCase {
         let blocks = AILayout.blocks("<table><tr><th>照度<br>(lx)</th><td>○読書<br/>○<b>化粧</b><BR></td><td></td></tr></table>")
         XCTAssertEqual(blocks, [.table([[AILayout.Cell(text: "照度\n(lx)", header: true),
                                          AILayout.Cell(text: "○読書\n○化粧"), AILayout.Cell(text: "")]])])
+        // Retour du fichier HTML : une espace, pas une ligne. Ligne vide voulue : gardée.
+        XCTAssertEqual(AILayout.blocks("<table><tr><td>読書<br>\n化粧</td><td>\n食卓\n棚\n</td><td>読書<br><br>化粧<br></td></tr></table>"),
+                       [.table([[AILayout.Cell(text: "読書\n化粧"), AILayout.Cell(text: "食卓 棚"), AILayout.Cell(text: "読書\n\n化粧")]])])
     }
 }

@@ -102,8 +102,10 @@ public enum AILayout {
                     guard let m = matches(name + #"\s*=\s*"?(\d+)"#, in: cell[2]).first, let v = Int(m[1]) else { return 1 }
                     return min(max(v, 1), 50)
                 }
-                let lines = matches(#"(.*?)(?:<br\s*/?>|$)"#, in: cell[3]).map { inline($0[1]) }.filter { !$0.isEmpty }
-                cells.append(Cell(text: lines.joined(separator: "\n"), colspan: attr("colspan"), rowspan: attr("rowspan"), header: cell[1] == "th"))
+                // Seul `<br>` coupe la ligne ; un retour du fichier HTML n'est qu'une espace.
+                let lines = cell[3].replacingOccurrences(of: #"[\r\n]+"#, with: " ", options: .regularExpression)
+                    .replacingOccurrences(of: #" *<br\s*/?> *"#, with: "\n", options: [.regularExpression, .caseInsensitive])
+                cells.append(Cell(text: inline(lines).trimmingCharacters(in: .newlines), colspan: attr("colspan"), rowspan: attr("rowspan"), header: cell[1] == "th"))
             }
             if !cells.isEmpty { result.append(cells) }
         }
