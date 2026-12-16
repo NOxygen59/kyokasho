@@ -14,7 +14,7 @@ import XCTest
 final class PaddleOCRVLTests: XCTestCase {
     private struct Witnesses: Decodable {
         struct Zone: Decodable {
-            let nom: String, consigne: String, texte: String, jetons_ecart: Int?, jetons_ecart_candidats: [Int]?
+            let nom: String, consigne: String, texte: String
         }
         struct Sample: Decodable { let texte: String, jetons: [Int], retour: String }
         let zones: [Zone], tokenizer: [Sample]
@@ -176,12 +176,14 @@ final class PaddleOCRVLTests: XCTestCase {
         let (_, context, witnesses, folder) = try await setup()
         for zone in witnesses.zones {
             let t = try witness(zone.nom, in: folder)
-            let expected = t["sortie.jetons"]!.asArray(Int32.self).map { Int($0) }, margins = t["sortie.marges"]!.asArray(Float.self)
+            let expected = t["sortie.jetons"]!.asArray(Int32.self).map { Int($0) }.filter { $0 != 2 }
             let png = try XCTUnwrap(CIImage(contentsOf: folder.appendingPathComponent(zone.nom + ".png")))
             let prepared = try await context.processor.prepare(input: UserInput(chat: [.user(zone.consigne, images: [.ciImage(png)])]))
             // Le même chemin que l'app, depuis le fichier image : mêmes jetons, mêmes pixels.
             XCTAssertEqual(prepared.text.tokens.asArray(Int32.self), t["entree.jetons"]!.asArray(Int32.self), zone.nom)
-            XCTAssertEqual(prepared.image!.pixels.size, t["entree.pixels"]!.size, zone.nom)
+            let grid = prepared.image!.frames![0]
+            XCTAssertEqual([grid.t, grid.h, grid.w].map { Int32($0) }, t["entree.grille"]!.asArray(Int32.self), zone.nom)
+            XCTAssertEqual(prepared.image!.pixels.shape, Array(t["entree.pixels"]!.shape.dropFirst()), zone.nom)
             XCTAssertLessThan(abs(prepared.image!.pixels.reshaped(-1) - t["entree.pixels"]!.reshaped(-1)).max().item(Float.self), 1e-5, zone.nom)
             for (source, made) in [("pixels du témoin", input(t)), ("pixels de l'app", prepared)] {
                 var tokens: [Int] = []
@@ -191,16 +193,10 @@ final class PaddleOCRVLTests: XCTestCase {
                     tokens = all
                     return .more
                 }
-                let end = expected.filter { $0 != 2 }
-                let first = zip(tokens, end).enumerated().first { $1.0 != $1.1 }?.offset ?? (tokens.count == end.count ? nil : min(tokens.count, end.count))
-                print("PADDLE", zone.nom, source, "\(tokens.count) jetons", String(format: "%.1f s, pic %d Mo,", Date().timeIntervalSince(start), MLX.GPU.peakMemory / 1_048_576),
-                      first.map { "écart au pas \($0), marge \(margins[$0])" } ?? "identique")
+                print("PADDLE", zone.nom, source, "\(tokens.count) jetons", String(format: "%.1f s, pic %d Mo", Date().timeIntervalSince(start), MLX.GPU.peakMemory / 1_048_576))
                 XCTAssertEqual(result.output, zone.texte, "\(zone.nom), \(source)")
-                // Seul écart de découpage admis : celui déjà relevé entre deux lectures Python, à un pas presque à égalité.
-                if let first, first < tokens.count {
-                    XCTAssertEqual(first, zone.jetons_ecart, zone.nom)
-                    XCTAssertEqual(zone.jetons_ecart_candidats?.contains(tokens[first]), true, zone.nom)
-                } else { XCTAssertNil(first, zone.nom) }
+                // Toute la suite, pas seulement le texte : deux découpages peuvent donner la même chaîne.
+                XCTAssertEqual(tokens, expected, "\(zone.nom), \(source)")
             }
         }
     }

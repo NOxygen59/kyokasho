@@ -105,9 +105,6 @@ enum PaddleOCRVL {
 
         func prepare(input: UserInput) async throws -> LMInput {
             guard input.images.count == 1, input.videos.isEmpty, let image = input.images.first else { throw Failure.image }
-            let ci = try image.asCIImage()
-            try PaddleImage.checkSource(width: ci.extent.width, height: ci.extent.height)
-            guard let cg = ci.cgImage ?? CIContext().createCGImage(ci, from: ci.extent) else { throw Failure.image }
             let text: String
             switch input.prompt {
             case .text(let prompt): text = prompt
@@ -115,6 +112,9 @@ enum PaddleOCRVL {
             case .messages: throw Failure.unsupportedConfiguration
             }
             guard let instruction = Instruction(rawValue: text) else { throw Failure.instruction }
+            let ci = try image.asCIImage()
+            try PaddleImage.checkSource(width: ci.extent.width, height: ci.extent.height)
+            guard let cg = ci.cgImage ?? CIContext().createCGImage(ci, from: ci.extent) else { throw Failure.image }
             return try prepare(PaddleImage.rgb(cg), instruction: instruction)
         }
 
