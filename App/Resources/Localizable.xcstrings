@@ -14517,6 +14517,28 @@
         }
       }
     },
+    "Nouvelle lecture incomplète : l'ancienne est gardée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New reading is incomplete: the previous one is kept."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle lecture incomplète : l'ancienne est gardée."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新的阅读不完整：保留原有内容。"
+          }
+        }
+      }
+    },
     "Ajouter Qwen3-VL-4B (gros modèle)": {
       "localizations": {
         "en": {

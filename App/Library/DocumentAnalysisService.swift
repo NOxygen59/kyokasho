@@ -158,9 +158,13 @@ final class DocumentAnalysisService: ObservableObject {
     /// deux fois plus de mémoire (4 Go contre 2,1 Go) et de temps.
     static var readers: [String] {
         // Le kit se suffit : ni GLM-OCR ni Qwen à côté.
-        if usesDuo { return [ModelSpec.ovisocr2.id] }
+        usesDuo ? [ModelSpec.ovisocr2.id] : voters
+    }
+
+    /// Lecteurs dont les lectures gardées comptent au vote, même s'ils ne sont pas relancés.
+    private static var voters: [String] {
         var list: [String] = []
-        if OvisOCR2Reader().isAvailable { list.append(ModelSpec.ovisocr2.id) }
+        if OvisOCR2Reader().isAvailable || usesDuo { list.append(ModelSpec.ovisocr2.id) }
         if GLMOCREngine().isAvailable { list.append(OCREngineID.glmocr) }
         if Qwen3VLReader().isAvailable, UserDefaults.standard.bool(forKey: useQwenKey) { list.append(ModelSpec.qwen3vl4b.id) }
         return list
@@ -191,7 +195,7 @@ final class DocumentAnalysisService: ObservableObject {
         let reread = options?.reread ?? false
         let ovis = ModelSpec.ovisocr2.id
         // Choix figé au départ : un réglage ou un modèle qui change en route ne change pas de lecteur en plein livre.
-        let duo = Self.usesDuo
+        let duo = Self.usesDuo, voters = Self.voters
         update(id) {
             $0.engines = Array(Set($0.engines + readers)).sorted { a, b in
                 (Self.readers.firstIndex(of: a) ?? 99) < (Self.readers.firstIndex(of: b) ?? 99)
@@ -269,7 +273,7 @@ final class DocumentAnalysisService: ObservableObject {
             for p in pages {
                 guard !Task.isCancelled else { return }
                 ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(page: p, total: document.pageCount, stage: .voting))
-                await self.vote(p, documentId: id, base: base[p], error: errors[p], dictionary: dictionary)
+                await self.vote(p, documentId: id, base: base[p], error: errors[p], dictionary: dictionary, voters: voters)
                 self.step(done: p + 1)
             }
             if let r = self.report(for: id) {
@@ -279,12 +283,12 @@ final class DocumentAnalysisService: ObservableObject {
     }
 
     /// Compare les lectures d'une page et range le résultat dans le rapport ; désaccords déjà réglés gardés.
-    private func vote(_ p: Int, documentId id: String, base: OCRPage?, error: String?, dictionary: DictionaryModel) async {
+    private func vote(_ p: Int, documentId id: String, base: OCRPage?, error: String?, dictionary: DictionaryModel, voters: [String]) async {
         let ovis = ModelSpec.ovisocr2.id
         var page: DocumentAnalysis.Page
         if let b = base, b.engine != OCREngineID.pdfText {
             // Toutes les lectures gardées comptent, même d'un modèle non relancé cette fois.
-            let readings = Self.readers.reduce(into: [String: String]()) { r, reader in
+            let readings = voters.reduce(into: [String: String]()) { r, reader in
                 r[reader] = DocumentAITextStore.read(documentId: id, reader: reader, page: p)
             }
             page = await Task.detached {
@@ -437,7 +441,7 @@ final class DocumentAnalysisService: ObservableObject {
             // aucun vote à refaire, et un rapport d'une seule page passerait pour l'analyse du livre. Son rapport peut exister
             // sans vote (résultat des boucles, ou votes effacés) : seuls les votes comptent (revue Codex, passage 2, B1).
             for p in reread.keys.sorted() where self?.report(for: id)?.pages.isEmpty == false {
-                await self?.vote(p, documentId: id, base: base[p], error: nil, dictionary: dictionary)
+                await self?.vote(p, documentId: id, base: base[p], error: nil, dictionary: dictionary, voters: Self.voters)
             }
             // 3. Traductions. Une page à la lecture refusée garde aussi les siennes.
             let todo = LoopRetry.translations(looping: looping, reread: reread, kept: Set(pages).subtracting(reread.keys))

@@ -19,8 +19,10 @@ final class PreciseEmbedding: QuantizedEmbedding {
 
     override func callAsFunction(_ x: MLXArray) -> MLXArray { PaddleOCRVL.rows(self, x) }
 
+    /// À refaire sans risque : les tables déjà remplacées sont laissées.
     static func install(in model: Module) {
-        let tables = model.leafModules().flattened().compactMap { key, module in (module as? QuantizedEmbedding).map { (key, PreciseEmbedding($0) as Module) } }
+        let tables = model.leafModules().flattened().compactMap { key, module in module is PreciseEmbedding ? nil : (module as? QuantizedEmbedding).map { (key, PreciseEmbedding($0) as Module) } }
+        guard !tables.isEmpty else { return }
         model.update(modules: .unflattened(tables))
     }
 }
@@ -44,10 +46,12 @@ public struct DuoReader: Sendable {
     public func first(_ input: OCRInput) async throws -> DeepReading.Exchange {
         let image = try Self.render(input)
         return try await using(.ovisocr3, memory: 2_400) { container in
+            await container.perform { PreciseEmbedding.install(in: $0.model) }
             let reply = try await Self.read(Self.forOvis(image), prompt: Self.structurePrompt, maxTokens: 6000, container: container)
             // Réponse coupée, en boucle ou sans aucune place valable : une partie de la page manquerait, sans que rien ne le
             // montre. La page est en erreur, et ce qui était déjà enregistré pour elle reste. Une page blanche (`[]`) passe.
-            guard reply.state == .ok, let found = DeepReading.zones(reply.text), !found.repaired, !found.zones.isEmpty || found.refused == 0 else {
+            guard reply.state == .ok, let found = DeepReading.zones(reply.text), !found.repaired, !found.zones.isEmpty || found.refused == 0,
+                  found.zones.isEmpty || found.zones.contains(where: { $0.isPicture || !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
                 throw OCRError.engineFailed(String(localized: "OvisOCR3 n'a pas pu lire toute la page.", bundle: .main))
             }
             var page = DeepReading.Exchange(state: .ok, zones: found.zones)

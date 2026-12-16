@@ -22,7 +22,7 @@ class CancelAndFinishBoundedToDocumentTests(unittest.TestCase):
         # tâche d'analyse porte sur LE document effacé, jamais sur la dernière tâche créée. Supprimer A
         # pendant l'analyse d'un document B ne retardera pas `forget(A)`.
         source = (ROOT / "App/Library/DocumentAnalysisService.swift").read_text(encoding="utf-8")
-        body = body_of(source, "func cancelAndFinish(documentId: String) async", "private func step(done: Int)")
+        body = body_of(source, "func cancelAndFinish(documentId: String) async", "func step(done: Int)")
         self.assertIn("taskDocumentId == documentId", body, "l'attente est bornée au document effacé")
         self.assertIn("let task", body, "la tâche n'est attendue que si elle existe")
         self.assertIn("cancel(documentId: documentId)", body, "on n'arrête que le document effacé")

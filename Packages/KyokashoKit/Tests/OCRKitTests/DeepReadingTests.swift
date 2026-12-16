@@ -122,6 +122,24 @@ final class DeepReadingTests: XCTestCase {
         let result = merge([zone("text", "きょう\n明日")], [0: .init(text: "<ruby>今日<rt>きょう</rt></ruby>", state: .ok)])
         XCTAssertEqual(result.markdown, "きょう\n明日")
         XCTAssertEqual(result.rubies, [])
+        // Le mot est dans la zone, mais loin : la ligne peut être un vrai texte.
+        let far = merge([zone("text", "きょう\n読みなさい\n今日は晴れ")], [0: .init(text: "読みなさい\n<ruby>今日<rt>きょう</rt></ruby>は晴れ", state: .ok)])
+        XCTAssertEqual(far.markdown, "きょう\n読みなさい\n今日は晴れ")
+    }
+
+    /// Une lecture à laquelle il manque du texte le dit : elle ne remplacera pas une lecture existante.
+    func testIncompleteReading() {
+        func incomplete(_ zones: [D.Zone], _ pictures: [Int: D.Reading] = [:]) -> Bool {
+            D.merge(.init(state: .ok, zones: zones, pictures: pictures)).incomplete
+        }
+        XCTAssertFalse(incomplete([zone("text", "床"), zone("image", "")], [1: .init(text: "図", state: .ok)]))
+        XCTAssertFalse(incomplete([zone("image", "")], [0: .init(text: "", state: .ok)]))
+        XCTAssertTrue(incomplete([]))
+        XCTAssertTrue(incomplete([zone("text", "床"), zone("text", " ")]))
+        XCTAssertTrue(incomplete([zone("image", "")], [0: .init(text: "図", state: .cut)]))
+        var refused = D.Exchange(state: .ok, zones: [zone("text", "床")])
+        refused.refused = 1
+        XCTAssertTrue(D.merge(refused).incomplete)
     }
 
     /// Un signe ou une virgule qui change dans une case est un doute ; une grille qui perd le texte est refusée.
@@ -135,6 +153,13 @@ final class DeepReadingTests: XCTestCase {
         let lost = table("天井の高さと床の面積", "<fcel>天<nl>")
         XCTAssertTrue(lost.markdown.contains("床の面積"))
         XCTAssertEqual(lost.doubts, 1)
+        // Un long libellé gardé ne cache pas un prix perdu.
+        let price = merge([zone("table", "<table><tr><td>天井の高さと床の面積</td><td>500円</td></tr></table>")],
+                          [0: .init(text: "<fcel>天井の高さと床の面積<nl>", state: .ok)])
+        XCTAssertTrue(price.markdown.contains("500円"))
+        XCTAssertEqual(price.doubts, 1)
+        // Deux cases réunies en une : rien n'est perdu, la nouvelle grille est prise.
+        XCTAssertFalse(D.losesCell([["床", "面積"]], [["床面積"]]))
     }
 
     /// Échange relu du disque : toute boîte ou tout numéro faux le rend inutilisable, sans jamais arrêter l'app.
@@ -151,7 +176,12 @@ final class DeepReadingTests: XCTestCase {
         XCTAssertFalse(other.isUsable)
         other = .init(state: .ok, zones: [])
         other.refused = 2
-        XCTAssertEqual(D.merge(other).doubts, 2)
+        XCTAssertFalse(other.isUsable)
+        other = .init(state: .ok, zones: [zone("image", "")])
+        for wrong in [Int.max, -1] {
+            other.refused = wrong
+            XCTAssertFalse(other.isUsable)
+        }
     }
 
     func testRubiesAreChecked() {
@@ -160,7 +190,7 @@ final class DeepReadingTests: XCTestCase {
     }
 
     func testMarkdownIsReadByTheAppLayout() {
-        let zones = [zone("doc_title", "床"), D.Zone(kind: "image", box: [1, 2, 3, 4], text: ""), zone("paragraph_title", "壁"), zone("text", "")]
+        let zones = [zone("doc_title", "床"), D.Zone(kind: "image", box: [1, 2, 3, 4], text: ""), zone("paragraph_title", "壁")]
         let result = D.merge(.init(state: .ok, zones: zones, pictures: [1: .init(text: "図", state: .ok)]))
         XCTAssertEqual(AILayout.blocks(result.markdown), [.heading(level: 1, text: "床"), .figure(left: 1, top: 2, right: 3, bottom: 4),
                                                           .paragraph("図"), .heading(level: 2, text: "壁")])

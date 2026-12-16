@@ -159,14 +159,14 @@ OvisOCR3 (8 bits, 1 Go) repère et lit les zones d'une page, puis PaddleOCR-VL r
 seul : page avec du texte vertical, toutes les zones ; sinon les tableaux et les zones où `RubyDetector` (géométrie de
 l'image, sans IA) voit des furigana. Aucun autre moteur ne le guide.
 
-- **`DeepChain`** : par lots de 20 pages, OvisOCR3, libération, Paddle, libération, écriture. Un seul gros modèle en mémoire.
-  Une page en panne, ou dont OvisOCR3 n'a pas tout lu, n'arrête pas le livre et garde son ancien texte ; rien de partiel n'est écrit ; un arrêt n'est pas une panne.
+- **`DeepChain`** : par lots de 20 pages, OvisOCR3, libération, Paddle (chaque page est écrite dès qu'elle est complète), libération. Un seul gros modèle en mémoire.
+  Une page en panne, ou dont OvisOCR3 n'a pas tout lu, n'arrête pas le livre ; une lecture incomplète ne remplace jamais une page déjà lue ; rien de partiel n'est écrit ; un arrêt n'est pas une panne.
 - **`DeepReading`** : règles de fusion sans IA. Une relecture coupée, en boucle ou trop différente ne remplace jamais le texte
   d'OvisOCR3 et compte un **doute**. Tableau : la grille de Paddle remplace l'autre, chaque case en désaccord est un doute.
 - **`DuoReader`** : fichiers contrôlés avant chargement (un `tokenizer.json` abîmé arrêterait l'app), mémoire libre, limites de
   longueur, arrêt des boucles tous les 16 jetons.
 - **Fichiers** : `Analysis/<id>/duo-<page>.md` (JSON) garde ce que les deux IA se transmettent : une reprise repart à la bonne
-  IA, même pendant une relecture forcée. La page finie est écrite comme lecteur `ovisocr2`, donc toute l'app s'en sert ; les corrections à la main restent devant.
+  IA, même pendant une relecture forcée. Il porte l'empreinte de la page finale de départ : si elle a changé, il est ignoré. La page finie est écrite comme lecteur `ovisocr2`, donc toute l'app s'en sert ; les corrections à la main restent devant.
 - **Taille d'image** : mlx-swift-lm réduit par défaut toute image de plus de 1 280 jetons. Sans `processing.maxPixels`, une page
   perd un tiers de ses points : 19 fautes au lieu de 3 sur 20 pages. OvisOCR2 et Qwen3-VL passent par le même plafond (non corrigé ici).
 - **Diagnostic** : parcours `lecture_duo` (demandées, lues, doutes, erreurs) ; `lecture_duo_page`, `lecture_duo_reprise`.

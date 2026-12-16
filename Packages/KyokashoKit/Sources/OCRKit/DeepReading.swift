@@ -51,6 +51,8 @@ public enum DeepReading {
         public var refused = 0
         /// Page finale écrite : l'échange ne sert plus à reprendre, seulement à garder les furigana et le détail.
         public var published = false
+        /// Empreinte de la page finale qui existait au départ (`nil` : aucune). Si elle a changé depuis, cet échange est périmé.
+        public var base: String?
         public init(state: State, zones: [Zone], pictures: [Int: Reading] = [:], wanted: [Int] = [], second: [Int: Reading]? = nil) {
             self.state = state; self.zones = zones; self.pictures = pictures; self.wanted = wanted; self.second = second
         }
@@ -58,6 +60,7 @@ public enum DeepReading {
         /// Relu du disque, un échange peut être abîmé ou d'une autre version : une seule boîte fausse arrêterait l'app au découpage.
         public var isUsable: Bool {
             version == Exchange.currentVersion && state == .ok && zones.allSatisfy { Zone.isSound($0.box) } && wanted.allSatisfy(zones.indices.contains)
+                && (0...10_000).contains(refused) && !(zones.isEmpty && refused > 0)
         }
     }
 
@@ -67,6 +70,8 @@ public enum DeepReading {
         public var markdown: String
         public var rubies: [Ruby]
         public var doubts: Int
+        /// Il manque sûrement du texte : bon à prendre si la page n'a jamais été lue, jamais à la place d'une lecture existante.
+        public var incomplete: Bool
     }
 
     // MARK: - Ce qu'a vu OvisOCR3
@@ -152,6 +157,14 @@ public enum DeepReading {
     static func value(_ text: String) -> String {
         withoutTags(text).precomposedStringWithCompatibilityMapping.filter { !$0.isWhitespace }
             .replacingOccurrences(of: "−", with: "-")
+    }
+
+    /// Vrai si la nouvelle grille a moins de cases remplies et qu'une ancienne valeur n'y est plus nulle part. Une case
+    /// fusionnée ou coupée garde son texte : ce n'est pas une perte.
+    static func losesCell(_ old: [[String]], _ new: [[String]]) -> Bool {
+        let before = Set(old.joined().map(value)).subtracting([""]), after = Set(new.joined().map(value)).subtracting([""])
+        let all = new.joined().map(value).joined()
+        return after.count < before.count && before.contains { !all.contains($0) }
     }
 
     /// Vrai si la relecture porte presque les mêmes signes, dans n'importe quel ordre : garde contre une zone mal lue.
@@ -261,23 +274,28 @@ public enum DeepReading {
 
     /// Page finale : OvisOCR3 d'abord, Paddle là où sa relecture est saine.
     public static func merge(_ page: Exchange) -> Result {
-        var zones = page.zones, rubies: [Ruby] = [], doubts = page.refused + (page.state == .ok ? 0 : 1)
+        var zones = page.zones, rubies: [Ruby] = [], doubts = page.refused + (page.state == .ok ? 0 : 1), incomplete = page.refused > 0 || page.state != .ok
         let vertical = zones.contains { !$0.isPicture && $0.isVertical }
         func sound(_ reading: Reading?) -> String? {
             if let reading, reading.state == .ok { return reading.text }
             doubts += 1
             return nil
         }
-        for k in zones.indices where zones[k].isPicture { zones[k].text = sound(page.pictures[k]) ?? "" }
+        for k in zones.indices where zones[k].isPicture {
+            if let reading = page.pictures[k], reading.state != .ok { incomplete = true }
+            zones[k].text = sound(page.pictures[k]) ?? ""
+        }
         for k in page.wanted where zones.indices.contains(k) {
             guard let text = sound(page.second?[k]) else { continue }
             if zones[k].isTable {
                 // Une grille qui a perdu une bonne part du texte ne remplace pas l'autre.
                 guard let new = grid(text), 2 * letters(new.html).count >= letters(zones[k].text).count else { doubts += 1; continue }
-                if let old = cells(html: zones[k].text), old.count == new.cells.count, old[0].count == new.cells[0].count {
+                let old = cells(html: zones[k].text)
+                if let old, old.count == new.cells.count, old[0].count == new.cells[0].count {
                     doubts += zip(old.joined(), new.cells.joined()).filter { value($0) != value($1) }.count
                 } else {
                     doubts += 1  // les deux IA ne voient pas le même tableau
+                    if let old, losesCell(old, new.cells) { continue }
                 }
                 zones[k].text = new.html
                 continue
@@ -293,17 +311,25 @@ public enum DeepReading {
             } else {
                 rubies += confirmed
                 // Ligne de kana glissée dans le texte : retirée si c'est un furigana que Paddle ne voit pas comme du texte.
-                var leaked = confirmed.map(\.reading)
+                var leaked = confirmed
                 let lines = Set(withoutTags(text).components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) })
-                zones[k].text = zones[k].text.components(separatedBy: "\n").filter { line in
-                    let line = line.trimmingCharacters(in: .whitespaces)
-                    guard !lines.contains(line), let i = leaked.firstIndex(of: line) else { return true }
+                let own = zones[k].text.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                let kept = own.indices.filter { n in
+                    // Collée à la ligne qui porte le mot : sinon, c'est peut-être un vrai texte en kana.
+                    let near = [n - 1, n + 1].filter(own.indices.contains).map { String(letters(own[$0])) }
+                    guard !lines.contains(own[n]), let i = leaked.firstIndex(where: { ruby in
+                        ruby.reading == own[n] && near.contains { $0.contains(String(letters(ruby.base))) }
+                    }) else { return true }
                     leaked.remove(at: i)
                     return false
-                }.joined(separator: "\n")
+                }
+                if kept.count < own.count { zones[k].text = kept.map { own[$0] }.joined(separator: "\n") }
             }
         }
-        return Result(markdown: markdown(zones), rubies: rubies, doubts: doubts)
+        let silent = zones.filter { !$0.isPicture && $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count
+        doubts += silent
+        let text = markdown(zones)
+        return Result(markdown: text, rubies: rubies, doubts: doubts, incomplete: incomplete || silent > 0 || text.isEmpty)
     }
 
     /// Même forme que les pages d'OvisOCR2 (`AILayout`) : titres `#`, figures `<img … bbox>`, tableaux en HTML.

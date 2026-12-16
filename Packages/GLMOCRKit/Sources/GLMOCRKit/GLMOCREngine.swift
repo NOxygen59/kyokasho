@@ -148,15 +148,10 @@ final class GLMModel: Sendable {
             // Même limite que `gpu` ci-dessous : une erreur affichée plutôt qu'un arrêt de l'app.
             throw OCRError.engineFailed("L'IA locale ne fonctionne pas au simulateur.")
             #else
-            let container = try await VLMModelFactory.shared.loadContainer(
+            try await VLMModelFactory.shared.loadContainer(
                 from: LocalOnly(), using: TransformersTokenizerLoader(),
                 // Fin de réponse GLM : <|endoftext|> (59246) et <|user|> (59253), cf. `eos_token_id` du modèle.
                 configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))
-            // OvisOCR3 seulement : les autres modèles gardent le comportement déjà validé sur l'iPad.
-            if directory.lastPathComponent == ModelSpec.ovisocr3.id {
-                await container.perform { PreciseEmbedding.install(in: $0.model) }
-            }
-            return container
             #endif
         },
         // Mémoire GPU de travail limitée : l'iPad garde de la place pour le reste de l'app.

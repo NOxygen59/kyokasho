@@ -22,18 +22,23 @@ extension DocumentAnalysisService {
     /// Lit les pages pas encore lues (toutes si `reread`). - Returns: les pages en erreur, avec leur message.
     func readWithDuo(_ pages: [Int], of document: LibraryDocument, url: URL, reread: Bool, service: OCRService, cpuID: UUID?) async -> [Int: String] {
         let id = document.id, ovis = ModelSpec.ovisocr2.id, reader = DuoReader()
-        // Pages commencées et pas finies, relecture arrêtée comprise : elles reprennent à la bonne IA.
-        var started: [Int: DeepReading.Exchange] = [:]
-        for page in pages { started[page] = Self.unfinished(id, page) }
-        let todo = pages.filter { reread || started[$0] != nil || !FileManager.default.fileExists(atPath: Self.rawURL(id, ovis, $0).path) }
         let journey = DiagnosticJourney(.analyse, "lecture_duo", ref: DiagnosticCenter.shared.ref(id))
+        // Pages commencées et pas finies, relecture arrêtée comprise : elles reprennent à la bonne IA.
+        // Lu hors du fil principal : un livre entier fait des centaines de petits fichiers.
+        var started = await Task.detached {
+            pages.reduce(into: [Int: DeepReading.Exchange]()) { $0[$1] = Self.unfinished(id, $1) }
+        }.value
+        let todo = pages.filter { reread || started[$0] != nil || !FileManager.default.fileExists(atPath: Self.rawURL(id, ovis, $0).path) }
         phase(String(localized: "Lecture à deux IA"), total: todo.count)
         var errors: [Int: String] = [:], finished = 0, doubts = 0, done: [DeepChain.Stage: Int] = [:]
         func fail(_ page: Int, _ error: Error) {
             Diagnostics.failure("lecture_duo_page", zone: .analyse, error: error, documentId: id)
             errors[page] = String(localized: "Lecture à deux IA") + " : " + error.localizedDescription
         }
-        func save(_ exchange: DeepReading.Exchange, _ page: Int) throws {
+        func save(_ made: DeepReading.Exchange, _ page: Int) throws {
+            var exchange = made
+            if started[page] == nil { exchange.base = try Self.fingerprint(id, page) }
+            try Task.checkCancellation()
             try DocumentAITextStore.write(String(decoding: JSONEncoder().encode(exchange), as: UTF8.self), documentId: id, reader: Self.exchangeReader, page: page)
             started[page] = exchange
         }
@@ -53,13 +58,17 @@ extension DocumentAnalysisService {
             load: { started[$0] },
             save: save,
             finish: { result, page in
-                try DocumentAITextStore.write(result.markdown, documentId: id, reader: ovis, page: page)
+                // Seule porte vers la page finale : il manque du texte et la page en avait déjà, l'ancienne reste.
+                let kept = try result.incomplete && DocumentAITextStore.rawRead(documentId: id, reader: ovis, page: page)?.isEmpty == false
+                defer { started[page] = nil }
+                try Task.checkCancellation()
+                if !kept { try DocumentAITextStore.write(result.markdown, documentId: id, reader: ovis, page: page) }
                 if var exchange = started[page] {
                     exchange.published = true
                     // Raté : la page est bonne, seule une reprise inutile est possible. Signalé, sans la mettre en erreur.
-                    do { try save(exchange, page) } catch { Diagnostics.failure("lecture_duo_cloture", zone: .analyse, error: error, documentId: id) }
+                    do { try save(exchange, page) } catch where Task.isCancelled {} catch { Diagnostics.failure("lecture_duo_cloture", zone: .analyse, error: error, documentId: id) }
                 }
-                started[page] = nil
+                if kept { throw OCRError.engineFailed(String(localized: "Nouvelle lecture incomplète : l'ancienne est gardée.")) }
                 finished += 1
                 doubts += result.doubts
             },
@@ -76,15 +85,17 @@ extension DocumentAnalysisService {
         return errors
     }
 
-    /// Échange d'une page commencée et pas finie. Une lecture plus récente, faite autrement, l'emporte : `nil`.
-    private static func unfinished(_ id: String, _ page: Int) -> DeepReading.Exchange? {
-        func written(_ reader: String) -> Date? {
-            (try? FileManager.default.attributesOfItem(atPath: rawURL(id, reader, page).path))?[.modificationDate] as? Date
-        }
+    /// Empreinte de la page finale ; `nil` si elle n'existe pas.
+    nonisolated private static func fingerprint(_ id: String, _ page: Int) throws -> String? {
+        do { return try ModelStore.sha256(of: rawURL(id, ModelSpec.ovisocr2.id, page)) } catch where DiagnosticFileError.isMissing(error) { return nil }
+    }
+
+    /// Échange d'une page commencée et pas finie ; `nil` si la page finale a changé depuis (lue autrement, ou déjà écrite).
+    /// L'empreinte et non la date : une restauration ne garde pas l'ordre des dates.
+    nonisolated private static func unfinished(_ id: String, _ page: Int) -> DeepReading.Exchange? {
         do {
             let exchange = try JSONDecoder().decode(DeepReading.Exchange.self, from: Data(contentsOf: rawURL(id, exchangeReader, page)))
-            guard !exchange.published, exchange.isUsable else { return nil }
-            if let final = written(ModelSpec.ovisocr2.id), let started = written(exchangeReader), final > started { return nil }
+            guard !exchange.published, exchange.isUsable, try exchange.base == fingerprint(id, page) else { return nil }
             return exchange
         } catch {
             // Absent : page jamais commencée. Abîmé : signalé, et la page est relue.
