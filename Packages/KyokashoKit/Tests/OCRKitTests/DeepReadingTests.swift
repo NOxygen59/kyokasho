@@ -180,13 +180,15 @@ final class DeepReadingTests: XCTestCase {
             (["可能", "不可能"], "<ecel><fcel>不可能1"),
             (["施設利用可", "施設利用不可"], "<fcel>施設利用不可"),
             (["大人用料金表", "小人用料金表"], "<fcel>小人用料金表"),
+            (["東京駅東口", "東京駅西口"], "<fcel>東京駅出口"),
+            (["東京駅東口", "東京駅西口"], "<fcel>東京駅出口<lcel>"),
         ] {
             let result = page(old, new)
             XCTAssertEqual(AILayout.rows(result.markdown).joined().map(\.text), old, new)
             XCTAssertGreaterThan(result.doubts, 0, new)
         }
-        // Simple différence de lecture, à la même place ou ailleurs : Paddle l'emporte, le doute est compté.
-        for (old, new, text) in [(["床", "500円"], "<fcel>床<fcel>600円", "600円"), (["レトルト漬け物", "床"], "<fcel>床<fcel>レトルト潰け物", "潰")] {
+        // Simple différence de lecture, à la même place : Paddle l'emporte, le doute est compté.
+        for (old, new, text) in [(["床", "500円"], "<fcel>床<fcel>600円", "600円"), (["レトルト漬け物", "床"], "<fcel>レトルト潰け物<fcel>床", "潰")] {
             XCTAssertTrue(page(old, new).markdown.contains(text))
             XCTAssertGreaterThan(page(old, new).doubts, 0)
         }

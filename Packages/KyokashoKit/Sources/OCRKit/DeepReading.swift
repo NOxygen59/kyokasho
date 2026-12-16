@@ -161,8 +161,7 @@ public enum DeepReading {
 
     /// Vrai si une case de `old` n'est plus dans `new` : la grille d'OvisOCR3 reste alors. Volontairement strict, sans chercher
     /// de morceaux : une case fusionnée ou coupée compte comme perdue (sur le manuel, Paddle y coupait des colonnes à tort).
-    /// Seules excuses, pour une case nouvelle : elle remplace à la même place cette seule case (chiffre mal lu), ou elle porte
-    /// presque les mêmes signes, sans nombre (漬, 潰).
+    /// Seule excuse : à la même place, une case nouvelle qui ne remplace qu'elle, avec un nombre si elle en avait un (mal lu).
     static func losesCell(_ old: [[String]], _ new: [[String]]) -> Bool {
         let before = old.map { $0.map(value) }, after = new.map { $0.map(value) }
         let known = Set(before.joined()), kept = Set(after.joined()), fresh = kept.subtracting(known)
@@ -173,9 +172,7 @@ public enum DeepReading {
             for (was, now) in zip(before.joined(), after.joined()) where fresh.contains(now) && !was.isEmpty { covers[now, default: []].insert(was) }
         }
         return known.subtracting(kept).contains { cell in
-            let signs = letters(cell)
-            if signs.isEmpty || covers.contains(where: { $0.value == [cell] && !letters($0.key).isEmpty && number($0.key) == number(cell) }) { return false }
-            return number(cell) || !fresh.contains { !number($0) && letters($0).count == signs.count && sameSigns(signs, letters($0)) }
+            !letters(cell).isEmpty && !covers.contains { $0.value == [cell] && !letters($0.key).isEmpty && number($0.key) == number(cell) }
         }
     }
 
