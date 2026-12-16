@@ -26,6 +26,9 @@ public enum DeepReading {
         public var box: [Int]
         public var text: String
         public init(kind: String, box: [Int], text: String) { self.kind = kind; self.box = box; self.text = text }
+        static func isSound(_ box: [Int]) -> Bool {
+            box.count == 4 && box.allSatisfy { (0...1000).contains($0) } && box[0] < box[2] && box[1] < box[3]
+        }
         public var isPicture: Bool { ["image", "chart", "figure", "seal", "header_image", "footer_image"].contains(kind) }
         public var isTable: Bool { kind == "table" }
         public var isVertical: Bool { kind.contains("vertical") }
@@ -44,8 +47,17 @@ public enum DeepReading {
         public var wanted: [Int]
         /// Relectures de Paddle ; `nil` tant qu'il n'est pas passé.
         public var second: [Int: Reading]?
+        /// Zones rendues sans place valable par OvisOCR3 : texte perdu, donc doute.
+        public var refused = 0
+        /// Page finale écrite : l'échange ne sert plus à reprendre, seulement à garder les furigana et le détail.
+        public var published = false
         public init(state: State, zones: [Zone], pictures: [Int: Reading] = [:], wanted: [Int] = [], second: [Int: Reading]? = nil) {
             self.state = state; self.zones = zones; self.pictures = pictures; self.wanted = wanted; self.second = second
+        }
+
+        /// Relu du disque, un échange peut être abîmé ou d'une autre version : une seule boîte fausse arrêterait l'app au découpage.
+        public var isUsable: Bool {
+            version == Exchange.currentVersion && state == .ok && zones.allSatisfy { Zone.isSound($0.box) } && wanted.allSatisfy(zones.indices.contains)
         }
     }
 
@@ -78,7 +90,7 @@ public enum DeepReading {
             let values = numbers.map(\.doubleValue)
             guard values.allSatisfy({ $0 >= 0 && $0 <= 1000 }) else { continue }
             let box = values.map { Int($0) }
-            guard box[0] < box[2], box[1] < box[3] else { continue }
+            guard Zone.isSound(box) else { continue }
             zones.append(Zone(kind: item["category"] as? String ?? "text", box: box, text: item["content"] as? String ?? ""))
         }
         return (zones, items.count - zones.count, repaired)
@@ -134,6 +146,12 @@ public enum DeepReading {
         let plain = JapaneseOCRText.normalize(withoutTags(text).precomposedStringWithCompatibilityMapping)
         let bare = AILayout.replace(#"\\(?:mathrm|text|circ|varphi|overset)"#, in: plain) { _ in "" }
         return bare.filter { $0.isLetter || $0.isNumber || "々〆☆℃%〇".contains($0) }
+    }
+
+    /// Valeur d'une case : signe moins, virgule et unité comptent, pas les espaces ni la mise en forme.
+    static func value(_ text: String) -> String {
+        withoutTags(text).precomposedStringWithCompatibilityMapping.filter { !$0.isWhitespace }
+            .replacingOccurrences(of: "−", with: "-")
     }
 
     /// Vrai si la relecture porte presque les mêmes signes, dans n'importe quel ordre : garde contre une zone mal lue.
@@ -243,7 +261,7 @@ public enum DeepReading {
 
     /// Page finale : OvisOCR3 d'abord, Paddle là où sa relecture est saine.
     public static func merge(_ page: Exchange) -> Result {
-        var zones = page.zones, rubies: [Ruby] = [], doubts = page.state == .ok ? 0 : 1
+        var zones = page.zones, rubies: [Ruby] = [], doubts = page.refused + (page.state == .ok ? 0 : 1)
         let vertical = zones.contains { !$0.isPicture && $0.isVertical }
         func sound(_ reading: Reading?) -> String? {
             if let reading, reading.state == .ok { return reading.text }
@@ -254,9 +272,10 @@ public enum DeepReading {
         for k in page.wanted where zones.indices.contains(k) {
             guard let text = sound(page.second?[k]) else { continue }
             if zones[k].isTable {
-                guard let new = grid(text) else { doubts += 1; continue }
+                // Une grille qui a perdu une bonne part du texte ne remplace pas l'autre.
+                guard let new = grid(text), 2 * letters(new.html).count >= letters(zones[k].text).count else { doubts += 1; continue }
                 if let old = cells(html: zones[k].text), old.count == new.cells.count, old[0].count == new.cells[0].count {
-                    doubts += zip(old.joined(), new.cells.joined()).filter { letters($0) != letters($1) }.count
+                    doubts += zip(old.joined(), new.cells.joined()).filter { value($0) != value($1) }.count
                 } else {
                     doubts += 1  // les deux IA ne voient pas le même tableau
                 }
@@ -274,7 +293,7 @@ public enum DeepReading {
             } else {
                 rubies += confirmed
                 // Ligne de kana glissée dans le texte : retirée si c'est un furigana que Paddle ne voit pas comme du texte.
-                var leaked = found.map(\.reading)
+                var leaked = confirmed.map(\.reading)
                 let lines = Set(withoutTags(text).components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) })
                 zones[k].text = zones[k].text.components(separatedBy: "\n").filter { line in
                     let line = line.trimmingCharacters(in: .whitespaces)

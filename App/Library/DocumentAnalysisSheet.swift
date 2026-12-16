@@ -160,26 +160,31 @@ struct DocumentAnalysisSheet: View {
 
     // MARK: Avant
 
+    /// Même choix avant la première analyse et à la relance.
+    @ViewBuilder private var duoSection: some View {
+        if DuoReader().isAvailable {
+            Section {
+                Toggle("Lecture à deux IA (OvisOCR3 et PaddleOCR-VL)", isOn: $useDuo)
+            } footer: {
+                Text("Remplace OvisOCR2 pour les pages à lire. OvisOCR3 lit la page, puis PaddleOCR-VL relit les tableaux, les furigana et le texte vertical. Les deux se relaient seuls. Texte plus fiable, lecture plus longue.")
+            }
+        }
+    }
+
     private var startSection: some View {
         let readers = DocumentAnalysisService.readers
         let minutes = max(1, document.pageCount * readers.count * 45 / 60)
         return Group {
             Section {
-                Text("Chaque page est lue par ton OCR habituel **et** par \(readers.isEmpty ? String(localized: "aucun autre modèle") : readers.map(Self.name).joined(separator: String(localized: " et "))). Une ligne est confirmée quand deux lectures indépendantes donnent le même texte ; à la fin, une note de fiabilité et la liste des désaccords, avec un choix conseillé.")
+                Text("Chaque page est lue par ton OCR habituel **et** par \(readers.isEmpty ? String(localized: "aucun autre modèle") : (DocumentAnalysisService.usesDuo ? [DocumentAnalysisService.exchangeReader] : readers).map(Self.name).joined(separator: String(localized: " et "))). Une ligne est confirmée quand deux lectures indépendantes donnent le même texte ; à la fin, une note de fiabilité et la liste des désaccords, avec un choix conseillé.")
                     .font(.footnote)
                 if readers.isEmpty {
                     Text("Télécharge OvisOCR2 (et si tu veux GLM-OCR) dans Réglages → IA et texte des pages → IA et outils hors ligne.")
                         .font(.footnote).foregroundStyle(.orange)
                 }
             }
-            if DuoReader().isAvailable {
-                Section {
-                    Toggle("Lecture à deux IA (OvisOCR3 et PaddleOCR-VL)", isOn: $useDuo)
-                } footer: {
-                    Text("Remplace OvisOCR2 pour les pages à lire. OvisOCR3 lit la page, puis PaddleOCR-VL relit les tableaux, les furigana et le texte vertical. Les deux se relaient seuls. Texte plus fiable, lecture plus longue.")
-                }
-            }
-            if Qwen3VLReader().isAvailable {
+            duoSection
+            if Qwen3VLReader().isAvailable, !DocumentAnalysisService.usesDuo {
                 Section {
                     Toggle("Ajouter Qwen3-VL-4B (gros modèle)", isOn: $useQwen)
                 } footer: {
@@ -415,11 +420,15 @@ struct DocumentAnalysisSheet: View {
     private var relaunchForm: some View {
         NavigationStack {
             Form {
-                Section("Modèles") {
-                    ForEach(DocumentAnalysisService.readers, id: \.self) { reader in
-                        Toggle(Self.name(reader), isOn: Binding(
-                            get: { relaunchReaders.contains(reader) },
-                            set: { if $0 { relaunchReaders.insert(reader) } else { relaunchReaders.remove(reader) } }))
+                duoSection
+                    .onChange(of: useDuo) { _ in relaunchReaders = Set(DocumentAnalysisService.readers) }
+                if !DocumentAnalysisService.usesDuo {
+                    Section("Modèles") {
+                        ForEach(DocumentAnalysisService.readers, id: \.self) { reader in
+                            Toggle(Self.name(reader), isOn: Binding(
+                                get: { relaunchReaders.contains(reader) },
+                                set: { if $0 { relaunchReaders.insert(reader) } else { relaunchReaders.remove(reader) } }))
+                        }
                     }
                 }
                 Section {

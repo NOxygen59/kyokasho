@@ -157,8 +157,10 @@ final class DocumentAnalysisService: ObservableObject {
     /// si l'option est cochée : sur le manuel de l'utilisateur (22/10) il lit moins bien qu'OvisOCR2 (襖 → 桜) pour
     /// deux fois plus de mémoire (4 Go contre 2,1 Go) et de temps.
     static var readers: [String] {
+        // Le kit se suffit : ni GLM-OCR ni Qwen à côté.
+        if usesDuo { return [ModelSpec.ovisocr2.id] }
         var list: [String] = []
-        if OvisOCR2Reader().isAvailable || usesDuo { list.append(ModelSpec.ovisocr2.id) }
+        if OvisOCR2Reader().isAvailable { list.append(ModelSpec.ovisocr2.id) }
         if GLMOCREngine().isAvailable { list.append(OCREngineID.glmocr) }
         if Qwen3VLReader().isAvailable, UserDefaults.standard.bool(forKey: useQwenKey) { list.append(ModelSpec.qwen3vl4b.id) }
         return list
@@ -188,11 +190,13 @@ final class DocumentAnalysisService: ObservableObject {
         let readers = Self.readers.filter { options?.readers.contains($0) ?? true }
         let reread = options?.reread ?? false
         let ovis = ModelSpec.ovisocr2.id
+        // Choix figé au départ : un réglage ou un modèle qui change en route ne change pas de lecteur en plein livre.
+        let duo = Self.usesDuo
         update(id) {
             $0.engines = Array(Set($0.engines + readers)).sorted { a, b in
                 (Self.readers.firstIndex(of: a) ?? 99) < (Self.readers.firstIndex(of: b) ?? 99)
             }
-            $0.recordRun(.init(date: Date(), engines: readers, firstPage: range.lowerBound, lastPage: range.upperBound,
+            $0.recordRun(.init(date: Date(), engines: duo ? readers.map { $0 == ovis ? Self.exchangeReader : $0 } : readers, firstPage: range.lowerBound, lastPage: range.upperBound,
                                reread: reread))
         }
         progress = Progress(documentId: id, phase: String(localized: "Lecture OCR"), done: 0, total: pages.count, phaseStarted: Date())
@@ -226,9 +230,10 @@ final class DocumentAnalysisService: ObservableObject {
             // 2. Chaque modèle lit toutes les pages, l'un après l'autre (un seul modèle en mémoire).
             for reader in readers {
                 guard let self, !Task.isCancelled else { return }
-                if reader == ovis, Self.usesDuo {
-                    let duo = await self.readWithDuo(pages.filter { base[$0] != nil }, of: document, url: url, reread: reread, service: service, cpuID: cpuID)
-                    errors.merge(duo) { $1 }
+                if reader == ovis, duo {
+                    // Toutes les pages, même celles que l'OCR habituel n'a pas pu lire.
+                    let failed = await self.readWithDuo(pages, of: document, url: url, reread: reread, service: service, cpuID: cpuID)
+                    errors.merge(failed) { $1 }
                     continue
                 }
                 self.phase(String(localized: "Lecture \(Self.name(reader))"), total: pages.count)
@@ -579,6 +584,7 @@ final class DocumentAnalysisService: ObservableObject {
         case ModelSpec.ovisocr2.id: return "OvisOCR2"
         case OCREngineID.glmocr: return "GLM-OCR"
         case ModelSpec.qwen3vl4b.id: return "Qwen3-VL-4B"
+        case exchangeReader: return "OvisOCR3 + PaddleOCR-VL"
         case "ocr": return "OCR"
         default: return OCREngineID.displayName(engine)
         }

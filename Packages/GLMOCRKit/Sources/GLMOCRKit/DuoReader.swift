@@ -45,13 +45,13 @@ public struct DuoReader: Sendable {
         let image = try Self.render(input)
         return try await using(.ovisocr3, memory: 2_400) { container in
             let reply = try await Self.read(Self.forOvis(image), prompt: Self.structurePrompt, maxTokens: 6000, container: container)
-            guard let found = DeepReading.zones(reply.text) else {
-                // Rien de repéré : page gardée vide de zones serait un oubli muet.
-                throw OCRError.engineFailed("OvisOCR3 : réponse illisible")
+            // Réponse coupée, en boucle ou sans aucune place valable : une partie de la page manquerait, sans que rien ne le
+            // montre. La page est en erreur, et ce qui était déjà enregistré pour elle reste. Une page blanche (`[]`) passe.
+            guard reply.state == .ok, let found = DeepReading.zones(reply.text), !found.repaired, !found.zones.isEmpty || found.refused == 0 else {
+                throw OCRError.engineFailed(String(localized: "OvisOCR3 n'a pas pu lire toute la page.", bundle: .main))
             }
-            var state = reply.state
-            if state == .ok, found.repaired { state = .cut }
-            var page = DeepReading.Exchange(state: state, zones: found.zones)
+            var page = DeepReading.Exchange(state: .ok, zones: found.zones)
+            page.refused = found.refused
             for (k, zone) in found.zones.enumerated() where zone.isPicture {
                 try Task.checkCancellation()
                 guard let crop = Self.crop(image, zone.box) else { continue }
@@ -95,7 +95,7 @@ public struct DuoReader: Sendable {
             // Un autre modèle (chat, OvisOCR2) rend d'abord sa mémoire, sinon elle serait comptée comme occupée.
             await GLMModel.shared.unloadIfIdle()
             if let free = PageVLMReader.availableMemory(), free < megabytes * 1_048_576 {
-                throw OCRError.engineFailed("Pas assez de mémoire libre pour \(spec.title) (\(free / 1_048_576) Mo libres, \(megabytes) Mo nécessaires). Ferme les autres apps et réessaie.")
+                throw OCRError.engineFailed(String(localized: "Pas assez de mémoire libre pour \(spec.title) (\(free / 1_048_576) Mo libres). Ferme les autres apps et réessaie.", bundle: .main))
             }
         }
         return try await GLMModel.using(directory: directory, extraEOSTokens: []) { container in
@@ -130,10 +130,11 @@ public struct DuoReader: Sendable {
 
     /// Une image → texte, sans hasard. Arrêtée dès que le texte tourne en boucle, sans attendre la limite.
     static func read(_ image: CGImage, prompt: String, maxTokens: Int, container: ModelContainer) async throws -> DeepReading.Reading {
-        var input = UserInput(chat: [.user(prompt, images: [.ciImage(CIImage(cgImage: image))])], additionalContext: ["enable_thinking": false])
+        var request = UserInput(chat: [.user(prompt, images: [.ciImage(CIImage(cgImage: image))])], additionalContext: ["enable_thinking": false])
         // La bibliothèque plafonne sinon toute image à 1 280 jetons : une page perdrait un tiers de ses points, et des kanji
         // seraient confondus. Le plafond utile est déjà posé ici par `zoneSide`.
-        input.processing.maxPixels = zoneSide * zoneSide
+        request.processing.maxPixels = zoneSide * zoneSide
+        let input = request
         return try await container.perform { context in
             let prepared = try await OCRThreadInstrumentation.measureAsync(.aiPrepare) { try await context.processor.prepare(input: input) }
             var looped = false, all: [Int] = []
@@ -168,6 +169,7 @@ public struct DuoReader: Sendable {
 
     /// Zone découpée avec 12 points de marge, comme au banc ; `nil` si elle est trop petite pour être lue.
     static func crop(_ image: CGImage, _ box: [Int], margin: Int = 12) -> CGImage? {
+        guard box.count == 4, box.allSatisfy({ (0...1000).contains($0) }) else { return nil }
         let w = image.width, h = image.height
         let x0 = max(0, box[0] * w / 1000 - margin), y0 = max(0, box[1] * h / 1000 - margin)
         let x1 = min(w, box[2] * w / 1000 + margin), y1 = min(h, box[3] * h / 1000 + margin)

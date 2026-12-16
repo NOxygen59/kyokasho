@@ -4,7 +4,7 @@
 import Foundation
 
 /// Enchaînement des deux IA sur un document entier (LECTURE-DUO-001). Par lots : OvisOCR3 lit toutes les pages du lot, il
-/// est libéré, Paddle relit ce qu'OvisOCR3 lui a désigné, il est libéré, puis les pages du lot sont écrites.
+/// est libéré, puis Paddle relit ce qu'OvisOCR3 lui a désigné ; chaque page est écrite dès qu'elle est complète, et il est libéré.
 ///
 /// Invariants : jamais les deux modèles en mémoire en même temps ; chaque modèle est libéré même après une panne ou un
 /// arrêt ; une page n'est écrite que complète ; ce qu'une IA a fini est enregistré avant de continuer, donc une analyse

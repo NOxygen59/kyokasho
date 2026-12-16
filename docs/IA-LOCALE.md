@@ -160,15 +160,15 @@ seul : page avec du texte vertical, toutes les zones ; sinon les tableaux et les
 l'image, sans IA) voit des furigana. Aucun autre moteur ne le guide.
 
 - **`DeepChain`** : par lots de 20 pages, OvisOCR3, libération, Paddle, libération, écriture. Un seul gros modèle en mémoire.
-  Une page en panne n'arrête pas le livre ; rien de partiel n'est écrit ; un arrêt n'est pas une panne.
+  Une page en panne, ou dont OvisOCR3 n'a pas tout lu, n'arrête pas le livre et garde son ancien texte ; rien de partiel n'est écrit ; un arrêt n'est pas une panne.
 - **`DeepReading`** : règles de fusion sans IA. Une relecture coupée, en boucle ou trop différente ne remplace jamais le texte
   d'OvisOCR3 et compte un **doute**. Tableau : la grille de Paddle remplace l'autre, chaque case en désaccord est un doute.
 - **`DuoReader`** : fichiers contrôlés avant chargement (un `tokenizer.json` abîmé arrêterait l'app), mémoire libre, limites de
   longueur, arrêt des boucles tous les 16 jetons.
 - **Fichiers** : `Analysis/<id>/duo-<page>.md` (JSON) garde ce que les deux IA se transmettent : une reprise repart à la bonne
-  IA. La page finie est écrite comme lecteur `ovisocr2`, donc toute l'app s'en sert ; les corrections à la main restent devant.
-- **Taille d'image** : mlx-swift-lm plafonne par défaut toute image à 1 280 jetons. Sans `processing.maxPixels`, une page
-  perd un tiers de ses points : 19 fautes au lieu de 3 sur 20 pages. OvisOCR2 subit encore ce plafond (non corrigé ici).
+  IA, même pendant une relecture forcée. La page finie est écrite comme lecteur `ovisocr2`, donc toute l'app s'en sert ; les corrections à la main restent devant.
+- **Taille d'image** : mlx-swift-lm réduit par défaut toute image de plus de 1 280 jetons. Sans `processing.maxPixels`, une page
+  perd un tiers de ses points : 19 fautes au lieu de 3 sur 20 pages. OvisOCR2 et Qwen3-VL passent par le même plafond (non corrigé ici).
 - **Diagnostic** : parcours `lecture_duo` (demandées, lues, doutes, erreurs) ; `lecture_duo_page`, `lecture_duo_reprise`.
 - **Mesures Mac** (Metal 3.0, 20 pages du manuel) : 3 fautes sur 12 460 signes (OvisOCR2 sur le banc : 38), 18,5 s par page, pointe GPU 2,3 Go, mémoire GPU revenue à 0 après chaque IA. **iPad : non essayé.**
 - **Pas encore là** : téléchargement des deux modèles dans les Réglages, affichage des furigana imprimés, repérage des textes

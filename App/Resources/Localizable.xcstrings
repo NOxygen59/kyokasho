@@ -14495,6 +14495,28 @@
         }
       }
     },
+    "OvisOCR3 n'a pas pu lire toute la page.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OvisOCR3 could not read the whole page."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OvisOCR3 n'a pas pu lire toute la page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OvisOCR3 未能读完整页。"
+          }
+        }
+      }
+    },
     "Ajouter Qwen3-VL-4B (gros modèle)": {
       "localizations": {
         "en": {

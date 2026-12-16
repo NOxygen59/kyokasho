@@ -117,6 +117,43 @@ final class DeepReadingTests: XCTestCase {
         XCTAssertEqual(real.markdown, "まいらど\n舞良戸")
     }
 
+    /// Un furigana dont le mot n'est pas dans la zone ne supprime aucune ligne.
+    func testUnrelatedRubyRemovesNothing() {
+        let result = merge([zone("text", "きょう\n明日")], [0: .init(text: "<ruby>今日<rt>きょう</rt></ruby>", state: .ok)])
+        XCTAssertEqual(result.markdown, "きょう\n明日")
+        XCTAssertEqual(result.rubies, [])
+    }
+
+    /// Un signe ou une virgule qui change dans une case est un doute ; une grille qui perd le texte est refusée.
+    func testTableValues() {
+        func table(_ old: String, _ new: String) -> D.Result {
+            merge([zone("table", "<table><tr><td>\(old)</td></tr></table>")], [0: .init(text: new, state: .ok)])
+        }
+        XCTAssertEqual(table("−5", "<fcel>5<nl>").doubts, 1)
+        XCTAssertEqual(table("1.5", "<fcel>15<nl>").doubts, 1)
+        XCTAssertEqual(table("−5 m", "<fcel>-5m<nl>").doubts, 0)
+        let lost = table("天井の高さと床の面積", "<fcel>天<nl>")
+        XCTAssertTrue(lost.markdown.contains("床の面積"))
+        XCTAssertEqual(lost.doubts, 1)
+    }
+
+    /// Échange relu du disque : toute boîte ou tout numéro faux le rend inutilisable, sans jamais arrêter l'app.
+    func testDamagedExchangeIsRefused() {
+        XCTAssertTrue(D.Exchange(state: .ok, zones: [zone("text", "a")], wanted: [0]).isUsable)
+        XCTAssertTrue(D.Exchange(state: .ok, zones: []).isUsable)
+        for box in [[], [1, 2, 3], [0, 0, Int.max, 5], [-1, 0, 5, 5], [5, 5, 5, 9]] {
+            XCTAssertFalse(D.Exchange(state: .ok, zones: [.init(kind: "text", box: box, text: "")]).isUsable)
+        }
+        XCTAssertFalse(D.Exchange(state: .ok, zones: [], wanted: [0]).isUsable)
+        XCTAssertFalse(D.Exchange(state: .cut, zones: []).isUsable)
+        var other = D.Exchange(state: .ok, zones: [])
+        other.version = 99
+        XCTAssertFalse(other.isUsable)
+        other = .init(state: .ok, zones: [])
+        other.refused = 2
+        XCTAssertEqual(D.merge(other).doubts, 2)
+    }
+
     func testRubiesAreChecked() {
         XCTAssertEqual(D.rubies("<ruby>漢<rt>かん</rt></ruby><ruby>字<rt>じ</rt></ruby>"), [D.Ruby(base: "漢字", reading: "かんじ")])
         XCTAssertEqual(D.rubies("<ruby>漢<rt>kan</rt></ruby><ruby>かな<rt>かな</rt></ruby><ruby>床<rt>ながすぎるよみ</rt></ruby>"), [])
