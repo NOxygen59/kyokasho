@@ -163,23 +163,33 @@ final class DeepReadingTests: XCTestCase {
                             [0: .init(text: "<fcel>天井の高さと床の面積<ecel><nl>", state: .ok)])
         XCTAssertTrue(emptied.markdown.contains("500円"))
         XCTAssertEqual(emptied.doubts, 1)
-        // Deux cases réunies en une : rien n'est perdu, la nouvelle grille est prise.
-        XCTAssertFalse(D.losesCell([["床", "面積"]], [["床面積"]]))
-        func gone(_ old: [String], _ new: [String]) -> Bool { D.lost(old[0], [old], [new]) }
-        XCTAssertFalse(gone(["レトルト漬け物"], ["レトルト潰け物", ""]))
-        XCTAssertFalse(gone(["子供", "大人"], ["大人 子供 500円"]))
-        XCTAssertTrue(gone(["床下収納"], ["床", ""]))
-        // Un autre prix ou un libellé contraire, déjà là, ne remplace pas la case disparue.
-        XCTAssertTrue(gone(["500円", "1500円"], ["", "1500円"]))
-        XCTAssertTrue(gone(["500円", "1500円"], ["", "2500円"]))
-        XCTAssertTrue(gone(["五百円", "大人"], ["", "千五百円"]))
-        XCTAssertTrue(gone(["500円", "500人", "1500円"], ["500人 1500円", "", ""]))
-        XCTAssertTrue(gone(["五百円", "一億"], ["一億五百円", ""]))
-        XCTAssertTrue(gone(["施設利用可", "施設利用不可"], ["", "施設利用不可1"]))
-        XCTAssertTrue(D.losesCell([["施設利用可", "施設利用不可"]], [["施設利用不可"]]))
-        let child = merge([zone("table", "<table><tr><td>大人</td><td>1500円</td></tr><tr><td>子供</td><td>500円</td></tr></table>")],
-                          [0: .init(text: "<fcel>大人<fcel>1500円<nl><fcel>子供<ecel><nl>", state: .ok)])
-        XCTAssertTrue(child.markdown.contains("<td>500円"))
+    }
+
+    /// Page finale : la grille d'OvisOCR3 reste dès qu'une de ses cases manque dans celle de Paddle.
+    func testTableKeepsEveryCell() {
+        func page(_ old: [String], _ new: String) -> D.Result {
+            merge([zone("table", "<table><tr>" + old.map { "<td>\($0)</td>" }.joined() + "</tr></table>")], [0: .init(text: new + "<nl>", state: .ok)])
+        }
+        for (old, new) in [
+            (["大人", "1500円", "子供", "500円"], "<fcel>大人<fcel>1500円<fcel>子供<ecel>"),
+            (["500人", "1500円", "500円"], "<fcel>500人 1500円<ecel><ecel>"),
+            (["500人", "1500円", "500円"], "<fcel>500人 1500円<lcel><lcel>"),
+            (["一億", "五百円"], "<fcel>一億五百円<ecel>"),
+            (["入場料金", "500円"], "<fcel>入場料金<lcel>"),
+            (["大人料金", "1500円", "子供料金", "500円"], "<fcel>大人<fcel>料金<fcel>1500円<fcel>子供<fcel>料金"),
+            (["可能", "不可能"], "<ecel><fcel>不可能1"),
+            (["施設利用可", "施設利用不可"], "<fcel>施設利用不可"),
+            (["大人用料金表", "小人用料金表"], "<fcel>小人用料金表"),
+        ] {
+            let result = page(old, new)
+            XCTAssertEqual(AILayout.rows(result.markdown).joined().map(\.text), old, new)
+            XCTAssertGreaterThan(result.doubts, 0, new)
+        }
+        // Simple différence de lecture, à la même place ou ailleurs : Paddle l'emporte, le doute est compté.
+        for (old, new, text) in [(["床", "500円"], "<fcel>床<fcel>600円", "600円"), (["レトルト漬け物", "床"], "<fcel>床<fcel>レトルト潰け物", "潰")] {
+            XCTAssertTrue(page(old, new).markdown.contains(text))
+            XCTAssertGreaterThan(page(old, new).doubts, 0)
+        }
     }
 
     /// Échange relu du disque : toute boîte ou tout numéro faux le rend inutilisable, sans jamais arrêter l'app.

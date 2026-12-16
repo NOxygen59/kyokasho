@@ -159,23 +159,24 @@ public enum DeepReading {
             .replacingOccurrences(of: "−", with: "-")
     }
 
-    /// Vrai si le texte d'une case de `old` n'est plus dans `new`. Un nombre doit y être une case identique : fusionné ou
-    /// coupé, on ne sait plus à quoi il se rapporte, et la grille d'OvisOCR3 est plus sûre. Un texte peut être fusionné, coupé,
-    /// ou lu avec un autre signe (漬, 潰), mais pas justifié par une case qui était déjà là.
-    static func lost(_ cell: String, _ old: [[String]], _ new: [[String]]) -> Bool {
-        let mine = value(cell), after = new.joined().map(value)
-        guard !mine.isEmpty, !after.contains(mine) else { return false }
-        let signs = letters(mine), known = Set(old.joined().map(value)), free = after.filter { !known.contains($0) }
-        if signs.contains(where: \.isNumber) { return true }
-        return !free.joined().contains(mine) && !free.map(letters).contains {
-            $0.count == signs.count && !$0.contains(where: \.isNumber) && sameSigns(signs, $0)
-        }
-    }
-
-    /// Grilles de tailles différentes : vrai si la nouvelle a moins de valeurs, et qu'une ancienne est perdue.
+    /// Vrai si une case de `old` n'est plus dans `new` : la grille d'OvisOCR3 reste alors. Volontairement strict, sans chercher
+    /// de morceaux : une case fusionnée ou coupée compte comme perdue (sur le manuel, Paddle y coupait des colonnes à tort).
+    /// Seules excuses, pour une case nouvelle : elle remplace à la même place cette seule case (chiffre mal lu), ou elle porte
+    /// presque les mêmes signes, sans nombre (漬, 潰).
     static func losesCell(_ old: [[String]], _ new: [[String]]) -> Bool {
-        func count(_ grid: [[String]]) -> Int { Set(grid.joined().map(value)).subtracting([""]).count }
-        return count(new) < count(old) && old.joined().contains { lost($0, old, new) }
+        let before = old.map { $0.map(value) }, after = new.map { $0.map(value) }
+        let known = Set(before.joined()), kept = Set(after.joined()), fresh = kept.subtracting(known)
+        func number(_ text: String) -> Bool { letters(text).contains(where: \.isNumber) }
+        // Ce que chaque case nouvelle remplace, place par place : une case étendue en recouvre plusieurs et n'en excuse aucune.
+        var covers: [String: Set<String>] = [:]
+        if before.map(\.count) == after.map(\.count) {
+            for (was, now) in zip(before.joined(), after.joined()) where fresh.contains(now) && !was.isEmpty { covers[now, default: []].insert(was) }
+        }
+        return known.subtracting(kept).contains { cell in
+            let signs = letters(cell)
+            if signs.isEmpty || covers.contains(where: { $0.value == [cell] && !letters($0.key).isEmpty && number($0.key) == number(cell) }) { return false }
+            return number(cell) || !fresh.contains { !number($0) && letters($0).count == signs.count && sameSigns(signs, letters($0)) }
+        }
     }
 
     /// Vrai si la relecture porte presque les mêmes signes, dans n'importe quel ordre : garde contre une zone mal lue.
@@ -301,14 +302,15 @@ public enum DeepReading {
             if zones[k].isTable {
                 // Une grille qui a perdu une bonne part du texte ne remplace pas l'autre.
                 guard let new = grid(text), 2 * letters(new.html).count >= letters(zones[k].text).count else { doubts += 1; continue }
-                let old = cells(html: zones[k].text)
-                if let old, old.count == new.cells.count, old[0].count == new.cells[0].count {
-                    doubts += zip(old.joined(), new.cells.joined()).filter { value($0) != value($1) }.count
-                    // Case vidée dont la valeur n'est plus nulle part : la grille d'OvisOCR3 reste.
-                    if zip(old.joined(), new.cells.joined()).contains(where: { value($1).isEmpty && lost($0, old, new.cells) }) { continue }
+                if let old = cells(html: zones[k].text) {
+                    if old.count == new.cells.count, old[0].count == new.cells[0].count {
+                        doubts += zip(old.joined(), new.cells.joined()).filter { value($0) != value($1) }.count
+                    } else {
+                        doubts += 1  // les deux IA ne voient pas le même tableau
+                    }
+                    if losesCell(old, new.cells) { continue }
                 } else {
-                    doubts += 1  // les deux IA ne voient pas le même tableau
-                    if let old, losesCell(old, new.cells) { continue }
+                    doubts += 1
                 }
                 zones[k].text = new.html
                 continue

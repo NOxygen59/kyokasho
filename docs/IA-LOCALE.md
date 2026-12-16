@@ -159,6 +159,8 @@ OvisOCR3 (8 bits, 1 Go) repère et lit les zones d'une page, puis PaddleOCR-VL r
 seul : page avec du texte vertical, toutes les zones ; sinon les tableaux et les zones où `RubyDetector` (géométrie de
 l'image, sans IA) voit des furigana. Aucun autre moteur ne le guide.
 
+- **Tableaux** : la grille de Paddle ne remplace celle d'OvisOCR3 que si aucune case ne manque (`losesCell`, strict exprès). Sur
+  4 tableaux du manuel comparés au scan : 2 meilleurs ainsi, 1 équivalent, 1 un peu moins bon.
 - **`DeepChain`** : par lots de 20 pages, OvisOCR3, libération, Paddle (chaque page est écrite dès qu'elle est complète), libération. Un seul gros modèle en mémoire.
   Une page en panne, ou dont OvisOCR3 n'a pas tout lu, n'arrête pas le livre ; une lecture incomplète ne remplace jamais une page déjà lue ; rien de partiel n'est écrit ; un arrêt n'est pas une panne.
 - **`DeepReading`** : règles de fusion sans IA. Une relecture coupée, en boucle ou trop différente ne remplace jamais le texte
