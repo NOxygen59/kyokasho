@@ -158,7 +158,7 @@ final class DocumentAnalysisService: ObservableObject {
     /// deux fois plus de mémoire (4 Go contre 2,1 Go) et de temps.
     static var readers: [String] {
         var list: [String] = []
-        if OvisOCR2Reader().isAvailable { list.append(ModelSpec.ovisocr2.id) }
+        if OvisOCR2Reader().isAvailable || usesDuo { list.append(ModelSpec.ovisocr2.id) }
         if GLMOCREngine().isAvailable { list.append(OCREngineID.glmocr) }
         if Qwen3VLReader().isAvailable, UserDefaults.standard.bool(forKey: useQwenKey) { list.append(ModelSpec.qwen3vl4b.id) }
         return list
@@ -226,6 +226,11 @@ final class DocumentAnalysisService: ObservableObject {
             // 2. Chaque modèle lit toutes les pages, l'un après l'autre (un seul modèle en mémoire).
             for reader in readers {
                 guard let self, !Task.isCancelled else { return }
+                if reader == ovis, Self.usesDuo {
+                    let duo = await self.readWithDuo(pages.filter { base[$0] != nil }, of: document, url: url, reread: reread, service: service, cpuID: cpuID)
+                    errors.merge(duo) { $1 }
+                    continue
+                }
                 self.phase(String(localized: "Lecture \(Self.name(reader))"), total: pages.count)
                 for p in pages {
                     guard !Task.isCancelled else { break }
@@ -560,9 +565,9 @@ final class DocumentAnalysisService: ObservableObject {
         await task.value
     }
 
-    private func step(done: Int) { progress?.done = done }
+    func step(done: Int) { progress?.done = done }
 
-    private func phase(_ name: String, total: Int) {
+    func phase(_ name: String, total: Int) {
         progress?.phase = name
         progress?.done = 0
         progress?.total = total

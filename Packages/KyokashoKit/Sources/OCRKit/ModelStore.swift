@@ -31,6 +31,8 @@ public struct ModelSpec: Identifiable, Sendable, Equatable {
         case "ovisocr2": return URL(string: "https://huggingface.co/ATH-MaaS/OvisOCR2")
         case "qwen3vl4b": return URL(string: "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct")
         case "qwen35chat4b": return URL(string: "https://huggingface.co/Qwen/Qwen3.5-4B")
+        case "ovisocr3": return URL(string: "https://huggingface.co/ATH-MaaS/OvisOCR3")
+        case "paddleocrvl": return URL(string: "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8")
         case "degan": return URL(string: "https://github.com/dali92002/DE-GAN")
         case "ppdoclayout": return URL(string: "https://github.com/PaddlePaddle/PaddleOCR")
         case "doclayoutyolo": return URL(string: "https://github.com/opendatalab/DocLayout-YOLO")
@@ -139,6 +141,68 @@ public extension ModelSpec {
 
     static let all: [ModelSpec] = [.ndlocr, .ppocr5, .glmocr, .ovisocr2, .qwen3vl4b, .qwen35chat4b]
 
+    /// OvisOCR3 (ATH-MaaS, Apache-2.0, famille Qwen3.5), conversion MLX 8 bits : repère les zones d'une page et les lit.
+    /// Première IA de la lecture à deux (LECTURE-DUO-001). Pas encore proposée au téléchargement : `duoModels` est à part de `all`.
+    static let ovisocr3 = ModelSpec(
+        id: "ovisocr3", title: "OvisOCR3", summary: "", license: "Apache-2.0 (ATH-MaaS) — MLX : fwgpiyawudk",
+        files: [
+            File(name: "config.json", url: ovis3("config.json"), size: 3_474,
+                 sha256: "c32e6b4ab71be2ba91d78feaa8f0daee1368740186f58a68d18e9948b6f4cb22"),
+            File(name: "generation_config.json", url: ovis3("generation_config.json"), size: 147,
+                 sha256: "c3ff3171724248f377efaf37197cce6f7bf1f4918a1ed3f31ef2ce53be91ecc1"),
+            File(name: "model.safetensors.index.json", url: ovis3("model.safetensors.index.json"), size: 71_474,
+                 sha256: "a4aa698b7a4d68b8f40974a94b8767a069b2cf7b9e2a82c597b7c5687402a2eb"),
+            File(name: "preprocessor_config.json", url: ovis3("preprocessor_config.json"), size: 390,
+                 sha256: "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"),
+            File(name: "processor_config.json", url: ovis3("processor_config.json"), size: 991,
+                 sha256: "45fc17c8dd2474af6b493b52483c26c0584b0082d368c480f9fa611e73070040"),
+            File(name: "video_preprocessor_config.json", url: ovis3("video_preprocessor_config.json"), size: 385,
+                 sha256: "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"),
+            File(name: "tokenizer_config.json", url: ovis3("tokenizer_config.json"), size: 1_165,
+                 sha256: "792fa3f0cb88b111e54ef3134c873531008c4df471d108da17903426e308aa7b"),
+            File(name: "chat_template.jinja", url: ovis3("chat_template.jinja"), size: 7_755,
+                 sha256: "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"),
+            File(name: "vocab.json", url: ovis3("vocab.json"), size: 6_722_759,
+                 sha256: "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"),
+            File(name: "tokenizer.json", url: ovis3("tokenizer.json"), size: 12_809_321,
+                 sha256: "64267fb0ff932779d9d86768096cdddd05c24e31c23efc5b5a6feb2bd21e04e4"),
+            File(name: "model.safetensors", url: ovis3("model.safetensors"), size: 1_001_176_400,
+                 sha256: "9fd155c8fbd83af37007e736099a60e927de72e52b6634758d0e4b0d97391fd8"),
+        ])
+
+    /// PaddleOCR-VL 1.8 (PaddlePaddle, Apache-2.0), conversion MLX 8 bits : relit les tableaux, furigana et textes verticaux.
+    static let paddleocrvl = ModelSpec(
+        id: "paddleocrvl", title: "PaddleOCR-VL 1.8", summary: "", license: "Apache-2.0 (PaddlePaddle) — MLX : mlx-community",
+        files: [
+            File(name: "config.json", url: paddle("config.json"), size: 2_701,
+                 sha256: "63d6979def77caac26a6cbf9798764d06a534878723c8e84681dbeb29a520cc5"),
+            File(name: "generation_config.json", url: paddle("generation_config.json"), size: 133,
+                 sha256: "f688e88f7f102d267e2d4b774b521f019f92ad279ad4b9cfbf7d1fd9f6abd28c"),
+            File(name: "model.safetensors.index.json", url: paddle("model.safetensors.index.json"), size: 69_880,
+                 sha256: "6b27d4a81b0461e6d65431072ad6d617d83c95213de7ba9684abf1e79c2fe095"),
+            File(name: "preprocessor_config.json", url: paddle("preprocessor_config.json"), size: 641,
+                 sha256: "111872ab1e8bb7fd040ac5087bfced7ab8f011f02139b088cba294964c3b1d0e"),
+            File(name: "processor_config.json", url: paddle("processor_config.json"), size: 609,
+                 sha256: "37e0b148483ccbd862ec95e5a4ccd9d5a6a8e79e8b49db95eeefcb94fcb436e2"),
+            File(name: "special_tokens_map.json", url: paddle("special_tokens_map.json"), size: 1_152,
+                 sha256: "215bf3a1b155fafe3497f8790bedf280af92d29c2f0286c2f87a5c78baff8f7c"),
+            File(name: "added_tokens.json", url: paddle("added_tokens.json"), size: 25_435,
+                 sha256: "d6c4f5455c5a5f4fe27fc12fcb48e1823829ace3cf43c64fd9f08199e0c91a73"),
+            File(name: "tokenizer_config.json", url: paddle("tokenizer_config.json"), size: 950,
+                 sha256: "166973d1c25b8362213b2c8959327308bb9f013e884ee50ebf268c34ab15120e"),
+            File(name: "chat_template.jinja", url: paddle("chat_template.jinja"), size: 1_474,
+                 sha256: "2f27812dab7f333e471884e0c803d807f11953d5453140dfb1aaba234f872bc8"),
+            File(name: "LICENSE", url: paddle("LICENSE"), size: 11_376,
+                 sha256: "b8c4d7deccd236af023af1c88c4d4e8f0fc2f41914e0fb23a3ec9678fb5a8456"),
+            File(name: "tokenizer.json", url: paddle("tokenizer.json"), size: 11_189_060,
+                 sha256: "c8a215a59183d0d0781adc33bacd3ce6162716f7fd568fb30234a74d69803a7d"),
+            File(name: "model.safetensors", url: paddle("model.safetensors"), size: 1_088_866_630,
+                 sha256: "c20ee2be998256854822389cc1e0876b9e316b7df058197ee49de44cc03535e1"),
+        ])
+
+    /// Les deux IA de la lecture à deux, dans l'ordre où elles passent.
+    static let duoModels: [ModelSpec] = [.ovisocr3, .paddleocrvl]
+
     /// PP-DocLayout v3 (PaddleOCR / PP-Structure, Apache-2.0), version ONNX de RapidLayout :
     /// zones de la page (titre, texte, tableau, légende…) **et ordre de lecture**.
     static let ppdoclayout = ModelSpec(
@@ -183,6 +247,14 @@ public extension ModelSpec {
 
     private static func ovis(_ name: String) -> URL {
         URL(string: "https://huggingface.co/tokimoa/ovisocr2-mlx-8bit/resolve/3f339323b95c61ab2c2ee77023d2cfa66b150aaa/" + name)!
+    }
+
+    private static func ovis3(_ name: String) -> URL {
+        URL(string: "https://huggingface.co/fwgpiyawudk/OvisOCR3-mlx-8bit/resolve/702a71f233a208be050b12779ee29fdd1eb2dab3/" + name)!
+    }
+
+    private static func paddle(_ name: String) -> URL {
+        URL(string: "https://huggingface.co/mlx-community/PaddleOCR-VL-1.8-8bit/resolve/4c7db27f2445ca044fd9fca33096ad1e1733e166/" + name)!
     }
 
     private static func glm(_ name: String) -> URL {

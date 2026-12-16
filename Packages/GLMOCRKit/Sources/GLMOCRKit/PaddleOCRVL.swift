@@ -156,7 +156,7 @@ enum PaddleOCRVL {
 
     /// Lignes d'une table apprise. Nos forks MLX (bfloat logiciel, iOS 16) décompressent en 16 bits avec 1,2 % de perte, contre
     /// 0,09 % en Python : on décompresse en 32 bits, puis on arrondit une seule fois.
-    fileprivate static func rows(_ table: Embedding, _ ids: MLXArray) -> MLXArray {
+    static func rows(_ table: Embedding, _ ids: MLXArray) -> MLXArray {
         guard let packed = table as? QuantizedEmbedding else { return table(ids) }
         return dequantized(packed.weight[ids], scales: packed.scales[ids].asType(.float32), biases: packed.biases.map { $0[ids].asType(.float32) },
                            groupSize: packed.groupSize, bits: packed.bits).asType(packed.scales.dtype)

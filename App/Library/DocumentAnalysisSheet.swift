@@ -28,6 +28,7 @@ struct DocumentAnalysisSheet: View {
     @ObservedObject private var service = DocumentAnalysisService.shared
     @Environment(\.dismiss) private var dismiss
     @AppStorage(DocumentAnalysisService.useQwenKey) private var useQwen = false
+    @AppStorage(DocumentAnalysisService.useDuoKey) private var useDuo = false
     @State private var confirmOvisAll = false
     /// Choix appliqués depuis l'ouverture de la fenêtre, le plus récent en dernier : « Annuler le dernier choix »
     /// reste possible jusqu'à la fermeture (#41).
@@ -169,6 +170,13 @@ struct DocumentAnalysisSheet: View {
                 if readers.isEmpty {
                     Text("Télécharge OvisOCR2 (et si tu veux GLM-OCR) dans Réglages → IA et texte des pages → IA et outils hors ligne.")
                         .font(.footnote).foregroundStyle(.orange)
+                }
+            }
+            if DuoReader().isAvailable {
+                Section {
+                    Toggle("Lecture à deux IA (OvisOCR3 et PaddleOCR-VL)", isOn: $useDuo)
+                } footer: {
+                    Text("Remplace OvisOCR2 pour les pages à lire. OvisOCR3 lit la page, puis PaddleOCR-VL relit les tableaux, les furigana et le texte vertical. Les deux se relaient seuls. Texte plus fiable, lecture plus longue.")
                 }
             }
             if Qwen3VLReader().isAvailable {

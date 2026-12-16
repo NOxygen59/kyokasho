@@ -14429,6 +14429,72 @@
         }
       }
     },
+    "Lecture à deux IA": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading with two AIs"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture à deux IA"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双 AI 阅读"
+          }
+        }
+      }
+    },
+    "Lecture à deux IA (OvisOCR3 et PaddleOCR-VL)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read with two AIs (OvisOCR3 and PaddleOCR-VL)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture à deux IA (OvisOCR3 et PaddleOCR-VL)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双 AI 阅读（OvisOCR3 与 PaddleOCR-VL）"
+          }
+        }
+      }
+    },
+    "Remplace OvisOCR2 pour les pages à lire. OvisOCR3 lit la page, puis PaddleOCR-VL relit les tableaux, les furigana et le texte vertical. Les deux se relaient seuls. Texte plus fiable, lecture plus longue.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaces OvisOCR2 for the pages still to be read. OvisOCR3 reads the page, then PaddleOCR-VL rereads tables, furigana and vertical text. The two take turns on their own. More reliable text, longer reading."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplace OvisOCR2 pour les pages à lire. OvisOCR3 lit la page, puis PaddleOCR-VL relit les tableaux, les furigana et le texte vertical. Les deux se relaient seuls. Texte plus fiable, lecture plus longue."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对待读页面代替 OvisOCR2。OvisOCR3 先阅读页面，随后 PaddleOCR-VL 重读表格、振假名和竖排文字。两者自动交替。文字更可靠，阅读时间更长。"
+          }
+        }
+      }
+    },
     "Ajouter Qwen3-VL-4B (gros modèle)": {
       "localizations": {
         "en": {

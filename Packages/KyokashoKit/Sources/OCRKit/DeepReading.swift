@@ -1,0 +1,302 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import Foundation
+
+/// Lecture d'une page par deux IA qui se complètent (LECTURE-DUO-001) : OvisOCR3 repère les zones et les lit, PaddleOCR-VL
+/// relit seulement celles où il est meilleur, puis les deux lectures sont réunies. Tout est pur ici, sans modèle : les
+/// règles sont celles du banc de mesure, testées sans IA.
+///
+/// Invariants : une relecture coupée, en boucle ou trop différente ne remplace jamais le texte d'OvisOCR3 ; tout
+/// désaccord sérieux est compté dans `doubts`, jamais avalé.
+public enum DeepReading {
+    public enum State: String, Codable, Sendable { case ok, loop, cut, unreadable }
+
+    /// Texte rendu par une IA, et comment sa lecture s'est finie.
+    public struct Reading: Codable, Equatable, Sendable {
+        public var text: String
+        public var state: State
+        public init(text: String, state: State) { self.text = text; self.state = state }
+    }
+
+    public struct Zone: Codable, Equatable, Sendable {
+        /// Classe donnée par OvisOCR3 (`text`, `vertical_text`, `table`, `image`…).
+        public var kind: String
+        /// Gauche, haut, droite, bas, sur 1000.
+        public var box: [Int]
+        public var text: String
+        public init(kind: String, box: [Int], text: String) { self.kind = kind; self.box = box; self.text = text }
+        public var isPicture: Bool { ["image", "chart", "figure", "seal", "header_image", "footer_image"].contains(kind) }
+        public var isTable: Bool { kind == "table" }
+        public var isVertical: Bool { kind.contains("vertical") }
+    }
+
+    /// Ce que les deux IA se transmettent pour une page. Enregistré dès qu'une IA a fini la page : une analyse arrêtée
+    /// reprend à la bonne IA.
+    public struct Exchange: Codable, Equatable, Sendable {
+        public static let currentVersion = 1
+        public var version = Exchange.currentVersion
+        public var state: State
+        public var zones: [Zone]
+        /// Texte lu dans les images, par numéro de zone.
+        public var pictures: [Int: Reading]
+        /// Zones que Paddle doit relire.
+        public var wanted: [Int]
+        /// Relectures de Paddle ; `nil` tant qu'il n'est pas passé.
+        public var second: [Int: Reading]?
+        public init(state: State, zones: [Zone], pictures: [Int: Reading] = [:], wanted: [Int] = [], second: [Int: Reading]? = nil) {
+            self.state = state; self.zones = zones; self.pictures = pictures; self.wanted = wanted; self.second = second
+        }
+    }
+
+    public struct Ruby: Equatable, Sendable { public let base: String, reading: String }
+
+    public struct Result: Equatable, Sendable {
+        public var markdown: String
+        public var rubies: [Ruby]
+        public var doubts: Int
+    }
+
+    // MARK: - Ce qu'a vu OvisOCR3
+
+    /// Zones d'une réponse JSON. Réponse coupée : les zones entières sont gardées. `nil` : rien de lisible.
+    public static func zones(_ reply: String) -> (zones: [Zone], refused: Int, repaired: Bool)? {
+        var text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("```json") { text.removeFirst(7) }
+        if text.hasSuffix("```") { text.removeLast(3) }
+        func parse(_ s: String) -> Any? { try? JSONSerialization.jsonObject(with: Data(s.utf8)) }
+        var repaired = false
+        var root = parse(text)
+        if root == nil, let end = text.range(of: "},", options: .backwards) {
+            root = parse(text[..<end.lowerBound] + "}]")
+            repaired = true
+        }
+        guard let items = root as? [Any] else { return nil }
+        var zones: [Zone] = []
+        for item in items {
+            guard let item = item as? [String: Any], let numbers = item["bbox"] as? [NSNumber], numbers.count == 4 else { continue }
+            let values = numbers.map(\.doubleValue)
+            guard values.allSatisfy({ $0 >= 0 && $0 <= 1000 }) else { continue }
+            let box = values.map { Int($0) }
+            guard box[0] < box[2], box[1] < box[3] else { continue }
+            zones.append(Zone(kind: item["category"] as? String ?? "text", box: box, text: item["content"] as? String ?? ""))
+        }
+        return (zones, items.count - zones.count, repaired)
+    }
+
+    /// Zones à relire par Paddle. Aucun réglage : une page qui a du texte vertical (manga, roman) est relue en entier ;
+    /// sinon, seulement les tableaux et les zones où `hasRuby` voit des furigana.
+    public static func wanted(_ zones: [Zone], hasRuby: (Zone) -> Bool) -> [Int] {
+        let text = zones.indices.filter { !zones[$0].isPicture }
+        if text.contains(where: { zones[$0].isVertical }) { return text }
+        return text.filter { zones[$0].isTable || hasRuby(zones[$0]) }
+    }
+
+    // MARK: - Fin de lecture
+
+    /// Vrai si la fin du texte répète un même motif : la lecture est arrêtée tout de suite, sans attendre la limite.
+    public static func loops(_ text: String) -> Bool {
+        let q = Array(text.suffix(240))
+        for n in 1...40 where q.count >= n {
+            let block = Array(q.suffix(n))
+            // Un long cri de manga (ああああ) n'est pas une boucle.
+            let copies = Set(block).count > 1 ? max(6, 48 / n) : 200 / n
+            guard q.count >= n * copies, block.contains(where: { !"<>/tdr|-_.…・ー〜~―!！?？0ァッ".contains($0) && !$0.isWhitespace }) else { continue }
+            if (q.count - n * copies ..< q.count - n).allSatisfy({ q[$0] == q[$0 + n] }) { return true }
+        }
+        let lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.suffix(10)
+        return lines.count == 10 && Set(lines).count == 1
+    }
+
+    /// Garde une seule fois le motif répété en fin de texte.
+    public static func withoutLoop(_ text: String) -> String {
+        var c = Array(text)
+        for n in 1...40 where c.count >= 4 * n {
+            func ends(_ copies: Int) -> Bool {
+                c.count >= n * copies && (c.count - n * copies ..< c.count - n).allSatisfy { c[$0] == c[$0 + n] }
+            }
+            guard ends(4) else { continue }
+            while ends(2) { c.removeLast(n) }
+            return String(c)
+        }
+        return text
+    }
+
+    // MARK: - Comparer
+
+    static func withoutTags(_ text: String) -> String {
+        let bare = AILayout.replace(#"<rt>.*?</rt>|<rp>.*?</rp>"#, in: text) { _ in "" }
+        return AILayout.replace(#"<[^>]*>"#, in: bare) { _ in "" }
+    }
+
+    /// Ce qu'on compare : lettres, chiffres, kana et kanji, sans ponctuation, espaces ni mise en forme.
+    static func letters(_ text: String) -> [Character] {
+        let plain = JapaneseOCRText.normalize(withoutTags(text).precomposedStringWithCompatibilityMapping)
+        let bare = AILayout.replace(#"\\(?:mathrm|text|circ|varphi|overset)"#, in: plain) { _ in "" }
+        return bare.filter { $0.isLetter || $0.isNumber || "々〆☆℃%〇".contains($0) }
+    }
+
+    /// Vrai si la relecture porte presque les mêmes signes, dans n'importe quel ordre : garde contre une zone mal lue.
+    static func sameSigns(_ a: [Character], _ b: [Character]) -> Bool {
+        guard !b.isEmpty else { return false }
+        func count(_ x: [Character]) -> [Character: Int] { x.reduce(into: [:]) { $0[$1, default: 0] += 1 } }
+        let other = count(b)
+        let common = count(a).reduce(0) { $0 + min($1.value, other[$1.key] ?? 0) }
+        return Double(common) >= 0.75 * Double(max(1, min(a.count, b.count)))
+            && Double(b.count) >= 0.6 * Double(a.count) && Double(b.count) <= 1.5 * Double(a.count) + 6
+    }
+
+    /// Vrai si l'ordre de lecture diffère beaucoup (accepté, mais signalé).
+    static func reordered(_ a: [Character], _ b: [Character]) -> Bool {
+        let kept = a.count - b.difference(from: a).removals.count
+        return Double(2 * kept) < 0.8 * Double(a.count + b.count)
+    }
+
+    static func isKana(_ text: String) -> Bool {
+        !text.isEmpty && text.allSatisfy { ("ぁ"..."ゖ").contains($0) || ("ァ"..."ヺ").contains($0) || $0 == "ー" }
+    }
+
+    /// Furigana d'une relecture : lecture en kana seulement, sur des kanji, de longueur plausible ; morceaux voisins réunis.
+    static func rubies(_ text: String) -> [Ruby] {
+        var out: [Ruby] = []
+        var last = -1
+        guard let re = try? NSRegularExpression(pattern: #"<ruby>(.*?)</ruby>"#, options: [.dotMatchesLineSeparators]) else { return [] }
+        let ns = text as NSString
+        for m in re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            let inside = ns.substring(with: m.range(at: 1))
+            let base = withoutTags(inside).trimmingCharacters(in: .whitespacesAndNewlines)
+            let reading = AILayout.matches(#"<rt>(.*?)</rt>"#, in: inside).map { $0[1] }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+            guard isKana(reading), base.unicodeScalars.contains(where: { (0x4E00...0x9FFF).contains($0.value) || $0 == "々" }),
+                  reading.count <= 5 * base.count else { last = -1; continue }
+            if last == m.range.location, let previous = out.popLast() {
+                out.append(Ruby(base: previous.base + base, reading: previous.reading + reading))
+            } else {
+                out.append(Ruby(base: base, reading: reading))
+            }
+            last = m.range.upperBound
+        }
+        return out
+    }
+
+    // MARK: - Tableaux
+
+    /// Tableau de Paddle : une case par repère (`fcel` pleine, `ecel` vide, `lcel` suite de gauche, `ucel` suite du haut,
+    /// `xcel` suite des deux), `nl` en fin de ligne. `nil` : lignes inégales ou case fusionnée sans début.
+    static func grid(_ text: String) -> (html: String, cells: [[String]])? {
+        let rows = text.components(separatedBy: "<nl>").filter { $0.contains("cel>") }
+            .map { AILayout.matches(#"<(fcel|ecel|lcel|ucel|xcel)>([^<]*)"#, in: $0) }
+        guard let width = rows.first?.count, width > 0, rows.allSatisfy({ $0.count == width }) else { return nil }
+        var cells = rows.map { _ in Array(repeating: "", count: width) }
+        for r in rows.indices {
+            for c in 0..<width {
+                switch rows[r][c][1] {
+                case "lcel": guard c > 0 else { return nil }; cells[r][c] = cells[r][c - 1]
+                case "ucel", "xcel": guard r > 0 else { return nil }; cells[r][c] = cells[r - 1][c]
+                default: cells[r][c] = rows[r][c][2].trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            }
+        }
+        func cell(_ r: Int, _ c: Int, _ span: String = "") -> String {
+            let safe = cells[r][c].replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: ">", with: "&gt;")
+                .replacingOccurrences(of: "\n", with: "<br>")
+            return "<td\(span)>\(safe)</td>"
+        }
+        // Cases fusionnées rendues comme telles si chacune forme bien un rectangle ; sinon leur texte est répété.
+        var covered = cells.map { _ in Array(repeating: 0, count: width) }
+        var merged = rows.map { _ in "" }
+        for r in rows.indices {
+            for c in 0..<width where ["fcel", "ecel"].contains(rows[r][c][1]) {
+                var across = 1, down = 1
+                while c + across < width, rows[r][c + across][1] == "lcel" { across += 1 }
+                while r + down < rows.count, rows[r + down][c][1] == "ucel" { down += 1 }
+                for y in r..<r + down { for x in c..<c + across { covered[y][x] += 1 } }
+                merged[r] += cell(r, c, (across > 1 ? " colspan=\"\(across)\"" : "") + (down > 1 ? " rowspan=\"\(down)\"" : ""))
+            }
+        }
+        // Une ligne entière couverte par celle du dessus disparaîtrait à l'affichage et décalerait les suivantes.
+        let sound = covered.allSatisfy { $0.allSatisfy { $0 == 1 } } && merged.allSatisfy { !$0.isEmpty }
+        let lines = sound ? merged : cells.indices.map { r in (0..<width).map { cell(r, $0) }.joined() }
+        return ("<table>" + lines.map { "<tr>\($0)</tr>" }.joined() + "</table>", cells)
+    }
+
+    /// Cases d'un tableau HTML, fusions étalées ; `nil` s'il n'est pas rectangulaire.
+    static func cells(html: String) -> [[String]]? {
+        var grid: [[String?]] = []
+        for (r, row) in AILayout.rows(html).enumerated() {
+            while grid.count <= r { grid.append([]) }
+            var c = 0
+            for cell in row {
+                while c < grid[r].count, grid[r][c] != nil { c += 1 }
+                for y in r..<r + cell.rowspan {
+                    while grid.count <= y { grid.append([]) }
+                    while grid[y].count < c + cell.colspan { grid[y].append(nil) }
+                    for x in c..<c + cell.colspan { grid[y][x] = cell.text }
+                }
+                c += cell.colspan
+            }
+        }
+        guard let width = grid.first?.count, width > 0, grid.allSatisfy({ $0.count == width && !$0.contains { $0 == nil } }) else { return nil }
+        return grid.map { $0.map { $0 ?? "" } }
+    }
+
+    // MARK: - Réunir
+
+    /// Page finale : OvisOCR3 d'abord, Paddle là où sa relecture est saine.
+    public static func merge(_ page: Exchange) -> Result {
+        var zones = page.zones, rubies: [Ruby] = [], doubts = page.state == .ok ? 0 : 1
+        let vertical = zones.contains { !$0.isPicture && $0.isVertical }
+        func sound(_ reading: Reading?) -> String? {
+            if let reading, reading.state == .ok { return reading.text }
+            doubts += 1
+            return nil
+        }
+        for k in zones.indices where zones[k].isPicture { zones[k].text = sound(page.pictures[k]) ?? "" }
+        for k in page.wanted where zones.indices.contains(k) {
+            guard let text = sound(page.second?[k]) else { continue }
+            if zones[k].isTable {
+                guard let new = grid(text) else { doubts += 1; continue }
+                if let old = cells(html: zones[k].text), old.count == new.cells.count, old[0].count == new.cells[0].count {
+                    doubts += zip(old.joined(), new.cells.joined()).filter { letters($0) != letters($1) }.count
+                } else {
+                    doubts += 1  // les deux IA ne voient pas le même tableau
+                }
+                zones[k].text = new.html
+                continue
+            }
+            let mine = letters(zones[k].text), found = Self.rubies(text)
+            let confirmed = found.filter { String(mine).contains(String(letters($0.base))) }
+            if vertical {
+                let other = letters(text)
+                guard sameSigns(mine, other) else { doubts += 1; rubies += confirmed; continue }
+                if reordered(mine, other) { doubts += 1 }
+                zones[k].text = withoutTags(text)
+                rubies += found
+            } else {
+                rubies += confirmed
+                // Ligne de kana glissée dans le texte : retirée si c'est un furigana que Paddle ne voit pas comme du texte.
+                var leaked = found.map(\.reading)
+                let lines = Set(withoutTags(text).components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) })
+                zones[k].text = zones[k].text.components(separatedBy: "\n").filter { line in
+                    let line = line.trimmingCharacters(in: .whitespaces)
+                    guard !lines.contains(line), let i = leaked.firstIndex(of: line) else { return true }
+                    leaked.remove(at: i)
+                    return false
+                }.joined(separator: "\n")
+            }
+        }
+        return Result(markdown: markdown(zones), rubies: rubies, doubts: doubts)
+    }
+
+    /// Même forme que les pages d'OvisOCR2 (`AILayout`) : titres `#`, figures `<img … bbox>`, tableaux en HTML.
+    static func markdown(_ zones: [Zone]) -> String {
+        zones.map { zone in
+            let text = zone.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if zone.isPicture {
+                let figure = "<img src=\"images/bbox_\(zone.box.map(String.init).joined(separator: "_")).jpg\" />"
+                return text.isEmpty ? figure : figure + "\n\n" + text
+            }
+            let level = ["doc_title": "# ", "paragraph_title": "## "][zone.kind]
+            return level == nil || text.isEmpty || text.hasPrefix("#") ? text : level! + text
+        }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+}

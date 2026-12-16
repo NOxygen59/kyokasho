@@ -131,10 +131,10 @@ contrôle (mémoire `ios16-backport-rules`). Chaque correctif est listé dans `I
 | **Qwen3-VL-4B** (4 bits) | `ModelSpec.qwen3vl4b`, `Qwen3VLReader` | 3,1 Go | **traduction** FR (`translate`, texte seul, glossaire) ; lecture optionnelle (moins bonne : 襖 → 桜) | lecture 37 s, 4 Go ; traduction 49 s/page, 3,75 Go |
 | **Qwen3.5-4B** (4 bits) | `ModelSpec.qwen35chat4b`, `QwenChat` (MLX `qwen3_5`) | 3,06 Go | chat optionnel sur les passages OvisOCR2 ; chargement exclusif avec les autres IA | Compilation iOS 16 vérifiée ; vitesse, mémoire et qualité sur iPad non mesurées |
 
-### PaddleOCR-VL (PADDLE-APP-001, porté, pas encore branché)
+### PaddleOCR-VL (PADDLE-APP-001)
 
 `PaddleOCRVL.swift` et `PaddleImage.swift` lisent **une zone** d'image (texte, furigana en `<ruby>`, tableau) avec
-PaddleOCR-VL 1.8 8 bits (1,1 Go). Rien dans l'app ne les appelle encore. `PaddleOCRVL.register()` ajoute le modèle aux
+PaddleOCR-VL 1.8 8 bits (1,1 Go). Seule la lecture à deux IA (ci-dessous) les appelle. `PaddleOCRVL.register()` ajoute le modèle aux
 registres publics de mlx-swift-lm : aucun fork modifié, seuls les produits `MLX` et `MLXNN` sont déclarés en plus.
 
 - **Image** : redimensionnement réécrit d'après Pillow 13, mêmes octets. L'ordre des deux passes compte. Ne pas le
@@ -150,8 +150,29 @@ registres publics de mlx-swift-lm : aucun fork modifié, seuls les produits `MLX
 - **Refus avant toute copie** : image de plus de 32 millions de pixels, vide ou plus de 200 fois plus longue que large ;
   réglages autres que ceux de PaddleOCR-VL 1.8 ; consigne autre que les deux du modèle.
 - **Mesures Mac** : 0,4 à 10 s par zone, pic GPU 2,2 Go au plus. **iPad : non mesuré.**
-- **Reste à faire avant de brancher** : contrôle des fichiers avant chargement (un `tokenizer.json` abîmé arrête l'app),
-  mémoire libre, arrêt demandé, gardes de fin, parcours de diagnostic.
+- **Fin de réponse** : Paddle écrit les kanji rares en octets (`<0xE6>`), et le décodeur de la bibliothèque jette ceux qui
+  terminent le texte (« 19歳 » devenait « 19 »). Toujours passer par `DuoReader.wholeText`.
+
+### Lecture à deux IA (LECTURE-DUO-001, en option, éteinte par défaut)
+
+OvisOCR3 (8 bits, 1 Go) repère et lit les zones d'une page, puis PaddleOCR-VL relit celles qui le demandent. Le kit choisit
+seul : page avec du texte vertical, toutes les zones ; sinon les tableaux et les zones où `RubyDetector` (géométrie de
+l'image, sans IA) voit des furigana. Aucun autre moteur ne le guide.
+
+- **`DeepChain`** : par lots de 20 pages, OvisOCR3, libération, Paddle, libération, écriture. Un seul gros modèle en mémoire.
+  Une page en panne n'arrête pas le livre ; rien de partiel n'est écrit ; un arrêt n'est pas une panne.
+- **`DeepReading`** : règles de fusion sans IA. Une relecture coupée, en boucle ou trop différente ne remplace jamais le texte
+  d'OvisOCR3 et compte un **doute**. Tableau : la grille de Paddle remplace l'autre, chaque case en désaccord est un doute.
+- **`DuoReader`** : fichiers contrôlés avant chargement (un `tokenizer.json` abîmé arrêterait l'app), mémoire libre, limites de
+  longueur, arrêt des boucles tous les 16 jetons.
+- **Fichiers** : `Analysis/<id>/duo-<page>.md` (JSON) garde ce que les deux IA se transmettent : une reprise repart à la bonne
+  IA. La page finie est écrite comme lecteur `ovisocr2`, donc toute l'app s'en sert ; les corrections à la main restent devant.
+- **Taille d'image** : mlx-swift-lm plafonne par défaut toute image à 1 280 jetons. Sans `processing.maxPixels`, une page
+  perd un tiers de ses points : 19 fautes au lieu de 3 sur 20 pages. OvisOCR2 subit encore ce plafond (non corrigé ici).
+- **Diagnostic** : parcours `lecture_duo` (demandées, lues, doutes, erreurs) ; `lecture_duo_page`, `lecture_duo_reprise`.
+- **Mesures Mac** (Metal 3.0, 20 pages du manuel) : 3 fautes sur 12 460 signes (OvisOCR2 sur le banc : 38), 18,5 s par page, pointe GPU 2,3 Go, mémoire GPU revenue à 0 après chaque IA. **iPad : non essayé.**
+- **Pas encore là** : téléchargement des deux modèles dans les Réglages, affichage des furigana imprimés, repérage des textes
+  oubliés par OvisOCR3.
 
 ## 4. Où l'IA sert dans l'app
 
@@ -191,6 +212,8 @@ PaddleOCR-VL contre ses témoins Python (hors dépôt : `temoins/` et, à côté
 ```
 KYOKASHO_PADDLE="/chemin/PaddleOCR-VL-1.8-8bit" KYOKASHO_PADDLE_TEMOINS="/chemin/temoins" \
   MLX_METAL_LANGUAGE_VERSION=30 swift test --skip-build --filter Paddle
+# Lecture à deux IA sur de vraies pages : variables décrites en tête de DuoReaderTests.swift
+MLX_METAL_LANGUAGE_VERSION=30 swift test --skip-build --filter DuoReaderTests
 ```
 
 ## 6. Mettre MLX à jour plus tard
