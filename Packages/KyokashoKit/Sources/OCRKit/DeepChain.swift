@@ -20,7 +20,8 @@ public struct DeepChain {
         public var release: (Stage) async -> Void
         /// Échange déjà enregistré pour cette page (`nil` : aucun).
         public var load: (Int) throws -> DeepReading.Exchange?
-        public var save: (DeepReading.Exchange, Int) throws -> Void
+        /// Enregistre l'échange et rend ce qui l'a été : la suite garde ce que l'enregistrement y a ajouté (`base`).
+        public var save: (DeepReading.Exchange, Int) throws -> DeepReading.Exchange
         /// Écrit la page finie.
         public var finish: (DeepReading.Result, Int) throws -> Void
         public var failed: (Int, Error) -> Void
@@ -30,7 +31,7 @@ public struct DeepChain {
         public init(first: @escaping (Int) async throws -> DeepReading.Exchange,
                     second: @escaping (Int, DeepReading.Exchange) async throws -> [Int: DeepReading.Reading],
                     release: @escaping (Stage) async -> Void, load: @escaping (Int) throws -> DeepReading.Exchange?,
-                    save: @escaping (DeepReading.Exchange, Int) throws -> Void,
+                    save: @escaping (DeepReading.Exchange, Int) throws -> DeepReading.Exchange,
                     finish: @escaping (DeepReading.Result, Int) throws -> Void,
                     failed: @escaping (Int, Error) -> Void, progress: @escaping (Stage, Int) -> Void) {
             self.first = first; self.second = second; self.release = release; self.load = load
@@ -58,8 +59,7 @@ public struct DeepChain {
                         let exchange = try await effects.first(page)
                         // Arrêtée, une IA rend un texte partiel sans erreur : jamais gardé.
                         guard !Task.isCancelled else { break }
-                        try effects.save(exchange, page)
-                        ready[page] = exchange
+                        ready[page] = try effects.save(exchange, page)
                     }
                 } catch {
                     if Task.isCancelled { break }
@@ -77,7 +77,7 @@ public struct DeepChain {
                             used = true
                             exchange.second = try await effects.second(page, exchange)
                             guard !Task.isCancelled else { break }
-                            try effects.save(exchange, page)
+                            exchange = try effects.save(exchange, page)
                         }
                         try effects.finish(DeepReading.merge(exchange), page)
                     } catch {

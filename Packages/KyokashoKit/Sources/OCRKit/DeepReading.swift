@@ -159,12 +159,21 @@ public enum DeepReading {
             .replacingOccurrences(of: "−", with: "-")
     }
 
-    /// Vrai si la nouvelle grille a moins de cases remplies et qu'une ancienne valeur n'y est plus nulle part. Une case
-    /// fusionnée ou coupée garde son texte : ce n'est pas une perte.
+    /// Vrai si le texte d'une case n'est plus nulle part dans la grille. Une case fusionnée ou coupée garde son texte ; un
+    /// signe lu autrement (漬, 潰) n'est pas une perte non plus, sauf dans une case qui porte un chiffre.
+    static func lost(_ cell: String, _ grid: [[String]]) -> Bool {
+        let mine = letters(cell)
+        guard !value(cell).isEmpty, !grid.joined().map(value).joined().contains(value(cell)) else { return false }
+        return mine.contains(where: \.isNumber) || !grid.joined().contains {
+            let other = letters($0)
+            return 4 * other.count >= 3 * mine.count && sameSigns(mine, other)
+        }
+    }
+
+    /// Grilles de tailles différentes : vrai si la nouvelle a moins de valeurs, et qu'une ancienne est perdue.
     static func losesCell(_ old: [[String]], _ new: [[String]]) -> Bool {
-        let before = Set(old.joined().map(value)).subtracting([""]), after = Set(new.joined().map(value)).subtracting([""])
-        let all = new.joined().map(value).joined()
-        return after.count < before.count && before.contains { !all.contains($0) }
+        func count(_ grid: [[String]]) -> Int { Set(grid.joined().map(value)).subtracting([""]).count }
+        return count(new) < count(old) && old.joined().contains { lost($0, new) }
     }
 
     /// Vrai si la relecture porte presque les mêmes signes, dans n'importe quel ordre : garde contre une zone mal lue.
@@ -282,7 +291,7 @@ public enum DeepReading {
             return nil
         }
         for k in zones.indices where zones[k].isPicture {
-            if let reading = page.pictures[k], reading.state != .ok { incomplete = true }
+            if page.pictures[k]?.state != .ok { incomplete = true }  // absente (image pas découpée) compte aussi
             zones[k].text = sound(page.pictures[k]) ?? ""
         }
         for k in page.wanted where zones.indices.contains(k) {
@@ -293,6 +302,8 @@ public enum DeepReading {
                 let old = cells(html: zones[k].text)
                 if let old, old.count == new.cells.count, old[0].count == new.cells[0].count {
                     doubts += zip(old.joined(), new.cells.joined()).filter { value($0) != value($1) }.count
+                    // Case vidée dont la valeur n'est plus nulle part : la grille d'OvisOCR3 reste.
+                    if zip(old.joined(), new.cells.joined()).contains(where: { value($1).isEmpty && lost($0, new.cells) }) { continue }
                 } else {
                     doubts += 1  // les deux IA ne voient pas le même tableau
                     if let old, losesCell(old, new.cells) { continue }

@@ -137,6 +137,7 @@ final class DeepReadingTests: XCTestCase {
         XCTAssertTrue(incomplete([]))
         XCTAssertTrue(incomplete([zone("text", "床"), zone("text", " ")]))
         XCTAssertTrue(incomplete([zone("image", "")], [0: .init(text: "図", state: .cut)]))
+        XCTAssertTrue(incomplete([zone("text", "床"), zone("image", "")]))  // image pas découpée : aucune lecture
         var refused = D.Exchange(state: .ok, zones: [zone("text", "床")])
         refused.refused = 1
         XCTAssertTrue(D.merge(refused).incomplete)
@@ -158,8 +159,15 @@ final class DeepReadingTests: XCTestCase {
                           [0: .init(text: "<fcel>天井の高さと床の面積<nl>", state: .ok)])
         XCTAssertTrue(price.markdown.contains("500円"))
         XCTAssertEqual(price.doubts, 1)
+        let emptied = merge([zone("table", "<table><tr><td>天井の高さと床の面積</td><td>500円</td></tr></table>")],
+                            [0: .init(text: "<fcel>天井の高さと床の面積<ecel><nl>", state: .ok)])
+        XCTAssertTrue(emptied.markdown.contains("500円"))
+        XCTAssertEqual(emptied.doubts, 1)
         // Deux cases réunies en une : rien n'est perdu, la nouvelle grille est prise.
         XCTAssertFalse(D.losesCell([["床", "面積"]], [["床面積"]]))
+        XCTAssertFalse(D.lost("レトルト漬け物", [["レトルト潰け物", ""]]))
+        XCTAssertTrue(D.lost("500円", [["100円", "床"]]))
+        XCTAssertTrue(D.lost("床下収納", [["床", ""]]))
     }
 
     /// Échange relu du disque : toute boîte ou tout numéro faux le rend inutilisable, sans jamais arrêter l'app.

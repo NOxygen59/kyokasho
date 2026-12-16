@@ -38,7 +38,12 @@ final class DeepChainTests: XCTestCase {
                     return exchange.wanted.reduce(into: [:]) { $0[$1] = .init(text: "天井の高さ。", state: .ok) }
                 },
                 release: { [self] stage in log.append(stage == .first ? "-O" : "-P"); if loaded == stage { loaded = nil } },
-                load: { [self] in disk[$0] }, save: { [self] in disk[$1] = $0 },
+                load: { [self] in disk[$0] }, save: { [self] exchange, page in
+                    var kept = exchange
+                    if disk[page] == nil { kept.base = "départ" }  // comme l'app : posée au premier enregistrement
+                    disk[page] = kept
+                    return kept
+                },
                 finish: { [self] result, page in
                     if failFinish.contains(page) { throw Boom() }
                     done[page] = result.markdown
@@ -88,6 +93,8 @@ final class DeepChainTests: XCTestCase {
         b.failFinish = [0]
         await b.run([0])
         XCTAssertEqual(b.failures, [0])
+        XCTAssertNotNil(b.disk[0]?.second)
+        XCTAssertEqual(b.disk[0]?.base, "départ", "empreinte perdue à l'enregistrement de Paddle : reprise refusée")
         b.log = []; b.failFinish = []
         await b.run([0])
         XCTAssertEqual(b.log, [])

@@ -68,7 +68,7 @@ final class DuoReaderTests: XCTestCase {
             await DeepChain.run(pages: [58, 59], effects: .init(
                 first: { try await reader.first(.pdfPage(url: pdf, index: $0)) },
                 second: { try await reader.second(.pdfPage(url: pdf, index: $0), $1) },
-                release: { await reader.release($0); released += 1 }, load: { _ in nil }, save: { _, _ in saved += 1 },
+                release: { await reader.release($0); released += 1 }, load: { _ in nil }, save: { exchange, _ in saved += 1; return exchange },
                 finish: { _, _ in saved += 1 }, failed: { _, _ in failures += 1 }, progress: { _, _ in }))
         }
         // Le temps de charger et de commencer à écrire : une page en demande bien plus.
@@ -122,7 +122,7 @@ final class DuoReaderTests: XCTestCase {
                 guard let data = try? Data(contentsOf: file(page, "json")) else { return nil }
                 return try JSONDecoder().decode(DeepReading.Exchange.self, from: data)
             },
-            save: { try JSONEncoder().encode($0).write(to: file($1, "json"), options: .atomic) },
+            save: { try JSONEncoder().encode($0).write(to: file($1, "json"), options: .atomic); return $0 },
             finish: { result, page in
                 try result.markdown.write(to: file(page, "md"), atomically: true, encoding: .utf8)
                 try JSONEncoder().encode(result.rubies.map { [$0.base, $0.reading] }).write(to: file(page, "furi"))

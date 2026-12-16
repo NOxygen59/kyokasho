@@ -175,8 +175,9 @@ enum DocumentAITextStore {
         let target = url(documentId: documentId, reader: reader, page: page)
         try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         try text.write(to: target, atomically: true, encoding: .utf8)
-        if reader == ModelSpec.ovisocr2.id {
-            // Page relue : ses traductions ne correspondent plus, quelle que soit leur langue.
+        if reader == ModelSpec.ovisocr2.id, !hasCorrection(documentId: documentId, page: page) {
+            // Page relue : ses traductions ne correspondent plus, quelle que soit leur langue. Sauf sous une correction à
+            // la main : c'est elle qui est affichée et traduite, et elle n'a pas changé.
             removeTranslations(documentId: documentId, page: page)
         }
     }

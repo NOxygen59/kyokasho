@@ -25,9 +25,7 @@ extension DocumentAnalysisService {
         let journey = DiagnosticJourney(.analyse, "lecture_duo", ref: DiagnosticCenter.shared.ref(id))
         // Pages commencées et pas finies, relecture arrêtée comprise : elles reprennent à la bonne IA.
         // Lu hors du fil principal : un livre entier fait des centaines de petits fichiers.
-        var started = await Task.detached {
-            pages.reduce(into: [Int: DeepReading.Exchange]()) { $0[$1] = Self.unfinished(id, $1) }
-        }.value
+        var started = await Self.unfinished(id, pages)
         let todo = pages.filter { reread || started[$0] != nil || !FileManager.default.fileExists(atPath: Self.rawURL(id, ovis, $0).path) }
         phase(String(localized: "Lecture à deux IA"), total: todo.count)
         var errors: [Int: String] = [:], finished = 0, doubts = 0, done: [DeepChain.Stage: Int] = [:]
@@ -35,12 +33,13 @@ extension DocumentAnalysisService {
             Diagnostics.failure("lecture_duo_page", zone: .analyse, error: error, documentId: id)
             errors[page] = String(localized: "Lecture à deux IA") + " : " + error.localizedDescription
         }
-        func save(_ made: DeepReading.Exchange, _ page: Int) throws {
+        @discardableResult func save(_ made: DeepReading.Exchange, _ page: Int) throws -> DeepReading.Exchange {
             var exchange = made
             if started[page] == nil { exchange.base = try Self.fingerprint(id, page) }
             try Task.checkCancellation()
             try DocumentAITextStore.write(String(decoding: JSONEncoder().encode(exchange), as: UTF8.self), documentId: id, reader: Self.exchangeReader, page: page)
             started[page] = exchange
+            return exchange
         }
         func input(_ page: Int) async -> OCRInput {
             .pdfPage(url: url, index: page, additionalRotation: await service.additionalRotation(documentId: id, pageIndex: page))
@@ -88,6 +87,13 @@ extension DocumentAnalysisService {
     /// Empreinte de la page finale ; `nil` si elle n'existe pas.
     nonisolated private static func fingerprint(_ id: String, _ page: Int) throws -> String? {
         do { return try ModelStore.sha256(of: rawURL(id, ModelSpec.ovisocr2.id, page)) } catch where DiagnosticFileError.isMissing(error) { return nil }
+    }
+
+    /// `nonisolated async` : hors du fil principal, et l'arrêt de l'analyse coupe aussi ce parcours.
+    nonisolated private static func unfinished(_ id: String, _ pages: [Int]) async -> [Int: DeepReading.Exchange] {
+        var started: [Int: DeepReading.Exchange] = [:]
+        for page in pages where !Task.isCancelled { started[page] = unfinished(id, page) }
+        return started
     }
 
     /// Échange d'une page commencée et pas finie ; `nil` si la page finale a changé depuis (lue autrement, ou déjà écrite).
