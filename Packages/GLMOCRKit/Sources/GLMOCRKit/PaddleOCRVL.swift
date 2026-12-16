@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 //
-// Portage de PaddleOCR-VL depuis mlx-vlm (MIT, Copyright © 2023-2026 Prince Canuma), `mlx_vlm/models/paddleocr_vl`,
+// Portage de PaddleOCR-VL depuis mlx-vlm (MIT, Copyright © 2025 Prince Canuma), `mlx_vlm/models/paddleocr_vl`,
 // avec la structure Swift de `GlmOcr` de mlx-swift-lm (MIT, Copyright © ml-explore).
 
 import CoreImage
@@ -19,11 +19,13 @@ enum PaddleOCRVL {
     enum Failure: Error, Equatable {
         /// Réglages du modèle différents de ceux portés ici : on refuse plutôt que de lire de travers.
         case unsupportedConfiguration
+        /// Consigne autre que les deux du modèle.
+        case instruction
         /// Il faut exactement une image, lisible.
         case image
         /// Les repères d'image du texte ne correspondent pas à l'image.
         case imageTokens
-        /// Une lecture précédente est encore en mémoire : chaque zone part d'un cache neuf.
+        /// Chaque zone part d'un cache neuf et complet : ni reste d'une lecture précédente, ni couche manquante.
         case warmCache
     }
 
@@ -59,6 +61,16 @@ enum PaddleOCRVL {
         let hiddenSize: Int, layers: Int, heads: Int, kvHeads: Int, headDim: Int, intermediateSize: Int, vocabularySize: Int
         let normEps: Float, ropeTheta: Float, rope: Rope, imageToken: Int, useBias: Bool, tied: Bool
         let vision: Vision
+
+        /// Seul le profil de PaddleOCR-VL 1.8 a été comparé à la référence : tout autre est refusé avant de construire.
+        var isSupported: Bool {
+            let v = vision
+            return [hiddenSize, layers, heads, kvHeads, headDim, intermediateSize, vocabularySize, imageToken] == [1024, 18, 16, 2, 128, 3072, 103_424, 100_295]
+                && normEps == 1e-5 && ropeTheta == 500_000 && rope.sections == [16, 24, 24] && !useBias && !tied
+                && [v.hiddenSize, v.layers, v.heads, v.intermediateSize, v.patchSize, v.imageSize, v.mergeSize]
+                == [1152, 27, 16, 4304, PaddleImage.patch, 384, PaddleImage.merge] && v.normEps == 1e-6
+        }
+
         enum CodingKeys: String, CodingKey {
             case hiddenSize = "hidden_size", layers = "num_hidden_layers", heads = "num_attention_heads"
             case kvHeads = "num_key_value_heads", headDim = "head_dim", intermediateSize = "intermediate_size"
@@ -68,15 +80,15 @@ enum PaddleOCRVL {
     }
 
     struct ProcessorConfiguration: Decodable, Sendable {
-        let mean: [Double], std: [Double], minPixels: Int, maxPixels: Int, mergeSize: Int, patchSize: Int
+        let mean: [Double], std: [Double], minPixels: Int, maxPixels: Int, mergeSize: Int, patchSize: Int, temporalPatchSize: Int
         enum CodingKeys: String, CodingKey {
             case mean = "image_mean", std = "image_std", minPixels = "min_pixels", maxPixels = "max_pixels"
-            case mergeSize = "merge_size", patchSize = "patch_size"
+            case mergeSize = "merge_size", patchSize = "patch_size", temporalPatchSize = "temporal_patch_size"
         }
         /// `PaddleImage` a ces réglages en dur : tout autre réglage est refusé.
         var isSupported: Bool {
             mean == [0.5, 0.5, 0.5] && std == mean && minPixels == PaddleImage.minPixels && maxPixels == PaddleImage.maxPixels
-                && mergeSize == PaddleImage.merge && patchSize == PaddleImage.patch
+                && mergeSize == PaddleImage.merge && patchSize == PaddleImage.patch && temporalPatchSize == 1
         }
     }
 
@@ -94,17 +106,19 @@ enum PaddleOCRVL {
         func prepare(input: UserInput) async throws -> LMInput {
             guard input.images.count == 1, input.videos.isEmpty, let image = input.images.first else { throw Failure.image }
             let ci = try image.asCIImage()
+            try PaddleImage.checkSource(width: ci.extent.width, height: ci.extent.height)
             guard let cg = ci.cgImage ?? CIContext().createCGImage(ci, from: ci.extent) else { throw Failure.image }
-            let instruction: String
+            let text: String
             switch input.prompt {
-            case .text(let text): instruction = text
-            case .chat(let messages): instruction = messages.last?.content ?? ""
+            case .text(let prompt): text = prompt
+            case .chat(let messages): text = messages.last?.content ?? ""
             case .messages: throw Failure.unsupportedConfiguration
             }
+            guard let instruction = Instruction(rawValue: text) else { throw Failure.instruction }
             return try prepare(PaddleImage.rgb(cg), instruction: instruction)
         }
 
-        func prepare(_ image: PaddleImage.RGB, instruction: String) throws -> LMInput {
+        func prepare(_ image: PaddleImage.RGB, instruction: Instruction) throws -> LMInput {
             let patches = try PaddleImage.patches(image)
             let pixels = MLXArray(patches.values, [patches.gridHeight * patches.gridWidth, 3, PaddleImage.patch, PaddleImage.patch])
             let tokens = try tokens(instruction: instruction, gridHeight: patches.gridHeight, gridWidth: patches.gridWidth)
@@ -113,8 +127,8 @@ enum PaddleOCRVL {
         }
 
         /// Gabarit du modèle, avec un repère par bloc de 2 × 2 carreaux.
-        func tokens(instruction: String, gridHeight: Int, gridWidth: Int) throws -> [Int] {
-            let text = "<|begin_of_sentence|>User: <|IMAGE_START|>\(Self.imageToken)<|IMAGE_END|>\(instruction)\nAssistant:\n"
+        func tokens(instruction: Instruction, gridHeight: Int, gridWidth: Int) throws -> [Int] {
+            let text = "<|begin_of_sentence|>User: <|IMAGE_START|>\(Self.imageToken)<|IMAGE_END|>\(instruction.rawValue)\nAssistant:\n"
             let encoded = tokenizer.encode(text: text, addSpecialTokens: false)
             guard let id = tokenizer.convertTokenToId(Self.imageToken), encoded.filter({ $0 == id }).count == 1,
                   let at = encoded.firstIndex(of: id) else { throw Failure.imageTokens }
@@ -138,6 +152,14 @@ enum PaddleOCRVL {
         let time = [Int32](repeating: Int32(start), count: h * w)
         let height = (0 ..< h * w).map { Int32(start + $0 / w) }, width = (0 ..< h * w).map { Int32(start + $0 % w) }
         return ([before + time + after, before + height + after, before + width + after], next + after.count - tokens.count)
+    }
+
+    /// Lignes d'une table apprise. Nos forks MLX (bfloat logiciel, iOS 16) décompressent en 16 bits avec 1,2 % de perte, contre
+    /// 0,09 % en Python : on décompresse en 32 bits, puis on arrondit une seule fois.
+    fileprivate static func rows(_ table: Embedding, _ ids: MLXArray) -> MLXArray {
+        guard let packed = table as? QuantizedEmbedding else { return table(ids) }
+        return dequantized(packed.weight[ids], scales: packed.scales[ids].asType(.float32), biases: packed.biases.map { $0[ids].asType(.float32) },
+                           groupSize: packed.groupSize, bits: packed.bits).asType(packed.scales.dtype)
     }
 
     /// Rotation par moitiés : `(a, b)` donne `(-b, a)`.
@@ -221,7 +243,7 @@ enum PaddleOCRVL {
 
         func callAsFunction(_ pixels: MLXArray, gridHeight: Int, gridWidth: Int) -> MLXArray {
             let patches = patch(pixels.asType(patch.weight.dtype).transposed(0, 2, 3, 1)).reshaped(1, gridHeight * gridWidth, -1)
-            let learned = position(MLXArray(0 ..< Int32(side * side))).reshaped(side, side, -1)
+            let learned = rows(position, MLXArray(0 ..< Int32(side * side))).reshaped(side, side, -1)
             let rows = axis(gridHeight), columns = axis(gridWidth)
             let y = rows.part.reshaped(-1, 1, 1), x = columns.part.reshaped(1, -1, 1)
             func pick(_ r: [Int32], _ c: [Int32]) -> MLXArray { learned[MLXArray(r)][0..., MLXArray(c)] }
@@ -364,7 +386,7 @@ enum PaddleOCRVL {
             _head.wrappedValue = Linear(c.hiddenSize, c.vocabularySize, bias: false)
         }
 
-        func embed(_ tokens: MLXArray) -> MLXArray { model.embed(tokens) }
+        func embed(_ tokens: MLXArray) -> MLXArray { rows(model.embed, tokens) }
 
         /// Scores du signe qui suit le **dernier** jeton reçu : les autres ne servent pas et coûteraient des centaines de
         /// mégaoctets sur une grande image.
@@ -402,10 +424,7 @@ final class PaddleOCRVLModel: Module, VLMModel, KVCacheDimensionProvider {
     var loraLayers: [Module] { [] }
 
     init(_ c: PaddleOCRVL.Configuration) throws {
-        guard c.vision.patchSize == PaddleImage.patch, c.vision.mergeSize == PaddleImage.merge, !c.useBias, !c.tied,
-              c.rope.sections.count == 3, c.rope.sections.reduce(0, +) * 2 == c.headDim else {
-            throw PaddleOCRVL.Failure.unsupportedConfiguration
-        }
+        guard c.isSupported else { throw PaddleOCRVL.Failure.unsupportedConfiguration }
         configuration = c
         kvHeads = Array(repeating: c.kvHeads, count: c.layers)
         super.init()
@@ -430,11 +449,12 @@ final class PaddleOCRVLModel: Module, VLMModel, KVCacheDimensionProvider {
     }
 
     func prepare(_ input: LMInput, cache: [any KVCache], state: LMOutput.State?, prefill: PrefillParameters) throws -> PrepareResult {
-        guard (cache.first?.offset ?? 0) == 0 else { throw PaddleOCRVL.Failure.warmCache }
+        guard cache.count == configuration.layers, cache.allSatisfy({ $0.offset == 0 }) else { throw PaddleOCRVL.Failure.warmCache }
         let (embeddings, positions, delta) = try merged(input)
         let total = embeddings.dim(1)
         // L'image est regardée avant d'ouvrir le texte : les deux pics de mémoire ne s'additionnent pas.
         eval(embeddings)
+        try Task.checkCancellation()
         let done = try prefill.forEachChunk(total: total) { range in
             _ = language(embeddings[0..., range], positions: positions[0..., range], cache: cache)
             asyncEval(cache)
@@ -447,8 +467,12 @@ final class PaddleOCRVLModel: Module, VLMModel, KVCacheDimensionProvider {
     }
 
     func callAsFunction(_ input: LMInput.Text, cache: [any KVCache]?, state: LMOutput.State?) -> LMOutput {
-        guard let delta = state?[Self.delta] else { preconditionFailure("PaddleOCR-VL : lecture continuée sans ses positions") }
-        let offset = cache?.first?.offset ?? 0
+        // Cette méthode du protocole ne peut pas lever d'erreur. Le générateur commun rend toujours l'état et le cache de
+        // `prepare` ; sans eux, s'arrêter vaut mieux qu'écrire un texte à de fausses positions.
+        guard let delta = state?[Self.delta], let cache, cache.count == configuration.layers else {
+            preconditionFailure("PaddleOCR-VL : lecture continuée sans ses positions ou sans son cache")
+        }
+        let offset = cache[0].offset
         let row = MLXArray(Int32(offset) ..< Int32(offset + input.tokens.dim(-1))) + delta
         let logits = language(language.embed(input.tokens.reshaped(1, -1)), positions: broadcast(row, to: [3, row.dim(0)]), cache: cache)
         return LMOutput(logits: logits, state: state)

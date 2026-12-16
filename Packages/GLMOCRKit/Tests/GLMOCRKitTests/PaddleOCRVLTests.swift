@@ -74,7 +74,7 @@ final class PaddleOCRVLTests: XCTestCase {
         XCTAssertEqual(witnesses.zones.count, 12)
         for zone in witnesses.zones {
             let t = try witness(zone.nom, in: folder)
-            let made = try processor.prepare(image(t), instruction: zone.consigne)
+            let made = try processor.prepare(image(t), instruction: XCTUnwrap(.init(rawValue: zone.consigne)))
             XCTAssertEqual(made.text.tokens.asArray(Int32.self), t["entree.jetons"]!.asArray(Int32.self), zone.nom)
             let expected = t["entree.pixels"]!.reshaped(-1), pixels = made.image!.pixels.reshaped(-1)
             guard pixels.size == expected.size else { XCTFail("\(zone.nom) : taille"); continue }
@@ -84,10 +84,12 @@ final class PaddleOCRVLTests: XCTestCase {
 
     /// P2 (vue) et P3 (positions, texte, premiers scores), étage par étage, chacun avec l'entrée du témoin.
     ///
-    /// En calcul large (`temoins32`), l'arrondi disparaît : seule une erreur du portage donnerait un écart. En calcul normal
-    /// (16 bits), la référence Python s'écarte déjà d'elle-même de 1 à 20 % sur les dernières couches (`bruit.json`) :
-    /// le portage ne doit pas faire nettement pire.
-    private func checkStages(model: PaddleOCRVLModel, expected: URL, inputs: URL, zones: [String], limit: (String, String) -> Float) throws {
+    /// Les deux précisions se jugent contre les témoins en calcul large (`temoins32`), les plus proches du calcul exact.
+    /// - 32 bits : presque plus d'arrondi, une erreur du portage se voit. C'est ce contrôle qui prouve la fidélité.
+    /// - 16 bits, employés par l'app : le portage ne doit pas s'éloigner du calcul large plus que Python en 16 bits
+    ///   (`bruit.json`), en moyenne sur les douze zones : zone par zone, l'arrondi varie au hasard. Ce contrôle borne la perte ; il ne prouve pas à lui seul la fidélité.
+    private func checkStages(model: PaddleOCRVLModel, expected: URL, inputs: URL, zones: [String], limit: Float?) throws -> [String: [Float]] {
+        var all: [String: [Float]] = [:]
         for zone in zones {
             let given = try witness(zone, in: inputs)
             let t = try witness(zone, in: expected), input = input(given), grid = input.image!.frames![0]
@@ -109,7 +111,31 @@ final class PaddleOCRVLTests: XCTestCase {
             gaps["scores"] = gap(logits, t["sortie.scores"]![0])
             print("PADDLE", zone, merged.embeddings.dtype, gaps.sorted { $0.key < $1.key }.map { "\($0.key)=\(String(format: "%.4f%%", $0.value * 100))" }.joined(separator: " "))
             XCTAssertEqual(gaps.count, 10, zone)
-            for (name, value) in gaps { XCTAssertLessThan(value, limit(zone, name), "\(zone) \(name)") }
+            for (name, value) in gaps {
+                all[name, default: []].append(value)
+                if let limit { XCTAssertLessThan(value, limit, "\(zone) \(name)") }
+            }
+        }
+        return all
+    }
+
+    /// La suite de la lecture, par `prepare` puis signe après signe, en imposant les signes du témoin : même choix à chaque
+    /// pas, fin comprise, et mêmes scores à tous les pas gardés. Deux remplissages, dont un coupé au milieu de l'image.
+    private func checkContinuation(model: PaddleOCRVLModel, expected t: [String: MLXArray], input: LMInput, zone: String) throws {
+        let tokens = t["sortie.jetons"]!.asArray(Int32.self), kept = t["sortie.pas"]!.asArray(Int32.self).map { Int($0) }
+        XCTAssertEqual(tokens.last, 2, zone)
+        for step in [512, 97] {
+            let cache = try model.newCache(parameters: nil)
+            guard case .logits(var output) = try model.prepare(input, cache: cache, state: nil, prefill: .init(stepSize: step)) else { return XCTFail(zone) }
+            var worst: Float = 0, wrong = 0
+            for (i, token) in tokens.enumerated() {
+                if argMax(output.logits.reshaped(-1)).item(Int32.self) != token { wrong += 1 }
+                if let row = kept.firstIndex(of: i) { worst = max(worst, gap(output.logits, t["sortie.scores"]![row])) }
+                if i + 1 < tokens.count { output = model(.init(tokens: MLXArray([token])[.newAxis]), cache: cache, state: output.state) }
+            }
+            print("PADDLE", zone, "suite, remplissage \(step) : \(tokens.count) pas, \(kept.count) comparés, pire écart", String(format: "%.4f%%", worst * 100))
+            XCTAssertEqual(wrong, 0, zone)
+            XCTAssertLessThan(worst, 0.0001, zone)
         }
     }
 
@@ -119,15 +145,23 @@ final class PaddleOCRVLTests: XCTestCase {
         let context = try await VLMModelFactory.shared.load(from: LocalOnly(), using: TransformersTokenizerLoader(), configuration: ModelConfiguration(directory: path))
         let model = try XCTUnwrap(context.model as? PaddleOCRVLModel)
         model.apply { $0.dtype == .bfloat16 ? $0.asType(.float32) : $0 }
-        try checkStages(model: model, expected: folder.deletingLastPathComponent().appendingPathComponent("temoins32"), inputs: folder,
-                        zones: witnesses.zones.map(\.nom)) { _, _ in 0.0001 }
+        _ = try checkStages(model: model, expected: folder.deletingLastPathComponent().appendingPathComponent("temoins32"), inputs: folder,
+                            zones: witnesses.zones.map(\.nom), limit: 0.0001)
+        for zone in witnesses.zones {
+            let wide = folder.deletingLastPathComponent().appendingPathComponent("temoins32")
+            try checkContinuation(model: model, expected: witness(zone.nom, in: wide), input: input(witness(zone.nom, in: folder)), zone: zone.nom)
+        }
     }
 
     func testStagesInNormalPrecision() async throws {
         let (model, _, witnesses, folder) = try await setup()
         let noise = try JSONDecoder().decode([String: [String: Noise]].self, from: Data(contentsOf: folder.deletingLastPathComponent().appendingPathComponent("temoins32/bruit.json")))
-        try checkStages(model: model, expected: folder, inputs: folder, zones: witnesses.zones.map(\.nom)) { zone, name in
-            max(0.01, 2 * (noise[zone]?[name]?.value ?? 0))
+        let gaps = try checkStages(model: model, expected: folder.deletingLastPathComponent().appendingPathComponent("temoins32"), inputs: folder,
+                                   zones: witnesses.zones.map(\.nom), limit: nil)
+        for (name, values) in gaps.sorted(by: { $0.key < $1.key }) {
+            let ours = values.reduce(0, +) / Float(values.count), python = noise.values.compactMap { $0[name]?.value }.reduce(0, +) / Float(noise.count)
+            print("PADDLE 16 bits, moyenne", name, String(format: "app %.3f%%, Python %.3f%%", ours * 100, python * 100))
+            XCTAssertLessThan(ours, python * 1.25, name)
         }
     }
 
@@ -145,6 +179,10 @@ final class PaddleOCRVLTests: XCTestCase {
             let expected = t["sortie.jetons"]!.asArray(Int32.self).map { Int($0) }, margins = t["sortie.marges"]!.asArray(Float.self)
             let png = try XCTUnwrap(CIImage(contentsOf: folder.appendingPathComponent(zone.nom + ".png")))
             let prepared = try await context.processor.prepare(input: UserInput(chat: [.user(zone.consigne, images: [.ciImage(png)])]))
+            // Le même chemin que l'app, depuis le fichier image : mêmes jetons, mêmes pixels.
+            XCTAssertEqual(prepared.text.tokens.asArray(Int32.self), t["entree.jetons"]!.asArray(Int32.self), zone.nom)
+            XCTAssertEqual(prepared.image!.pixels.size, t["entree.pixels"]!.size, zone.nom)
+            XCTAssertLessThan(abs(prepared.image!.pixels.reshaped(-1) - t["entree.pixels"]!.reshaped(-1)).max().item(Float.self), 1e-5, zone.nom)
             for (source, made) in [("pixels du témoin", input(t)), ("pixels de l'app", prepared)] {
                 var tokens: [Int] = []
                 let start = Date()
@@ -173,5 +211,10 @@ final class PaddleOCRVLTests: XCTestCase {
         let made = input(try witness(witnesses.zones[5].nom, in: folder)), cache = try model.newCache(parameters: nil)
         _ = try model.prepare(made, cache: cache, state: nil, prefill: .init())
         XCTAssertThrowsError(try model.prepare(made, cache: cache, state: nil, prefill: .init())) { XCTAssertEqual($0 as? PaddleOCRVL.Failure, .warmCache) }
+        // Une seule couche déjà remplie, ou aucune couche : refusé aussi.
+        let mixed = try model.newCache(parameters: nil).dropLast() + [cache[0]]
+        for bad in [Array(mixed), []] {
+            XCTAssertThrowsError(try model.prepare(made, cache: bad, state: nil, prefill: .init())) { XCTAssertEqual($0 as? PaddleOCRVL.Failure, .warmCache) }
+        }
     }
 }

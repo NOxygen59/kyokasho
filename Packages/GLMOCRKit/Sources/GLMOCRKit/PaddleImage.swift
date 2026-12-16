@@ -13,10 +13,14 @@ enum PaddleImage {
     static var factor: Int { patch * merge }
     /// Surface d'image acceptée (`preprocessor_config.json`).
     static let minPixels = 112_896, maxPixels = 1_003_520
+    /// Plus grande image d'origine acceptée : 32 millions de pixels, soit ≈ 225 Mo pour la copier puis la préparer.
+    static let maxSourcePixels = 32_000_000
 
     enum Failure: Error, Equatable {
         /// Image vide, ou plus de 200 fois plus longue que large : le modèle ne l'accepte pas.
         case unsupportedShape
+        /// Image d'origine trop grande pour la mémoire de l'iPad.
+        case tooLarge
         /// Le système n'a pas pu dessiner l'image en mémoire.
         case drawing
     }
@@ -48,9 +52,17 @@ enum PaddleImage {
         return (Int(outH), Int(outW))
     }
 
-    /// Dessine l'image sur fond blanc en sRGB.
+    /// À appeler **avant** de dessiner ou de copier : refuse une image trop grande ou trop allongée sans rien réserver.
+    static func checkSource(width: CGFloat, height: CGFloat) throws {
+        guard width.isFinite, height.isFinite, width >= 1, height >= 1 else { throw Failure.unsupportedShape }
+        guard width * height <= CGFloat(maxSourcePixels) else { throw Failure.tooLarge }
+        _ = try targetSize(height: Int(height), width: Int(width))
+    }
+
+    /// Dessine l'image en sRGB, sur fond blanc : un profil de couleur est converti, la transparence devient du papier.
     static func rgb(_ image: CGImage) throws -> RGB {
         let w = image.width, h = image.height
+        try checkSource(width: CGFloat(w), height: CGFloat(h))
         var rgba = [UInt8](repeating: 255, count: w * h * 4)
         let drawn = rgba.withUnsafeMutableBytes { buffer -> Bool in
             guard let space = CGColorSpace(name: CGColorSpace.sRGB),

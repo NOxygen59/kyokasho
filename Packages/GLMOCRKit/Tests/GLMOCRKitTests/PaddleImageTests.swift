@@ -7,7 +7,7 @@ import XCTest
 import zlib
 
 /// Préparation d'image de PaddleOCR-VL (PADDLE-APP-001, P1), sans modèle : valeurs attendues calculées par la
-/// référence Python (`smart_resize` de mlx-vlm, Pillow 12 en bicubique) sur des mires fabriquées.
+/// référence Python (`smart_resize` de mlx-vlm, Pillow 13.0.0 en bicubique) sur des mires fabriquées.
 final class PaddleImageTests: XCTestCase {
     func testTargetSizeMatchesReference() throws {
         let cases: [(Int, Int, [Int]?)] = [
@@ -63,6 +63,56 @@ final class PaddleImageTests: XCTestCase {
                 XCTAssertEqual(value(gy, gx, c, y, x), Float(raw) / 127.5 - 1, accuracy: 1e-6)
             }
         }
+    }
+
+    /// Refus avant toute copie : immense, trop allongée, vide ou sans bord.
+    func testSourceLimits() {
+        XCTAssertNoThrow(try PaddleImage.checkSource(width: 8000, height: 4000))
+        let refused: [(CGFloat, CGFloat, PaddleImage.Failure)] = [(8001, 4000, .tooLarge), (1e9, 1e9, .tooLarge), (28, 5601, .unsupportedShape), (0, 10, .unsupportedShape),
+                                                                 (.infinity, 10, .unsupportedShape), (.nan, 10, .unsupportedShape)]
+        for (w, h, failure) in refused {
+            XCTAssertThrowsError(try PaddleImage.checkSource(width: w, height: h), "\(w) x \(h)") { XCTAssertEqual($0 as? PaddleImage.Failure, failure) }
+        }
+    }
+
+    /// Profil de couleur converti en sRGB ; encre à demi transparente posée sur du papier blanc.
+    func testColorContract() throws {
+        func pixel(_ space: CFString, _ components: [CGFloat]) throws -> [UInt8] {
+            let space = CGColorSpace(name: space)!
+            let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.setFillColor(CGColor(colorSpace: space, components: components)!); context.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+            return try PaddleImage.rgb(context.makeImage()!).bytes
+        }
+        func check(_ got: [UInt8], _ expected: [Double], line: UInt = #line) {
+            for (a, b) in zip(got, expected) { XCTAssertEqual(Double(a), b, accuracy: 2, line: line) }
+        }
+        let wanted = CGColor(colorSpace: CGColorSpace(name: CGColorSpace.displayP3)!, components: [0.6, 0.4, 0.3, 1])!
+            .converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)!.components!.prefix(3).map { Double($0) * 255 }
+        XCTAssertGreaterThan(wanted[0], 0.6 * 255 + 4, "la mire doit vraiment changer de valeur")
+        check(try pixel(CGColorSpace.displayP3, [0.6, 0.4, 0.3, 1]), wanted)
+        check(try pixel(CGColorSpace.sRGB, [0, 0, 0, 0.5]), [127.5, 127.5, 127.5])
+    }
+
+    func testOtherConfigurationsAreRefused() throws {
+        func model(_ change: (inout [String: Any]) -> Void) throws -> Bool {
+            var vision: [String: Any] = ["hidden_size": 1152, "num_hidden_layers": 27, "num_attention_heads": 16, "intermediate_size": 4304, "patch_size": 14,
+                                         "image_size": 384, "spatial_merge_size": 2, "layer_norm_eps": 1e-6]
+            change(&vision)
+            let all: [String: Any] = ["hidden_size": 1024, "num_hidden_layers": 18, "num_attention_heads": 16, "num_key_value_heads": 2, "head_dim": 128,
+                                      "intermediate_size": 3072, "vocab_size": 103_424, "rms_norm_eps": 1e-5, "rope_theta": 500_000, "use_bias": false,
+                                      "tie_word_embeddings": false, "image_token_id": 100_295, "vision_config": vision,
+                                      "rope_scaling": ["mrope_section": vision["sections"] ?? [16, 24, 24]]]
+            return try JSONDecoder().decode(PaddleOCRVL.Configuration.self, from: JSONSerialization.data(withJSONObject: all)).isSupported
+        }
+        XCTAssertTrue(try model { _ in })
+        XCTAssertFalse(try model { $0["num_attention_heads"] = 0 })
+        XCTAssertFalse(try model { $0["sections"] = [-16, 40, 40] })
+        func input(_ temporal: Int) throws -> Bool {
+            let json: [String: Any] = ["image_mean": [0.5, 0.5, 0.5], "image_std": [0.5, 0.5, 0.5], "min_pixels": 112_896, "max_pixels": 1_003_520,
+                                       "merge_size": 2, "patch_size": 14, "temporal_patch_size": temporal]
+            return try JSONDecoder().decode(PaddleOCRVL.ProcessorConfiguration.self, from: JSONSerialization.data(withJSONObject: json)).isSupported
+        }
+        XCTAssertTrue(try input(1)); XCTAssertFalse(try input(2))
     }
 
     /// Le haut reste en haut, les couleurs ne tournent pas, la transparence devient blanche.

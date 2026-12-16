@@ -141,8 +141,14 @@ registres publics de mlx-swift-lm : aucun fork modifié, seuls les produits `MLX
   remplacer par Core Image sans refaire la comparaison.
 - **Vue** : GELU approchée dans les couches, exacte dans le projecteur. **Texte** : positions à trois axes, décalage gardé
   dans `LMOutput.State` ; un cache déjà rempli est refusé.
-- **Comparaison à Python** (Mac, 12 zones) : en calcul 32 bits, écart de 0,0012 % au plus à chaque étage ; mêmes textes 12/12.
-  En 16 bits, la référence s'écarte d'elle-même jusqu'à 20 % sur la dernière couche de la vue : ne pas juger le portage là-dessus.
+- **Tables apprises décompressées en 32 bits** (`rows`) : le `dequantize` 16 bits de nos forks perd 1,2 % contre 0,09 % en
+  Python. Les autres modèles (OvisOCR2, Qwen) passent encore par lui ; effet sur leurs textes non mesuré.
+- **Comparaison à Python** (Mac, 12 zones) : mêmes pixels (à 0,00001 près), mêmes signes à chaque pas. En calcul 32 bits, écart
+  observé de 0,0013 % au plus (limite du test : 0,01 %), premier signe et suite compris, y compris quand le remplissage
+  coupe l'image. En 16 bits, l'app s'éloigne du calcul large autant que Python : 9,3 % pour les deux à la dernière couche de la
+  vue, 2,0 % sur les scores. Couches comparées : 0, 13, 26 (vue), 0, 8, 17 (texte).
+- **Refus avant toute copie** : image de plus de 32 millions de pixels, vide ou plus de 200 fois plus longue que large ;
+  réglages autres que ceux de PaddleOCR-VL 1.8 ; consigne autre que les deux du modèle.
 - **Mesures Mac** : 0,4 à 10 s par zone, pic GPU 2,2 Go au plus. **iPad : non mesuré.**
 - **Reste à faire avant de brancher** : contrôle des fichiers avant chargement (un `tokenizer.json` abîmé arrête l'app),
   mémoire libre, arrêt demandé, gardes de fin, parcours de diagnostic.
