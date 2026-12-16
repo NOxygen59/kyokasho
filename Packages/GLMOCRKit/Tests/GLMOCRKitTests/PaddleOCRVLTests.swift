@@ -120,7 +120,7 @@ final class PaddleOCRVLTests: XCTestCase {
         let model = try XCTUnwrap(context.model as? PaddleOCRVLModel)
         model.apply { $0.dtype == .bfloat16 ? $0.asType(.float32) : $0 }
         try checkStages(model: model, expected: folder.deletingLastPathComponent().appendingPathComponent("temoins32"), inputs: folder,
-                        zones: witnesses.zones.map(\.nom)) { _, _ in 0.001 }
+                        zones: witnesses.zones.map(\.nom)) { _, _ in 0.0001 }
     }
 
     func testStagesInNormalPrecision() async throws {

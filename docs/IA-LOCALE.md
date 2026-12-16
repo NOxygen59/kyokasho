@@ -131,6 +131,22 @@ contrôle (mémoire `ios16-backport-rules`). Chaque correctif est listé dans `I
 | **Qwen3-VL-4B** (4 bits) | `ModelSpec.qwen3vl4b`, `Qwen3VLReader` | 3,1 Go | **traduction** FR (`translate`, texte seul, glossaire) ; lecture optionnelle (moins bonne : 襖 → 桜) | lecture 37 s, 4 Go ; traduction 49 s/page, 3,75 Go |
 | **Qwen3.5-4B** (4 bits) | `ModelSpec.qwen35chat4b`, `QwenChat` (MLX `qwen3_5`) | 3,06 Go | chat optionnel sur les passages OvisOCR2 ; chargement exclusif avec les autres IA | Compilation iOS 16 vérifiée ; vitesse, mémoire et qualité sur iPad non mesurées |
 
+### PaddleOCR-VL (PADDLE-APP-001, porté, pas encore branché)
+
+`PaddleOCRVL.swift` et `PaddleImage.swift` lisent **une zone** d'image (texte, furigana en `<ruby>`, tableau) avec
+PaddleOCR-VL 1.8 8 bits (1,1 Go). Rien dans l'app ne les appelle encore. `PaddleOCRVL.register()` ajoute le modèle aux
+registres publics de mlx-swift-lm : aucun fork modifié, seuls les produits `MLX` et `MLXNN` sont déclarés en plus.
+
+- **Image** : redimensionnement réécrit d'après Pillow 13, mêmes octets. L'ordre des deux passes compte. Ne pas le
+  remplacer par Core Image sans refaire la comparaison.
+- **Vue** : GELU approchée dans les couches, exacte dans le projecteur. **Texte** : positions à trois axes, décalage gardé
+  dans `LMOutput.State` ; un cache déjà rempli est refusé.
+- **Comparaison à Python** (Mac, 12 zones) : en calcul 32 bits, écart de 0,0012 % au plus à chaque étage ; mêmes textes 12/12.
+  En 16 bits, la référence s'écarte d'elle-même jusqu'à 20 % sur la dernière couche de la vue : ne pas juger le portage là-dessus.
+- **Mesures Mac** : 0,4 à 10 s par zone, pic GPU 2,2 Go au plus. **iPad : non mesuré.**
+- **Reste à faire avant de brancher** : contrôle des fichiers avant chargement (un `tokenizer.json` abîmé arrête l'app),
+  mémoire libre, arrêt demandé, gardes de fin, parcours de diagnostic.
+
 ## 4. Où l'IA sert dans l'app
 
 - **Vérifier la double page** (`ReaderController.verifyShownPages`, `VerifySheet`) : OvisOCR2 → `OCRReferenceDiff`
@@ -164,6 +180,12 @@ MLX_METAL_LANGUAGE_VERSION=30 KYOKASHO_MODELS="/chemin/vers/modeles" KYOKASHO_TR
 `KYOKASHO_MODELS` est le dossier qui contient `ovisocr2/` et `qwen3vl4b/`.
 Téléchargement d'un modèle pour test : fichiers listés dans `ModelStore.swift` (URL figée sur une révision HF),
 `curl -sSLo` dans `<dossier>/<id>/`, **tous** les fichiers du spec (sinon `isInstalled` = faux, ex. `LICENSE`).
+
+PaddleOCR-VL contre ses témoins Python (hors dépôt : `temoins/` et, à côté, `temoins32/`) :
+```
+KYOKASHO_PADDLE="/chemin/PaddleOCR-VL-1.8-8bit" KYOKASHO_PADDLE_TEMOINS="/chemin/temoins" \
+  MLX_METAL_LANGUAGE_VERSION=30 swift test --skip-build --filter Paddle
+```
 
 ## 6. Mettre MLX à jour plus tard
 1. Dans le fork mlx-swift : `tools/update-mlx.sh` (régénère `mlx-generated`), puis `python3 tools/ipad-ios16-patch.py`,
