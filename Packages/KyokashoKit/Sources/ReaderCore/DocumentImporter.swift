@@ -275,14 +275,14 @@ public struct DocumentImporter: Sendable {
         if let expectedId, hash != expectedId {
             throw ImportError.unreadable(String(localized: "Le fichier a changé depuis la préparation du remplacement.", bundle: .main))
         }
-        // Après une édition de pages, l'identifiant reste celui du PDF initial.
-        let destination = storage.url(for: hash)
-        if FileManager.default.fileExists(atPath: destination.path), try Self.sha256(of: destination) != hash {
-            throw ImportError.unreadable(String(localized: "Le fichier a changé depuis la préparation du remplacement.", bundle: .main))
-        }
         if hash == oldId {
             if let driveRevision { old.driveRevision = driveRevision; try database.save(old) }
             return old
+        }
+        // Après une édition de pages, l'identifiant reste celui du PDF initial : ce livre-là n'est pas celui de Drive.
+        let destination = storage.url(for: hash)
+        if FileManager.default.fileExists(atPath: destination.path), try Self.sha256(of: destination) != hash {
+            throw ImportError.unreadable(String(localized: "Cette version du cours est déjà dans ta bibliothèque, avec des pages modifiées : mise à jour refusée.", bundle: .main))
         }
         let (pageCount, _) = try Self.inspect(source)
         if !FileManager.default.fileExists(atPath: destination.path) {

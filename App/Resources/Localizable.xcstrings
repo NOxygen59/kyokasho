@@ -969,6 +969,28 @@
         }
       }
     },
+    "Cette version du cours est déjà dans ta bibliothèque, avec des pages modifiées : mise à jour refusée.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This version of the course is already in your library, with edited pages: update refused."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette version du cours est déjà dans ta bibliothèque, avec des pages modifiées : mise à jour refusée."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此版本的课程已在你的书库中，且页面已修改：已拒绝更新。"
+          }
+        }
+      }
+    },
     "Chaque manuel est une planche de la collection": {
       "localizations": {
         "en": {

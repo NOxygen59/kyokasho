@@ -76,4 +76,20 @@ final class FragileDataTests: XCTestCase {
         XCTAssertThrowsError(try db.applyHighlights(removing: [old], adding: [invalid]))
         XCTAssertEqual(try db.highlights(documentId: "a").map(\.id), [old.id])
     }
+
+    /// Livre aux pages modifiées, même PDF sur Drive : seule la révision change, la mise à jour n'est pas refusée.
+    func testSameDriveFileIsAcceptedWhenTheLocalPagesWereEdited() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("fragile-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = DocumentStorage(root: root.appendingPathComponent("docs")), database = try AppDatabase.inMemory()
+        try FileManager.default.createDirectory(at: storage.root, withIntermediateDirectories: true)
+        let source = root.appendingPathComponent("drive.pdf")
+        try Data("pdf initial".utf8).write(to: source)
+        let id = try DocumentImporter.sha256(of: source), edited = Data("pages modifiées".utf8)
+        try edited.write(to: storage.url(for: id))
+        try database.save(LibraryDocument(id: id, title: "A", originalFileName: "a.pdf", pageCount: 2, fileSize: 1))
+        let kept = try DocumentImporter(storage: storage, database: database).replace(documentId: id, withFileAt: source, driveRevision: "r2")
+        XCTAssertEqual(kept.driveRevision, "r2")
+        XCTAssertEqual(try Data(contentsOf: storage.url(for: id)), edited)
+    }
 }
