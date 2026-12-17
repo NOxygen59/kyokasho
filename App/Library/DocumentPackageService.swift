@@ -105,6 +105,11 @@ extension AppModel {
             throw packageError(String(localized: "Ferme le document (et attends la fin d'une modification de ses pages) avant de l'importer."))
         }
         guard !pending.exists || replacing else { throw packageError(String(localized: "Ce document est déjà dans la bibliothèque.")) }
+        // Aucune IA ne doit écrire dans les fichiers échangés plus bas.
+        AITaskCenter.shared.beginDeletion(documentId: id)
+        defer { AITaskCenter.shared.endDeletion(documentId: id) }
+        AITaskCenter.shared.cancel(documentId: id)
+        await DocumentAnalysisService.shared.cancelAndFinish(documentId: id)
         await drainWrites()
         var safety: URL?
         if pending.exists, let current = try database.document(id: id) {
@@ -156,7 +161,7 @@ extension AppModel {
         }.value
         // Les opérations de pages ne voyagent pas et la cascade a effacé celles d'ici : leurs copies ne peuvent plus
         // rien restaurer (le paquet de sécurité garde l'état remplacé).
-        if replacing { PageShift.removeCopies(documentId: id) }
+        if replacing { PageShift.removeCopies(documentId: id, keepingCorrections: true) }
         DocumentPackageService.applyPreferences(contents.preferences, documentId: id)
         thumbnails.removeAll(for: id)
         ScanSharpening.removeCache(documentId: id)

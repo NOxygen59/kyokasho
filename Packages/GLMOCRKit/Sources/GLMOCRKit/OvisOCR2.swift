@@ -9,8 +9,11 @@ import MLXLMCommon
 import MLXVLM
 import OCRKit
 
-/// Relance d'une page en boucle : texte arrêté par la limite de longueur, donc coupé.
-public struct TruncatedOutput: Error {}
+/// Texte vide, coupé par la limite de longueur ou auquel il manque des lignes : jamais gardé à la place d'un texte existant.
+public struct TruncatedOutput: LocalizedError {
+    public init() {}
+    public var errorDescription: String? { String(localized: "Texte incomplet : rien n'a été remplacé.", bundle: .main) }
+}
 
 /// Réglages de génération. `antiLoop` (PLAN-OVIS-BOUCLES-001, DEC-03) : pénalité de répétition, sur la relance d'une page
 /// en boucle seulement ; sans hasard ni pénalité, le modèle referait la même boucle. 64 jetons : le plus long bloc que
@@ -34,7 +37,8 @@ public struct PageVLMReader: Sendable {
 
     public var isAvailable: Bool { store.isInstalled(spec) }
 
-    public func read(_ input: OCRInput, maxTokens: Int = 4096, antiLoop: Bool = false) async throws -> String {
+    /// `replacing` : la page a déjà une lecture, une nouvelle vide ou coupée est refusée.
+    public func read(_ input: OCRInput, maxTokens: Int = 4096, antiLoop: Bool = false, replacing: Bool = false) async throws -> String {
         guard isAvailable else { throw OCRError.modelMissing(spec.title) }
         if let free = Self.availableMemory(), free < minimumFreeMemory {
             throw OCRError.engineFailed("Pas assez de mémoire libre pour \(spec.title) (\(free / 1_048_576) Mo libres, \(minimumFreeMemory / 1_048_576) Mo nécessaires). Ferme les autres apps et réessaie.")
@@ -61,11 +65,17 @@ public struct PageVLMReader: Sendable {
                         input: prepared, parameters: generation(maxTokens: maxTokens, antiLoop: antiLoop), context: context
                     ) { (_: [Int]) in Task.isCancelled ? .stop : .more }
                 }
-                if antiLoop, result.generationTokenCount >= maxTokens { throw TruncatedOutput() }
-                return result.output
+                return try Self.checked(result.output, cut: result.generationTokenCount >= maxTokens, antiLoop: antiLoop, replacing: replacing)
             }
         }
         }
+    }
+
+    static func checked(_ text: String, cut: Bool, antiLoop: Bool, replacing: Bool) throws -> String {
+        if cut, antiLoop || replacing { throw TruncatedOutput() }
+        // Arrêtée par l'utilisateur, la lecture peut être vide aussi : l'appelant la jette, ce n'est pas une panne.
+        if replacing, !Task.isCancelled, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { throw TruncatedOutput() }
+        return text
     }
 
     /// Libère ce modèle seulement (un autre, s'il est chargé, reste).
@@ -99,8 +109,8 @@ public struct OvisOCR2Reader: Sendable {
     /// Consigne officielle du modèle (carte Hugging Face de la conversion MLX), sans réflexion.
     static let prompt = "Extract all readable content from the image in natural human reading order and output the result as a single Markdown document. For charts or images, represent them using an HTML image tag: <img src=\"images/bbox_{left}_{top}_{right}_{bottom}.jpg\" />, where left, top, right, bottom are bounding box coordinates scaled to [0, 1000). Format formulas as LaTeX. Format tables as HTML: <table>...</table>. Transcribe all other text as standard Markdown. Preserve the original text without translation or paraphrasing."
 
-    public func read(_ input: OCRInput, maxTokens: Int = 4096, antiLoop: Bool = false) async throws -> String {
-        try await base.read(input, maxTokens: maxTokens, antiLoop: antiLoop)
+    public func read(_ input: OCRInput, maxTokens: Int = 4096, antiLoop: Bool = false, replacing: Bool = false) async throws -> String {
+        try await base.read(input, maxTokens: maxTokens, antiLoop: antiLoop, replacing: replacing)
     }
     public func unload() async { await base.unload() }
 }

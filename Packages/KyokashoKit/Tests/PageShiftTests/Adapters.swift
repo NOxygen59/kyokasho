@@ -63,6 +63,11 @@ enum DocumentAITextStore {
     struct Job { var key: String }
     var jobs: [Job] = []
 }
+/// Conversations du livre (`ChatLibrary.move`, testé dans GLMOCRKitTests) : seul l'appel est relevé ici.
+@MainActor enum BookChats {
+    static var moves: [[String]] = []
+    static func move(from oldId: String, to newId: String) { moves.append([oldId, newId]) }
+}
 final class ThumbnailCache { func removeAll(for id: String) {} }
 enum ScanSharpening {
     static func removeCache(documentId: String) {}

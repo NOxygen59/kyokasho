@@ -56,6 +56,26 @@ final class ChatLibraryTests: XCTestCase {
         XCTAssertEqual(try bytes("book-c.json"), Data("abîmé".utf8))
     }
 
+    /// Revue des dangers du 17/12/2026, B4 : un cours mis à jour change d'identifiant, ses conversations le suivent.
+    func testConversationsFollowABookThatChangesId() throws {
+        try put(Self.old, "book-a.json")
+        let library = library()
+        library.move(from: "a", to: "b", modelID: "m")
+        library.move(from: "a", to: "b", modelID: "m") // Reprise après un arrêt : rien de plus.
+        XCTAssertEqual(files(), ["book-b.json"])
+        XCTAssertEqual(library.conversations[.book("b")]?.count, 2)
+        XCTAssertNil(library.conversations[.book("a")])
+        // Le nouveau livre en avait déjà : rien n'est écrasé.
+        try put(#"[{"role":"user","text":"q"}]"#, "qwen-c.json")
+        library.move(from: "c", to: "b", modelID: "m")
+        XCTAssertEqual(library.conversations[.book("b")]?.map(\.messages.count), [1, 2], "la conversation vide s'efface")
+        // Illisible : signalé, laissé en place.
+        try put("abîmé", "book-d.json")
+        library.move(from: "d", to: "b", modelID: "m")
+        XCTAssertEqual(failures, [.write])
+        XCTAssertEqual(files(), ["book-b.json", "book-d.json"])
+    }
+
     /// Fichier écrit par la 1.6.9 : pas de date, messages avec et sans pages citées.
     private static let old = """
         [{"id":"6F0A2C9E-4B1D-4E55-9C53-0E6C6B0B8F11","title":"Titre choisi","modelID":"m1","messages":[\

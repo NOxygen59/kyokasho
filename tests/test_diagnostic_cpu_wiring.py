@@ -196,8 +196,8 @@ class DiagnosticCPUWiringTests(unittest.TestCase):
         scan = source("App/Library/DocumentScan.swift")
         analysis = source("App/Library/DocumentAnalysisService.swift")
         self.assertRegex(scan, r"try ActivityCenter\.shared\.measure\(activity: cpuID\) \{\s+try DocumentAITextStore\.write\(text,")
-        for value in ("text", "translated"):
-            self.assertRegex(analysis, r"try\? ActivityCenter\.shared\.measure\(activity: cpuID\) \{\s+"
-                             + re.escape(f"try DocumentAITextStore.write({value},"))
+        for value in ("write(text", "writeTranslation(translated"):
+            self.assertRegex(analysis, r"try ActivityCenter\.shared\.measure\(activity: cpuID\) \{\s+"
+                             + re.escape(f"try DocumentAITextStore.{value},"))
         self.assertRegex(analysis, r"await Task\.detached\(priority: \.userInitiated\) \{\s+"
                          r"ActivityCenter\.shared\.measure\(activity: cpuID\) \{\s+OCRReferenceDiff\.suggestions\(")

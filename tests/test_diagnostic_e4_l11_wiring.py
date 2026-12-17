@@ -45,6 +45,23 @@ ANTI_LOOP = [
      'maxTokens: Int? = nil) async'),
 ]
 
+# Revue des dangers du 17/12/2026 (A2) : une lecture vide ou coupée ne remplace pas celle de la page. `replacing` est faux par
+# défaut : génération et appels existants inchangés. Chaque ajout est inversé, présent exactement une fois.
+REPLACING = [
+    ('/// Texte vide, coupé par la limite de longueur ou auquel il manque des lignes : jamais gardé à la place d\'un texte existant.\npublic struct TruncatedOutput: LocalizedError {\n    public init() {}\n    public var errorDescription: String? { String(localized: "Texte incomplet : rien n\'a été remplacé.", bundle: .main) }\n}\n\n',
+     "/// Relance d'une page en boucle : texte arrêté par la limite de longueur, donc coupé.\npublic struct TruncatedOutput: Error {}\n\n"),
+    ('    /// `replacing` : la page a déjà une lecture, une nouvelle vide ou coupée est refusée.\n',
+     ''),
+    ('maxTokens: Int = 4096, antiLoop: Bool = false, replacing: Bool = false) async throws -> String {\n        guard',
+     'maxTokens: Int = 4096, antiLoop: Bool = false) async throws -> String {\n        guard'),
+    ('                return try Self.checked(result.output, cut: result.generationTokenCount >= maxTokens, antiLoop: antiLoop, replacing: replacing)\n',
+     '                if antiLoop, result.generationTokenCount >= maxTokens { throw TruncatedOutput() }\n                return result.output\n'),
+    ("    static func checked(_ text: String, cut: Bool, antiLoop: Bool, replacing: Bool) throws -> String {\n        if cut, antiLoop || replacing { throw TruncatedOutput() }\n        // Arrêtée par l'utilisateur, la lecture peut être vide aussi : l'appelant la jette, ce n'est pas une panne.\n        if replacing, !Task.isCancelled, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { throw TruncatedOutput() }\n        return text\n    }\n\n",
+     ''),
+    ('maxTokens: Int = 4096, antiLoop: Bool = false, replacing: Bool = false) async throws -> String {\n        try await base.read(input, maxTokens: maxTokens, antiLoop: antiLoop, replacing: replacing)',
+     'maxTokens: Int = 4096, antiLoop: Bool = false) async throws -> String {\n        try await base.read(input, maxTokens: maxTokens, antiLoop: antiLoop)'),
+]
+
 # Amendement du 13/12/2026 (revue Codex P-29 E2, B1) : `QwenChat.stop()` attend la fin du calcul avant de rendre le modèle.
 # Seules ces lignes changent ; sans elles, le fichier est celui de la base.
 CHAT_STOP = [
@@ -277,7 +294,8 @@ def without_chat_stop(text):
 
 
 def before_kits(path):
-    text = undone(raw(path), KITS[path.rsplit("/", 1)[1]])
+    text = undone(raw(path), REPLACING if path.endswith("OvisOCR2.swift") else [])
+    text = undone(text, KITS[path.rsplit("/", 1)[1]])
     if path.endswith("OvisOCR2.swift"):
         former = git_text(path, KITS_BEFORE)
         end = "/// Langue des traductions de pages ("

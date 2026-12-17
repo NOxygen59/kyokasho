@@ -38,6 +38,13 @@ extension ChatLibrary {
     }
 }
 
+/// Porte sans type de `GLMOCRKit` : `PageShift` est aussi compilé par ses tests, sans ce module.
+@MainActor enum BookChats {
+    static func move(from oldId: String, to newId: String) {
+        ChatLibrary.shared.move(from: oldId, to: newId, modelID: ChatLibrary.defaultModelID)
+    }
+}
+
 extension ChatConversation {
     var shownTitle: String { title == Self.untitled ? String(localized: "Nouveau chat") : title }
 }

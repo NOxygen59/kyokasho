@@ -1184,6 +1184,7 @@ enum PageShift {
         // n'est écrasé, l'ancien côté est retiré après copie ou fusion.
         PageAdditionHistory.remap(from: oldId, to: newId)
         ReadingTimeTracker.shared.remapDocumentId(from: oldId, to: newId)
+        BookChats.move(from: oldId, to: newId)
         // Caches de lecture portant l'ancien identifiant (même balayage qu'une modification de pages).
         model.thumbnails.removeAll(for: oldId)
         ScanSharpening.removeCache(documentId: oldId)
@@ -1426,9 +1427,10 @@ enum PageShift {
 
     /// Document supprimé définitivement : ses copies partent avec lui (sa base est déjà effacée par cascade),
     /// comme les lignes de corrections manuelles mises de côté pour lui (DEC-C3 : sans document, elles ne
-    /// serviraient plus jamais, la relecture qui les remettait n'a plus lieu).
-    static func removeCopies(documentId: String) {
-        CorrectionAsideStore.shared.removeAllCorrections(documentId: documentId)
+    /// serviraient plus jamais, la relecture qui les remettait n'a plus lieu). `keepingCorrections` : le document reste
+    /// (paquet importé par-dessus) ; ses corrections en attente aussi, aucun paquet ne les contient.
+    static func removeCopies(documentId: String, keepingCorrections: Bool = false) {
+        if !keepingCorrections { CorrectionAsideStore.shared.removeAllCorrections(documentId: documentId) }
         for copy in copies() where copy.manifest?.documentId == documentId {
             do {
                 try fault?("copie.retrait")

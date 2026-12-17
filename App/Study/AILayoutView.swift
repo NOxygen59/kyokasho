@@ -152,16 +152,20 @@ struct AILayoutView: View {
     private func read() {
         guard let kit = ReadingKit.current else { return }
         let budget = reader.ocrPage.map(DocumentAnalysisService.tokenBudget) ?? 2048
-        let source = source, url = reader.fileURL, documentId = reader.document.id, replacing = markdown != nil
+        let source = source, url = reader.fileURL, documentId = reader.document.id
         let service = reader.model.ocr
         center.run(layoutKey, title: String(localized: "Mise en page IA p. \(source + 1)"), modelId: ModelSpec.ovisocr2.id, activity: "mise en page") { id in
             center.log(id, String(localized: "L'IA lit l'image de la page \(source + 1)…"))
+            // Texte affiché au départ (correction d'abord) : c'est lui que l'utilisateur a accepté de remplacer.
+            let before = try DocumentAITextStore.sourceForTranslation(documentId: documentId, page: source)
             let rotation = await service.additionalRotation(documentId: documentId, pageIndex: source)
             let text = try await Diagnostics.measure("mise en page IA p. \(source)", "miseenpage") {
                 try await kit.read(.pdfPage(url: url, index: source, additionalRotation: rotation), language: OCRTargetLanguage.forDocument(documentId),
-                                   maxTokens: budget, replacing: replacing)
+                                   // Deux fois la longueur habituelle : coupée, une nouvelle lecture serait refusée.
+                                   maxTokens: before == nil ? budget : min(4096, budget * 2), replacing: before != nil)
             }
             try Task.checkCancellation()
+            guard try DocumentAITextStore.sourceForTranslation(documentId: documentId, page: source) == before else { throw DocumentAITextStore.SourceChanged() }
             center.log(id, String(localized: "\(text.count) caractères mis en forme ; gardés pour cette page"))
             // « Refaire la mise en page » est explicite et confirmé : la nouvelle lecture remplace les corrections.
             // Lecture écrite d'abord : si le disque refuse, la correction à la main reste.
@@ -507,17 +511,17 @@ struct AILayoutLanguageBar: View {
     /// Traduction de la page (fichier gardé), même si on change de page entre-temps.
     private func translate() {
         guard let markdown, let translator = PageTranslator.current else { return }
-        let source = source, documentId = reader.document.id, target = target
+        let source = source, documentId = reader.document.id, target = target, replacing = hasFrench
         let glossary = DomainLexicon.shared.glossary(for: reader.document, into: target)
         center.run(translateKey, title: String(localized: "Traduction p. \(source + 1)"), modelId: translator.model.id, activity: "traduction") { id in
             center.log(id, String(localized: "Traduction en \(target.title) : \(markdown.count) caractères de la page \(source + 1) (glossaire : \(glossary.count) terme(s))…"))
             let translated = try await Diagnostics.measure("traduction (\(target.rawValue)) p. \(source)", "traduction") {
-                try await translator.translate(markdown: markdown, into: target, glossary: glossary)
+                try await translator.translate(markdown: markdown, into: target, glossary: glossary, replacing: replacing)
             }
             // Arrêtée : la génération rend un texte partiel, jamais gardé.
             try Task.checkCancellation()
             center.log(id, String(localized: "Traduction reçue : \(translated.count) caractères"))
-            try DocumentAITextStore.write(translated, documentId: documentId, reader: target.rawValue, page: source)
+            try DocumentAITextStore.writeTranslation(translated, of: markdown, documentId: documentId, language: target.rawValue, page: source)
             UserDefaults.standard.set(true, forKey: "study.aiLayoutFrench")
         }
     }

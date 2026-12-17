@@ -15390,6 +15390,50 @@
         }
       }
     },
+    "Texte incomplet : rien n'a été remplacé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incomplete text: nothing was replaced."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte incomplet : rien n'a été remplacé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文本不完整：未替换任何内容。"
+          }
+        }
+      }
+    },
+    "La page a été modifiée entre-temps : ton texte est gardé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The page was edited in the meantime: your text is kept."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La page a été modifiée entre-temps : ton texte est gardé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面在此期间已被修改：你的文本已保留。"
+          }
+        }
+      }
+    },
     "Ajouter aux notes de la page": {
       "localizations": {
         "en": {

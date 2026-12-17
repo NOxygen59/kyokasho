@@ -125,6 +125,10 @@ class DiagnosticE5WiringTests(unittest.TestCase):
     "{effect}",
     "#endif",
     "}},",''', f'''{{ {effect} }},",''')
+        # Revue des dangers (17/12/2026, A2) : même liste fermée pour « une lecture coupée ne remplace rien », retirée d'abord.
+        new = re.sub(r"# Revue des dangers du 17/12/2026 \(A2\).*?\n\]\n\n", "", new, count=1, flags=re.S)
+        new = new.replace('''    text = undone(raw(path), REPLACING if path.endswith("OvisOCR2.swift") else [])
+    text = undone(text, KITS[''', "    text = undone(raw(path), KITS[")
         # Amendement du 13/12/2026 (P-29 E2, B1) : l'ajout permis dans `QwenChat.swift` est une liste fermée, contrôlée par
         # L11 ; on la retire ici, le reste du comparateur est celui de la base.
         new = re.sub(r"# Amendement du 13/12/2026 \(revue Codex P-29 E2.*?\n\]\n\n", "", new, count=1, flags=re.S)

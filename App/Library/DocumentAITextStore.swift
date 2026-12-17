@@ -3,6 +3,7 @@
 
 import DiagnosticKit
 import Foundation
+import GLMOCRKit
 import OCRKit
 
 /// Un seul emplacement pour les lectures IA d'un document. Le texte enregistré reste celui du
@@ -59,7 +60,13 @@ enum DocumentAITextStore {
     /// Retour à la lecture d'OvisOCR2, sans rien relancer.
     static func removeCorrection(documentId: String, page: Int) {
         guard hasCorrection(documentId: documentId, page: page) else { return }
-        try? FileManager.default.removeItem(at: url(documentId: documentId, reader: correctedReader, page: page))
+        do {
+            try FileManager.default.removeItem(at: url(documentId: documentId, reader: correctedReader, page: page))
+        } catch {
+            // La correction est toujours là, donc toujours affichée : ses traductions restent aussi.
+            Diagnostics.failure("correction_effacement", zone: .analyse, error: error, documentId: documentId)
+            return
+        }
         // C3.1 : la traduction suivait le texte corrigé ; elle ne correspond plus à la lecture retrouvée.
         removeTranslations(documentId: documentId, page: page)
     }
@@ -180,6 +187,20 @@ enum DocumentAITextStore {
             // la main : c'est elle qui est affichée et traduite, et elle n'a pas changé.
             removeTranslations(documentId: documentId, page: page)
         }
+    }
+
+    /// Le texte de la page a changé pendant que l'IA y travaillait : son résultat ne lui correspond plus, rien n'est écrit.
+    struct SourceChanged: LocalizedError {
+        var errorDescription: String? { String(localized: "La page a été modifiée entre-temps : ton texte est gardé.") }
+    }
+
+    /// Traduction de `japanese` (texte rendu par `read`). Refusée si ce texte n'est plus celui de la page, ou si elle boucle
+    /// alors que celle qu'elle remplacerait ne boucle pas.
+    static func writeTranslation(_ text: String, of japanese: String, documentId: String, language: String, page: Int) throws {
+        guard read(documentId: documentId, reader: ModelSpec.ovisocr2.id, page: page) == japanese else { throw SourceChanged() }
+        if RepetitionDetector.find(in: text) != nil, let old = read(documentId: documentId, reader: language, page: page),
+           RepetitionDetector.find(in: old) == nil { throw TruncatedOutput() }
+        try write(text, documentId: documentId, reader: language, page: page)
     }
 
     /// Une rotation change l'image donnée aux modèles : toutes les lectures et traductions de ces pages sont périmées.

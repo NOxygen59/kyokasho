@@ -90,7 +90,10 @@ public enum DocumentPackage {
         try add("drafts.json", data: encoder.encode(Dictionary(uniqueKeysWithValues: drafts.map { (String($0.key), $0.value) })))
         try add("preferences.json", data: encoder.encode(preferences))
         if let report, fm.fileExists(atPath: report.path) { try add("report.json", file: report) }
-        if let analysisFolder, let names = try? fm.contentsOfDirectory(atPath: analysisFolder.path) {
+        if let analysisFolder {
+            let names: [String]
+            // Seul un dossier absent veut dire « rien à copier » : toute autre panne ferait un paquet incomplet.
+            do { names = try fm.contentsOfDirectory(atPath: analysisFolder.path) } catch CocoaError.fileReadNoSuchFile { names = [] }
             for name in names.sorted() where safeName(name) {
                 let url = analysisFolder.appendingPathComponent(name)
                 let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])

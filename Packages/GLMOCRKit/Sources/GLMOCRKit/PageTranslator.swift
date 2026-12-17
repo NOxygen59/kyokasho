@@ -59,9 +59,10 @@ public struct PageTranslator: Sendable {
     ]
 
     /// Structure gardée ; les lignes que l'IA n'a pas su traduire restent en japonais. Annulée, la traduction lève
-    /// `CancellationError` : jamais de texte partiel. `antiLoop` : relance d'une page en boucle, refusée si une ligne manque.
+    /// `CancellationError` : jamais de texte partiel. `antiLoop` : relance d'une page en boucle.
+    /// `replacing` : la page a déjà une traduction. Les deux sont refusées si une ligne manque.
     public func translate(markdown: String, into language: TranslationLanguage = .french,
-                          glossary: [(String, String)] = defaultGlossary, antiLoop: Bool = false) async throws -> String {
+                          glossary: [(String, String)] = defaultGlossary, antiLoop: Bool = false, replacing: Bool = false) async throws -> String {
         guard isAvailable else { throw OCRError.modelMissing(model.title) }
         let directory = store.directory(model)
         if await GLMModel.shared.status().loaded != directory {
@@ -82,7 +83,7 @@ public struct PageTranslator: Sendable {
                 return try await Self.answer(question, parameters: parameters(min(3000, text.count * 4 + 128)), container: container)
             }
         }
-        if out.untranslated > 0, antiLoop || out.text == markdown { throw TruncatedOutput() }
+        if out.untranslated > 0, antiLoop || replacing || out.text == markdown { throw TruncatedOutput() }
         return out.text
     }
 

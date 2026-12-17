@@ -214,6 +214,32 @@ public final class ChatLibrary: ObservableObject {
         try data.write(to: folder.appendingPathComponent(name), options: .atomic)
     }
 
+    /// Le livre a changé d'identifiant (cours mis à jour) : ses conversations le suivent, ajoutées à celles qu'il aurait déjà.
+    /// Rejouable. Panne : signalée, et les conversations restent où elles étaient.
+    public func move(from oldId: String, to newId: String, modelID: String) {
+        let old = Key.book(oldId), new = Key.book(newId)
+        guard oldId != newId else { return }
+        do {
+            let moved = try conversations[old] ?? Self.read(old, in: folder, modelID: modelID)
+            if moved.contains(where: { !$0.isBlank }) {
+                let there = try conversations[new] ?? Self.read(new, in: folder, modelID: modelID)
+                let ids = Set(there.map(\.id)), list = moved.filter { !ids.contains($0.id) } + there.filter { !$0.isBlank }
+                try write(list, in: new)
+                conversations[new] = list
+                shown[new] = shown[old] ?? shown[new]
+            }
+            for name in ["book-\(oldId).json", "qwen-\(oldId).json"] {
+                let file = folder.appendingPathComponent(name)
+                if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+            }
+            conversations[old] = nil
+            shown[old] = nil
+            unsaved.remove(old)
+        } catch {
+            onFailure(.write, error, old)
+        }
+    }
+
     // MARK: Une seule réponse à la fois par conversation
 
     /// `false` si un autre écran y écrit encore une réponse (arrêt en cours) : sa fin écraserait la nouvelle question.

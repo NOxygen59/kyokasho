@@ -248,15 +248,18 @@ final class DocumentAnalysisService: ObservableObject {
                         do {
                             let budget = Self.tokenBudget(b)
                             let text = try await Diagnostics.measure("\(reader) p. \(p) (≤ \(budget) jetons)", "analyse") {
-                                try await Self.read(reader, url: url, page: p, maxTokens: budget, service: service, documentId: id)
+                                try await Self.read(reader, url: url, page: p, maxTokens: budget, service: service, documentId: id,
+                                                    replacing: FileManager.default.fileExists(atPath: file.path))
                             }
                             // BUG-001 : arrêtée, la génération rend le texte déjà produit sans lever d'erreur. Ce
                             // texte partiel n'est jamais gardé : le fichier ferait passer la page pour lue.
                             guard !Task.isCancelled else { break }
-                            try? ActivityCenter.shared.measure(activity: cpuID) {
+                            try ActivityCenter.shared.measure(activity: cpuID) {
                                 try DocumentAITextStore.write(text, documentId: id, reader: reader, page: p)
                             }
                         } catch {
+                            guard !Task.isCancelled else { break }
+                            Diagnostics.failure("lecture_ia_page", zone: .analyse, error: error, documentId: id)
                             errors[p] = "\(Self.name(reader)) : \(error.localizedDescription)"
                         }
                     }
@@ -522,8 +525,8 @@ final class DocumentAnalysisService: ObservableObject {
                     }
                     // BUG-001 : traduction arrêtée = texte partiel, jamais gardé (la page serait comptée traduite).
                     guard !Task.isCancelled else { break }
-                    try? ActivityCenter.shared.measure(activity: cpuID) {
-                        try DocumentAITextStore.write(translated, documentId: id, reader: language.rawValue, page: p)
+                    try ActivityCenter.shared.measure(activity: cpuID) {
+                        try DocumentAITextStore.writeTranslation(translated, of: md, documentId: id, language: language.rawValue, page: p)
                     }
                 } catch {
                     // Arrêtée : la page n'est ni gardée ni en erreur.
@@ -607,13 +610,13 @@ final class DocumentAnalysisService: ObservableObject {
     }
 
     private static func read(_ reader: String, url: URL, page: Int, maxTokens: Int, service: OCRService, documentId: String,
-                             kit: ReadingKit = .ovis2, antiLoop: Bool = false) async throws -> String {
+                             kit: ReadingKit = .ovis2, antiLoop: Bool = false, replacing: Bool = false) async throws -> String {
         let rotation = await service.additionalRotation(documentId: documentId, pageIndex: page)
         switch reader {
         case ModelSpec.ovisocr2.id:
             // `antiLoop` : relance d'une page en boucle, l'ancienne lecture existe donc toujours.
             return try await kit.read(.pdfPage(url: url, index: page, additionalRotation: rotation), language: OCRTargetLanguage.forDocument(documentId),
-                                      maxTokens: maxTokens, antiLoop: antiLoop, replacing: antiLoop)
+                                      maxTokens: maxTokens, antiLoop: antiLoop, replacing: antiLoop || replacing)
         default:
             let glm = try await service.page(documentId: documentId, url: url, pageIndex: page, engine: OCREngineID.glmocr)
             return glm.lines.map(\.text).joined(separator: "\n")
