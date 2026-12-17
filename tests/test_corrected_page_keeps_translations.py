@@ -25,6 +25,12 @@ class CorrectedPageKeepsTranslationsTests(unittest.TestCase):
                            ("static func removeCorrection(", "private static func removeTranslations(")):
             self.assertIn("removeTranslations(", source[source.index(start):source.index(end)])
 
+    def test_redoing_the_layout_writes_before_dropping_the_correction(self):
+        source = (STORE.parents[1] / "Study/AILayoutView.swift").read_text(encoding="utf-8")
+        # Écriture refusée (disque plein) : la correction à la main doit encore être là.
+        self.assertLess(source.index("try DocumentAITextStore.write(text, documentId: documentId, reader: ModelSpec.ovisocr2.id, page: source)"),
+                        source.index("DocumentAITextStore.removeCorrection("))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -163,8 +163,9 @@ struct AILayoutView: View {
             try Task.checkCancellation()
             center.log(id, String(localized: "\(text.count) caractères mis en forme ; gardés pour cette page"))
             // « Refaire la mise en page » est explicite et confirmé : la nouvelle lecture remplace les corrections.
-            DocumentAITextStore.removeCorrection(documentId: documentId, page: source)
+            // Lecture écrite d'abord : si le disque refuse, la correction à la main reste.
             try DocumentAITextStore.write(text, documentId: documentId, reader: ModelSpec.ovisocr2.id, page: source)
+            DocumentAITextStore.removeCorrection(documentId: documentId, page: source)
             DocumentAnalysisService.shared.invalidatePage(source, documentId: documentId)
             NotificationCenter.default.post(name: .aiPageRead, object: DocumentScan.PageRead(documentId: documentId, page: source))
         }
