@@ -76,7 +76,7 @@ final class NoteDraftStoreTests: XCTestCase {
         try damaged.write(to: store.url(documentId: "doc"))
         XCTAssertEqual(try store.checkedDrafts(documentId: "doc"), [:])
         try store.copyFile(documentId: "doc", to: safety)
-        XCTAssertEqual(try Data(contentsOf: safety.appendingPathComponent("brouillons.json")), damaged)
+        XCTAssertEqual(try Data(contentsOf: safety.appendingPathComponent("doc.json")), damaged)
     }
 
     /// RET-051 : un avertissement par brouillon non ajouté, dans l'ordre des pages.
