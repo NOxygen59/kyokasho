@@ -29,7 +29,7 @@ class NotesScreenWiringTests(unittest.TestCase):
 
     def test_notes_window_has_its_buttons_in_the_content(self):
         # Une barre de navigation d'iOS perd ses boutons dans la fenêtre de l'app (vu au simulateur en E3).
-        for name in ("NotesView", "NoteSettingsView", "NoteNotifications"):
+        for name in ("NotesView", "NoteSettingsView", "NoteNotifications", "NoteGroupsView"):
             source = (APP / f"Notes/{name}.swift").read_text(encoding="utf-8")
             for lost in (".toolbar", ".searchable", "NavigationStack", ".sheet("):
                 self.assertNotIn(lost, source, name)
@@ -39,6 +39,18 @@ class NotesScreenWiringTests(unittest.TestCase):
         # Livre mis à la corbeille derrière la fenêtre : revérifié avant toute écriture.
         apply = notes[notes.index("private func apply("):]
         self.assertLess(apply.index("isSubset(of: Set(activeNotes.map"), apply.index("database.apply(change, to: ids)"))
+
+    def test_folders_and_tags_can_be_renamed_and_deleted(self):
+        notes = (APP / "Notes/NotesView.swift").read_text(encoding="utf-8")
+        groups = (APP / "Notes/NoteGroupsView.swift").read_text(encoding="utf-8")
+        self.assertIn("Button { pane = .groups }", notes)
+        for call in ("renameNoteFolder(", "renameNoteTag(", "deleteNoteFolder(", "deleteNoteTag("):
+            self.assertIn(call, groups)
+        # Jamais de suppression sans confirmation.
+        self.assertIn("{ deleting = item }", groups)
+        self.assertEqual(groups.count("delete(item)"), 1)
+        # Le filtre d'un classeur ou d'une étiquette supprimé est retiré : il cacherait toutes les notes.
+        self.assertIn("{ filter.folderId = nil }\n            if let id = filter.tagId", notes)
 
     def test_reader_note_uses_the_shared_window_and_keeps_its_saving(self):
         note = (APP / "Reader/NoteWindow.swift").read_text(encoding="utf-8")

@@ -30,7 +30,7 @@ struct NotesView: View {
     @State private var selecting = false
     @State private var selection = Set<String>()
     /// Volet ouvert dans la fenêtre : à droite de la liste, ou par-dessus si la place manque.
-    private enum Pane: Equatable { case settings(noteId: String), due, reminders }
+    private enum Pane: Equatable { case settings(noteId: String), due, reminders, groups }
     @State private var pane: Pane?
     /// Lecture la plus récente : l'accueil change derrière la fenêtre, une lecture plus ancienne ne l'emporte jamais.
     @State private var reloadSerial = 0
@@ -126,7 +126,7 @@ struct NotesView: View {
                 if let pane {
                     paneView(pane)
                         .frame(maxWidth: wide ? Self.paneWidth : .infinity)
-                        .overlay(alignment: .leading) { if wide { Divider().overlay(Atelier.hairline) } }
+                        .overlay(alignment: .leading) { if wide { Rectangle().fill(Atelier.hairline).frame(width: 1) } }
                 }
             }
         }
@@ -157,6 +157,10 @@ struct NotesView: View {
             NotePane(title: String(localized: "Échéance"), button: String(localized: "Annuler"), close: close) { duePane }
         case .reminders:
             NotePane(title: String(localized: "Rappels"), close: close) { NoteReminderSettingsView() }
+        case .groups:
+            NotePane(title: String(localized: "Classeurs et étiquettes"), close: close) {
+                NoteGroupsView(database: model.database, folders: folders, tags: tags) { await reload() }
+            }
         }
     }
 
@@ -214,6 +218,8 @@ struct NotesView: View {
                 Text("Tous les livres").tag(String?.none)
                 ForEach(documentsWithNotes) { Text($0.title).tag(String?.some($0.id)) }
             }
+            Divider()
+            Button { pane = .groups } label: { Label("Modifier les classeurs et étiquettes…", systemImage: "pencil") }
         } label: {
             Label("Filtrer", systemImage: filter.isFiltered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
         }
@@ -445,6 +451,9 @@ struct NotesView: View {
         switch result {
         case .success(let value):
             (notes, folders, tags) = value
+            // Classeur ou étiquette supprimé : son filtre cacherait toutes les notes.
+            if let id = filter.folderId, !folders.contains(where: { $0.id == id }) { filter.folderId = nil }
+            if let id = filter.tagId, !tags.contains(where: { $0.id == id }) { filter.tagId = nil }
             loadError = nil
         case .failure(let error):
             // Rien de périmé à l'écran : ni liste, ni action possible dessus.
