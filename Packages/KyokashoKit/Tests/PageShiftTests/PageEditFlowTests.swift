@@ -19,7 +19,11 @@ extension PageShiftRecoveryTests {
         // L'observation ne doit pas émettre elle-même un diagnostic de lecture.
         let file = NoteDraftStore.shared.url(documentId: doc.id)
         let draftState: String
-        if FileManager.default.fileExists(atPath: file.path) {
+        var directory: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: file.path, isDirectory: &directory)
+        if directory.boolValue {
+            draftState = "dossier"
+        } else if exists {
             let data = try Data(contentsOf: file)
             do {
                 let values = try NoteDraftStore.decode(data)
