@@ -143,7 +143,7 @@ public enum DeepReading {
     /// description en anglais (« The image does not contain any text »), des chiffres seuls (« 1000 »), une lettre isolée. D'une
     /// lecture coupée ou en boucle, seules restent les lignes en japonais, une fois chacune.
     /// shortcut: une vraie phrase anglaise ou une cote seule dans un dessin est perdue aussi ; à revoir pour un livre bilingue.
-    static func pictureText(_ reading: Reading) -> String {
+    public static func pictureText(_ reading: Reading) -> String {
         func japanese(_ s: String) -> Bool { s.range(of: #"[\p{Han}\p{Hiragana}\p{Katakana}]"#, options: .regularExpression) != nil }
         var lines = reading.text.components(separatedBy: "\n")
             .filter { $0.range(of: #"[A-Za-z]{2,}([ ,.'’-]+[A-Za-z]+){4}"#, options: .regularExpression) == nil }
