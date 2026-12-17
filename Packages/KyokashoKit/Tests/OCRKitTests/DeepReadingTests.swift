@@ -136,11 +136,25 @@ final class DeepReadingTests: XCTestCase {
         XCTAssertFalse(incomplete([zone("image", "")], [0: .init(text: "", state: .ok)]))
         XCTAssertTrue(incomplete([]))
         XCTAssertTrue(incomplete([zone("text", "床"), zone("text", " ")]))
-        XCTAssertTrue(incomplete([zone("image", "")], [0: .init(text: "図", state: .cut)]))
-        XCTAssertTrue(incomplete([zone("text", "床"), zone("image", "")]))  // image pas découpée : aucune lecture
+        // Un dessin sans texte fait inventer l'IA jusqu'à la limite : la page entière était refusée (7 pages du manuel, 18/12).
+        XCTAssertFalse(incomplete([zone("text", "床"), zone("image", "")], [1: .init(text: String(repeating: "0", count: 900), state: .cut)]))
+        XCTAssertFalse(incomplete([zone("text", "床"), zone("image", "")]))  // image trop petite pour être découpée
+        XCTAssertEqual(D.merge(.init(state: .ok, zones: [zone("text", "床"), zone("image", "")])).doubts, 1)
         var refused = D.Exchange(state: .ok, zones: [zone("text", "床")])
         refused.refused = 1
         XCTAssertTrue(D.merge(refused).incomplete)
+    }
+
+    func testPictureKeepsOnlyRealText() {
+        func text(_ text: String, _ state: D.State = .ok) -> String { D.pictureText(.init(text: text, state: state)) }
+        XCTAssertEqual(text("丸鋼\nかすがい"), "丸鋼\nかすがい")
+        XCTAssertEqual(text("LDK"), "LDK")
+        XCTAssertEqual(text("W=1000\nH=600"), "W=1000\nH=600")
+        for invented in ["The image does not contain any text.", "The quick brown fox jumps over the lazy dog.", "1000", "10\n10", "T", ""] {
+            XCTAssertEqual(text(invented), "", invented)
+        }
+        XCTAssertEqual(text("180. 181. 182.", .cut), "")
+        XCTAssertEqual(text("溶接\n溶接部\n溶接金属\n溶接部\n溶接金属", .loop), "溶接\n溶接部\n溶接金属")
     }
 
     /// Un signe ou une virgule qui change dans une case est un doute ; une grille qui perd le texte est refusée.

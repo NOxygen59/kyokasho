@@ -139,6 +139,22 @@ public enum DeepReading {
         return text
     }
 
+    /// Texte d'un dessin, sans ce que l'IA invente quand il n'y a rien à lire (manuel du 18/12/2026, 98 pages sur 109) : une
+    /// description en anglais (« The image does not contain any text »), des chiffres seuls (« 1000 »), une lettre isolée. D'une
+    /// lecture coupée ou en boucle, seules restent les lignes en japonais, une fois chacune.
+    /// shortcut: une vraie phrase anglaise ou une cote seule dans un dessin est perdue aussi ; à revoir pour un livre bilingue.
+    static func pictureText(_ reading: Reading) -> String {
+        func japanese(_ s: String) -> Bool { s.range(of: #"[\p{Han}\p{Hiragana}\p{Katakana}]"#, options: .regularExpression) != nil }
+        var lines = reading.text.components(separatedBy: "\n")
+            .filter { $0.range(of: #"[A-Za-z]{2,}([ ,.'’-]+[A-Za-z]+){4}"#, options: .regularExpression) == nil }
+        if reading.state != .ok {
+            var seen: Set<String> = []
+            lines = lines.filter { japanese($0) && seen.insert($0).inserted }
+        }
+        let text = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return japanese(text) || text.filter(\.isLetter).count > 1 ? text : ""
+    }
+
     // MARK: - Comparer
 
     static func withoutTags(_ text: String) -> String {
@@ -291,8 +307,9 @@ public enum DeepReading {
             return nil
         }
         for k in zones.indices where zones[k].isPicture {
-            if page.pictures[k]?.state != .ok { incomplete = true }  // absente (image pas découpée) compte aussi
-            zones[k].text = sound(page.pictures[k]) ?? ""
+            // Un dessin mal lu est un doute, jamais une page perdue : son texte n'est qu'un ajout à celui de la page.
+            if page.pictures[k]?.state != .ok { doubts += 1 }
+            zones[k].text = page.pictures[k].map(pictureText) ?? ""
         }
         for k in page.wanted where zones.indices.contains(k) {
             guard let text = sound(page.second?[k]) else { continue }
