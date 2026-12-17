@@ -56,6 +56,17 @@ final class ChatLibraryTests: XCTestCase {
         XCTAssertEqual(try bytes("book-c.json"), Data("abîmé".utf8))
     }
 
+    func testReplayLegacyChatAfterDestinationWasWritten() throws {
+        let legacy = #"[{"role":"user","text":"question"}]"#
+        try put(legacy, "qwen-a.json")
+        library().move(from: "a", to: "b", modelID: "m")
+        try put(legacy, "qwen-a.json")
+        let reopened = library()
+        reopened.move(from: "a", to: "b", modelID: "m")
+        XCTAssertEqual(reopened.conversations[.book("b")]?.map(\.messages.count), [1])
+        XCTAssertEqual(files(), ["book-b.json"])
+    }
+
     /// Revue des dangers du 17/12/2026, B4 : un cours mis à jour change d'identifiant, ses conversations le suivent.
     func testConversationsFollowABookThatChangesId() throws {
         try put(Self.old, "book-a.json")

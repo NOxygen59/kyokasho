@@ -223,7 +223,12 @@ public final class ChatLibrary: ObservableObject {
             let moved = try conversations[old] ?? Self.read(old, in: folder, modelID: modelID)
             if moved.contains(where: { !$0.isBlank }) {
                 let there = try conversations[new] ?? Self.read(new, in: folder, modelID: modelID)
-                let ids = Set(there.map(\.id)), list = moved.filter { !ids.contains($0.id) } + there.filter { !$0.isBlank }
+                // Le format qwen recrée un UUID à chaque lecture. Après une coupure entre
+                // copie et retrait, comparer aussi les messages (pas les fils vides renommés).
+                let ids = Set(there.map(\.id))
+                let list = moved.filter { thread in
+                    !ids.contains(thread.id) && (thread.messages.isEmpty || !there.contains { $0.messages == thread.messages })
+                } + there.filter { !$0.isBlank }
                 try write(list, in: new)
                 conversations[new] = list
                 shown[new] = shown[old] ?? shown[new]
