@@ -63,10 +63,6 @@ struct VermillonHeader: View {
             HStack(alignment: .top, spacing: 18) {
                 Text(verbatim: "KYŌKASHO").font(Vermillon.label(14)).tracking(1.7).foregroundStyle(Vermillon.ink)
                     .fixedSize().padding(.top, 12).mockupEgg("vermillon").accessibilityAddTraits(.isHeader)
-                if wide {
-                    HomeTabs(content: content, skin: skin).fixedSize()
-                    HomeSystem(content: content, skin: skin).fixedSize()
-                }
                 Spacer(minLength: 8)
                 if content.monitor {
                     ResourceMonitorPanel(fillsWidth: true, embedded: true, showsActivities: model.openDocumentId == nil, onArt: true, activitiesHeight: 64)
@@ -74,10 +70,6 @@ struct VermillonHeader: View {
                 }
             }
             .padding(.top, max(24, top) + 6)
-            if !wide {
-                HomeTabs(content: content, skin: skin).fixedSize()
-                HomeSystem(content: content, skin: skin).fixedSize()
-            }
             LocalAIEnergyCard(plain: true).frame(maxWidth: 760).frame(maxWidth: .infinity)
             hero
             if let document = content.resume.first {
@@ -92,23 +84,7 @@ struct VermillonHeader: View {
             } else {
                 review
             }
-            if wide {
-                HStack(spacing: 6) {
-                    caption; HomeFilters(content: content, skin: skin)
-                    Spacer(minLength: 12)
-                    HomeSpaces(content: content, skin: skin).fixedSize()
-                    Spacer(minLength: 12)
-                    HomeTools(content: content, skin: skin, searching: $searching)
-                }
-                .padding(.top, 14)
-            } else {
-                HStack(spacing: 6) { caption; HomeFilters(content: content, skin: skin) }.padding(.top, 14)
-                HStack(spacing: 6) {
-                    HomeSpaces(content: content, skin: skin)
-                    Spacer(minLength: 12)
-                    HomeTools(content: content, skin: skin, searching: $searching)
-                }
-            }
+            HomeToolbar(content: content, skin: skin, searching: $searching) { caption }.padding(.top, 14)
             if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
                 HomeFolders(content: content, skin: skin).padding(.top, 8)
             }

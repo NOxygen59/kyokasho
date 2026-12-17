@@ -56,18 +56,14 @@ struct AzurHeader: View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topTrailing) {
                 VStack(alignment: wide ? .center : .leading, spacing: 0) {
-                    HStack(spacing: 12) {
-                        HomeTabs(content: content, skin: skin).padding(.horizontal, 6).frame(height: 56).homePanel(skin, radius: 28)
-                        HomeSystem(content: content, skin: skin).padding(.horizontal, 6).frame(height: 56).homePanel(skin, radius: 28)
-                    }
-                    .fixedSize().offset(x: -4).frame(maxWidth: .infinity, alignment: .leading)
                     logo.padding(.top, wide ? 0 : 40)
                 }
+                .frame(maxWidth: .infinity, alignment: wide ? .center : .leading)
                 if content.monitor {
                     ResourceMonitorPanel(fillsWidth: true, embedded: true, showsActivities: model.openDocumentId == nil, onArt: true,
                                          activitiesHeight: wide ? 90 : 64)
                         .homePanel(skin, radius: 21).frame(width: wide ? 352 : 340).offset(x: 4)
-                        .padding(.top, wide ? 4 : 72)
+                        .padding(.top, 4)
                         .transition(.opacity)
                 }
             }
@@ -138,15 +134,7 @@ struct AzurHeader: View {
     }
 
     private var toolbar: some View {
-        let filters = HomeFilters(content: content, skin: skin), spaces = HomeSpaces(content: content, skin: skin)
-        let tools = HomeTools(content: content, skin: skin, searching: $searching)
-        return ViewThatFits(in: .horizontal) {
-            if wide { HStack(spacing: 6) { caption; filters; Spacer(minLength: 12); spaces; Spacer(minLength: 12); tools } }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) { caption; filters }
-                HStack(spacing: 6) { spaces; Spacer(minLength: 12); tools }
-            }
-        }
+        HomeToolbar(content: content, skin: skin, searching: $searching) { caption }
         .padding(.horizontal, 16).padding(.vertical, 6)
         .background(RoundedRectangle(cornerRadius: Atelier.corner(28), style: .continuous).fill(Color(hex: 0x0D2178).opacity(0.82)))
         .padding(.horizontal, -16)

@@ -37,11 +37,6 @@ struct ChromeHeader: View {
             // Le moniteur compte dans la hauteur du haut de page : déplié, il pousse la suite au lieu de la couvrir.
             ZStack(alignment: .topTrailing) {
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 12) {
-                        HomeTabs(content: content, skin: skin).padding(.horizontal, 6).frame(height: 56).homePanel(skin, radius: 28)
-                        HomeSystem(content: content, skin: skin).padding(.horizontal, 6).frame(height: 56).homePanel(skin, radius: 28)
-                    }
-                    .fixedSize().offset(x: -4)
                     if wide { LocalAIEnergyCard(plain: true, skin: skin).frame(maxWidth: 690).padding(.top, 8) }
                     title.padding(.top, wide ? 10 : 40)
                     // En paysage, les blocs restent à gauche : le moniteur peut descendre à côté d'eux.
@@ -52,7 +47,7 @@ struct ChromeHeader: View {
                     ResourceMonitorPanel(fillsWidth: true, embedded: true, showsActivities: model.openDocumentId == nil, onArt: true,
                                          activitiesHeight: wide ? 110 : 64)
                         .homePanel(skin, radius: 21).frame(width: wide ? 352 : 340).offset(x: 4)
-                        .padding(.top, wide ? 4 : 72)
+                        .padding(.top, 4)
                         .transition(.opacity)
                 }
             }
@@ -115,17 +110,7 @@ struct ChromeHeader: View {
     }
 
     private var toolbar: some View {
-        let filters = HomeFilters(content: content, skin: skin)
-        // Blocs repliés, cette commande se pose sur l'image : elle a son fond.
-        let spaces = HomeSpaces(content: content, skin: skin).homePanel(skin, radius: skin.radius)
-        let tools = HomeTools(content: content, skin: skin, searching: $searching)
-        return ViewThatFits(in: .horizontal) {
-            if wide { HStack(spacing: 6) { caption; filters; Spacer(minLength: 12); spaces; Spacer(minLength: 12); tools } }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) { caption; filters }
-                HStack(spacing: 6) { spaces; Spacer(minLength: 12); tools }
-            }
-        }
+        HomeToolbar(content: content, skin: skin, searching: $searching) { caption }
     }
 }
 

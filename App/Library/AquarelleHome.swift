@@ -76,15 +76,12 @@ struct AquarelleHeader: View {
                     Text(verbatim: "教科書").font(.custom("HiraMinProN-W3", size: 17)).foregroundStyle(Aquarelle.ink)
                 }
                 .fixedSize().mockupEgg("aquarelle").accessibilityAddTraits(.isHeader)
-                if wide { HomeTabs(content: content, skin: skin).fixedSize() }
                 Spacer(minLength: 8)
-                HomeSystem(content: content, skin: skin).fixedSize()
                 if content.monitor {
                     ResourceMonitorPanel(fillsWidth: true, embedded: true, showsActivities: model.openDocumentId == nil, onArt: true, activitiesHeight: 64)
                         .homePanel(skin, radius: 21).frame(width: 352).transition(.opacity)
                 }
             }
-            if !wide { HomeTabs(content: content, skin: skin).fixedSize().padding(.top, 12) }
             VStack(alignment: .leading, spacing: 0) {
                 resume.padding(.top, wide ? 18 : 40)
                 review.padding(.top, 16)
@@ -196,14 +193,7 @@ struct AquarelleHeader: View {
     }
 
     private var toolbar: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) { caption; HomeFilters(content: content, skin: skin) }
-            HStack(spacing: 6) {
-                HomeSpaces(content: content, skin: skin)
-                Spacer(minLength: 12)
-                HomeTools(content: content, skin: skin, searching: $searching)
-            }
-        }
+        HomeToolbar(content: content, skin: skin, searching: $searching) { caption }
     }
 }
 

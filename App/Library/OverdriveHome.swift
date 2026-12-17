@@ -132,11 +132,6 @@ struct OverdriveHeader: View {
                         .padding(.leading, 6).accessibilityHidden(true)
                     GlitchText(text: "OVERDRIVE", size: wide ? 104 : 92).lineLimit(1).fixedSize().padding(.leading, 12)
                         .mockupEgg("overdrive").accessibilityAddTraits(.isHeader)
-                    HStack(spacing: 24) {
-                        HomeTabs(content: content, skin: skin)
-                        HomeSystem(content: content, skin: skin)
-                    }
-                    .fixedSize().padding(.top, 6)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if content.monitor {
@@ -297,15 +292,7 @@ struct OverdriveHeader: View {
     }
 
     private var toolbar: some View {
-        let filters = HomeFilters(content: content, skin: skin), spaces = HomeSpaces(content: content, skin: skin)
-        let tools = HomeTools(content: content, skin: skin, searching: $searching)
-        return ViewThatFits(in: .horizontal) {
-            if wide { HStack(spacing: 6) { caption; filters; Spacer(minLength: 12); spaces; Spacer(minLength: 12); tools } }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) { caption; filters }
-                HStack(spacing: 6) { spaces; Spacer(minLength: 12); tools }
-            }
-        }
+        HomeToolbar(content: content, skin: skin, searching: $searching) { caption }
     }
 }
 

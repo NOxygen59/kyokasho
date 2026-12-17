@@ -336,41 +336,96 @@ struct HomeIcon: View {
     }
 }
 
-/// Révisions, Dictionnaire, Lexique, Notes.
-struct HomeTabs: View {
+/// Habillage des accueils sans mise en page propre (Koï et les thèmes à colonne) : les couleurs du thème affiché.
+extension HomeSkin {
+    static var current: HomeSkin {
+        let plain = { (color: Color) in LinearGradient(colors: [color], startPoint: .top, endPoint: .bottom) }
+        return HomeSkin(ink: Atelier.textPrimary, secondary: Atelier.textSecondary, selectedFill: plain(Atelier.Tint.japanese),
+                        selectedInk: Atelier.onAccentInk, badge: Atelier.Tint.japanese, panel: plain(Atelier.surfaceHigh),
+                        edge: plain(Theme.current.separator), progress: plain(Atelier.Tint.read), track: Atelier.surface,
+                        radius: Atelier.corner(22, height: 44), coverRadius: 0)
+    }
+}
+
+/// Les trois blocs que NOxygen59 veut au même endroit dans tous les thèmes et les deux espaces (17/12/2026) : espaces à
+/// gauche, outils d'étude puis commandes de l'app à droite, Réglages dans le coin. Fixe : la liste défile dessous.
+struct HomeBar: View {
+    /// Haut de la barre sous le bord de l'écran, et place qu'elle prend dans la page.
+    static let top: CGFloat = 28, height: CGFloat = 52, room: CGFloat = 62
+    static let margin: CGFloat = 24
+
     let content: HomeContent
     let skin: HomeSkin
-    /// En colonne dans « Blason ».
-    var vertical = false
+    /// Cartes à revoir, même en Manga : la place de la pilule est mesurée pareil dans les deux espaces.
+    let reviews: Int
+
     var body: some View {
-        let layout = vertical ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 2))
-        return layout {
-            if let count = content.reviewCount {
-                HomeCommand(skin: skin, title: String(localized: "Révisions"), count: count, action: content.review)
-                HomeCommand(skin: skin, title: String(localized: "Dictionnaire"), action: content.dictionary)
+        // Les mots d'abord, puis les outils en icônes, puis les espaces aussi (texte agrandi d'iOS).
+        ViewThatFits(in: .horizontal) {
+            row(tabs: false, spaces: false)
+            row(tabs: true, spaces: false)
+            row(tabs: true, spaces: true)
+        }
+        .frame(height: Self.height).padding(.horizontal, Self.margin)
+    }
+
+    private func row(tabs icons: Bool, spaces short: Bool) -> some View {
+        HStack(spacing: 12) {
+            pill { HomeSpaces(content: content, skin: skin, icons: short) }
+            Spacer(minLength: 0)
+            // Pilule entière mesurée mais cachée : en Manga, Notes garde sa place et la barre le même choix mots ou icônes.
+            ZStack(alignment: .trailing) {
+                pill { HomeTabs(content: content, skin: skin, icons: icons, study: true, reviews: reviews) }.hidden()
+                pill { HomeTabs(content: content, skin: skin, icons: icons, study: content.reviewCount != nil, reviews: reviews) }
             }
-            if let lexicon = content.lexicon { HomeCommand(skin: skin, title: String(localized: "Lexique"), action: lexicon) }
-            HomeCommand(skin: skin, title: String(localized: "Notes"), count: content.notesCount, action: content.notes)
+            // Place de Conversations gardée quand le mode propriétaire est fermé : les autres blocs ne bougent pas.
+            pill { HomeSystem(content: content, skin: skin) }.padding(.leading, content.conversations == nil ? 46 : 0)
+        }
+    }
+
+    private func pill<Content: View>(@ViewBuilder _ inside: () -> Content) -> some View {
+        let radius = skin.radius > 0 ? skin.radius + 4 : 0
+        return inside().fixedSize().padding(4).homePanel(skin, radius: radius)
+            // Certains panneaux laissent voir leur fond : la liste qui passe dessous resterait lisible à travers.
+            .background(Atelier.canvas, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+}
+
+/// Révisions, Dictionnaire, Lexique, Notes ; en Manga, Notes seulement.
+private struct HomeTabs: View {
+    let content: HomeContent
+    let skin: HomeSkin
+    let icons: Bool
+    let study: Bool
+    let reviews: Int
+    var body: some View {
+        HStack(spacing: 2) {
+            if study {
+                tab("rectangle.stack.badge.play", String(localized: "Révisions"), reviews, content.review)
+                tab("character.book.closed.ja", String(localized: "Dictionnaire"), 0, content.dictionary)
+                tab("text.book.closed", String(localized: "Lexique"), 0, content.lexicon ?? {})
+            }
+            tab("note.text", String(localized: "Notes"), content.notesCount, content.notes)
                 .overlay(alignment: .topTrailing) { content.notesMark.scaleEffect(0.75).allowsHitTesting(false) }
+        }
+    }
+
+    @ViewBuilder private func tab(_ icon: String, _ title: String, _ count: Int, _ action: @escaping () -> Void) -> some View {
+        if icons {
+            HomeIcon(skin: skin, icon: icon, label: count > 0 ? title + ", \(count)" : title, action: action)
+                .overlay(alignment: .topTrailing) { if count > 0 { HomeBadge(text: "\(count)").scaleEffect(0.9).offset(x: 3).allowsHitTesting(false) } }
+        } else {
+            HomeCommand(skin: skin, title: title, count: count, action: action)
         }
     }
 }
 
 /// Conversations, tableau de bord, corbeille, réglages.
-struct HomeSystem: View {
+private struct HomeSystem: View {
     let content: HomeContent
     let skin: HomeSkin
-    /// Deux par deux, dans la colonne étroite d'« Estampe ».
-    var grid = false
     var body: some View {
-        if grid {
-            LazyVGrid(columns: [GridItem(.fixed(44), spacing: 4), GridItem(.fixed(44))], spacing: 4) { icons }.frame(width: 92)
-        } else {
-            HStack(spacing: 2) { icons }
-        }
-    }
-
-    @ViewBuilder private var icons: some View {
+        HStack(spacing: 2) {
             if let conversations = content.conversations {
                 HomeIcon(skin: skin, icon: "bubble.left.and.bubble.right", label: String(localized: "Conversations"), action: conversations)
             }
@@ -384,6 +439,25 @@ struct HomeSystem: View {
                     }
                 }
             HomeIcon(skin: skin, icon: "gearshape", label: String(localized: "Réglages"), action: content.settings)
+        }
+    }
+}
+
+/// Titre de la liste, filtres et outils d'un accueil : une ligne, ou deux sans la place (recherche ouverte).
+struct HomeToolbar<Caption: View>: View {
+    let content: HomeContent
+    let skin: HomeSkin
+    @Binding var searching: Bool
+    @ViewBuilder let caption: () -> Caption
+    var body: some View {
+        let tools = HomeTools(content: content, skin: skin, searching: $searching)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) { caption(); HomeFilters(content: content, skin: skin); Spacer(minLength: 12); tools }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) { caption(); HomeFilters(content: content, skin: skin) }
+                tools
+            }
+        }
     }
 }
 
@@ -405,9 +479,10 @@ struct HomeFilters: View {
 }
 
 /// Livres & Manuels, Manga.
-struct HomeSpaces: View {
+private struct HomeSpaces: View {
     let content: HomeContent
     let skin: HomeSkin
+    let icons: Bool
     var body: some View {
         HStack(spacing: 4) {
             item(.study, String(localized: "Livres & Manuels"), "books.vertical", content.studyCount)
@@ -415,8 +490,13 @@ struct HomeSpaces: View {
         }
     }
 
-    private func item(_ value: LibrarySpace, _ title: String, _ icon: String, _ count: Int) -> some View {
-        HomeCommand(skin: skin, title: "\(title) · \(count)", icon: icon, selected: content.space == value) { content.show(value) }
+    @ViewBuilder private func item(_ value: LibrarySpace, _ title: String, _ icon: String, _ count: Int) -> some View {
+        let on = content.space == value
+        if icons {
+            HomeIcon(skin: skin, icon: icon, label: title, selected: on) { content.show(value) }
+        } else {
+            HomeCommand(skin: skin, title: "\(title) · \(count)", selected: on) { content.show(value) }
+        }
     }
 }
 

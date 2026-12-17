@@ -248,24 +248,11 @@ struct TokyoHeader: View {
                 }
                 .padding(.top, 20)
             }
-            HStack(spacing: 8) {
-                HomeTabs(content: content, skin: skin).fixedSize()
-                Spacer(minLength: 8)
-                HomeSystem(content: content, skin: skin).fixedSize()
-            }
-            .padding(.top, 10)
             Rectangle().fill(Tokyo.snow.opacity(0.85)).frame(height: 2).padding(.vertical, 8)
-            HStack(spacing: 6) {
+            HomeToolbar(content: content, skin: skin, searching: $searching) {
                 Text(verbatim: String(localized: "Mes documents") + " — \(content.count)").font(Tokyo.futura(19))
                     .foregroundStyle(Tokyo.snow).lineLimit(1).fixedSize().padding(.trailing, 6)
-                HomeFilters(content: content, skin: skin)
             }
-            HStack(spacing: 6) {
-                HomeSpaces(content: content, skin: skin)
-                Spacer(minLength: 12)
-                HomeTools(content: content, skin: skin, searching: $searching)
-            }
-            .padding(.top, 6)
             LocalAIEnergyCard(skin: skin).padding(.top, 8)
             if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
                 HomeFolders(content: content, skin: skin).padding(.top, 10)

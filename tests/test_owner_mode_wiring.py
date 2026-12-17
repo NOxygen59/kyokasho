@@ -22,7 +22,8 @@ class OwnerModeWiringTests(unittest.TestCase):
         self.assertIn("case .single: showDashboard = true", library)
         self.assertIn("case .toggleOwnerMode:\n                OwnerMode.toggle()", library)
         # Revue D-07 : portrait (bouton « Tableau de bord ») et retour visuel sans vibreur.
-        self.assertIn('CapsuleButton(icon: dashboardIcon, label: String(localized: "Tableau de bord")) { statsTapped() }', library)
+        self.assertIn("dashboardIcon: dashboardIcon,", library)
+        self.assertIn("dashboard: { statsTapped() }, dashboardGone: { cancelStatsBurst() }", library)
         self.assertIn('"lock.open.fill"', library)
 
     def test_every_chat_entry_is_hidden_while_locked(self):

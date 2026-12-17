@@ -113,30 +113,8 @@ struct HerbierHeader: View {
                 }
             }
             .padding(.top, max(24, top) + 18)
-            HStack(spacing: 14) {
-                HomeTabs(content: content, skin: skin).fixedSize()
-                HomeSystem(content: content, skin: skin).fixedSize()
-                if wide { energy }
-            }
-            .padding(.top, wide ? 10 : 0)
-            if !wide { energy.padding(.top, 10) }
-            if wide {
-                HStack(spacing: 6) {
-                    caption; HomeFilters(content: content, skin: skin)
-                    Spacer(minLength: 12)
-                    HomeSpaces(content: content, skin: skin).fixedSize()
-                    Spacer(minLength: 12)
-                    HomeTools(content: content, skin: skin, searching: $searching)
-                }
-                .padding(.top, 8)
-            } else {
-                HStack(spacing: 6) { caption; HomeFilters(content: content, skin: skin) }.padding(.top, 10)
-                HStack(spacing: 6) {
-                    HomeSpaces(content: content, skin: skin)
-                    Spacer(minLength: 12)
-                    HomeTools(content: content, skin: skin, searching: $searching)
-                }
-            }
+            energy.padding(.top, 10)
+            HomeToolbar(content: content, skin: skin, searching: $searching) { caption }.padding(.top, 10)
             if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
                 HomeFolders(content: content, skin: skin).padding(.top, 8)
             }

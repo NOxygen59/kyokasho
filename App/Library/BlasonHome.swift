@@ -50,13 +50,10 @@ struct BlasonHeader: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(verbatim: "教科書 · 紋章").font(.custom("HiraMinProN-W6", size: 14)).tracking(4.2)
                             .foregroundStyle(look.accent).padding(.leading, 10).accessibilityHidden(true)
-                        HomeTabs(content: content, skin: skin, vertical: true)
-                        if !wide { HomeSystem(content: content, skin: skin).padding(.top, 6) }
                     }
                     .fixedSize()
                     Spacer(minLength: 12)
                     VStack(alignment: .trailing, spacing: 10) {
-                        if wide { HomeSystem(content: content, skin: skin) }
                         if content.monitor {
                             ResourceMonitorPanel(fillsWidth: true, embedded: true, showsActivities: model.openDocumentId == nil, onArt: true,
                                                  activitiesHeight: 64)
@@ -111,14 +108,6 @@ struct BlasonHeader: View {
     }
 
     private var toolbar: some View {
-        let filters = HomeFilters(content: content, skin: skin), spaces = HomeSpaces(content: content, skin: skin)
-        let tools = HomeTools(content: content, skin: skin, searching: $searching)
-        return ViewThatFits(in: .horizontal) {
-            if wide { HStack(spacing: 6) { caption; filters; Spacer(minLength: 12); spaces; Spacer(minLength: 12); tools } }
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 6) { caption; filters }
-                HStack(spacing: 6) { spaces; Spacer(minLength: 12); tools }
-            }
-        }
+        HomeToolbar(content: content, skin: skin, searching: $searching) { caption }
     }
 }

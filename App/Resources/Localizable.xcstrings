@@ -8482,28 +8482,6 @@
         }
       }
     },
-    "Notes · %lld à revoir": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notes · %lld to review"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notes · %lld à revoir"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "笔记 · %lld 条待复习"
-          }
-        }
-      }
-    },
     "À faire": {
       "localizations": {
         "en": {

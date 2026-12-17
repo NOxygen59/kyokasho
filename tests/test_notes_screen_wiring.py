@@ -14,9 +14,8 @@ APP = Path(__file__).resolve().parents[1] / "App"
 class NotesScreenWiringTests(unittest.TestCase):
     def test_home_opens_the_notes_screen_with_its_badge(self):
         library = (APP / "Library/LibraryView.swift").read_text(encoding="utf-8")
-        self.assertIn('actionRow(icon: "note.text", title: String(localized: "Notes")', library)
         # PLAN-NOTIF-001 E1 : la pastille de Notes devient un « ! » noir ou rouge (le nombre reste dans l'écran Notes).
-        self.assertIn("due: model.noteDueBadge) { ChatWindow.shared.notes = true }", library)
+        self.assertIn("notesMark: AnyView(dueMark(model.noteDueBadge))", library)
         # PLAN-FENETRES-APP-001 E4 : fenêtre de l'app ; ouvrir un livre la ferme.
         layer = (APP / "Library/ChatWindow.swift").read_text(encoding="utf-8")
         self.assertIn("NotesView(onOpen: open)", layer)
@@ -49,14 +48,10 @@ class NotesScreenWiringTests(unittest.TestCase):
 
     def test_notes_entry_is_outside_the_manga_only_block(self):
         # Revue DeepSeek F1 : les PDF de Manga ont aussi des notes.
-        library = (APP / "Library/LibraryView.swift").read_text(encoding="utf-8")
-        # Rubrique « Étudier » partagée par les deux colonnes depuis la refonte (E3).
-        rows = library.split("@ViewBuilder private var studyRows: some View {", 1)[1].split("private var newSidebarContent", 1)[0]
-        before_merge = rows
-        last_block = before_merge.rindex("if space != .manga {")
-        notes_row = before_merge.index('actionRow(icon: "note.text"')
-        closing = before_merge.index("}", last_block)
-        self.assertGreater(notes_row, closing, "l'entrée Notes suit la fermeture du bloc réservé à l'étude")
+        tabs = (APP / "Library/HomeControls.swift").read_text(encoding="utf-8").split("private struct HomeTabs", 1)[1]
+        study = tabs.index("if study {")
+        self.assertGreater(tabs.index('tab("note.text"'), tabs.index("            }\n", study),
+                           "l'entrée Notes suit la fermeture du bloc réservé à l'étude")
 
     def test_badge_excludes_trashed_documents(self):
         model = (APP / "AppModel.swift").read_text(encoding="utf-8")

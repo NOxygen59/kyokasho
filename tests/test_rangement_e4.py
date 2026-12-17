@@ -17,19 +17,6 @@ def between(text, start, end):
 
 
 class RangementE4Tests(unittest.TestCase):
-    def test_portrait_bar_has_review_and_trash_without_import_duplicates(self):
-        bar = between(source("Library/LibraryView.swift"), "private var compactBar: some View {", "// MARK: Planche")
-        for action in ("showReview = true", "showTrash = true", "showDictionary = true", "showLexicon = true",
-                       "ChatWindow.shared.notes = true", "statsTapped()", "showSettings = true"):
-            self.assertEqual(bar.count(action), 1, action)
-        for action in ("showImportOptions = true", "showDrive = true"):
-            self.assertNotIn(action, bar)
-
-    def test_sidebar_has_one_review_entry(self):
-        home = source("Library/LibraryView.swift")
-        self.assertEqual(between(home, "private var studyRows", "private var newSidebarFooter").count("showReview = true"), 1)
-        self.assertNotIn("showReview = true", between(home, "private var newSidebarFooter", "private func footerTile"))
-
     def test_bench_lives_in_diagnostics(self):
         self.assertNotIn("BenchView", source("Library/LibraryView.swift"))
         help_view = source("Settings/SettingsNavigation.swift").split("struct ReaderHelpSettingsView", 1)[1]

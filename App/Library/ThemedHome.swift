@@ -4,16 +4,14 @@
 import ReaderCore
 import SwiftUI
 
-/// Bandeau de l'accueil illustré : image du thème, grand titre, devise, onglets, double filet et titre de la liste.
-struct HomeBanner<Icons: View, Tabs: View, Filters: View>: View {
+/// Bandeau de l'accueil illustré : image du thème, grand titre, devise, double filet et titre de la liste.
+struct HomeBanner<Filters: View>: View {
     let scene: ThemeScene
     let title: String
     let listTitle: String
     let width: CGFloat
     /// Hauteur de l'heure et des bannières, que l'image recouvre mais pas le texte.
     let top: CGFloat
-    @ViewBuilder let icons: () -> Icons
-    @ViewBuilder let tabs: () -> Tabs
     @ViewBuilder let filters: () -> Filters
 
     var body: some View {
@@ -21,17 +19,9 @@ struct HomeBanner<Icons: View, Tabs: View, Filters: View>: View {
         HStack(alignment: .top, spacing: 40) {
             ThemeSticker(file: scene.banner, width: art).frame(width: art, alignment: .top).mockupEgg("koi")
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .center) {
-                    Text(verbatim: title).font(Atelier.display(64)).foregroundStyle(Atelier.textPrimary)
-                        .lineLimit(1).minimumScaleFactor(0.5)
-                    Spacer(minLength: 12)
-                    icons()
-                }
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 18) { motto; Spacer(minLength: 0); tabs() }
-                    VStack(alignment: .leading, spacing: 4) { motto; tabs() }
-                    VStack(alignment: .leading, spacing: 4) { motto; ScrollView(.horizontal, showsIndicators: false) { tabs() } }
-                }
+                Text(verbatim: title).font(Atelier.display(64)).foregroundStyle(Atelier.textPrimary)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                motto
                 VStack(spacing: 3) {
                     Rectangle().fill(Atelier.Tint.read).frame(height: 1)
                     Rectangle().fill(Atelier.Tint.read.opacity(0.4)).frame(height: 1)

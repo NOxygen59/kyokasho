@@ -95,8 +95,6 @@ struct EstampeSide: View {
             Text(verbatim: "版").font(Estampe.mincho(30)).foregroundStyle(Estampe.light)
                 .frame(width: 58, height: 58).background(Estampe.rust, in: Rectangle()).padding(.top, 40).accessibilityHidden(true)
             Spacer(minLength: 20)
-            HomeTabs(content: content, skin: skin, vertical: true).fixedSize()
-            HomeSystem(content: content, skin: skin, grid: true).padding(.top, 24).padding(.bottom, 24)
         }
         .frame(width: Estampe.side)
         .background(Estampe.rail.ignoresSafeArea())
@@ -131,28 +129,8 @@ struct EstampeHeader: View {
                 }
             }
             .padding(.top, max(24, top) + 6)
-            if wide {
-                HStack(spacing: 6) {
-                    caption; HomeFilters(content: content, skin: skin)
-                    Spacer(minLength: 12)
-                    HomeTools(content: content, skin: skin, searching: $searching)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) { caption; HomeFilters(content: content, skin: skin) }
-                    HStack(spacing: 6) { HomeSpaces(content: content, skin: skin); Spacer(minLength: 12); HomeTools(content: content, skin: skin, searching: $searching) }
-                }
-                .padding(.top, 24)
-            }
-            if wide {
-                HStack(spacing: 10) {
-                    HomeSpaces(content: content, skin: skin).fixedSize()
-                    LocalAIEnergyCard(plain: true)
-                }
-                .padding(.top, 4)
-            } else {
-                LocalAIEnergyCard(plain: true).padding(.top, 8)
-            }
+            HomeToolbar(content: content, skin: skin, searching: $searching) { caption }.padding(.top, wide ? 0 : 24)
+            LocalAIEnergyCard(plain: true).padding(.top, wide ? 4 : 8)
             if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
                 HomeFolders(content: content, skin: skin).padding(.top, 10)
             }

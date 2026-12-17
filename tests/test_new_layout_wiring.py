@@ -67,7 +67,7 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertIn("                libraryBackdrop\n", home)
         self.assertRegex(home, r"VStack\(alignment: \.leading, spacing: Atelier\.gap\) \{\s*if !ownHeader \{ newHeader \}\n")
         # Les outils d'import passent par le menu « Importer » de l'en-tête.
-        header = home.split("private var newHeader: some View {", 1)[1].split("private func spaceTab", 1)[0]
+        header = home.split("private var newHeader: some View {", 1)[1].split("// MARK: Accueil illustré", 1)[0]
         for action in ("showImportOptions = true", "showDrive = true", "showMerge = true", "showImagesToPDF = true"):
             self.assertIn(action, header)
 
@@ -75,9 +75,7 @@ class NewLayoutWiringTests(unittest.TestCase):
         # Accueil illustré (14/12/2026) : il habille les commandes, il n'en retire aucune.
         home = source("Library/LibraryView.swift")
         header = home.split("private func themedHeader(", 1)[1].split("    private var resumeItems", 1)[0]
-        for command in ("showReview = true", "showDictionary = true", "showLexicon = true", "ChatWindow.shared.notes = true",
-                        "ChatWindow.shared.listing = true", "statsTapped()", "showTrash = true", "showSettings = true",
-                        "filter = .all", "filter = .inProgress", "filter = .drive", "libraryTools", "LocalAIEnergyCard()"):
+        for command in ("filter = .all", "filter = .inProgress", "filter = .drive", "libraryTools", "LocalAIEnergyCard()"):
             self.assertIn(command, header)
         # Étroit, ou motifs coupés : l'accueil habituel.
         self.assertIn("patternsEnabled && width >= ThemeScene.minimumWidth ? themes.effectiveTheme.scene : nil", home)
@@ -100,7 +98,7 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertIn("@AppStorage(ResumeRow.collapsedKey)", themed)
         self.assertIn("@AppStorage(HomeDock.reviewCollapsedKey)", themed)
         # Corbeille : nombre partout, « 10+ » au-delà, rappel une fois par lancement.
-        self.assertEqual(home.count("TrashReminder.badge("), 3)
+        self.assertIn("TrashReminder.badge(content.trashCount)", source("Library/HomeControls.swift"))
         self.assertIn('count > limit ? "\\(limit)+" : "\\(count)"', themed)
         self.assertIn("guard !Self.reminded else { return }", themed)
         # Trois touchers sur les images ou le titre : la planche, dans le sens de l'écran.
@@ -116,10 +114,7 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertNotIn("asyncAfter", film)
         self.assertIn("if shown > 1.7 || (!started && shown > 0.8) { leave() }", film)
         self.assertIn("clock?.invalidate()", film.split("private func close()", 1)[1])
-        # Split View étroite : les commandes défilent sous le filtre.
         bar = home.split("private var compactBar: some View {", 1)[1].split("private var compactTitle", 1)[0]
-        self.assertIn("ViewThatFits(in: .horizontal)", bar)
-        self.assertIn("ScrollView(.horizontal", bar)
         self.assertIn("ViewThatFits(in: .horizontal) { oneRow; twoRows }", source("Reader/ResourceMonitor.swift"))
         self.assertIn("compactFilter.frame(minWidth: 200, maxWidth: 260)", bar)
         self.assertEqual(themed.count("HomeDock.reviewLabel(count)"), 2)  # « 1 carte », pas « 1 cartes »
@@ -147,7 +142,7 @@ class NewLayoutWiringTests(unittest.TestCase):
                       ("EstampeHome",), ("HerbierHome",), ("VermillonHome",)):
             page = "".join(source(f"Library/{name}.swift") for name in files)
             label = '"cartes à collecter"' if files == ("SceauHome",) else "HomeDock.reviewLabel(count)"
-            for part in ("HomeTabs(", "HomeSystem(", "HomeFilters(", "HomeSpaces(", "HomeTools(", "HomeFolders(",
+            for part in ("HomeToolbar(", "HomeFolders(",
                          "LocalAIEnergyCard(", "ResourceMonitorPanel(", "showsActivities: model.openDocumentId == nil", ".mockupEgg(", "ResumeRow.collapsedKey",
                          "HomeDock.reviewCollapsedKey", "ResumeRow.remove(", label):
                 self.assertIn(part, page)
@@ -206,14 +201,25 @@ class NewLayoutWiringTests(unittest.TestCase):
 
     def test_home_sidebar_keeps_every_command(self):
         home = source("Library/LibraryView.swift")
-        new = home.split("private var newSidebarContent: some View {", 1)[1].split("private var newSidebarFooter", 1)[0]
-        for part in ("brandHeader", "libraryRows", "studyRows", "LocalAIEnergyCard()", "showFolder(tile.folder.id)"):
+        new = home.split("private var newSidebarContent: some View {", 1)[1].split("private func sideRow(", 1)[0]
+        for part in ("brandHeader", "libraryRows", "LocalAIEnergyCard()", "showFolder(tile.folder.id)"):
             self.assertIn(part, new)
-        # P-28 E4 : Corbeille et Réglages ; Révisions n'a qu'une entrée (sa ligne), le banc vit dans Diagnostic.
-        footer = home.split("private var newSidebarFooter: some View {", 1)[1].split("private func footerTile", 1)[0]
-        for part in ("showTrash = true", "showSettings = true"):
-            self.assertIn(part, footer)
-        self.assertIn("            newSidebarFooter\n", home)
+
+    def test_common_bar_is_placed_once_for_every_theme(self):
+        # Demande de NOxygen59 (17/12/2026) : espaces, outils d'étude et commandes de l'app au même endroit partout.
+        home, controls = source("Library/LibraryView.swift"), source("Library/HomeControls.swift")
+        pages = {path.name: path.read_text(encoding="utf-8") for path in (APP / "Library").glob("*.swift")}
+        self.assertEqual([name for name, text in pages.items() if "HomeBar(" in text], ["LibraryView.swift"])
+        self.assertEqual(home.count("HomeBar("), 1)
+        for block in ("HomeSpaces", "HomeTabs", "HomeSystem"):
+            self.assertIn(f"private struct {block}: View", controls)  # aucun thème ne peut en poser une copie
+        # Chaque commande n'a qu'une entrée : celle de la barre.
+        for command in ("ChatWindow.shared.notes = true", "ChatWindow.shared.listing = true", "showTrash = true",
+                        "showSettings = true", "showDictionary = true", "showLexicon = true"):
+            self.assertEqual(home.count(command), 1, command)
+        # La page commence sous la barre, dans les trois sortes d'accueil.
+        self.assertIn("geo.safeAreaInsets.top) + HomeBar.room", home)
+        self.assertEqual(home.count(".padding(Atelier.gap).padding(.top, HomeBar.room)"), 2)
 
     def test_resume_row_lists_open_tabs_first_then_books_in_progress(self):
         row = source("Library/ResumeRow.swift")

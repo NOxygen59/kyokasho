@@ -7,7 +7,7 @@ import ReaderCore
 import SwiftUI
 import UIKit
 
-/// Bibliothèque « Atelier » : barre latérale (sources, outils) + planche de documents sur fond
+/// Bibliothèque « Atelier » : barre latérale (sources, dossiers) + planche de documents sur fond
 /// quadrillé. Pensée pour le paysage ; en portrait la barre latérale se replie en haut.
 struct LibraryView: View {
     enum Filter: String, CaseIterable { case all, inProgress, drive }
@@ -146,7 +146,7 @@ struct LibraryView: View {
                 .padding(.horizontal, 18).padding(.vertical, 12)
                 .background(Atelier.material(.regularMaterial), in: Capsule())
                 .atelierShapeShadow(Capsule(), opacity: 0.3, radius: 12, y: 4)
-                .padding(.top, 12)
+                .padding(.top, HomeBar.room + 12) // sous la barre commune
                 .transition(.opacity)
         }
     }
@@ -223,10 +223,12 @@ struct LibraryView: View {
                 // Fond dessiné du thème aussi dans la nouvelle présentation (recette 1.6.6 : les fonds des nouveaux
                 // thèmes n'apparaissaient pas, la refonte E3 peignait un fond uni). Coupé par le réglage des motifs.
                 libraryBackdrop
+                // La barre commune a sa place en haut de chaque accueil ; elle est posée par-dessus, la liste passe dessous.
+                let top = max(HomeBar.top - 4, geo.safeAreaInsets.top) + HomeBar.room
                 Group {
                     if let scene = homeScene(width: geo.size.width) {
                         // Le timbre du bandeau part du bord de l'écran ; le texte reste sous l'heure et les bannières.
-                        let side = ThemeScene.sideWidth(geo.size.width), top = geo.safeAreaInsets.top
+                        let side = ThemeScene.sideWidth(geo.size.width)
                         HStack(alignment: .top, spacing: 18) {
                             main(scene: scene, width: geo.size.width - 40 - (side > 0 ? side + 18 : 0), top: top, hasSide: side > 0)
                             if side > 0 {
@@ -236,22 +238,23 @@ struct LibraryView: View {
                         .padding(.horizontal, 20).ignoresSafeArea(.container, edges: [.top, .bottom])
                     } else if let home = homeLook(width: geo.size.width) {
                         // Mise en page propre au thème : elle va d'un bord à l'autre, la marge est dans la page.
-                        homePage(home, width: geo.size.width, top: geo.safeAreaInsets.top)
+                        homePage(home, width: geo.size.width, top: top)
                     } else if landscape {
                         HStack(alignment: .top, spacing: Atelier.gap) {
                             sidebar.frame(width: 248)
                             main(width: geo.size.width - 248 - Atelier.gap * 3)
                         }
-                        .padding(Atelier.gap)
+                        .padding(Atelier.gap).padding(.top, HomeBar.room)
                     } else {
                         VStack(spacing: Atelier.gap) {
                             compactBar
                             main(width: geo.size.width - Atelier.gap * 2)
                         }
-                        .padding(Atelier.gap)
+                        .padding(Atelier.gap).padding(.top, HomeBar.room)
                     }
                 }
-
+                HomeBar(content: homeContent, skin: homeLook(width: geo.size.width)?.skin ?? .current, reviews: review.counts.total)
+                    .padding(.top, max(4, HomeBar.top - geo.safeAreaInsets.top)).frame(maxHeight: .infinity, alignment: .top)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -556,7 +559,6 @@ struct LibraryView: View {
             }
             .frame(maxHeight: .infinity, alignment: .top)
             statsCard
-            newSidebarFooter
         }
         .padding(18)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -588,33 +590,6 @@ struct LibraryView: View {
             }
     }
 
-    @ViewBuilder private var studyRows: some View {
-            // Recette 1.5.8 : la colonne était trop remplie (13 lignes à la suite). Rien n'est retiré : ce qui sert chaque
-            // jour reste en lignes avec pastille ; importer et convertir passent en tuiles ; corbeille et réglages en
-            // rangée du bas.
-            VStack(alignment: .leading, spacing: 4) {
-                AtelierLabel(String(localized: "Étudier")).padding(.bottom, 4)
-                // Manga : pas de révisions, de dictionnaire ni d'images vers PDF (demande de NOxygen59, 07/11/2026) ; ces
-                // outils servent l'étude des manuels.
-                if space != .manga {
-                    actionRow(icon: "rectangle.stack.badge.play", title: String(localized: "Révisions"), tint: Atelier.Tint.japanese,
-                              count: review.counts.total) { showReview = true }
-                    actionRow(icon: "character.book.closed.ja", title: String(localized: "Dictionnaire"), tint: Atelier.Tint.japanese,
-                              count: model.dictionary.notebook.saved.count) { showDictionary = true }
-                    actionRow(icon: "text.book.closed", title: String(localized: "Lexique"), tint: Atelier.Tint.japanese) { showLexicon = true }
-                }
-                // Notes dans les deux espaces (revue DeepSeek F1) : les PDF de Manga ont aussi des notes, l'écran est global.
-                // Pastille : notes à revoir (échéance passée, aujourd'hui ou demain ; DEC-T4-06).
-                // PLAN-NOTIF-001 (DEC-01/02 = A) : « ! » noir si une échéance tombe dans les 7 jours, rouge si elle est
-                // aujourd'hui ou dépassée ; le nombre reste dans l'écran Notes.
-                actionRow(icon: "note.text", title: String(localized: "Notes"), tint: Atelier.Tint.annotate,
-                          due: model.noteDueBadge) { ChatWindow.shared.notes = true }
-                if ownerUnlocked {
-                    actionRow(icon: "bubble.left.and.bubble.right", title: String(localized: "Conversations"), tint: Atelier.Tint.ai) { ChatWindow.shared.listing = true }
-                }
-            }
-    }
-
     /// Colonne de navigation (PLAN-REFONTE-001, E3) : importer et convertir passent dans le bouton « Importer » du haut ;
     /// les dossiers y sont listés. Seule présentation depuis
     /// P-28 E3 (décision de NOxygen59 du 12/12/2026).
@@ -622,7 +597,6 @@ struct LibraryView: View {
         VStack(alignment: .leading, spacing: 20) {
             brandHeader
             libraryRows
-            studyRows
             if !folderLayout.tiles.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     AtelierLabel(String(localized: "Dossiers")).padding(.bottom, 4)
@@ -652,33 +626,6 @@ struct LibraryView: View {
         }
     }
 
-    /// Bas de la colonne, sous la carte « Aujourd'hui » : Corbeille et Réglages (icône et nom sur une ligne). P-28 E4 :
-    /// Révisions n'a plus qu'une entrée, sa ligne avec compteur ; le banc d'essai OCR vit dans Aide au diagnostic.
-    private var newSidebarFooter: some View {
-        HStack(spacing: 6) {
-            footerTile(icon: "trash", title: String(localized: "Corbeille"), count: model.trashedDocuments.count) { showTrash = true }
-            footerTile(icon: "gearshape", title: String(localized: "Réglages")) { showSettings = true }
-        }
-    }
-
-    private func footerTile(icon: String, title: String, count: Int = 0, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: icon).font(Atelier.font(13, weight: .semibold))
-                Text(ui: title).font(Atelier.font(12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                if count > 0 {
-                    Text(verbatim: TrashReminder.badge(count)).font(Atelier.font(11, weight: .bold).monospacedDigit()).foregroundStyle(Atelier.textSecondary)
-                }
-            }
-            .foregroundStyle(Atelier.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScale())
-        .accessibilityLabel(Text(verbatim: count > 0 ? "\(title), \(count)" : title))
-    }
-
     private func sideRow(_ value: Filter, icon: String, title: String, count: Int) -> some View {
         let on = filter == value
         return Button {
@@ -697,27 +644,6 @@ struct LibraryView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-
-    private func actionRow(icon: String, title: String, tint: Color, count: Int? = nil, due: NoteDueBadge = .none,
-                           action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: icon).frame(width: 22).foregroundStyle(tint)
-                Text(ui: title).foregroundStyle(Atelier.textPrimary)
-                Spacer()
-                dueMark(due)
-                if let count, count > 0 {
-                    Text("\(count)").font(Atelier.mono).foregroundStyle(Atelier.onAccentInk.opacity(0.8))
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(tint, in: Capsule())
-                }
-            }
-            .font(Atelier.font(15, weight: .medium))
-            .padding(.horizontal, 10).padding(.vertical, 9)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScale())
     }
 
     /// « ! » des échéances de notes : noir dans les 7 jours, rouge aujourd'hui ou en retard (PLAN-NOTIF-001, E1).
@@ -833,25 +759,11 @@ struct LibraryView: View {
         .accessibilityLabel(Text("Aujourd'hui : \(Int(today / 60)) minutes lues, série de \(stats.currentStreak) jours"))
     }
 
-    /// Portrait : barre compacte en haut. Sans place (Split View étroite), les commandes passent sous le filtre et défilent.
+    /// Portrait : titre et filtre. Slide Over (375 pt) : ils se partagent la place, sinon la barre dépasse à droite.
     private var compactBar: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                compactTitle
-                Spacer()
-                compactFilter.frame(width: 260)
-                compactCommands
-            }
-            VStack(spacing: 8) {
-                HStack(spacing: 12) {
-                    // Slide Over (375 pt) : titre et filtre se partagent la place, sinon la barre dépasse à droite.
-                    compactTitle.minimumScaleFactor(0.7).frame(minWidth: 80, maxWidth: .infinity, alignment: .leading)
-                    compactFilter.frame(minWidth: 200, maxWidth: 260)
-                }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) { compactCommands }.padding(.vertical, 6).padding(.trailing, 6)
-                }
-            }
+        HStack(spacing: 12) {
+            compactTitle.minimumScaleFactor(0.7).frame(minWidth: 80, maxWidth: .infinity, alignment: .leading)
+            compactFilter.frame(minWidth: 200, maxWidth: 260)
         }
         .padding(10)
         .atelierPanel()
@@ -871,42 +783,6 @@ struct LibraryView: View {
         .pickerStyle(.segmented)
     }
 
-    @ViewBuilder private var compactCommands: some View {
-        // P-28 E4 : importer et Drive sont dans le bouton « Importer » juste en dessous ; Révisions et Corbeille, qui
-        // n'existaient qu'en paysage, prennent leur place.
-        if space != .manga {
-            CapsuleButton(icon: "rectangle.stack.badge.play", label: review.counts.total > 0
-                          ? String(localized: "Révisions") + ", \(review.counts.total)" : String(localized: "Révisions")) { showReview = true }
-                .overlay(alignment: .topTrailing) {
-                    if review.counts.total > 0 {
-                        Text("\(review.counts.total)").font(Atelier.font(11, weight: .bold).monospacedDigit())
-                            .foregroundStyle(Atelier.onAccentInk.opacity(0.85))
-                            .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                            .background(Atelier.Tint.japanese, in: Capsule())
-                            .offset(x: 5, y: -3).allowsHitTesting(false).accessibilityHidden(true)
-                    }
-                }
-            CapsuleButton(icon: "character.book.closed.ja", label: String(localized: "Dictionnaire")) { showDictionary = true }
-        }
-        // Hors périmètre en Manga (PLAN-LEX-001, § 2) : l'entrée n'existe que pour Livres & Manuels.
-        if space == .study {
-            CapsuleButton(icon: "text.book.closed", label: String(localized: "Lexique")) { showLexicon = true }
-        }
-        CapsuleButton(icon: "note.text", label: model.notesToReview > 0
-                      ? String(localized: "Notes · \(model.notesToReview) à revoir") : String(localized: "Notes")) { ChatWindow.shared.notes = true }
-            .overlay(alignment: .topTrailing) { dueMark(model.noteDueBadge).scaleEffect(0.75).offset(x: 6, y: -6).allowsHitTesting(false) }
-        if ownerUnlocked {
-            CapsuleButton(icon: "bubble.left.and.bubble.right", label: String(localized: "Conversations")) { ChatWindow.shared.listing = true }
-        }
-        // Revue D-07 MODLOC E1 (n°1) : en portrait, la même rafale passe par ce bouton (pas de carte « Temps de lecture »).
-        CapsuleButton(icon: dashboardIcon, label: String(localized: "Tableau de bord")) { statsTapped() }
-            .onDisappear { cancelStatsBurst() }
-        CapsuleButton(icon: "trash", label: model.trashedDocuments.isEmpty
-                      ? String(localized: "Corbeille") : String(localized: "Corbeille") + ", \(model.trashedDocuments.count)") { showTrash = true }
-                    .overlay(alignment: .topTrailing) { if !model.trashedDocuments.isEmpty { HomeBadge(text: TrashReminder.badge(model.trashedDocuments.count)).scaleEffect(0.85).offset(x: 4, y: -2).allowsHitTesting(false) } }
-        CapsuleButton(icon: "gearshape", label: String(localized: "Réglages")) { showSettings = true }
-    }
-
     // MARK: Planche
 
     private static let monitorWidth: CGFloat = 300
@@ -916,7 +792,7 @@ struct LibraryView: View {
     }
     private var monitorVisible: Bool { monitorEnabled && monitorShown }
 
-    /// En-tête de la nouvelle présentation : espaces, recherche, Nouveau dossier, Sélectionner, Importer (avec les
+    /// En-tête de la nouvelle présentation : recherche, Nouveau dossier, Sélectionner, Importer (avec les
     /// outils de conversion), puis « Reprendre » et le titre de la liste.
     private var newHeader: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -932,29 +808,16 @@ struct LibraryView: View {
         }
     }
 
-    /// Espaces, recherche, Nouveau dossier, Sélectionner, Importer.
+    /// Recherche, Nouveau dossier, Sélectionner, Importer.
     /// Sans place pour une recherche lisible, elle passe sur sa propre ligne.
     private var libraryTools: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { spaceTabs; searchField; libraryCommands }
-            VStack(spacing: 10) {
-                HStack(spacing: 10) { spaceTabs; Spacer(minLength: 0); libraryCommands }
-                searchField
-            }
+            HStack(spacing: 10) { searchField; libraryCommands }
             VStack(alignment: .leading, spacing: 10) {
-                spaceTabs
                 searchField
                 HStack(spacing: 10) { libraryCommands }
             }
         }
-    }
-
-    private var spaceTabs: some View {
-        HStack(spacing: 6) {
-            spaceTab(.study, title: String(localized: "Livres & Manuels"), icon: "books.vertical")
-            spaceTab(.manga, title: String(localized: "Manga"), icon: "book")
-        }
-        .fixedSize()
     }
 
     private var searchField: some View {
@@ -1013,28 +876,6 @@ struct LibraryView: View {
         VStack(alignment: .leading, spacing: 18) {
             HomeBanner(scene: scene, title: spaceTitle, listTitle: String(localized: "Mes documents") + " — \(filtered.count)", width: width, top: top) {
                 HStack(spacing: 2) {
-                    if ownerUnlocked {
-                        CapsuleButton(icon: "bubble.left.and.bubble.right", label: String(localized: "Conversations")) { ChatWindow.shared.listing = true }
-                    }
-                    CapsuleButton(icon: dashboardIcon, label: String(localized: "Tableau de bord")) { statsTapped() }
-                        .onDisappear { cancelStatsBurst() }
-                    CapsuleButton(icon: "trash", label: model.trashedDocuments.isEmpty
-                                  ? String(localized: "Corbeille") : String(localized: "Corbeille") + ", \(model.trashedDocuments.count)") { showTrash = true }
-                        .overlay(alignment: .topTrailing) { if !model.trashedDocuments.isEmpty { HomeBadge(text: TrashReminder.badge(model.trashedDocuments.count)).scaleEffect(0.85).offset(x: 4, y: -2).allowsHitTesting(false) } }
-                    CapsuleButton(icon: "gearshape", label: String(localized: "Réglages")) { showSettings = true }
-                }
-            } tabs: {
-                HStack(spacing: 2) {
-                    if space != .manga {
-                        HomeTab(title: String(localized: "Révisions"), count: review.counts.total) { showReview = true }
-                        HomeTab(title: String(localized: "Dictionnaire")) { showDictionary = true }
-                    }
-                    if space == .study { HomeTab(title: String(localized: "Lexique")) { showLexicon = true } }
-                    HomeTab(title: String(localized: "Notes")) { ChatWindow.shared.notes = true }
-                        .overlay(alignment: .topTrailing) { dueMark(model.noteDueBadge).scaleEffect(0.75).allowsHitTesting(false) }
-                }
-            } filters: {
-                HStack(spacing: 2) {
                     HomeTab(title: String(localized: "Tous"), selected: filter == .all) { filter = .all }
                     HomeTab(title: String(localized: "En cours"), selected: filter == .inProgress) { filter = .inProgress }
                     HomeTab(title: String(localized: "Drive"), selected: filter == .drive) { filter = .drive }
@@ -1084,20 +925,6 @@ struct LibraryView: View {
         captureAppearance()
         space = value
         themes.showLibrarySpace(value)
-    }
-
-    private func spaceTab(_ value: LibrarySpace, title: String, icon: String) -> some View {
-        let on = space == value
-        let count = model.documents.filter { $0.isInMangaSpace == (value == .manga) }.count
-        return Button { showSpace(value) } label: {
-            Label { Text(ui: "\(title) · \(count)") } icon: { Image(systemName: icon) }
-                .font(Atelier.font(14, weight: .semibold))
-                .padding(.horizontal, 14).padding(.vertical, 9)
-                .foregroundStyle(on ? Atelier.onAccentInk.opacity(0.85) : Atelier.textPrimary)
-                .background(Capsule().fill(on ? Atelier.Tint.japanese : Atelier.surfaceHigh))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     // Un seul cliché au-dessus de l’interface, sans dupliquer les listes ni leurs miniatures.

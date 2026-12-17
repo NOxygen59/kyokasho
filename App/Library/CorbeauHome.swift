@@ -107,7 +107,7 @@ struct CorbeauSide: View {
             // Triple appui posé sur le timbre seul, sous le moniteur (relecture Codex de e94a686).
             StampImage(file: "corbeau-japon.png", width: Corbeau.side, shadow: .clear)
                 .mockupEgg("corbeau")
-                .overlay(alignment: .topLeading) { monitor.padding(.leading, 20).padding(.top, max(18, top)) }
+                .overlay(alignment: .topLeading) { monitor.padding(.leading, 20).padding(.top, max(18, top) + 6) }
             CorbeauPanel(content: content)
         }
         .frame(width: Corbeau.side).frame(maxHeight: .infinity, alignment: .top)
@@ -146,29 +146,13 @@ struct CorbeauHeader: View {
                     .frame(maxWidth: 556)
                     StampImage(file: "corbeau-japon.png", width: 420, shadow: .clear)
                         .mockupEgg("corbeau")
-                        .overlay(alignment: .topTrailing) { monitor.padding(.trailing, 36).padding(.top, max(18, top)) }
+                        .overlay(alignment: .topTrailing) { monitor.padding(.trailing, 36).padding(.top, max(18, top) + 6) }
                         .padding(.trailing, -HomeLook.margin)
                 }
                 .padding(.bottom, 12)
             }
             Rectangle().fill(Corbeau.ink).frame(height: 5).padding(.top, 14)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { caption; HomeFilters(content: content, skin: skin); Spacer(minLength: 12); HomeTabs(content: content, skin: skin) }
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) { caption; HomeFilters(content: content, skin: skin) }
-                    HomeTabs(content: content, skin: skin)
-                }
-            }
-            .padding(.vertical, 4)
-            Rectangle().fill(Corbeau.ink).frame(height: 1.5)
-            HStack(spacing: 6) {
-                HomeSpaces(content: content, skin: skin)
-                Spacer(minLength: 6)
-                HomeSystem(content: content, skin: skin)
-                Spacer(minLength: 6)
-                HomeTools(content: content, skin: skin, searching: $searching)
-            }
-            .padding(.vertical, 6)
+            HomeToolbar(content: content, skin: skin, searching: $searching) { caption }.padding(.vertical, 6)
             LocalAIEnergyCard(plain: true).padding(.horizontal, 10).background(Color(hex: 0xDAD5CC)).frame(maxWidth: 666, alignment: .leading)
                 .padding(.top, 2)
             if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {

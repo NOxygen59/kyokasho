@@ -47,15 +47,8 @@ struct RoseHeader: View {
             HStack(alignment: .top, spacing: 12) {
                 Text(verbatim: "Kyōkasho\n桃色版").font(RoseHome.font(34)).foregroundStyle(skin.ink).lineSpacing(-4)
                     .fixedSize().frame(width: wide ? 218 : 200, alignment: .leading).mockupEgg("rose").accessibilityAddTraits(.isHeader)
-                HomeTabs(content: content, skin: skin).fixedSize()
                 Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 8) {
-                    HStack(spacing: 12) {
-                        HomeSystem(content: content, skin: skin).fixedSize()
-                        if wide { monitor }
-                    }
-                    if !wide { monitor }
-                }
+                monitor
             }
             HStack(alignment: .top, spacing: wide ? 24 : 20) {
                 Text(verbatim: "THE WORLD OF\nMY TEXTBOOKS").font(RoseHome.font(wide ? 15 : 19)).tracking(1.5).lineSpacing(4)
@@ -240,15 +233,7 @@ struct RoseHeader: View {
     }
 
     private var toolbar: some View {
-        let filters = HomeFilters(content: content, skin: skin), spaces = HomeSpaces(content: content, skin: skin)
-        let tools = HomeTools(content: content, skin: skin, searching: $searching)
-        return ViewThatFits(in: .horizontal) {
-            if wide { HStack(spacing: 6) { caption; filters; Spacer(minLength: 12); spaces; Spacer(minLength: 12); tools } }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) { caption; filters }
-                HStack(spacing: 6) { spaces; Spacer(minLength: 12); tools }
-            }
-        }
+        HomeToolbar(content: content, skin: skin, searching: $searching) { caption }
     }
 }
 
