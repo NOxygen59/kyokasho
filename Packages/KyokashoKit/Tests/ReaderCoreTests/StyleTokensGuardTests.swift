@@ -291,9 +291,11 @@ final class StyleTokensGuardTests: XCTestCase {
         func read(_ path: String) throws -> String { try String(contentsOf: app.appendingPathComponent(path), encoding: .utf8) }
         // Panneau de gauche : outils d'étude masqués en Manga ; sections Manga puis CBZ.
         let library = try read("Library/LibraryView.swift")
-        // Trois gardes depuis P-28 E3 (seule présentation) : outils d'étude de la colonne, banc d'essai de la colonne,
-        // Images vers PDF du menu Importer ; la quatrième est l'onglet Révisions de l'accueil illustré. Les deux de l'ancienne colonne sont parties avec elle.
-        XCTAssertEqual(library.components(separatedBy: "if space != .manga {").count, 5)
+        // Une seule garde dans l'écran depuis la barre commune (17/12/2026) : Images vers PDF du menu Importer. Les outils
+        // d'étude sont masqués par la barre, qui reçoit `reviewCount` vide en Manga.
+        XCTAssertEqual(library.components(separatedBy: "if space != .manga {").count, 2)
+        XCTAssertTrue(library.contains("reviewCount: space == .manga ? nil : review.counts.total"))
+        XCTAssertTrue(try read("Library/HomeControls.swift").contains("study: content.reviewCount != nil"))
         XCTAssertTrue(library.contains("return LibrarySections.groupManga(loose)")) // PLAN-T5-001 E2 : hors dossier
         // Tableau de bord : coins arrondis même pour un style à angles droits.
         XCTAssertTrue(library.contains("static var dashboardRadius: CGFloat { max(Atelier.corner(26), 18) }"))
