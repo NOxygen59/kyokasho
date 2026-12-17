@@ -143,7 +143,10 @@ final class DeepReadingTests: XCTestCase {
         // Rien que des dessins, dont un raté : des balises seules ne remplacent jamais une vraie lecture.
         XCTAssertTrue(incomplete([zone("image", "")], [0: .init(text: "000", state: .cut)]))
         XCTAssertTrue(incomplete([zone("image", "")], [0: .init(text: "The image does not contain any text.", state: .ok)]))
-        XCTAssertFalse(incomplete([zone("image", "")], [0: .init(text: "図面\n図面", state: .loop)]))
+        // Un bout de légende d'une lecture coupée non plus, sauf si un autre dessin ou le texte de la page est bien lu.
+        XCTAssertTrue(incomplete([zone("image", "")], [0: .init(text: "図", state: .cut)]))
+        XCTAssertTrue(incomplete([zone("image", "")], [0: .init(text: "図面\n図面", state: .loop)]))
+        XCTAssertFalse(incomplete([zone("image", ""), zone("image", "")], [0: .init(text: "図", state: .cut), 1: .init(text: "断面図", state: .ok)]))
         var refused = D.Exchange(state: .ok, zones: [zone("text", "床")])
         refused.refused = 1
         XCTAssertTrue(D.merge(refused).incomplete)

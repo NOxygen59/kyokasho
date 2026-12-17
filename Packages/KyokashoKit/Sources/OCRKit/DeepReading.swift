@@ -301,7 +301,7 @@ public enum DeepReading {
 
     /// Page finale : OvisOCR3 d'abord, Paddle là où sa relecture est saine.
     public static func merge(_ page: Exchange) -> Result {
-        var zones = page.zones, rubies: [Ruby] = [], doubts = page.refused + (page.state == .ok ? 0 : 1), incomplete = page.refused > 0 || page.state != .ok, unread = false
+        var zones = page.zones, rubies: [Ruby] = [], doubts = page.refused + (page.state == .ok ? 0 : 1), incomplete = page.refused > 0 || page.state != .ok, unsure: Set<Int> = []
         let vertical = zones.contains { !$0.isPicture && $0.isVertical }
         func sound(_ reading: Reading?) -> String? {
             if let reading, reading.state == .ok { return reading.text }
@@ -310,10 +310,10 @@ public enum DeepReading {
         }
         for k in zones.indices where zones[k].isPicture {
             // Un dessin mal lu est un doute, jamais une page perdue : son texte n'est qu'un ajout à celui de la page. Sauf si la page
-            // n'a rien d'autre : ses balises seules remplaceraient une vraie lecture.
+            // n'a rien d'autre de sûr : des balises ou un bout de légende remplaceraient une vraie lecture.
             if page.pictures[k]?.state != .ok { doubts += 1 }
             zones[k].text = page.pictures[k].map(pictureText) ?? ""
-            if zones[k].text.isEmpty, page.pictures[k]?.text.isEmpty != true { unread = true }  // absente, ratée ou inventée
+            if page.pictures[k]?.state != .ok || (zones[k].text.isEmpty && page.pictures[k]?.text.isEmpty == false) { unsure.insert(k) }
         }
         for k in page.wanted where zones.indices.contains(k) {
             guard let text = sound(page.second?[k]) else { continue }
@@ -361,7 +361,9 @@ public enum DeepReading {
         }
         let silent = zones.filter { !$0.isPicture && $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count
         doubts += silent
-        if unread, zones.allSatisfy({ $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { incomplete = true }
+        if !unsure.isEmpty, zones.indices.allSatisfy({ unsure.contains($0) || zones[$0].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+            incomplete = true
+        }
         let text = markdown(zones)
         return Result(markdown: text, rubies: rubies, doubts: doubts, incomplete: incomplete || silent > 0 || text.isEmpty)
     }
