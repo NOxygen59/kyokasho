@@ -104,7 +104,6 @@ struct ArchDock: View {
     }
 
     private func resumeCard(_ document: LibraryDocument) -> some View {
-        let close = model.tabs.ids.contains(document.id) ? String(localized: "Fermer l'onglet") : String(localized: "Retirer de Reprendre")
         return HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
                 heading(String(localized: "Reprendre la lecture"), String(localized: "Replier Reprendre"), collapsed: false) { fold($resumeCollapsed, true) }
@@ -121,12 +120,12 @@ struct ArchDock: View {
             let covers = HStack(spacing: 4) {
                 ForEach(content.resume.dropFirst()) { other in
                     Button { model.openDocumentId = other.id } label: {
-                        ResumeCover(document: other, width: 44, height: 62, radius: 2).frame(width: 44, height: 62).contentShape(Rectangle())
+                        ResumeCover(document: other, width: 44, height: 62, radius: 2, marksOpen: true).frame(width: 44, height: 62).contentShape(Rectangle())
                     }
                     .buttonStyle(PressScale())
                     .contextMenu {
                         Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
-                            Label(model.tabs.ids.contains(other.id) ? "Fermer l'onglet" : "Retirer de Reprendre", systemImage: "xmark")
+                            ResumeRemoveLabel(document: other)
                         }
                     }
                     .accessibilityLabel(Text("Reprendre « \(other.title) »"))
@@ -139,7 +138,7 @@ struct ArchDock: View {
             VStack(spacing: 4) {
                 HomeCommand(skin: skin, title: String(localized: "Continuer"), selected: true, padding: 24) { model.openDocumentId = document.id }
                     .accessibilityLabel(Text("Reprendre « \(document.title) »"))
-                HomeIcon(skin: skin, icon: "xmark", label: close) { ResumeRow.remove(document, model: model) }
+                ResumeCloseButton(skin: skin, document: document)
             }
         }
         .padding(.horizontal, wide ? 36 : 28).padding(.vertical, 18)

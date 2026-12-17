@@ -229,16 +229,15 @@ struct HerbierDock: View {
     }
 
     private func resume(_ document: LibraryDocument) -> some View {
-        let close = model.tabs.ids.contains(document.id) ? String(localized: "Fermer l'onglet") : String(localized: "Retirer de Reprendre")
         let covers = HStack(spacing: 4) {
             ForEach(content.resume.dropFirst()) { other in
                 Button { model.openDocumentId = other.id } label: {
-                    ResumeCover(document: other, width: 38, height: 52, radius: 0).frame(width: 44, height: 52).contentShape(Rectangle())
+                    ResumeCover(document: other, width: 38, height: 52, radius: 0, marksOpen: true).frame(width: 44, height: 52).contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
                 .contextMenu {
                     Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
-                        Label(model.tabs.ids.contains(other.id) ? "Fermer l'onglet" : "Retirer de Reprendre", systemImage: "xmark")
+                        ResumeRemoveLabel(document: other)
                     }
                 }
                 .accessibilityLabel(Text("Reprendre « \(other.title) »"))
@@ -270,7 +269,7 @@ struct HerbierDock: View {
                     // Tous les livres ouverts : au-delà de trois, la ligne défile.
                     ViewThatFits(in: .horizontal) { covers; ScrollView(.horizontal, showsIndicators: false) { covers } }
                         .frame(maxWidth: 3 * 48, alignment: .trailing)
-                    HomeIcon(skin: .herbier, icon: "xmark", label: close) { ResumeRow.remove(document, model: model) }
+                    ResumeCloseButton(skin: .herbier, document: document)
                 }
             }
         }

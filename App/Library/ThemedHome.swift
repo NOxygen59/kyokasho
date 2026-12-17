@@ -163,7 +163,7 @@ private struct HomeResumeCard: View {
     var body: some View {
         let progress = Double(min(document.lastPageIndex + 1, document.pageCount)) / Double(max(document.pageCount, 1))
         let art: CGFloat = compact ? 110 : 200
-        let close = model.tabs.ids.contains(document.id) ? String(localized: "Fermer l'onglet") : String(localized: "Retirer de Reprendre")
+        let open = model.tabs.ids.contains(document.id)
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 2) {
@@ -179,8 +179,8 @@ private struct HomeResumeCard: View {
                 Spacer(minLength: 0)
                 // Sans place pour le titre entier, la croix seule plutôt que « Retirer d… ».
                 ViewThatFits(in: .horizontal) {
-                    buttons(close: close, icon: nil)
-                    buttons(close: close, icon: "xmark")
+                    buttons(open: open, icon: false)
+                    buttons(open: open, icon: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -191,14 +191,13 @@ private struct HomeResumeCard: View {
                     HStack(spacing: 8) {
                         ForEach(others) { other in
                             Button { model.openDocumentId = other.id } label: {
-                                ResumeCover(document: other, width: 48, height: 64, radius: 4)
+                                ResumeCover(document: other, width: 48, height: 64, radius: 4, marksOpen: true)
                                     .frame(minHeight: 64).contentShape(Rectangle())
                             }
                             .buttonStyle(PressScale())
                             .contextMenu {
                                 Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
-                                    model.tabs.ids.contains(other.id) ? Label("Fermer l'onglet", systemImage: "xmark")
-                                        : Label("Retirer de Reprendre", systemImage: "xmark")
+                                    ResumeRemoveLabel(document: other)
                                 }
                             }
                             .accessibilityLabel(Text("Reprendre « \(other.title) »"))
@@ -211,11 +210,13 @@ private struct HomeResumeCard: View {
         .homeCard()
     }
 
-    private func buttons(close title: String, icon: String?) -> some View {
+    /// Livre ouvert : « Fermer », plein. Fermé : « Retirer de Reprendre », en contour. `icon` : pas la place du titre.
+    private func buttons(open: Bool, icon: Bool) -> some View {
         HStack(spacing: 12) {
             HomeButton(title: String(localized: "Continuer"), tint: Atelier.Tint.read) { model.openDocumentId = document.id }
                 .accessibilityLabel(Text("Reprendre « \(document.title) »"))
-            HomeButton(title: title, icon: icon, tint: Atelier.Tint.read, filled: false) { ResumeRow.remove(document, model: model) }
+            HomeButton(title: open ? String(localized: "Fermer") : String(localized: "Retirer de Reprendre"), icon: open ? "book.fill" : "xmark",
+                       titled: !icon, tint: open ? NewLayoutInk.accent : Atelier.Tint.read, filled: open) { ResumeRow.remove(document, model: model) }
         }
         .fixedSize()
     }
@@ -423,8 +424,9 @@ struct HomeLaunch: ViewModifier {
 
 private struct HomeButton: View {
     let title: String
-    /// Affichée à la place du titre quand il ne tient pas.
     var icon: String?
+    /// Faux : l'icône seule, quand le titre ne tient pas.
+    var titled = true
     let tint: Color
     var filled = true
     let action: () -> Void
@@ -433,10 +435,10 @@ private struct HomeButton: View {
         let shape = RoundedRectangle(cornerRadius: Atelier.corner(12))
         Button(action: action) {
             Group {
-                if let icon { Image(systemName: icon) } else { Text(verbatim: title).lineLimit(1) }
+                if let icon, titled { Label(title, systemImage: icon).lineLimit(1) } else if let icon { Image(systemName: icon) } else { Text(verbatim: title).lineLimit(1) }
             }
                 .font(Atelier.font(15, weight: .semibold))
-                .padding(.horizontal, icon == nil ? 20 : 15).frame(minHeight: 46)
+                .padding(.horizontal, titled ? 20 : 15).frame(minHeight: 46)
                 .foregroundStyle(filled ? Atelier.onAccentInk : tint)
                 .background(filled ? tint : Color.clear, in: shape)
                 .overlay(shape.strokeBorder(tint, lineWidth: Atelier.border(filled ? 0 : 1.5)))

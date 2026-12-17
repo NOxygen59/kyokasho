@@ -134,16 +134,15 @@ struct RoseHeader: View {
     }
 
     private func resumeCard(_ document: LibraryDocument) -> some View {
-        let close = model.tabs.ids.contains(document.id) ? String(localized: "Fermer l'onglet") : String(localized: "Retirer de Reprendre")
         let covers = HStack(spacing: 0) {
             ForEach(content.resume.dropFirst()) { other in
                 Button { model.openDocumentId = other.id } label: {
-                    ResumeCover(document: other, width: 40, height: 56, radius: 2).frame(width: 44, height: 56).contentShape(Rectangle())
+                    ResumeCover(document: other, width: 40, height: 56, radius: 2, marksOpen: true).frame(width: 44, height: 56).contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
                 .contextMenu {
                     Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
-                        Label(model.tabs.ids.contains(other.id) ? "Fermer l'onglet" : "Retirer de Reprendre", systemImage: "xmark")
+                        ResumeRemoveLabel(document: other)
                     }
                 }
                 .accessibilityLabel(Text("Reprendre « \(other.title) »"))
@@ -172,7 +171,7 @@ struct RoseHeader: View {
             VStack(spacing: 2) {
                 pill(String(localized: "Continuer"), fill: RoseHome.pink, ink: RoseHome.deep) { model.openDocumentId = document.id }
                     .accessibilityLabel(Text("Reprendre « \(document.title) »"))
-                HomeIcon(skin: skin, icon: "xmark", label: close) { ResumeRow.remove(document, model: model) }
+                ResumeCloseButton(skin: skin, document: document)
             }
         }
         .padding(.horizontal, 30).padding(.vertical, 14)

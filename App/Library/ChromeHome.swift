@@ -172,7 +172,6 @@ private struct ChromeBlocks: View {
     }
 
     private func resumeCard(_ document: LibraryDocument) -> some View {
-        let close = model.tabs.ids.contains(document.id) ? String(localized: "Fermer l'onglet") : String(localized: "Retirer de Reprendre")
         return VStack(alignment: .leading, spacing: 8) {
             heading(String(localized: "Reprendre la lecture"), Self.cyan, String(localized: "Replier Reprendre")) { fold($resumeCollapsed, true) }
             Text(verbatim: document.title).font(.custom("HiraMinProN-W6", size: 40)).foregroundStyle(skin.ink).lineLimit(1).minimumScaleFactor(0.5)
@@ -184,18 +183,18 @@ private struct ChromeBlocks: View {
             HStack(spacing: 8) {
                 HomeCommand(skin: skin, title: String(localized: "Continuer"), selected: true, padding: 24) { model.openDocumentId = document.id }
                     .accessibilityLabel(Text("Reprendre « \(document.title) »"))
-                HomeIcon(skin: skin, icon: "xmark", label: close) { ResumeRow.remove(document, model: model) }
+                ResumeCloseButton(skin: skin, document: document)
                 Spacer(minLength: 0)
                 // Tous les livres ouverts : au-delà de trois, la ligne défile (relecture Codex de c20f291).
                 let covers = HStack(spacing: 0) {
                     ForEach(content.resume.dropFirst()) { other in
                         Button { model.openDocumentId = other.id } label: {
-                            ResumeCover(document: other, width: 37, height: 52, radius: 2).frame(width: 44, height: 52).contentShape(Rectangle())
+                            ResumeCover(document: other, width: 37, height: 52, radius: 2, marksOpen: true).frame(width: 44, height: 52).contentShape(Rectangle())
                         }
                         .buttonStyle(PressScale())
                         .contextMenu {
                             Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
-                                Label(model.tabs.ids.contains(other.id) ? "Fermer l'onglet" : "Retirer de Reprendre", systemImage: "xmark")
+                                ResumeRemoveLabel(document: other)
                             }
                         }
                         .accessibilityLabel(Text("Reprendre « \(other.title) »"))

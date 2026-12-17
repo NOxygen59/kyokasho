@@ -4588,6 +4588,28 @@
         }
       }
     },
+    "Fermer le livre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close the book"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer le livre"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭书籍"
+          }
+        }
+      }
+    },
     "Fermer l'onglet": {
       "localizations": {
         "fr": {
