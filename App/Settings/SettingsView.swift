@@ -256,7 +256,7 @@ struct DocumentSettingsSheet: View {
                     } header: {
                         Text("Langue du document")
                     } footer: {
-                        Text("Guide les prochaines lectures OvisOCR2 et corrige les confusions d'écriture connues. Les pages déjà enregistrées ne sont pas rescannées ; rouvre le livre pour actualiser leur affichage.")
+                        Text("Guide les prochaines lectures IA et corrige les confusions d'écriture connues. Les pages déjà enregistrées ne sont pas rescannées ; rouvre le livre pour actualiser leur affichage.")
                     }
                     PageAdditionHistorySection(documentId: reader.document.id)
                 }
@@ -340,9 +340,9 @@ struct OCRSettingsView: View {
                 Text("L'OCR avec positions sert à sélectionner les mots sur la page. Les furigana peuvent aussi déclencher cette lecture, même si le préchargement est désactivé. Le traitement reste hors ligne.")
             }
             Section {
-                Toggle("Lire les nouvelles pages avec OvisOCR2", isOn: $autoScan)
+                Toggle("Lire les nouvelles pages avec l'IA", isOn: $autoScan)
             } header: { Text("Lecture IA du document") } footer: {
-                Text("À l'import et à l'ouverture, OvisOCR2 lit les pages non encore enregistrées, si le modèle est installé. Ce texte sert au panneau, aux furigana et au chat ; les pages déjà lues ne sont pas relancées.")
+                Text("À l'import et à l'ouverture, l'IA lit les pages non encore enregistrées, si le modèle est installé. Ce texte sert au panneau, aux furigana et au chat ; les pages déjà lues ne sont pas relancées.")
             }
             Section {
                 NavigationLink { ModelsView() } label: {
@@ -402,7 +402,7 @@ struct OCRAdvancedSettingsView: View {
             } header: {
                 Text("Cache")
             } footer: {
-                Text("Efface les résultats des moteurs OCR et leurs corrections manuelles ; la fiabilité du document devra être recalculée. Les lectures OvisOCR2, leurs traductions, les PDF, notes et cartes restent conservés.")
+                Text("Efface les résultats des moteurs OCR et leurs corrections manuelles ; la fiabilité du document devra être recalculée. Les lectures IA, leurs traductions, les PDF, notes et cartes restent conservés.")
             }
             Section {
                 NavigationLink("Banc d'essai") { BenchView() }

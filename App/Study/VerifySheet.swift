@@ -22,13 +22,13 @@ struct VerifySheet: View {
                     Section {
                         HStack(spacing: 10) {
                             ProgressView()
-                            Text("OvisOCR2 lit la page \(done + 1) sur \(total)… (quelques dizaines de secondes par page)")
+                            Text("L'IA lit la page \(done + 1) sur \(total)… (quelques dizaines de secondes par page)")
                                 .font(.footnote)
                         }
                         Button("Arrêter", role: .destructive) { confirmStop = true }
                     }
                 case .done where reader.verifications.allSatisfy({ $0.suggestions.isEmpty && $0.error == nil }):
-                    Section { Label("Aucune différence : OvisOCR2 lit la même chose.", systemImage: "checkmark.seal") }
+                    Section { Label("Aucune différence : l'IA lit la même chose.", systemImage: "checkmark.seal") }
                 default:
                     EmptyView()
                 }
@@ -61,12 +61,12 @@ struct VerifySheet: View {
                     }
                 }
             }
-            .navigationTitle("Vérification (OvisOCR2)")
+            .navigationTitle("Vérification par l'IA")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { reader.verifyShownPages(force: true) } label: {
-                        Label("Relire avec OvisOCR2", systemImage: "arrow.clockwise")
+                        Label("Relire avec l'IA", systemImage: "arrow.clockwise")
                     }
                     .disabled(AITaskCenter.shared.isRunning(reader.verifyKey))
                 }

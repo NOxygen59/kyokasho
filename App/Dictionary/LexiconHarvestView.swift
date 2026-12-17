@@ -79,7 +79,7 @@ struct LexiconHarvestView: View {
                     Text("Depuis tes manuels")
                 } footer: {
                     Text(TermExtractor.isAvailable(chosenModel)
-                         ? String(localized: "L'IA choisie lit les pages déjà lues par OvisOCR2 et propose les termes du métier, avec lecture et sens dans la langue choisie. Environ 20 à 40 s par page ; branche l'iPad pour un livre entier.")
+                         ? String(localized: "L'IA choisie lit les pages déjà lues par l'IA et propose les termes du métier, avec lecture et sens dans la langue choisie. Environ 20 à 40 s par page ; branche l'iPad pour un livre entier.")
                          : String(localized: "Télécharge ce modèle dans Réglages → IA et texte des pages → IA et outils hors ligne, ou choisis-en un autre."))
                 }
                 Section {
@@ -168,7 +168,7 @@ struct LexiconHarvestView: View {
         error = nil
         let pages = (0..<document.pageCount).filter { DocumentAITextStore.read(documentId: id, reader: ModelSpec.ovisocr2.id, page: $0) != nil }
         guard !pages.isEmpty else {
-            error = String(localized: "Aucune page de ce livre n'a encore été lue par OvisOCR2.")
+            error = String(localized: "Aucune page de ce livre n'a encore été lue par l'IA.")
             return
         }
         pagesDone = 0

@@ -591,7 +591,7 @@ final class DocumentAnalysisService: ObservableObject {
 
     nonisolated static func name(_ engine: String) -> String {
         switch engine {
-        case ModelSpec.ovisocr2.id: return "OvisOCR"
+        case ModelSpec.ovisocr2.id: return String(localized: "Lecture IA")
         case OCREngineID.glmocr: return "GLM-OCR"
         case ModelSpec.ovisocr3.id: return "OvisOCR3"
         case RetiredModel.id: return "Qwen3-VL-4B"  // analyses faites avant son retrait
@@ -656,7 +656,7 @@ final class DocumentAnalysisService: ObservableObject {
         let ocr = model.ocr
         correctionsDone = nil
         lastError = nil
-        progress = Progress(documentId: id, phase: String(localized: "Corrections OvisOCR2"), done: 0,
+        progress = Progress(documentId: id, phase: String(localized: "Corrections IA"), done: 0,
                             total: document.pageCount, phaseStarted: Date())
         Diagnostics.log("Corrections OvisOCR2 : début de \(document.pageCount) pages", "analyse")
         // Toute tâche créée est marquée de son document avant la création : c'est la clé qui borne

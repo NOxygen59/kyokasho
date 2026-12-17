@@ -164,7 +164,7 @@ final class AITaskCenter: ObservableObject {
 
     static func modelName(_ id: String) -> String {
         switch id {
-        case ModelSpec.ovisocr2.id: return "OvisOCR"
+        case ModelSpec.ovisocr2.id: return String(localized: "Lecture IA")
         case ModelSpec.glmocr.id: return "GLM-OCR"
         case ModelSpec.hymt3.id: return "Hy-MT3"
         case ModelSpec.qwen35chat4b.id: return "Qwen3.5"
@@ -334,7 +334,7 @@ struct AITaskPill: View {
 
     private var badges: [Badge] {
         ([
-            (ModelSpec.ovisocr2, "OvisOCR"),
+            (ModelSpec.ovisocr2, String(localized: "Lecture IA")),
             (ModelSpec.glmocr, "GLM-OCR"),
             (ModelSpec.hymt3, "Hy-MT3"),
             (ModelSpec.qwen35chat4b, "Qwen3.5")

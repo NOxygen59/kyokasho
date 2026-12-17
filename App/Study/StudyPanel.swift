@@ -150,7 +150,6 @@ struct StudyTextTab: View {
     /// « Pagination et réglages de ce document », présentée par `ReaderScreen` (recette 1.5.3 : aussi dans le menu Texte).
     var openDocumentSettings: (() -> Void)? = nil
     /// `reader.rereading` vient d'ici.
-    @ObservedObject private var aiTasks = AITaskCenter.shared
     @ObservedObject private var deepl = DeepLService.shared
     @State private var translation: String?
     /// Texte qui a servi à `translation` : une correction du texte de la page (C3.1) rend la traduction périmée, elle
@@ -205,16 +204,9 @@ struct StudyTextTab: View {
     @State private var copyFeedback = CopyFeedback.copied
     /// Réglages d'`AILayoutView` (mêmes clés) : la traduction affichée est celle que copie le bouton.
     @AppStorage("study.aiLayoutFrench") private var aiLayoutTranslation = false
-    /// La page a une traduction dans la langue choisie (même lecture que `AILayoutLanguageBar`).
-    @State private var pageHasTranslation = false
-    /// P-26 (revue Codex 5) : traduction réellement affichée, pas seulement préférée. Les corrections IA portent sur
-    /// le japonais : rien à proposer quand on lit la traduction. « Corriger le texte » (manuel) reste.
-    private var translationShown: Bool {
-        aiLayout && aiLayoutTranslation && query.isEmpty && pageHasTranslation && reader.ocrState == .idle && reader.ocrPage != nil
-    }
     @AppStorage("study.translationLanguage") private var translationLanguage = TranslationLanguage.french.rawValue
     /// En-tête (E2, maquette E0) : une ligne Mis en forme / Brut / ✦, ⌕ et ⋯ ; champ de recherche dans la page
-    /// affiché à la demande ; corrections IA en bandeau.
+    /// affiché à la demande. Les corrections de l'IA sont dans le menu du moteur (bandeau retiré, recette 1.8.0).
     @State private var searchShown = false
 
     var body: some View {
@@ -226,7 +218,6 @@ struct StudyTextTab: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if reader.ocrPage != nil && (searchShown || !query.isEmpty) { PageSearchField(query: $query) }
                     engineMismatchNote
-                    newVerificationBanner
                     switch (reader.ocrPage, reader.ocrState) {
                     case (_, .running):
                         HStack(spacing: 10) { ProgressView().tint(Atelier.Tint.japanese); Text("Lecture de la page…") }
@@ -345,50 +336,8 @@ struct StudyTextTab: View {
         } message: {
             Text("Ta correction est gardée ; la relecture automatique n'y touchera plus.")
         }
-        .task(id: "\(reader.document.id)|\(reader.focusSource)|\(aiTasks.finished)|\(translationLanguage)") { refreshTranslationShown() }
-        // Revue Codex 5 (passage 2) : une correction à la main efface les traductions de la page ; même signal
-        // que `AILayoutView`, qui revient alors au japonais.
-        .onReceive(NotificationCenter.default.publisher(for: .aiPageRead)) { note in
-            if let read = note.object as? DocumentScan.PageRead, read.documentId == reader.document.id,
-               read.page == reader.focusSource { refreshTranslationShown() }
-        }
         .sheet(isPresented: $showVerify) { VerifySheet(reader: reader).preferredColorScheme(Theme.current.colorScheme) }
         .sheet(isPresented: $showCompare) { CompareEnginesView(reader: reader).environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review) }
-    }
-
-    private func refreshTranslationShown() {
-        pageHasTranslation = DocumentAITextStore.read(documentId: reader.document.id, reader: translationLanguage,
-                                                      page: reader.focusSource) != nil
-    }
-
-    /// Bandeau des corrections (maquette E0, recette 1.6.4 point 8) : une seule ligne « ✓ N corrections proposées par
-    /// l'IA », Voir et ↻ Rescanner ; « Corriger le texte » est dans le menu ⋯.
-    @ViewBuilder
-    private var newVerificationBanner: some View {
-        if ReadingKit.current != nil, !translationShown {
-            let current = reader.verifications.filter { reader.shownSources.contains($0.source) }
-            let count = current.reduce(0) { $0 + $1.suggestions.count }
-            HStack(spacing: 8) {
-                Label(count > 0 ? String(localized: "\(count) corrections proposées par l'IA") : String(localized: "Corrections IA"),
-                      systemImage: "checkmark.seal")
-                    .font(Atelier.font(13, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
-                    .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                NewLayoutPillButton(icon: nil, title: String(localized: "Voir"), active: true, selectable: false) {
-                    if !aiTasks.isRunning(reader.verifyKey) &&
-                        (reader.verifyState != .done || current.count != reader.shownSources.count) {
-                        reader.verifyShownPages()
-                    }
-                    showVerify = true
-                }
-                NewLayoutIconButton(icon: "arrow.clockwise", label: String(localized: "Rescanner"), size: 44) {
-                    reader.verifyShownPages(force: true)
-                    showVerify = true
-                }
-                .disabled(aiTasks.isRunning(reader.verifyKey))
-            }
-            .padding(.vertical, 6).padding(.leading, 12).padding(.trailing, 6)
-            .background(NewLayoutInk.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
-        }
     }
 
     /// Zones de mise en page de la page de travail (modèle choisi, gardées en mémoire par page).
@@ -572,7 +521,7 @@ struct StudyTextTab: View {
     /// « Lu par NDLOCR · page 52 » : discret, sous la ligne d'affichage. En mise en page IA, le texte vient d'OvisOCR2.
     private var newSourceLine: String {
         let page = reader.document.pageLabel(reader.focusSource)
-        if aiLayout { return String(localized: "Mise en page IA (OvisOCR2) · page \(page)") }
+        if aiLayout { return String(localized: "Mise en page IA · page \(page)") }
         guard let engine = indicator.shown else { return String(localized: "Page \(page)") }
         return String(localized: "Lu par \(OCREngineID.displayName(engine)) · page \(page)")
     }
@@ -1350,7 +1299,7 @@ struct OCRLineEditor: View {
                 }
                 if ovisOriginal != nil, original != nil {
                     Picker("Texte", selection: $kind) {
-                        Text("Lecture OvisOCR2").tag(Source.ovis)
+                        Text("Lecture IA").tag(Source.ovis)
                         Text("Lignes de l'OCR").tag(Source.ocr)
                     }
                     .pickerStyle(.segmented)
@@ -1403,7 +1352,7 @@ struct OCRLineEditor: View {
                 }
                 Button("Retour", role: .cancel) {}
             } message: {
-                Text("La page revient à ce que l'OCR et OvisOCR2 avaient lu, sans rien relancer.")
+                Text("La page revient à ce que l'OCR et l'IA avaient lu, sans rien relancer.")
             }
         }
     }

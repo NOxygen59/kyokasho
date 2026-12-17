@@ -15,14 +15,18 @@ enum DocumentKnowledge {
     }
 
     static func readCount(_ document: LibraryDocument) -> Int {
-        (0..<document.pageCount).filter {
-            let file = DocumentAnalysisService.rawURL(document.id, ModelSpec.ovisocr2.id, $0)
-            return ((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) > 0
-        }.count
+        (0..<document.pageCount).filter { isRead(document, page: $0) }.count
     }
 
+    private static func isRead(_ document: LibraryDocument, page: Int) -> Bool {
+        let file = DocumentAnalysisService.rawURL(document.id, ModelSpec.ovisocr2.id, page)
+        return ((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) > 0
+    }
+
+    /// Une page lue suffit : exiger tout le livre fermait le chat pour toujours dès qu'une page échouait (recette 1.8.0). Le
+    /// chat dit lui-même quelles pages demandées n'ont pas encore de lecture.
     static func isReady(_ document: LibraryDocument) -> Bool {
-        document.pageCount > 0 && readCount(document) == document.pageCount
+        (0..<document.pageCount).contains { isRead(document, page: $0) }
     }
 
     /// La reformulation japonaise vient de Qwen ; seuls les mots effectivement présents dans le manuel comptent.
@@ -74,7 +78,7 @@ enum DocumentKnowledge {
     }
 
     /// Recette 1.5.6 (5.3) : la page affichée sert d'extrait quand la recherche ne trouve rien, pour que l'IA sache
-    /// ce que l'utilisateur regarde (le chat n'existe que pour un document entièrement lu par OvisOCR2).
+    /// ce que l'utilisateur regarde (une page pas encore lue n'en donne aucun).
     static func pagePassage(_ document: LibraryDocument, page: Int) -> Passage? {
         guard let content = DocumentAITextStore.read(documentId: document.id, reader: ModelSpec.ovisocr2.id, page: page),
               !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }

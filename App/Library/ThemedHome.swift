@@ -86,6 +86,21 @@ struct HomeTab: View {
     }
 }
 
+/// La page a quitté le haut : les cartes fixées en bas s'effacent.
+@MainActor final class HomeScroll: ObservableObject { @Published var hidden = false }
+
+/// Les cartes du bas restent construites et glissent : les recréer à chaque retour en haut saccadait.
+struct HidesOnScroll: ViewModifier {
+    @ObservedObject var scroll: HomeScroll
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.offset(y: scroll.hidden && !reduceMotion ? 340 : 0).opacity(scroll.hidden ? 0 : 1)
+            .allowsHitTesting(!scroll.hidden).accessibilityHidden(scroll.hidden)
+            .animation(.easeOut(duration: 0.22), value: scroll.hidden)
+    }
+}
+
 /// Bas de l'accueil : reprendre la lecture et réviser, deux blocs séparés. Chacun se replie en pilule (flèche vers le bas)
 /// et se redéploie (flèche vers le haut) ; le choix est gardé.
 struct HomeDock: View {

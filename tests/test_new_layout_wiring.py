@@ -162,7 +162,16 @@ class NewLayoutWiringTests(unittest.TestCase):
         # Rang des cartes à la racine et dans un dossier (relecture Codex de 19dfd5a).
         self.assertEqual(home.count("rankedCard(item.document, index: item.index, home: home, columns: columns)"), 2)
         # Dock fixé en bas (« Azur », « Blason ») : caché pendant le défilement, comme celui de Koï.
-        self.assertIn("if let home, home.hasDock, showsHomeCards, !homeScrolled { homeDock(home, width: width) }", home)
+        self.assertIn("if let home, home.hasDock, showsHomeCards { homeDock(home, width: width).modifier(HidesOnScroll(scroll: homeScroll)) }", home)
+        # Recette 1.8.0 : le défilement ne redessine ni la page ni les cartes du bas (saccades), il les fait glisser.
+        self.assertIn("@State private var homeScroll = HomeScroll()", home)
+        self.assertNotIn("homeScrolled", home)
+        # Replié, l'encadré se resserre (recette 1.8.0 : il gardait la hauteur de la carte).
+        for name, frame in (("EstampeHome", "estampeFrame("), ("HerbierHome", "herbierBox(")):
+            text = source(f"Library/{name}.swift")
+            self.assertIn("maxHeight: folded ? nil : .infinity", text)
+            self.assertIn("folded: resumeCollapsed)", text)
+            self.assertIn("folded: reviewCollapsed)", text)
         # Listes (« Corbeau », « Aquarelle », « Tokyo », « Sceau ») : une seule colonne ; colonne fixe en paysage.
         self.assertIn("if home.isList { return GridItem(.flexible(), spacing: 0) }", home)
         self.assertIn("guard let home, !home.isList else { return 1 }", home)
@@ -221,14 +230,16 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertIn("geo.safeAreaInsets.top) + HomeBar.room", home)
         self.assertEqual(home.count(".padding(Atelier.gap).padding(.top, HomeBar.room)"), 2)
 
-    def test_resume_row_lists_open_tabs_first_then_books_in_progress(self):
+    def test_resume_row_keeps_a_stable_order(self):
         row = source("Library/ResumeRow.swift")
         logic = row.split("static func documents(", 1)[1].split("\n    }\n", 1)[0]
-        # Tous les onglets ouverts (fermables d'ici, revue R2 P3), puis les livres en cours de l'espace.
-        self.assertIn("let open = tabs.compactMap { id in all.first { $0.id == id } }", logic)
+        # Tous les onglets ouverts (fermables d'ici, revue R2 P3) et les livres en cours de l'espace, dans un seul ordre : fermer
+        # un livre ne met pas le suivant sous le doigt (recette 1.8.0).
+        self.assertIn("let open = all.filter { tabs.contains($0.id) }", logic)
         self.assertIn("doc.isInMangaSpace == manga && !tabs.contains(doc.id)", logic)
         self.assertIn("&& doc.lastPageIndex > 0 && doc.lastPageIndex < doc.pageCount - 1", logic)
-        self.assertIn("return open + inProgress.prefix(max(0, limit - open.count))", logic)
+        self.assertIn("return all.filter { kept.contains($0.id) }", logic)
+        self.assertIn("inProgress.prefix(max(1, limit - open.count))", logic)
         self.assertIn("close: { remove(document) }", row)
         self.assertIn("model.closeTab(document.id); return", row)
 

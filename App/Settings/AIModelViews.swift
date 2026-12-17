@@ -211,7 +211,7 @@ struct QwenChatView: View {
                         if messages.isEmpty, !loading {
                             Text(document == nil
                                  ? String(localized: "Pose une question sur un mot japonais, une phrase ou un sujet qui t'intéresse. Tout reste sur l'iPad.")
-                                 : String(localized: "Pose une question sur ce livre ou sur un mot. Je chercherai les passages lus par OvisOCR2 et citerai leurs pages ; sinon, je répondrai avec mes connaissances générales en le signalant."))
+                                 : String(localized: "Pose une question sur ce livre ou sur un mot. Je chercherai les passages lus par l'IA et citerai leurs pages ; sinon, je répondrai avec mes connaissances générales en le signalant."))
                                 .font(.footnote).foregroundStyle(.secondary)
                             if canAsk { suggestions }
                         }
@@ -326,7 +326,7 @@ struct QwenChatView: View {
             loading = false
             if storageError { return }
             if let document, !DocumentKnowledge.isReady(document) {
-                error = String(localized: "Attends la fin de la lecture OvisOCR2 : \(DocumentKnowledge.readCount(document))/\(document.pageCount) pages.")
+                error = String(localized: "Fais d'abord lire au moins une page de ce livre par l'IA.")
                 return
             }
             canAsk = true
@@ -1095,7 +1095,7 @@ struct QwenChatView: View {
                         refused = true
                         messages[index].text = request.pages.isEmpty
                             ? notices.removeFirst()
-                            : String(localized: "La page demandée n'a pas encore de lecture OvisOCR2 disponible. Relance sa lecture dans l'onglet Texte, puis réessaie.")
+                            : String(localized: "La page demandée n'a pas encore de lecture IA disponible. Relance sa lecture dans l'onglet Texte, puis réessaie.")
                     } else if passages.isEmpty {
                         // T2 (10/11) : aucune page du livre ne correspond ; l'IA répond avec ses connaissances
                         // générales en le signalant, au lieu de refuser.
@@ -1106,7 +1106,7 @@ struct QwenChatView: View {
                     } else {
                         let unread = request.pages.filter { page in !passages.contains { $0.page == page } }
                         if !unread.isEmpty {
-                            notices.append(String(localized: "Pas encore de lecture OvisOCR2 pour : \(unread.map { "p. \(document.pageLabel($0))" }.joined(separator: ", ")). Relance sa lecture dans l'onglet Texte."))
+                            notices.append(String(localized: "Pas encore de lecture IA pour : \(unread.map { "p. \(document.pageLabel($0))" }.joined(separator: ", ")). Relance sa lecture dans l'onglet Texte."))
                         }
                         let report = DocumentAnalysisService.shared.report(for: document.id)
                         // E4 (DEC-03) : la traduction française déjà faite de chaque page, quand elle existe.
@@ -1117,7 +1117,7 @@ struct QwenChatView: View {
                             let checked = report?.pages[passage.page]
                             let confidence = checked.map { $0.lines > $0.unchecked
                                 ? "Concordance des lectures OCR : \(Int($0.reliability * 100)) %."
-                                : "Lecture non recoupée." } ?? "Lecture OvisOCR2 non recoupée."
+                                : "Lecture non recoupée." } ?? "Lecture IA non recoupée."
                             return BookChatPrompt.source(label: document.pageLabel(passage.page), confidence: confidence,
                                                          japanese: passage.text, french: french, pages: passages.count)
                         }.joined(separator: "\n\n")

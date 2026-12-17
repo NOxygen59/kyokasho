@@ -12,7 +12,7 @@ DIAG = (ROOT / "App/Settings/Diagnostics.swift").read_text()
 
 class OvisReadingsExportTests(unittest.TestCase):
     def test_entry_next_to_book_export(self):
-        self.assertIn('Label("Lectures OvisOCR2…", systemImage: "doc.plaintext")', LIBRARY)
+        self.assertIn('Label("Lectures IA…", systemImage: "doc.plaintext")', LIBRARY)
         self.assertIn("OvisReadingExportSheet(document: document)", LIBRARY)
 
     def test_journey_has_one_outcome_each_path(self):

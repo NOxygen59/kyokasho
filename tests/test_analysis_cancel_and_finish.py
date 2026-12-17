@@ -38,7 +38,7 @@ class CancelAndFinishBoundedToDocumentTests(unittest.TestCase):
         self.assertGreaterEqual(source.count("taskDocumentId = id"), 3, "trois créations de tâche marquées")
         self.assertGreaterEqual(source.count("self?.task = nil"), 3, "trois `defer` remettent `task` à nil")
         self.assertGreaterEqual(source.count("self?.taskDocumentId = nil"), 3, "trois `defer` remettent le document à nil")
-        for phase in ["Lecture OCR", "Traduction", "Corrections OvisOCR2"]:
+        for phase in ["Lecture OCR", "Traduction", "Corrections IA"]:
             body = body_of(source, f'phase: String(localized: "{phase}"', "task = Task { [weak self] in")
             self.assertIn("taskDocumentId = id", body, f"document noté avant la tâche ({phase})")
 

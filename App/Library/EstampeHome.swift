@@ -48,8 +48,10 @@ private struct EstampePrint: View {
 
 /// Encadré à double filet d'encre (Reprendre, révision).
 private extension View {
-    func estampeFrame() -> some View {
-        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Estampe.light)
+    /// `folded` : le cadre se resserre sur son contenu, au lieu de garder la hauteur de la carte dépliée.
+    func estampeFrame(folded: Bool = false) -> some View {
+        frame(maxWidth: .infinity, maxHeight: folded ? nil : .infinity, alignment: .topLeading)
+            .fixedSize(horizontal: false, vertical: folded).background(Estampe.light)
             .overlay { Rectangle().strokeBorder(Estampe.ink, lineWidth: Atelier.border(1)).padding(6) }
             .overlay { Rectangle().strokeBorder(Estampe.ink, lineWidth: Atelier.border(1.5)) }
     }
@@ -252,12 +254,14 @@ struct EstampeDock: View {
             }
         }
         return VStack(alignment: .leading, spacing: 10) {
-            fold(String(localized: "Reprendre la lecture"), collapsed: $resumeCollapsed,
-                 label: resumeCollapsed ? String(localized: "Déplier Reprendre") : String(localized: "Replier Reprendre"))
-                .padding(.bottom, -8)
             if resumeCollapsed {
-                ResumePills(items: content.resume)
+                HStack(spacing: 16) {
+                    fold(String(localized: "Reprendre"), collapsed: $resumeCollapsed, label: String(localized: "Déplier Reprendre")).fixedSize()
+                    ResumePills(items: content.resume)
+                }
             } else {
+                fold(String(localized: "Reprendre la lecture"), collapsed: $resumeCollapsed, label: String(localized: "Replier Reprendre"))
+                    .padding(.bottom, -8)
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     Text(verbatim: document.title).font(Estampe.mincho(46)).foregroundStyle(Estampe.ink).lineLimit(1).minimumScaleFactor(0.5)
                     Text(verbatim: "p. \(document.pageLabel(document.lastPageIndex)) / \(document.pageLabel(document.pageCount - 1))")
@@ -278,8 +282,8 @@ struct EstampeDock: View {
                 }
             }
         }
-        .padding(.horizontal, 30).padding(.vertical, 20)
-        .estampeFrame()
+        .padding(.horizontal, 30).padding(.vertical, resumeCollapsed ? 9 : 20)
+        .estampeFrame(folded: resumeCollapsed)
         .overlay(alignment: .topTrailing) {
             if !resumeCollapsed { EstampePrint(file: "estampe-starburster.png", width: 140).padding(.top, 34).padding(.trailing, 50) }
         }
@@ -289,9 +293,14 @@ struct EstampeDock: View {
     @ViewBuilder private var review: some View {
         if let count = content.reviewCount {
             VStack(alignment: .leading, spacing: 4) {
-                fold(String(localized: "Révision du jour"), collapsed: $reviewCollapsed,
-                     label: reviewCollapsed ? String(localized: "Déplier la révision") : String(localized: "Replier la révision"))
-                if !reviewCollapsed {
+                if reviewCollapsed {
+                    HStack(spacing: 8) {
+                        fold("\(count)", collapsed: $reviewCollapsed, label: String(localized: "Déplier la révision"))
+                        Spacer(minLength: 4)
+                        button("Commencer", fill: Estampe.rust, action: content.review)
+                    }
+                } else {
+                    fold(String(localized: "Révision du jour"), collapsed: $reviewCollapsed, label: String(localized: "Replier la révision"))
                     HStack(alignment: .lastTextBaseline, spacing: 12) {
                         Text(verbatim: "\(count)").font(Estampe.cochin(wide ? 100 : 70, bold: true)).foregroundStyle(Estampe.ink)
                             .lineLimit(1).minimumScaleFactor(0.4)
@@ -302,12 +311,12 @@ struct EstampeDock: View {
                     if wide {
                         Text(verbatim: HomeDock.reviewLabel(count)).font(Estampe.cochin(22, italic: true)).foregroundStyle(Estampe.ink.opacity(0.8))
                     }
+                    Spacer(minLength: 4)
+                    button("Commencer", fill: Estampe.rust, action: content.review)
                 }
-                Spacer(minLength: 4)
-                button("Commencer", fill: Estampe.rust, action: content.review)
             }
-            .padding(.horizontal, 26).padding(.vertical, 20)
-            .estampeFrame()
+            .padding(.horizontal, 26).padding(.vertical, reviewCollapsed ? 9 : 20)
+            .estampeFrame(folded: reviewCollapsed)
         }
     }
 }

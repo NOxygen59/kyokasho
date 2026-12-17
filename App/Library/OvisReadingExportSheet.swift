@@ -41,10 +41,10 @@ struct OvisReadingExportSheet: View {
                     }
                     if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
                 } footer: {
-                    Text("Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans ce livre, puis ouvre la fenêtre de partage. Le fichier contient le texte de ton livre : ne le publie pas.")
+                    Text("Crée un seul fichier texte avec tout ce que l'IA a lu dans ce livre, puis ouvre la fenêtre de partage. Le fichier contient le texte de ton livre : ne le publie pas.")
                 }
             }
-            .navigationTitle("Lectures OvisOCR2")
+            .navigationTitle("Lectures IA")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
             .task {
@@ -118,7 +118,7 @@ struct OvisReadingExportSheet: View {
                 file = SharedFile(url: url)
             case .success((nil, _)):
                 _ = journey.refuse("lectures_ovis_vide")
-                message = String(localized: "OvisOCR2 n'a encore lu aucune page de ce livre : rien à extraire.")
+                message = String(localized: "L'IA n'a encore lu aucune page de ce livre : rien à extraire.")
             case .failure(let error):
                 _ = journey.fail("lectures_ovis", error)
                 message = String(localized: "Extraction impossible : \(error.localizedDescription)")

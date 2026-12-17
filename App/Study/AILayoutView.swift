@@ -86,7 +86,7 @@ struct AILayoutView: View {
             Button("Refaire", role: .destructive) { read() }
             Button("Annuler", role: .cancel) {}
         } message: {
-            Text("OvisOCR2 relira la page et ses corrections manuelles seront remplacées.")
+            Text("L'IA relira la page et ses corrections manuelles seront remplacées.")
         }
     }
 

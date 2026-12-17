@@ -128,7 +128,7 @@ struct OvisLoopsView: View {
                 }
                 ForEach(loops, id: \.page) { row($0) }
             } footer: {
-                Text("Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture. L'ancien texte est gardé si le nouveau ne vaut pas mieux. Pendant une relance, laisse l'app ouverte.")
+                Text("Repère les pages où l'IA ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture. L'ancien texte est gardé si le nouveau ne vaut pas mieux. Pendant une relance, laisse l'app ouverte.")
             }
             if !rejected.isEmpty {
                 Section {
@@ -238,7 +238,7 @@ struct OvisLoopsView: View {
         switch reader {
         case "fr": String(localized: "Traduction française")
         case "en": String(localized: "Traduction anglaise")
-        default: String(localized: "Lecture OvisOCR2")
+        default: String(localized: "Lecture IA")
         }
     }
 

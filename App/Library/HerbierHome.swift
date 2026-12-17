@@ -40,8 +40,10 @@ private struct HerbierPrint: View {
 
 /// Encadré blanc bordé de marine, avec un bloc de couleur décalé derrière (Reprendre en bleu, révision en rouge).
 private extension View {
-    func herbierBox(_ color: Color) -> some View {
-        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Herbier.plate)
+    /// `folded` : l'encadré se resserre sur son contenu, au lieu de garder la hauteur de la carte dépliée.
+    func herbierBox(_ color: Color, folded: Bool = false) -> some View {
+        frame(maxWidth: .infinity, maxHeight: folded ? nil : .infinity, alignment: .topLeading)
+            .fixedSize(horizontal: false, vertical: folded).background(Herbier.plate)
             .overlay { Rectangle().strokeBorder(Herbier.navy, lineWidth: Atelier.border(2)) }
             .background { color.offset(x: 9, y: 9) }
     }
@@ -71,7 +73,10 @@ struct HerbierBackdrop: View {
 private struct HerbierTitle: View {
     let size: CGFloat
     var body: some View {
+        // Les capitales de Rockwell montent plus haut que la ligne qu'elle annonce (47 pour 43 à cette taille) : iOS 16 en coupait
+        // le haut. Un signe invisible d'une police plus haute agrandit la ligne.
         let text = Text(verbatim: "HERBIER").font(Herbier.rockwell(size)).tracking(size * 0.06)
+            + Text(verbatim: "\u{200B}").font(Atelier.font(size * 0.9))
         ZStack(alignment: .topLeading) {
             ForEach(4..<8) { step in text.foregroundStyle(Herbier.navy).offset(x: CGFloat(step), y: CGFloat(step)) }
             text.foregroundStyle(Herbier.plate).offset(x: 3, y: 3)
@@ -244,12 +249,14 @@ struct HerbierDock: View {
             }
         }
         return VStack(alignment: .leading, spacing: 8) {
-            fold(String(localized: "Reprendre la lecture"), color: Herbier.blue, collapsed: $resumeCollapsed,
-                 label: resumeCollapsed ? String(localized: "Déplier Reprendre") : String(localized: "Replier Reprendre"))
-                .padding(.bottom, -6)
             if resumeCollapsed {
-                ResumePills(items: content.resume)
+                HStack(spacing: 16) {
+                    fold(String(localized: "Reprendre"), color: Herbier.blue, collapsed: $resumeCollapsed, label: String(localized: "Déplier Reprendre")).fixedSize()
+                    ResumePills(items: content.resume)
+                }
             } else {
+                fold(String(localized: "Reprendre la lecture"), color: Herbier.blue, collapsed: $resumeCollapsed, label: String(localized: "Replier Reprendre"))
+                    .padding(.bottom, -6)
                 HStack(alignment: .firstTextBaseline, spacing: 14) {
                     Text(verbatim: document.title).font(.custom("HiraginoSans-W7", size: 44)).foregroundStyle(Herbier.navy).lineLimit(1).minimumScaleFactor(0.5)
                     Text(verbatim: "p. \(document.pageLabel(document.lastPageIndex)) / \(document.pageLabel(document.pageCount - 1))")
@@ -273,30 +280,35 @@ struct HerbierDock: View {
                 }
             }
         }
-        .padding(.horizontal, 26).padding(.vertical, 16)
-        .herbierBox(Herbier.blue)
+        .padding(.horizontal, 26).padding(.vertical, resumeCollapsed ? 9 : 16)
+        .herbierBox(Herbier.blue, folded: resumeCollapsed)
         .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private var review: some View {
         if let count = content.reviewCount {
             VStack(alignment: .leading, spacing: 4) {
-                fold(String(localized: "Révision du jour"), color: Herbier.red, collapsed: $reviewCollapsed,
-                     label: reviewCollapsed ? String(localized: "Déplier la révision") : String(localized: "Replier la révision"))
-                if !reviewCollapsed {
+                if reviewCollapsed {
+                    HStack(spacing: 8) {
+                        fold("\(count)", color: Herbier.red, collapsed: $reviewCollapsed, label: String(localized: "Déplier la révision"))
+                        Spacer(minLength: 4)
+                        button("Commencer", fill: Herbier.red, action: content.review)
+                    }
+                } else {
+                    fold(String(localized: "Révision du jour"), color: Herbier.red, collapsed: $reviewCollapsed, label: String(localized: "Replier la révision"))
                     HStack(alignment: .center, spacing: 12) {
                         Text(verbatim: "\(count)").font(Herbier.rockwell(64)).foregroundStyle(Herbier.navy).lineLimit(1).minimumScaleFactor(0.4)
                         Text(verbatim: HomeDock.reviewLabel(count)).font(Atelier.font(16, weight: .medium)).foregroundStyle(Herbier.navy.opacity(0.85))
                             .lineLimit(2)
                     }
+                    Spacer(minLength: 4)
+                    button("Commencer", fill: Herbier.red, action: content.review)
                 }
-                Spacer(minLength: 4)
-                button("Commencer", fill: Herbier.red, action: content.review)
             }
-            .padding(.horizontal, 26).padding(.vertical, 16)
-            .herbierBox(Herbier.red)
+            .padding(.horizontal, 26).padding(.vertical, reviewCollapsed ? 9 : 16)
+            .herbierBox(Herbier.red, folded: reviewCollapsed)
             .overlay(alignment: .topTrailing) {
-                if width >= 1180 {
+                if width >= 1180, !reviewCollapsed {
                     HerbierPrint(file: "herbier-planche.png", width: 130).rotationEffect(.degrees(4)).padding(.top, 54).padding(.trailing, 14)
                 }
             }

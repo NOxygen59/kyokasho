@@ -72,7 +72,8 @@ struct LibraryView: View {
     @AppStorage(ThemeScene.patternsKey) private var patternsEnabled = true
     /// Accueil illustré : livres retirés de « Reprendre », et liste descendue (les cartes du bas se rangent).
     @AppStorage(ResumeRow.dismissedKey) private var resumeDismissed = ""
-    @State private var homeScrolled = false
+    /// Non observé ici : le défilement ne redessine que les cartes du bas, jamais toute la page (saccades, recette 1.8.0).
+    @State private var homeScroll = HomeScroll()
     @AppStorage(ResumeRow.collapsedKey) private var resumeCollapsed = false
     @AppStorage(HomeDock.reviewCollapsedKey) private var reviewCollapsed = false
     private static let pagePosition = "page"
@@ -527,7 +528,6 @@ struct LibraryView: View {
             if home == .corbeau { CorbeauDock(content: homeContent, width: width).padding(.horizontal, 6) } else if home == .tokyo { TokyoDock(content: homeContent).padding(.horizontal, 6) } else if home == .sceau { SceauDock(content: homeContent).padding(.horizontal, 6) } else if home == .estampe { EstampeDock(content: homeContent, width: width).padding(.horizontal, 6) } else if home == .herbier { HerbierDock(content: homeContent, width: width).padding(.horizontal, 6) } else { ArchDock(look: home, content: homeContent, width: width) }
         }
             .padding(.horizontal, 6).padding(.bottom, 34)
-            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
     }
 
     private func homeLook(width: CGFloat) -> HomeLook? {
@@ -1075,7 +1075,7 @@ struct LibraryView: View {
                                 guard space == displayedSpace else { return }
                                 if tracksScroll, let page = frames[Self.pagePosition] {
                                     let scrolled = page.minY < -30
-                                    if scrolled != homeScrolled { homeScrolled = scrolled }
+                                    if scrolled != homeScroll.hidden { homeScroll.hidden = scrolled }
                                 }
                                 // Tout en haut : rien à retrouver. Revenir sur la première carte cacherait son titre de section.
                                 if let grid = frames[Self.gridPosition], grid.minY > -1 {
@@ -1104,15 +1104,14 @@ struct LibraryView: View {
                 .opacity(0.25 + 0.75 * folderProgress)
                 .scaleEffect(reduceMotion ? 1 : 1 + (folderEntering ? -0.05 : 0.05) * (1 - folderProgress), anchor: .top)
                 .overlay(alignment: .bottom) {
-                    if let home, home.hasDock, showsHomeCards, !homeScrolled { homeDock(home, width: width) }
-                    if let scene, showsHomeCards, !homeScrolled {
+                    if let home, home.hasDock, showsHomeCards { homeDock(home, width: width).modifier(HidesOnScroll(scroll: homeScroll)) }
+                    if let scene, showsHomeCards {
                         HomeDock(scene: scene, documents: resumeItems, reviewCount: space == .manga ? nil : review.counts.total,
                                  width: width, review: { showReview = true })
                             .padding(.horizontal, 6).padding(.bottom, 34)
-                            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                            .modifier(HidesOnScroll(scroll: homeScroll))
                     }
                 }
-                .animation(.easeOut(duration: 0.22), value: homeScrolled)
                 if monitorColumn {
                     ResourceMonitorPanel(expandsDown: true, fillsWidth: true, showsActivities: model.openDocumentId == nil)
                         .frame(width: Self.monitorWidth)
@@ -1412,9 +1411,6 @@ struct LibraryView: View {
             Button {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { ChatWindow.shared.documentId = document.id }
             } label: { Label("Discuter du livre", systemImage: "bubble.left.and.bubble.right") }
-        } else if chatModelInstalled {
-            Label("Chat après lecture OvisOCR2 (\(DocumentKnowledge.readCount(document))/\(document.pageCount))",
-                  systemImage: "text.book.closed")
         }
         if document.capabilities.study {
             Button {
@@ -1465,7 +1461,7 @@ struct LibraryView: View {
                 } label: { Label("Exporter…", systemImage: "square.and.arrow.up") }
                 Button {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { exportingOvis = document }
-                } label: { Label("Lectures OvisOCR2…", systemImage: "doc.plaintext") }
+                } label: { Label("Lectures IA…", systemImage: "doc.plaintext") }
             } label: { Label("Exporter", systemImage: "square.and.arrow.up") }
         }
         Divider()

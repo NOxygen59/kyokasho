@@ -85,7 +85,7 @@ struct DocumentAnalysisSheet: View {
             .confirmationDialog("Accepter les corrections de l'IA ?", isPresented: $confirmOvisAll) {
                 Button("Corriger tout le document") { service.applyOvisToDocument(document, model: model) }
             } message: {
-                Text("Seules les pages déjà lues par OvisOCR2 sont utilisées. Les lignes corrigées à la main et celles qui ressemblent à des formules sont conservées. La comparaison reste automatique : vérifie ensuite les passages importants sur la page originale.")
+                Text("Seules les pages déjà lues par l'IA sont utilisées. Les lignes corrigées à la main et celles qui ressemblent à des formules sont conservées. La comparaison reste automatique : vérifie ensuite les passages importants sur la page originale.")
             }
             .confirmationDialog(removingTranslation.map { $0 == .french ? String(localized: "Supprimer la traduction en français ?") : String(localized: "Supprimer la traduction en anglais ?") } ?? "",
                                 isPresented: Binding(get: { removingTranslation != nil }, set: { if !$0 { removingTranslation = nil } }),
@@ -100,7 +100,7 @@ struct DocumentAnalysisSheet: View {
                     }
                 }
             } message: {
-                Text("Toutes les pages traduites dans cette langue sont effacées de l'appareil (une traduction exportée ailleurs n'est pas touchée). Les lectures OvisOCR2, l'analyse et l'autre langue restent. On peut retraduire plus tard.")
+                Text("Toutes les pages traduites dans cette langue sont effacées de l'appareil (une traduction exportée ailleurs n'est pas touchée). Les lectures IA, l'analyse et l'autre langue restent. On peut retraduire plus tard.")
             }
         }
     }
@@ -153,7 +153,7 @@ struct DocumentAnalysisSheet: View {
         } header: {
             Text("Corrections du texte")
         } footer: {
-            Text("\(read) page(s) sur \(document.pageCount) déjà lues par OvisOCR2. Utilise uniquement ces lectures enregistrées ; aucun nouveau scan n'est lancé. Les formules et tes retouches manuelles sont exclues.")
+            Text("\(read) page(s) sur \(document.pageCount) déjà lues par l'IA. Utilise uniquement ces lectures enregistrées ; aucun nouveau scan n'est lancé. Les formules et tes retouches manuelles sont exclues.")
         }
     }
 
@@ -291,7 +291,7 @@ struct DocumentAnalysisSheet: View {
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 if let run = report.runs?.last { Text(Self.describe(run, document: document)).font(.caption.weight(.semibold)) }
-                Text("Choix conseillé : la lecture d'OvisOCR2, sauf si deux autres lectures s'accordent contre elle ; sans OvisOCR2, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. Ton OCR habituel reste le texte de base ; tu peux aussi choisir un autre moteur pour ce document (lecteur → « … » → réglages de ce document).")
+                Text("Choix conseillé : la lecture de l'IA, sauf si deux autres lectures s'accordent contre elle ; sans elle, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. Ton OCR habituel reste le texte de base ; tu peux aussi choisir un autre moteur pour ce document (lecteur → « … » → réglages de ce document).")
             }
         }
         if let images = report.imageText, !images.isEmpty {
@@ -305,7 +305,7 @@ struct DocumentAnalysisSheet: View {
             } header: {
                 Text("Texte vu dans les images")
             } footer: {
-                Text("PDF à texte intégré : lignes qu'OvisOCR2 lit en plus, en général dans les illustrations. Le texte complet s'affiche dans la mise en page IA du panneau Texte.")
+                Text("PDF à texte intégré : lignes que l'IA lit en plus, en général dans les illustrations. Le texte complet s'affiche dans la mise en page IA du panneau Texte.")
             }
         }
         let worst = report.pages.values.filter { $0.lines - $0.unchecked > 0 }

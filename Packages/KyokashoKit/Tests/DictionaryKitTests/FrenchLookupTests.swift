@@ -86,6 +86,18 @@ final class FrenchLookupTests: XCTestCase {
         XCTAssertNil(FrenchLookup.redirects(#"[{"type":"structured-content","content":"x"}]"#))
     }
     /// Revue R2 Codex : un mot mixte (lettre latine collée à du japonais) reste une recherche japonaise.
+    /// Recette 1.8.0 : sans dictionnaire français, un mot touché donnait sa première lettre et sa lecture japonaise.
+    func testLatinWordIsFoundWholeOrNotAtAll() throws {
+        let rows: [[Any]] = [["w", "ダブリュー", "", "", 0, ["x"], 1, ""], ["wall", "ウォール", "", "", 0, ["x"], 2, ""],
+                             ["USB", "ユーエスビー", "", "", 0, ["x"], 3, ""]]
+        try DictionaryImporter(database: db).importDictionary(at: try FakeDictionary.make(title: "Lettres", terms: rows))
+        translator.invalidate()
+        XCTAssertEqual(try translator.findTerms("window frame"), [], "jamais la lettre seule")
+        XCTAssertEqual(try translator.findTerms("wall, floor").map(\.expression), ["wall"])
+        XCTAssertEqual(try translator.findTerms("USB").map(\.expression), ["USB"])
+        XCTAssertEqual(try translator.findTerms("w").map(\.expression), ["w"])
+    }
+
     func testMixedLatinJapaneseTokenStaysJapanese() {
         XCTAssertFalse(FrenchLookup.isFrenchQuery("A列の"))
         XCTAssertFalse(FrenchLookup.isFrenchQuery("Tシャツを着る"))

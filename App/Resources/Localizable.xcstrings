@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Fais d'abord lire au moins une page de ce livre par l'IA.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Have the AI read at least one page of this book first."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fais d'abord lire au moins une page de ce livre par l'IA."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先让 AI 阅读本书的至少一页。"
+          }
+        }
+      }
+    },
     "Treize accueils de thème, chacun avec sa mise en page, et un film court au lancement.": {
       "localizations": {
         "en": {
@@ -3093,11 +3115,11 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "仍然重复：已保留原文本。" } }
       }
     },
-    "Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture. L'ancien texte est gardé si le nouveau ne vaut pas mieux. Pendant une relance, laisse l'app ouverte.": {
+    "Repère les pages où l'IA ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture. L'ancien texte est gardé si le nouveau ne vaut pas mieux. Pendant une relance, laisse l'app ouverte.": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Finds pages where OvisOCR2 or the translation repeated the same word or sentence. The reading of pages corrected by hand is not examined. The old text is kept if the new one is no better. Keep the app open while pages are being redone." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Repère les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture. L'ancien texte est gardé si le nouveau ne vaut pas mieux. Pendant une relance, laisse l'app ouverte." } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "查找 OvisOCR2 或翻译重复同一个词或同一句话的页面。手动修正过的页面不检查其识别结果。如果新文本没有改善，将保留原文本。重做期间请保持应用打开。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Finds pages where the AI or the translation repeated the same word or sentence. The reading of pages corrected by hand is not examined. The old text is kept if the new one is no better. Keep the app open while pages are being redone." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Repère les pages où l'IA ou la traduction a répété le même mot ou la même phrase. Les pages corrigées à la main ne sont pas examinées pour leur lecture. L'ancien texte est gardé si le nouveau ne vaut pas mieux. Pendant une relance, laisse l'app ouverte." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "查找 AI 或翻译重复同一个词或同一句话的页面。手动修正过的页面不检查其识别结果。如果新文本没有改善，将保留原文本。重做期间请保持应用打开。" } }
       }
     },
     "Le rapport d'analyse n'a pas pu être enregistré.": {
@@ -3156,11 +3178,11 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "本文档中找不到这些页：%@。请核对页面上印的页码。" } }
       }
     },
-    "Pas encore de lecture OvisOCR2 pour : %@. Relance sa lecture dans l'onglet Texte.": {
+    "Pas encore de lecture IA pour : %@. Relance sa lecture dans l'onglet Texte.": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "No OvisOCR2 reading yet for: %@. Run its reading again in the Text tab." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Pas encore de lecture OvisOCR2 pour : %@. Relance sa lecture dans l'onglet Texte." } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "尚无 OvisOCR2 识别结果：%@。请在“文本”标签中重新识别。" } }
+        "en": { "stringUnit": { "state": "translated", "value": "No AI reading yet for: %@. Run its reading again in the Text tab." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Pas encore de lecture IA pour : %@. Relance sa lecture dans l'onglet Texte." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "尚无 AI 识别结果：%@。请在“文本”标签中重新识别。" } }
       }
     },
     "La feuille de partage n'a pas pu s'ouvrir. Réessaie.": {
@@ -4566,24 +4588,24 @@
         }
       }
     },
-    "Mise en page IA (OvisOCR2) · page %@": {
+    "Mise en page IA · page %@": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mise en page IA (OvisOCR2) · page %@"
+            "value": "Mise en page IA · page %@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI layout (OvisOCR2) · page %@"
+            "value": "AI layout · page %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI 排版（OvisOCR2）· 第 %@ 页"
+            "value": "AI 排版· 第 %@ 页"
           }
         }
       }
@@ -14114,24 +14136,24 @@
         }
       }
     },
-    "%lld page(s) sur %lld déjà lues par OvisOCR2. Utilise uniquement ces lectures enregistrées ; aucun nouveau scan n'est lancé. Les formules et tes retouches manuelles sont exclues.": {
+    "%lld page(s) sur %lld déjà lues par l'IA. Utilise uniquement ces lectures enregistrées ; aucun nouveau scan n'est lancé. Les formules et tes retouches manuelles sont exclues.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld of %lld page(s) already read by OvisOCR2. Only these saved readings are used; no new scan is started. Formulas and your manual edits are excluded."
+            "value": "%lld of %lld page(s) already read by the AI. Only these saved readings are used; no new scan is started. Formulas and your manual edits are excluded."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld page(s) sur %lld déjà lues par OvisOCR2. Utilise uniquement ces lectures enregistrées ; aucun nouveau scan n'est lancé. Les formules et tes retouches manuelles sont exclues."
+            "value": "%lld page(s) sur %lld déjà lues par l'IA. Utilise uniquement ces lectures enregistrées ; aucun nouveau scan n'est lancé. Les formules et tes retouches manuelles sont exclues."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 已读取 %lld / %lld 页。仅使用这些已保存的识别结果，不会启动新的扫描。公式和你的手动修改不在其中。"
+            "value": "AI 已读取 %lld / %lld 页。仅使用这些已保存的识别结果，不会启动新的扫描。公式和你的手动修改不在其中。"
           }
         }
       }
@@ -17502,28 +17524,6 @@
         }
       }
     },
-    "Attends la fin de la lecture OvisOCR2 : %lld/%lld pages.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wait for the OvisOCR2 reading to finish: %lld/%lld pages."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attends la fin de la lecture OvisOCR2 : %lld/%lld pages."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请等待 OvisOCR2 识别完成：%lld/%lld 页。"
-          }
-        }
-      }
-    },
     "Aucun": {
       "localizations": {
         "en": {
@@ -18008,24 +18008,24 @@
         }
       }
     },
-    "Aucune différence : OvisOCR2 lit la même chose.": {
+    "Aucune différence : l'IA lit la même chose.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No difference: OvisOCR2 reads the same thing."
+            "value": "No difference: the AI reads the same thing."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune différence : OvisOCR2 lit la même chose."
+            "value": "Aucune différence : l'IA lit la même chose."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有差异：OvisOCR2 读取结果相同。"
+            "value": "没有差异：AI 读取结果相同。"
           }
         }
       }
@@ -18096,24 +18096,24 @@
         }
       }
     },
-    "Aucune page de ce livre n'a encore été lue par OvisOCR2.": {
+    "Aucune page de ce livre n'a encore été lue par l'IA.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No page of this book has been read by OvisOCR2 yet."
+            "value": "No page of this book has been read by the AI yet."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucune page de ce livre n'a encore été lue par OvisOCR2."
+            "value": "Aucune page de ce livre n'a encore été lue par l'IA."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 尚未读取这本书的任何页面。"
+            "value": "AI 尚未读取这本书的任何页面。"
           }
         }
       }
@@ -20222,24 +20222,24 @@
         }
       }
     },
-    "Pose une question sur ce livre ou sur un mot. Je chercherai les passages lus par OvisOCR2 et citerai leurs pages ; sinon, je répondrai avec mes connaissances générales en le signalant." : {
+    "Pose une question sur ce livre ou sur un mot. Je chercherai les passages lus par l'IA et citerai leurs pages ; sinon, je répondrai avec mes connaissances générales en le signalant." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask a question about this book or a word. I'll look for the passages read by OvisOCR2 and cite their pages; otherwise I'll answer from general knowledge and say so."
+            "value" : "Ask a question about this book or a word. I'll look for the passages read by the AI and cite their pages; otherwise I'll answer from general knowledge and say so."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pose une question sur ce livre ou sur un mot. Je chercherai les passages lus par OvisOCR2 et citerai leurs pages ; sinon, je répondrai avec mes connaissances générales en le signalant."
+            "value" : "Pose une question sur ce livre ou sur un mot. Je chercherai les passages lus par l'IA et citerai leurs pages ; sinon, je répondrai avec mes connaissances générales en le signalant."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请就本书或某个词提问。我会查找 OvisOCR2 读取的段落并注明页码；若没有相关内容，我会用常识回答并加以说明。"
+            "value" : "请就本书或某个词提问。我会查找 AI 读取的段落并注明页码；若没有相关内容，我会用常识回答并加以说明。"
           }
         }
       }
@@ -21300,28 +21300,6 @@
         }
       }
     },
-    "Chat après lecture OvisOCR2 (%lld/%lld)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chat after OvisOCR2 reading (%lld/%lld)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chat après lecture OvisOCR2 (%lld/%lld)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OvisOCR2 识别后聊天（%lld/%lld）"
-          }
-        }
-      }
-    },
     "Chat dans le lecteur": {
       "localizations": {
         "en": {
@@ -22136,24 +22114,24 @@
         }
       }
     },
-    "Choix conseillé : la lecture d'OvisOCR2, sauf si deux autres lectures s'accordent contre elle ; sans OvisOCR2, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. Ton OCR habituel reste le texte de base ; tu peux aussi choisir un autre moteur pour ce document (lecteur → « … » → réglages de ce document).": {
+    "Choix conseillé : la lecture de l'IA, sauf si deux autres lectures s'accordent contre elle ; sans elle, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. Ton OCR habituel reste le texte de base ; tu peux aussi choisir un autre moteur pour ce document (lecteur → « … » → réglages de ce document).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recommended choice: OvisOCR2's reading, unless two other readings agree against it; without OvisOCR2, the majority of readings, or, on a tie, the one your dictionary understands best. Your usual OCR remains the base text; you can also choose another engine for this document (reader → “…” → settings for this document)."
+            "value": "Recommended choice: the AI's reading, unless two other readings agree against it; without the AI, the majority of readings, or, on a tie, the one your dictionary understands best. Your usual OCR remains the base text; you can also choose another engine for this document (reader → “…” → settings for this document)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choix conseillé : la lecture d'OvisOCR2, sauf si deux autres lectures s'accordent contre elle ; sans OvisOCR2, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. Ton OCR habituel reste le texte de base ; tu peux aussi choisir un autre moteur pour ce document (lecteur → « … » → réglages de ce document)."
+            "value": "Choix conseillé : la lecture de l'IA, sauf si deux autres lectures s'accordent contre elle ; sans elle, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. Ton OCR habituel reste le texte de base ; tu peux aussi choisir un autre moteur pour ce document (lecteur → « … » → réglages de ce document)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "推荐选择：采用 OvisOCR2 的识别结果，除非另外两种结果一致反对；没有 OvisOCR2 时，采用多数结果，平局时采用你的词典最能理解的结果。你常用的 OCR 仍是基础文本；也可为此文档选择其他引擎（阅读器 →“…”→ 此文档的设置）。"
+            "value": "推荐选择：采用 AI 的识别结果，除非另外两种结果一致反对；没有 AI 时，采用多数结果，平局时采用你的词典最能理解的结果。你常用的 OCR 仍是基础文本；也可为此文档选择其他引擎（阅读器 →“…”→ 此文档的设置）。"
           }
         }
       }
@@ -22620,24 +22598,24 @@
         }
       }
     },
-    "Compte plusieurs minutes par page sur un Mac Intel. Le processeur tourne à fond et les ventilateurs s'entendent : c'est normal. Pour arrêter, touche la pastille OvisOCR2 en bas à gauche.": {
+    "Compte plusieurs minutes par page sur un Mac Intel. Le processeur tourne à fond et les ventilateurs s'entendent : c'est normal. Pour arrêter, touche la pastille « Lecture IA » en bas à gauche.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Expect several minutes per page on an Intel Mac. The processor runs flat out and you will hear the fans: this is normal. To stop, tap the OvisOCR2 pill at the bottom left."
+            "value": "Expect several minutes per page on an Intel Mac. The processor runs flat out and you will hear the fans: this is normal. To stop, tap the “AI reading” pill at the bottom left."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compte plusieurs minutes par page sur un Mac Intel. Le processeur tourne à fond et les ventilateurs s'entendent : c'est normal. Pour arrêter, touche la pastille OvisOCR2 en bas à gauche."
+            "value": "Compte plusieurs minutes par page sur un Mac Intel. Le processeur tourne à fond et les ventilateurs s'entendent : c'est normal. Pour arrêter, touche la pastille « Lecture IA » en bas à gauche."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Intel Mac 上每页需要几分钟。处理器全速运行，风扇声音会很大，这是正常的。要停止，请点按左下角的 OvisOCR2 标签。"
+            "value": "在 Intel Mac 上每页需要几分钟。处理器全速运行，风扇声音会很大，这是正常的。要停止，请点按左下角的 AI 标签。"
           }
         }
       }
@@ -23760,28 +23738,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI 更正"
-          }
-        }
-      }
-    },
-    "Corrections OvisOCR2": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OvisOCR2 corrections"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corrections OvisOCR2"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OvisOCR2 更正"
           }
         }
       }
@@ -26602,24 +26558,24 @@
         }
       }
     },
-    "Efface les résultats des moteurs OCR et leurs corrections manuelles ; la fiabilité du document devra être recalculée. Les lectures OvisOCR2, leurs traductions, les PDF, notes et cartes restent conservés.": {
+    "Efface les résultats des moteurs OCR et leurs corrections manuelles ; la fiabilité du document devra être recalculée. Les lectures IA, leurs traductions, les PDF, notes et cartes restent conservés.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erases the OCR engines' results and their manual corrections; the document's reliability will have to be recalculated. OvisOCR2 readings, their translations, PDFs, notes and cards are kept."
+            "value": "Erases the OCR engines' results and their manual corrections; the document's reliability will have to be recalculated. AI readings, their translations, PDFs, notes and cards are kept."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Efface les résultats des moteurs OCR et leurs corrections manuelles ; la fiabilité du document devra être recalculée. Les lectures OvisOCR2, leurs traductions, les PDF, notes et cartes restent conservés."
+            "value": "Efface les résultats des moteurs OCR et leurs corrections manuelles ; la fiabilité du document devra être recalculée. Les lectures IA, leurs traductions, les PDF, notes et cartes restent conservés."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清除 OCR 引擎的结果及其手动更正；需要重新计算文档可靠度。OvisOCR2 识别结果、其译文、PDF、笔记和卡片都会保留。"
+            "value": "清除 OCR 引擎的结果及其手动更正；需要重新计算文档可靠度。AI 识别结果、其译文、PDF、笔记和卡片都会保留。"
           }
         }
       }
@@ -28098,24 +28054,24 @@
         }
       }
     },
-    "Lectures OvisOCR2…": {
+    "Lectures IA…": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 readings…"
+            "value": "AI readings…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lectures OvisOCR2…"
+            "value": "Lectures IA…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 识别结果……"
+            "value": "AI 识别结果……"
           }
         }
       }
@@ -28186,46 +28142,46 @@
         }
       }
     },
-    "Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans ce livre, puis ouvre la fenêtre de partage. Le fichier contient le texte de ton livre : ne le publie pas.": {
+    "Crée un seul fichier texte avec tout ce que l'IA a lu dans ce livre, puis ouvre la fenêtre de partage. Le fichier contient le texte de ton livre : ne le publie pas.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Creates a single text file with everything OvisOCR2 read in this book, then opens the share sheet. The file contains your book's text: do not publish it."
+            "value": "Creates a single text file with everything the AI read in this book, then opens the share sheet. The file contains your book's text: do not publish it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Crée un seul fichier texte avec tout ce qu'OvisOCR2 a lu dans ce livre, puis ouvre la fenêtre de partage. Le fichier contient le texte de ton livre : ne le publie pas."
+            "value": "Crée un seul fichier texte avec tout ce que l'IA a lu dans ce livre, puis ouvre la fenêtre de partage. Le fichier contient le texte de ton livre : ne le publie pas."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将 OvisOCR2 在本书中识别的全部内容生成一个文本文件，然后打开分享窗口。该文件包含你书中的文字：请勿公开。"
+            "value": "将 AI 在本书中识别的全部内容生成一个文本文件，然后打开分享窗口。该文件包含你书中的文字：请勿公开。"
           }
         }
       }
     },
-    "OvisOCR2 n'a encore lu aucune page de ce livre : rien à extraire.": {
+    "L'IA n'a encore lu aucune page de ce livre : rien à extraire.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 has not read any page of this book yet: nothing to extract."
+            "value": "The AI has not read any page of this book yet: nothing to extract."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 n'a encore lu aucune page de ce livre : rien à extraire."
+            "value": "L'IA n'a encore lu aucune page de ce livre : rien à extraire."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 尚未识别本书的任何页面：没有可提取的内容。"
+            "value": "AI 尚未识别本书的任何页面：没有可提取的内容。"
           }
         }
       }
@@ -30694,24 +30650,24 @@
         }
       }
     },
-    "Guide les prochaines lectures OvisOCR2 et corrige les confusions d'écriture connues. Les pages déjà enregistrées ne sont pas rescannées ; rouvre le livre pour actualiser leur affichage.": {
+    "Guide les prochaines lectures IA et corrige les confusions d'écriture connues. Les pages déjà enregistrées ne sont pas rescannées ; rouvre le livre pour actualiser leur affichage.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guides the next OvisOCR2 readings and fixes known script confusions. Pages already saved are not rescanned; reopen the book to refresh their display."
+            "value": "Guides the next AI readings and fixes known script confusions. Pages already saved are not rescanned; reopen the book to refresh their display."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guide les prochaines lectures OvisOCR2 et corrige les confusions d'écriture connues. Les pages déjà enregistrées ne sont pas rescannées ; rouvre le livre pour actualiser leur affichage."
+            "value": "Guide les prochaines lectures IA et corrige les confusions d'écriture connues. Les pages déjà enregistrées ne sont pas rescannées ; rouvre le livre pour actualiser leur affichage."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "引导之后的 OvisOCR2 识别，并修正已知的文字混淆。已保存的页面不会重新扫描；重新打开书即可刷新显示。"
+            "value": "引导之后的 AI 识别，并修正已知的文字混淆。已保存的页面不会重新扫描；重新打开书即可刷新显示。"
           }
         }
       }
@@ -33224,24 +33180,24 @@
         }
       }
     },
-    "L'IA choisie lit les pages déjà lues par OvisOCR2 et propose les termes du métier, avec lecture et sens dans la langue choisie. Environ 20 à 40 s par page ; branche l'iPad pour un livre entier.": {
+    "L'IA choisie lit les pages déjà lues par l'IA et propose les termes du métier, avec lecture et sens dans la langue choisie. Environ 20 à 40 s par page ; branche l'iPad pour un livre entier.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The chosen AI reads pages already read by OvisOCR2 and suggests trade terms, with reading and meaning in the chosen language. About 20 to 40 s per page; plug in the iPad for a whole book."
+            "value": "The chosen AI reads pages already read by the AI and suggests trade terms, with reading and meaning in the chosen language. About 20 to 40 s per page; plug in the iPad for a whole book."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'IA choisie lit les pages déjà lues par OvisOCR2 et propose les termes du métier, avec lecture et sens dans la langue choisie. Environ 20 à 40 s par page ; branche l'iPad pour un livre entier."
+            "value": "L'IA choisie lit les pages déjà lues par l'IA et propose les termes du métier, avec lecture et sens dans la langue choisie. Environ 20 à 40 s par page ; branche l'iPad pour un livre entier."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所选 AI 读取 OvisOCR2 已读的页面，并提出专业术语，附读音和所选语言的释义。每页约 20 到 40 秒；处理整本书请接通 iPad 电源。"
+            "value": "所选 AI 读取 AI 已读的页面，并提出专业术语，附读音和所选语言的释义。每页约 20 到 40 秒；处理整本书请接通 iPad 电源。"
           }
         }
       }
@@ -33664,24 +33620,24 @@
         }
       }
     },
-    "La page demandée n'a pas encore de lecture OvisOCR2 disponible. Relance sa lecture dans l'onglet Texte, puis réessaie.": {
+    "La page demandée n'a pas encore de lecture IA disponible. Relance sa lecture dans l'onglet Texte, puis réessaie.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The requested page has no OvisOCR2 reading available yet. Rerun its reading in the Text tab, then try again."
+            "value": "The requested page has no AI reading available yet. Rerun its reading in the Text tab, then try again."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La page demandée n'a pas encore de lecture OvisOCR2 disponible. Relance sa lecture dans l'onglet Texte, puis réessaie."
+            "value": "La page demandée n'a pas encore de lecture IA disponible. Relance sa lecture dans l'onglet Texte, puis réessaie."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所请求的页面还没有可用的 OvisOCR2 识别结果。请在文本标签页中重新识别，然后再试。"
+            "value": "所请求的页面还没有可用的 AI 识别结果。请在文本标签页中重新识别，然后再试。"
           }
         }
       }
@@ -33730,24 +33686,24 @@
         }
       }
     },
-    "La page revient à ce que l'OCR et OvisOCR2 avaient lu, sans rien relancer.": {
+    "La page revient à ce que l'OCR et l'IA avaient lu, sans rien relancer.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The page goes back to what OCR and OvisOCR2 read, without running anything again."
+            "value": "The page goes back to what OCR and the AI read, without running anything again."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La page revient à ce que l'OCR et OvisOCR2 avaient lu, sans rien relancer."
+            "value": "La page revient à ce que l'OCR et l'IA avaient lu, sans rien relancer."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "页面将恢复为 OCR 和 OvisOCR2 读取的内容，不会重新识别。"
+            "value": "页面将恢复为 OCR 和 AI 读取的内容，不会重新识别。"
           }
         }
       }
@@ -35270,28 +35226,6 @@
         }
       }
     },
-    "Lecture OvisOCR2": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OvisOCR2 reading"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lecture OvisOCR2"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OvisOCR2 识别"
-          }
-        }
-      }
-    },
     "Lecture OvisOCR2 : un bandeau annonce qu'elle sera longue, et l'analyse d'un document peut s'arrêter depuis la liste des IA.": {
       "localizations": {
         "en": {
@@ -35314,24 +35248,24 @@
         }
       }
     },
-    "Lecture OvisOCR2 en cours : ça va prendre beaucoup de temps": {
+    "Lecture IA en cours : ça va prendre beaucoup de temps": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 is reading: this will take a long time"
+            "value": "The AI is reading: this will take a long time"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lecture OvisOCR2 en cours : ça va prendre beaucoup de temps"
+            "value": "Lecture IA en cours : ça va prendre beaucoup de temps"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 正在阅读：这会花很长时间"
+            "value": "AI 正在阅读：这会花很长时间"
           }
         }
       }
@@ -35578,24 +35512,24 @@
         }
       }
     },
-    "Lectures OvisOCR2": {
+    "Lectures IA": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 readings"
+            "value": "AI readings"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lectures OvisOCR2"
+            "value": "Lectures IA"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 识别结果"
+            "value": "AI 识别结果"
           }
         }
       }
@@ -36326,24 +36260,24 @@
         }
       }
     },
-    "Lire les nouvelles pages avec OvisOCR2": {
+    "Lire les nouvelles pages avec l'IA": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read new pages with OvisOCR2"
+            "value": "Read new pages with the AI"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lire les nouvelles pages avec OvisOCR2"
+            "value": "Lire les nouvelles pages avec l'IA"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用 OvisOCR2 识别新页面"
+            "value": "用 AI 识别新页面"
           }
         }
       }
@@ -40990,24 +40924,24 @@
         }
       }
     },
-    "OvisOCR2 lit la page %lld sur %lld… (quelques dizaines de secondes par page)": {
+    "L'IA lit la page %lld sur %lld… (quelques dizaines de secondes par page)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 is reading page %lld of %lld… (a few tens of seconds per page)"
+            "value": "The AI is reading page %lld of %lld… (a few tens of seconds per page)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 lit la page %lld sur %lld… (quelques dizaines de secondes par page)"
+            "value": "L'IA lit la page %lld sur %lld… (quelques dizaines de secondes par page)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 正在读取第 %lld / %lld 页……（每页几十秒）"
+            "value": "AI 正在读取第 %lld / %lld 页……（每页几十秒）"
           }
         }
       }
@@ -41056,24 +40990,24 @@
         }
       }
     },
-    "OvisOCR2 relira la page et ses corrections manuelles seront remplacées.": {
+    "L'IA relira la page et ses corrections manuelles seront remplacées.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 will reread the page and your manual corrections will be replaced."
+            "value": "The AI will reread the page and your manual corrections will be replaced."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 relira la page et ses corrections manuelles seront remplacées."
+            "value": "L'IA relira la page et ses corrections manuelles seront remplacées."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "OvisOCR2 将重新读取此页，手动更正将被替换。"
+            "value": "AI 将重新读取此页，手动更正将被替换。"
           }
         }
       }
@@ -41210,24 +41144,24 @@
         }
       }
     },
-    "PDF à texte intégré : lignes qu'OvisOCR2 lit en plus, en général dans les illustrations. Le texte complet s'affiche dans la mise en page IA du panneau Texte.": {
+    "PDF à texte intégré : lignes que l'IA lit en plus, en général dans les illustrations. Le texte complet s'affiche dans la mise en page IA du panneau Texte.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "PDF with embedded text: lines that OvisOCR2 reads in addition, usually in illustrations. The full text appears in the Text panel's AI layout."
+            "value": "PDF with embedded text: lines that the AI reads in addition, usually in illustrations. The full text appears in the Text panel's AI layout."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "PDF à texte intégré : lignes qu'OvisOCR2 lit en plus, en général dans les illustrations. Le texte complet s'affiche dans la mise en page IA du panneau Texte."
+            "value": "PDF à texte intégré : lignes que l'IA lit en plus, en général dans les illustrations. Le texte complet s'affiche dans la mise en page IA du panneau Texte."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "带内嵌文本的 PDF：OvisOCR2 额外读取的行，通常来自插图。完整文本显示在文本面板的 AI 版面中。"
+            "value": "带内嵌文本的 PDF：AI 额外读取的行，通常来自插图。完整文本显示在文本面板的 AI 版面中。"
           }
         }
       }
@@ -45698,28 +45632,6 @@
         }
       }
     },
-    "Relire avec OvisOCR2": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Re-read with OvisOCR2"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Relire avec OvisOCR2"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用 OvisOCR2 重读"
-          }
-        }
-      }
-    },
     "Relire avec l'IA": {
       "localizations": {
         "en": {
@@ -46068,28 +45980,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "缺少必要的配置文件：%@"
-          }
-        }
-      }
-    },
-    "Rescanner": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rescan"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rescanner"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新扫描"
           }
         }
       }
@@ -48668,24 +48558,24 @@
         }
       }
     },
-    "Seules les pages déjà lues par OvisOCR2 sont utilisées. Les lignes corrigées à la main et celles qui ressemblent à des formules sont conservées. La comparaison reste automatique : vérifie ensuite les passages importants sur la page originale.": {
+    "Seules les pages déjà lues par l'IA sont utilisées. Les lignes corrigées à la main et celles qui ressemblent à des formules sont conservées. La comparaison reste automatique : vérifie ensuite les passages importants sur la page originale.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only pages already read by OvisOCR2 are used. Lines corrected by hand and those that look like formulas are kept. The comparison stays automatic: then check important passages on the original page."
+            "value": "Only pages already read by the AI are used. Lines corrected by hand and those that look like formulas are kept. The comparison stays automatic: then check important passages on the original page."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seules les pages déjà lues par OvisOCR2 sont utilisées. Les lignes corrigées à la main et celles qui ressemblent à des formules sont conservées. La comparaison reste automatique : vérifie ensuite les passages importants sur la page originale."
+            "value": "Seules les pages déjà lues par l'IA sont utilisées. Les lignes corrigées à la main et celles qui ressemblent à des formules sont conservées. La comparaison reste automatique : vérifie ensuite les passages importants sur la page originale."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只使用 OvisOCR2 已读取的页面。手动更正的行和看起来像公式的行会保留。比较是自动进行的：重要段落请再核对原始页面。"
+            "value": "只使用 AI 已读取的页面。手动更正的行和看起来像公式的行会保留。比较是自动进行的：重要段落请再核对原始页面。"
           }
         }
       }
@@ -52342,24 +52232,24 @@
         }
       }
     },
-    "Toutes les pages traduites dans cette langue sont effacées de l'appareil (une traduction exportée ailleurs n'est pas touchée). Les lectures OvisOCR2, l'analyse et l'autre langue restent. On peut retraduire plus tard.": {
+    "Toutes les pages traduites dans cette langue sont effacées de l'appareil (une traduction exportée ailleurs n'est pas touchée). Les lectures IA, l'analyse et l'autre langue restent. On peut retraduire plus tard.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All pages translated into this language are erased from the device (a translation exported elsewhere is not touched). OvisOCR2 readings, the analysis and the other language stay. You can translate again later."
+            "value": "All pages translated into this language are erased from the device (a translation exported elsewhere is not touched). AI readings, the analysis and the other language stay. You can translate again later."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toutes les pages traduites dans cette langue sont effacées de l'appareil (une traduction exportée ailleurs n'est pas touchée). Les lectures OvisOCR2, l'analyse et l'autre langue restent. On peut retraduire plus tard."
+            "value": "Toutes les pages traduites dans cette langue sont effacées de l'appareil (une traduction exportée ailleurs n'est pas touchée). Les lectures IA, l'analyse et l'autre langue restent. On peut retraduire plus tard."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所有译成此语言的页面都将从设备上清除（已导出到别处的译文不受影响）。OvisOCR2 识别结果、分析和另一种语言都会保留。之后可重新翻译。"
+            "value": "所有译成此语言的页面都将从设备上清除（已导出到别处的译文不受影响）。AI 识别结果、分析和另一种语言都会保留。之后可重新翻译。"
           }
         }
       }
@@ -53464,24 +53354,24 @@
         }
       }
     },
-    "Un livre entier peut prendre des heures et l'iPad chauffe : c'est normal. Branche-le et laisse l'app ouverte. Pour arrêter, touche la pastille OvisOCR2 en bas à gauche.": {
+    "Un livre entier peut prendre des heures et l'iPad chauffe : c'est normal. Branche-le et laisse l'app ouverte. Pour arrêter, touche la pastille « Lecture IA » en bas à gauche.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A whole book can take hours and the iPad gets warm: this is normal. Plug it in and leave the app open. To stop, tap the OvisOCR2 pill at the bottom left."
+            "value": "A whole book can take hours and the iPad gets warm: this is normal. Plug it in and leave the app open. To stop, tap the “AI reading” pill at the bottom left."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un livre entier peut prendre des heures et l'iPad chauffe : c'est normal. Branche-le et laisse l'app ouverte. Pour arrêter, touche la pastille OvisOCR2 en bas à gauche."
+            "value": "Un livre entier peut prendre des heures et l'iPad chauffe : c'est normal. Branche-le et laisse l'app ouverte. Pour arrêter, touche la pastille « Lecture IA » en bas à gauche."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "整本书可能需要几个小时，iPad 会发热，这是正常的。请接上电源并保持应用打开。要停止，请点按左下角的 OvisOCR2 标签。"
+            "value": "整本书可能需要几个小时，iPad 会发热，这是正常的。请接上电源并保持应用打开。要停止，请点按左下角的 AI 标签。"
           }
         }
       }
@@ -54890,28 +54780,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "文本面板中的“AI 版面”视图。"
-          }
-        }
-      }
-    },
-    "Vérification (OvisOCR2)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check (OvisOCR2)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérification (OvisOCR2)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "检查（OvisOCR2）"
           }
         }
       }
@@ -57776,24 +57644,24 @@
         }
       }
     },
-    "À l'import et à l'ouverture, OvisOCR2 lit les pages non encore enregistrées, si le modèle est installé. Ce texte sert au panneau, aux furigana et au chat ; les pages déjà lues ne sont pas relancées.": {
+    "À l'import et à l'ouverture, l'IA lit les pages non encore enregistrées, si le modèle est installé. Ce texte sert au panneau, aux furigana et au chat ; les pages déjà lues ne sont pas relancées.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "At import and opening, OvisOCR2 reads pages not yet saved, if the model is installed. This text feeds the panel, furigana and chat; pages already read are not run again."
+            "value": "At import and opening, the AI reads pages not yet saved, if the model is installed. This text feeds the panel, furigana and chat; pages already read are not run again."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À l'import et à l'ouverture, OvisOCR2 lit les pages non encore enregistrées, si le modèle est installé. Ce texte sert au panneau, aux furigana et au chat ; les pages déjà lues ne sont pas relancées."
+            "value": "À l'import et à l'ouverture, l'IA lit les pages non encore enregistrées, si le modèle est installé. Ce texte sert au panneau, aux furigana et au chat ; les pages déjà lues ne sont pas relancées."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "导入和打开时，若已安装模型，OvisOCR2 会读取尚未保存的页面。此文本用于面板、振假名和聊天；已读取的页面不会重新运行。"
+            "value": "导入和打开时，若已安装模型，AI 会读取尚未保存的页面。此文本用于面板、振假名和聊天；已读取的页面不会重新运行。"
           }
         }
       }
@@ -60720,50 +60588,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "从“继续”中移除"
-          }
-        }
-      }
-    },
-    "%lld corrections proposées par l'IA": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld corrections proposées par l'IA"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld corrections suggested by the AI"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 建议了 %lld 处更正"
-          }
-        }
-      }
-    },
-    "Voir": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voir"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看"
           }
         }
       }

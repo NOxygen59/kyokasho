@@ -13,7 +13,7 @@ struct AnalysisDurationBanner: View {
     @State private var dismissed = false
 
     private var ovisIsReading: Bool {
-        analysis.progress?.phase == String(localized: "Lecture OvisOCR2")
+        analysis.progress?.phase == String(localized: "Lecture IA")
             || center.jobs.contains { $0.modelId == ModelSpec.ovisocr2.id }
     }
 
@@ -27,13 +27,13 @@ struct AnalysisDurationBanner: View {
                 HStack(spacing: 12) {
                     Image(systemName: "hourglass").font(Atelier.font(22)).foregroundStyle(Atelier.Tint.ai)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Lecture OvisOCR2 en cours : ça va prendre beaucoup de temps").font(.subheadline.weight(.semibold))
+                        Text("Lecture IA en cours : ça va prendre beaucoup de temps").font(.subheadline.weight(.semibold))
                             .foregroundStyle(Atelier.textPrimary)
                         #if targetEnvironment(macCatalyst)
-                        Text("Compte plusieurs minutes par page sur un Mac Intel. Le processeur tourne à fond et les ventilateurs s'entendent : c'est normal. Pour arrêter, touche la pastille OvisOCR2 en bas à gauche.")
+                        Text("Compte plusieurs minutes par page sur un Mac Intel. Le processeur tourne à fond et les ventilateurs s'entendent : c'est normal. Pour arrêter, touche la pastille « Lecture IA » en bas à gauche.")
                             .font(.footnote).foregroundStyle(Atelier.textSecondary)
                         #else
-                        Text("Un livre entier peut prendre des heures et l'iPad chauffe : c'est normal. Branche-le et laisse l'app ouverte. Pour arrêter, touche la pastille OvisOCR2 en bas à gauche.")
+                        Text("Un livre entier peut prendre des heures et l'iPad chauffe : c'est normal. Branche-le et laisse l'app ouverte. Pour arrêter, touche la pastille « Lecture IA » en bas à gauche.")
                             .font(.footnote).foregroundStyle(Atelier.textSecondary)
                         #endif
                     }
