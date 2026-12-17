@@ -16,7 +16,7 @@ def read(path):
 VIEW = read("App/Library/OvisLoopsView.swift")
 SERVICE = read("App/Library/DocumentAnalysisService.swift")
 CHECKS = read("App/Library/LoopChecks.swift")
-RETRY = SERVICE[SERVICE.index("    func retryLoops("):SERVICE.index("    /// Traduit (Qwen3-VL, hors ligne) dans `language`")]
+RETRY = SERVICE[SERVICE.index("    func retryLoops("):SERVICE.index("    /// Traduit (traducteur choisi, hors ligne) dans `language`")]
 
 
 class OvisLoopsWiringTests(unittest.TestCase):
@@ -151,7 +151,7 @@ class OvisLoopsWiringTests(unittest.TestCase):
         steps = ["guard !Task.isCancelled else { break }", "let languages = DocumentAITextStore.translations(", "hasCorrection(",
                  "rawRead(documentId: id, reader: ovis, page: p) != old", "replaceLoop("]
         self.assertEqual(sorted(steps, key=reading.index), steps)
-        translating = RETRY[RETRY.index("Qwen3VLReader().translate("):]
+        translating = RETRY[RETRY.index("translator.translate("):]
         steps = ["guard !Task.isCancelled else { break }", "sourceForTranslation(documentId: id, page: p) == source",
                  "rawRead(documentId: id, reader: item.language, page: p) == old", "replaceLoop("]
         self.assertEqual(sorted(steps, key=translating.index), steps)

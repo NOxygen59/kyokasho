@@ -19,10 +19,10 @@ class LocalModelsChatWiringTests(unittest.TestCase):
         self.assertIn('ModelSpec.isQwen35Family(model.id) ? ["enable_thinking": settings.thinking] : nil', chat)
 
     def test_imported_models_are_listed_everywhere(self):
-        self.assertIn("[.qwen3vl4b, .qwen35chat4b] + LocalModels.specs()", self.read("App/Settings/AIChatSettingsView.swift"))
+        self.assertIn("[.qwen35chat4b] + LocalModels.specs()", self.read("App/Settings/AIChatSettingsView.swift"))
         views = self.read("App/Settings/AIModelViews.swift")
         self.assertIn("ForEach(LocalModels.specs(), id: \\.id) { spec in modelOption(spec, title: spec.title) }", views)
-        self.assertIn("AIChatSettingsStore.models.first { $0.id == selectedModelID } ?? .qwen3vl4b", views)
+        self.assertIn("AIChatSettingsStore.models.first { $0.id == selectedModelID } ?? .qwen35chat4b", views)
         self.assertIn(".union(LocalModels.installed(in: store.root).map(\\.id))", self.read("App/Settings/OCRModelsView.swift"))
         for path in ["App/Settings/StorageUsage.swift", "App/Reader/AITaskCenter.swift", "App/Settings/EnergyMeter.swift"]:
             self.assertIn("LocalModels.specs()", self.read(path), path)

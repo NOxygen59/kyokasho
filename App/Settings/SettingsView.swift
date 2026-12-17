@@ -572,10 +572,8 @@ struct ModelsView: View {
                 Text("De petites pastilles indiquent ce que fait chaque IA. Elles deviennent plus discrètes quand un modèle reste simplement chargé en mémoire.")
             }
             Section {
-                // Mode propriétaire verrouillé : le modèle réservé au chat est caché (PLAN-MODLOC-001, DEC-03).
                 // Recette 1.5.8 (3.3) : les modèles importés ont aussi leur page (chat, mémoire), mode propriétaire ouvert.
-                ForEach([ModelSpec.ovisocr2, .qwen3vl4b, .qwen35chat4b, .glmocr, .ndlocr, .ppocr5]
-                    .filter { ownerUnlocked || $0.id != ModelSpec.qwen35chat4b.id } + (ownerUnlocked ? LocalModels.specs() : [])) { spec in
+                ForEach(ModelSpec.duoModels + [.ovisocr2, .hymt3, .qwen35chat4b, .glmocr, .ndlocr, .ppocr5] + (ownerUnlocked ? LocalModels.specs() : [])) { spec in
                     NavigationLink { AIModelDetailView(spec: spec) } label: { Text(spec.title) }
                 }
             } header: {
@@ -595,6 +593,8 @@ struct ModelsView: View {
             }
             OCRModelsSection(group: .ocr)
             MorphologySection()
+            ReadingKitSection()
+            OCRModelsSection(group: .translate)
             OCRModelsSection(group: .ai)
             OCRModelsSection(group: .layout)
             OCRModelsSection(group: .sharpen)

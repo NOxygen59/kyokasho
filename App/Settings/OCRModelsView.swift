@@ -66,12 +66,11 @@ final class ModelDownloads: ObservableObject {
 /// Réglages → OCR → Modèles.
 /// Réglages → IA et texte des pages → IA et outils hors ligne : un groupe par usage (à quoi ça sert, où ça se règle), « Recommandé » ou « Optionnel ».
 struct OCRModelsSection: View {
-    enum Group { case ocr, ai, layout, sharpen }
+    enum Group { case ocr, ai, translate, layout, sharpen }
 
     let group: Group
     @ObservedObject private var downloads = ModelDownloads.shared
     @State private var deleting: ModelSpec?
-    @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
 
     var body: some View {
         Section {
@@ -82,8 +81,10 @@ struct OCRModelsSection: View {
             case .ai:
                 row(.glmocr, badge: String(localized: "Optionnel"))
                 row(.ovisocr2, badge: String(localized: "Optionnel"))
-                row(.qwen3vl4b, badge: String(localized: "Optionnel · lourd"))
-                if ownerUnlocked { row(.qwen35chat4b, badge: String(localized: "Optionnel · chat")) }
+            case .translate:
+                if PageTranslator.models.filter({ downloads.installed.contains($0.id) }).count > 1 { TranslatorPicker() }
+                row(.hymt3, badge: String(localized: "Optionnel · lourd"))
+                row(.qwen35chat4b, badge: String(localized: "Optionnel"))
             case .layout:
                 ForEach(ModelSpec.layoutModels) { spec in row(spec, badge: String(localized: "Optionnel")) }
             case .sharpen:
@@ -105,9 +106,10 @@ struct OCRModelsSection: View {
     private var header: String {
         switch group {
         case .ocr: return String(localized: "1 · Lire le texte des scans (OCR)")
-        case .ai: return String(localized: "3 · Relire et vérifier avec l'IA")
-        case .layout: return String(localized: "4 · Mise en forme du texte extrait")
-        case .sharpen: return String(localized: "5 · Nettoyer les scans")
+        case .ai: return String(localized: "5 · Relire et vérifier avec l'IA")
+        case .translate: return String(localized: "4 · Traduire les pages")
+        case .layout: return String(localized: "6 · Mise en forme du texte extrait")
+        case .sharpen: return String(localized: "7 · Nettoyer les scans")
         }
     }
 
@@ -116,7 +118,9 @@ struct OCRModelsSection: View {
         case .ocr:
             return String(localized: "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages → Options OCR avancées, ou le bouton du moteur dans le panneau Texte.")
         case .ai:
-            return String(localized: "GLM-OCR relit les lignes douteuses ; OvisOCR2 lit chaque page du livre. Qwen3-VL participe à l'analyse et peut discuter. Qwen3.5-4B est réservé au chat du livre (≈ 3,1 Go à télécharger). Un seul modèle IA est chargé à la fois ; tout reste sur l'iPad.")
+            return String(localized: "GLM-OCR relit les lignes douteuses ; OvisOCR2 est l'ancien lecteur, remplacé par le kit de lecture. Un seul modèle IA est chargé à la fois ; tout reste sur l'iPad.")
+        case .translate:
+            return String(localized: "Hors ligne, une page à la fois. Hy-MT3 se trompe moins ; Qwen3.5 est plus léger et sert aussi au chat du livre.")
         case .layout:
             return String(localized: "Sans modèle, la mise en forme se fait par la géométrie des lignes. Avec un modèle : titres, colonnes, tableaux, légendes repérés sur l'image ; en-têtes et pieds de page écartés. Choix : panneau Texte, mode « Mis en forme » (bouton Géo / PP / YOLO).")
         case .sharpen:
@@ -148,6 +152,9 @@ struct OCRModelsSection: View {
             }
             if let file = spec.mainDownload {
                 Link(destination: file) { Label(Self.short(file), systemImage: "arrow.down.circle").font(.caption2).lineLimit(1) }
+            }
+            if spec.id == ModelSpec.ndlocr.id, downloads.store.hasNDLOCRv1 {
+                Text("L'ancienne version est installée et marche toujours. La nouvelle fait moins de fautes.").font(.caption).foregroundStyle(.secondary)
             }
             if let p = downloads.progress[spec.id] {
                 HStack {

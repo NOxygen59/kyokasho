@@ -9,9 +9,8 @@ import ReaderCore
 import SwiftUI
 import UIKit
 
-/// « Analyser le document entier » : 1) OCR habituel de chaque page, 2) lecture de chaque page par OvisOCR2,
-/// GLM-OCR puis Qwen3-VL-4B (ceux qui sont installés ; un modèle à la fois pour la mémoire, le plus lourd en
-/// dernier), 3) vote ligne par ligne → fiabilité et choix conseillés. Rapport : `Analysis/<id>.json` ; lectures
+/// « Analyser le document entier » : 1) OCR habituel de chaque page, 2) lecture de chaque page par le kit choisi
+/// (`ReadingKit`), puis GLM-OCR à côté de l'ancien OvisOCR2 (un modèle à la fois pour la mémoire), 3) vote ligne par ligne → fiabilité et choix conseillés. Rapport : `Analysis/<id>.json` ; lectures
 /// brutes : `Analysis/<id>/<lecteur>-<page>.md` (une analyse arrêtée reprend là où elle s'était arrêtée).
 /// Lourd par choix : l'écran reste allumé, l'app doit rester ouverte.
 @MainActor
@@ -151,22 +150,20 @@ final class DocumentAnalysisService: ObservableObject {
         revision += 1
     }
 
-    static let useQwenKey = "analysis.useQwen"
-
-    /// Modèles qui liront le document en plus de l'OCR habituel (le plus lourd en dernier). Qwen3-VL-4B seulement
-    /// si l'option est cochée : sur le manuel de l'utilisateur (22/10) il lit moins bien qu'OvisOCR2 (襖 → 桜) pour
-    /// deux fois plus de mémoire (4 Go contre 2,1 Go) et de temps.
+    /// Modèles qui liront le document en plus de l'OCR habituel. `ovisocr2` : le kit choisi, quel qu'il soit.
     static var readers: [String] {
-        // Le kit se suffit : ni GLM-OCR ni Qwen à côté.
-        usesDuo ? [ModelSpec.ovisocr2.id] : voters
+        // Un nouveau kit se suffit : pas de GLM-OCR à côté.
+        switch ReadingKit.current {
+        case .auto, .fast: return [ModelSpec.ovisocr2.id]
+        case .ovis2, nil: return voters
+        }
     }
 
     /// Lecteurs dont les lectures gardées comptent au vote, même s'ils ne sont pas relancés.
     private static var voters: [String] {
         var list: [String] = []
-        if OvisOCR2Reader().isAvailable || usesDuo { list.append(ModelSpec.ovisocr2.id) }
+        if ReadingKit.current != nil { list.append(ModelSpec.ovisocr2.id) }
         if GLMOCREngine().isAvailable { list.append(OCREngineID.glmocr) }
-        if Qwen3VLReader().isAvailable, UserDefaults.standard.bool(forKey: useQwenKey) { list.append(ModelSpec.qwen3vl4b.id) }
         return list
     }
 
@@ -195,12 +192,12 @@ final class DocumentAnalysisService: ObservableObject {
         let reread = options?.reread ?? false
         let ovis = ModelSpec.ovisocr2.id
         // Choix figé au départ : un réglage ou un modèle qui change en route ne change pas de lecteur en plein livre.
-        let duo = Self.usesDuo, voters = Self.voters
+        let kit = ReadingKit.current, voters = Self.voters
         update(id) {
             $0.engines = Array(Set($0.engines + readers)).sorted { a, b in
                 (Self.readers.firstIndex(of: a) ?? 99) < (Self.readers.firstIndex(of: b) ?? 99)
             }
-            $0.recordRun(.init(date: Date(), engines: duo ? readers.map { $0 == ovis ? Self.exchangeReader : $0 } : readers, firstPage: range.lowerBound, lastPage: range.upperBound,
+            $0.recordRun(.init(date: Date(), engines: readers.map { $0 == ovis ? Self.reader(kit ?? .ovis2) : $0 }, firstPage: range.lowerBound, lastPage: range.upperBound,
                                reread: reread))
         }
         progress = Progress(documentId: id, phase: String(localized: "Lecture OCR"), done: 0, total: pages.count, phaseStarted: Date())
@@ -234,13 +231,13 @@ final class DocumentAnalysisService: ObservableObject {
             // 2. Chaque modèle lit toutes les pages, l'un après l'autre (un seul modèle en mémoire).
             for reader in readers {
                 guard let self, !Task.isCancelled else { return }
-                if reader == ovis, duo {
+                if reader == ovis, let kit, kit != .ovis2 {
                     // Toutes les pages, même celles que l'OCR habituel n'a pas pu lire.
-                    let failed = await self.readWithDuo(pages, of: document, url: url, reread: reread, service: service, cpuID: cpuID)
+                    let failed = await self.readWithKit(kit, pages, of: document, url: url, reread: reread, service: service, cpuID: cpuID)
                     errors.merge(failed) { $1 }
                     continue
                 }
-                self.phase(String(localized: "Lecture \(Self.name(reader))"), total: pages.count)
+                self.phase(reader == ovis ? String(localized: "Lecture IA") : String(localized: "Lecture \(Self.name(reader))"), total: pages.count)
                 for p in pages {
                     guard !Task.isCancelled else { break }
                     ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(page: p, total: document.pageCount, stage: .aiReading))
@@ -343,8 +340,8 @@ final class DocumentAnalysisService: ObservableObject {
     /// Dernière relance d'un document, gardée fenêtre fermée.
     @Published private(set) var loopOutcomes: (documentId: String, pages: [Int: LoopOutcome])?
 
-    /// Relance les pages en boucle données (PLAN-OVIS-BOUCLES-001, AV-BOUCLES-02) : OvisOCR2 sur les lectures en boucle,
-    /// vote de ces pages, puis Qwen3-VL sur les traductions. Un nouveau texte ne remplace l'ancien que s'il est bon
+    /// Relance les pages en boucle données (PLAN-OVIS-BOUCLES-001, AV-BOUCLES-02) : le kit sur les lectures en boucle,
+    /// vote de ces pages, puis le traducteur sur les traductions. Un nouveau texte ne remplace l'ancien que s'il est bon
     /// (`DocumentAITextStore.replaceLoop`) ; arrêtée, chaque fichier est l'ancien ou le nouveau, jamais un texte coupé.
     func retryLoops(_ loops: [RepetitionDetector.PageLoop], in document: LibraryDocument, model: AppModel) {
         guard document.capabilities.study, !loops.isEmpty else { return }
@@ -354,16 +351,17 @@ final class DocumentAnalysisService: ObservableObject {
         let pages = loops.filter { $0.sources.contains { $0.reader == ovis } }.map(\.page).sorted()
         let looping = Dictionary(loops.map { ($0.page, Set($0.sources.map(\.reader)).subtracting([ovis])) }, uniquingKeysWith: { $0.union($1) })
         // Relire efface les traductions de la page : jamais sans pouvoir les refaire.
-        if !Qwen3VLReader().isAvailable,
+        let kit = ReadingKit.current ?? .ovis2, translator = PageTranslator.current
+        if translator == nil,
            looping.values.contains(where: { !$0.isEmpty }) || pages.contains(where: { !DocumentAITextStore.translations(documentId: id, page: $0).isEmpty }) {
-            setError(String(localized: "Installe Qwen3-VL-4B : ces pages ont des traductions à refaire."), for: id)
+            setError(String(localized: "Installe un traducteur : ces pages ont des traductions à refaire."), for: id)
             return
         }
         let url = model.storage.url(for: id), choice = model.settings(for: document).ocrEngine
         let service = model.ocr, dictionary = model.dictionary
         let journey = DiagnosticJourney(.analyse, "boucles_relance", ref: DiagnosticCenter.shared.ref(id))
         loopOutcomes = (id, [:])
-        progress = Progress(documentId: id, phase: String(localized: "Lecture \(Self.name(ovis))"), done: 0, total: pages.count, phaseStarted: Date())
+        progress = Progress(documentId: id, phase: String(localized: "Lecture IA"), done: 0, total: pages.count, phaseStarted: Date())
         UIApplication.shared.isIdleTimerDisabled = true
         taskDocumentId = id
         task = Task { [weak self] in
@@ -416,7 +414,7 @@ final class DocumentAnalysisService: ObservableObject {
                     guard !Task.isCancelled else { break }
                     // Deux fois la longueur habituelle : une page vraiment longue ne doit pas passer pour coupée.
                     let text = try await Self.read(ovis, url: url, page: p, maxTokens: min(4096, Self.tokenBudget(ocr) * 2),
-                                                   service: service, documentId: id, antiLoop: true)
+                                                   service: service, documentId: id, kit: kit, antiLoop: true)
                     guard !Task.isCancelled else { break }
                     let languages = DocumentAITextStore.translations(documentId: id, page: p)
                     // Corrigée à la main ou relue ailleurs entre-temps : ce texte-là passe avant le nôtre.
@@ -446,7 +444,7 @@ final class DocumentAnalysisService: ObservableObject {
             // 3. Traductions. Une page à la lecture refusée garde aussi les siennes.
             let todo = LoopRetry.translations(looping: looping, reread: reread, kept: Set(pages).subtracting(reread.keys))
             guard !Task.isCancelled, !todo.isEmpty else { return }
-            self?.phase(String(localized: "Traduction (Qwen3-VL)"), total: todo.count)
+            self?.phase(String(localized: "Traduction"), total: todo.count)
             var missing: Set<Int> = [], written = Set(reread.keys)
             for (k, item) in todo.enumerated() {
                 guard !Task.isCancelled, let language = TranslationLanguage(rawValue: item.language) else { break }
@@ -459,8 +457,9 @@ final class DocumentAnalysisService: ObservableObject {
                     if wasReread ? old != nil : !Self.loops(old) {
                         // Refaite ou supprimée ailleurs depuis la recherche.
                     } else if let source = try DocumentAITextStore.sourceForTranslation(documentId: id, page: p) {
-                        let text = try await Qwen3VLReader().translate(markdown: source, into: language,
-                                                                       glossary: language == .french ? DomainLexicon.shared.glossary : [], antiLoop: true)
+                        guard let translator else { throw OCRError.modelMissing(ModelSpec.hymt3.title) }
+                        let text = try await translator.translate(markdown: source, into: language,
+                                                                  glossary: DomainLexicon.shared.glossary(for: document, into: language), antiLoop: true)
                         guard !Task.isCancelled else { break }
                         // Texte japonais changé pendant la traduction (elle ne lui correspond plus), ou traduction refaite ailleurs.
                         let current = try DocumentAITextStore.sourceForTranslation(documentId: id, page: p) == source
@@ -483,21 +482,21 @@ final class DocumentAnalysisService: ObservableObject {
                 if written.contains(p), !missing.contains(p), !todo[(k + 1)...].contains(where: { $0.page == p }) { outcomes[p] = .fixed }
                 self?.step(done: k + 1)
             }
-            await Qwen3VLReader().unload()
+            await translator?.unload()
         }
     }
 
-    /// Traduit (Qwen3-VL, hors ligne) dans `language` toutes les pages déjà mises en page par OvisOCR2 et pas encore
+    /// Traduit (traducteur choisi, hors ligne) dans `language` toutes les pages déjà lues par l'IA et pas encore
     /// traduites dans cette langue ; même écran de progression que l'analyse (reprise possible).
     func translateAll(_ document: LibraryDocument, into language: TranslationLanguage = .french) {
-        guard progress == nil, Qwen3VLReader().isAvailable else { return }
+        guard progress == nil, let translator = PageTranslator.current else { return }
         let id = document.id
         let pages = (0..<document.pageCount).filter {
             FileManager.default.fileExists(atPath: Self.rawURL(id, ModelSpec.ovisocr2.id, $0).path)
                 && !FileManager.default.fileExists(atPath: Self.rawURL(id, language.rawValue, $0).path)
         }
         guard !pages.isEmpty else { return }
-        progress = Progress(documentId: id, phase: String(localized: "Traduction (Qwen3-VL)"), done: 0, total: pages.count, phaseStarted: Date())
+        progress = Progress(documentId: id, phase: String(localized: "Traduction"), done: 0, total: pages.count, phaseStarted: Date())
         UIApplication.shared.isIdleTimerDisabled = true
         // Toute tâche créée est marquée de son document avant la création : c'est la clé qui borne
         // l'attente de `cancelAndFinish` au bon document (revue DeepSeek constat n°1).
@@ -517,9 +516,9 @@ final class DocumentAnalysisService: ObservableObject {
                 ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(page: p, total: document.pageCount, stage: .translation))
                 guard let md = DocumentAITextStore.read(documentId: id, reader: ModelSpec.ovisocr2.id, page: p) else { continue }
                 do {
-                    let glossary = language == .french ? DomainLexicon.shared.glossary : []
+                    let glossary = DomainLexicon.shared.glossary(for: document, into: language)
                     let translated = try await Diagnostics.measure("traduction (\(language.rawValue)) p. \(p)", "traduction") {
-                        try await Qwen3VLReader().translate(markdown: md, into: language, glossary: glossary)
+                        try await translator.translate(markdown: md, into: language, glossary: glossary)
                     }
                     // BUG-001 : traduction arrêtée = texte partiel, jamais gardé (la page serait comptée traduite).
                     guard !Task.isCancelled else { break }
@@ -527,11 +526,14 @@ final class DocumentAnalysisService: ObservableObject {
                         try DocumentAITextStore.write(translated, documentId: id, reader: language.rawValue, page: p)
                     }
                 } catch {
+                    // Arrêtée : la page n'est ni gardée ni en erreur.
+                    guard !Task.isCancelled else { break }
+                    Diagnostics.failure("traduction_page", zone: .traduction, error: error, documentId: id)
                     self?.lastError = String(localized: "Traduction page \(p + 1) : \(error.localizedDescription)")
                 }
                 self?.step(done: k + 1)
             }
-            await Qwen3VLReader().unload()
+            await translator.unload()
         }
     }
 
@@ -548,7 +550,8 @@ final class DocumentAnalysisService: ObservableObject {
         task.cancel()
         Task {
             await task.value
-            for reader in [ModelSpec.ovisocr2.id, OCREngineID.glmocr, ModelSpec.qwen3vl4b.id] { await Self.unload(reader) }
+            for reader in [ModelSpec.ovisocr2.id, OCREngineID.glmocr] { await Self.unload(reader) }
+            for model in PageTranslator.models { await PageTranslator(model: model).unload() }
         }
     }
 
@@ -585,16 +588,17 @@ final class DocumentAnalysisService: ObservableObject {
 
     nonisolated static func name(_ engine: String) -> String {
         switch engine {
-        case ModelSpec.ovisocr2.id: return "OvisOCR2"
+        case ModelSpec.ovisocr2.id: return "OvisOCR"
         case OCREngineID.glmocr: return "GLM-OCR"
-        case ModelSpec.qwen3vl4b.id: return "Qwen3-VL-4B"
+        case ModelSpec.ovisocr3.id: return "OvisOCR3"
+        case RetiredModel.id: return "Qwen3-VL-4B"  // analyses faites avant son retrait
         case exchangeReader: return "OvisOCR3 + PaddleOCR-VL"
         case "ocr": return "OCR"
         default: return OCREngineID.displayName(engine)
         }
     }
 
-    /// Lecture d'une page par un modèle → texte (Markdown pour OvisOCR2 / Qwen3-VL, lignes pour GLM-OCR).
+    /// Lecture d'une page par un modèle → texte (Markdown pour un kit, lignes pour GLM-OCR).
     /// Longueur maximale d'une lecture : ≈ deux fois le texte que l'OCR a trouvé (Markdown compris). Évite qu'un
     /// modèle qui boucle remplisse la mémoire jusqu'à 4096 jetons.
     static func tokenBudget(_ page: OCRPage) -> Int {
@@ -603,15 +607,13 @@ final class DocumentAnalysisService: ObservableObject {
     }
 
     private static func read(_ reader: String, url: URL, page: Int, maxTokens: Int, service: OCRService, documentId: String,
-                             antiLoop: Bool = false) async throws -> String {
+                             kit: ReadingKit = .ovis2, antiLoop: Bool = false) async throws -> String {
         let rotation = await service.additionalRotation(documentId: documentId, pageIndex: page)
         switch reader {
         case ModelSpec.ovisocr2.id:
-            return try await OvisOCR2Reader(language: OCRTargetLanguage.forDocument(documentId))
-                .read(.pdfPage(url: url, index: page, additionalRotation: rotation), maxTokens: maxTokens, antiLoop: antiLoop)
-        case ModelSpec.qwen3vl4b.id:
-            return try await Qwen3VLReader(language: OCRTargetLanguage.forDocument(documentId))
-                .read(.pdfPage(url: url, index: page, additionalRotation: rotation), maxTokens: maxTokens)
+            // `antiLoop` : relance d'une page en boucle, l'ancienne lecture existe donc toujours.
+            return try await kit.read(.pdfPage(url: url, index: page, additionalRotation: rotation), language: OCRTargetLanguage.forDocument(documentId),
+                                      maxTokens: maxTokens, antiLoop: antiLoop, replacing: antiLoop)
         default:
             let glm = try await service.page(documentId: documentId, url: url, pageIndex: page, engine: OCREngineID.glmocr)
             return glm.lines.map(\.text).joined(separator: "\n")
@@ -620,8 +622,7 @@ final class DocumentAnalysisService: ObservableObject {
 
     private static func unload(_ reader: String) async {
         switch reader {
-        case ModelSpec.ovisocr2.id: await OvisOCR2Reader().unload()
-        case ModelSpec.qwen3vl4b.id: await Qwen3VLReader().unload()
+        case ModelSpec.ovisocr2.id: for kit in [ReadingKit.auto, .ovis2] { await kit.unload() }
         default: await GLMOCREngine.unload()
         }
     }

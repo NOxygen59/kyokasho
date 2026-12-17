@@ -9,7 +9,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Lexique du design d'intérieur (#50, lot D4) : propositions de termes à valider.
-/// - Piste A : Qwen3-VL relève les termes techniques des pages d'un livre déjà lues par OvisOCR2 (une tâche IA,
+/// - Piste A : Qwen3.5 relève les termes techniques des pages d'un livre déjà lues par OvisOCR2 (une tâche IA,
 ///   visible dans « Activité des IA », arrêtable) ; rien ne part en ligne.
 /// - Piste C : import d'un glossaire en tableau (CSV, TSV ou texte « terme | lecture | sens »).
 /// Rien n'entre dans le lexique sans être coché puis « Ajouter ».
@@ -26,10 +26,10 @@ struct LexiconHarvestView: View {
     @State private var pagesDone = 0
     @State private var pagesTotal = 0
     /// Choix de NOxygen59 (recette 1.3.2 (67), D8) : l'IA du relevé et la langue des sens, gardés.
-    @AppStorage("lexique.releve.modele") private var modelID = ModelSpec.qwen3vl4b.id
+    @AppStorage("lexique.releve.modele") private var modelID = ModelSpec.qwen35chat4b.id
     @AppStorage("lexique.releve.langue") private var languageRaw = TermExtractor.Language.french.rawValue
 
-    private var chosenModel: ModelSpec { TermExtractor.models.first { $0.id == modelID } ?? .qwen3vl4b }
+    private var chosenModel: ModelSpec { TermExtractor.models.first { $0.id == RetiredModel.current(modelID) } ?? .qwen35chat4b }
     private var language: TermExtractor.Language { TermExtractor.Language(rawValue: languageRaw) ?? .french }
 
     private static let key = "lexique|releve"
@@ -58,7 +58,7 @@ struct LexiconHarvestView: View {
                     }
                     Picker("IA", selection: $modelID) {
                         ForEach(TermExtractor.models, id: \.id) { spec in
-                            Text(spec.id == ModelSpec.qwen35chat4b.id ? String(localized: "Qwen3.5 4B") : String(localized: "Qwen3-VL 4B"))
+                            Text("Qwen3.5 4B")
                                 + Text(TermExtractor.isAvailable(spec) ? "" : String(localized: " (à télécharger)"))
                         }
                     }

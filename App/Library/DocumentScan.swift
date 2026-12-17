@@ -7,11 +7,11 @@ import OCRKit
 import ReaderCore
 
 extension Notification.Name {
-    /// Une page vient d'être lue par OvisOCR2 (`object` : `DocumentScan.PageRead`).
+    /// Une page vient d'être lue par l'IA (`object` : `DocumentScan.PageRead`).
     static let aiPageRead = Notification.Name("kyokasho.aiPageRead")
 }
 
-/// Lecture IA (OvisOCR2) de tout le document, à l'import et à l'ouverture : seulement les pages **pas encore lues**
+/// Lecture IA (kit choisi) de tout le document, à l'import et à l'ouverture : seulement les pages **pas encore lues**
 /// (fichier `Analysis/<id>/ovisocr2-<page>.md`, le même que l'analyse et la mise en page IA). Tâche de l'app
 /// (`AITaskCenter`) : continue hors du lecteur, pastille avec progression et journal, arrêt confirmé deux fois.
 /// Son texte sert aux furigana (lectures justes), à la mise en page IA et à la vérification.
@@ -24,10 +24,10 @@ enum DocumentScan {
     /// Réglage (page d'OvisOCR2 dans les Réglages) : lecture automatique à l'import et à l'ouverture.
     static let autoKey = "scan.auto"
 
-    /// Lance la lecture si OvisOCR2 est installé et qu'il reste des pages ; rien si elle tourne déjà ou si l'analyse
+    /// Lance la lecture si un kit de lecture est installé et qu'il reste des pages ; rien si elle tourne déjà ou si l'analyse
     /// du document entier (qui lit les mêmes pages) est en cours.
     static func start(_ document: LibraryDocument, url: URL, ocr: OCRService) {
-        guard document.capabilities.study, UserDefaults.standard.object(forKey: autoKey) as? Bool ?? true, OvisOCR2Reader().isAvailable,
+        guard document.capabilities.study, UserDefaults.standard.object(forKey: autoKey) as? Bool ?? true, let kit = ReadingKit.current,
               DocumentAnalysisService.shared.progress?.documentId != document.id else { return }
         let id = document.id
         let pages = (0..<document.pageCount).filter { !FileManager.default.fileExists(atPath: file(id, $0).path) }
@@ -64,8 +64,7 @@ enum DocumentScan {
                     let rotation = await ocr.additionalRotation(documentId: id, pageIndex: page)
                     let text = try await Diagnostics.measure("scan IA p. \(page)", "scan") {
                         try await DiagnosticThreadHook.withContext(documentID: id, page: page, renderKind: .ovisRender) {
-                            try await OvisOCR2Reader(language: language)
-                                .read(.pdfPage(url: url, index: page, additionalRotation: rotation), maxTokens: budget)
+                            try await kit.read(.pdfPage(url: url, index: page, additionalRotation: rotation), language: language, maxTokens: budget)
                         }
                     }
                     // Arrêtée : texte partiel, jamais gardé.

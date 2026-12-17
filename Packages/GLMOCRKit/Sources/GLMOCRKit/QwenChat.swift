@@ -8,7 +8,7 @@ import OCRKit
 import ReaderCore
 import os
 
-/// Conversation avec Qwen3-VL-4B (le seul de nos modèles fait pour discuter ; OvisOCR2 et GLM-OCR ne font que lire).
+/// Conversation avec Qwen3.5-4B ou un modèle importé de sa famille (les modèles de lecture ne font que lire).
 /// `start` charge le modèle et le **garde** tant que la conversation est ouverte (compté comme utilisé : jamais
 /// libéré pour inactivité) ; `stop` le rend et le décharge. Historique repris au démarrage.
 public final class QwenChat: @unchecked Sendable {
@@ -34,7 +34,7 @@ public final class QwenChat: @unchecked Sendable {
         """
 
     /// Lexique du domaine (terme → sens) et lectures sûres (terme → kana), fournis par l'app (lexique modifiable).
-    public var glossary: [(String, String)] = Qwen3VLReader.defaultGlossary
+    public var glossary: [(String, String)] = PageTranslator.defaultGlossary
     public var readings: [String: String] = [:]
 
     private let store: ModelStore
@@ -47,7 +47,7 @@ public final class QwenChat: @unchecked Sendable {
     /// Dernière réponse demandée : elle tient la session, donc le modèle, jusqu'à sa fin, même annulée.
     private var producing: (task: Task<Void, Never>, stopped: OSAllocatedUnfairLock<Bool>)?
 
-    public init(store: ModelStore = .shared, model: ModelSpec = .qwen3vl4b) {
+    public init(store: ModelStore = .shared, model: ModelSpec = .qwen35chat4b) {
         self.store = store
         self.model = model
     }
@@ -57,7 +57,7 @@ public final class QwenChat: @unchecked Sendable {
     /// `settings` : consigne et paramètres choisis pour ce modèle (#37, #45) ; par défaut, ceux d'avant.
     public func start(history: [Message], grounded: Bool = false, settings: AIChatSettings = AIChatSettings()) async throws {
         guard session == nil else { return }
-        guard model.id == ModelSpec.qwen3vl4b.id || ModelSpec.isQwen35Family(model.id) else {
+        guard ModelSpec.isQwen35Family(model.id) else {
             throw OCRError.engineFailed(String(localized: "Ce modèle ne sait pas discuter.", bundle: .main))
         }
         guard isAvailable else { throw OCRError.modelMissing(model.title) }
@@ -82,7 +82,7 @@ public final class QwenChat: @unchecked Sendable {
 
     /// Aide fiable ajoutée à la question (le modèle de 4 milliards invente souvent les lectures, ex. 天井 « あまね ») :
     /// lectures de l'analyseur japonais de l'app (MeCab si installé) et termes du glossaire du manuel présents.
-    public static func hints(for prompt: String, glossary: [(String, String)] = Qwen3VLReader.defaultGlossary,
+    public static func hints(for prompt: String, glossary: [(String, String)] = PageTranslator.defaultGlossary,
                              knownReadings: [String: String] = [:]) -> String? {
         var readings: [String] = []
         // Lectures du lexique d'abord (plus sûres que l'analyseur pour les termes du métier).

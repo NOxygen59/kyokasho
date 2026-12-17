@@ -9,7 +9,7 @@ import SwiftUI
 /// Réglages du chat gardés par modèle dans les préférences (`ai.chat.<modèle>`, donc dans la sauvegarde).
 enum AIChatSettingsStore {
     /// Modèles officiels puis modèles importés (PLAN-MODLOC-001, E3).
-    static var models: [ModelSpec] { [.qwen3vl4b, .qwen35chat4b] + LocalModels.specs() }
+    static var models: [ModelSpec] { [.qwen35chat4b] + LocalModels.specs() }
 
     private static func key(_ modelID: String) -> String { "ai.chat.\(modelID)" }
 
@@ -28,15 +28,14 @@ enum AIChatSettingsStore {
     }
 
     static func name(_ modelID: String) -> String {
-        if let local = LocalModels.name(modelID) { return local }
-        return modelID == ModelSpec.qwen35chat4b.id ? String(localized: "Qwen3.5 4B") : String(localized: "Qwen3-VL 4B")
+        LocalModels.name(modelID) ?? String(localized: "Qwen3.5 4B")
     }
 }
 
 /// Consigne générale et paramètres de chaque modèle de chat (#37, #45), à la manière de Locally : tout est modifiable,
 /// chaque réglage est expliqué, et « Revenir aux réglages de l'app » remet le comportement d'origine.
 struct AIChatSettingsView: View {
-    @State var modelID: String = ModelSpec.qwen3vl4b.id
+    @State var modelID: String = ModelSpec.qwen35chat4b.id
     /// Modèle imposé (ouvert depuis un chat) : pas de sélecteur.
     var fixedModel = false
     @State private var settings = AIChatSettings()

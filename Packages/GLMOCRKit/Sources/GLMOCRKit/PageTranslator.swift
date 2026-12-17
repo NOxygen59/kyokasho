@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import Foundation
+import MLX
+import MLXLLM
+import MLXLMCommon
+import MLXVLM
+import OCRKit
+
+/// Traduit une page hors ligne avec le modèle choisi (PLAN-FIN-KITS-001). La mise en page reste entre les mains de
+/// `PageTranslation` ; ce type charge le modèle, pose la question et refuse une réponse coupée.
+public struct PageTranslator: Sendable {
+    /// Du plus fiable au plus léger. Hy-MT3 7B : 39 fautes graves contre 72 pour Qwen3.5 4B au même essai (17/12/2026).
+    public static let models: [ModelSpec] = [.hymt3, .qwen35chat4b]
+
+    public static let key = "ai.translator"
+
+    /// Traducteur choisi s'il est installé, sinon le premier qui l'est ; `nil` : aucun.
+    public static var current: PageTranslator? {
+        pick(UserDefaults.standard.string(forKey: key)) { ModelStore.shared.isInstalled($0) }.map { PageTranslator(model: $0) }
+    }
+
+    static func pick(_ choice: String?, installed: (ModelSpec) -> Bool) -> ModelSpec? {
+        models.first { $0.id == choice && installed($0) } ?? models.first(where: installed)
+    }
+
+    let store: ModelStore
+    public let model: ModelSpec
+
+    public init(store: ModelStore = .shared, model: ModelSpec) {
+        self.store = store
+        self.model = model
+    }
+
+    public var isAvailable: Bool { store.isInstalled(model) }
+    private var official: Bool { model.id == ModelSpec.hymt3.id }
+    /// Poids plus de quoi écrire ; mesuré sur Mac, à confirmer sur l'iPad.
+    private var minimumFreeMemory: UInt64 { (official ? 4_700 : 3_800) * 1_048_576 }
+
+    /// Glossaire de départ du domaine (manuel japonais de design d'intérieur) : termes traduits toujours pareil.
+    /// Sert à préremplir le lexique modifiable de l'app (`DomainLexicon`), qui le remplace ensuite.
+    public static let defaultGlossary: [(String, String)] = [
+        ("天井", "plafond"), ("天井裏", "plénum (espace au-dessus du plafond)"), ("小屋裏", "comble"),
+        ("小屋組", "charpente de toit"), ("野縁", "tasseau de plafond"), ("野縁受け", "lambourde porteuse de tasseaux"),
+        ("吊り木", "suspente en bois"), ("吊りボルト", "tige filetée de suspension"), ("天井板", "panneau de plafond"),
+        ("下地材", "matériau d'ossature"), ("軽鉄", "ossature métallique légère"), ("点検口", "trappe de visite"),
+        ("照明器具", "luminaire"), ("空調機器", "équipement de climatisation"), ("配管", "tuyauterie"), ("配線", "câblage"),
+        ("建具", "menuiserie (portes et fenêtres)"), ("障子", "shōji"), ("襖", "fusuma"), ("和室", "pièce de style japonais"),
+        ("引き戸", "porte coulissante"), ("格子戸", "porte à claire-voie"), ("框戸", "porte à cadre et panneaux"),
+        ("鏡板戸", "porte à panneau plein"), ("フラッシュ戸", "porte isoplane"), ("外部建具", "menuiserie extérieure"),
+        ("舞良戸", "porte mairado (à lattes horizontales)"), ("ガラリ戸", "porte à persiennes"), ("ガラリ", "persiennes"),
+        ("ルーバードア", "porte à persiennes (louvre)"), ("フランス戸", "porte-fenêtre"), ("板戸", "porte en planches"),
+        ("雨戸", "volet (amado)"), ("鏡板", "panneau plein"), ("連子格子", "claire-voie à lattes (renji)"),
+        ("木連格子", "claire-voie en treillis (kitsure)"), ("桟", "traverse"), ("組子", "baguettes du treillis (kumiko)"),
+        ("框", "cadre (montants et traverses)"), ("腰板", "soubassement"), ("欄間", "imposte ajourée (ranma)"),
+        ("鴨居", "linteau rainuré (kamoi)"), ("敷居", "seuil rainuré (shikii)"), ("床の間", "alcôve (tokonoma)"),
+        ("畳", "tatami"), ("押入れ", "placard japonais (oshiire)"), ("縁側", "véranda (engawa)"),
+    ]
+
+    /// Structure gardée ; les lignes que l'IA n'a pas su traduire restent en japonais. Annulée, la traduction lève
+    /// `CancellationError` : jamais de texte partiel. `antiLoop` : relance d'une page en boucle, refusée si une ligne manque.
+    public func translate(markdown: String, into language: TranslationLanguage = .french,
+                          glossary: [(String, String)] = defaultGlossary, antiLoop: Bool = false) async throws -> String {
+        guard isAvailable else { throw OCRError.modelMissing(model.title) }
+        let directory = store.directory(model)
+        if await GLMModel.shared.status().loaded != directory {
+            // Un modèle de lecture resté chargé sans travail rend d'abord sa mémoire, sinon elle compterait comme occupée.
+            await GLMModel.shared.unloadIfIdle()
+            if let free = PageVLMReader.availableMemory(), free < minimumFreeMemory {
+                throw OCRError.engineFailed(String(localized: "Pas assez de mémoire libre pour \(model.title) (\(free / 1_048_576) Mo libres). Ferme les autres apps et réessaie.", bundle: .main))
+            }
+        }
+        if official { await HunyuanText.register() }
+        let parameters = { (budget: Int) in
+            GenerateParameters(maxTokens: budget, temperature: 0, repetitionPenalty: antiLoop ? 1.1 : official ? 1.05 : nil,
+                               repetitionContextSize: antiLoop ? 64 : 20)
+        }
+        let out = try await GLMModel.using(directory: directory, extraEOSTokens: []) { container in
+            try await PageTranslation.translate(markdown) { text, numbered in
+                let question = PageTranslation.prompt(text, numbered: numbered, into: language.englishName, glossary: glossary, official: official)
+                return try await Self.answer(question, parameters: parameters(min(3000, text.count * 4 + 128)), container: container)
+            }
+        }
+        if out.untranslated > 0, antiLoop || out.text == markdown { throw TruncatedOutput() }
+        return out.text
+    }
+
+    public func unload() async { await GLMModel.shared.unload(directory: store.directory(model)) }
+
+    /// `nil` : réponse coupée par la limite de longueur.
+    private static func answer(_ question: String, parameters: GenerateParameters, container: ModelContainer) async throws -> String? {
+        let user = UserInput(chat: [.user(question)], additionalContext: ["enable_thinking": false])
+        return try await withError {
+            try await container.perform { context in
+                let prepared = try await OCRThreadInstrumentation.measureAsync(.aiPrepare) {
+                    try await context.processor.prepare(input: user)
+                }
+                let result = try OCRThreadInstrumentation.measure(.aiGenerate) {
+                    try MLXLMCommon.generate(input: prepared, parameters: parameters, context: context) { (_: [Int]) in Task.isCancelled ? .stop : .more }
+                }
+                try Task.checkCancellation()
+                return result.generationTokenCount >= (parameters.maxTokens ?? .max) ? nil : result.output
+            }
+        }
+    }
+}
+
+/// Hy-MT3 (texte seul) rendu lisible par le chargeur commun, qui est celui des modèles à image : architecture déjà portée
+/// par `MLXLLM`, et un préparateur sans image, puisque le modèle n'en livre pas.
+enum HunyuanText {
+    private static let modelType = "hunyuan_v1_dense", processor = "KyokashoTextProcessor"
+
+    /// À appeler avant de charger le modèle ; rappeler ne change rien.
+    static func register() async {
+        await VLMTypeRegistry.shared.registerModelType(modelType) { data in
+            HunyuanModel(try JSONDecoder().decode(HunyuanConfiguration.self, from: data))
+        }
+        await VLMProcessorTypeRegistry.shared.registerProcessorType(processor) { _, tokenizer in Processor(tokenizer: tokenizer) }
+        _ = resolver
+    }
+
+    private static let resolver: Void = VLMProcessorLoadingRegistry.shared.register(Resolver())
+
+    private struct Resolver: VLMProcessorLoadingResolver {
+        func fallbackProcessorConfiguration(for context: VLMProcessorLoadingContext) throws -> VLMProcessorConfiguration? {
+            context.modelType == HunyuanText.modelType ? VLMProcessorConfiguration(data: Data("{}".utf8), processorType: HunyuanText.processor) : nil
+        }
+    }
+
+    private struct Processor: UserInputProcessor {
+        let tokenizer: any Tokenizer
+        func prepare(input: UserInput) async throws -> LMInput {
+            LMInput(tokens: MLXArray(try tokenizer.applyChatTemplate(messages: DefaultMessageGenerator().generate(from: input),
+                                                                     tools: nil, additionalContext: input.additionalContext)))
+        }
+    }
+}

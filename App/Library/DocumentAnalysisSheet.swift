@@ -27,8 +27,7 @@ struct DocumentAnalysisSheet: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var service = DocumentAnalysisService.shared
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(DocumentAnalysisService.useQwenKey) private var useQwen = false
-    @AppStorage(DocumentAnalysisService.useDuoKey) private var useDuo = false
+    @AppStorage(ReadingKit.key) private var kit = ReadingKit.auto.rawValue
     @State private var confirmOvisAll = false
     /// Choix appliqués depuis l'ouverture de la fenêtre, le plus récent en dernier : « Annuler le dernier choix »
     /// reste possible jusqu'à la fermeture (#41).
@@ -83,7 +82,7 @@ struct DocumentAnalysisSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() }.disabled(savingEngine) } }
             .interactiveDismissDisabled(savingEngine)
             .sheet(isPresented: $showRelaunch) { relaunchForm }
-            .confirmationDialog("Accepter les corrections OvisOCR2 ?", isPresented: $confirmOvisAll) {
+            .confirmationDialog("Accepter les corrections de l'IA ?", isPresented: $confirmOvisAll) {
                 Button("Corriger tout le document") { service.applyOvisToDocument(document, model: model) }
             } message: {
                 Text("Seules les pages déjà lues par OvisOCR2 sont utilisées. Les lignes corrigées à la main et celles qui ressemblent à des formules sont conservées. La comparaison reste automatique : vérifie ensuite les passages importants sur la page originale.")
@@ -161,13 +160,9 @@ struct DocumentAnalysisSheet: View {
     // MARK: Avant
 
     /// Même choix avant la première analyse et à la relance.
-    @ViewBuilder private var duoSection: some View {
-        if DuoReader().isAvailable {
-            Section {
-                Toggle("Lecture à deux IA (OvisOCR3 et PaddleOCR-VL)", isOn: $useDuo)
-            } footer: {
-                Text("Remplace OvisOCR2 pour les pages à lire. OvisOCR3 lit la page, puis PaddleOCR-VL relit les tableaux, les furigana et le texte vertical. Les deux se relaient seuls. Texte plus fiable, lecture plus longue.")
-            }
+    @ViewBuilder private var kitSection: some View {
+        if ReadingKit.allCases.filter({ $0.isInstalled() }).count > 1 {
+            Section { ReadingKitPicker() }
         }
     }
 
@@ -176,21 +171,14 @@ struct DocumentAnalysisSheet: View {
         let minutes = max(1, document.pageCount * readers.count * 45 / 60)
         return Group {
             Section {
-                Text("Chaque page est lue par ton OCR habituel **et** par \(readers.isEmpty ? String(localized: "aucun autre modèle") : (DocumentAnalysisService.usesDuo ? [DocumentAnalysisService.exchangeReader] : readers).map(Self.name).joined(separator: String(localized: " et "))). Une ligne est confirmée quand deux lectures indépendantes donnent le même texte ; à la fin, une note de fiabilité et la liste des désaccords, avec un choix conseillé.")
+                Text("Chaque page est lue par ton OCR habituel **et** par \(readers.isEmpty ? String(localized: "aucun autre modèle") : readers.map { $0 == ModelSpec.ovisocr2.id ? DocumentAnalysisService.reader(ReadingKit.current ?? .ovis2) : $0 }.map(Self.name).joined(separator: String(localized: " et "))). Une ligne est confirmée quand deux lectures indépendantes donnent le même texte ; à la fin, une note de fiabilité et la liste des désaccords, avec un choix conseillé.")
                     .font(.footnote)
                 if readers.isEmpty {
-                    Text("Télécharge OvisOCR2 (et si tu veux GLM-OCR) dans Réglages → IA et texte des pages → IA et outils hors ligne.")
+                    Text("Télécharge un kit de lecture dans Réglages → IA et texte des pages → IA et outils hors ligne.")
                         .font(.footnote).foregroundStyle(.orange)
                 }
             }
-            duoSection
-            if Qwen3VLReader().isAvailable, !DocumentAnalysisService.usesDuo {
-                Section {
-                    Toggle("Ajouter Qwen3-VL-4B (gros modèle)", isOn: $useQwen)
-                } footer: {
-                    Text("Comprend le sens, mais sur ce manuel il lit moins bien qu'OvisOCR2 (襖 lu « 桜 ») et demande deux fois plus de mémoire et de temps. À essayer en complément, pas indispensable.")
-                }
-            }
+            kitSection
             Section {
                 LabeledContent("Pages", value: "\(document.pageCount)")
                 LabeledContent("Durée estimée", value: minutes >= 60 ? String(localized: "≈ \(minutes / 60) h \(minutes % 60) min") : String(localized: "≈ \(minutes) min"))
@@ -275,7 +263,7 @@ struct DocumentAnalysisSheet: View {
             }
             Button { service.start(document, model: model) } label: { Label("Relancer l'analyse (pages manquantes)", systemImage: "arrow.clockwise") }
             Button { prepareRelaunch(); showRelaunch = true } label: { Label("Relancer avec des choix…", systemImage: "slider.horizontal.3") }
-            if Qwen3VLReader().isAvailable {
+            if PageTranslator.current != nil {
                 // Une ligne par langue : chaque traduction a ses fichiers ; l'anglais en plus du français.
                 ForEach(TranslationLanguage.allCases) { language in
                     let t = DocumentAnalysisService.translationCount(document, in: language)
@@ -420,9 +408,9 @@ struct DocumentAnalysisSheet: View {
     private var relaunchForm: some View {
         NavigationStack {
             Form {
-                duoSection
-                    .onChange(of: useDuo) { _ in relaunchReaders = Set(DocumentAnalysisService.readers) }
-                if !DocumentAnalysisService.usesDuo {
+                kitSection
+                    .onChange(of: kit) { _ in relaunchReaders = Set(DocumentAnalysisService.readers) }
+                if DocumentAnalysisService.readers.count > 1 {
                     Section("Modèles") {
                         ForEach(DocumentAnalysisService.readers, id: \.self) { reader in
                             Toggle(Self.name(reader), isOn: Binding(

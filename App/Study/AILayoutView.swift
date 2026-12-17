@@ -26,7 +26,7 @@ struct AILayoutView: View {
     private var translateKey: String { "translate|\(reader.document.id)|\(source)" }
     private var reading: Bool { center.isRunning(layoutKey) }
     private var error: String? { center.errors[layoutKey] ?? center.errors[translateKey] }
-    /// Traduction (Qwen3-VL, hors ligne) de la mise en page, gardée par page. `french` (nom historique de la clé) :
+    /// Traduction (hors ligne) de la mise en page, gardée par page. `french` (nom historique de la clé) :
     /// « afficher la traduction » ; sa langue est `study.translationLanguage` (français par défaut, anglais possible).
     @AppStorage("study.aiLayoutFrench") private var french = false
     @AppStorage("study.translationLanguage") private var language = TranslationLanguage.french.rawValue
@@ -44,17 +44,17 @@ struct AILayoutView: View {
             if reading {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text("OvisOCR2 met la page en forme… (≈ 30 s)").font(.footnote).foregroundStyle(Atelier.textSecondary)
+                    Text("L'IA met la page en forme… (≈ 30 s à 2 min)").font(.footnote).foregroundStyle(Atelier.textSecondary)
                 }
             } else if markdown == nil {
                 Text("Pas encore de mise en page IA pour cette page.").font(.footnote).foregroundStyle(Atelier.textSecondary)
-                if OvisOCR2Reader().isAvailable {
+                if ReadingKit.current != nil {
                     Button { read() } label: {
-                        Label("Mettre en page avec OvisOCR2", systemImage: "sparkles.rectangle.stack")
+                        Label("Mettre en page avec l'IA", systemImage: "sparkles.rectangle.stack")
                     }
                     .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.ai))
                 } else {
-                    Text("Télécharge OvisOCR2 dans Réglages → IA et texte des pages → IA et outils hors ligne.").font(.caption).foregroundStyle(Atelier.textTertiary)
+                    Text("Télécharge un kit de lecture dans Réglages → IA et texte des pages → IA et outils hors ligne.").font(.caption).foregroundStyle(Atelier.textTertiary)
                 }
             }
             if let error { Text(error).font(.caption).foregroundStyle(.red) }
@@ -69,7 +69,7 @@ struct AILayoutView: View {
                     Label("Refaire la mise en page", systemImage: "arrow.clockwise").font(.caption)
                 }
                 .foregroundStyle(Atelier.textTertiary)
-                .disabled(reading || !OvisOCR2Reader().isAvailable)
+                .disabled(reading || ReadingKit.current == nil)
             }
         }
         .task(id: "\(reader.document.id)|\(source)|\(furigana)|\(tint.rawValue)|\(center.finished)|\(language)") { await load() }
@@ -150,15 +150,16 @@ struct AILayoutView: View {
 
     /// Mise en page de la page par OvisOCR2 (fichier gardé), même si on change de page entre-temps.
     private func read() {
+        guard let kit = ReadingKit.current else { return }
         let budget = reader.ocrPage.map(DocumentAnalysisService.tokenBudget) ?? 2048
-        let source = source, url = reader.fileURL, documentId = reader.document.id
+        let source = source, url = reader.fileURL, documentId = reader.document.id, replacing = markdown != nil
         let service = reader.model.ocr
         center.run(layoutKey, title: String(localized: "Mise en page IA p. \(source + 1)"), modelId: ModelSpec.ovisocr2.id, activity: "mise en page") { id in
-            center.log(id, String(localized: "OvisOCR2 lit l'image de la page \(source + 1) (au plus \(budget) jetons, ≈ 30 s)…"))
+            center.log(id, String(localized: "L'IA lit l'image de la page \(source + 1)…"))
             let rotation = await service.additionalRotation(documentId: documentId, pageIndex: source)
             let text = try await Diagnostics.measure("mise en page IA p. \(source)", "miseenpage") {
-                try await OvisOCR2Reader(language: OCRTargetLanguage.forDocument(documentId))
-                    .read(.pdfPage(url: url, index: source, additionalRotation: rotation), maxTokens: budget)
+                try await kit.read(.pdfPage(url: url, index: source, additionalRotation: rotation), language: OCRTargetLanguage.forDocument(documentId),
+                                   maxTokens: budget, replacing: replacing)
             }
             try Task.checkCancellation()
             center.log(id, String(localized: "\(text.count) caractères mis en forme ; gardés pour cette page"))
@@ -450,13 +451,13 @@ struct AILayoutLanguageBar: View {
         }
     }
 
-    /// Japonais / français (si traduit), ou bouton de traduction hors ligne par Qwen3-VL.
+    /// Japonais / français (si traduit), ou bouton de traduction hors ligne.
     @ViewBuilder
     private var languageRow: some View {
         if translating {
             HStack(spacing: 10) {
                 ProgressView()
-                Text("Qwen3-VL traduit la page… (1 à 3 min, hors ligne)").font(.footnote).foregroundStyle(Atelier.textSecondary)
+                Text("Traduction de la page… (1 à 3 min, hors ligne)").font(.footnote).foregroundStyle(Atelier.textSecondary)
             }
         } else if hasFrench {
             HStack {
@@ -471,9 +472,9 @@ struct AILayoutLanguageBar: View {
                 Button { translate() } label: { Image(systemName: "arrow.clockwise") }
                     .accessibilityLabel("Retraduire la page")
                     .foregroundStyle(Atelier.textTertiary)
-                    .disabled(!Qwen3VLReader().isAvailable)
+                    .disabled(PageTranslator.current == nil)
             }
-        } else if Qwen3VLReader().isAvailable {
+        } else if PageTranslator.current != nil {
             HStack {
                 Button { translate() } label: {
                     Label(target == .french ? String(localized: "Traduire en français (hors ligne)") : String(localized: "Traduire en anglais (hors ligne)"),
@@ -484,8 +485,8 @@ struct AILayoutLanguageBar: View {
                 languageMenu
             }
         } else {
-            // Sans Qwen3-VL ni traduction gardée : un message plutôt qu'une barre vide.
-            Label("Traduction hors ligne : télécharge Qwen3-VL dans Réglages → IA et texte des pages → IA et outils hors ligne.",
+            // Sans traducteur ni traduction gardée : un message plutôt qu'une barre vide.
+            Label("Traduction hors ligne : télécharge un traducteur dans Réglages → IA et texte des pages → IA et outils hors ligne.",
                   systemImage: "character.bubble")
                 .font(.caption)
                 .foregroundStyle(Atelier.textTertiary)
@@ -505,14 +506,13 @@ struct AILayoutLanguageBar: View {
 
     /// Traduction de la page (fichier gardé), même si on change de page entre-temps.
     private func translate() {
-        guard let markdown else { return }
+        guard let markdown, let translator = PageTranslator.current else { return }
         let source = source, documentId = reader.document.id, target = target
-        // Le lexique du domaine donne des sens en français : imposé seulement pour une traduction française.
-        let glossary = target == .french ? DomainLexicon.shared.glossary : []
-        center.run(translateKey, title: String(localized: "Traduction Qwen3-VL p. \(source + 1)"), modelId: ModelSpec.qwen3vl4b.id, activity: "traduction") { id in
-            center.log(id, String(localized: "Qwen3-VL traduit en \(target.title) \(markdown.count) caractères de la page \(source + 1) (glossaire : \(glossary.count) terme(s))…"))
+        let glossary = DomainLexicon.shared.glossary(for: reader.document, into: target)
+        center.run(translateKey, title: String(localized: "Traduction p. \(source + 1)"), modelId: translator.model.id, activity: "traduction") { id in
+            center.log(id, String(localized: "Traduction en \(target.title) : \(markdown.count) caractères de la page \(source + 1) (glossaire : \(glossary.count) terme(s))…"))
             let translated = try await Diagnostics.measure("traduction (\(target.rawValue)) p. \(source)", "traduction") {
-                try await Qwen3VLReader().translate(markdown: markdown, into: target, glossary: glossary)
+                try await translator.translate(markdown: markdown, into: target, glossary: glossary)
             }
             // Arrêtée : la génération rend un texte partiel, jamais gardé.
             try Task.checkCancellation()

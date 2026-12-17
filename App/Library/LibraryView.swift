@@ -364,7 +364,7 @@ struct LibraryView: View {
         .fullScreenCover(isPresented: $showReview, onDismiss: { review.refresh() }) {
             ReviewScreen().environmentObject(model).environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
         }
-        .onAppear { review.refresh(); takeIncomingPackage() }
+        .onAppear { review.refresh(); takeIncomingPackage(); RetiredModelCleanup.run() }
         .onChange(of: model.incomingPackage) { _ in takeIncomingPackage() }
         .sheet(item: $addingPages) { document in
             AddPagesView(document: document).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
@@ -1567,7 +1567,7 @@ struct LibraryView: View {
 
     /// Un modèle de chat est là : officiel ou importé (revue R2 MODLOC E3, n°1).
     private var chatModelInstalled: Bool {
-        Qwen3VLReader().isAvailable || ModelStore.shared.isInstalled(.qwen35chat4b) || !LocalModels.specs().isEmpty
+        ModelStore.shared.isInstalled(.qwen35chat4b) || !LocalModels.specs().isEmpty
     }
 
     @ViewBuilder

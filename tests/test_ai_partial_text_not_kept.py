@@ -42,8 +42,10 @@ class PartialAITextNotKeptTests(unittest.TestCase):
 
     def test_generation_still_returns_partial_text_when_stopped(self):
         # Si ce comportement change (erreur levée à l'arrêt), ce contrôle et les gardes peuvent être revus.
-        source = (ROOT / "Packages/GLMOCRKit/Sources/GLMOCRKit/OvisOCR2.swift").read_text(encoding="utf-8")
-        self.assertGreaterEqual(len(re.findall(r"Task\.isCancelled \? \.stop : \.more", source)), 2)
+        # La traduction (`PageTranslator`) lève, elle, une annulation : les gardes restent.
+        for name in ("OvisOCR2", "PageTranslator"):
+            source = (ROOT / f"Packages/GLMOCRKit/Sources/GLMOCRKit/{name}.swift").read_text(encoding="utf-8")
+            self.assertEqual(len(re.findall(r"Task\.isCancelled \? \.stop : \.more", source)), 1)
 
 
 if __name__ == "__main__":

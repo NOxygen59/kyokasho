@@ -18,10 +18,8 @@ extension ChatLibrary {
         }
     }
 
-    /// Modèle d'une conversation de livre qui n'en retient pas : Qwen3-VL s'il est installé.
-    static var defaultModelID: String {
-        ModelDownloads.shared.installed.contains(ModelSpec.qwen3vl4b.id) ? ModelSpec.qwen3vl4b.id : ModelSpec.qwen35chat4b.id
-    }
+    /// Modèle d'une conversation de livre qui n'en retient pas.
+    static var defaultModelID: String { ModelSpec.qwen35chat4b.id }
 
     static var waitForAnswer: String { String(localized: "Attends la fin de la réponse.") }
 

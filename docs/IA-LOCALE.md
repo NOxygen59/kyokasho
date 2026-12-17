@@ -8,9 +8,9 @@
 | Pièce | Où | Rôle |
 |---|---|---|
 | **MLX** (Apple, C++ + Metal) | fork `NOxygen59/mlx-swift`, branche **`ipad-ios16`** (défaut), clone `~/Projets-iPad/mlx-swift` | moteur de calcul GPU |
-| **mlx-swift-lm** (modèles LLM/VLM en Swift) | fork `NOxygen59/mlx-swift-lm`, branche **`ipad-ios16`**, clone `~/Projets-iPad/mlx-swift-lm` | Qwen3.5 (OvisOCR2), Qwen3-VL, GLM-OCR… |
+| **mlx-swift-lm** (modèles LLM/VLM en Swift) | fork `NOxygen59/mlx-swift-lm`, branche **`ipad-ios16`**, clone `~/Projets-iPad/mlx-swift-lm` | Qwen3.5 (OvisOCR2, OvisOCR3), Hunyuan (Hy-MT3), GLM-OCR… |
 | **swift-transformers 1.3.5** (Hugging Face) | dépendance de `Packages/GLMOCRKit` | tokenizers (mlx-swift-lm 3.x ne les charge plus lui-même) |
-| **`Packages/GLMOCRKit`** | dépôt kyokasho | nos lecteurs : `GLMOCREngine`, `PageVLMReader` / `OvisOCR2Reader` / `Qwen3VLReader`, `GLMModel` (cache), `Tokenizers+MLX.swift` |
+| **`Packages/GLMOCRKit`** | dépôt kyokasho | nos lecteurs : `GLMOCREngine`, `ReadingKit` (choix du lecteur) → `DuoReader` / `OvisOCR2Reader`, `PageTranslator`, `GLMModel` (cache), `Tokenizers+MLX.swift` |
 | **ONNX Runtime** (Microsoft) | `ONNXOCRKit` | NDLOCR-Lite, PP-OCRv5, DE-GAN, PP-DocLayout, DocLayout-YOLO (pas MLX) |
 | **MeCab + UniDic-lite** | `MeCabC` + `MorphologyKit` | analyseur japonais (furigana), C++ CPU, dictionnaire `mmap` |
 
@@ -84,7 +84,7 @@ contrôle (mémoire `ios16-backport-rules`). Chaque correctif est listé dans `I
   Ne publier qu’un extrait relu et expurgé. Les erreurs MLX sont notées même sans mode diagnostic et en cas d’arrêt.
 - Erreurs MLX dans l'app : jamais d'arrêt. `Diagnostics.start()` pose un gestionnaire global qui **note puis**
   `fatalError` (dernier recours) ; les lectures sont dans `withError { }` (`PageVLMReader.read`, `GLMModel.read`,
-  `Qwen3VLReader.translate`) → erreur de page affichée.
+  `PageTranslator`) → erreur de page affichée.
 
 ## 2 bis. Vitesse (mesures du 22/10, Mac Metal 3.0, vraie page du manuel)
 
@@ -126,10 +126,24 @@ contrôle (mémoire `ios16-backport-rules`). Chaque correctif est listé dans `I
 
 | Modèle | Fichier / spec | Taille | Rôle | Mesures (Mac, Metal 3.0, vraie page) |
 |---|---|---|---|---|
-| **OvisOCR2** (Qwen3.5, 0,9 B, 8 bits) | `ModelSpec.ovisocr2`, `OvisOCR2Reader` (consigne officielle de la carte HF, `enable_thinking: false`, 1600 px) | 1 Go | **lecteur principal** : page → Markdown | ≈ 22 s/page, pic GPU 2,1 Go, texte excellent |
+| **OvisOCR2** (Qwen3.5, 0,9 B, 8 bits) | `ModelSpec.ovisocr2`, `OvisOCR2Reader` (consigne officielle de la carte HF, `enable_thinking: false`, 1600 px) | 1 Go | ancien lecteur, gardé jusqu'à la validation du kit sur l'iPad : page → Markdown | ≈ 22 s/page, pic GPU 2,1 Go, texte excellent |
 | **GLM-OCR** (0,9 B, 4 bits) | `ModelSpec.glmocr`, `GLMOCREngine` (ligne par ligne, détection PP-OCRv5) | 1,2 Go | relecture des lignes douteuses, 2e voix de l'analyse | ≈ 1 s/ligne |
-| **Qwen3-VL-4B** (4 bits) | `ModelSpec.qwen3vl4b`, `Qwen3VLReader` | 3,1 Go | **traduction** FR (`translate`, texte seul, glossaire) ; lecture optionnelle (moins bonne : 襖 → 桜) | lecture 37 s, 4 Go ; traduction 49 s/page, 3,75 Go |
-| **Qwen3.5-4B** (4 bits) | `ModelSpec.qwen35chat4b`, `QwenChat` (MLX `qwen3_5`) | 3,06 Go | chat optionnel sur les passages OvisOCR2 ; chargement exclusif avec les autres IA | Compilation iOS 16 vérifiée ; vitesse, mémoire et qualité sur iPad non mesurées |
+| **Kit de lecture** (OvisOCR3 + PaddleOCR-VL 1.8, 8 bits) | `ReadingKit`, `DuoReader`, `ModelSpec.duoModels` | 2,1 Go | **lecteur conseillé** ; Auto : les deux, Rapide : OvisOCR3 seul | 55 à 59 s/page (Mac) ; iPad non mesuré |
+| **Hy-MT3 7B** (4 bits, texte seul) | `ModelSpec.hymt3`, `PageTranslator`, `HunyuanText` | 4,2 Go | **traduction** la plus fiable : 39 fautes graves sur 8 pages contre 72 pour Qwen3.5 | 41 s/page, pic 4,7 Go ; iPad non mesuré |
+| **Qwen3.5-4B** (4 bits) | `ModelSpec.qwen35chat4b`, `QwenChat` (MLX `qwen3_5`) | 3,06 Go | chat sur les pages lues par l'IA, et **traduction** légère (`PageTranslator`) ; chargement exclusif avec les autres IA | traduction 33 s/page, 4 Go ; iPad non mesuré |
+
+### Traduire une page (PLAN-FIN-KITS-001)
+
+`PageTranslation` (OCRKit, sans modèle, testé) découpe le Markdown : titres, tableaux, images et retours sont recopiés, l'IA
+ne reçoit que le japonais, en lignes numérotées de 500 signes au plus par envoi. Une ligne suspecte (vide, nombre perdu,
+japonais laissé, trop courte) est refaite seule une fois ; sans réponse, elle reste en japonais. La consigne ne suppose
+aucun sujet ; le lexique n'est imposé qu'au français, et jamais à un manga. `HunyuanText` enregistre Hy-MT3 auprès du
+chargeur commun (modèles à image), sans toucher à la façade `GLMModel`.
+
+**Qwen3-VL 4B est retiré** (17/12/2026) : plus aucun code ne le charge, `RetiredModelCleanup` efface son seul dossier au
+lancement, après une éventuelle restauration ; ses conversations continuent avec Qwen3.5 sans être réécrites.
+
+**NDLOCR-Lite v2** : fichiers `-v2` ; la version 1 déjà installée sert jusqu'à ce que la v2 soit entière.
 
 ### PaddleOCR-VL (PADDLE-APP-001)
 
@@ -170,7 +184,7 @@ l'image, sans IA) voit des furigana. Aucun autre moteur ne le guide.
 - **Fichiers** : `Analysis/<id>/duo-<page>.md` (JSON) garde ce que les deux IA se transmettent : une reprise repart à la bonne
   IA, même pendant une relecture forcée. Il porte l'empreinte de la page finale de départ : si elle a changé, il est ignoré. La page finie est écrite comme lecteur `ovisocr2`, donc toute l'app s'en sert ; les corrections à la main restent devant.
 - **Taille d'image** : mlx-swift-lm réduit par défaut toute image de plus de 1 280 jetons. Sans `processing.maxPixels`, une page
-  perd un tiers de ses points : 19 fautes au lieu de 3 sur 20 pages. OvisOCR2 et Qwen3-VL passent par le même plafond (non corrigé ici).
+  perd un tiers de ses points : 19 fautes au lieu de 3 sur 20 pages. OvisOCR2 passe par le même plafond (non corrigé ici).
 - **Diagnostic** : parcours `lecture_duo` (demandées, lues, doutes, erreurs) ; `lecture_duo_page`, `lecture_duo_reprise`.
 - **Mesures Mac** (Metal 3.0, 20 pages du manuel) : 3 fautes sur 12 460 signes (OvisOCR2 sur le banc : 38), 18,5 s par page, pointe GPU 2,3 Go, mémoire GPU revenue à 0 après chaque IA. **iPad : non essayé.**
 - **Pas encore là** : téléchargement des deux modèles dans les Réglages, affichage des furigana imprimés, repérage des textes
@@ -191,7 +205,7 @@ l'image, sans IA) voit des furigana. Aucun autre moteur ne le guide.
   0,3 sinon), top-p, top-k, longueur (128 à 4 096 jetons), pénalité de répétition, réflexion de Qwen3.5. Valeurs bornées
   au décodage. Préréglages `AIChatPreset` ; tâches rapides dans le chat (résumer, formules, vocabulaire, traduction).
 
-## 5. Tester sur le Mac (autorisé par l'utilisateur le 22/10 pour OvisOCR2 / Qwen3-VL)
+## 5. Tester sur le Mac (autorisé par l'utilisateur le 22/10)
 
 Pour reproduire un test, garder les révisions de `Package.resolved`. Une mise à jour des forks est une
 intervention distincte, justifiée et validée ; elle ne fait pas partie de cette commande de test.
@@ -202,11 +216,11 @@ dépôt). Remplacer chaque valeur entre guillemets par un chemin réel :
 cd Packages/GLMOCRKit && swift build --build-tests --disable-automatic-resolution
 MLX_METAL_LANGUAGE_VERSION=30 KYOKASHO_MODELS="/chemin/vers/modeles" \
   KYOKASHO_SAMPLE_PDF="/chemin/vers/essai.pdf" KYOKASHO_SAMPLE_PAGES=1,2 \
-  swift test --skip-build --filter testRealSample          # + KYOKASHO_ONLY=OVIS|QWEN, KYOKASHO_DUMP="/chemin/sortie"
+  swift test --skip-build --filter testRealSample          # + KYOKASHO_DUMP="/chemin/sortie"
 MLX_METAL_LANGUAGE_VERSION=30 KYOKASHO_MODELS="/chemin/vers/modeles" KYOKASHO_TRANSLATE="/chemin/vers/page.md" \
-  swift test --skip-build --filter testQwenTranslatesPage
+  swift test --skip-build --filter testTranslatesPage   # KYOKASHO_TRANSLATOR=hymt3|qwen35chat4b, KYOKASHO_DUMP="/chemin/sortie"
 ```
-`KYOKASHO_MODELS` est le dossier qui contient `ovisocr2/` et `qwen3vl4b/`.
+`KYOKASHO_MODELS` est le dossier qui contient `ovisocr2/`, `hymt3/` et `qwen35chat4b/`.
 Téléchargement d'un modèle pour test : fichiers listés dans `ModelStore.swift` (URL figée sur une révision HF),
 `curl -sSLo` dans `<dossier>/<id>/`, **tous** les fichiers du spec (sinon `isInstalled` = faux, ex. `LICENSE`).
 

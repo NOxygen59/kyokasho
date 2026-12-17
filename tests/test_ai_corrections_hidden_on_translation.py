@@ -13,7 +13,7 @@ class AICorrectionsHiddenOnTranslation(unittest.TestCase):
         # Une correction à la main efface la traduction : le bandeau suit le même signal que la mise en page IA.
         self.assertIn("read.page == reader.focusSource { refreshTranslationShown() }", PANEL)
         # Seule présentation depuis P-28 E3 ; « Corriger le texte » reste dans le menu ⋯, hors de la condition.
-        self.assertEqual(PANEL.count("if OvisOCR2Reader().isAvailable, !translationShown {"), 1)
+        self.assertEqual(PANEL.count("if ReadingKit.current != nil, !translationShown {"), 1)
         self.assertIn('Label("Corriger le texte", systemImage: "pencil")', PANEL)
 
 

@@ -3,6 +3,7 @@
 
 import GLMOCRKit
 import OCRKit
+import ReaderCore
 import SwiftUI
 
 /// Lexique du domaine (design d'intérieur), modifiable : termes que les dictionnaires généraux ne connaissent pas
@@ -43,11 +44,16 @@ final class DomainLexicon: ObservableObject {
 
     /// Glossaire de départ (lectures ajoutées pour les termes qui en ont besoin le plus souvent).
     static var starter: [Entry] {
-        Qwen3VLReader.defaultGlossary.map { Entry(term: $0.0, reading: "", meaning: $0.1) }
+        PageTranslator.defaultGlossary.map { Entry(term: $0.0, reading: "", meaning: $0.1) }
     }
 
     /// Terme → sens (traduction, chat).
     var glossary: [(String, String)] { entries.filter { !$0.meaning.isEmpty }.map { ($0.term, $0.meaning) } }
+    /// Sens imposés à une traduction : en français seulement (ils sont en français), et jamais à un manga, dont les mots
+    /// courants n'ont pas leur sens de métier.
+    func glossary(for document: LibraryDocument, into language: TranslationLanguage) -> [(String, String)] {
+        language == .french && !document.isInMangaSpace ? glossary : []
+    }
     /// Terme → lecture, quand elle est renseignée (chat).
     var readings: [String: String] {
         Dictionary(entries.filter { !$0.reading.isEmpty }.map { ($0.term, $0.reading) }, uniquingKeysWith: { a, _ in a })
@@ -115,7 +121,7 @@ struct DomainLexiconView: View {
                 }
                 .onDelete { offsets in lexicon.delete(offsets.map { shown[$0].id }) }
             } footer: {
-                Text("\(lexicon.entries.count) termes. Un terme du lexique compte comme un mot connu pour la relecture de l'OCR (moins de faux « caractères douteux ») et l'analyse ; son sens est imposé aux traductions de Qwen3-VL ; lecture et sens aident le chat.")
+                Text("\(lexicon.entries.count) termes. Un terme du lexique compte comme un mot connu pour la relecture de l'OCR (moins de faux « caractères douteux ») et l'analyse ; son sens est imposé aux traductions ; lecture et sens aident le chat.")
             }
         }
         .searchable(text: $search, prompt: String(localized: "Chercher un terme"))

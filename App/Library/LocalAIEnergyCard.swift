@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import GLMOCRKit
 import OCRKit
 import ReaderCore
 import SwiftUI
@@ -20,7 +21,7 @@ struct LocalAIEnergyCard: View {
 
     /// Modèles MLX (lourds) ; les moteurs ONNX légers ne comptent pas.
     private var modelInstalled: Bool {
-        [ModelSpec.glmocr, .ovisocr2, .qwen3vl4b, .qwen35chat4b].contains { ModelStore.shared.isInstalled($0) }
+        ([ModelSpec.glmocr, .ovisocr2] + ModelSpec.duoModels + PageTranslator.models).contains { ModelStore.shared.isInstalled($0) }
             || !LocalModels.specs().isEmpty   // modèles importés (revue R2 MODLOC E3, n°2)
     }
 

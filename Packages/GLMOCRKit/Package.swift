@@ -25,6 +25,8 @@ let package = Package(
             .product(name: "OCRKit", package: "KyokashoKit"),
             .product(name: "ONNXOCRKit", package: "KyokashoKit"),
             .product(name: "MLXVLM", package: "mlx-swift-lm"),
+            // Même paquet, même épingle : architecture de Hy-MT3 (traduction, texte seul).
+            .product(name: "MLXLLM", package: "mlx-swift-lm"),
             .product(name: "MLXLMCommon", package: "mlx-swift-lm"),
             .product(name: "MLX", package: "mlx-swift"),
             .product(name: "MLXNN", package: "mlx-swift"),

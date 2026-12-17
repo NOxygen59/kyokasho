@@ -10,7 +10,7 @@ import SwiftUI
 import UIKit
 
 /// Réglages → IA et texte des pages → IA et outils hors ligne → une page par IA : à quoi elle sert, place prise, chargée ou non (mémoire, dernier usage),
-/// « Décharger », ses réglages, ses dernières tâches. Qwen3-VL : conversation (`QwenChatView`).
+/// « Décharger », ses réglages, ses dernières tâches. Qwen3.5 : conversation (`QwenChatView`).
 struct AIModelDetailView: View {
     let spec: ModelSpec
     @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
@@ -20,10 +20,9 @@ struct AIModelDetailView: View {
     @State private var journal: [String] = []
 
     /// Modèles MLX (chargés en mémoire du GPU) ; les autres (ONNX) s'ouvrent à la demande.
-    private var isMLX: Bool { [ModelSpec.glmocr.id, ModelSpec.ovisocr2.id, ModelSpec.qwen3vl4b.id,
-                               ModelSpec.qwen35chat4b.id].contains(spec.id) || LocalModels.isLocal(spec.id) }
-    /// Modèles qui discutent : Qwen3-VL, Qwen3.5 et les modèles importés (recette 1.5.8, 3.3).
-    private var chats: Bool { spec.id == ModelSpec.qwen3vl4b.id || spec.id == ModelSpec.qwen35chat4b.id || LocalModels.isLocal(spec.id) }
+    private var isMLX: Bool { ([ModelSpec.glmocr, .ovisocr2] + ModelSpec.duoModels + PageTranslator.models).contains { $0.id == spec.id } || LocalModels.isLocal(spec.id) }
+    /// Modèles qui discutent : Qwen3.5 et les modèles importés (recette 1.5.8, 3.3).
+    private var chats: Bool { spec.id == ModelSpec.qwen35chat4b.id || LocalModels.isLocal(spec.id) }
     private var directory: URL { ModelStore.shared.directory(spec) }
     private var installed: Bool { downloads.installed.contains(spec.id) }
     private var isLoaded: Bool { status?.loaded == directory }
@@ -31,9 +30,9 @@ struct AIModelDetailView: View {
     /// Domaines du journal (`Diagnostics.measure`) où ce modèle travaille.
     private var areas: Set<String> {
         switch spec.id {
-        case ModelSpec.ovisocr2.id: return ["scan", "verif", "miseenpage", "analyse"]
-        case ModelSpec.qwen3vl4b.id: return ["traduction", "chat", "analyse"]
-        case ModelSpec.qwen35chat4b.id: return ["chat"]
+        case ModelSpec.ovisocr2.id, ModelSpec.ovisocr3.id, ModelSpec.paddleocrvl.id: return ["scan", "verif", "miseenpage", "analyse"]
+        case ModelSpec.hymt3.id: return ["traduction"]
+        case ModelSpec.qwen35chat4b.id: return ["chat", "traduction"]
         case _ where LocalModels.isLocal(spec.id): return ["chat"]
         case ModelSpec.glmocr.id: return ["relecture", "analyse"]
         default: return ["ocr"]
@@ -106,7 +105,7 @@ struct AIModelDetailView: View {
     @ViewBuilder
     private var usageLocation: some View {
         switch spec.id {
-        case ModelSpec.ovisocr2.id:
+        case ModelSpec.ovisocr2.id, ModelSpec.ovisocr3.id:
             Section {
                 NavigationLink("Lecture automatique des documents") { OCRSettingsView() }
             } header: { Text("Utilisation") } footer: {
@@ -115,11 +114,6 @@ struct AIModelDetailView: View {
         case ModelSpec.glmocr.id:
             Section {
                 NavigationLink("Relecture des caractères douteux") { OCRAdvancedSettingsView() }
-            } header: { Text("Utilisation") }
-        case ModelSpec.qwen3vl4b.id:
-            Section {
-                Text("Ajoute ce modèle depuis l'écran « Texte du livre ». La traduction française l'utilise toujours.")
-                    .font(.footnote).foregroundStyle(.secondary)
             } header: { Text("Utilisation") }
         default:
             EmptyView()
@@ -134,11 +128,11 @@ struct AIModelDetailView: View {
     }
 }
 
-/// Conversation avec Qwen3-VL-4B. Pour un livre, seules ses pages déjà lues par Ovis sont consultées.
+/// Conversation avec Qwen3.5-4B ou un modèle importé. Pour un livre, seules ses pages déjà lues par Ovis sont consultées.
 struct QwenChatView: View {
     var document: LibraryDocument? = nil
     var focusPage: String? = nil
-    var preferredModel: ModelSpec = .qwen3vl4b
+    var preferredModel: ModelSpec = .qwen35chat4b
     var openPage: ((Int) -> Void)? = nil
     /// Toucher une page citée quitte ce chat (fenêtre de l'accueil) : il s'arrête avant l'appel d'`openPage`.
     var leavesOnPage = false
@@ -161,7 +155,7 @@ struct QwenChatView: View {
     /// Ce que `library` contenait au dernier échange : différent de `messages` = quelque chose à enregistrer.
     @State private var synced: [QwenChat.Message] = []
     @State private var selectedConversation: UUID?
-    @State private var selectedModelID = ModelSpec.qwen3vl4b.id
+    @State private var selectedModelID = ModelSpec.qwen35chat4b.id
     @State private var draft = ""
     @State private var loading = true
     @State private var ready = false
@@ -203,9 +197,9 @@ struct QwenChatView: View {
     /// Messages de la conversation affichée dans la copie commune ; `nil` : supprimée, ou rien de chargé.
     private var stored: [QwenChat.Message]? { conversations.first { $0.id == selectedConversation }?.messages }
 
-    /// Modèle choisi : officiel ou importé (PLAN-MODLOC-001, E3) ; un modèle importé supprimé retombe sur Qwen3-VL.
+    /// Modèle choisi : officiel ou importé (PLAN-MODLOC-001, E3) ; un modèle importé supprimé retombe sur Qwen3.5.
     private var selectedSpec: ModelSpec {
-        AIChatSettingsStore.models.first { $0.id == selectedModelID } ?? .qwen3vl4b
+        AIChatSettingsStore.models.first { $0.id == selectedModelID } ?? .qwen35chat4b
     }
 
     var body: some View {
@@ -426,7 +420,6 @@ struct QwenChatView: View {
             .disabled(listBeside || answering != nil || loading || storageError)
             Spacer(minLength: 0)
             Menu {
-                modelOption(.qwen3vl4b, title: String(localized: "Qwen3-VL 4B"))
                 modelOption(.qwen35chat4b, title: String(localized: "Qwen3.5 4B"))
                 ForEach(LocalModels.specs(), id: \.id) { spec in modelOption(spec, title: spec.title) }
             } label: {
@@ -511,7 +504,7 @@ struct QwenChatView: View {
             return
         }
         // Le fichier du chat libre ne retient pas son modèle : celui de l'écran d'où l'on vient.
-        selectedModelID = document == nil ? preferredModel.id : first.modelID
+        selectedModelID = document == nil ? preferredModel.id : RetiredModel.current(first.modelID)
         show(first)
         if draft.isEmpty { draft = library.drafts[key] ?? "" }
     }
@@ -588,12 +581,12 @@ struct QwenChatView: View {
         loading = true
         ready = false
         error = nil
-        // Revue R2 MODLOC E3 (n°3) : modèle importé supprimé depuis → on le dit et la conversation passe à Qwen3-VL.
+        // Revue R2 MODLOC E3 (n°3) : modèle importé supprimé depuis → on le dit et la conversation passe à Qwen3.5.
         var notice: String?
         if !AIChatSettingsStore.models.contains(where: { $0.id == selectedModelID }) {
-            notice = String(localized: "Le modèle de cette conversation n'est plus installé : Qwen3-VL 4B prend la suite.")
+            notice = String(localized: "Le modèle de cette conversation n'est plus installé : Qwen3.5 4B prend la suite.")
             // Enregistré à la première question seulement : ouvrir pour relire n'écrit rien.
-            selectedModelID = ModelSpec.qwen3vl4b.id
+            selectedModelID = ModelSpec.qwen35chat4b.id
         }
         defer { if let notice, error == nil, !Task.isCancelled { error = notice } }
         let spec = selectedSpec
@@ -666,7 +659,7 @@ struct QwenChatView: View {
         guard id != selectedConversation, let selected = conversations.first(where: { $0.id == id }) else { return }
         save()
         let previousModelID = selectedModelID
-        if document != nil { selectedModelID = selected.modelID }
+        if document != nil { selectedModelID = RetiredModel.current(selected.modelID) }
         show(selected)
         error = nil
         if previousModelID == selectedModelID { Task { await chat.reset() } }
@@ -965,8 +958,9 @@ struct QwenChatView: View {
         if let reason = library.erase(ids, in: key, modelID: selectedModelID) { return reason }
         guard removesShown, let next = conversations.first else { return nil }
         show(next)
-        if next.modelID == selectedModelID { Task { await chat.reset() } }
-        else { selectedModelID = next.modelID; restartModel() }
+        let model = RetiredModel.current(next.modelID)
+        if model == selectedModelID { Task { await chat.reset() } }
+        else { selectedModelID = model; restartModel() }
         return nil
     }
 

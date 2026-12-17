@@ -97,9 +97,10 @@ class DiagnosticCPUWiringTests(unittest.TestCase):
 
     def test_ovis_phases_use_wall_time_for_prepare_and_a_sync_segment_for_generate(self):
         ovis = source("Packages/GLMOCRKit/Sources/GLMOCRKit/OvisOCR2.swift")
+        translator = source("Packages/GLMOCRKit/Sources/GLMOCRKit/PageTranslator.swift")
         prepare = r"OCRThreadInstrumentation\.measureAsync\(\.aiPrepare[^)]*\) \{\s*try await context\.processor\.prepare\(input: user\)\s*\}"
         generate = r"try OCRThreadInstrumentation\.measure\(\.aiGenerate[^)]*\) \{\s*try MLXLMCommon\.generate\([^}]+Task\.isCancelled \? \.stop : \.more \}\s*\}"
-        for body in (ovis.split("public struct OvisOCR2Reader", 1)[0], ovis.split("public func translate(", 1)[1]):
+        for body in (ovis.split("public struct OvisOCR2Reader", 1)[0], translator):
             self.assertRegex(body, prepare + r"\s*let result = " + generate)
         hook = source("Packages/KyokashoKit/Sources/ReaderCore/DiagnosticThreadHook.swift")
         async_measure = hook.split("public static func measureAsync", 1)[1].split("public static func withContext", 1)[0]
@@ -118,9 +119,9 @@ class DiagnosticCPUWiringTests(unittest.TestCase):
         self.assertIn("DiagnosticThreadHook.withContext(Self.pageVLMContext(modelId: modelId, key: key))", center)
         self.assertIn('case (ModelSpec.ovisocr2.id, "layout", 3)', center)
         self.assertIn('case (ModelSpec.ovisocr2.id, "verify", 2):', center)
-        self.assertIn('(ModelSpec.qwen3vl4b.id, "translate", 3):', center)
+        self.assertIn('(ModelSpec.qwen35chat4b.id, "translate", 3), (ModelSpec.hymt3.id, "translate", 3):', center)
         scan = source("App/Library/DocumentScan.swift")
-        self.assertRegex(scan, r"withContext\(documentID: id, page: page, renderKind: \.ovisRender\) \{\s*try await OvisOCR2Reader")
+        self.assertRegex(scan, r"withContext\(documentID: id, page: page, renderKind: \.ovisRender\) \{\s*try await kit\.read\(")
 
     def test_ai_scan_uses_the_job_diagnostic_and_closes_it_on_exit(self):
         center = source("App/Reader/AITaskCenter.swift")

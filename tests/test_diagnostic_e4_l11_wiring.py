@@ -84,6 +84,27 @@ CHAT_THINKING = [
      '                            continuation.yield(chunk)\n                        }\n                    }\n'),
 ]
 
+# PLAN-FIN-KITS-001 (17/12/2026, « Oui, lance » de NOxygen59) : Qwen3-VL retiré. Le chat et le relevé de termes passent à
+# Qwen3.5 ; dans `OvisOCR2.swift`, son lecteur est enlevé d'un bloc (repris ici du dernier commit qui l'avait).
+KITS_BEFORE = "a962fda"
+KITS = {
+    "QwenChat.swift": [
+        ("/// Conversation avec Qwen3.5-4B ou un modèle importé de sa famille (les modèles de lecture ne font que lire).\n",
+         "/// Conversation avec Qwen3-VL-4B (le seul de nos modèles fait pour discuter ; OvisOCR2 et GLM-OCR ne font que lire).\n"),
+        ("public var glossary: [(String, String)] = PageTranslator.", "public var glossary: [(String, String)] = Qwen3VLReader."),
+        ("model: ModelSpec = .qwen35chat4b)", "model: ModelSpec = .qwen3vl4b)"),
+        ("guard ModelSpec.isQwen35Family(", "guard model.id == ModelSpec.qwen3vl4b.id || ModelSpec.isQwen35Family("),
+        ("prompt: String, glossary: [(String, String)] = PageTranslator.", "prompt: String, glossary: [(String, String)] = Qwen3VLReader."),
+    ],
+    "TermExtractor.swift": [
+        ("/// (Qwen3.5) et la langue", "/// (Qwen3-VL ou Qwen3.5) et la langue"),
+        ("[ModelSpec] = [.qwen35chat4b]", "[ModelSpec] = [.qwen3vl4b, .qwen35chat4b]"),
+    ],
+    "OvisOCR2.swift": [
+        ("/// Langue des traductions de pages (`PageTranslator`, hors", "/// Langue des traductions de pages (Qwen3-VL, hors"),
+    ],
+}
+
 # Fonction : (début dans la base, début dans le slot).
 FUNCTIONS = {
     "container": ("    func container(directory: URL", "    func container(directory: URL"),
@@ -231,9 +252,9 @@ def rewrite(base_lines, pairs, test, name):
     return out
 
 
-def git_text(path):
+def git_text(path, revision=BASE):
     try:
-        out = subprocess.run(["git", "-C", str(ROOT), "show", f"{BASE}:{path}"], capture_output=True, check=True).stdout
+        out = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:{path}"], capture_output=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError):
         return None
     return out.decode("utf-8")
@@ -253,6 +274,17 @@ def undone(text, changes):
 
 def without_chat_stop(text):
     return undone(text, CHAT_STOP)
+
+
+def before_kits(path):
+    text = undone(raw(path), KITS[path.rsplit("/", 1)[1]])
+    if path.endswith("OvisOCR2.swift"):
+        former = git_text(path, KITS_BEFORE)
+        end = "/// Langue des traductions de pages ("
+        removed = former[former.index("/// Qwen3-VL-4B-Instruct (Alibaba"):former.index(end)]
+        assert text.count(end) == 1
+        text = text.replace(end, removed + end)
+    return text
 
 
 class DiagnosticE4L11WiringTests(unittest.TestCase):
@@ -333,7 +365,7 @@ class DiagnosticE4L11WiringTests(unittest.TestCase):
             if base is None:
                 self.skipTest("Git ou la base indisponible")
             changes = {"QwenChat.swift": CHAT_THINKING + CHAT_STOP, "OvisOCR2.swift": ANTI_LOOP}.get(path.rsplit("/", 1)[1], [])
-            self.assertEqual(undone(raw(path), changes), base, path)
+            self.assertEqual(undone(before_kits(path), changes), base, path)
         # La promesse « aucun fichier App » porte sur le lot L11, pas sur les lots qui le suivent.
         out = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", BASE, DELIVERED, "--", "App"],
                              capture_output=True, text=True)

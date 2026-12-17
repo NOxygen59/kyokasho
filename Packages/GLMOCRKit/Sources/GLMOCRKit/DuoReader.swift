@@ -33,9 +33,10 @@ final class PreciseEmbedding: QuantizedEmbedding {
 public struct DuoReader: Sendable {
     let store: ModelStore
 
-    public init(store: ModelStore = .shared) { self.store = store }
+    /// Kit Rapide : OvisOCR3 ne désigne rien à Paddle, qui n'est alors jamais chargé.
+    let alone: Bool
 
-    public var isAvailable: Bool { ModelSpec.duoModels.allSatisfy(store.isInstalled) }
+    public init(store: ModelStore = .shared, alone: Bool = false) { self.store = store; self.alone = alone }
 
     // MARK: - OvisOCR3
 
@@ -61,7 +62,7 @@ public struct DuoReader: Sendable {
                 guard let crop = Self.crop(image, zone.box) else { continue }
                 page.pictures[k] = try await Self.read(Self.forOvis(crop), prompt: Self.plainPrompt, maxTokens: 900, container: container)
             }
-            page.wanted = DeepReading.wanted(found.zones) { zone in Self.crop(image, zone.box).map(RubyDetector.hasRuby) ?? false }
+            page.wanted = alone ? [] : DeepReading.wanted(found.zones) { zone in Self.crop(image, zone.box).map(RubyDetector.hasRuby) ?? false }
             return page
         }
     }

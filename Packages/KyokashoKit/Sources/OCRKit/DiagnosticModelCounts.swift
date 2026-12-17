@@ -12,7 +12,7 @@ extension ModelStore {
         let chat: ModelSpec = .qwen35chat4b
         let catalog: [(ModelSpec, Category)] = [(chat, .chat), (.degan, .enhancement)]
             + ModelSpec.layoutModels.map { ($0, .layout) }
-            + ModelSpec.all.filter { $0.id != chat.id }.map { ($0, .ocr) }
+            + ModelSpec.all.filter { $0.id != chat.id }.map { ($0, $0.id == ModelSpec.hymt3.id ? .chat : .ocr) }
         let official = catalog.map { spec, category in
             (id: spec.id, category: category, installed: diagnosticInstallation(spec))
         }

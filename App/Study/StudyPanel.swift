@@ -307,7 +307,7 @@ struct StudyTextTab: View {
         // OvisOCR2 par défaut, une seule fois (#39) ; ensuite le choix de l'utilisateur reste.
         .onAppear {
             let defaults = UserDefaults.standard
-            if OvisDefaultView.shouldSwitch(ovisInstalled: OvisOCR2Reader().isAvailable,
+            if OvisDefaultView.shouldSwitch(ovisInstalled: ReadingKit.current != nil,
                                             alreadyApplied: defaults.bool(forKey: OvisDefaultView.appliedKey)) {
                 aiLayout = true
                 defaults.set(true, forKey: OvisDefaultView.appliedKey)
@@ -365,7 +365,7 @@ struct StudyTextTab: View {
     /// l'IA », Voir et ↻ Rescanner ; « Corriger le texte » est dans le menu ⋯.
     @ViewBuilder
     private var newVerificationBanner: some View {
-        if OvisOCR2Reader().isAvailable, !translationShown {
+        if ReadingKit.current != nil, !translationShown {
             let current = reader.verifications.filter { reader.shownSources.contains($0.source) }
             let count = current.reduce(0) { $0 + $1.suggestions.count }
             HStack(spacing: 8) {
@@ -586,15 +586,15 @@ struct StudyTextTab: View {
         actions.reader = reader
         actions.openDocumentSettings = openDocumentSettings
         let aiLayoutBinding = $aiLayout, showVerifyBinding = $showVerify, showCompareBinding = $showCompare
-        let verifyTitle = reader.shownSources.count > 1 ? String(localized: "Vérifier la double page (OvisOCR2)") : String(localized: "Vérifier la page (OvisOCR2)")
+        let verifyTitle = reader.shownSources.count > 1 ? String(localized: "Vérifier la double page avec l'IA") : String(localized: "Vérifier la page avec l'IA")
         let pinned = reader.pinnedEngines[reader.focusSource].flatMap { reader.settings.ocrEngine.rawValue != $0 ? $0 : nil }
         let hasDocumentSettings = openDocumentSettings != nil
         let aiLayoutOn = aiLayout
         return Menu {
-            if OvisOCR2Reader().isAvailable {
+            if ReadingKit.current != nil {
                 // Sa lecture s'affiche dans « Mise en page IA » (#39).
                 Button { aiLayoutBinding.wrappedValue = true } label: {
-                    Label("OvisOCR2 (mise en page IA)", systemImage: "sparkles.rectangle.stack")
+                    Label("Mise en page par l'IA", systemImage: "sparkles.rectangle.stack")
                 }
                 Button {
                     actions.reader?.verifyShownPages()

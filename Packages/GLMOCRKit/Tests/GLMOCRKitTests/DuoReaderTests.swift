@@ -84,10 +84,22 @@ final class DuoReaderTests: XCTestCase {
         XCTAssertLessThan(status.gpuActiveMB, 100)
     }
 
+    /// Une page par chaque kit, par le chemin que prennent le lecteur et l'ouverture d'un livre.
+    func testKitsReadOnePage() async throws {
+        let store = try store(), pdf = URL(fileURLWithPath: try Self.env("KYOKASHO_DUO_PDF")), page = Int(try Self.env("KYOKASHO_DUO_PAGE")) ?? 1
+        for kit in [ReadingKit.auto, .fast] {
+            let start = Date()
+            let text = try await kit.read(.pdfPage(url: pdf, index: page - 1), language: .japanese, maxTokens: 4096, replacing: true, store: store)
+            print("KIT \(kit) \(Int(Date().timeIntervalSince(start))) s, \(text.count) caractères")
+            if let out = try? Self.env("KYOKASHO_DUO_SORTIE") { try text.write(toFile: "\(out)/\(kit).md", atomically: true, encoding: .utf8) }
+            XCTAssertFalse(text.isEmpty)
+        }
+    }
+
     /// Document entier : lit, libère, relit, libère, écrit. Mesure le temps, et la mémoire rendue après chaque IA.
     func testWholeDocument() async throws {
         let reader = DuoReader(store: try store()), out = URL(fileURLWithPath: try Self.env("KYOKASHO_DUO_SORTIE"))
-        XCTAssertTrue(reader.isAvailable)
+        XCTAssertTrue(ReadingKit.auto.isInstalled(in: try store()))
         let names: [String], input: (Int) throws -> OCRInput
         if let pdf = try? Self.env("KYOKASHO_DUO_PDF") {
             names = try Self.env("KYOKASHO_DUO_PAGES").split(separator: ",").map(String.init)

@@ -29,7 +29,7 @@ public struct ModelSpec: Identifiable, Sendable, Equatable {
         case "ndlocr": return URL(string: "https://github.com/ndl-lab/ndlocr-lite")
         case "glmocr": return URL(string: "https://huggingface.co/zai-org/GLM-OCR")
         case "ovisocr2": return URL(string: "https://huggingface.co/ATH-MaaS/OvisOCR2")
-        case "qwen3vl4b": return URL(string: "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct")
+        case "hymt3": return URL(string: "https://huggingface.co/netprojects/Hy-MT3-7B-MLX-4bit")
         case "qwen35chat4b": return URL(string: "https://huggingface.co/Qwen/Qwen3.5-4B")
         case "ovisocr3": return URL(string: "https://huggingface.co/ATH-MaaS/OvisOCR3")
         case "paddleocrvl": return URL(string: "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8")
@@ -66,18 +66,19 @@ public extension ModelSpec {
                  size: 74_012, sha256: "d1979e9f794c464c0d2e0b70a7fe14dd978e9dc644c0e71f14158cdf8342af1b"),
         ])
 
-    /// NDLOCR-Lite (Bibliothèque nationale de la Diète, CC-BY-4.0) : livres japonais, vertical.
+    /// NDLOCR-Lite v2 (Bibliothèque nationale de la Diète, CC-BY-4.0) : livres japonais, vertical. Les fichiers changés
+    /// portent `-v2` : la version 1 déjà installée (`ndlocrV1Files`) sert jusqu'à ce que la v2 soit complète.
     static let ndlocr = ModelSpec(
         id: "ndlocr", title: String(localized: "NDLOCR-Lite (Bibliothèque nationale du Japon)", bundle: .main),
         summary: String(localized: "Fait pour les livres japonais : mise en page, colonnes verticales, furigana.", bundle: .main),
         license: String(localized: "CC-BY-4.0 (National Diet Library, Japon)", bundle: .main),
         files: [
-            File(name: "deim.onnx", url: ndl("src/model/deim-s-1024x1024.onnx"),
-                 size: 40_256_763, sha256: "c156ce0c4e704bc3bf7e4016d0a87b949cffa8b3724f4b4cc696b8284c3c7373"),
-            File(name: "parseq30.onnx", url: ndl("src/model/parseq-ndl-24x256-30-tiny-189epoch-tegaki3-r8data-202604.onnx"),
-                 size: 36_457_393, sha256: "9e651bae4c1a4d5254da1127e86e82e21ef62d5339b37e62d4a3d3d30831772d"),
-            File(name: "parseq50.onnx", url: ndl("src/model/parseq-ndl-24x384-50-tiny-300epoch-tegaki3-r8data-202604.onnx"),
-                 size: 37_808_553, sha256: "49cea9db4552f19eb05c8ee202fcf74714977749b2f4c9376b127fde41b07a99"),
+            File(name: "deim-v2.onnx", url: ndlV2("deim-s-1024x1024-261124.onnx"),
+                 size: 40_280_965, sha256: "f9a41c8453dd687f370bee199fd6d47ecf583cc14f1d839a0b416db39b356e8c"),
+            File(name: "parseq30-v2.onnx", url: ndlV2("parseq-ndl-24x256-30-tiny-499epoch-261124.onnx"),
+                 size: 36_738_502, sha256: "063ec5b3201bce79d56c3ad73b5726cf76ec6a82f42e11a89466ae683755296c"),
+            File(name: "parseq50-v2.onnx", url: ndlV2("parseq-ndl-24x384-50-tiny-278epoch-261124.onnx"),
+                 size: 37_808_553, sha256: "d3dd9e7733aeff5c9f50687c7da6e8d01915a0bf07cfbefe1d9ac58241c61471"),
             File(name: "parseq100.onnx", url: ndl("src/model/parseq-ndl-24x768-100-tiny-153epoch-tegaki3-r8data-202604.onnx"),
                  size: 42_588_187, sha256: "06462b0dbd5b0b8508545c8c3d485cf20dbf4ffa652fe145e69c9e7457080602"),
             File(name: "NDLmoji.yaml", url: ndl("src/config/NDLmoji.yaml"),
@@ -110,26 +111,11 @@ public extension ModelSpec {
                File(name: "model.safetensors", url: ovis("model.safetensors"), size: 1_001_176_400,
                     sha256: "30971210227e1f0f2af39c59f569a2defbf85c5aa112e8eb5abb6f4ef1e33cec")])
 
-    /// Qwen3-VL-4B-Instruct (Alibaba, Apache-2.0), MLX 4 bits (mlx-community) : le « gros » lecteur de l'analyse
-    /// du document entier. ≈ 3,1 Go sur le disque, ≈ 3,5 Go de mémoire pendant la lecture.
-    static let qwen3vl4b = ModelSpec(
-        id: "qwen3vl4b", title: String(localized: "Qwen3-VL-4B (IA, analyse du document)", bundle: .main),
-        summary: String(localized: "Gros modèle IA (4 milliards de paramètres) qui comprend le sens de la page. Troisième lecture, la plus lourde, de « Analyser le document entier » : à lancer branché, l'iPad chauffe.", bundle: .main),
-        license: String(localized: "Apache-2.0 (Alibaba Qwen) — conversion MLX 4 bits : mlx-community", bundle: .main),
-        files: ["added_tokens.json", "chat_template.jinja", "chat_template.json", "config.json", "generation_config.json",
-                "merges.txt", "model.safetensors.index.json", "preprocessor_config.json", "special_tokens_map.json",
-                "tokenizer_config.json", "video_preprocessor_config.json", "vocab.json"]
-            .map { File(name: $0, url: qwen($0), size: 0, sha256: nil) }
-            + [File(name: "tokenizer.json", url: qwen("tokenizer.json"), size: 11_422_654,
-                    sha256: "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"),
-               File(name: "model.safetensors", url: qwen("model.safetensors"), size: 3_093_767_283,
-                    sha256: "90eeb02604181dbcccd0a30a1f550a4a8928ca7dcbee4aee1449239306cfdfca")])
-
-    /// Qwen3.5-4B : modèle de conversation optionnel. Les pages restent lues par OvisOCR2 ;
+    /// Qwen3.5-4B : modèle de conversation optionnel, et traducteur plus léger que Hy-MT3 (`PageTranslator`) ;
     /// aucun poids n'est inclus dans l'app. Conversion MLX 4 bits épinglée et vérifiée.
     static let qwen35chat4b = ModelSpec(
-        id: "qwen35chat4b", title: String(localized: "Qwen3.5-4B (chat du livre)", bundle: .main),
-        summary: String(localized: "Modèle de conversation pour discuter des pages lues par OvisOCR2. Environ 3,1 Go à télécharger ; un seul modèle IA est chargé à la fois.", bundle: .main),
+        id: "qwen35chat4b", title: String(localized: "Qwen3.5-4B (chat et traduction)", bundle: .main),
+        summary: String(localized: "Discute des pages lues par l'IA et les traduit. Un seul modèle IA est chargé à la fois.", bundle: .main),
         license: String(localized: "Apache-2.0 (Alibaba Qwen) — conversion MLX 4 bits : mlx-community", bundle: .main),
         files: ["chat_template.jinja", "config.json", "model.safetensors.index.json", "preprocessor_config.json",
                 "processor_config.json", "tokenizer_config.json", "video_preprocessor_config.json", "vocab.json"]
@@ -139,12 +125,37 @@ public extension ModelSpec {
                File(name: "model.safetensors", url: qwen35("model.safetensors"), size: 3_034_300_695,
                     sha256: "5fb9acd0246866381cf8c5c354c6db1019f6498eec4ccb4f5edcc71ffeacb2db")])
 
-    static let all: [ModelSpec] = [.ndlocr, .ppocr5, .glmocr, .ovisocr2, .qwen3vl4b, .qwen35chat4b]
+    /// Hy-MT3 7B (Tencent, Apache-2.0), conversion MLX 4 bits : fait pour traduire, texte seul. Le plus fiable des traducteurs
+    /// essayés qui puissent tenir sur l'iPad ; sa mémoire n'y est pas encore mesurée.
+    static let hymt3 = ModelSpec(
+        id: "hymt3", title: String(localized: "Hy-MT3 7B (traduction)", bundle: .main),
+        summary: String(localized: "Traduit les pages du japonais vers le français ou l'anglais. Le plus fiable des deux traducteurs, mais le plus lourd : branche l'iPad et ferme les autres apps.", bundle: .main),
+        license: String(localized: "Apache-2.0 (Tencent) — conversion MLX 4 bits : netprojects", bundle: .main),
+        files: [
+            File(name: "config.json", url: hymt("config.json"), size: 1_721,
+                 sha256: "be19177093a8e49915052d463e28d78cc14b4124731a17b3549bc608bfdeb9d0"),
+            File(name: "generation_config.json", url: hymt("generation_config.json"), size: 217,
+                 sha256: "f786ed6734246caf78549360455c8bd56f6a8dae891a8e276235edb4a02bef47"),
+            File(name: "model.safetensors.index.json", url: hymt("model.safetensors.index.json"), size: 57_380,
+                 sha256: "20976f5c66c1dd333a2877f7d253b0ceb5188bad283b001cd6248f3e054bb82d"),
+            File(name: "tokenizer_config.json", url: hymt("tokenizer_config.json"), size: 277,
+                 sha256: "c22cbe91c8a483be0947552bc45505f4f5d32b1d5ad6bdaa38e49f5aac6d8e7a"),
+            File(name: "chat_template.jinja", url: hymt("chat_template.jinja"), size: 662,
+                 sha256: "788ac16c5d7bfefc28655928ad524c8f378a44cb24d24fb125d6a5859b167677"),
+            File(name: "LICENSE.txt", url: hymt("LICENSE.txt"), size: 9_673,
+                 sha256: "974b62424d5627567283a4808181293e3ea53894cea7e75341d8e9f5f1b874cc"),
+            File(name: "tokenizer.json", url: hymt("tokenizer.json"), size: 16_388_221,
+                 sha256: "4185389a69284fdd3ebf737c6120bbeee36cbed9763151fa5bac5986a39e05d4"),
+            File(name: "model.safetensors", url: hymt("model.safetensors"), size: 4_221_806_239,
+                 sha256: "81176df138f651ced6f827956d8c767dcbf8a99399f3a2040ad3dbfb2ef7ccc1"),
+        ])
+
+    static let all: [ModelSpec] = [.ndlocr, .ppocr5, .glmocr, .ovisocr2, .qwen35chat4b, .hymt3] + duoModels
 
     /// OvisOCR3 (ATH-MaaS, Apache-2.0, famille Qwen3.5), conversion MLX 8 bits : repère les zones d'une page et les lit.
-    /// Première IA de la lecture à deux (LECTURE-DUO-001). Pas encore proposée au téléchargement : `duoModels` est à part de `all`.
+    /// Première IA de la lecture à deux (LECTURE-DUO-001). Téléchargée par le kit de lecture (`ReadingKit`).
     static let ovisocr3 = ModelSpec(
-        id: "ovisocr3", title: "OvisOCR3", summary: "", license: "Apache-2.0 (ATH-MaaS) — MLX : fwgpiyawudk",
+        id: "ovisocr3", title: "OvisOCR3", summary: String(localized: "Lit la page entière : texte, tableaux et images.", bundle: .main), license: "Apache-2.0 (ATH-MaaS) — MLX : fwgpiyawudk",
         files: [
             File(name: "config.json", url: ovis3("config.json"), size: 3_474,
                  sha256: "c32e6b4ab71be2ba91d78feaa8f0daee1368740186f58a68d18e9948b6f4cb22"),
@@ -172,7 +183,7 @@ public extension ModelSpec {
 
     /// PaddleOCR-VL 1.8 (PaddlePaddle, Apache-2.0), conversion MLX 8 bits : relit les tableaux, furigana et textes verticaux.
     static let paddleocrvl = ModelSpec(
-        id: "paddleocrvl", title: "PaddleOCR-VL 1.8", summary: "", license: "Apache-2.0 (PaddlePaddle) — MLX : mlx-community",
+        id: "paddleocrvl", title: "PaddleOCR-VL 1.8", summary: String(localized: "Relit les tableaux, les furigana et le texte vertical.", bundle: .main), license: "Apache-2.0 (PaddlePaddle) — MLX : mlx-community",
         files: [
             File(name: "config.json", url: paddle("config.json"), size: 2_701,
                  sha256: "63d6979def77caac26a6cbf9798764d06a534878723c8e84681dbeb29a520cc5"),
@@ -233,12 +244,19 @@ public extension ModelSpec {
                      url: URL(string: "https://github.com/NOxygen59/kyokasho-models/releases/download/degan-v1/degan-binarize.onnx")!,
                      size: 124_131_855, sha256: "b75e185e92c98e77b314f979ef339121a63fec9ac3a500f8b3b7e717ffe996c8")])
 
+    private static func ndlV2(_ name: String) -> URL {
+        URL(string: "https://raw.githubusercontent.com/ndl-lab/ndlocr-lite/339d8e458774f8f63b833135df16ccae500eb04a/src/model/" + name)!
+    }
+
+    /// Fichiers de la version 1 remplacés par la v2 (mêmes noms sans `-v2`).
+    static let ndlocrV1Files = ["deim.onnx", "parseq30.onnx", "parseq50.onnx"]
+
     private static func ndl(_ path: String) -> URL {
         URL(string: "https://raw.githubusercontent.com/ndl-lab/ndlocr-lite/d001dad2013ceabb5736ff8d637474e443eb73c2/" + path)!
     }
 
-    private static func qwen(_ name: String) -> URL {
-        URL(string: "https://huggingface.co/mlx-community/Qwen3-VL-4B-Instruct-4bit/resolve/2fd8dacbdb8f1e54b8c005f081ec5bf79c56376b/" + name)!
+    private static func hymt(_ name: String) -> URL {
+        URL(string: "https://huggingface.co/netprojects/Hy-MT3-7B-MLX-4bit/resolve/d0c36a26586a4d2eccd8bf68aff5be1f079a9865/" + name)!
     }
 
     private static func qwen35(_ name: String) -> URL {
@@ -295,6 +313,18 @@ public final class ModelStore: @unchecked Sendable {
         spec.files.allSatisfy { FileManager.default.fileExists(atPath: url(spec, $0.name).path) }
     }
 
+    /// Version 1 de NDLOCR-Lite entière, quand la v2 ne l'est pas encore.
+    public var hasNDLOCRv1: Bool {
+        !isInstalled(.ndlocr) && (ModelSpec.ndlocrV1Files + ["parseq100.onnx", "NDLmoji.yaml"])
+            .allSatisfy { FileManager.default.fileExists(atPath: url(.ndlocr, $0).path) }
+    }
+
+    /// Fichier à ouvrir pour `name` (nom de la version 1) : celui de la v2 dès qu'elle est entière, jamais un mélange.
+    public func ndlocrURL(_ name: String) -> URL {
+        let v2 = ModelSpec.ndlocrV1Files.contains(name) && isInstalled(.ndlocr)
+        return url(.ndlocr, v2 ? name.replacingOccurrences(of: ".onnx", with: "-v2.onnx") : name)
+    }
+
     /// Place occupée sur le disque.
     public func installedSize(_ spec: ModelSpec) -> Int64 {
         spec.files.reduce(0) { total, file in
@@ -333,6 +363,8 @@ public final class ModelStore: @unchecked Sendable {
             done += file.size
             progress(done, total)
         }
+        // v2 entière : la version 1 ne sert plus. Un échec ne coûte que de la place ; retenté à la prochaine installation.
+        if spec.id == ModelSpec.ndlocr.id { for name in ModelSpec.ndlocrV1Files { try? FileManager.default.removeItem(at: url(spec, name)) } }
     }
 
     /// Téléchargement d'un fichier vers un fichier temporaire à nous (reprise si une partie existe).

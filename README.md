@@ -81,7 +81,7 @@ Les `.tipa` sont joints aux [Releases](https://github.com/NOxygen59/kyokasho/rel
 ## Fonctions
 
 Depuis la V1 (liste ci-dessous), l'app a gagné : OCR japonais (NDLOCR-Lite, PP-OCRv5, Apple Vision, texte du PDF) et
-IA locale sur l'iPad (OvisOCR2, GLM-OCR, Qwen3-VL / Qwen3.5 via MLX) pour lire, mettre en page, traduire et discuter
+IA locale sur l'iPad (OvisOCR3, PaddleOCR-VL, GLM-OCR, Hy-MT3 / Qwen3.5 via MLX) pour lire, mettre en page, traduire et discuter
 d'un livre ; furigana (MeCab/UniDic) ; dictionnaires Yomitan au toucher et Lexique ; cartes de révision FSRS et export
 Anki ; notes ancrées, surlignages, dessin ; thèmes ; espace Manga et CBZ ; sauvegarde complète. En cours (11/11/2026,
 non encore livrés) : dossiers sur l'accueil, cartes par document, écran « Notes » avec échéances et étiquettes, Google

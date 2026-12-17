@@ -136,9 +136,17 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(thinking.encode("utf-8")).hexdigest(),
                          "a6dbce06e814c09faadd53a1f00b0373b84fb141199f1bcb201894a4279ec96c")
         new = new.replace(thinking, "", 1)
+        # PLAN-FIN-KITS-001 (17/12/2026) : retrait de Qwen3-VL, même liste fermée et même empreinte.
+        kits = [re.search(pattern, new, flags=re.S).group(0) for pattern in
+                (r"# PLAN-FIN-KITS-001 \(17/12/2026.*?\n\}\n\n", r"def before_kits\(path\):\n.*?    return text\n\n\n")]
+        self.assertEqual(hashlib.sha256("".join(kits).encode("utf-8")).hexdigest(),
+                         "31b8f7a4b7584e479abe142025835e2025c72667a16d849b9947e26b1c54b551")
+        for block in kits:
+            new = new.replace(block, "", 1)
+        new = new.replace("def git_text(path, revision=BASE):", "def git_text(path):").replace('f"{revision}:{path}"', 'f"{BASE}:{path}"')
         new = re.sub(r"def undone\(text, changes\):\n.*?    return undone\(text, CHAT_STOP\)\n\n\n", "", new, count=1, flags=re.S)
         new = new.replace('            changes = {"QwenChat.swift": CHAT_THINKING + CHAT_STOP, "OvisOCR2.swift": ANTI_LOOP}.get(path.rsplit("/", 1)[1], [])\n', "")
-        new = new.replace("undone(raw(path), changes)", "raw(path)")
+        new = new.replace("undone(before_kits(path), changes)", "raw(path)")
         caller_check = "    def test_callers_unchanged(self):"
         self.assertEqual(re.sub(r"^DELIVERED = .*\n", "", new.split(caller_check)[0], flags=re.M), old.split(caller_check)[0])
         self.assertEqual(new.split(caller_check)[1].split("        # La promesse", 1)[0],
