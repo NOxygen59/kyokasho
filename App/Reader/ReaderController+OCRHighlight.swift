@@ -183,11 +183,13 @@ extension ReaderController {
 
     /// Applique un pas (retraits puis ajouts) et le garde pour ⌘Z (30 pas au plus).
     private func apply(_ change: HighlightChange, record: Bool = true) {
-        change.removed.forEach(deleteHighlight)
+        change.removed.forEach(removeDisplayedHighlight)
         for h in change.added {
             highlights.append(h)
             if let pdf { annotate(h, in: pdf) }
-            model.persist { try $0.save(h) }
+        }
+        model.persist { [removed = change.removed, added = change.added] in
+            try $0.applyHighlights(removing: removed, adding: added)
         }
         guard record else { return }
         highlightUndo.append(change)

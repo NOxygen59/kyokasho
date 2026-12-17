@@ -623,8 +623,16 @@ struct StudyTextTab: View {
                     Label("Garder \(OCREngineID.displayName(pinned)) pour ce document", systemImage: "pin")
                 }
             }
-            Button { actions.reader?.runOCR(engine: actions.reader?.ocrPage?.engine, force: true) } label: {
-                Label("Relancer", systemImage: "arrow.clockwise")
+            if indicator.corrected {
+                Menu {
+                    Button("Relancer et effacer mes corrections", role: .destructive) {
+                        actions.reader?.runOCR(engine: actions.reader?.ocrPage?.engine, force: true)
+                    }
+                } label: { Label("Relancer", systemImage: "arrow.clockwise") }
+            } else {
+                Button { actions.reader?.runOCR(engine: actions.reader?.ocrPage?.engine, force: true) } label: {
+                    Label("Relancer", systemImage: "arrow.clockwise")
+                }
             }
             Button { showCompareBinding.wrappedValue = true } label: {
                 Label("Comparer les moteurs", systemImage: "square.split.2x1")
@@ -1025,9 +1033,8 @@ struct StudyNotesTab: View {
                 if draft.isEmpty {
                     Text("Note sur cette page…").foregroundStyle(Atelier.textTertiary).padding(.top, 8).padding(.leading, 5)
                 }
-                TextEditor(text: $draft)
+                TextEditor(text: Binding(get: { draft }, set: { draft = $0; saveDraft($0) }))
                     .focused($focused)
-                    .onChange(of: draft) { saveDraft($0) }
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 90, maxHeight: 140)
                     .foregroundStyle(Atelier.textPrimary)
@@ -1111,7 +1118,7 @@ struct StudyNotesTab: View {
         do {
             try drafts.setDraft(text, documentId: reader.document.id, page: draftPage)
         } catch {
-            Diagnostics.error("Brouillon de note non enregistré : \(Diagnostics.describe(error))", "notes")
+            Diagnostics.failure("brouillon_ecriture", zone: .notes, error: error, documentId: reader.document.id)
         }
         refreshPending()
     }
@@ -1205,7 +1212,23 @@ struct StudyNotesTab: View {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return }
         reader.saveNote(PageComment(documentId: reader.document.id, pageIndex: page, body: body), creation: true)
-        draft = "" // `onChange` efface aussi le brouillon enregistré de cette page.
+        // Seule la vue est vidée : le fichier reste intact jusqu'à confirmation SQL.
+        // saveNote ajoute la nouvelle note en fin de liste, sans suspension.
+        guard let note = reader.notes.last else { return }
+        let submitted = draft
+        draft = ""
+        Task { @MainActor in
+            await reader.model.drainWrites()
+            do {
+                let saved = try drafts.finishAddition(submitted, note: note, database: reader.model.database)
+                if !saved, draftPage == note.pageIndex, draft.isEmpty {
+                    draft = drafts.draft(documentId: note.documentId, page: note.pageIndex)
+                }
+                refreshPending()
+            } catch {
+                Diagnostics.failure("brouillon_ajout", zone: .notes, error: error, documentId: note.documentId)
+            }
+        }
         focused = false
     }
 }

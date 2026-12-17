@@ -56,22 +56,37 @@ final class InkStore: NSObject, PDFPageOverlayViewProvider {
         ocrPages = ocrPages.filter { abs($0.key - source) <= keep }
     }
 
+    private var indexLoaded = false
+    private var unreadable: Set<Int> = []
+
     func loadIndex() throws {
         pagesWithInk = try model.database.pagesWithInk(documentId: documentId)
+        indexLoaded = true
     }
 
-    func drawing(forSource source: Int) -> PKDrawing {
+    private func writable(_ source: Int) -> Bool {
+        indexLoaded && !unreadable.contains(source)
+    }
+
+    private func drawing(forSource source: Int) -> PKDrawing? {
+        guard writable(source) else { return nil }
         if let cached = drawings[source] { return cached }
-        guard pagesWithInk.contains(source),
-              let row = try? model.database.inkDrawing(documentId: documentId, pageIndex: source),
-              let drawing = try? PKDrawing(data: row.data) else {
-            return PKDrawing()
+        do {
+            guard let row = try model.database.inkDrawing(documentId: documentId, pageIndex: source) else {
+                throw CocoaError(.fileReadNoSuchFile)
+            }
+            let drawing = try PKDrawing(data: row.data)
+            drawings[source] = drawing
+            return drawing
+        } catch {
+            unreadable.insert(source)
+            Diagnostics.failure("encre_lecture", error: error, documentId: documentId)
+            return nil
         }
-        drawings[source] = drawing
-        return drawing
     }
 
     func update(source: Int, drawing: PKDrawing, from view: InkPageView) {
+        guard writable(source) else { return }
         drawings[source] = drawing
         pagesWithInk.insert(source)
         dirty.insert(source)
@@ -92,7 +107,14 @@ final class InkStore: NSObject, PDFPageOverlayViewProvider {
         dirty.removeAll()
         guard !pending.isEmpty else { return }
         let id = documentId
-        model.persist { db in
+        let pages = pending.map { $0.0 }
+        model.persist(conclusion: { [weak self] error in
+            guard let error else { return }
+            Diagnostics.failure("encre_ecriture", error: error, documentId: id)
+            // Le lot peut être partiellement écrit. La prochaine tentative prendra les
+            // dessins courants, pas l'instantané éventuellement déjà dépassé.
+            Task { @MainActor in self?.dirty.formUnion(pages) }
+        }) { db in
             for (source, drawing) in pending {
                 let data = drawing.dataRepresentation()
                 try db.save(InkDrawing(documentId: id, pageIndex: source, data: data), isEmpty: drawing.strokes.isEmpty)
@@ -102,7 +124,9 @@ final class InkStore: NSObject, PDFPageOverlayViewProvider {
 
     func setEditing(_ on: Bool) {
         editing = on
-        for view in liveViews.allObjects { view.setEditing(on, toolPicker: toolPicker, finger: model.drawWithFinger) }
+        for view in liveViews.allObjects {
+            view.setEditing(on && writable(view.sourcePage), toolPicker: toolPicker, finger: model.drawWithFinger)
+        }
     }
 
     /// Affiche ou masque la palette d'outils (après que PDFKit a recréé les surcouches).
@@ -153,9 +177,9 @@ final class InkStore: NSObject, PDFPageOverlayViewProvider {
             let overlay = InkPageView(store: self, sourcePage: source, box: page.bounds(for: .cropBox), rotation: page.rotation,
                                       sourceFrame: controller.pageFrame(ofSource: source)
                                           ?? PageFrame(box: page.bounds(for: .cropBox), rotation: page.rotation))
-            if pagesWithInk.contains(source) { overlay.show(drawing(forSource: source)) }
+            if pagesWithInk.contains(source), let drawing = drawing(forSource: source) { overlay.show(drawing) }
             if showOCRBoxes { overlay.showOCR(ocrPages[source]) }
-            overlay.setEditing(editing, toolPicker: toolPicker, finger: model.drawWithFinger)
+            overlay.setEditing(editing && writable(source), toolPicker: toolPicker, finger: model.drawWithFinger)
             liveViews.add(overlay)
             scheduleToolPickerFocus()
             // Recette iPad 1.5.5 (1.1) : en page simple + Glissement, PDFKit recrée la vue de la page (avec son propre

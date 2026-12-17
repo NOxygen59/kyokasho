@@ -112,7 +112,10 @@ extension AppModel {
         await DocumentAnalysisService.shared.cancelAndFinish(documentId: id)
         await drainWrites()
         var safety: URL?
+        var trashTarget: LibraryDocument?
         if pending.exists, let current = try database.document(id: id) {
+            // La liste publiée peut être en retard sur la marque persistée.
+            if trash.contains(id) { trashTarget = current }
             // Copie de sécurité de l'état actuel, avant de toucher à quoi que ce soit.
             let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Paquets de sécurité", isDirectory: true)
@@ -137,7 +140,7 @@ extension AppModel {
                 try database.installPackage(documentId: id, rows: contents.rows, replacing: replacing)
             }
         }.value
-        if let target = trashedDocuments.first(where: { $0.id == id }) { restoreFromTrash(target) }
+        if let target = trashedDocuments.first(where: { $0.id == id }) ?? trashTarget { restoreFromTrash(target) }
         // Les opérations de pages ne voyagent pas et la cascade a effacé celles d'ici : leurs copies ne peuvent plus
         // rien restaurer (le paquet de sécurité garde l'état remplacé).
         if replacing { PageShift.removeCopies(documentId: id, keepingCorrections: true) }

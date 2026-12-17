@@ -199,6 +199,8 @@ struct LibraryView: View {
                 }
                 packageMessage = text
             } catch {
+                Diagnostics.failure("paquet_installation", zone: .importation, error: error,
+                                    documentId: pending.contents.manifest.documentId)
                 packageMessage = String(localized: "Import impossible : \(error.localizedDescription)")
             }
         }

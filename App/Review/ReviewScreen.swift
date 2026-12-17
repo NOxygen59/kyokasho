@@ -253,9 +253,10 @@ struct ReviewScreen: View {
     }
 
     private func undo() {
-        guard let last = undoStack.popLast() else { return }
+        guard let last = undoStack.last else { return }
         do {
             try ReviewJourney.undo(restoring: last.before, logId: last.logId, store: review.store)
+            undoStack.removeLast()
             reviewed = max(0, reviewed - 1)
             if last.grade == .again { again = max(0, again - 1) }
             review.refresh()

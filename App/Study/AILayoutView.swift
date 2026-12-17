@@ -450,9 +450,18 @@ struct AILayoutLanguageBar: View {
             if markdown != nil { languageRow }
         }
         .task(id: "\(reader.document.id)|\(source)|\(center.finished)|\(language)") {
-            markdown = DocumentAITextStore.read(documentId: reader.document.id, reader: ModelSpec.ovisocr2.id, page: source)
-            hasFrench = DocumentAITextStore.read(documentId: reader.document.id, reader: language, page: source) != nil
+            refreshTranslation()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .aiPageRead)) { note in
+            if let read = note.object as? DocumentScan.PageRead, read.documentId == reader.document.id, read.page == source {
+                refreshTranslation()
+            }
+        }
+    }
+
+    private func refreshTranslation() {
+        markdown = DocumentAITextStore.read(documentId: reader.document.id, reader: ModelSpec.ovisocr2.id, page: source)
+        hasFrench = DocumentAITextStore.read(documentId: reader.document.id, reader: language, page: source) != nil
     }
 
     /// Japonais / français (si traduit), ou bouton de traduction hors ligne.
