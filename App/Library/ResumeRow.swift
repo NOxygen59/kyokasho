@@ -31,14 +31,13 @@ struct ResumeRow: View {
     /// livre fermé d'ici (`lastClosed`) reste donc toujours, même à sa première ou dernière page, ou dans l'autre espace.
     static func documents(tabs: [String], all: [LibraryDocument], manga: Bool, limit: Int = 3,
                           dismissed: [String: Int] = dismissed()) -> [LibraryDocument] {
-        let open = all.filter { tabs.contains($0.id) }
+        let reserved = all.filter { tabs.contains($0.id) || ($0.id == lastClosed && dismissed[$0.id] != $0.lastPageIndex) }
         let inProgress = all.filter { doc in
-            doc.isInMangaSpace == manga && !tabs.contains(doc.id)
+            doc.isInMangaSpace == manga && !reserved.contains { $0.id == doc.id }
                 && doc.lastPageIndex > 0 && doc.lastPageIndex < doc.pageCount - 1
                 && dismissed[doc.id] != doc.lastPageIndex
         }
-        let closed = all.filter { $0.id == lastClosed && dismissed[$0.id] != $0.lastPageIndex }
-        let kept = Set((open + closed + inProgress.prefix(max(0, limit - open.count - closed.count))).map(\.id))
+        let kept = Set((reserved + inProgress.prefix(max(0, limit - reserved.count))).map(\.id))
         return all.filter { kept.contains($0.id) }
     }
 

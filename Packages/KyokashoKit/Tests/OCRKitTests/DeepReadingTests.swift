@@ -142,6 +142,7 @@ final class DeepReadingTests: XCTestCase {
         XCTAssertEqual(D.merge(.init(state: .ok, zones: [zone("text", "床"), zone("image", "")])).doubts, 1)
         // Rien que des dessins, dont un raté : des balises seules ne remplacent jamais une vraie lecture.
         XCTAssertTrue(incomplete([zone("image", "")], [0: .init(text: "000", state: .cut)]))
+        XCTAssertTrue(incomplete([zone("image", "")], [0: .init(text: "The image does not contain any text.", state: .ok)]))
         XCTAssertFalse(incomplete([zone("image", "")], [0: .init(text: "図面\n図面", state: .loop)]))
         var refused = D.Exchange(state: .ok, zones: [zone("text", "床")])
         refused.refused = 1

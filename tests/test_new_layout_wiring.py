@@ -235,11 +235,11 @@ class NewLayoutWiringTests(unittest.TestCase):
         logic = row.split("static func documents(", 1)[1].split("\n    }\n", 1)[0]
         # Tous les onglets ouverts (fermables d'ici, revue R2 P3) et les livres en cours de l'espace, dans un seul ordre : fermer
         # un livre ne met pas le suivant sous le doigt (recette 1.8.0).
-        self.assertIn("let open = all.filter { tabs.contains($0.id) }", logic)
-        self.assertIn("doc.isInMangaSpace == manga && !tabs.contains(doc.id)", logic)
+        self.assertIn("let reserved = all.filter { tabs.contains($0.id) || ($0.id == lastClosed", logic)
+        self.assertIn("doc.isInMangaSpace == manga && !reserved.contains { $0.id == doc.id }", logic)
         self.assertIn("&& doc.lastPageIndex > 0 && doc.lastPageIndex < doc.pageCount - 1", logic)
         self.assertIn("return all.filter { kept.contains($0.id) }", logic)
-        self.assertIn("open + closed + inProgress.prefix(max(0, limit - open.count - closed.count))", logic)
+        self.assertIn("reserved + inProgress.prefix(max(0, limit - reserved.count))", logic)
         self.assertIn("close: { remove(document) }", row)
         self.assertIn("lastClosed = document.id; model.closeTab(document.id); return", row)
 

@@ -145,7 +145,7 @@ public enum DeepReading {
     /// description en anglais (« The image does not contain any text »), des chiffres seuls (« 1000 »), une lettre isolée. D'une
     /// lecture coupée ou en boucle, seules restent les lignes en japonais, une fois chacune.
     /// shortcut: une vraie phrase anglaise ou une cote seule dans un dessin est perdue aussi ; à revoir pour un livre bilingue.
-    public static func pictureText(_ reading: Reading) -> String {
+    static func pictureText(_ reading: Reading) -> String {
         func japanese(_ s: String) -> Bool { s.range(of: #"[\p{Han}\p{Hiragana}\p{Katakana}]"#, options: .regularExpression) != nil }
         var lines = reading.text.components(separatedBy: "\n")
             .filter { japanese($0) || $0.range(of: #"[A-Za-z]{2,}([ ,.'’-]+[A-Za-z]+){4}"#, options: .regularExpression) == nil }
@@ -311,8 +311,9 @@ public enum DeepReading {
         for k in zones.indices where zones[k].isPicture {
             // Un dessin mal lu est un doute, jamais une page perdue : son texte n'est qu'un ajout à celui de la page. Sauf si la page
             // n'a rien d'autre : ses balises seules remplaceraient une vraie lecture.
-            if page.pictures[k]?.state != .ok { doubts += 1; unread = true }
+            if page.pictures[k]?.state != .ok { doubts += 1 }
             zones[k].text = page.pictures[k].map(pictureText) ?? ""
+            if zones[k].text.isEmpty, page.pictures[k]?.text.isEmpty != true { unread = true }  // absente, ratée ou inventée
         }
         for k in page.wanted where zones.indices.contains(k) {
             guard let text = sound(page.second?[k]) else { continue }
