@@ -589,9 +589,13 @@ final class DocumentImporterDiagnosticsTests: XCTestCase {
         let existing10 = Data(repeating: 8, count: 654)
         try existing10.write(to: store.url(for: newHash))
         XCTAssertNotEqual(try Data(contentsOf: replacement).count, 654, "taille source distincte de la fixture")
-        let v2 = try imp.replace(documentId: doc.id, withFileAt: replacement)
+        XCTAssertThrowsError(try imp.replace(documentId: doc.id, withFileAt: replacement))
         XCTAssertEqual(try Data(contentsOf: store.url(for: newHash)), existing10, "destination non écrasée")
-        XCTAssertEqual(try imp.database.document(id: v2.id)?.fileSize, 654)
+        XCTAssertNotNil(try imp.database.document(id: doc.id))
+        let matching = try Data(contentsOf: replacement)
+        try matching.write(to: store.url(for: newHash))
+        let v2 = try imp.replace(documentId: doc.id, withFileAt: replacement)
+        XCTAssertEqual(try imp.database.document(id: v2.id)?.fileSize, Int64(matching.count))
         XCTAssertTrue(probe.events.isEmpty)
     }
 

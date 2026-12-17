@@ -1073,7 +1073,8 @@ enum PageShift {
                                          conflicts: (documentId: p.documentId, folder: conflictsBase(for: p.documentId)
                                              .appendingPathComponent("PDF", isDirectory: true)))
             }
-            guard replacementSourceHash(pdf.path, documentId: p.documentId) == newId,
+            guard fm.fileExists(atPath: pdf.path),
+                  replacementSourceHash(pdf.path, documentId: p.documentId) == newId,
                   PDFDocument(url: pdf)?.pageCount == p.newCount else {
                 // Le nouveau PDF n'est plus disponible : rien n'a encore été changé, le journal est
                 // retiré et l'utilisateur relance la mise à jour Drive (l'ancienne version reste).
