@@ -1,6 +1,182 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Retours de la recette 1.8.0": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixes from the 1.8.0 test"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retours de la recette 1.8.0"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1.8.0 测试反馈修正"
+          }
+        }
+      }
+    },
+    "Chat : il marche dès qu'une page du livre est lue par l'IA.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat: it works as soon as one page of the book has been read by the AI."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat : il marche dès qu'une page du livre est lue par l'IA."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聊天：只要书中有一页已被 AI 读取即可使用。"
+          }
+        }
+      }
+    },
+    "Reprendre la lecture : « Fermer » ferme un seul livre, celui touché ; les cartes du bas ne saccadent plus au défilement.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue reading: “Close” closes only the book you tapped; the cards at the bottom no longer stutter when scrolling."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre la lecture : « Fermer » ferme un seul livre, celui touché ; les cartes du bas ne saccadent plus au défilement."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续阅读：“关闭”只关闭所点的那本书；底部卡片滚动时不再卡顿。"
+          }
+        }
+      }
+    },
+    "Accueils Estampe et Herbier : Reprendre et Révision se replient bien ; le titre HERBIER n'est plus coupé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estampe and Herbier home screens: Continue and Review fold properly; the HERBIER title is no longer cut off."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accueils Estampe et Herbier : Reprendre et Révision se replient bien ; le titre HERBIER n'est plus coupé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estampe 与 Herbier 主页：“继续”和“复习”可正常折叠；HERBIER 标题不再被截断。"
+          }
+        }
+      }
+    },
+    "Dictionnaire : toucher un mot français ou anglais le cherche en entier.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionary: tapping a French or English word looks up the whole word."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionnaire : toucher un mot français ou anglais le cherche en entier."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词典：点按法语或英语单词时查询整个单词。"
+          }
+        }
+      }
+    },
+    "Lecture IA : un dessin sans texte ne fait plus refuser toute la page ; le texte inventé par l'IA sur les dessins est retiré.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI reading: a drawing without text no longer makes the whole page rejected; text the AI invents on drawings is removed."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture IA : un dessin sans texte ne fait plus refuser toute la page ; le texte inventé par l'IA sur les dessins est retiré."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 读取：无文字的插图不再导致整页被拒；AI 在插图上编造的文字会被删除。"
+          }
+        }
+      }
+    },
+    "Textes : « l'IA » au lieu du nom du modèle OvisOCR2.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wording: “the AI” instead of the OvisOCR2 model name."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Textes : « l'IA » au lieu du nom du modèle OvisOCR2."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字：用“AI”代替模型名 OvisOCR2。"
+          }
+        }
+      }
+    },
+    "Bandeau des corrections de l'IA dans le panneau : la vérification reste dans le menu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI corrections banner in the panel: the check stays in the menu."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bandeau des corrections de l'IA dans le panneau : la vérification reste dans le menu."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "面板中的 AI 更正横幅：检查功能保留在菜单中。"
+          }
+        }
+      }
+    },
     "Fais d'abord lire au moins une page de ce livre par l'IA.": {
       "localizations": {
         "en": {

@@ -101,23 +101,16 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.8.0", "2026-12-17", published: false, String(localized: "Kits de lecture et accueils de thème", bundle: .main), added: [
-            String(localized: "Treize accueils de thème, chacun avec sa mise en page, et un film court au lancement.", bundle: .main),
-            String(localized: "Accueil : Livres & Manuels / Manga, les outils d'étude, les conversations, la corbeille et les réglages restent à la même place dans tous les thèmes.", bundle: .main),
-            String(localized: "Deux kits de lecture à installer d'un seul bouton : Auto, plus soigné, et Rapide.", bundle: .main),
-            String(localized: "Traduction hors ligne : deux traducteurs au choix.", bundle: .main),
-            String(localized: "Reprendre la lecture : « Fermer » pour un livre ouvert ; la croix retire seulement le livre de la carte.", bundle: .main),
-            String(localized: "Notes : renommer ou supprimer un classeur ou une étiquette ; les notes restent.", bundle: .main),
-            String(localized: "Chat : montrer ou masquer la réflexion avant d'envoyer, relancer une réponse restée à la réflexion, couvertures des livres dans la liste.", bundle: .main),
-            String(localized: "« Pages en boucle » : résultat et historique gardés, croix « signalée à tort », fiabilité mise à jour.", bundle: .main),
-            String(localized: "Export et relance : le numéro de page se tape au clavier.", bundle: .main),
+    public static let current = ReleaseNotes("1.8.1", "2026-12-18", published: false, String(localized: "Retours de la recette 1.8.0", bundle: .main), added: [
         ], fixed: [
-            String(localized: "Grands tableaux : lisibles dans le panneau, ils défilent de côté.", bundle: .main),
-            String(localized: "« Relancer » prévient avant d'effacer un texte corrigé à la main ; l'IA ne remplace plus une correction faite pendant son travail.", bundle: .main),
-            String(localized: "Import d'un livre : en cas d'échec, la version précédente reste en place.", bundle: .main),
-            String(localized: "Notes, dessins et surlignages : mieux gardés si un enregistrement échoue.", bundle: .main),
+            String(localized: "Chat : il marche dès qu'une page du livre est lue par l'IA.", bundle: .main),
+            String(localized: "Reprendre la lecture : « Fermer » ferme un seul livre, celui touché ; les cartes du bas ne saccadent plus au défilement.", bundle: .main),
+            String(localized: "Accueils Estampe et Herbier : Reprendre et Révision se replient bien ; le titre HERBIER n'est plus coupé.", bundle: .main),
+            String(localized: "Dictionnaire : toucher un mot français ou anglais le cherche en entier.", bundle: .main),
+            String(localized: "Lecture IA : un dessin sans texte ne fait plus refuser toute la page ; le texte inventé par l'IA sur les dessins est retiré.", bundle: .main),
+            String(localized: "Textes : « l'IA » au lieu du nom du modèle OvisOCR2.", bundle: .main),
         ], removed: [
-            String(localized: "Modèle Qwen3-VL : effacé au premier lancement pour libérer la place. Traductions, conversations et notes restent.", bundle: .main),
+            String(localized: "Bandeau des corrections de l'IA dans le panneau : la vérification reste dans le menu.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

@@ -9,6 +9,25 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidate 1.8.0 (132), non publiée, essayée sur l'iPad le 18/12/2026.
+        ReleaseNotes("1.8.0", "2026-12-17", published: false, String(localized: "Kits de lecture et accueils de thème", bundle: .main), added: [
+                String(localized: "Treize accueils de thème, chacun avec sa mise en page, et un film court au lancement.", bundle: .main),
+                String(localized: "Accueil : Livres & Manuels / Manga, les outils d'étude, les conversations, la corbeille et les réglages restent à la même place dans tous les thèmes.", bundle: .main),
+                String(localized: "Deux kits de lecture à installer d'un seul bouton : Auto, plus soigné, et Rapide.", bundle: .main),
+                String(localized: "Traduction hors ligne : deux traducteurs au choix.", bundle: .main),
+                String(localized: "Reprendre la lecture : « Fermer » pour un livre ouvert ; la croix retire seulement le livre de la carte.", bundle: .main),
+                String(localized: "Notes : renommer ou supprimer un classeur ou une étiquette ; les notes restent.", bundle: .main),
+                String(localized: "Chat : montrer ou masquer la réflexion avant d'envoyer, relancer une réponse restée à la réflexion, couvertures des livres dans la liste.", bundle: .main),
+                String(localized: "« Pages en boucle » : résultat et historique gardés, croix « signalée à tort », fiabilité mise à jour.", bundle: .main),
+                String(localized: "Export et relance : le numéro de page se tape au clavier.", bundle: .main),
+            ], fixed: [
+                String(localized: "Grands tableaux : lisibles dans le panneau, ils défilent de côté.", bundle: .main),
+                String(localized: "« Relancer » prévient avant d'effacer un texte corrigé à la main ; l'IA ne remplace plus une correction faite pendant son travail.", bundle: .main),
+                String(localized: "Import d'un livre : en cas d'échec, la version précédente reste en place.", bundle: .main),
+                String(localized: "Notes, dessins et surlignages : mieux gardés si un enregistrement échoue.", bundle: .main),
+            ], removed: [
+                String(localized: "Modèle Qwen3-VL : effacé au premier lancement pour libérer la place. Traductions, conversations et notes restent.", bundle: .main),
+            ]),
         // Release GitHub v1.7.0 (13/12/2026, 14:46 UTC).
         ReleaseNotes("1.7.0", "2026-12-13", published: true, String(localized: "Une fenêtre pour le chat et les notes", bundle: .main), added: [
                 String(localized: "Une fenêtre pour l'app : le chat et les notes de l'accueil s'ouvrent dans une fenêtre à déplacer et à agrandir ; l'accueil reste utilisable derrière.", bundle: .main),
