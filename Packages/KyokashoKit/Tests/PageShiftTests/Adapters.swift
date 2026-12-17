@@ -11,6 +11,12 @@ import ReviewKit
 // avec les vrais AppDatabase, ReviewStore, DocumentStorage, PDFKit et DocumentAnalysis.
 @MainActor final class AppModel {
     var persistentStorageAvailable = true
+    var trash = DocumentTrash()
+    var trashedDocuments: [LibraryDocument] = []
+    func restoreFromTrash(_ document: LibraryDocument) {
+        trash.remove(document.id)
+        trashedDocuments.removeAll { $0.id == document.id }
+    }
     let database: AppDatabase
     let ocr: OCRService
     let storage: DocumentStorage

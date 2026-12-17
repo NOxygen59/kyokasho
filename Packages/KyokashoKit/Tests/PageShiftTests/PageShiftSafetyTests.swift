@@ -177,6 +177,59 @@ extension PageShiftRecoveryTests {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), ["secret.md"])
     }
 
+    func testInvalidCardLinkDetachesWithoutChangingReview() async throws {
+        try await withFixture { model, doc, root in
+            var card = try seed(model, doc)
+            let store = model.review.store
+            try store.setSourcePages(documentId: doc.id, pages: [card.id!: 99])
+            let merged = root.appendingPathComponent("input.pdf")
+            try writePDF(merged, pages: 4)
+            try await PageShift.apply(model, document: doc, merged: merged, offset: 2, newCount: 4)
+            card.sourcePage = nil
+            XCTAssertEqual(try store.card(id: card.id!), card)
+            XCTAssertEqual(try store.history(cardId: card.id!).count, 1)
+        }
+    }
+
+    func testModifiedTargetRefusedEvenWithSamePageCountOnReplay() async throws {
+        try await withFixture { model, doc, root in
+            let (plan, source) = try replacementPlan(root, pages: 3)
+            let target = model.storage.url(for: plan.newDocumentId)
+            let modified = try Data(contentsOf: source) + Data("\n% local".utf8)
+            try modified.write(to: target)
+            let importer = DocumentImporter(storage: model.storage, database: model.database)
+            XCTAssertThrowsError(try importer.replace(documentId: doc.id, withFileAt: source))
+            try writeReplacementJournal(root, oldId: doc.id, oldCount: doc.pageCount, oldSize: doc.fileSize, plan: plan)
+            PageShift.reconcile(model)
+            XCTAssertNil(PageShift.pendingDocumentId)
+            XCTAssertNotNil(try model.database.document(id: doc.id))
+            XCTAssertEqual(try Data(contentsOf: target), modified)
+        }
+    }
+
+    func testDriveRestoresTargetBeforeMergeAndOnReplay() async throws {
+        for replay in [false, true] {
+            try await withFixture { model, doc, root in
+                let (plan, source) = try replacementPlan(root, pages: 3)
+                let importer = DocumentImporter(storage: model.storage, database: model.database)
+                let target = try importer.importFile(at: source, displayName: "B").document
+                model.trash.put(target.id, at: .distantPast)
+                if replay {
+                    try writeReplacementJournal(root, oldId: doc.id, oldCount: doc.pageCount, oldSize: doc.fileSize, plan: plan)
+                    PageShift.reconcile(model)
+                } else {
+                    model.trashedDocuments = [target]
+                    _ = try await PageShift.withDriveReplacement(model, documentId: doc.id, replacement: plan) {
+                        XCTAssertFalse(model.trash.contains(target.id))
+                        return try importer.replace(documentId: doc.id, withFileAt: source)
+                    }
+                }
+                XCTAssertFalse(model.trash.contains(target.id))
+                XCTAssertNil(try model.database.document(id: doc.id))
+            }
+        }
+    }
+
     /// S4 — lecture IA numérotée hors des pages du document : refus avant toute mutation.
     func testS4OutOfRangeAIReadingStopsTheAddition() async throws {
         try await withFixture { model, doc, root in

@@ -305,6 +305,7 @@ enum PageShift {
                 applyingDocuments.insert(reservedNewId!)
                 try save(journal, context: context) // Journal avant toute mutation DAO : c'est la seule écriture encore annulable.
                 context?.markWrites(.journal)
+                try restoreTarget(replacement.newDocumentId, model: model)
             } else {
                 context?.markWrites(.importStarted)
             }
@@ -569,10 +570,15 @@ enum PageShift {
         }
         context.noteValidatedCount(mapping.newCount) // E4 L10 : compte final validé, remonté sans changer le retour.
         let current = model.storage.url(for: document.id)
-        let originalCardPages = try model.review.store.sourcePages(documentId: document.id)
-        guard originalCardPages.values.allSatisfy({ $0 >= 0 && $0 < document.pageCount }) else {
-            throw fail(String(localized: "Une carte porte une page inattendue : rien n'est modifié."))
+        // Un paquet plus court peut laisser des liens sans page. Les détacher avant
+        // l'instantané : ils ne sont pas des pages restaurables de cette opération.
+        let store = model.review.store
+        let links = try store.sourcePages(documentId: document.id)
+        let invalid = links.filter { $0.value < 0 || $0.value >= document.pageCount }
+        if !invalid.isEmpty {
+            try store.setSourcePages(documentId: document.id, pages: invalid.mapValues { _ in nil })
         }
+        let originalCardPages = links.filter { invalid[$0.key] == nil }
         guard let layoutVersion = try model.database.layoutVersion(documentId: document.id) else {
             throw fail(String(localized: "Le document a changé. Aucune modification des pages."))
         }
@@ -1016,6 +1022,14 @@ enum PageShift {
                        newSourcePath: replacement.source.path)
     }
 
+    /// Au lancement la liste observée peut être encore vide : la marque persistée fait foi.
+    @MainActor private static func restoreTarget(_ id: String, model: AppModel) throws {
+        guard model.trash.contains(id) else { return }
+        if let target = try model.trashedDocuments.first(where: { $0.id == id }) ?? model.database.document(id: id) {
+            model.restoreFromTrash(target)
+        }
+    }
+
     /// Fin d'une bascule Drive : lancée par ``withDriveReplacement`` après la bascule SQL, et rejouée
     /// par `reconcile` au lancement si l'app s'est arrêtée entre-temps.
     ///
@@ -1038,6 +1052,7 @@ enum PageShift {
         guard model.persistentStorageAvailable, model.review.persistentStorageAvailable else {
             throw fail(String(localized: "Bases persistantes indisponibles : journal conservé pour la reprise."))
         }
+        try restoreTarget(newId, model: model)
         try hit("database.before")
         // 1. Bascule SQL, seulement si elle n'a pas encore été appliquée.
         if let old = try model.database.document(id: p.documentId) {
@@ -1058,7 +1073,8 @@ enum PageShift {
                                          conflicts: (documentId: p.documentId, folder: conflictsBase(for: p.documentId)
                                              .appendingPathComponent("PDF", isDirectory: true)))
             }
-            guard PDFDocument(url: pdf)?.pageCount == p.newCount else {
+            guard replacementSourceHash(pdf.path, documentId: p.documentId) == newId,
+                  PDFDocument(url: pdf)?.pageCount == p.newCount else {
                 // Le nouveau PDF n'est plus disponible : rien n'a encore été changé, le journal est
                 // retiré et l'utilisateur relance la mise à jour Drive (l'ancienne version reste).
                 do {
