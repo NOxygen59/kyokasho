@@ -9,6 +9,23 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Release GitHub v1.7.0 (13/12/2026, 14:46 UTC).
+        ReleaseNotes("1.7.0", "2026-12-13", published: true, String(localized: "Une fenêtre pour le chat et les notes", bundle: .main), added: [
+                String(localized: "Une fenêtre pour l'app : le chat et les notes de l'accueil s'ouvrent dans une fenêtre à déplacer et à agrandir ; l'accueil reste utilisable derrière.", bundle: .main),
+                String(localized: "Conversations : celles de tous les livres réunies dans une liste, depuis l'accueil et le lecteur ; renommer, supprimer, en choisir plusieurs.", bundle: .main),
+                String(localized: "Chat avec Qwen3.5 : la réflexion de l'IA s'affiche pendant qu'elle réfléchit, puis se replie au-dessus de la réponse.", bundle: .main),
+                String(localized: "« Pages en boucle » : relire ou retraduire les pages où l'IA s'est répétée, une par une ou toutes. Si le nouveau texte est vide, coupé ou boucle encore, l'ancien reste.", bundle: .main),
+                String(localized: "Menus rangés : appui long sur un livre plus court, avec les sous-menus Organiser, Pages et Exporter ; dans le lecteur, « Ce livre » et le moteur de lecture sont dans le menu « … ».", bundle: .main),
+                String(localized: "Stockage : le détail de la place prise par l'app, dossier par dossier.", bundle: .main),
+            ], fixed: [
+                String(localized: "Export en images ou en PDF annoté : l'app ne lit plus tout le texte du livre avant de commencer.", bundle: .main),
+                String(localized: "Chat : on peut remonter dans la conversation pendant que l'IA écrit.", bundle: .main),
+                String(localized: "Surligneur : le premier caractère touché est bien pris.", bundle: .main),
+                String(localized: "Corrections gardées au remplacement d'un PDF : avec deux lignes identiques, la correction revient sur la bonne.", bundle: .main),
+                String(localized: "Une conversation vide mais renommée reste dans la liste.", bundle: .main),
+            ], removed: [
+                String(localized: "Réglages « Nouvelle présentation » et « Documents ouverts compacts » : la nouvelle présentation vaut partout.", bundle: .main),
+            ]),
         // Release GitHub v1.6.9 (10/12/2026, 16:33 UTC).
         ReleaseNotes("1.6.9", "2026-12-11", published: true, String(localized: "Chat du livre et boucles d'Ovis", bundle: .main), added: [
                 String(localized: "Chat d'un livre : « p. 53 à 55 » lit les pages demandées, la question suivante garde le fil, la réponse explique comme un cours et s'appuie aussi sur la traduction française des pages.", bundle: .main),

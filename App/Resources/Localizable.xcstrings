@@ -1,6 +1,336 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Treize accueils de thème, chacun avec sa mise en page, et un film court au lancement.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thirteen themed home screens, each with its own layout, and a short launch film."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Treize accueils de thème, chacun avec sa mise en page, et un film court au lancement."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "十三种主题主页，各有版式，并有简短的启动动画。"
+          }
+        }
+      }
+    },
+    "Accueil : Livres & Manuels / Manga, les outils d'étude, les conversations, la corbeille et les réglages restent à la même place dans tous les thèmes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home: Books & Manuals / Manga, study tools, conversations, trash and settings stay in the same place in every theme."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accueil : Livres & Manuels / Manga, les outils d'étude, les conversations, la corbeille et les réglages restent à la même place dans tous les thèmes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主页：书籍与教材 / 漫画、学习工具、对话、废纸篓和设置在所有主题中位置一致。"
+          }
+        }
+      }
+    },
+    "Deux kits de lecture à installer d'un seul bouton : Auto, plus soigné, et Rapide.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two reading kits installed with a single button: Auto, more careful, and Fast."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deux kits de lecture à installer d'un seul bouton : Auto, plus soigné, et Rapide."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两个阅读套件，一键安装：更细致的“自动”和“快速”。"
+          }
+        }
+      }
+    },
+    "Traduction hors ligne : deux traducteurs au choix.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline translation: a choice of two translators."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduction hors ligne : deux traducteurs au choix."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离线翻译：可选择两种翻译模型。"
+          }
+        }
+      }
+    },
+    "Reprendre la lecture : « Fermer » pour un livre ouvert ; la croix retire seulement le livre de la carte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue reading: “Close” for an open book; the cross only removes the book from the card."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre la lecture : « Fermer » pour un livre ouvert ; la croix retire seulement le livre de la carte."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续阅读：打开的书显示“关闭”；叉号只会将书从卡片中移除。"
+          }
+        }
+      }
+    },
+    "Notes : renommer ou supprimer un classeur ou une étiquette ; les notes restent.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes: rename or delete a binder or a tag; the notes stay."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes : renommer ou supprimer un classeur ou une étiquette ; les notes restent."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "笔记：可重命名或删除文件夹或标签；笔记会保留。"
+          }
+        }
+      }
+    },
+    "Chat : montrer ou masquer la réflexion avant d'envoyer, relancer une réponse restée à la réflexion, couvertures des livres dans la liste.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat: turn thinking on or off before sending, retry an answer that stopped at thinking, book covers in the list."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat : montrer ou masquer la réflexion avant d'envoyer, relancer une réponse restée à la réflexion, couvertures des livres dans la liste."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聊天：发送前可开启或关闭思考，可重试只停留在思考的回答，列表中显示书籍封面。"
+          }
+        }
+      }
+    },
+    "« Pages en boucle » : résultat et historique gardés, croix « signalée à tort », fiabilité mise à jour.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Looping pages”: results and history are kept, a “wrongly flagged” cross, updated reliability."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« Pages en boucle » : résultat et historique gardés, croix « signalée à tort », fiabilité mise à jour."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“循环页面”：保留结果和历史记录，可标记“误报”，并更新可靠度。"
+          }
+        }
+      }
+    },
+    "Export et relance : le numéro de page se tape au clavier.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export and rerun: the page number can be typed."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export et relance : le numéro de page se tape au clavier."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出和重新运行：可直接输入页码。"
+          }
+        }
+      }
+    },
+    "Grands tableaux : lisibles dans le panneau, ils défilent de côté.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large tables: readable in the panel, they scroll sideways."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grands tableaux : lisibles dans le panneau, ils défilent de côté."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大表格：在面板中清晰可读，可横向滚动。"
+          }
+        }
+      }
+    },
+    "« Relancer » prévient avant d'effacer un texte corrigé à la main ; l'IA ne remplace plus une correction faite pendant son travail.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Run again” warns before erasing text corrected by hand; the AI no longer replaces a correction made while it works."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« Relancer » prévient avant d'effacer un texte corrigé à la main ; l'IA ne remplace plus une correction faite pendant son travail."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“重新运行”会在清除手动更正的文字前提醒；AI 不再覆盖其工作期间所做的更正。"
+          }
+        }
+      }
+    },
+    "Import d'un livre et mise à jour Drive : en cas d'échec, la version précédente reste en place.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book import and Drive update: if it fails, the previous version stays in place."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import d'un livre et mise à jour Drive : en cas d'échec, la version précédente reste en place."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入书籍和 Drive 更新：失败时保留之前的版本。"
+          }
+        }
+      }
+    },
+    "Notes, dessins et surlignages : mieux gardés si un enregistrement échoue.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes, drawings and highlights: better preserved if a save fails."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes, dessins et surlignages : mieux gardés si un enregistrement échoue."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "笔记、绘图和高亮：保存失败时能更好地保留。"
+          }
+        }
+      }
+    },
+    "Modèle Qwen3-VL : effacé au premier lancement pour libérer la place. Traductions, conversations et notes restent.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qwen3-VL model: deleted at first launch to free up space. Translations, conversations and notes stay."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèle Qwen3-VL : effacé au premier lancement pour libérer la place. Traductions, conversations et notes restent."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qwen3-VL 模型：首次启动时删除以释放空间。翻译、对话和笔记会保留。"
+          }
+        }
+      }
+    },
+    "Kits de lecture et accueils de thème": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading kits and themed home screens"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kits de lecture et accueils de thème"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阅读套件与主题主页"
+          }
+        }
+      }
+    },
     "Lit la page entière : texte, tableaux et images.": {
       "localizations": {
         "en": {
