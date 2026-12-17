@@ -243,24 +243,24 @@
         }
       }
     },
-    "Import d'un livre et mise à jour Drive : en cas d'échec, la version précédente reste en place.": {
+    "Import d'un livre : en cas d'échec, la version précédente reste en place.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Book import and Drive update: if it fails, the previous version stays in place."
+            "value": "Book import: if it fails, the previous version stays in place."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import d'un livre et mise à jour Drive : en cas d'échec, la version précédente reste en place."
+            "value": "Import d'un livre : en cas d'échec, la version précédente reste en place."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "导入书籍和 Drive 更新：失败时保留之前的版本。"
+            "value": "导入书籍：失败时保留之前的版本。"
           }
         }
       }

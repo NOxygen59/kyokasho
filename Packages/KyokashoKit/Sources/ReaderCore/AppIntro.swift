@@ -114,7 +114,7 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
         ], fixed: [
             String(localized: "Grands tableaux : lisibles dans le panneau, ils défilent de côté.", bundle: .main),
             String(localized: "« Relancer » prévient avant d'effacer un texte corrigé à la main ; l'IA ne remplace plus une correction faite pendant son travail.", bundle: .main),
-            String(localized: "Import d'un livre et mise à jour Drive : en cas d'échec, la version précédente reste en place.", bundle: .main),
+            String(localized: "Import d'un livre : en cas d'échec, la version précédente reste en place.", bundle: .main),
             String(localized: "Notes, dessins et surlignages : mieux gardés si un enregistrement échoue.", bundle: .main),
         ], removed: [
             String(localized: "Modèle Qwen3-VL : effacé au premier lancement pour libérer la place. Traductions, conversations et notes restent.", bundle: .main),

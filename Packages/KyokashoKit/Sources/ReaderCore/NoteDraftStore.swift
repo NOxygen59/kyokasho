@@ -52,6 +52,13 @@ public struct NoteDraftStore: Sendable {
         }
     }
 
+    /// Copie le fichier tel quel à côté du paquet de sécurité : un fichier abîmé se lit comme « aucun brouillon »,
+    /// alors que ses textes intacts peuvent encore être récupérés.
+    public func copyFile(documentId: String, to folder: URL) throws {
+        do { try FileManager.default.copyItem(at: url(documentId: documentId), to: folder.appendingPathComponent("brouillons.json")) }
+        catch CocoaError.fileReadNoSuchFile { return }
+    }
+
     /// Brouillon d'une page, ou chaîne vide.
     public func draft(documentId: String, page: Int) -> String {
         drafts(documentId: documentId)[page] ?? ""

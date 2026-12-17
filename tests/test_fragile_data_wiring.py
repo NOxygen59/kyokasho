@@ -13,6 +13,7 @@ class FragileDataWiringTests(unittest.TestCase):
     def test_package_restores_after_install_and_checks_drafts_before_exchange(self):
         code = (APP / 'Library/DocumentPackageService.swift').read_text()
         self.assertLess(code.index('checkedDrafts('), code.index('PackageExchange.install('))
+        self.assertLess(code.index('NoteDraftStore.shared.copyFile('), code.index('PackageExchange.install('))
         self.assertLess(code.index('database.installPackage('), code.index('restoreFromTrash('))
 
     def test_replacement_alert_and_confirmation_are_localized(self):

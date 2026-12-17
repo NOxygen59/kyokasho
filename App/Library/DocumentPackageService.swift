@@ -122,6 +122,7 @@ extension AppModel {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let stamped = folder.appendingPathComponent(Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)).replacingOccurrences(of: ":", with: "-"), isDirectory: true)
             try FileManager.default.createDirectory(at: stamped, withIntermediateDirectories: true)
+            try NoteDraftStore.shared.copyFile(documentId: id, to: stamped)
             safety = try DocumentPackageService.export(current, database: database, pdf: storage.url(for: id),
                                                        drafts: NoteDraftStore.shared.checkedDrafts(documentId: id),
                                                        preferences: DocumentPackageService.preferences(documentId: id),
