@@ -273,7 +273,7 @@ struct LibraryView: View {
             Button("Annuler", role: .cancel) {}
             Button("Remplacer", role: .destructive) { if let p = pendingPackage { install(p, replacing: true) } }
         } message: {
-            Text("Ce document est déjà dans ta bibliothèque. Sa version actuelle (notes, OCR, lectures IA…) sera d'abord enregistrée dans Fichiers → Kyōkasho → Paquets de sécurité, puis remplacée par celle du paquet.")
+            Text("Ce document est déjà dans ta bibliothèque. Sa version actuelle (notes, OCR, lectures IA…) sera d'abord enregistrée dans Fichiers → Kyōkasho → Paquets de sécurité, puis remplacée par celle du paquet. Les pages retirées ne pourront plus être remises.")
         }
         .alert("Paquet Kyōkasho", isPresented: Binding(get: { packageMessage != nil }, set: { if !$0 { packageMessage = nil } })) {
             Button("OK", role: .cancel) {}

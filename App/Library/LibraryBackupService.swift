@@ -90,6 +90,11 @@ enum LibraryBackupService {
                        step: @escaping @MainActor (Double?, String) -> Void = { _, _ in }) async throws -> Result {
         let journey = BackupJourney.backup(parent: parent)
         do {
+            try BackupDatabaseGuard.protect(library: model.persistentStorageAvailable,
+                                            reviews: model.review.persistentStorageAvailable,
+                                            restoring: parent != nil, root: kyokasho,
+                                            safety: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                                                .appendingPathComponent("Paquets de sécurité", isDirectory: true))
             let result = try await performBackup(model, fingerprint: fingerprint, journey: journey, step: step)
             BackupJourney.backedUp(journey, inChosenFolder: result.inChosenFolder, removed: result.removed)
             return result

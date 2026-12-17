@@ -16,6 +16,16 @@ extension PageShiftRecoveryTests {
         let folder = DocumentAnalysisService.folder.appendingPathComponent(doc.id)
         let report = try? JSONDecoder().decode(DocumentAnalysis.self,
             from: Data(contentsOf: DocumentAnalysisService.folder.appendingPathComponent(doc.id + ".json")))
+        // L'observation ne doit pas émettre elle-même un diagnostic de lecture.
+        let file = NoteDraftStore.shared.url(documentId: doc.id)
+        let draftState: String
+        if FileManager.default.fileExists(atPath: file.path) {
+            let data = try Data(contentsOf: file)
+            do {
+                let values = try NoteDraftStore.decode(data)
+                draftState = String(describing: values.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" })
+            } catch { draftState = "JSON invalide : \(Array(data))" }
+        } else { draftState = "[]" }
         return [
             "pdf \(PDFDocument(url: model.storage.url(for: doc.id))?.pageCount ?? -1)",
             "base \(try model.database.document(id: doc.id)?.pageCount ?? -1)",
@@ -27,7 +37,7 @@ extension PageShiftRecoveryTests {
             "ocr \(try [0, 1, 2, 3].filter { try model.database.ocrResult(documentId: doc.id, pageIndex: $0, engine: "test") != nil })",
             "fichiers \(((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted())",
             "rapport \((report?.pages ?? [:]).map { "\($0.key)=\($0.value.source)" }.sorted())",
-            "brouillons \(NoteDraftStore.shared.drafts(documentId: doc.id).sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" })",
+            "brouillons \(draftState)",
             "carte \(String(describing: try model.review.store.card(id: card.id!)?.sourcePage))",
             "fsrs \(try model.review.store.card(id: card.id!)?.reps ?? -1)/\(try model.review.store.history(cardId: card.id!).count)",
             "autre \(try model.database.bookmarks(documentId: "other").map(\.pageIndex))",

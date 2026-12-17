@@ -18360,6 +18360,20 @@
         }
       }
     },
+    "Relancer et effacer mes corrections": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Run again and erase my corrections" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Relancer et effacer mes corrections" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新识别并清除我的修改" } }
+      }
+    },
+    "Sauvegarde impossible : la bibliothèque ou les cartes sont indisponibles.": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Cannot back up: the library or flashcards are unavailable." } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Sauvegarde impossible : la bibliothèque ou les cartes sont indisponibles." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法备份：书库或复习卡片不可用。" } }
+      }
+    },
     "Bases persistantes indisponibles : aucune modification des pages.": {
       "localizations": {
         "en": {
@@ -19922,24 +19936,24 @@
         }
       }
     },
-    "Ce document est déjà dans ta bibliothèque. Sa version actuelle (notes, OCR, lectures IA…) sera d'abord enregistrée dans Fichiers → Kyōkasho → Paquets de sécurité, puis remplacée par celle du paquet.": {
+    "Ce document est déjà dans ta bibliothèque. Sa version actuelle (notes, OCR, lectures IA…) sera d'abord enregistrée dans Fichiers → Kyōkasho → Paquets de sécurité, puis remplacée par celle du paquet. Les pages retirées ne pourront plus être remises.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This document is already in your library. Its current version (notes, OCR, AI readings…) will first be saved in Files → Kyōkasho → Paquets de sécurité, then replaced by the package's version."
+            "value": "This document is already in your library. Its current version (notes, OCR, AI readings…) will first be saved in Files → Kyōkasho → Paquets de sécurité, then replaced by the package's version. Removed pages can no longer be restored."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce document est déjà dans ta bibliothèque. Sa version actuelle (notes, OCR, lectures IA…) sera d'abord enregistrée dans Fichiers → Kyōkasho → Paquets de sécurité, puis remplacée par celle du paquet."
+            "value": "Ce document est déjà dans ta bibliothèque. Sa version actuelle (notes, OCR, lectures IA…) sera d'abord enregistrée dans Fichiers → Kyōkasho → Paquets de sécurité, puis remplacée par celle du paquet. Les pages retirées ne pourront plus être remises."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此文档已在你的书库中。当前版本（笔记、OCR、AI 识别结果……）会先保存到“文件”→ Kyōkasho → Paquets de sécurité，然后被包中的版本替换。"
+            "value": "此文档已在你的书库中。当前版本（笔记、OCR、AI 识别结果……）会先保存到“文件”→ Kyōkasho → Paquets de sécurité，然后被包中的版本替换。已移除的页面将无法恢复。"
           }
         }
       }

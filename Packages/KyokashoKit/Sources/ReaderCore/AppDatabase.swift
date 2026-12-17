@@ -625,6 +625,14 @@ extension AppDatabase {
         try writer.write { db in try highlight.save(db) }
     }
 
+    /// Un geste et son inverse ont chacun une seule frontière de validation SQL.
+    public func applyHighlights(removing: [Highlight], adding: [Highlight]) throws {
+        try writer.write { db in
+            for value in removing { _ = try Highlight.deleteOne(db, key: value.id) }
+            for value in adding { try value.save(db) }
+        }
+    }
+
     public func deleteHighlight(id: String) throws {
         try writer.write { db in _ = try Highlight.deleteOne(db, key: id) }
     }
@@ -695,6 +703,10 @@ extension AppDatabase {
                 firstPageIndex = firstPageIndex + ? WHERE id = ?
                 """, arguments: [pageCount, fileSize, offset, offset, documentId])
         }
+    }
+
+    func containsComment(id: String) throws -> Bool {
+        try writer.read { db in try PageComment.exists(db, key: id) }
     }
 
     public func comments(documentId: String) throws -> [PageComment] {
