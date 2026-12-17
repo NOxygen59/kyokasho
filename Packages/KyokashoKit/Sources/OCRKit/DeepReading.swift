@@ -114,6 +114,8 @@ public enum DeepReading {
     /// Vrai si la fin du texte répète un même motif : la lecture est arrêtée tout de suite, sans attendre la limite.
     public static func loops(_ text: String) -> Bool {
         let q = Array(text.suffix(240))
+        // « 0000… » : ce que l'IA écrit devant un dessin sans texte ; un tableau de zéros, lui, a des balises entre eux.
+        if text.hasSuffix(String(repeating: "0", count: 48)) { return true }
         for n in 1...40 where q.count >= n {
             let block = Array(q.suffix(n))
             // Un long cri de manga (ああああ) n'est pas une boucle.
@@ -146,7 +148,7 @@ public enum DeepReading {
     public static func pictureText(_ reading: Reading) -> String {
         func japanese(_ s: String) -> Bool { s.range(of: #"[\p{Han}\p{Hiragana}\p{Katakana}]"#, options: .regularExpression) != nil }
         var lines = reading.text.components(separatedBy: "\n")
-            .filter { $0.range(of: #"[A-Za-z]{2,}([ ,.'’-]+[A-Za-z]+){4}"#, options: .regularExpression) == nil }
+            .filter { japanese($0) || $0.range(of: #"[A-Za-z]{2,}([ ,.'’-]+[A-Za-z]+){4}"#, options: .regularExpression) == nil }
         if reading.state != .ok {
             var seen: Set<String> = []
             lines = lines.filter { japanese($0) && seen.insert($0).inserted }
@@ -299,7 +301,7 @@ public enum DeepReading {
 
     /// Page finale : OvisOCR3 d'abord, Paddle là où sa relecture est saine.
     public static func merge(_ page: Exchange) -> Result {
-        var zones = page.zones, rubies: [Ruby] = [], doubts = page.refused + (page.state == .ok ? 0 : 1), incomplete = page.refused > 0 || page.state != .ok
+        var zones = page.zones, rubies: [Ruby] = [], doubts = page.refused + (page.state == .ok ? 0 : 1), incomplete = page.refused > 0 || page.state != .ok, unread = false
         let vertical = zones.contains { !$0.isPicture && $0.isVertical }
         func sound(_ reading: Reading?) -> String? {
             if let reading, reading.state == .ok { return reading.text }
@@ -307,8 +309,9 @@ public enum DeepReading {
             return nil
         }
         for k in zones.indices where zones[k].isPicture {
-            // Un dessin mal lu est un doute, jamais une page perdue : son texte n'est qu'un ajout à celui de la page.
-            if page.pictures[k]?.state != .ok { doubts += 1 }
+            // Un dessin mal lu est un doute, jamais une page perdue : son texte n'est qu'un ajout à celui de la page. Sauf si la page
+            // n'a rien d'autre : ses balises seules remplaceraient une vraie lecture.
+            if page.pictures[k]?.state != .ok { doubts += 1; unread = true }
             zones[k].text = page.pictures[k].map(pictureText) ?? ""
         }
         for k in page.wanted where zones.indices.contains(k) {
@@ -357,6 +360,7 @@ public enum DeepReading {
         }
         let silent = zones.filter { !$0.isPicture && $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count
         doubts += silent
+        if unread, zones.allSatisfy({ $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { incomplete = true }
         let text = markdown(zones)
         return Result(markdown: text, rubies: rubies, doubts: doubts, incomplete: incomplete || silent > 0 || text.isEmpty)
     }

@@ -266,9 +266,10 @@ public final class Translator: @unchecked Sendable {
 
     /// Recherche complète : toutes les longueurs, définitions et métadonnées.
     private func search(_ text: String, options: LookupOptions, full: Bool) throws -> [TermResult] {
-        let chars = Array(text.prefix(options.scanLength))
-        // Mot français ou anglais touché : le mot entier ou rien. Son début donnait la lettre seule et sa lecture japonaise.
-        let shortest = FrenchLookup.isFrenchQuery(text) ? min(chars.count, FrenchLookup.firstWord(text)?.count ?? 1) : 1
+        // Mot français ou anglais touché : le mot entier ou rien, même plus long que la portée réglée pour le japonais. Son début
+        // donnait la lettre seule et sa lecture japonaise.
+        let shortest = FrenchLookup.isFrenchQuery(text) ? FrenchLookup.firstWord(text)?.count ?? 1 : 1
+        let chars = Array(text.prefix(max(options.scanLength, shortest)))
         return try rank(forms(chars, lengths: stride(from: chars.count, through: shortest, by: -1)), options: options, full: full)
     }
 

@@ -94,6 +94,9 @@ final class FrenchLookupTests: XCTestCase {
         translator.invalidate()
         XCTAssertEqual(try translator.findTerms("window frame"), [], "jamais la lettre seule")
         XCTAssertEqual(try translator.findTerms("wall, floor").map(\.expression), ["wall"])
+        var short = LookupOptions(); short.scanLength = 1
+        XCTAssertEqual(try translator.findTerms("window", options: short), [])
+        XCTAssertEqual(try translator.findTerms("wall", options: short).map(\.expression), ["wall"])
         XCTAssertEqual(try translator.findTerms("USB").map(\.expression), ["USB"])
         XCTAssertEqual(try translator.findTerms("w").map(\.expression), ["w"])
     }

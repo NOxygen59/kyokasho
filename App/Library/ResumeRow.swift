@@ -27,8 +27,8 @@ struct ResumeRow: View {
     /// Documents à reprendre : **tous** les onglets ouverts (les deux espaces, pour pouvoir les fermer d'ici comme
     /// avec l'ancien bandeau) et les livres en cours de l'espace affiché jusqu'à `limit` cartes, sauf ceux retirés
     /// par ✕ à leur page actuelle. L'ordre est celui de la dernière lecture, ouvert ou non : un livre qu'on ferme garde sa
-    /// place, sinon le suivant arrivait sous le doigt et « Fermer » les fermait tous (recette 1.8.0). Une place reste
-    /// donc toujours libre pour lui.
+    /// place, sinon le suivant arrivait sous le doigt et « Fermer » les fermait tous (recette 1.8.0). Le dernier
+    /// livre fermé d'ici (`lastClosed`) reste donc toujours, même à sa première ou dernière page, ou dans l'autre espace.
     static func documents(tabs: [String], all: [LibraryDocument], manga: Bool, limit: Int = 3,
                           dismissed: [String: Int] = dismissed()) -> [LibraryDocument] {
         let open = all.filter { tabs.contains($0.id) }
@@ -37,9 +37,12 @@ struct ResumeRow: View {
                 && doc.lastPageIndex > 0 && doc.lastPageIndex < doc.pageCount - 1
                 && dismissed[doc.id] != doc.lastPageIndex
         }
-        let kept = Set((open + inProgress.prefix(max(1, limit - open.count))).map(\.id))
+        let closed = all.filter { $0.id == lastClosed && dismissed[$0.id] != $0.lastPageIndex }
+        let kept = Set((open + closed + inProgress.prefix(max(0, limit - open.count - closed.count))).map(\.id))
         return all.filter { kept.contains($0.id) }
     }
+
+    private static var lastClosed: String?
 
     /// Rouvrir un livre le remet dans Reprendre (mesure SSH du 24/11 : retiré à sa page, rouvert puis refermé à la même
     /// page, il restait caché). Appelé à chaque ouverture (`AppModel.openDocumentId`).
@@ -66,7 +69,7 @@ struct ResumeRow: View {
     /// « Fermer » ou ✕ d'une carte : ferme l'onglet d'un livre ouvert ; retire de Reprendre un livre seulement en cours.
     @MainActor
     static func remove(_ document: LibraryDocument, model: AppModel) {
-        if model.tabs.ids.contains(document.id) { model.closeTab(document.id); return }
+        if model.tabs.ids.contains(document.id) { lastClosed = document.id; model.closeTab(document.id); return }
         var all = dismissed().filter { id, _ in model.documents.contains { $0.id == id } }
         all[document.id] = document.lastPageIndex
         UserDefaults.standard.set(all.map { "\($0.key):\($0.value)" }.sorted().joined(separator: ","), forKey: dismissedKey)

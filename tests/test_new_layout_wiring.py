@@ -239,9 +239,9 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertIn("doc.isInMangaSpace == manga && !tabs.contains(doc.id)", logic)
         self.assertIn("&& doc.lastPageIndex > 0 && doc.lastPageIndex < doc.pageCount - 1", logic)
         self.assertIn("return all.filter { kept.contains($0.id) }", logic)
-        self.assertIn("inProgress.prefix(max(1, limit - open.count))", logic)
+        self.assertIn("open + closed + inProgress.prefix(max(0, limit - open.count - closed.count))", logic)
         self.assertIn("close: { remove(document) }", row)
-        self.assertIn("model.closeTab(document.id); return", row)
+        self.assertIn("lastClosed = document.id; model.closeTab(document.id); return", row)
 
 
     def test_narrow_windows_keep_every_bar_on_screen(self):

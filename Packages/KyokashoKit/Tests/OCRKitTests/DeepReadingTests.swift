@@ -140,6 +140,9 @@ final class DeepReadingTests: XCTestCase {
         XCTAssertFalse(incomplete([zone("text", "床"), zone("image", "")], [1: .init(text: String(repeating: "0", count: 900), state: .cut)]))
         XCTAssertFalse(incomplete([zone("text", "床"), zone("image", "")]))  // image trop petite pour être découpée
         XCTAssertEqual(D.merge(.init(state: .ok, zones: [zone("text", "床"), zone("image", "")])).doubts, 1)
+        // Rien que des dessins, dont un raté : des balises seules ne remplacent jamais une vraie lecture.
+        XCTAssertTrue(incomplete([zone("image", "")], [0: .init(text: "000", state: .cut)]))
+        XCTAssertFalse(incomplete([zone("image", "")], [0: .init(text: "図面\n図面", state: .loop)]))
         var refused = D.Exchange(state: .ok, zones: [zone("text", "床")])
         refused.refused = 1
         XCTAssertTrue(D.merge(refused).incomplete)
@@ -154,6 +157,9 @@ final class DeepReadingTests: XCTestCase {
             XCTAssertEqual(text(invented), "", invented)
         }
         XCTAssertEqual(text("180. 181. 182.", .cut), "")
+        XCTAssertTrue(D.loops("1" + String(repeating: "0", count: 48)))
+        XCTAssertFalse(D.loops(String(repeating: "<td>0</td>", count: 60)))
+        XCTAssertEqual(text("断面図 Section of the external wall"), "断面図 Section of the external wall")
         XCTAssertEqual(text("溶接\n溶接部\n溶接金属\n溶接部\n溶接金属", .loop), "溶接\n溶接部\n溶接金属")
     }
 
