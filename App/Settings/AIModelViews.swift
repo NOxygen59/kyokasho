@@ -190,7 +190,8 @@ struct QwenChatView: View {
     @State private var nextBook: LibraryDocument?
     /// Bref retour après une action sur une réponse (« Copié », « Ajouté aux notes »).
     @State private var toast: String?
-    private static let speaker = AVSpeechSynthesizer()
+    /// Lecture à voix haute observée : le bouton devient un carré « Arrêter » pendant la lecture (recette 1.8.1).
+    @ObservedObject private var speech = ChatSpeech.shared
 
     private var key: ChatLibrary.Key { document.map { .book($0.id) } ?? .free }
     private var conversations: [ChatConversation] { library.conversations[key] ?? [] }
@@ -823,8 +824,9 @@ struct QwenChatView: View {
                     .accessibilityLabel("Ajouter aux notes de la page")
             }
             if hasAnswer {
-                Button { speak(answerPart(m.text)) } label: { Image(systemName: Self.speaker.isSpeaking ? "stop.circle" : "speaker.wave.2") }
-                    .accessibilityLabel("Lire à voix haute")
+                let reading = speech.speakingText == answerPart(m.text)
+                Button { speak(answerPart(m.text)) } label: { Image(systemName: reading ? "stop.fill" : "speaker.wave.2") }
+                    .accessibilityLabel(reading ? "Arrêter la lecture" : "Lire à voix haute")
                 // Feuille de partage présentée par UIKit : `ShareLink` ne s'ouvrait pas depuis le panneau (recette 62).
                 Button { ShareSheetPresenter.present([answerPart(m.text)]) } label: { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Partager la réponse")
@@ -910,10 +912,7 @@ struct QwenChatView: View {
     }
 
     private func speak(_ text: String) {
-        if Self.speaker.isSpeaking { Self.speaker.stopSpeaking(at: .immediate); return }
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "fr-FR")
-        Self.speaker.speak(utterance)
+        speech.toggle(text)
     }
 
     private func show(_ message: String) {
