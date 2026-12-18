@@ -37,9 +37,6 @@ class ChatSpeechButtonTests(unittest.TestCase):
         self.assertNotIn("Self.speaker.isSpeaking", self.view)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class ChatVoiceChoiceTests(unittest.TestCase):
     """PLAN-VOIX-001, option A (NOxygen59, 18/12/2026) : meilleure voix française installée, choix et essai dans les
@@ -56,3 +53,8 @@ class ChatVoiceChoiceTests(unittest.TestCase):
         self.assertIn('Text("Automatique : la meilleure installée").tag("")', view)
         self.assertIn('speech.toggle(sample, key: "essai-voix")', view)
         self.assertIn("Contenu énoncé › Voix › Français", view)
+        self.assertIn("voices.contains { $0.id == voiceID } ? voiceID : \"\"", view)
+
+
+if __name__ == "__main__":
+    unittest.main()

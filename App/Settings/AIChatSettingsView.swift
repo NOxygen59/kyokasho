@@ -142,7 +142,9 @@ struct AIChatSettingsView: View {
         let voices = ChatSpeech.installedVoices()
         let sample = String(localized: "Bonjour. Voici la voix qui lit les réponses du chat.")
         return Section {
-            Picker("Voix", selection: $voiceID) {
+            // Voix gardée puis supprimée d'iPadOS : le sélecteur montre « Automatique », comme la lecture (revue Codex).
+            Picker("Voix", selection: Binding(get: { voices.contains { $0.id == voiceID } ? voiceID : "" },
+                                              set: { voiceID = $0 })) {
                 Text("Automatique : la meilleure installée").tag("")
                 ForEach(voices, id: \.id) { voice in Text(Self.label(voice)).tag(voice.id) }
             }
