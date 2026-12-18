@@ -23,6 +23,28 @@
         }
       }
     },
+    "Chat : choix de la voix de lecture à voix haute, avec un essai ; la meilleure voix française installée est prise d'office.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat: choose the read-aloud voice, with a test; the best installed French voice is used by default."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat : choix de la voix de lecture à voix haute, avec un essai ; la meilleure voix française installée est prise d'office."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聊天：可选择朗读语音并试听；默认使用已安装的最佳法语语音。"
+          }
+        }
+      }
+    },
     "Chat : il marche dès qu'une page du livre est lue par l'IA.": {
       "localizations": {
         "en": {
@@ -327,6 +349,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "笔记：可重命名或删除文件夹或标签；笔记会保留。"
+          }
+        }
+      }
+    },
+    "Chat : le haut-parleur devient un carré « Arrêter » pendant la lecture, puis revient.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat: the speaker turns into a “Stop” square while reading, then comes back."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat : le haut-parleur devient un carré « Arrêter » pendant la lecture, puis revient."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聊天：朗读时扬声器变为“停止”方块，结束后恢复。"
           }
         }
       }
@@ -55400,6 +55444,28 @@
         }
       }
     },
+    "Voix du chat et moniteur détaillé": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat voice and detailed monitor"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix du chat et moniteur détaillé"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聊天语音与详细监视器"
+          }
+        }
+      }
+    },
     "Vote": {
       "localizations": {
         "en": {
@@ -60060,6 +60126,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制所选内容时会正确复制其文字。"
+          }
+        }
+      }
+    },
+    "Moniteur : une petite liste dit qui prend quoi (CPU, mémoire), aussi dans un livre ; elle défile, se replie avec « Détail », et le logo explique chaque nom.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monitor: a small list shows what uses what (CPU, memory), also inside a book; it scrolls, folds with “Details”, and the logo explains each name."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moniteur : une petite liste dit qui prend quoi (CPU, mémoire), aussi dans un livre ; elle défile, se replie avec « Détail », et le logo explique chaque nom."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "监视器：一个小列表显示各部分占用的 CPU 和内存，书中也可见；可滚动，用“详情”收起，图标说明每个名称。"
           }
         }
       }

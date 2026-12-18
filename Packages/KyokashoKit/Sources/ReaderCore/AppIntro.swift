@@ -101,16 +101,12 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.8.1", "2026-12-18", published: false, String(localized: "Retours de la recette 1.8.0", bundle: .main), added: [
+    public static let current = ReleaseNotes("1.8.2", "2026-12-18", published: false, String(localized: "Voix du chat et moniteur détaillé", bundle: .main), added: [
+            String(localized: "Moniteur : une petite liste dit qui prend quoi (CPU, mémoire), aussi dans un livre ; elle défile, se replie avec « Détail », et le logo explique chaque nom.", bundle: .main),
+            String(localized: "Chat : choix de la voix de lecture à voix haute, avec un essai ; la meilleure voix française installée est prise d'office.", bundle: .main),
         ], fixed: [
-            String(localized: "Chat : il marche dès qu'une page du livre est lue par l'IA.", bundle: .main),
-            String(localized: "Reprendre la lecture : « Fermer » ferme un seul livre, celui touché ; les cartes du bas ne saccadent plus au défilement.", bundle: .main),
-            String(localized: "Accueils Estampe et Herbier : Reprendre et Révision se replient bien ; le titre HERBIER n'est plus coupé.", bundle: .main),
-            String(localized: "Dictionnaire : toucher un mot français ou anglais le cherche en entier.", bundle: .main),
-            String(localized: "Lecture IA : un dessin sans texte ne fait plus refuser toute la page ; le texte inventé par l'IA sur les dessins est retiré.", bundle: .main),
-            String(localized: "Textes : « l'IA » au lieu du nom du modèle OvisOCR2.", bundle: .main),
+            String(localized: "Chat : le haut-parleur devient un carré « Arrêter » pendant la lecture, puis revient.", bundle: .main),
         ], removed: [
-            String(localized: "Bandeau des corrections de l'IA dans le panneau : la vérification reste dans le menu.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

@@ -9,6 +9,18 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidate 1.8.1 (133), non publiée, recette iPad du 18/12/2026 : 13 points OK.
+        ReleaseNotes("1.8.1", "2026-12-18", published: false, String(localized: "Retours de la recette 1.8.0", bundle: .main), added: [
+            ], fixed: [
+                String(localized: "Chat : il marche dès qu'une page du livre est lue par l'IA.", bundle: .main),
+                String(localized: "Reprendre la lecture : « Fermer » ferme un seul livre, celui touché ; les cartes du bas ne saccadent plus au défilement.", bundle: .main),
+                String(localized: "Accueils Estampe et Herbier : Reprendre et Révision se replient bien ; le titre HERBIER n'est plus coupé.", bundle: .main),
+                String(localized: "Dictionnaire : toucher un mot français ou anglais le cherche en entier.", bundle: .main),
+                String(localized: "Lecture IA : un dessin sans texte ne fait plus refuser toute la page ; le texte inventé par l'IA sur les dessins est retiré.", bundle: .main),
+                String(localized: "Textes : « l'IA » au lieu du nom du modèle OvisOCR2.", bundle: .main),
+            ], removed: [
+                String(localized: "Bandeau des corrections de l'IA dans le panneau : la vérification reste dans le menu.", bundle: .main),
+            ]),
         // Candidate 1.8.0 (132), non publiée, essayée sur l'iPad le 18/12/2026.
         ReleaseNotes("1.8.0", "2026-12-17", published: false, String(localized: "Kits de lecture et accueils de thème", bundle: .main), added: [
                 String(localized: "Treize accueils de thème, chacun avec sa mise en page, et un film court au lancement.", bundle: .main),
