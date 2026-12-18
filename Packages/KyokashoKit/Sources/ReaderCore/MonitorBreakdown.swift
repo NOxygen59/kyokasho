@@ -3,8 +3,8 @@
 
 /// Liste « qui prend quoi » du moniteur déplié (PLAN-MONITEUR-LISTE-001, validé par NOxygen59 le 18/12/2026).
 ///
-/// iPadOS ne donne ni le CPU ni la mémoire par fonction. Le CPU vient des fils de l'app, regroupés par travail (fils
-/// `kyo.<travail>` et fil de l'interface) : c'est la même mesure que le total, donc le reste est une vraie différence.
+/// iPadOS ne donne ni le CPU ni la mémoire par fonction. Seul le CPU en % mesuré au même instant que le total (fil
+/// principal) est soustrait ; un temps de calcul fini se donne en détail, jamais en %.
 /// La mémoire n'est connue que pour l'IA (compteur MLX, global à tous les modèles) et estimée pour les images de pages ;
 /// le reste de l'empreinte n'est qu'approché (`≈`), car ces compteurs ne mesurent pas tout à fait la même chose.
 /// Logique pure, testée sur Mac.

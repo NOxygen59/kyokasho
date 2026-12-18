@@ -21,9 +21,8 @@ final class ResourceMonitor: ObservableObject {
         let cpu: Double
         let ramMB: Double
         let fps: Double
-        /// Part du fil de l'interface et durée du relevé, pour la liste « qui prend quoi » (PLAN-MONITEUR-LISTE-001).
+        /// Part du fil de l'interface, pour la liste « qui prend quoi » (PLAN-MONITEUR-LISTE-001).
         var mainCPU: Double = 0
-        var interval: Double = 1
     }
 
     enum Metric: String, CaseIterable, Identifiable {
@@ -86,15 +85,14 @@ final class ResourceMonitor: ObservableObject {
 
     private func sample() {
         let now = CACurrentMediaTime()
-        let interval = max(now - lastTick, 0.001)
-        let fps = Double(frames) / interval
+        let fps = Double(frames) / max(now - lastTick, 0.001)
         frames = 0
         lastTick = now
         counter += 1
         // `sample` tourne sur le fil principal : son propre fil est celui de l'interface.
         let cpu = Self.cpuUsage(mainThread: pthread_mach_thread_np(pthread_self()))
         let ram = Diagnostics.footprintMB()
-        samples.append(Sample(id: counter, cpu: cpu.total, ramMB: ram, fps: fps, mainCPU: cpu.main, interval: interval))
+        samples.append(Sample(id: counter, cpu: cpu.total, ramMB: ram, fps: fps, mainCPU: cpu.main))
         if samples.count > 90 { samples.removeFirst(samples.count - 90) }
         activities = ActivityCenter.shared.snapshot()
         record(cpu: cpu, ram: ram, fps: fps)
@@ -174,6 +172,9 @@ struct ResourceMonitorPanel: View {
     var onArt = false
     /// Hauteur au-delà de laquelle la liste des activités défile, pour ne pas couvrir les commandes sous le panneau.
     var activitiesHeight: CGFloat?
+    /// Lecteur : la liste garde toujours cette hauteur et défile dedans, pour que le panneau déplié ne grandisse pas
+    /// quand des lignes apparaissent (NOxygen59, 18/12/2026 : « une liste déroulante dans la liste déroulante »).
+    var fixedActivitiesHeight = false
     @ObservedObject private var monitor = ResourceMonitor.shared
     @AppStorage(ResourceMonitor.shownKey) private var shown = false
     @AppStorage("monitor.detailed") private var detailed = false
@@ -199,7 +200,7 @@ struct ResourceMonitorPanel: View {
                     ScrollView { MonitorActivityList().background(GeometryReader { list in
                         Color.clear.onAppear { listHeight = list.size.height }.onChange(of: list.size.height) { listHeight = $0 }
                     }) }
-                    .frame(height: min(listHeight, activitiesHeight)).padding(.trailing, 8).padding(.bottom, 4)
+                    .frame(height: fixedActivitiesHeight ? activitiesHeight : min(listHeight, activitiesHeight)).padding(.trailing, 8).padding(.bottom, 4)
                     .transition(unfoldTransition)
                 } else {
                     MonitorActivityList().transition(unfoldTransition)
@@ -438,11 +439,12 @@ private struct MonitorActivityList: View {
                 Text("Aucune tâche coûteuse en cours").foregroundStyle(Atelier.textSecondary)
             }
             ForEach(lines, id: \.title) { row in
-                line(row.title, detail: row.detail, value: value(row))
+                // Sans chiffre, le détail sert de valeur : pas de doublon sous le titre.
+                line(row.title, detail: row.cpu == nil && row.memoryMB == nil ? nil : row.detail, value: value(row))
             }
             if let last = monitor.last {
                 // Le compteur MLX est partagé, et compte autrement que l'empreinte : rien n'en est soustrait (contre-revue de ff60a3a).
-                line(String(localized: "Empreinte totale de l'app"), detail: nil, value: String(localized: "\(Int(last.ramMB)) Mo"))
+                line("phys_footprint (total)", detail: nil, value: String(localized: "\(Int(last.ramMB)) Mo"))
             }
         }
         .font(Atelier.font(11))
@@ -451,40 +453,39 @@ private struct MonitorActivityList: View {
         .onChange(of: monitor.last?.id) { _ in refresh() }
     }
 
-    /// Qui prend quoi (PLAN-MONITEUR-LISTE-001). CPU : temps processeur mesuré des travaux finis pendant le relevé, et
-    /// part du fil de l'interface ; les fils `kyo.*` ne sont nommés que pendant un diagnostic, d'où ce choix. Mémoire :
-    /// compteur MLX (toute l'IA ensemble) et caches d'images estimés. Le reste est la différence avec le total, jamais
-    /// négative ; sa mémoire n'est qu'approchée (compteurs différents).
+    /// Qui prend quoi (PLAN-MONITEUR-LISTE-001), sous les noms techniques (demande de NOxygen59, 18/12/2026).
+    /// CPU en % : seulement le fil principal, mesuré au même instant que le total. Les travaux du registre (`kyo.<type>`)
+    /// ne donnent leur temps processeur qu'à la fin : affiché en secondes finies, jamais converti en % (revue Codex :
+    /// 3 s finies d'un coup faisaient 300 %). Mémoire : compteur MLX (toute l'IA ensemble) et caches d'images estimés.
+    /// Le reste est la différence avec le total, jamais négative ; sa mémoire n'est qu'approchée (compteurs différents).
     private var breakdown: [MonitorBreakdown.Line] {
         guard let last = monitor.last else { return [] }
         var usages = monitor.activities.map { row in
             MonitorBreakdown.Usage(
-                title: ActivityCenter.Kind(rawValue: row.kind)?.title ?? row.kind,
-                // Activité non mesurée : sa part de temps reste lisible en détail, sans faire semblant d'être du CPU.
-                detail: row.detail ?? (row.cpuSeconds == nil ? String(localized: "\(Int(row.busyShare * 100)) % du temps") : nil),
-                cpu: row.cpuSeconds.map { 100 * $0 / last.interval })
+                title: "kyo.\(row.kind)",
+                detail: row.cpuSeconds.map { String(format: String(localized: "%.2f s de calcul finies"), $0) }
+                    ?? String(localized: "\(Int(row.busyShare * 100)) % du temps"))
         }
-        usages.append(.init(title: String(localized: "Interface"), cpu: last.mainCPU))
+        usages.append(.init(title: "main thread (UI)", cpu: last.mainCPU))
         for job in tasks.jobs {
-            usages.append(.init(title: job.title, detail: job.progress.map { "\($0.done)/\($0.total)" } ?? job.activity))
+            usages.append(.init(title: "AITaskCenter · \(job.title)",
+                                detail: job.progress.map { "\($0.done)/\($0.total)" } ?? job.activity))
         }
         if let modelName {
-            usages.append(.init(title: String(localized: "IA (MLX)"),
-                                detail: tasks.jobs.isEmpty ? modelName : String(localized: "\(modelName), surtout GPU"),
-                                memoryMB: modelMB))
+            usages.append(.init(title: "MLX GPU active", detail: modelName, memoryMB: modelMB))
         }
         if cacheMB > 0 {
-            usages.append(.init(title: String(localized: "Images de pages gardées"), memoryMB: cacheMB, memoryEstimated: true))
+            usages.append(.init(title: "ToneCache + ScanSharpening", memoryMB: cacheMB, memoryEstimated: true))
         }
         return MonitorBreakdown.lines(usages, totalCPU: last.cpu, footprintMB: Int(last.ramMB),
-                                      restTitle: String(localized: "Reste de l'app (non attribué)"))
+                                      restTitle: "phys_footprint − attribué")
     }
 
     private func value(_ row: MonitorBreakdown.Line) -> String {
         var parts: [String] = []
         if let cpu = row.cpu { parts.append(String(format: "%.0f %%", cpu)) }
         if let mb = row.memoryMB { parts.append(row.memoryEstimated ? String(localized: "≈ \(mb) Mo") : String(localized: "\(mb) Mo")) }
-        return parts.isEmpty ? String(localized: "en cours") : parts.joined(separator: "  ")
+        return parts.isEmpty ? (row.detail ?? String(localized: "en cours")) : parts.joined(separator: "  ")
     }
 
     private func refresh() {

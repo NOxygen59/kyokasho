@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 NOxygen59
 """PLAN-MONITEUR-LISTE-001 (NOxygen59, 18/12/2026) : liste « qui prend quoi » dans le moniteur déplié, accueil et
-lecteur, 4 lignes visibles, ligne « Reste de l'app (non attribué) » gardée."""
+lecteur, 4 lignes visibles, ligne du reste non attribué gardée, hauteur fixe dans le lecteur."""
 
 import unittest
 from pathlib import Path
@@ -13,13 +13,19 @@ class MonitorBreakdownWiringTests(unittest.TestCase):
     def test_list_uses_breakdown_with_rest_line(self):
         monitor = (ROOT / "App/Reader/ResourceMonitor.swift").read_text(encoding="utf-8")
         self.assertIn("MonitorBreakdown.lines(usages, totalCPU: last.cpu", monitor)
-        self.assertIn('restTitle: String(localized: "Reste de l\'app (non attribué)")', monitor)
-        self.assertIn('usages.append(.init(title: String(localized: "Interface"), cpu: last.mainCPU))', monitor)
+        self.assertIn('restTitle: "phys_footprint − attribué")', monitor)
+        # Noms techniques (NOxygen59, 18/12) ; seul le fil principal est en % (revue Codex : pas de % tiré d'un temps fini).
+        self.assertIn('usages.append(.init(title: "main thread (UI)", cpu: last.mainCPU))', monitor)
+        self.assertIn('title: "kyo.\\(row.kind)"', monitor)
+        self.assertNotIn("100 * $0 / last.interval", monitor)
+        self.assertNotIn("surtout GPU", monitor)
         self.assertIn("memoryEstimated: true", monitor)
 
     def test_reader_shows_list_four_lines_high(self):
         reader = (ROOT / "App/Reader/ReaderScreen.swift").read_text(encoding="utf-8")
-        self.assertIn("embedded: true, showsActivities: true, activitiesHeight: 84)", reader)
+        self.assertIn("showsActivities: true, activitiesHeight: 84,\n                                     fixedActivitiesHeight: true)", reader)
+        monitor = (ROOT / "App/Reader/ResourceMonitor.swift").read_text(encoding="utf-8")
+        self.assertIn(".frame(height: fixedActivitiesHeight ? activitiesHeight : min(listHeight, activitiesHeight))", monitor)
 
 
 if __name__ == "__main__":
