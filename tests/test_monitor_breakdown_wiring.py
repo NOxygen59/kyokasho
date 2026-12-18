@@ -13,7 +13,8 @@ class MonitorBreakdownWiringTests(unittest.TestCase):
     def test_list_uses_breakdown_with_rest_line(self):
         monitor = (ROOT / "App/Reader/ResourceMonitor.swift").read_text(encoding="utf-8")
         self.assertIn("MonitorBreakdown.lines(usages, totalCPU: last.cpu", monitor)
-        self.assertIn('restTitle: "phys_footprint − attribué")', monitor)
+        self.assertIn('restTitle: String(localized: "phys_footprint − attribué"))', monitor)
+        self.assertIn('title: "AITaskCenter #\\(n + 1) · \\(job.title)"', monitor)
         # Noms techniques (NOxygen59, 18/12) ; seul le fil principal est en % (revue Codex : pas de % tiré d'un temps fini).
         self.assertIn('usages.append(.init(title: "main thread (UI)", cpu: last.mainCPU))', monitor)
         self.assertIn('title: "kyo.\\(row.kind)"', monitor)

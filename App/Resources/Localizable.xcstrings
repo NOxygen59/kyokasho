@@ -56940,6 +56940,28 @@
         }
       }
     },
+    "kyo.<travail>": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kyo.<task>"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kyo.<travail>"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kyo.<任务>"
+          }
+        }
+      }
+    },
     "la page %@": {
       "localizations": {
         "en": {
@@ -57508,6 +57530,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "自启动以来没有"
+          }
+        }
+      }
+    },
+    "phys_footprint − attribué": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "phys_footprint − attributed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "phys_footprint − attribué"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "phys_footprint − 已归属"
           }
         }
       }

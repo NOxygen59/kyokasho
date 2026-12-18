@@ -478,8 +478,9 @@ private struct MonitorActivityList: View {
                     ?? String(localized: "\(Int(row.busyShare * 100)) % du temps"))
         }
         usages.append(.init(title: "main thread (UI)", cpu: last.mainCPU))
-        for job in tasks.jobs {
-            usages.append(.init(title: "AITaskCenter · \(job.title)",
+        // Numérotées : deux tâches de même titre ne fusionnent pas (relecture finale Codex, 1.8.2).
+        for (n, job) in tasks.jobs.enumerated() {
+            usages.append(.init(title: "AITaskCenter #\(n + 1) · \(job.title)",
                                 detail: job.progress.map { "\($0.done)/\($0.total)" } ?? job.activity))
         }
         if let modelName {
@@ -489,7 +490,7 @@ private struct MonitorActivityList: View {
             usages.append(.init(title: "ToneCache + ScanSharpening", memoryMB: cacheMB, memoryEstimated: true))
         }
         return MonitorBreakdown.lines(usages, totalCPU: last.cpu, footprintMB: Int(last.ramMB),
-                                      restTitle: "phys_footprint − attribué")
+                                      restTitle: String(localized: "phys_footprint − attribué"))
     }
 
     private func value(_ row: MonitorBreakdown.Line) -> String {
@@ -525,8 +526,8 @@ private struct MonitorActivityList: View {
 private struct MonitorLogo: View {
     @State private var open = false
 
-    /// Noms techniques du moniteur et leur sens. Le sens est une clé du catalogue, lue telle quelle (sans format :
-    /// le « % » du texte n'est pas un paramètre).
+    /// Noms techniques du moniteur et leur sens. Nom et sens sont des clés du catalogue, lues telles quelles (sans
+    /// format : le « % » du texte n'est pas un paramètre) ; un nom sans traduction reste tel quel.
     static let glossary: [(name: String, meaning: String)] = [
         ("CPU", "Somme des fils de l'app. 100 % = un cœur plein ; 8 cœurs, donc 800 % au plus."),
         ("RAM · phys_footprint", "Mémoire comptée par iPadOS pour l'app. C'est elle qui fait fermer l'app si elle dépasse la limite."),
@@ -549,7 +550,7 @@ private struct MonitorLogo: View {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Self.glossary, id: \.name) { entry in
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(verbatim: entry.name).font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        Text(verbatim: Bundle.main.localizedString(forKey: entry.name, value: nil, table: nil)).font(.system(size: 12, weight: .semibold, design: .monospaced))
                         Text(verbatim: Bundle.main.localizedString(forKey: entry.meaning, value: nil, table: nil))
                             .font(Atelier.font(12)).foregroundStyle(Atelier.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
