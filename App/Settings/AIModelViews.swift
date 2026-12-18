@@ -826,7 +826,7 @@ struct QwenChatView: View {
             if hasAnswer {
                 let reading = speech.speakingKey == speechKey(index)
                 Button { speak(answerPart(m.text), index: index) } label: { Image(systemName: reading ? "stop.fill" : "speaker.wave.2") }
-                    .accessibilityLabel(reading ? "Arrêter la lecture" : "Lire à voix haute")
+                    .accessibilityLabel(reading ? Text("Arrêter la lecture") : Text("Lire à voix haute"))
                 // Feuille de partage présentée par UIKit : `ShareLink` ne s'ouvrait pas depuis le panneau (recette 62).
                 Button { ShareSheetPresenter.present([answerPart(m.text)]) } label: { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Partager la réponse")

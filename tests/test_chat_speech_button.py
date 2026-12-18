@@ -33,9 +33,26 @@ class ChatSpeechButtonTests(unittest.TestCase):
         self.assertIn('reading ? "stop.fill" : "speaker.wave.2"', self.view)
         # Clé par réponse, pas par texte : deux réponses identiques n'affichent pas toutes les deux le carré.
         self.assertIn("speech.speakingKey == speechKey(index)", self.view)
-        self.assertIn('reading ? "Arrêter la lecture" : "Lire à voix haute"', self.view)
+        self.assertIn('reading ? Text("Arrêter la lecture") : Text("Lire à voix haute")', self.view)
         self.assertNotIn("Self.speaker.isSpeaking", self.view)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChatVoiceChoiceTests(unittest.TestCase):
+    """PLAN-VOIX-001, option A (NOxygen59, 18/12/2026) : meilleure voix française installée, choix et essai dans les
+    réglages du chat, et où télécharger une voix « Améliorée »."""
+
+    def test_speech_uses_chosen_or_best_installed_voice(self):
+        speech = (ROOT / "App/Settings/ChatSpeech.swift").read_text(encoding="utf-8")
+        self.assertIn("utterance.voice = Self.voice(language: language)", speech)
+        self.assertIn("SpeechVoicePick.choose(installedVoices(language: language)", speech)
+
+    def test_settings_offer_voice_picker_test_and_download_hint(self):
+        view = (ROOT / "App/Settings/AIChatSettingsView.swift").read_text(encoding="utf-8")
+        self.assertIn("@AppStorage(ChatSpeech.voiceKey)", view)
+        self.assertIn('Text("Automatique : la meilleure installée").tag("")', view)
+        self.assertIn('speech.toggle(sample, key: "essai-voix")', view)
+        self.assertIn("Contenu énoncé › Voix › Français", view)

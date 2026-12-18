@@ -6920,6 +6920,28 @@
         }
       }
     },
+    "Écouter cette voix": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listen to this voice"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écouter cette voix"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "试听此语音"
+          }
+        }
+      }
+    },
     "Écran Notes plus clair : filtres en pastilles, et chaque note montre son livre, sa page, son échéance et ses étiquettes.": {
       "localizations": {
         "en": {
@@ -8830,6 +8852,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "新标签（例：第 46 周测验）"
+          }
+        }
+      }
+    },
+    "Pour une voix plus naturelle, qui marche aussi en avion : Réglages de l'iPad › Accessibilité › Contenu énoncé › Voix › Français, puis télécharge une voix « Améliorée » ou « Premium ». Elle apparaît ensuite ici.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For a more natural voice that also works offline: iPad Settings › Accessibility › Spoken Content › Voices › French, then download an “Enhanced” or “Premium” voice. It then appears here."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour une voix plus naturelle, qui marche aussi en avion : Réglages de l'iPad › Accessibilité › Contenu énoncé › Voix › Français, puis télécharge une voix « Améliorée » ou « Premium ». Elle apparaît ensuite ici."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如需更自然、离线也可用的语音：iPad 设置 › 辅助功能 › 朗读内容 › 声音 › 法语，然后下载“增强”或“高级”语音。之后会显示在这里。"
           }
         }
       }
@@ -16336,6 +16380,28 @@
         }
       }
     },
+    "Améliorée": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enhanced"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Améliorée"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "增强"
+          }
+        }
+      }
+    },
     "An image is required for this operation.": {
       "localizations": {
         "en": {
@@ -17590,6 +17656,28 @@
         }
       }
     },
+    "Arrêter l'essai": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop the test"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêter l'essai"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止试听"
+          }
+        }
+      }
+    },
     "Arrêter la lecture": {
       "localizations": {
         "en": {
@@ -18536,6 +18624,28 @@
         }
       }
     },
+    "Automatique : la meilleure installée": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic: best installed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatique : la meilleure installée"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动：已安装的最佳语音"
+          }
+        }
+      }
+    },
     "Automatique : une page en portrait, deux en paysage. « Droite → gauche » suit l'ordre des livres japonais. La transition par glissement est disponible en page simple, page par page.": {
       "localizations": {
         "en": {
@@ -19228,6 +19338,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "区块“%@”未闭合。"
+          }
+        }
+      }
+    },
+    "Bonjour. Voici la voix qui lit les réponses du chat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hello. This is the voice that reads the chat's answers."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bonjour. Voici la voix qui lit les réponses du chat."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你好。这是朗读聊天回答的声音。"
           }
         }
       }
@@ -22660,6 +22792,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "天井怎么读？"
+          }
+        }
+      }
+    },
+    "Compacte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compacte"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "精简"
           }
         }
       }
@@ -35710,6 +35864,28 @@
         }
       }
     },
+    "Lecture à voix haute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read aloud"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture à voix haute"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "朗读"
+          }
+        }
+      }
+    },
     "Lectures IA": {
       "localizations": {
         "en": {
@@ -44088,6 +44264,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "首批测试反馈"
+          }
+        }
+      }
+    },
+    "Premium": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premium"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高级"
           }
         }
       }
@@ -54912,6 +55110,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看推荐工具并管理下载"
+          }
+        }
+      }
+    },
+    "Voix": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语音"
           }
         }
       }

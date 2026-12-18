@@ -40,6 +40,9 @@ struct AIChatSettingsView: View {
     var fixedModel = false
     @State private var settings = AIChatSettings()
     @State private var draft = ""
+    /// Voix de lecture à voix haute, commune à tous les modèles (PLAN-VOIX-001) ; vide : la meilleure installée.
+    @AppStorage(ChatSpeech.voiceKey) private var voiceID = ""
+    @ObservedObject private var speech = ChatSpeech.shared
 
     var body: some View {
         Form {
@@ -120,6 +123,7 @@ struct AIChatSettingsView: View {
             } header: {
                 Text("Longueur et répétitions")
             }
+            voiceSection
             Section {
                 Button("Revenir aux réglages de l'app", role: .destructive) { settings = AIChatSettings(); draft = "" }
                     .disabled(settings == AIChatSettings())
@@ -131,6 +135,41 @@ struct AIChatSettingsView: View {
         .onAppear(perform: load)
         .onChange(of: modelID) { _ in load() }
         .onChange(of: settings) { AIChatSettingsStore.save($0, for: modelID) }
+    }
+
+    /// Voix de lecture : la meilleure voix française installée par défaut, et où en télécharger une plus naturelle.
+    private var voiceSection: some View {
+        let voices = ChatSpeech.installedVoices()
+        let sample = String(localized: "Bonjour. Voici la voix qui lit les réponses du chat.")
+        return Section {
+            Picker("Voix", selection: $voiceID) {
+                Text("Automatique : la meilleure installée").tag("")
+                ForEach(voices, id: \.id) { voice in Text(Self.label(voice)).tag(voice.id) }
+            }
+            Button {
+                speech.toggle(sample, key: "essai-voix")
+            } label: {
+                Label {
+                    speech.speakingKey == "essai-voix" ? Text("Arrêter l'essai") : Text("Écouter cette voix")
+                } icon: {
+                    Image(systemName: speech.speakingKey == "essai-voix" ? "stop.fill" : "speaker.wave.2")
+                }
+            }
+        } header: {
+            Text("Lecture à voix haute")
+        } footer: {
+            Text("Pour une voix plus naturelle, qui marche aussi en avion : Réglages de l'iPad › Accessibilité › Contenu énoncé › Voix › Français, puis télécharge une voix « Améliorée » ou « Premium ». Elle apparaît ensuite ici.")
+        }
+    }
+
+    private static func label(_ voice: SpeechVoicePick.Voice) -> String {
+        let quality: String
+        switch voice.quality {
+        case 3: quality = String(localized: "Premium")
+        case 2: quality = String(localized: "Améliorée")
+        default: quality = String(localized: "Compacte")
+        }
+        return "\(voice.name) · \(voice.language) · \(quality)"
     }
 
     private func load() {

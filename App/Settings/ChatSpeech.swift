@@ -3,6 +3,7 @@
 
 import AVFoundation
 import Combine
+import ReaderCore
 
 /// Lecture à voix haute des réponses du chat, observable par l'écran.
 ///
@@ -37,9 +38,28 @@ final class ChatSpeech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
         }
         guard !same else { return }
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: language)
+        utterance.voice = Self.voice(language: language)
         current = (utterance, key)
         synthesizer.speak(utterance)
+    }
+
+    /// Voix choisie dans les réglages du chat (identifiant iPadOS) ; vide ou absent : la meilleure installée.
+    static let voiceKey = "chat.voice"
+
+    /// Voix françaises installées, de la meilleure à la moins bonne (PLAN-VOIX-001, option A).
+    static func installedVoices(language: String = "fr-FR") -> [SpeechVoicePick.Voice] {
+        SpeechVoicePick.candidates(AVSpeechSynthesisVoice.speechVoices().map {
+            SpeechVoicePick.Voice(id: $0.identifier, name: $0.name, language: $0.language, quality: $0.quality.rawValue)
+        }, language: language)
+    }
+
+    /// Voix gardée si elle est encore là, sinon la meilleure installée ; `nil` laisse iPadOS choisir.
+    static func voice(language: String) -> AVSpeechSynthesisVoice? {
+        let saved = UserDefaults.standard.string(forKey: voiceKey).flatMap { $0.isEmpty ? nil : $0 }
+        guard let pick = SpeechVoicePick.choose(installedVoices(language: language), language: language, saved: saved) else {
+            return AVSpeechSynthesisVoice(language: language)
+        }
+        return AVSpeechSynthesisVoice(identifier: pick.id)
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
