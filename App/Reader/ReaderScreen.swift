@@ -827,7 +827,7 @@ struct ReaderScreen: View {
             if monitorEnabled && monitorShown {
                 Rectangle().fill(Atelier.hairline).frame(height: 1).padding(.horizontal, 10)
                     .transition(.opacity)
-                ResourceMonitorPanel(expandsDown: true, fillsWidth: true, embedded: true)
+                ResourceMonitorPanel(expandsDown: true, fillsWidth: true, embedded: true, showsActivities: true, activitiesHeight: 84)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }

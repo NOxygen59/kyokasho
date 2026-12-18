@@ -21,6 +21,9 @@ final class ResourceMonitor: ObservableObject {
         let cpu: Double
         let ramMB: Double
         let fps: Double
+        /// Part du fil de l'interface et durée du relevé, pour la liste « qui prend quoi » (PLAN-MONITEUR-LISTE-001).
+        var mainCPU: Double = 0
+        var interval: Double = 1
     }
 
     enum Metric: String, CaseIterable, Identifiable {
@@ -83,14 +86,15 @@ final class ResourceMonitor: ObservableObject {
 
     private func sample() {
         let now = CACurrentMediaTime()
-        let fps = Double(frames) / max(now - lastTick, 0.001)
+        let interval = max(now - lastTick, 0.001)
+        let fps = Double(frames) / interval
         frames = 0
         lastTick = now
         counter += 1
         // `sample` tourne sur le fil principal : son propre fil est celui de l'interface.
         let cpu = Self.cpuUsage(mainThread: pthread_mach_thread_np(pthread_self()))
         let ram = Diagnostics.footprintMB()
-        samples.append(Sample(id: counter, cpu: cpu.total, ramMB: ram, fps: fps))
+        samples.append(Sample(id: counter, cpu: cpu.total, ramMB: ram, fps: fps, mainCPU: cpu.main, interval: interval))
         if samples.count > 90 { samples.removeFirst(samples.count - 90) }
         activities = ActivityCenter.shared.snapshot()
         record(cpu: cpu, ram: ram, fps: fps)
@@ -428,22 +432,13 @@ private struct MonitorActivityList: View {
     @Environment(\.themeRevision) private var themeRevision
     var body: some View {
         let _ = themeRevision
+        let lines = breakdown
         VStack(alignment: .leading, spacing: 4) {
-            if monitor.activities.isEmpty && tasks.jobs.isEmpty && modelName == nil {
+            if lines.allSatisfy(\.isRest) {
                 Text("Aucune tâche coûteuse en cours").foregroundStyle(Atelier.textSecondary)
             }
-            ForEach(monitor.activities, id: \.kind) { row in
-                line(ActivityCenter.Kind(rawValue: row.kind)?.title ?? row.kind, detail: row.detail, value: value(row))
-            }
-            ForEach(tasks.jobs) { job in
-                line(job.title, detail: job.activity, value: job.progress.map { "\($0.done)/\($0.total)" } ?? String(localized: "en cours"))
-            }
-            if let modelName {
-                line(String(localized: "Modèle IA chargé"), detail: modelName,
-                     value: modelMB.map { String(localized: "compteur MLX \($0) Mo") } ?? String(localized: "chargé"))
-            }
-            if cacheMB > 0 {
-                line(String(localized: "Images de pages gardées"), detail: nil, value: String(localized: "\(cacheMB) Mo estimés"))
+            ForEach(lines, id: \.title) { row in
+                line(row.title, detail: row.detail, value: value(row))
             }
             if let last = monitor.last {
                 // Le compteur MLX est partagé, et compte autrement que l'empreinte : rien n'en est soustrait (contre-revue de ff60a3a).
@@ -456,9 +451,40 @@ private struct MonitorActivityList: View {
         .onChange(of: monitor.last?.id) { _ in refresh() }
     }
 
-    private func value(_ row: ActivityLedger.Row) -> String {
-        if let seconds = row.cpuSeconds { return String(format: String(localized: "%.2f s de calcul finies"), seconds) }
-        return String(localized: "\(Int(row.busyShare * 100)) % du temps")
+    /// Qui prend quoi (PLAN-MONITEUR-LISTE-001). CPU : temps processeur mesuré des travaux finis pendant le relevé, et
+    /// part du fil de l'interface ; les fils `kyo.*` ne sont nommés que pendant un diagnostic, d'où ce choix. Mémoire :
+    /// compteur MLX (toute l'IA ensemble) et caches d'images estimés. Le reste est la différence avec le total, jamais
+    /// négative ; sa mémoire n'est qu'approchée (compteurs différents).
+    private var breakdown: [MonitorBreakdown.Line] {
+        guard let last = monitor.last else { return [] }
+        var usages = monitor.activities.map { row in
+            MonitorBreakdown.Usage(
+                title: ActivityCenter.Kind(rawValue: row.kind)?.title ?? row.kind,
+                // Activité non mesurée : sa part de temps reste lisible en détail, sans faire semblant d'être du CPU.
+                detail: row.detail ?? (row.cpuSeconds == nil ? String(localized: "\(Int(row.busyShare * 100)) % du temps") : nil),
+                cpu: row.cpuSeconds.map { 100 * $0 / last.interval })
+        }
+        usages.append(.init(title: String(localized: "Interface"), cpu: last.mainCPU))
+        for job in tasks.jobs {
+            usages.append(.init(title: job.title, detail: job.progress.map { "\($0.done)/\($0.total)" } ?? job.activity))
+        }
+        if let modelName {
+            usages.append(.init(title: String(localized: "IA (MLX)"),
+                                detail: tasks.jobs.isEmpty ? modelName : String(localized: "\(modelName), surtout GPU"),
+                                memoryMB: modelMB))
+        }
+        if cacheMB > 0 {
+            usages.append(.init(title: String(localized: "Images de pages gardées"), memoryMB: cacheMB, memoryEstimated: true))
+        }
+        return MonitorBreakdown.lines(usages, totalCPU: last.cpu, footprintMB: Int(last.ramMB),
+                                      restTitle: String(localized: "Reste de l'app (non attribué)"))
+    }
+
+    private func value(_ row: MonitorBreakdown.Line) -> String {
+        var parts: [String] = []
+        if let cpu = row.cpu { parts.append(String(format: "%.0f %%", cpu)) }
+        if let mb = row.memoryMB { parts.append(row.memoryEstimated ? String(localized: "≈ \(mb) Mo") : String(localized: "\(mb) Mo")) }
+        return parts.isEmpty ? String(localized: "en cours") : parts.joined(separator: "  ")
     }
 
     private func refresh() {

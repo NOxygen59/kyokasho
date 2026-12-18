@@ -9010,6 +9010,28 @@
         }
       }
     },
+    "Reste de l'app (non attribué)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rest of the app (unattributed)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reste de l'app (non attribué)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用其余部分（未归属）"
+          }
+        }
+      }
+    },
     "Retirer": {
       "localizations": {
         "en": {
@@ -13516,6 +13538,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@，最近 90 秒"
+          }
+        }
+      }
+    },
+    "%@, surtout GPU": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, mostly GPU"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, surtout GPU"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@，主要用 GPU"
           }
         }
       }
@@ -31354,6 +31398,28 @@
         }
       }
     },
+    "IA (MLX)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI (MLX)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IA (MLX)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI (MLX)"
+          }
+        }
+      }
+    },
     "IA et outils hors ligne": {
       "localizations": {
         "en": {
@@ -32736,6 +32802,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "插入%@"
+          }
+        }
+      }
+    },
+    "Interface": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interface"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interface"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "界面"
           }
         }
       }
@@ -58542,6 +58630,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "待重学"
+          }
+        }
+      }
+    },
+    "≈ %lld Mo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≈ %lld MB"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≈ %lld Mo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≈ %lld MB"
           }
         }
       }
