@@ -178,6 +178,8 @@ struct ResourceMonitorPanel: View {
     @ObservedObject private var monitor = ResourceMonitor.shared
     @AppStorage(ResourceMonitor.shownKey) private var shown = false
     @AppStorage("monitor.detailed") private var detailed = false
+    /// La liste « qui prend quoi » se replie seule, graphique gardé (NOxygen59, 18/12/2026). Choix gardé.
+    @AppStorage("monitor.listShown") private var listShown = true
     @AppStorage("monitor.metric") private var metric = ResourceMonitor.Metric.cpu
     @State private var listHeight: CGFloat = 32
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -196,6 +198,15 @@ struct ResourceMonitorPanel: View {
                 if detailed && expandsDown { chart }
             }
             if detailed && showsActivities {
+                Button { listShown.toggle() } label: {
+                    Label { Text("Détail") } icon: { Image(systemName: listShown ? "chevron.down" : "chevron.right") }
+                        .font(Atelier.font(11, weight: .semibold)).foregroundStyle(Atelier.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(listShown ? Text("Replier le détail") : Text("Déplier le détail"))
+            }
+            if detailed && showsActivities && listShown {
                 if let activitiesHeight {
                     ScrollView { MonitorActivityList().background(GeometryReader { list in
                         Color.clear.onAppear { listHeight = list.size.height }.onChange(of: list.size.height) { listHeight = $0 }

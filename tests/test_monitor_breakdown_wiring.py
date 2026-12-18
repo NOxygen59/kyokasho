@@ -27,6 +27,12 @@ class MonitorBreakdownWiringTests(unittest.TestCase):
         monitor = (ROOT / "App/Reader/ResourceMonitor.swift").read_text(encoding="utf-8")
         self.assertIn(".frame(height: fixedActivitiesHeight ? activitiesHeight : min(listHeight, activitiesHeight))", monitor)
 
+    def test_list_folds_on_its_own(self):
+        monitor = (ROOT / "App/Reader/ResourceMonitor.swift").read_text(encoding="utf-8")
+        self.assertIn('@AppStorage("monitor.listShown") private var listShown = true', monitor)
+        self.assertIn("Button { listShown.toggle() }", monitor)
+        self.assertIn("if detailed && showsActivities && listShown {", monitor)
+
 
 if __name__ == "__main__":
     unittest.main()

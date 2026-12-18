@@ -26778,6 +26778,28 @@
         }
       }
     },
+    "Déplier le détail": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show details"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplier le détail"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开详情"
+          }
+        }
+      }
+    },
     "Dérouler le graphique": {
       "localizations": {
         "en": {
@@ -46222,6 +46244,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "重命名对话"
+          }
+        }
+      }
+    },
+    "Replier le détail": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide details"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replier le détail"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起详情"
           }
         }
       }
