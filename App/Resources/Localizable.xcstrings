@@ -3438,6 +3438,50 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "此文本已不存在：请重新搜索。" } }
       }
     },
+    "Ce que veulent dire les noms du moniteur": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What the monitor's names mean"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que veulent dire les noms du moniteur"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "监视器中各名称的含义"
+          }
+        }
+      }
+    },
+    "Ce qui reste du total sans propriétaire connu : PDFKit, système, interface… Approché, d'où ≈.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What remains of the total with no known owner: PDFKit, system, interface… Approximate, hence ≈."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qui reste du total sans propriétaire connu : PDFKit, système, interface… Approché, d'où ≈."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "总量中无法归属的部分：PDFKit、系统、界面等。近似值，故标 ≈。"
+          }
+        }
+      }
+    },
     "Ce texte n'a pas pu être lu.": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "This text could not be read." } },
@@ -10414,6 +10458,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "新建分类夹…"
+          }
+        }
+      }
+    },
+    "Somme des fils de l'app. 100 % = un cœur plein ; 8 cœurs, donc 800 % au plus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sum of the app's threads. 100% = one full core; 8 cores, so 800% at most."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Somme des fils de l'app. 100 % = un cœur plein ; 8 cœurs, donc 800 % au plus."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用所有线程之和。100% = 一个满载核心；共 8 核，最多 800%。"
           }
         }
       }
@@ -29528,6 +29594,28 @@
         }
       }
     },
+    "Fil principal : dessine l'interface et reçoit les gestes. Chargé, l'app répond mal.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main thread: draws the interface and receives gestures. When busy, the app responds badly."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fil principal : dessine l'interface et reçoit les gestes. Chargé, l'app répond mal."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主线程：绘制界面并接收手势。繁忙时应用响应变差。"
+          }
+        }
+      }
+    },
     "File integrity check failed: %@": {
       "localizations": {
         "en": {
@@ -31948,6 +32036,28 @@
         }
       }
     },
+    "Images affichées par seconde (60 ou 120 au plus). Plus bas : l'écran saccade.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frames shown per second (60 or 120 at most). Lower: the screen stutters."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images affichées par seconde (60 ou 120 au plus). Plus bas : l'écran saccade."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每秒显示的帧数（最多 60 或 120）。更低则画面卡顿。"
+          }
+        }
+      }
+    },
     "Images de pages gardées": {
       "localizations": {
         "en": {
@@ -31966,6 +32076,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "保留的页面图像"
+          }
+        }
+      }
+    },
+    "Images de pages gardées en mémoire (teinte, nettoyage des scans). Estimation, d'où ≈.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page images kept in memory (tint, scan cleanup). An estimate, hence ≈."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images de pages gardées en mémoire (teinte, nettoyage des scans). Estimation, d'où ≈."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留在内存中的页面图像（色调、扫描清理）。为估算值，故标 ≈。"
           }
         }
       }
@@ -38790,6 +38922,28 @@
         }
       }
     },
+    "Mémoire comptée par iPadOS pour l'app. C'est elle qui fait fermer l'app si elle dépasse la limite.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory iPadOS charges to the app. It is what gets the app closed when it goes over the limit."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mémoire comptée par iPadOS pour l'app. C'est elle qui fait fermer l'app si elle dépasse la limite."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPadOS 计入本应用的内存。超出上限时，系统据此关闭应用。"
+          }
+        }
+      }
+    },
     "Mémoire du GPU (MLX)": {
       "localizations": {
         "en": {
@@ -38808,6 +38962,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "GPU 内存（MLX）"
+          }
+        }
+      }
+    },
+    "Mémoire occupée par l'IA locale (MLX), tous modèles ensemble : iPadOS ne la sépare pas par modèle.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory used by local AI (MLX), all models together: iPadOS does not split it per model."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mémoire occupée par l'IA locale (MLX), tous modèles ensemble : iPadOS ne la sépare pas par modèle."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地 AI（MLX）占用的内存，所有模型合计：iPadOS 不按模型区分。"
           }
         }
       }
@@ -53134,6 +53310,28 @@
         }
       }
     },
+    "Travail de fond de Kyōkasho : pageRender (dessin des pages), pageText (texte), tone (teinte), sharpening (nettoyage des scans), furigana, ocr, thumbnails (miniatures), analysis, aiReading (lecture IA). En secondes de calcul finies, ou en % du temps actif.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kyōkasho background work: pageRender (drawing pages), pageText (text), tone (tint), sharpening (scan cleanup), furigana, ocr, thumbnails, analysis, aiReading (AI reading). In finished compute seconds, or % of time active."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Travail de fond de Kyōkasho : pageRender (dessin des pages), pageText (texte), tone (teinte), sharpening (nettoyage des scans), furigana, ocr, thumbnails (miniatures), analysis, aiReading (lecture IA). En secondes de calcul finies, ou en % du temps actif."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kyōkasho 后台工作：pageRender（绘制页面）、pageText（文字）、tone（色调）、sharpening（扫描清理）、furigana、ocr、thumbnails（缩略图）、analysis、aiReading（AI 读取）。以已完成的计算秒数或活动时间百分比显示。"
+          }
+        }
+      }
+    },
     "Travailler sur la page %@": {
       "localizations": {
         "en": {
@@ -53306,6 +53504,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anki 中的笔记类型"
+          }
+        }
+      }
+    },
+    "Tâches IA en file (lecture de page, traduction), avec leur avancement.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queued AI tasks (page reading, translation), with their progress."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tâches IA en file (lecture de page, traduction), avec leur avancement."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排队中的 AI 任务（页面读取、翻译）及其进度。"
           }
         }
       }

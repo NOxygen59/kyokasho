@@ -244,7 +244,7 @@ struct ResourceMonitorPanel: View {
         if stacked {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 0) {
-                    Image(systemName: "gauge.medium").font(Atelier.font(16, weight: .semibold)).foregroundStyle(Atelier.Tint.read)
+                    MonitorLogo().font(Atelier.font(16, weight: .semibold))
                     Spacer(minLength: 0)
                     headerButtons
                 }
@@ -266,7 +266,7 @@ struct ResourceMonitorPanel: View {
     @ViewBuilder
     private var artPanel: some View {
         HStack(spacing: 7) {
-            Image(systemName: "gauge.medium").foregroundStyle(Atelier.Tint.read)
+            MonitorLogo()
             if detailed { Text("Moniteur").font(Atelier.font(13, weight: .bold)) } else { values(stretched: false) }
             Spacer(minLength: 0)
             headerButtons
@@ -290,7 +290,7 @@ struct ResourceMonitorPanel: View {
     private var twoRows: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Image(systemName: "gauge.medium").foregroundStyle(Atelier.Tint.read)
+                MonitorLogo()
                 Spacer(minLength: 4)
                 headerButtons
             }
@@ -301,7 +301,7 @@ struct ResourceMonitorPanel: View {
 
     private var oneRow: some View {
         HStack(spacing: 8) {
-            Image(systemName: "gauge.medium").foregroundStyle(Atelier.Tint.read)
+            MonitorLogo()
             values(stretched: false)
             if fillsWidth { Spacer(minLength: 4) }
             headerButtons
@@ -516,6 +516,50 @@ private struct MonitorActivityList: View {
             }
             Spacer(minLength: 4)
             Text(ui: value).foregroundStyle(Atelier.textSecondary).lineLimit(1)
+        }
+    }
+}
+
+/// Logo du moniteur : un clic ouvre une petite fenêtre qui dit ce que veut dire chaque nom de la liste (NOxygen59,
+/// 18/12/2026). Elle se ferme dès que le pointeur (souris, trackpad) en sort, ou d'un toucher ailleurs.
+private struct MonitorLogo: View {
+    @State private var open = false
+
+    /// Noms techniques du moniteur et leur sens. Le sens est une clé du catalogue, lue telle quelle (sans format :
+    /// le « % » du texte n'est pas un paramètre).
+    static let glossary: [(name: String, meaning: String)] = [
+        ("CPU", "Somme des fils de l'app. 100 % = un cœur plein ; 8 cœurs, donc 800 % au plus."),
+        ("RAM · phys_footprint", "Mémoire comptée par iPadOS pour l'app. C'est elle qui fait fermer l'app si elle dépasse la limite."),
+        ("FPS", "Images affichées par seconde (60 ou 120 au plus). Plus bas : l'écran saccade."),
+        ("main thread (UI)", "Fil principal : dessine l'interface et reçoit les gestes. Chargé, l'app répond mal."),
+        ("kyo.<travail>", "Travail de fond de Kyōkasho : pageRender (dessin des pages), pageText (texte), tone (teinte), sharpening (nettoyage des scans), furigana, ocr, thumbnails (miniatures), analysis, aiReading (lecture IA). En secondes de calcul finies, ou en % du temps actif."),
+        ("AITaskCenter", "Tâches IA en file (lecture de page, traduction), avec leur avancement."),
+        ("MLX GPU active", "Mémoire occupée par l'IA locale (MLX), tous modèles ensemble : iPadOS ne la sépare pas par modèle."),
+        ("ToneCache + ScanSharpening", "Images de pages gardées en mémoire (teinte, nettoyage des scans). Estimation, d'où ≈."),
+        ("phys_footprint − attribué", "Ce qui reste du total sans propriétaire connu : PDFKit, système, interface… Approché, d'où ≈."),
+    ]
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            Image(systemName: "gauge.medium").foregroundStyle(Atelier.Tint.read).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Ce que veulent dire les noms du moniteur"))
+        .popover(isPresented: $open) {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Self.glossary, id: \.name) { entry in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: entry.name).font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        Text(verbatim: Bundle.main.localizedString(forKey: entry.meaning, value: nil, table: nil))
+                            .font(Atelier.font(12)).foregroundStyle(Atelier.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .padding(14)
+            .frame(width: 340)
+            // Le pointeur quitte la fenêtre : elle disparaît (rien ne se passe tant qu'il n'y est pas entré).
+            .onHover { inside in if !inside { open = false } }
         }
     }
 }
