@@ -7,52 +7,64 @@ import Combine
 /// Lecture à voix haute des réponses du chat, observable par l'écran.
 ///
 /// `AVSpeechSynthesizer.isSpeaking` n'est pas observé par SwiftUI : l'icône du bouton ne changeait jamais
-/// (recette iPad 1.8.1, 18/12/2026). Les rappels du synthétiseur tiennent `speakingText` à jour ; seul l'énoncé
-/// en cours peut l'effacer, sinon l'arrêt d'une ancienne lecture effacerait celle qui vient de commencer.
+/// (recette iPad 1.8.1, 18/12/2026). `speakingKey` n'est publié qu'au **début réel** de la voix (`didStart`) : une voix
+/// qui échoue sans rappel (vu au simulateur, voix absente) ne laisse pas un carré « Arrêter » affiché pour rien
+/// (revue Codex). Seul l'énoncé en cours, comparé par identité d'objet, peut changer l'état : l'arrêt d'une ancienne
+/// lecture n'efface pas celle qui commence. La clé désigne une réponse précise, pas son texte : deux réponses
+/// identiques n'affichent pas toutes les deux le carré.
 @MainActor
 final class ChatSpeech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     static let shared = ChatSpeech()
 
-    /// Texte en cours de lecture ; `nil` quand rien n'est lu.
-    @Published private(set) var speakingText: String?
+    /// Réponse en cours de lecture (clé donnée par l'écran) ; `nil` quand aucune voix ne parle.
+    @Published private(set) var speakingKey: String?
     private let synthesizer = AVSpeechSynthesizer()
-    private var current: ObjectIdentifier?
+    /// Énoncé demandé et sa réponse, gardés dès l'appui : un second appui avant le début de la voix l'annule.
+    private var current: (utterance: AVSpeechUtterance, key: String)?
 
     override private init() {
         super.init()
         synthesizer.delegate = self
     }
 
-    /// Même texte en cours : arrête. Sinon : arrête ce qui est lu et lit ce texte.
-    func toggle(_ text: String, language: String = "fr-FR") {
-        let same = speakingText == text
-        if synthesizer.isSpeaking || speakingText != nil {
+    /// Même réponse demandée ou lue : arrête. Sinon : arrête ce qui est lu et lit cette réponse.
+    func toggle(_ text: String, key: String, language: String = "fr-FR") {
+        let same = current?.key == key
+        if current != nil || synthesizer.isSpeaking {
             current = nil
-            speakingText = nil
+            speakingKey = nil
             synthesizer.stopSpeaking(at: .immediate)
         }
         guard !same else { return }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: language)
-        current = ObjectIdentifier(utterance)
-        speakingText = text
+        current = (utterance, key)
         synthesizer.speak(utterance)
     }
 
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                guard let current = self.current, current.utterance === utterance else { return }
+                self.speakingKey = current.key
+            }
+        }
+    }
+
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        ended(ObjectIdentifier(utterance))
+        ended(utterance)
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        ended(ObjectIdentifier(utterance))
+        ended(utterance)
     }
 
-    private nonisolated func ended(_ id: ObjectIdentifier) {
+    private nonisolated func ended(_ utterance: AVSpeechUtterance) {
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
-                guard self.current == id else { return }
+                guard self.current?.utterance === utterance else { return }
                 self.current = nil
-                self.speakingText = nil
+                self.speakingKey = nil
             }
         }
     }

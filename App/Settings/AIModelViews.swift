@@ -824,8 +824,8 @@ struct QwenChatView: View {
                     .accessibilityLabel("Ajouter aux notes de la page")
             }
             if hasAnswer {
-                let reading = speech.speakingText == answerPart(m.text)
-                Button { speak(answerPart(m.text)) } label: { Image(systemName: reading ? "stop.fill" : "speaker.wave.2") }
+                let reading = speech.speakingKey == speechKey(index)
+                Button { speak(answerPart(m.text), index: index) } label: { Image(systemName: reading ? "stop.fill" : "speaker.wave.2") }
                     .accessibilityLabel(reading ? "Arrêter la lecture" : "Lire à voix haute")
                 // Feuille de partage présentée par UIKit : `ShareLink` ne s'ouvrait pas depuis le panneau (recette 62).
                 Button { ShareSheetPresenter.present([answerPart(m.text)]) } label: { Image(systemName: "square.and.arrow.up") }
@@ -911,8 +911,13 @@ struct QwenChatView: View {
         show(String(localized: "Copié"))
     }
 
-    private func speak(_ text: String) {
-        speech.toggle(text)
+    /// Une réponse précise : conversation et place du message, pas son texte.
+    private func speechKey(_ index: Int) -> String {
+        "\(document?.id ?? "libre")|\(selectedConversation?.uuidString ?? "-")|\(index)"
+    }
+
+    private func speak(_ text: String, index: Int) {
+        speech.toggle(text, key: speechKey(index))
     }
 
     private func show(_ message: String) {

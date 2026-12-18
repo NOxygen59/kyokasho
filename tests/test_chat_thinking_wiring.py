@@ -16,7 +16,7 @@ class ChatThinkingWiring(unittest.TestCase):
 
     def test_answer_only_for_pages_keywords_and_actions(self):
         for fragment in ["listedPages(in: answerPart(messages[index].text)", "String(answerPart(terms).prefix(120))",
-                         "copy(answerPart(m.text))", "saveToNotes(answerPart(m.text))", "speak(answerPart(m.text))",
+                         "copy(answerPart(m.text))", "saveToNotes(answerPart(m.text))", "speak(answerPart(m.text), index: index)",
                          "ShareSheetPresenter.present([answerPart(m.text)])", "answered = !answerPart(messages[index].text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty"]:
             self.assertIn(fragment, VIEW)
 
