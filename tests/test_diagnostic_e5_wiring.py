@@ -109,6 +109,16 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         l11 = "tests/test_diagnostic_e4_l11_wiring.py"
         old = git("show", f"{BASE}:{l11}").decode()
         new = (ROOT / l11).read_text(encoding="utf-8")
+        # PLAN-VOIX-001 (19/12/2026, revue Codex) : le chargement MLX passe sous la réservation commune avec la voix de
+        # l'app ; seules ces trois lignes s'ajoutent à la façade attendue, retirées ici.
+        new = new.replace('''    # PLAN-VOIX-001 (19/12/2026, revue Codex) : tout chargement MLX sous la réservation commune avec la voix de l'app.
+    "try await HeavyModelGate.shared.whileLoadingModel {",
+''', "", 1).replace('''    "#endif",
+    "}",
+    "},",
+    "prepare: {",''', '''    "#endif",
+    "},",
+    "prepare: {",''', 1)
         # Amendement du 13/12/2026 (session au simulateur) : MLX y arrêtait l'app. Seules des lignes de garde s'ajoutent
         # à la façade attendue ; sans elles, le texte est celui de la base.
         new = new.replace('''    # Simulateur : pas de Metal, MLX y arrête l'app (13/12/2026) ; l'iPad garde les mêmes appels.

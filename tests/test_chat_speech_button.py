@@ -26,7 +26,10 @@ class ChatSpeechButtonTests(unittest.TestCase):
         start = self.speech.split("didStart utterance", 1)[1].split("nonisolated func", 1)[0]
         self.assertIn("self.speakingKey = current.key", start)
         toggle = self.speech.split("func toggle", 1)[1].split("nonisolated func", 1)[0]
-        self.assertNotIn("speakingKey = key", toggle)
+        # Voix de l'app (PLAN-VOIX-001 option B) : carré seulement dans `onStart`, appelé au premier son réel.
+        app_start = "onStart: { [weak self] in\n                if self?.appKey == key { self?.speakingKey = key }"
+        self.assertIn(app_start, toggle)
+        self.assertNotIn("speakingKey = key", toggle.replace(app_start, ""))
 
     def test_button_observes_speech_and_shows_stop_square(self):
         self.assertIn("@ObservedObject private var speech = ChatSpeech.shared", self.view)
@@ -53,7 +56,7 @@ class ChatVoiceChoiceTests(unittest.TestCase):
         self.assertIn('Text("Automatique : la meilleure installée").tag("")', view)
         self.assertIn('speech.toggle(sample, key: "essai-voix")', view)
         self.assertIn("Contenu énoncé › Voix › Français", view)
-        self.assertIn("voices.contains { $0.id == voiceID } ? voiceID : \"\"", view)
+        self.assertIn("voices.contains { $0.id == voiceID } || appVoices.contains(voiceID) ? voiceID : \"\"", view)
 
 
 if __name__ == "__main__":
