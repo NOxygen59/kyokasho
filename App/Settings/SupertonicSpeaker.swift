@@ -129,6 +129,9 @@ final class SupertonicSpeaker {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: Double(voice.sampleRate), channels: 1) else {
             _ = journey.fail("voix_app_audio", cause: .inconnue); finish(gen, fallback: true); return
         }
+        // Gardés avant d'activer la session : un échec plus bas passe par `teardown`, qui rend la session (revue Codex).
+        self.engine = engine
+        self.player = player
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
             try AVAudioSession.sharedInstance().setActive(true)
@@ -138,8 +141,6 @@ final class SupertonicSpeaker {
         } catch {
             _ = journey.fail("voix_app_audio", error); finish(gen, fallback: true); return
         }
-        self.engine = engine
-        self.player = player
 
         let pieces = SupertonicVoice.pieces(text)
         var said = 0

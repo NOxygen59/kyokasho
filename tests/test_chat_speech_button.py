@@ -32,6 +32,10 @@ class ChatSpeechButtonTests(unittest.TestCase):
         self.assertNotIn("speakingKey = key", toggle.replace(app_start, ""))
         app = (ROOT / "App/Settings/SupertonicSpeaker.swift").read_text(encoding="utf-8")
         self.assertIn("if said == 0 { player.play(); onStart() }", app)   # onStart seulement après le premier son
+        # Relecture finale 1.8.3 (Codex) : moteur gardé avant d'activer la session, pour que `teardown` la rende si
+        # `engine.start()` échoue.
+        self.assertLess(app.index("self.engine = engine"), app.index("setActive(true)"))
+        self.assertEqual(app.count("self.engine = engine"), 1)
 
     def test_button_observes_speech_and_shows_stop_square(self):
         self.assertIn("@ObservedObject private var speech = ChatSpeech.shared", self.view)
