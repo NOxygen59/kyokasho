@@ -9,6 +9,14 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidate 1.8.2 (134), non publiée, recette iPad du 19/12/2026 : 5 points OK.
+        ReleaseNotes("1.8.2", "2026-12-18", published: false, String(localized: "Voix du chat et moniteur détaillé", bundle: .main), added: [
+                String(localized: "Moniteur : une petite liste dit qui prend quoi (CPU, mémoire), aussi dans un livre ; elle défile, se replie avec « Détail », et le logo explique chaque nom.", bundle: .main),
+                String(localized: "Chat : choix de la voix de lecture à voix haute, avec un essai ; la meilleure voix française installée est prise d'office.", bundle: .main),
+            ], fixed: [
+                String(localized: "Chat : le haut-parleur devient un carré « Arrêter » pendant la lecture, puis revient.", bundle: .main),
+            ], removed: [
+            ]),
         // Candidate 1.8.1 (133), non publiée, recette iPad du 18/12/2026 : 13 points OK.
         ReleaseNotes("1.8.1", "2026-12-18", published: false, String(localized: "Retours de la recette 1.8.0", bundle: .main), added: [
             ], fixed: [

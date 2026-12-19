@@ -101,11 +101,9 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.8.2", "2026-12-18", published: false, String(localized: "Voix du chat et moniteur détaillé", bundle: .main), added: [
-            String(localized: "Moniteur : une petite liste dit qui prend quoi (CPU, mémoire), aussi dans un livre ; elle défile, se replie avec « Détail », et le logo explique chaque nom.", bundle: .main),
-            String(localized: "Chat : choix de la voix de lecture à voix haute, avec un essai ; la meilleure voix française installée est prise d'office.", bundle: .main),
+    public static let current = ReleaseNotes("1.8.3", "2026-12-19", published: false, String(localized: "Une voix naturelle pour le chat", bundle: .main), added: [
+            String(localized: "Chat : voix naturelle Supertonic 3, hors ligne, 10 voix au choix ; à télécharger dans IA et outils hors ligne (401 Mo), puis à choisir dans les réglages du chat. Le modèle du chat est libéré pendant la lecture.", bundle: .main),
         ], fixed: [
-            String(localized: "Chat : le haut-parleur devient un carré « Arrêter » pendant la lecture, puis revient.", bundle: .main),
         ], removed: [
         ])
 
