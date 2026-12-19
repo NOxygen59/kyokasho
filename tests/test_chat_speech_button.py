@@ -30,6 +30,8 @@ class ChatSpeechButtonTests(unittest.TestCase):
         app_start = "onStart: { [weak self] in\n                if self?.appKey == key { self?.speakingKey = key }"
         self.assertIn(app_start, toggle)
         self.assertNotIn("speakingKey = key", toggle.replace(app_start, ""))
+        app = (ROOT / "App/Settings/SupertonicSpeaker.swift").read_text(encoding="utf-8")
+        self.assertIn("if said == 0 { player.play(); onStart() }", app)   # onStart seulement après le premier son
 
     def test_button_observes_speech_and_shows_stop_square(self):
         self.assertIn("@ObservedObject private var speech = ChatSpeech.shared", self.view)

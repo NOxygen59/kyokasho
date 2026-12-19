@@ -110,15 +110,23 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         old = git("show", f"{BASE}:{l11}").decode()
         new = (ROOT / l11).read_text(encoding="utf-8")
         # PLAN-VOIX-001 (19/12/2026, revue Codex) : le chargement MLX passe sous la réservation commune avec la voix de
-        # l'app ; seules ces trois lignes s'ajoutent à la façade attendue, retirées ici.
-        new = new.replace('''    # PLAN-VOIX-001 (19/12/2026, revue Codex) : tout chargement MLX sous la réservation commune avec la voix de l'app.
+        # l'app ; seules ces trois lignes s'ajoutent à la façade attendue. Amendement fermé (revue Codex) : chaque bloc
+        # doit être présent une seule fois, dans `FACADE_HEAD`, avant d'être retiré.
+        voice_blocks = [('''    # PLAN-VOIX-001 (19/12/2026, revue Codex) : tout chargement MLX sous la réservation commune avec la voix de l'app.
     "try await HeavyModelGate.shared.whileLoadingModel {",
-''', "", 1).replace('''    "#endif",
+''', ""), ('''    "#endif",
     "}",
     "},",
     "prepare: {",''', '''    "#endif",
     "},",
-    "prepare: {",''', 1)
+    "prepare: {",''')]
+        facade = re.search(r"^FACADE_HEAD = \[\n.*?^\]\n", new, flags=re.S | re.M).group(0)
+        for block, replacement in voice_blocks:
+            self.assertEqual(new.count(block), 1, block)
+            self.assertEqual(facade.count(block), 1, block)
+            facade_new = facade.replace(block, replacement, 1)
+            new = new.replace(facade, facade_new, 1)
+            facade = facade_new
         # Amendement du 13/12/2026 (session au simulateur) : MLX y arrêtait l'app. Seules des lignes de garde s'ajoutent
         # à la façade attendue ; sans elles, le texte est celui de la base.
         new = new.replace('''    # Simulateur : pas de Metal, MLX y arrête l'app (13/12/2026) ; l'iPad garde les mêmes appels.
