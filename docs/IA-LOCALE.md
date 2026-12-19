@@ -205,6 +205,16 @@ l'image, sans IA) voit des furigana. Aucun autre moteur ne le guide.
   0,3 sinon), top-p, top-k, longueur (128 à 4 096 jetons), pénalité de répétition, réflexion de Qwen3.5. Valeurs bornées
   au décodage. Préréglages `AIChatPreset` ; tâches rapides dans le chat (résumer, formules, vocabulaire, traduction).
 
+## 4 bis. Voix de l'app : Supertonic 3 (ONNX, PLAN-VOIX-001 option B, 19/12/2026)
+
+Voix optionnelle qui lit les réponses du chat : Supertonic 3 (Supertone, OpenRAIL-M), 4 réseaux ONNX + 10 styles de voix,
+401 276 744 octets téléchargés depuis la révision Hugging Face épinglée `3cadd1ee` (SHA-256 vérifiés, `ModelSpec.supertonic`).
+Moteur `ONNXOCRKit/SupertonicVoice` (repris de l'exemple Swift MIT de Supertone), CPU, 2 fils ; lecture phrase par phrase
+par `App/Settings/SupertonicSpeaker` (deux morceaux au plus en file). **Mémoire** : ≈ 600 Mo sur Mac ; jamais en même temps
+qu'un modèle MLX grâce à `OCRKit/HeavyModelGate` (la voix réserve avant de lire l'état MLX ; tout chargement MLX passe par
+`whileLoadingModel`, qui arrête la voix et bloque toute nouvelle voix jusqu'à sa vraie fin). Le modèle du chat inactif est
+donc libéré pendant la lecture, puis rechargé à la question suivante. Non mesuré sur l'iPad : pic mémoire et vitesse.
+
 ## 5. Tester sur le Mac (autorisé par l'utilisateur le 22/10)
 
 Pour reproduire un test, garder les révisions de `Package.resolved`. Une mise à jour des forks est une

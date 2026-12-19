@@ -144,15 +144,19 @@ final class GLMModel: Sendable {
     static let idleDelay: Duration = .seconds(45)
     private let slot = ModelSlot<ModelContainer>(effects: .init(
         load: { directory, extraEOSTokens in
-            #if targetEnvironment(simulator)
-            // Même limite que `gpu` ci-dessous : une erreur affichée plutôt qu'un arrêt de l'app.
-            throw OCRError.engineFailed("L'IA locale ne fonctionne pas au simulateur.")
-            #else
-            try await VLMModelFactory.shared.loadContainer(
-                from: LocalOnly(), using: TransformersTokenizerLoader(),
-                // Fin de réponse GLM : <|endoftext|> (59246) et <|user|> (59253), cf. `eos_token_id` du modèle.
-                configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))
-            #endif
+            // Jamais en même temps que la voix de l'app (PLAN-VOIX-001) : elle est arrêtée et ses réseaux libérés d'abord,
+            // et aucune voix ne démarre avant la fin réelle de ce chargement.
+            try await HeavyModelGate.shared.whileLoadingModel {
+                #if targetEnvironment(simulator)
+                // Même limite que `gpu` ci-dessous : une erreur affichée plutôt qu'un arrêt de l'app.
+                throw OCRError.engineFailed("L'IA locale ne fonctionne pas au simulateur.")
+                #else
+                try await VLMModelFactory.shared.loadContainer(
+                    from: LocalOnly(), using: TransformersTokenizerLoader(),
+                    // Fin de réponse GLM : <|endoftext|> (59246) et <|user|> (59253), cf. `eos_token_id` du modèle.
+                    configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))
+                #endif
+            }
         },
         // Mémoire GPU de travail limitée : l'iPad garde de la place pour le reste de l'app.
         prepare: {

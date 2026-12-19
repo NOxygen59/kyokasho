@@ -20,7 +20,7 @@ final class ModelDownloads: ObservableObject {
     private init() { refresh() }
 
     func refresh() {
-        installed = Set((ModelSpec.all + [.degan] + ModelSpec.layoutModels).filter { store.isInstalled($0) }.map(\.id))
+        installed = Set((ModelSpec.all + [.degan, .supertonic] + ModelSpec.layoutModels).filter { store.isInstalled($0) }.map(\.id))
             .union(LocalModels.installed(in: store.root).map(\.id))   // modèles importés (PLAN-MODLOC-001, E3)
     }
 
@@ -66,7 +66,7 @@ final class ModelDownloads: ObservableObject {
 /// Réglages → OCR → Modèles.
 /// Réglages → IA et texte des pages → IA et outils hors ligne : un groupe par usage (à quoi ça sert, où ça se règle), « Recommandé » ou « Optionnel ».
 struct OCRModelsSection: View {
-    enum Group { case ocr, ai, translate, layout, sharpen }
+    enum Group { case ocr, ai, translate, layout, sharpen, voice }
 
     let group: Group
     @ObservedObject private var downloads = ModelDownloads.shared
@@ -89,6 +89,8 @@ struct OCRModelsSection: View {
                 ForEach(ModelSpec.layoutModels) { spec in row(spec, badge: String(localized: "Optionnel")) }
             case .sharpen:
                 row(.degan, badge: String(localized: "Optionnel"))
+            case .voice:
+                row(.supertonic, badge: String(localized: "Optionnel"))
             }
         } header: {
             Text(ui: header)
@@ -110,6 +112,7 @@ struct OCRModelsSection: View {
         case .translate: return String(localized: "4 · Traduire les pages")
         case .layout: return String(localized: "6 · Mise en forme du texte extrait")
         case .sharpen: return String(localized: "7 · Nettoyer les scans")
+        case .voice: return String(localized: "8 · Lire les réponses du chat à voix haute")
         }
     }
 
@@ -125,6 +128,8 @@ struct OCRModelsSection: View {
             return String(localized: "Sans modèle, la mise en forme se fait par la géométrie des lignes. Avec un modèle : titres, colonnes, tableaux, légendes repérés sur l'image ; en-têtes et pieds de page écartés. Choix : panneau Texte, mode « Mis en forme » (bouton Géo / PP / YOLO).")
         case .sharpen:
             return String(localized: "Sans modèle, « Papier blanc » et « Noir et blanc net » marchent déjà. DE-GAN rend les caractères noirs et nets sur les vieux scans (moins bon sur les photos). Dans le lecteur : menu « … » → Affichage → Nettoyage des scans.")
+        case .voice:
+            return String(localized: "Sans modèle, le chat lit avec les voix de l'iPad. Avec Supertonic 3 : voix plus naturelle, choisie dans IA et outils hors ligne → Consignes et paramètres du chat → Lecture à voix haute. Pour garder assez de mémoire, le modèle du chat est libéré pendant la lecture, puis rechargé à la question suivante.")
         }
     }
 

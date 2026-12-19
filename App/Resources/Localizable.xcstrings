@@ -1,6 +1,160 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Supertonic 3 (voix de lecture)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supertonic 3 (reading voice)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supertonic 3 (voix de lecture)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supertonic 3（朗读语音）"
+          }
+        }
+      }
+    },
+    "Voix naturelle qui lit les réponses du chat, hors ligne. 10 voix au choix (femmes et hommes) dans les réglages du chat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natural voice that reads the chat answers, offline. 10 voices to choose from (women and men) in the chat settings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix naturelle qui lit les réponses du chat, hors ligne. 10 voix au choix (femmes et hommes) dans les réglages du chat."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离线朗读聊天回答的自然语音。可在聊天设置中从 10 种语音（女声和男声）中选择。"
+          }
+        }
+      }
+    },
+    "OpenRAIL-M (Supertone)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRAIL-M (Supertone)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRAIL-M (Supertone)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRAIL-M（Supertone）"
+          }
+        }
+      }
+    },
+    "8 · Lire les réponses du chat à voix haute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 · Read the chat answers aloud"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 · Lire les réponses du chat à voix haute"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 · 朗读聊天回答"
+          }
+        }
+      }
+    },
+    "Sans modèle, le chat lit avec les voix de l'iPad. Avec Supertonic 3 : voix plus naturelle, choisie dans IA et outils hors ligne → Consignes et paramètres du chat → Lecture à voix haute. Pour garder assez de mémoire, le modèle du chat est libéré pendant la lecture, puis rechargé à la question suivante.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a model, the chat reads with the iPad voices. With Supertonic 3: a more natural voice, chosen in AI and offline tools → Chat instructions and settings → Read aloud. To keep enough memory, the chat model is released while reading, then reloaded at the next question."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans modèle, le chat lit avec les voix de l'iPad. Avec Supertonic 3 : voix plus naturelle, choisie dans IA et outils hors ligne → Consignes et paramètres du chat → Lecture à voix haute. Pour garder assez de mémoire, le modèle du chat est libéré pendant la lecture, puis rechargé à la question suivante."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有模型时，聊天使用 iPad 的语音朗读。使用 Supertonic 3：语音更自然，在「AI 与离线工具 → 聊天指令与参数 → 朗读」中选择。为保留足够内存，朗读时会释放聊天模型，下一个问题时再重新加载。"
+          }
+        }
+      }
+    },
+    "Femme": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woman"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Femme"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "女声"
+          }
+        }
+      }
+    },
+    "Homme": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Man"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Homme"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "男声"
+          }
+        }
+      }
+    },
     "Retours de la recette 1.8.0": {
       "localizations": {
         "en": {

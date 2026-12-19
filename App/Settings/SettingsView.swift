@@ -598,6 +598,7 @@ struct ModelsView: View {
             OCRModelsSection(group: .ai)
             OCRModelsSection(group: .layout)
             OCRModelsSection(group: .sharpen)
+            OCRModelsSection(group: .voice)
         }
             .navigationTitle("IA et outils hors ligne")
     }

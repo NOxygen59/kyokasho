@@ -124,6 +124,7 @@ struct AIChatSettingsView: View {
                 Text("Longueur et répétitions")
             }
             voiceSection
+            OCRModelsSection(group: .voice)
             Section {
                 Button("Revenir aux réglages de l'app", role: .destructive) { settings = AIChatSettings(); draft = "" }
                     .disabled(settings == AIChatSettings())
@@ -140,12 +141,14 @@ struct AIChatSettingsView: View {
     /// Voix de lecture : la meilleure voix française installée par défaut, et où en télécharger une plus naturelle.
     private var voiceSection: some View {
         let voices = ChatSpeech.installedVoices()
+        let appVoices = ChatSpeech.appVoices()
         let sample = String(localized: "Bonjour. Voici la voix qui lit les réponses du chat.")
         return Section {
             // Voix gardée puis supprimée d'iPadOS : le sélecteur montre « Automatique », comme la lecture (revue Codex).
-            Picker("Voix", selection: Binding(get: { voices.contains { $0.id == voiceID } ? voiceID : "" },
+            Picker("Voix", selection: Binding(get: { voices.contains { $0.id == voiceID } || appVoices.contains(voiceID) ? voiceID : "" },
                                               set: { voiceID = $0 })) {
                 Text("Automatique : la meilleure installée").tag("")
+                ForEach(appVoices, id: \.self) { id in Text(Self.appLabel(id)).tag(id) }
                 ForEach(voices, id: \.id) { voice in Text(Self.label(voice)).tag(voice.id) }
             }
             Button {
@@ -162,6 +165,13 @@ struct AIChatSettingsView: View {
         } footer: {
             Text("Pour une voix plus naturelle, qui marche aussi en avion : Réglages de l'iPad › Accessibilité › Contenu énoncé › Voix › Français, puis télécharge une voix « Améliorée » ou « Premium ». Elle apparaît ensuite ici.")
         }
+    }
+
+    /// « Supertonic 3 · Femme 1 » pour `supertonic.F1`.
+    private static func appLabel(_ id: String) -> String {
+        let style = id.dropFirst(ChatSpeech.appVoicePrefix.count)
+        let kind = style.hasPrefix("F") ? String(localized: "Femme") : String(localized: "Homme")
+        return "Supertonic 3 · \(kind) \(style.dropFirst())"
     }
 
     private static func label(_ voice: SpeechVoicePick.Voice) -> String {

@@ -3,6 +3,8 @@
 
 import AVFoundation
 import Combine
+import OCRKit
+import ONNXOCRKit
 import ReaderCore
 
 /// Lecture à voix haute des réponses du chat, observable par l'écran.
@@ -22,6 +24,8 @@ final class ChatSpeech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
     private let synthesizer = AVSpeechSynthesizer()
     /// Énoncé demandé et sa réponse, gardés dès l'appui : un second appui avant le début de la voix l'annule.
     private var current: (utterance: AVSpeechUtterance, key: String)?
+    /// Réponse lue par la voix de l'app (Supertonic 3), de l'appui à la fin.
+    private var appKey: String?
 
     override private init() {
         super.init()
@@ -30,21 +34,57 @@ final class ChatSpeech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
 
     /// Même réponse demandée ou lue : arrête. Sinon : arrête ce qui est lu et lit cette réponse.
     func toggle(_ text: String, key: String, language: String = "fr-FR") {
-        let same = current?.key == key
+        let same = current?.key == key || appKey == key
         if current != nil || synthesizer.isSpeaking {
             current = nil
             speakingKey = nil
             synthesizer.stopSpeaking(at: .immediate)
         }
+        if appKey != nil {
+            appKey = nil
+            speakingKey = nil
+            SupertonicSpeaker.shared.stop()
+        }
         guard !same else { return }
+        // Voix de l'app choisie et installée : elle lit ; si elle refuse avant le premier son (modèle IA au travail,
+        // mémoire, modèle abîmé), la voix d'iPadOS prend le relais.
+        if let style = Self.appStyle(), language.hasPrefix("fr") {
+            appKey = key
+            SupertonicSpeaker.shared.speak(text, style: style, onStart: { [weak self] in
+                if self?.appKey == key { self?.speakingKey = key }
+            }, onEnd: { [weak self] fallback in
+                guard let self, self.appKey == key else { return }
+                self.appKey = nil
+                self.speakingKey = nil
+                if fallback { self.speakWithSystem(text, key: key, language: language) }
+            })
+            return
+        }
+        speakWithSystem(text, key: key, language: language)
+    }
+
+    private func speakWithSystem(_ text: String, key: String, language: String) {
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = Self.voice(language: language)
         current = (utterance, key)
         synthesizer.speak(utterance)
     }
 
-    /// Voix choisie dans les réglages du chat (identifiant iPadOS) ; vide ou absent : la meilleure installée.
+    /// Voix choisie dans les réglages du chat (identifiant iPadOS, ou `appVoicePrefix` + style Supertonic) ; vide ou
+    /// absent : la meilleure installée.
     static let voiceKey = "chat.voice"
+    static let appVoicePrefix = "supertonic."
+
+    /// Voix de l'app installées (`supertonic.F1`…), vides si le modèle n'est pas téléchargé.
+    static func appVoices() -> [String] {
+        ModelStore.shared.isInstalled(.supertonic) ? SupertonicVoice.styles.map { appVoicePrefix + $0 } : []
+    }
+
+    /// Style Supertonic choisi, s'il est installé ; sinon `nil` (voix d'iPadOS).
+    static func appStyle() -> String? {
+        guard let saved = UserDefaults.standard.string(forKey: voiceKey), appVoices().contains(saved) else { return nil }
+        return String(saved.dropFirst(appVoicePrefix.count))
+    }
 
     /// Voix françaises installées, de la meilleure à la moins bonne (PLAN-VOIX-001, option A).
     static func installedVoices(language: String = "fr-FR") -> [SpeechVoicePick.Voice] {

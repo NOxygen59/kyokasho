@@ -199,6 +199,8 @@ FACADE_HEAD = [
     "static let idleDelay: Duration = .seconds(45)",
     "private let slot = ModelSlot<ModelContainer>(effects: .init(",
     "load: { directory, extraEOSTokens in",
+    # PLAN-VOIX-001 (19/12/2026, revue Codex) : tout chargement MLX sous la réservation commune avec la voix de l'app.
+    "try await HeavyModelGate.shared.whileLoadingModel {",
     # Simulateur : pas de Metal, MLX y arrête l'app (13/12/2026) ; l'iPad garde les mêmes appels.
     "#if targetEnvironment(simulator)",
     'throw OCRError.engineFailed("L\'IA locale ne fonctionne pas au simulateur.")',
@@ -207,6 +209,7 @@ FACADE_HEAD = [
     "from: LocalOnly(), using: TransformersTokenizerLoader(),",
     "configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))",
     "#endif",
+    "}",
     "},",
     "prepare: {",
     "#if !targetEnvironment(simulator)",
