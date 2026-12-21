@@ -467,9 +467,9 @@ public struct GlossaryRenderer: Sendable {
             if(m.index>o)break;
             if(o<m.index+m[0].length){
               o=m.index;z=o+m[0].length;
-              // Un préfixe latin peut aussi commencer un composé comme USB端子 ou Tシャツ.
+              // Un préfixe latin peut aussi commencer un composé comme USB端子, A4判 ou Tシャツ.
               const context=textAfter(r.startContainer,o,Math.max(20,z-o+2));
-              text=/^[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]/u.test(context.slice(z-o))
+              text=/^['’-]*[\\p{L}\\p{N}]/u.test(context.slice(z-o))
                 ? context : m[0].normalize('NFC');
               break;
             }

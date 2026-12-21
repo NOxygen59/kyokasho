@@ -25,7 +25,7 @@ for (const line of ['prix plafond', 'emploi ; occupation ; travail', 'fenêtre, 
  }
 }
 console.log(n,'touchers OK')
-for(const line of ['USB端子','Tシャツ','A型','AIの活用']){
+for(const line of ['USB端子','Tシャツ','A型','AIの活用','A4','A4判','B５','H-2','ABー','ABC123']){
  text=line; offset=0;posted=null;handler({target,clientX:.5,clientY:.5});assert.equal(posted,line)
 }
-console.log('4 composés OK')
+console.log('10 composés OK')
