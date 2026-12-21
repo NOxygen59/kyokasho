@@ -3,6 +3,8 @@
 
 # Plan directeur — professionnalisation de Kyōkasho
 
+**21/12/2026 · UX-C.** Candidate privée iPad 1.8.4 (136). Accueil, visite, kits, outils du lecteur et traduction locale d’un mot. Recette physique en attente.
+
 **Données fragiles — 17/12/2026, travail local à relire.** `agents/codex-donnees-fragiles`, `b6d77b2..c265d9c` : protections Drive, paquets, sauvegarde, saisies du lecteur, révisions et conversations. Python : 523 réussis ; KyokashoKit : 1 558 réussis, 13 ignorés ; GLMOCRKit : 45 réussis, 18 ignorés ; compilation générique iOS Simulator réussie, sans lancement. Reprise : analyse Claude puis revue indépendante, notamment des empreintes E4 L10 et sauvegarde. Ni intégration ni recette iPad. Pas de reprise automatique après arrêt brutal pendant un échange de paquet ; déplacement de chat en échec non bloquant.
 
 **Refonte graphique : socle, E1 lecteur, E3 accueil — 23/11.** PLAN-REFONTE-001 rév. 3 (approuvé par NOxygen59, avenant AV-REFONTE-01 : forme fixe, couleurs du thème actif), maquettes E0 et E3 validées. Branche `claude/refonte-lecteur` depuis `6091c72`. Interrupteur « Nouvelle présentation » (Réglages › Thèmes, iPad, désactivé par défaut, clé `appearance.readerRefresh`) ; nouveau thème « Papier » ; lecteur : barre du haut et grande barre du bas, outils d'annotation exclusifs ; accueil : colonne allégée, en-tête unique avec menu Importer, rangée « Reprendre », repères « Ouvert » / ▶. Désactivé, rien ne change. Écarts restants : tuiles kanji des onglets, grille des pages dans le lecteur, carte « Aujourd'hui », panneau d'étude (E2). Revue R2 Codex et recette iPad à faire ; aucune candidate.

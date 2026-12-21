@@ -72,13 +72,33 @@ struct ReaderScreen: View {
     /// feuille « Page vers IA » qui, hors de la mesure, ne doit pas ouvrir la colonne quand la fenêtre est étroite.
     @State private var webAllowedNow = true
     /// Outils d'annotation ouverts dans la nouvelle présentation (Dessiner, Surligner le texte, Le Pencil cherche).
+    @Namespace private var annotationSelection
+    @Namespace private var lookupSelection
+    private var toolAnimation: Animation? {
+        StudyPanelMotion.animation(enabled: animateTransitions, reduceMotion: reduceMotion)
+    }
+    private func toolTransition(from offset: CGFloat) -> AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .offset(y: offset))
+    }
+    private func selectionGroup(_ namespace: Namespace.ID) -> Namespace.ID? {
+        animateTransitions && !reduceMotion ? namespace : nil
+    }
     @State private var annotating = false
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    @State private var choosingLookup = false
+    @AppStorage("reader.preview.tools") private var toolOrder = ReadingTool.initial
+    @AppStorage("reader.preview.iconsOnly") private var iconsOnly = false
+    private var visibleTools: [ReadingTool] { ReadingTool.decode(toolOrder) }
+    #endif
     /// Actions des menus Affichage et « … » (voir `ReaderMenuActions`) : aucune ne capture la vue ni le lecteur.
     @State private var menuActions = ReaderMenuActions()
     @ObservedObject private var shift = ShiftKey.shared
     @Environment(\.scenePhase) private var scenePhase
 
     enum Sheet: String, Identifiable {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        case toolbarEditor
+        #endif
         case ai, settings, bookText, pageCards, documentCards, pageOrientation, lineEditor, gestureHelp, allPages
         var id: String { rawValue }
     }
@@ -392,6 +412,14 @@ struct ReaderScreen: View {
             Group {
                 switch sheet {
                 case .ai: AIPageSheet(reader: reader, openWeb: webAllowedNow || side == .web ? { self.sheet = nil; side = .web } : nil)
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                case .toolbarEditor:
+                    ReadingToolbarEditor(value: toolOrder, iconsOnly: iconsOnly) { order, icons in
+                        toolOrder = order
+                        iconsOnly = icons
+                        choosingLookup = false
+                    }
+                #endif
                 case .settings: DocumentSettingsSheet(reader: reader)
                 case .bookText:
                     // Le lecteur garde sa copie du document : le moteur passe par lui, jamais par la base à côté.
@@ -510,7 +538,7 @@ struct ReaderScreen: View {
     /// `readBy` : nom du moteur qui a lu la page, s'il y en a un.
     @ViewBuilder private func moreMenuItems(searchAndBookmark: Bool = false, aiAndWeb: Bool = false, webAllowed: Bool = true,
                                             drawingArrows rightToLeft: Bool? = nil, drawingFurigana: Bool? = nil,
-                                            readBy engine: String? = nil) -> some View {
+                                            readBy engine: String? = nil, hoverActive: Bool, hasText: Bool, webOpen: Bool) -> some View {
                 if let engine { Text("Lu par \(engine)") }
                 Button { [menuActions] in menuActions.perform?(.goToPage) } label: { Label("Aller à la page…", systemImage: "number") }
                 if let rightToLeft {
@@ -536,13 +564,46 @@ struct ReaderScreen: View {
                         Label("Signet", systemImage: "bookmark")
                     }
                 }
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                Button { [menuActions] in menuActions.perform?(.toolbarEditor) } label: {
+                    Label("Personnaliser la barre", systemImage: "slider.horizontal.3")
+                }
+                if capabilities.textAnalysis && !visibleTools.contains(.furigana) && drawingFurigana == nil {
+                    Button { [menuActions] in menuActions.perform?(.furigana) } label: { Label("Furigana", systemImage: "character.ja") }
+                }
+                if capabilities.annotations {
+                    if !visibleTools.contains(.read) {
+                        Button { [menuActions] in menuActions.perform?(.read) } label: { Label("Lire", systemImage: "hand.point.up.left") }
+                    }
+                    if !visibleTools.contains(.dictionary) && rightToLeft == nil {
+                        Button { [menuActions] in menuActions.perform?(.chooseLookup) } label: { Label("Dictionnaire", systemImage: "character.book.closed.ja") }
+                    }
+                    if !visibleTools.contains(.annotate) {
+                        Button { [menuActions] in menuActions.perform?(.annotate) } label: { Label("Annoter", systemImage: "pencil.tip") }
+                    }
+                    if aiAndWeb || !visibleTools.contains(.ai) {
+                        Button { [menuActions] in menuActions.perform?(.pageToAI) } label: { Label("Page vers IA", systemImage: "sparkles") }
+                    }
+                    if webOpen || webAllowed {
+                        Button { [menuActions] in menuActions.perform?(.toggleWeb) } label: {
+                            Label(webOpen ? "Fermer le navigateur" : "Navigateur à côté", systemImage: "globe")
+                        }
+                    }
+                    Button { [menuActions] in menuActions.perform?(.hover) } label: {
+                        Label("Dictionnaire au survol (curseur)", systemImage: hoverActive ? "checkmark" : "cursorarrow.rays")
+                    }
+                    .disabled(!hasText && !hoverActive)
+                }
+                if searchAndBookmark || capabilities.annotations { Divider() }
+                #else
                 if aiAndWeb && capabilities.annotations {
                     Button { [menuActions] in menuActions.perform?(.pageToAI) } label: { Label("Page vers IA", systemImage: "sparkles") }
-                    if side == .web || webAllowed {
+                    if webOpen || webAllowed {
                         Button { [menuActions] in menuActions.perform?(.toggleWeb) } label: { Label("Navigateur à côté", systemImage: "globe") }
                     }
                 }
                 if searchAndBookmark || (aiAndWeb && capabilities.annotations) { Divider() }
+                #endif
                 if capabilities.pageEditing {
                     Menu {
                         Button { [menuActions] in menuActions.perform?(.pageCards) } label: {
@@ -638,6 +699,15 @@ struct ReaderScreen: View {
         case .toggleOCRBoxes: reader.setShowOCRBoxes(!showOCRBoxes)
         case .textTab: openStudy(.text)
         case .vocabTab: openStudy(.vocab)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        case .toolbarEditor: sheet = .toolbarEditor
+        case .chooseLookup: choosingLookup = true
+        case .lookupPencil:
+            let enable = !reader.pencilLookup
+            stopAnnotating()
+            reader.endLookup()
+            if enable { reader.pencilLookup = true }
+        #endif
         case .read: stopAnnotating()
         case .annotate: annotationToolsShown ? stopAnnotating() : startAnnotating()
         case .lookup:
@@ -707,13 +777,16 @@ struct ReaderScreen: View {
             .anchorPreference(key: SearchBarBounds.self, value: .bounds) { $0 }
             .zIndex(1)
             // Sous la barre du haut, jamais en bas : la palette d'outils d'iOS s'y pose et recouvrait « Terminé ».
-            if annotationToolsShown && capabilities.annotations {
-                annotationBar(width: barWidth)
-                    .padding(.top, 8)
-                    .padding(.horizontal, Atelier.gap)
-                    .padding(panelOnLeft ? .leading : .trailing, filmstripTrailing)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+            VStack(spacing: 0) {
+                if annotationToolsShown && capabilities.annotations {
+                    annotationBar(width: barWidth)
+                        .padding(.top, 8)
+                        .padding(.horizontal, Atelier.gap)
+                        .padding(panelOnLeft ? .leading : .trailing, filmstripTrailing)
+                        .transition(toolTransition(from: -12))
+                }
             }
+            .animation(toolAnimation, value: annotationToolsShown)
             GeometryReader { area in
                 ZStack(alignment: .topLeading) {
                     if let note = reader.openNote {
@@ -745,13 +818,15 @@ struct ReaderScreen: View {
                 // Pendant le dessin, la palette d'outils d'iOS occupe le bas.
                 if !reader.isDrawing {
                     bottomBar(width: barWidth, aiAndWebInMenu: aiAndWebInMenu, webAllowed: webAllowed)
+                        .transition(toolTransition(from: 12))
                 }
             }
             .padding(.horizontal, Atelier.gap)
             .padding(.bottom, 12)
             .padding(panelOnLeft ? .leading : .trailing, filmstripTrailing)
             .animation(panelAnimation, value: filmstripTrailing)
-            .animation(.easeOut(duration: 0.18), value: annotating)
+            .animation(toolAnimation, value: reader.isDrawing)
+            .animation(toolAnimation, value: annotationToolsShown)
         }
     }
 
@@ -790,7 +865,8 @@ struct ReaderScreen: View {
                                                            drawingArrows: reader.isDrawing ? reader.settings.direction == .rightToLeft : nil,
                                                            drawingFurigana: reader.isDrawing && capabilities.textAnalysis
                                                                ? (reader.document.isInMangaSpace ? reader.pageFuriganaOn : furigana) : nil,
-                                                           readBy: reader.ocrPage.map { OCREngineID.displayName($0.engine) })
+                                                           readBy: reader.ocrPage.map { OCREngineID.displayName($0.engine) },
+                                                           hoverActive: reader.hoverLookup, hasText: reader.pageHasText, webOpen: side == .web)
         let moreLabel: String
         switch reader.ocrState {
         case .running: moreLabel = String(localized: "Plus, lecture en cours")
@@ -843,6 +919,50 @@ struct ReaderScreen: View {
     /// panneau ouvert, navigateur à côté, Split View) ; le compteur de pages et la droite n'existent qu'en un exemplaire.
     /// Version choisie d'après la largeur (voir `bottomBarWidths`), jamais par `ViewThatFits`.
     private func bottomBar(width: CGFloat, aiAndWebInMenu: Bool, webAllowed: Bool) -> some View {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let tools = visibleTools.filter { tool in
+            switch tool {
+            case .furigana: return capabilities.textAnalysis
+            case .ai: return capabilities.annotations && !aiAndWebInMenu
+            case .web: return capabilities.annotations && !aiAndWebInMenu && (webAllowed || side == .web)
+            default: return capabilities.annotations
+            }
+        }
+        return HStack(spacing: 8) {
+            if !choosingLookup || width >= 940 {
+                HStack(spacing: 2) {
+                    newPageArrow(left: true)
+                    pageCounter
+                    newPageArrow(left: false)
+                }
+                .fixedSize()
+                .padding(6)
+                .newLayoutBar(radius: 34)
+            }
+            if choosingLookup {
+                lookupSelector(width: width)
+                    .padding(6)
+                    .newLayoutBar(radius: 34)
+                    .transition(toolTransition(from: 10))
+            } else if !tools.isEmpty {
+                if width < 720 || (tools.count > 5 && width < 820) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        readingActions(tools, compact: true).fixedSize()
+                    }
+                    .padding(6)
+                    .newLayoutBar(radius: 34)
+                    .transition(toolTransition(from: -10))
+                } else {
+                    readingActions(tools, compact: iconsOnly || width < (tools.contains(.web) ? 1200 : 1070))
+                        .fixedSize()
+                        .padding(6)
+                        .newLayoutBar(radius: 34)
+                        .transition(toolTransition(from: -10))
+                }
+            }
+        }
+        .animation(toolAnimation, value: choosingLookup)
+        #else
         HStack(spacing: 6) {
             if width >= Self.bottomBarWidths.full {
                 bottomTools(compact: false).fixedSize()
@@ -859,7 +979,86 @@ struct ReaderScreen: View {
         }
         .padding(6)
         .newLayoutBar(radius: 34)
+        #endif
     }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    // Même emplacement et même hauteur que les outils de lecture, y compris avec le panneau d’étude.
+    private func lookupSelector(width: CGFloat) -> some View {
+        HStack(spacing: 4) {
+            if width < 600 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    lookupChoices.fixedSize()
+                }
+            } else {
+                lookupChoices.fixedSize()
+            }
+            NewLayoutIconButton(icon: "checkmark", label: "Terminé", size: 56) {
+                choosingLookup = false
+            }
+        }
+    }
+
+    private var lookupChoices: some View {
+        HStack(spacing: 4) {
+            NewLayoutPillButton(icon: "hand.tap", title: "Doigt", active: reader.lookupMode, large: true,
+                                selectionGroup: selectionGroup(lookupSelection)) {
+                [menuActions] in menuActions.perform?(.lookup)
+            }
+            NewLayoutPillButton(icon: "applepencil", title: "Apple Pencil", active: reader.pencilLookup, large: true,
+                                selectionGroup: selectionGroup(lookupSelection)) {
+                [menuActions] in menuActions.perform?(.lookupPencil)
+            }
+            Rectangle().fill(Atelier.hairline).frame(width: 1, height: 30)
+            NewLayoutPillButton(icon: "cursorarrow.rays", title: "Survol", active: reader.hoverLookup, large: true) {
+                [menuActions] in menuActions.perform?(.hover)
+            }
+            .accessibilityHint("Active ou désactive la recherche au survol du curseur, indépendamment du doigt et du Pencil.")
+        }
+        .animation(toolAnimation, value: reader.lookupMode)
+        .animation(toolAnimation, value: reader.pencilLookup)
+        .animation(toolAnimation, value: reader.hoverLookup)
+    }
+
+    private func readingActions(_ tools: [ReadingTool], compact: Bool) -> some View {
+        HStack(spacing: 4) {
+            ForEach(tools, id: \.self) { tool in
+                switch tool {
+                case .read:
+                    NewLayoutPillButton(icon: tool.icon, title: tool.title,
+                                        active: !annotationToolsShown && !reader.lookupMode && !reader.pencilLookup,
+                                        large: true, compact: compact) { [menuActions] in menuActions.perform?(.read) }
+                case .dictionary:
+                    NewLayoutPillButton(icon: reader.pencilLookup ? "applepencil" : nil,
+                                        title: compact ? "辞" : "辞  Dictionnaire  ⌃",
+                                        active: reader.lookupMode || reader.pencilLookup, large: true, accessibility: tool.title) {
+                        [menuActions] in menuActions.perform?(.chooseLookup)
+                    }
+                    .accessibilityHint("Choisir le doigt, l’Apple Pencil ou le survol.")
+                case .furigana:
+                    let enabled = reader.document.isInMangaSpace ? reader.pageFuriganaOn : furigana
+                    NewLayoutPillButton(icon: nil, title: compact ? "ふ" : "ふ  Furigana",
+                                        active: enabled, large: true,
+                                        accessibility: enabled ? "Masquer les furigana de la page" : "Afficher les furigana de la page") {
+                        [menuActions] in menuActions.perform?(.furigana)
+                    }
+                case .annotate:
+                    NewLayoutPillButton(icon: tool.icon, title: tool.title, active: annotationToolsShown,
+                                        large: true, compact: compact) { [menuActions] in menuActions.perform?(.annotate) }
+                case .ai:
+                    if tools.first != .ai { Rectangle().fill(Atelier.hairline).frame(width: 1, height: 30) }
+                    NewLayoutPillButton(icon: tool.icon, title: "IA", large: true, accessibility: tool.title,
+                                        compact: compact, selectable: false) { [menuActions] in menuActions.perform?(.pageToAI) }
+                case .web:
+                    NewLayoutPillButton(icon: tool.icon, title: "Navigateur", active: side == .web,
+                                        large: true, accessibility: tool.title, compact: compact) {
+                        [menuActions] in menuActions.perform?(.toggleWeb)
+                    }
+                }
+            }
+        }
+    }
+    #endif
 
     /// Seuils de largeur des barres (pt), pris avec de la marge sur leur taille réelle. Recette 1.6.4 (point 13,
     /// bissection sur l'iPad, paquets 119-122) : `ViewThatFits` gardait en vie les lecteurs fermés dès que la version
@@ -984,9 +1183,9 @@ struct ReaderScreen: View {
     private func annotationTools(compact: Bool) -> some View {
         HStack(spacing: 6) {
             NewLayoutPillButton(icon: "pencil.tip", title: String(localized: "Dessiner"), active: reader.isDrawing,
-                                compact: compact) { [menuActions] in menuActions.perform?(.drawTool) }
+                                compact: compact, selectionGroup: selectionGroup(annotationSelection)) { [menuActions] in menuActions.perform?(.drawTool) }
             NewLayoutPillButton(icon: "highlighter", title: String(localized: "Surligner le texte"),
-                                active: reader.ocrHighlightMode, compact: compact) { [menuActions] in menuActions.perform?(.highlightTool) }
+                                active: reader.ocrHighlightMode, compact: compact, selectionGroup: selectionGroup(annotationSelection)) { [menuActions] in menuActions.perform?(.highlightTool) }
                 .contextMenu {
                     Picker("Couleur", selection: $ocrHighlightColor) {
                         ForEach(HighlightColor.allCases, id: \.self) { Text(Self.colorName($0)).tag($0) }
@@ -995,10 +1194,13 @@ struct ReaderScreen: View {
             // Pencil → dictionnaire : seulement si l'option est activée dans les réglages.
             if pencilOption {
                 NewLayoutPillButton(icon: "applepencil", title: String(localized: "Le Pencil cherche"),
-                                    active: reader.pencilLookup, compact: compact) { [menuActions] in menuActions.perform?(.pencilTool) }
+                                    active: reader.pencilLookup, compact: compact, selectionGroup: selectionGroup(annotationSelection)) { [menuActions] in menuActions.perform?(.pencilTool) }
             }
         }
         .fixedSize()
+        .animation(toolAnimation, value: reader.isDrawing)
+        .animation(toolAnimation, value: reader.ocrHighlightMode)
+        .animation(toolAnimation, value: reader.pencilLookup)
     }
 
     private enum AnnotationTool { case draw, highlight, pencilLookup }
@@ -1006,7 +1208,11 @@ struct ReaderScreen: View {
     /// Barre d'annotation visible dès qu'un outil est actif, même lancé ailleurs (dessin rétabli après une
     /// reconstruction du document) : sans elle, le bas resterait vide pendant le dessin, sans « Terminé ».
     private var annotationToolsShown: Bool {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        annotating || reader.isDrawing || reader.ocrHighlightMode
+        #else
         annotating || reader.isDrawing || reader.ocrHighlightMode || reader.pencilLookup
+        #endif
     }
 
     /// Un seul outil à la fois : en choisir un coupe les deux autres (comme l'ancienne barre d'outils).
@@ -1030,7 +1236,12 @@ struct ReaderScreen: View {
     private func stopAnnotating() {
         if reader.isDrawing { reader.setDrawing(false) }
         if reader.ocrHighlightMode { reader.setOCRHighlightMode(false) }
-        if reader.pencilLookup { reader.pencilLookup = false }
+        if reader.pencilLookup {
+            reader.pencilLookup = false
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            reader.endLookup()
+            #endif
+        }
         if reader.lookupMode { reader.lookupMode = false; reader.endLookup() }
         annotating = false
     }
@@ -1458,6 +1669,9 @@ final class ReaderMenuActions {
         case notes, newNote, gestureHelp, settings, toggleOCRBoxes, textTab, vocabTab
         // Boutons des barres de la nouvelle présentation : ils ne tiennent que ce relais, jamais l'écran (recette 1.6.4,
         // point 13 ; précaution en plus du retrait de `ViewThatFits`).
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        case lookupPencil, toolbarEditor, chooseLookup
+        #endif
         case read, annotate, lookup, hover, furigana, pageArrow(left: Bool), openSearch, bookmark, study, goToPage
         case drawTool, highlightTool, pencilTool
         case pageToAI, toggleWeb
@@ -1484,3 +1698,123 @@ struct OCRStatusBadge: View {
         .accessibilityHidden(true)
     }
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+private enum ReadingTool: String, CaseIterable {
+    case read, dictionary, furigana, annotate, ai, web
+
+    var title: String {
+        switch self {
+        case .read: return "Lire"
+        case .dictionary: return "Dictionnaire"
+        case .furigana: return "Furigana"
+        case .annotate: return "Annoter"
+        case .ai: return "Page vers IA"
+        case .web: return "Navigateur à côté"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .read: return "hand.point.up.left"
+        case .dictionary: return "character.book.closed.ja"
+        case .furigana: return "character.ja"
+        case .annotate: return "pencil.tip"
+        case .ai: return "sparkles"
+        case .web: return "globe"
+        }
+    }
+
+    static let initial = "read,dictionary,furigana,annotate,ai"
+    static func decode(_ value: String) -> [ReadingTool] {
+        var seen = Set<ReadingTool>()
+        return value.split(separator: ",").compactMap { ReadingTool(rawValue: String($0)) }
+            .filter { seen.insert($0).inserted }
+    }
+}
+
+private struct ReadingToolbarEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var order: [ReadingTool]
+    @State private var enabled: Set<ReadingTool>
+    @State private var iconsOnly: Bool
+    @State private var sorting = false
+    let save: (String, Bool) -> Void
+
+    init(value: String, iconsOnly: Bool, save: @escaping (String, Bool) -> Void) {
+        let tools = ReadingTool.decode(value)
+        _order = State(initialValue: tools + ReadingTool.allCases.filter { !tools.contains($0) })
+        _enabled = State(initialValue: Set(tools))
+        _iconsOnly = State(initialValue: iconsOnly)
+        self.save = save
+    }
+
+    private func row(_ title: String, icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Label(title, systemImage: icon).foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3).foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityValue(selected ? "Activé" : "Désactivé")
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    row("Icônes seules", icon: "square.grid.2x2", selected: iconsOnly) { iconsOnly.toggle() }
+                }
+                Section {
+                    ForEach(order, id: \.self) { tool in
+                        if sorting {
+                            Label(tool.title, systemImage: tool.icon)
+                        } else {
+                            row(tool.title, icon: tool.icon, selected: enabled.contains(tool)) {
+                                if enabled.contains(tool) { enabled.remove(tool) } else { enabled.insert(tool) }
+                            }
+                        }
+                    }
+                    .onMove { order.move(fromOffsets: $0, toOffset: $1) }
+                } header: {
+                    HStack {
+                        Text("Outils du lecteur")
+                        Spacer()
+                        Button(sorting ? "Afficher les boutons" : "Réorganiser") { sorting.toggle() }
+                            .textCase(nil).font(.subheadline.bold())
+                    }
+                } footer: {
+                    Text(sorting ? "Glisse les poignées pour changer l’ordre." : "Les outils masqués restent dans le menu •••. La navigation entre les pages reste visible.")
+                }
+                Section {
+                    Button("Rétablir la barre par défaut") {
+                        order = ReadingTool.allCases
+                        enabled = Set(ReadingTool.decode(ReadingTool.initial))
+                        iconsOnly = false
+                    }
+                }
+            }
+            .environment(\.editMode, .constant(sorting ? .active : .inactive))
+            .navigationTitle("Personnaliser la barre")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Terminé") {
+                        save(order.filter { enabled.contains($0) }.map(\.rawValue).joined(separator: ","), iconsOnly)
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+#endif

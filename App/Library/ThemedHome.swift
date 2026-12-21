@@ -376,11 +376,37 @@ private struct MockupEgg: ViewModifier {
     let theme: String
     @State private var shown = false
 
+    @State private var taps = 0
+    @State private var previousTap: TimeInterval = 0
+
+    private func countTap() {
+        let now = ProcessInfo.processInfo.systemUptime
+        taps = now - previousTap <= 0.8 ? taps + 1 : 1
+        previousTap = now
+        if taps == 3 {
+            taps = 0
+            shown = true
+        }
+    }
+
+    private var special: Bool {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        theme == "sceau"
+        #else
+        false
+        #endif
+    }
+
     func body(content: Content) -> some View {
         content
             .overlay {
-                Color.clear.contentShape(Rectangle()).onTapGesture(count: 3) { shown = ThemeArt.board(theme, landscape: true) != nil }
-                    .accessibilityHidden(true)
+                if special {
+                    Color.clear.contentShape(Rectangle()).onTapGesture { countTap() }
+                        .accessibilityHidden(true)
+                } else {
+                    Color.clear.contentShape(Rectangle()).onTapGesture(count: 3) { shown = ThemeArt.board(theme, landscape: true) != nil }
+                        .accessibilityHidden(true)
+                }
             }
             .fullScreenCover(isPresented: $shown) {
                 GeometryReader { geo in
@@ -388,7 +414,10 @@ private struct MockupEgg: ViewModifier {
                     let landscape = geo.size.width > geo.size.height
                     ZStack {
                         Atelier.canvas
-                        if let file = ThemeArt.board(theme, landscape: landscape),
+                        #if os(iOS) && !targetEnvironment(macCatalyst)
+                        if special { SceauPoster(landscape: landscape) }
+                        #endif
+                        if !special, let file = ThemeArt.board(theme, landscape: landscape),
                            let image = ThemeArt.image(file, width: landscape ? 1366 : 1024) {
                             Image(uiImage: image).resizable().scaledToFit()
                         }

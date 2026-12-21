@@ -376,7 +376,7 @@ struct HomeBar: View {
             // Pilule entière mesurée mais cachée : en Manga, Notes garde sa place et la barre le même choix mots ou icônes.
             ZStack(alignment: .trailing) {
                 pill { HomeTabs(content: content, skin: skin, icons: icons, study: true, reviews: reviews) }.hidden()
-                pill { HomeTabs(content: content, skin: skin, icons: icons, study: content.reviewCount != nil, reviews: reviews) }
+                pill { HomeTabs(content: content, skin: skin, icons: icons, study: content.space == .study, reviews: reviews) }
             }
             // Place de Conversations gardée quand le mode propriétaire est fermé : les autres blocs ne bougent pas.
             pill { HomeSystem(content: content, skin: skin) }.padding(.leading, content.conversations == nil ? 46 : 0)
@@ -666,3 +666,111 @@ extension Array where Element == LibraryDocument {
     /// Les documents dans l'ordre affiché, chacun avec son rang.
     var ranked: [RankedDocument] { enumerated().map { RankedDocument(index: $0.offset, document: $0.element) } }
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+/// Aperçu non persistant. La palette et les panneaux appartiennent au thème actif.
+private extension View {
+    @ViewBuilder func sessionBox(_ skin: HomeSkin, _ botanical: Bool, _ color: Color) -> some View {
+        if botanical {
+            background(Herbier.plate)
+                .overlay { Rectangle().strokeBorder(Herbier.navy, lineWidth: Atelier.border(2)) }
+                .background { color.offset(x: 9, y: 9) }
+        } else {
+            homePanel(skin, radius: min(skin.radius, 26))
+        }
+    }
+}
+
+struct SessionPreview: View {
+    @EnvironmentObject private var model: AppModel
+    let content: HomeContent
+    let width: CGFloat
+    let skin: HomeSkin
+    let botanical: Bool
+    private func heading(_ size: CGFloat) -> Font {
+        botanical ? Herbier.rockwell(size) : Atelier.font(size, weight: .bold)
+    }
+
+    @Binding var compactSession: Bool
+    @State private var showCards = true
+    @State private var showNotes = true
+    @Environment(\.locale) private var locale
+
+    private func caption(_ fr: String, _ en: String) -> String {
+        locale.identifier.hasPrefix("fr") ? fr : en
+    }
+
+    private func shortcut(_ title: String, detail: String, icon: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                if width >= 1060 { Image(systemName: icon).font(.system(size: 25, weight: .semibold)).foregroundStyle(tint) }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(verbatim: title).font(heading(21)).foregroundStyle(tint)
+                    Text(verbatim: detail).font(Atelier.font(15, weight: .medium)).foregroundStyle(skin.ink)
+                }
+                .lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").foregroundStyle(tint)
+            }
+            .padding(.horizontal, 20).frame(maxHeight: .infinity)
+            .sessionBox(skin, botanical, tint).contentShape(Rectangle())
+        }
+        .buttonStyle(PressScale())
+    }
+
+    private func session(_ document: LibraryDocument, count: Int) -> some View {
+        HStack(spacing: width < 1060 ? 12 : 22) {
+            Button { model.openDocumentId = document.id } label: {
+                HStack(spacing: 18) {
+                    if width >= 950 { ResumeCover(document: document, width: 54, height: 74, radius: skin.coverRadius, marksOpen: false) }
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(verbatim: caption("Reprendre", "Continue")).font(heading(20)).foregroundStyle(botanical ? Herbier.blue : skin.ink)
+                            Spacer()
+                            Text(verbatim: "p. \(document.pageLabel(document.lastPageIndex)) / \(document.pageLabel(document.pageCount - 1))")
+                                .font(Atelier.font(14, weight: .semibold))
+                        }
+                        Text(verbatim: document.title).font(.custom("HiraginoSans-W7", size: 20)).lineLimit(1).minimumScaleFactor(0.8)
+                        HomeSkinProgress(skin: skin, value: document.readingProgress, height: 5)
+                    }
+                    Image(systemName: "play.fill").foregroundStyle(skin.selectedInk).frame(width: 44, height: 44).background(skin.selectedFill, in: Circle())
+                }
+                .foregroundStyle(skin.ink).padding(.horizontal, 20).frame(maxHeight: .infinity)
+                .sessionBox(skin, botanical, botanical ? Herbier.blue : skin.ink).contentShape(Rectangle())
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel(Text("Reprendre « \(document.title) »"))
+            if showCards {
+                shortcut(caption("Révisions", "Reviews"),
+                         detail: count == 0 ? caption("À jour", "All caught up") : "\(count) " + HomeDock.reviewLabel(count),
+                         icon: "rectangle.stack", tint: botanical ? Herbier.red : skin.ink, action: content.review).frame(width: width < 1060 ? 182 : 260)
+            }
+            if showNotes {
+                shortcut("Notes", detail: content.notesCount == 0 ? caption("Voir mes notes", "View notes") : caption("\(content.notesCount) à revoir", "\(content.notesCount) to review"),
+                         icon: "note.text", tint: botanical ? Herbier.green : skin.ink, action: content.notes).frame(width: width < 1060 ? 164 : 250)
+            }
+        }
+        .frame(height: 110).padding(.trailing, 9).padding(.bottom, 9)
+    }
+
+
+    var body: some View {
+        if width >= 760, let document = content.resume.first, let count = content.reviewCount {
+            VStack(alignment: .trailing, spacing: 6) {
+                Menu {
+                    Toggle(caption("Accueil compact", "Compact home"), isOn: $compactSession)
+                    if compactSession {
+                        Toggle(caption("Révisions", "Reviews"), isOn: $showCards)
+                        Toggle("Notes", isOn: $showNotes)
+                    }
+                } label: {
+                    Label(caption("Personnaliser", "Customize"), systemImage: "slider.horizontal.3")
+                        .font(Atelier.font(15, weight: .semibold)).foregroundStyle(skin.ink)
+                        .padding(.horizontal, 14).frame(height: 44).homePanel(skin, radius: min(22, skin.radius))
+                }
+                if compactSession { session(document, count: count) }
+            }
+        }
+    }
+}
+#endif

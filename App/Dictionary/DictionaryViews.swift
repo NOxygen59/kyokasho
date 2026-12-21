@@ -152,8 +152,18 @@ struct DictionarySearchView: View {
     private var wordShelf: some View {
         Group {
             if !dictionaryModel.hasTermDictionaries {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                emptyState("Aucun dictionnaire de mots", "Installe un dictionnaire ou saisis un mot japonais pour essayer la traduction locale.")
+                Button { focused = false; showManager = true } label: {
+                    Label("Gérer les dictionnaires", systemImage: "books.vertical")
+                }.buttonStyle(.bordered)
+                if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button("Consulter le mot") { openQuery() }.buttonStyle(.borderedProminent)
+                }
+                #else
                 emptyState(String(localized: "Aucun dictionnaire de mots"),
                            String(localized: "Importe un dictionnaire Yomitan dans Réglages → Japonais et révision → Dictionnaires."))
+                #endif
             } else if !query.isEmpty {
                 AtelierLabel(String(localized: "Mots trouvés · \(suggestions.count)"), tint: Atelier.Tint.japanese)
                 if suggestions.isEmpty && !searching {
@@ -322,6 +332,9 @@ struct DictionarySearchView: View {
     private func openWord(_ word: String, reading: String? = nil) {
         focused = false
         session.start(word, preferredReading: reading)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        session.explicitQuery = word
+        #endif
     }
 
     private func openKanji(_ kanji: String) {

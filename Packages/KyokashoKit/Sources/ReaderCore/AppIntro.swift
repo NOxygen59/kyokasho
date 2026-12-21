@@ -28,36 +28,29 @@ public enum AppTour {
     }
 
     public static func steps(mac: Bool) -> [IntroStep] {
-        var list: [IntroStep] = [
+        if !mac { return iPadSteps }
+        return [
         IntroStep(icon: "books.vertical", title: String(localized: "Ta bibliothèque", bundle: .main),
-                  how: mac ? String(localized: "« Importer » ajoute des PDF choisis dans le Finder. Les outils convertissent des photos en PDF, fusionnent plusieurs PDF et importent un paquet .kyokasho venu de l'iPad, avec ses lectures.", bundle: .main) : String(localized: "« Importer » ajoute des PDF depuis Fichiers ou Google Drive. Les outils convertissent des photos en PDF, fusionnent plusieurs PDF et importent un paquet .kyokasho venu d'un autre appareil, avec ses lectures.", bundle: .main),
+                  how: String(localized: "« Importer » ajoute des PDF choisis dans le Finder. Les outils convertissent des photos en PDF, fusionnent plusieurs PDF et importent un paquet .kyokasho venu de l'iPad, avec ses lectures.", bundle: .main),
                   why: String(localized: "Tes livres et manuels au même endroit, rangés par catégorie, chacun avec sa progression et son temps de lecture.", bundle: .main)),
-        ]
-        if !mac {
-            list.append(
-        IntroStep(icon: "rectangle.split.2x1", title: String(localized: "Deux espaces", bundle: .main),
-                  how: String(localized: "En haut de l'accueil, passe de Livres & Manuels à Manga. Les .cbz vont dans Manga ; un PDF s'y range d'un appui long sur sa carte. La rangée du haut montre tes documents ouverts.", bundle: .main),
-                  why: String(localized: "Chaque espace garde ses documents et, si tu veux, son propre thème (Réglages → Général → Thèmes et couleurs).", bundle: .main)))
-        }
-        list += [
         IntroStep(icon: "book", title: String(localized: "Lire", bundle: .main),
-                  how: mac ? String(localized: "Clique un livre pour l'ouvrir. ‹ ›, les flèches du clavier ou le trackpad tournent les pages ; pince le trackpad ou double-clique pour zoomer. Les onglets en haut passent d'un livre à l'autre.", bundle: .main) : String(localized: "Touche un livre pour l'ouvrir. Glisse, ou utilise ‹ › et les flèches du clavier, pour tourner les pages ; pince ou touche deux fois pour zoomer. Les onglets en haut passent d'un livre à l'autre.", bundle: .main),
+                  how: String(localized: "Clique un livre pour l'ouvrir. ‹ ›, les flèches du clavier ou le trackpad tournent les pages ; pince le trackpad ou double-clique pour zoomer. Les onglets en haut passent d'un livre à l'autre.", bundle: .main),
                   why: String(localized: "Chaque livre rouvre à la page où tu l'avais laissé.", bundle: .main)),
         IntroStep(icon: "character.ja", title: String(localized: "Le texte de la page", bundle: .main),
                   how: String(localized: "Dans la barre d'outils, « Texte de la page » (あ) ouvre le panneau Texte : l'app lit la page scannée (OCR), y compris le japonais vertical, et la met en forme avec furigana et traduction. Le bouton あ de la barre du haut pose les furigana sur la page.", bundle: .main),
                   why: String(localized: "Un scan n'est qu'une image : l'OCR en fait du texte que tu peux chercher, copier et comprendre.", bundle: .main)),
         IntroStep(icon: "character.book.closed.ja", title: String(localized: "Le dictionnaire", bundle: .main),
-                  how: mac ? String(localized: "Clique un mot de la page ou du panneau Texte, ou tiens Maj et passe la souris dessus. Réglages → Japonais et révision → Dictionnaires installe tout le catalogue en un bouton.", bundle: .main) : String(localized: "Touche un mot de la page ou du panneau Texte. Avec un clavier, tiens Maj et passe la souris sur un mot. Réglages → Japonais et révision → Dictionnaires installe tout le catalogue en un bouton.", bundle: .main),
+                  how: String(localized: "Clique un mot de la page ou du panneau Texte, ou tiens Maj et passe la souris dessus. Réglages → Japonais et révision → Dictionnaires installe tout le catalogue en un bouton.", bundle: .main),
                   why: String(localized: "Lecture et sens d'un mot sans quitter la page ; tu peux le garder pour le réviser.", bundle: .main)),
         IntroStep(icon: "highlighter", title: String(localized: "Annoter", bundle: .main),
-                  how: mac ? String(localized: "Notes, signets et surligneur : glisse sur le texte de la page pour le surligner.", bundle: .main) : String(localized: "Notes, signets, dessin au Pencil, et le surligneur : glisse sur le texte de la page pour le surligner.", bundle: .main),
+                  how: String(localized: "Notes, signets et surligneur : glisse sur le texte de la page pour le surligner.", bundle: .main),
                   why: String(localized: "Tes repères restent attachés à la page, et s'exportent.", bundle: .main)),
         IntroStep(icon: "rectangle.stack.badge.play", title: String(localized: "Réviser", bundle: .main),
                   how: String(localized: "« Révisions » propose chaque jour les mots gardés, au bon moment.", bundle: .main),
                   why: String(localized: "Revoir juste avant d'oublier : c'est ce qui fait retenir.", bundle: .main)),
         IntroStep(icon: "sparkles", title: String(localized: "L'IA locale", bundle: .main),
-                  how: mac ? String(localized: "Réglages → IA et texte des pages → IA et outils hors ligne : OvisOCR2 lit les pages, NDLOCR-Lite fait l'OCR rapide et Qwen3.5-9B répond à tes questions sur le livre, dans la langue de l'app. Tout tourne sur ce Mac, hors ligne.", bundle: .main) : String(localized: "OvisOCR2 lit les pages mieux que l'OCR simple ; Qwen traduit et répond à tes questions sur le livre. Tout tourne sur l'iPad, hors ligne.", bundle: .main),
-                  why: mac ? String(localized: "Rien ne part sur Internet. Un seul modèle est chargé à la fois ; sur batterie, préfère les lectures courtes.", bundle: .main) : String(localized: "Rien ne part sur Internet, mais la batterie baisse vite : branche l'iPad pour les longues lectures.", bundle: .main)),
+                  how: String(localized: "Dans Réglages → IA et texte des pages → IA et outils hors ligne, installe un seul kit. Rapide utilise OvisOCR3 et prend moins de place. Auto ajoute PaddleOCR-VL pour les pages complexes.", bundle: .main),
+                  why: String(localized: "Rien ne part sur Internet. Un seul modèle est chargé à la fois ; sur batterie, préfère les lectures courtes.", bundle: .main)),
         IntroStep(icon: "chart.bar.xaxis", title: String(localized: "Suivre ton travail", bundle: .main),
                   how: String(localized: "L'accueil montre ton temps de lecture et l'avancée des analyses ; le panneau des performances montre ce que fait l'app et ce qu'elle consomme.", bundle: .main),
                   why: String(localized: "Voir où passe ton temps, et savoir quand l'IA travaille.", bundle: .main)),
@@ -65,7 +58,57 @@ public enum AppTour {
                   how: String(localized: "Les réglages ajustent la lecture, l'OCR, l'IA, la langue de l'app et le thème ; ils sauvegardent aussi la bibliothèque et relancent cette visite.", bundle: .main),
                   why: String(localized: "Une sauvegarde régulière protège tes notes et tes lectures.", bundle: .main)),
         ]
-        return list
+    }
+
+    /// Les chemins suivent les menus de chaque plateforme.
+    private static var iPadSteps: [IntroStep] {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let kitMenu = "Lire un livre scanné"
+        let translationMenu = "Traduire et discuter"
+        let advancedHint = "Pour régler chaque modèle, ouvre « Options avancées » puis « Tous les modèles et outils »."
+        #else
+        let kitMenu = "IA et outils hors ligne"
+        let translationMenu = kitMenu
+        let advancedHint = "Pour les réglages détaillés, consulte la section « Chaque IA »."
+        #endif
+        return [
+        IntroStep(icon: "books.vertical", title: "Ta bibliothèque",
+            how: "Touche « Importer » puis « Fichiers » pour ajouter un PDF. Tu peux aussi choisir Google Drive.",
+            why: "Ta progression est enregistrée pour chaque livre."),
+        IntroStep(icon: "rectangle.split.2x1", title: "Livres et mangas",
+            how: "En haut de l’accueil, passe de « Livres & Manuels » à « Manga ». Pour y déplacer un PDF, garde le doigt sur sa couverture.",
+            why: "Les fichiers CBZ vont directement dans Manga."),
+        IntroStep(icon: "book", title: "Lire à ton rythme",
+            how: "Touche une couverture. Glisse pour changer de page et pince pour zoomer.",
+            why: "Les onglets du haut permettent de passer d’un livre ouvert à l’autre."),
+        IntroStep(icon: "character.ja", title: "Lire une page scannée",
+            how: "Ouvre « Étudier » puis « Texte ». Pour afficher la prononciation sur la page, touche « ふりがな » ou « ふ ».",
+            why: "Apple Vision peut reconnaître le texte sans téléchargement."),
+        IntroStep(icon: "sparkles", title: "Un seul kit suffit",
+            how: "Dans Réglages → IA et texte des pages → \(kitMenu), choisis Rapide pour gagner de la place ou Auto pour les pages complexes.",
+            why: "Rapide utilise OvisOCR3. Auto inclut Rapide et ajoute PaddleOCR-VL pour les tableaux, les furigana et les colonnes verticales."),
+        IntroStep(icon: "arrow.down.circle", title: "Installer ton kit",
+            how: "Touche « Installer le kit Auto » ou « Installer le kit Rapide seulement ». Si Rapide est déjà installé, Auto ajoute seulement ce qui manque.",
+            why: "Quand les deux sont disponibles, « Lecture des pages » permet de changer de kit pour les prochaines analyses."),
+        IntroStep(icon: "character.book.closed.ja", title: "Comprendre un mot",
+            how: "Active « 辞 » et touche un mot pour lire sa définition. Garde les mots utiles pour les réviser.",
+            why: "Ajoute des dictionnaires dans Réglages → Japonais et révision → Dictionnaires. MeCab aide à repérer les mots et leur prononciation."),
+        IntroStep(icon: "character.bubble", title: "Traduire ou poser une question",
+            how: "Dans « IA et texte des pages », ouvre « \(translationMenu) ». Choisis Qwen pour discuter du livre ou Hy-MT3 pour traduire.",
+            why: "Ces outils sont facultatifs. \(advancedHint)"),
+        IntroStep(icon: "highlighter", title: "Annoter une page",
+            how: "Ouvre « Annoter » et choisis le surligneur pour marquer un passage. Tu peux aussi dessiner avec le Pencil.",
+            why: "Tes annotations restent liées à la page."),
+        IntroStep(icon: "rectangle.stack.badge.play", title: "Réviser tes mots",
+            how: "À l’accueil, touche « Révisions » pour retrouver les cartes du jour.",
+            why: "Les mots reviennent à intervalles réguliers. La carte de démonstration reste un exemple."),
+        IntroStep(icon: "chart.bar.xaxis", title: "Suivre ton travail",
+            how: "À l’accueil, touche l’icône en forme de graphique pour ouvrir le tableau de bord.",
+            why: "Tu y retrouves ton temps de lecture et la progression des analyses."),
+        IntroStep(icon: "gearshape", title: "Retrouver cette visite",
+            how: "Ouvre Réglages → Général → Visite guidée et nouveautés → Revoir la visite guidée.",
+            why: "Pour protéger tes livres et tes notes, ouvre aussi Réglages → Données → Sauvegarde."),
+        ]
     }
 }
 
@@ -101,8 +144,9 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.8.3", "2026-12-19", published: false, String(localized: "Une voix naturelle pour le chat", bundle: .main), added: [
-            String(localized: "Chat : voix naturelle Supertonic 3, hors ligne, 10 voix au choix ; à télécharger dans IA et outils hors ligne (401 Mo), puis à choisir dans les réglages du chat. Le modèle du chat est libéré pendant la lecture.", bundle: .main),
+    public static let current = ReleaseNotes("1.8.4", "2026-12-21", published: false, String(localized: "Lecture et dictionnaire sur iPad", bundle: .main), added: [
+            String(localized: "Retrouve la visite complète et les kits pour lire des pages scannées dans les réglages.", bundle: .main),
+            String(localized: "Sur iPad, choisis le mode de sélection dans le lecteur et demande à l’IA locale un mot en français à consulter dans ton dictionnaire.", bundle: .main),
         ], fixed: [
         ], removed: [
         ])

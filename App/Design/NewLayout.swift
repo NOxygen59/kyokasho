@@ -86,6 +86,8 @@ struct NewLayoutPillButton: View {
     var compact = false
     /// Faux pour une simple action mise en avant (Reprendre, Terminé) : pas de trait « sélectionné » pour VoiceOver.
     var selectable = true
+    /// Partagé seulement entre les outils qui s’excluent mutuellement.
+    var selectionGroup: Namespace.ID? = nil
     var action: () -> Void
 
     var body: some View {
@@ -100,7 +102,16 @@ struct NewLayoutPillButton: View {
             .frame(minWidth: large ? 56 : 48)
             .frame(height: large ? 56 : 48)
             .foregroundStyle(active ? NewLayoutInk.onAccent : Atelier.textPrimary)
-            .background(active ? NewLayoutInk.accent : Color.clear, in: Capsule())
+            .background {
+                if let selectionGroup {
+                    if active {
+                        Capsule().fill(NewLayoutInk.accent)
+                            .matchedGeometryEffect(id: "selection", in: selectionGroup)
+                    }
+                } else {
+                    Capsule().fill(active ? NewLayoutInk.accent : Color.clear)
+                }
+            }
             .contentShape(Capsule())
         }
         .buttonStyle(PressScale())

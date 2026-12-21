@@ -207,6 +207,189 @@ private struct SceauReview: View {
     }
 }
 
+#if os(iOS) && !targetEnvironment(macCatalyst)
+/// Une seule sélection par processus, même si le thème est démonté puis réaffiché.
+@MainActor
+final class SceauCollection: ObservableObject {
+    static let shared = SceauCollection()
+    static let key = "appearance.sceau.nextVolume"
+    struct Volume {
+        let number: Int
+        let perfect: Bool
+        var file: String { "sceau-\(perfect ? "vol" : "original")-\(number).jpg" }
+    }
+    static let catalogue = ((1...17).map { Volume(number: $0, perfect: true) }
+                       + (1...25).map { Volume(number: $0, perfect: false) })
+    private let books = catalogue.filter { ThemeArt.url($0.file) != nil }
+    @Published private(set) var volume: Volume?
+    private init() { advance() }
+    func advance() {
+        guard !books.isEmpty else { return }
+        let index = max(0, UserDefaults.standard.integer(forKey: Self.key)) % books.count
+        volume = books[index]
+        UserDefaults.standard.set((index + 1) % books.count, forKey: Self.key)
+    }
+}
+
+/// Planche du triple toucher. Le catalogue est indépendant du tome affiché dans la bibliothèque.
+struct SceauPoster: View {
+    let landscape: Bool
+    private let paper = Color(hex: 0xFFF0CE)
+    private let red = Color(hex: 0xEB3325)
+    private let ink = Color(hex: 0x100D10)
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            let unit = min(w, h)
+            let cell = min((landscape ? w * 0.60 : w * 0.93) / 7,
+                           (landscape ? h * 0.92 : h * 0.74) / 9.45)
+            let gap = cell * 0.045
+            ZStack {
+                ink
+                if landscape {
+                    HStack(spacing: unit * 0.035) {
+                        titleBlock(size: min(w * 0.33, unit * 0.49))
+                        wall(cell: cell, gap: gap)
+                    }
+                } else {
+                    VStack(spacing: unit * 0.03) {
+                        titleBlock(size: min(w * 0.9, h * 0.7))
+                        wall(cell: cell, gap: gap)
+                    }
+                }
+                Rectangle().strokeBorder(red, lineWidth: unit * 0.002).padding(unit * 0.017)
+            }
+            .frame(width: w, height: h)
+        }
+    }
+
+    private func wall(cell: CGFloat, gap: CGFloat) -> some View {
+        VStack(spacing: gap) {
+            ForEach(0..<6, id: \.self) { row in
+                HStack(spacing: gap) {
+                    ForEach(0..<7, id: \.self) { column in
+                        let book = SceauCollection.catalogue[row * 7 + column]
+                        ZStack {
+                            if let image = ThemeArt.image(book.file, width: cell) {
+                                Image(uiImage: image).resizable().scaledToFit()
+                            } else {
+                                Text(verbatim: String(format: "%02d", book.number))
+                                    .font(Sceau.didot(cell * 0.38)).foregroundStyle(paper)
+                            }
+                        }
+                        .frame(width: cell, height: cell * 1.52)
+                    }
+                }
+            }
+        }
+    }
+
+    private func titleBlock(size: CGFloat) -> some View {
+        let scale = landscape ? size : size * 0.50
+        return VStack(spacing: scale * 0.045) {
+            if landscape {
+                HStack {
+                    Text(verbatim: "月刊少年ガンガン").tracking(scale * 0.006)
+                    Spacer()
+                    Text(verbatim: "42 COVERS")
+                }.font(.system(size: scale * 0.035, weight: .bold, design: .monospaced))
+                Rectangle().fill(red).frame(height: 2)
+                ZStack {
+                    Circle().fill(RadialGradient(colors: [Color(hex: 0x89151F), ink], center: .center,
+                                                 startRadius: 0, endRadius: scale * 0.49))
+                    SceauLogo(width: scale * 0.91).rotationEffect(.degrees(-8))
+                }.frame(height: scale * 0.86)
+                Text(verbatim: "ソウルイーター").font(Sceau.mincho(scale * 0.074)).tracking(scale * 0.048)
+                Text(verbatim: "大久保 篤").font(Sceau.mincho(scale * 0.049)).tracking(scale * 0.018).foregroundStyle(red)
+                Rectangle().fill(paper.opacity(0.45)).frame(height: 1).padding(.vertical, scale * 0.05)
+                HStack {
+                    SceauSoul(width: scale * 0.18)
+                    Spacer()
+                    legend(scale)
+                }
+            } else {
+                HStack {
+                    SceauLogo(width: scale * 0.72)
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 12) {
+                        Text(verbatim: "ソウルイーター").font(Sceau.mincho(scale * 0.072)).tracking(4)
+                        Text(verbatim: "大久保 篤").font(Sceau.mincho(scale * 0.048)).foregroundStyle(red)
+                        legend(scale)
+                    }
+                }
+            }
+        }
+        .frame(width: size)
+        .foregroundStyle(paper)
+    }
+
+    private func legend(_ scale: CGFloat) -> some View {
+        VStack(alignment: .trailing, spacing: scale * 0.014) {
+            Text(verbatim: "17   PERFECT EDITION")
+            Text(verbatim: "25   ORIGINAL EDITION")
+        }.font(.system(size: scale * 0.039, weight: .black, design: .monospaced))
+    }
+}
+
+private struct SceauGallery: View {
+    @ObservedObject private var collection = SceauCollection.shared
+    @Environment(\.locale) private var locale
+    var body: some View {
+        if let book = collection.volume, let cover = ThemeArt.image(book.file, width: 380) {
+            let edition = book.perfect ? "PERFECT EDITION" : "ORIGINAL EDITION"
+            let number = String(format: "%02d", book.number)
+            Button { collection.advance() } label: {
+                HStack(alignment: .bottom, spacing: 20) {
+                    VStack(spacing: 16) {
+                        Text("VOL.").font(.system(size: 12, weight: .bold)).tracking(2)
+                        Text(verbatim: number).font(Sceau.didot(52))
+                        Rectangle().frame(width: 1).foregroundStyle(Sceau.line)
+                        Text(verbatim: "大\n久\n保\n篤").font(Sceau.mincho(19)).lineSpacing(5)
+                    }
+                    .frame(width: 68).foregroundStyle(Sceau.bone)
+                    VStack(spacing: 15) {
+                        Image(uiImage: cover).resizable().scaledToFit()
+                            .overlay { Rectangle().strokeBorder(Sceau.bone.opacity(0.35)) }
+                            .background { Sceau.bone.offset(x: 5, y: 4) }
+                            .background { Sceau.line.offset(x: 10, y: 8) }
+                            .shadow(color: .black.opacity(0.48), radius: 18, y: 12)
+                        HStack(spacing: 12) {
+                            Text(verbatim: edition).font(.system(size: 13, weight: .heavy)).tracking(2.4)
+                            Image(systemName: "arrow.right").font(.headline)
+                        }.foregroundStyle(Sceau.bone).padding(.top, 6)
+                    }.frame(maxWidth: 370)
+                    SceauSoul(width: 60)
+                }.padding(12).contentShape(Rectangle())
+            }
+            .buttonStyle(PressScale())
+            .accessibilityLabel(Text(verbatim: "Soul Eater · \(edition) · Vol. \(number)"))
+            .accessibilityHint(Text(verbatim: locale.identifier.hasPrefix("fr") ? "Afficher la couverture suivante" : "Show next cover"))
+        } else {
+            SceauLogo(width: 320)
+        }
+    }
+}
+
+private struct SceauMasthead: View {
+    var body: some View {
+        HStack(spacing: 30) {
+            if let mark = ThemeArt.image("sceau-officiel.png", width: 310) {
+                Image(uiImage: mark).resizable().scaledToFit().frame(maxWidth: 275)
+                    .padding(.horizontal, 19).padding(.vertical, 12)
+                    .background(Color(hex: 0xFFF3DD))
+                    .background { Sceau.line.offset(x: 6, y: 6) }
+                    .accessibilityLabel("Soul Eater")
+            }
+            SceauLogo(width: 206)
+        }
+        .padding(.bottom, 10)
+        .mockupEgg("sceau")
+    }
+}
+#endif
+
 /// Colonne fixe de droite, en paysage : logo, Reprendre, révision, et l'âme rouge en bas.
 struct SceauSide: View {
     @EnvironmentObject private var model: AppModel
@@ -223,15 +406,24 @@ struct SceauSide: View {
                 }
             }
             .frame(minHeight: 44)
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            SceauGallery()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.bottom, content.space == .study && content.reviewCount == nil ? 200 : 0)
+            SceauResume(content: content)
+            SceauReview(content: content)
+            #else
             SceauLogo(width: 470).mockupEgg("sceau").padding(.bottom, 12)
             SceauResume(content: content)
             SceauReview(content: content)
             Spacer(minLength: 0)
             HStack { Spacer(); SceauSoul(width: 72) }
+            #endif
         }
         .padding(.top, max(24, top)).padding(.trailing, HomeLook.margin - 2).padding(.leading, 12).padding(.bottom, 12)
         .frame(width: Sceau.side)
     }
+
 }
 
 /// En-tête de « Sceau » : titre, devise, onglets et commandes ; en portrait, le logo à droite.
@@ -247,6 +439,20 @@ struct SceauHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                if !hasSide {
+                    SceauGallery().frame(width: 350, height: 250)
+                    Spacer(minLength: 8)
+                }
+                // Même identité pendant la rotation pour garder la planche secrète ouverte.
+                VStack(alignment: .trailing, spacing: 6) {
+                    if !hasSide && content.monitor {
+                        ResourceMonitorPanel(fillsWidth: true, embedded: true, showsActivities: model.openDocumentId == nil, onArt: true, activitiesHeight: 64)
+                            .homePanel(skin, radius: 0).frame(width: 352).transition(.opacity)
+                    }
+                    SceauMasthead().frame(maxWidth: hasSide ? nil : 346)
+                }
+                #else
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: "ソウルイーター").font(Sceau.mincho(15)).tracking(7.5).foregroundStyle(Sceau.pink).accessibilityHidden(true)
                     Text(verbatim: "SOUL EATER").font(.system(size: 62, weight: .bold, design: .default).width(.expanded))
@@ -265,6 +471,7 @@ struct SceauHeader: View {
                         SceauLogo(width: 300).mockupEgg("sceau")
                     }
                 }
+                #endif
             }
             .padding(.top, max(24, top) + 6)
             LocalAIEnergyCard(skin: skin).padding(.top, 14)

@@ -210,6 +210,9 @@ struct LibraryView: View {
     var body: some View {
         // Hors de `screen` : sa chaîne de fenêtres est à la limite de ce que le compilateur vérifie.
         screen
+            #if !targetEnvironment(macCatalyst)
+            .onReceive(NotificationCenter.default.publisher(for: .introImportRequested)) { _ in showImportOptions = true }
+            #endif
             .modifier(ComicConversionAlerts(comics: convertingComics, sizeText: conversionSizeText, confirming: $showConvertConfirmation) {
                 selecting = false
                 batch = BatchDeletion()
@@ -218,6 +221,18 @@ struct LibraryView: View {
             .modifier(HomeLaunch())
             .overlay(alignment: .top) { noticeBanner }
     }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    @State private var compactSession = true
+    @State private var sessionFits = false
+    // Affiche rose conserve sa reprise sur la planche et la révision latérale.
+    private var offersSession: Bool {
+        themes.effectiveTheme.id != "rose" && sessionFits && space == .study && showsHomeCards && !resumeItems.isEmpty
+    }
+    private var usesSession: Bool { compactSession && offersSession }
+    #else
+    private var usesSession: Bool { false }
+    #endif
 
     private var screen: some View {
         GeometryReader { geo in
@@ -256,10 +271,27 @@ struct LibraryView: View {
                         .padding(Atelier.gap).padding(.top, HomeBar.room)
                     }
                 }
-                HomeBar(content: homeContent, skin: homeLook(width: geo.size.width)?.skin ?? .current, reviews: review.counts.total)
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                if offersSession {
+                    let look = homeLook(width: geo.size.width)
+                    SessionPreview(content: sessionContent, width: geo.size.width, skin: look?.skin ?? .current,
+                                   botanical: look == .herbier, compactSession: $compactSession)
+                        .padding(.horizontal, 42).padding(.bottom, compactSession ? 16 : 0)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compactSession ? .bottom : .trailing)
+                }
+                #endif
+                HomeBar(content: sessionContent, skin: homeLook(width: geo.size.width)?.skin ?? .current, reviews: review.counts.total)
                     .padding(.top, max(4, HomeBar.top - geo.safeAreaInsets.top)).frame(maxHeight: .infinity, alignment: .top)
             }
         }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .background {
+            GeometryReader { bounds in
+                Color.clear.onAppear { sessionFits = bounds.size.width >= 760 && bounds.size.height >= 620 }
+                    .onChange(of: bounds.size) { sessionFits = $0.width >= 760 && $0.height >= 620 }
+            }
+        }
+        #endif
         .toolbar(.hidden, for: .navigationBar)
         .overlay(alignment: .bottom) {
             if let progress = model.importProgress {
@@ -316,6 +348,9 @@ struct LibraryView: View {
         .onAppear { model.refreshNotesToReview() }
         .onChange(of: model.openDocumentId) {
             if $0 == nil {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                if themes.effectiveTheme.id == "sceau" { SceauCollection.shared.advance() }
+                #endif
                 model.refreshNotesToReview()
                 model.noteJump = nil   // jamais une demande de saut pendante au retour sur l'accueil (F2)
             }
@@ -472,6 +507,7 @@ struct LibraryView: View {
 
     /// Place sous le dernier livre : les cartes fixées en bas (Koï, « Azur ») ne le cachent pas.
     private func bottomRoom(scene: ThemeScene?, home: HomeLook?, hasSide: Bool) -> CGFloat {
+        if usesSession { return 14 }
         if scene != nil && showsHomeCards {
             return HomeDock.height(resume: !resumeItems.isEmpty && !resumeCollapsed, review: space != .manga && !reviewCollapsed) + 58
         }
@@ -800,7 +836,7 @@ struct LibraryView: View {
         VStack(alignment: .leading, spacing: 16) {
             libraryTools
             if currentFolder == nil && filter == .all && search.isEmpty {
-                ResumeRow(space: space)
+                if !usesSession { ResumeRow(space: space) }
             }
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(ui: filterTitle).font(Atelier.font(28, weight: .bold)).foregroundStyle(Atelier.textPrimary)
@@ -889,14 +925,16 @@ struct LibraryView: View {
     }
 
     /// Les mêmes commandes, pour les accueils à mise en page propre (`HomeLook`).
-    private var homeContent: HomeContent {
+    private var homeContent: HomeContent { buildHomeContent(hideSession: usesSession) }
+    private var sessionContent: HomeContent { buildHomeContent(hideSession: false) }
+    private func buildHomeContent(hideSession: Bool) -> HomeContent {
         let study = model.documents.filter { !$0.isInMangaSpace }.count
         return HomeContent(
             space: space, count: filtered.count, studyCount: study, mangaCount: model.documents.count - study,
             filter: $filter, search: $search, selecting: selecting,
-            reviewCount: space == .manga ? nil : review.counts.total, trashCount: model.trashedDocuments.count,
+            reviewCount: space == .manga || hideSession ? nil : review.counts.total, trashCount: model.trashedDocuments.count,
             notesCount: model.notesToReview, notesMark: AnyView(dueMark(model.noteDueBadge)),
-            resume: resumeItems, folders: currentFolder == nil ? folderLayout.tiles : [], monitor: monitorVisible,
+            resume: hideSession ? [] : resumeItems, folders: currentFolder == nil ? folderLayout.tiles : [], monitor: monitorVisible,
             full: currentFolder == nil && search.isEmpty, dashboardIcon: dashboardIcon,
             review: { showReview = true }, dictionary: { showDictionary = true },
             lexicon: space == .study ? { showLexicon = true } : nil, notes: { ChatWindow.shared.notes = true },
@@ -1094,6 +1132,7 @@ struct LibraryView: View {
                     }
                 }
                 // Moniteur déroulé : les documents s'arrêtent avant lui.
+                .padding(.bottom, usesSession ? 200 : 0)
                 .padding(.trailing, monitorColumn ? Self.monitorWidth + Atelier.gap : 0)
                 // La liste prend sa nouvelle largeur d'un coup : animée, toute la grille se recalculait à chaque image
                 // et le défilement saccadait pendant l'animation (recette 1.3.2 (65), point 6). Seul le moniteur s'anime.
@@ -1104,12 +1143,14 @@ struct LibraryView: View {
                 .opacity(0.25 + 0.75 * folderProgress)
                 .scaleEffect(reduceMotion ? 1 : 1 + (folderEntering ? -0.05 : 0.05) * (1 - folderProgress), anchor: .top)
                 .overlay(alignment: .bottom) {
-                    if let home, home.hasDock, showsHomeCards { homeDock(home, width: width).modifier(HidesOnScroll(scroll: homeScroll)) }
-                    if let scene, showsHomeCards {
-                        HomeDock(scene: scene, documents: resumeItems, reviewCount: space == .manga ? nil : review.counts.total,
-                                 width: width, review: { showReview = true })
-                            .padding(.horizontal, 6).padding(.bottom, 34)
-                            .modifier(HidesOnScroll(scroll: homeScroll))
+                    if !usesSession {
+                        if let home, home.hasDock, showsHomeCards { homeDock(home, width: width).modifier(HidesOnScroll(scroll: homeScroll)) }
+                        if let scene, showsHomeCards {
+                            HomeDock(scene: scene, documents: resumeItems, reviewCount: space == .manga ? nil : review.counts.total,
+                                     width: width, review: { showReview = true })
+                                .padding(.horizontal, 6).padding(.bottom, 34)
+                                .modifier(HidesOnScroll(scroll: homeScroll))
+                        }
                     }
                 }
                 if monitorColumn {

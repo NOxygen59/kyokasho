@@ -201,6 +201,18 @@ struct SettingsEntryRow: View {
 struct SettingsAreaView: View {
     let area: SettingsArea
     var body: some View {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if area == .aiText {
+            AISettingsPreview()
+        } else {
+            standard
+        }
+        #else
+        standard
+        #endif
+    }
+
+    private var standard: some View {
         Form {
             Section {
                 ForEach(area.routes) { route in SettingsRouteLink(route: route) }
@@ -310,3 +322,79 @@ struct ReaderHelpSettingsView: View {
         }.navigationTitle("Aide au diagnostic")
     }
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+/// Navigation par usage. Les sections gardent leurs propres états et confirmations.
+private struct AISettingsPreview: View {
+    @Environment(\.locale) private var locale
+    @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
+    private func tr(_ fr: String, _ en: String) -> String {
+        locale.identifier.hasPrefix("fr") ? fr : en
+    }
+
+    private func choice<Destination: View>(_ icon: String, _ title: String, _ detail: String,
+                                           @ViewBuilder destination: () -> Destination) -> some View {
+        NavigationLink {
+            Form { destination() }.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        } label: {
+            SettingsEntryRow(icon: icon, title: title, subtitle: detail, tint: Atelier.Tint.ai)
+        }
+        .listRowBackground(Atelier.surface)
+    }
+
+    var body: some View {
+        Form {
+            Section(tr("Pour commencer", "Get started")) {
+                choice("book", tr("Lire un livre scanné", "Read a scanned book"),
+                       tr("Auto vérifie les passages complexes. Rapide prend moins de place.", "Auto checks complex passages. Fast uses less space.")) {
+                    Section {
+                        Text(verbatim: tr("Tu peux déjà lire avec Apple Vision. Choisis un seul kit pour analyser un livre hors ligne.", "Apple Vision is built in. Choose one kit to analyse a book offline."))
+                        Text(verbatim: tr("Rapide utilise OvisOCR3. Auto l’inclut et ajoute PaddleOCR-VL pour les tableaux, les furigana et les colonnes verticales.", "Fast uses OvisOCR3. Auto includes it and adds PaddleOCR-VL for tables, furigana and vertical columns."))
+                    }
+                    ReadingKitSection()
+                    SettingsRouteLink(route: .ocr)
+                }
+                choice("character.book.closed.ja", tr("Comprendre le japonais", "Understand Japanese"),
+                       tr("Toucher un mot, lire les furigana et repérer le texte vertical.", "Look up words, read furigana and locate vertical text.")) {
+                    Section {
+                        Text(verbatim: tr("NDLOCR-Lite lit les colonnes japonaises. PP-OCRv5 repère les caractères à toucher. MeCab découpe les mots et précise leur prononciation.", "NDLOCR-Lite reads Japanese columns. PP-OCRv5 locates characters. MeCab splits words and improves pronunciation guides."))
+                        SettingsRouteLink(route: .dictionaries)
+                    }
+                    MorphologySection()
+                    OCRModelsSection(group: .ocr)
+                }
+            }
+            Section(tr("Selon tes besoins", "Optional tools")) {
+                choice("character.bubble", tr("Traduire et discuter", "Translate and chat"),
+                       tr("Qwen sert aussi au chat. Hy-MT3 est spécialisé en traduction.", "Qwen also handles chat. Hy-MT3 focuses on translation.")) {
+                    OCRModelsSection(group: .translate)
+                    SettingsRouteLink(route: .translation)
+                    if ownerUnlocked {
+                        NavigationLink { AIChatSettingsView() } label: { Label("Consignes et paramètres du chat", systemImage: "slider.horizontal.3") }
+                    }
+                }
+                choice("speaker.wave.2", tr("Écouter les réponses", "Listen to replies"),
+                       tr("Voix de l’iPad ou voix locale Supertonic 3.", "Use iPad voices or Supertonic 3 offline.")) {
+                    OCRModelsSection(group: .voice)
+                }
+                choice("doc.viewfinder", tr("Améliorer un scan", "Improve a scan"),
+                       tr("Nettoyer le fond et retrouver les colonnes ou les tableaux.", "Clean the background and identify columns or tables.")) {
+                    Section { Text(verbatim: tr("DE-GAN nettoie les pages ternes. PP-DocLayout et YOLO organisent le texte extrait. Tu peux garder la mise en page automatique sans téléchargement.", "DE-GAN cleans faded scans. PP-DocLayout and YOLO organise extracted text. Automatic layout works without downloads.")) }
+                    OCRModelsSection(group: .sharpen)
+                    OCRModelsSection(group: .layout)
+                }
+            }
+            Section(tr("Options avancées", "Advanced options")) {
+                SettingsRouteLink(route: .ocr)
+                NavigationLink { ModelsView() } label: {
+                    SettingsEntryRow(icon: "slider.horizontal.3", title: tr("Tous les modèles et outils", "All models and tools"),
+                                     subtitle: tr("Mémoire, activité, réglages et anciens moteurs. GLM-OCR vérifie les lignes douteuses.", "Memory, activity, settings and legacy engines. GLM-OCR checks uncertain lines."), tint: Atelier.Tint.ai)
+                }
+                SettingsRouteLink(route: .translation)
+            }
+        }
+        .scrollContentBackground(.hidden).background(Atelier.canvas)
+        .navigationTitle(SettingsArea.aiText.title)
+    }
+}
+#endif

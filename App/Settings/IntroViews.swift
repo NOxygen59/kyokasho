@@ -24,19 +24,38 @@ enum IntroStore {
     }
 }
 
-/// Visite guidée : une page par étape (comment faire, pourquoi), points de pagination, « Suivant » puis « Commencer ».
+/// La visite et sa relecture utilisent les mêmes étapes.
 struct IntroTourView: View {
     var onFinish: () -> Void
+    #if !targetEnvironment(macCatalyst)
+    var onSkip: () -> Void
+    @State private var page = 1
+    #else
     @State private var page = 0
+    #endif
     private let steps = AppTour.steps
 
     var body: some View {
         VStack(spacing: 18) {
             HStack {
+                #if !targetEnvironment(macCatalyst)
+                Button("Retour à l’accueil de la visite", action: onSkip)
+                Spacer()
+                Menu {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                        Button(step.title) { page = index + 1 }
+                    }
+                } label: {
+                    Label("Étape \(page) sur \(steps.count)", systemImage: "list.bullet")
+                }
+                .accessibilityHint("Choisir une étape de la visite")
+                #else
                 Spacer()
                 Button("Passer") { onFinish() }.font(.subheadline)
+                #endif
             }
             TabView(selection: $page) {
+                #if targetEnvironment(macCatalyst)
                 // Première page : la langue, avant de lire le reste. Quitter ici ne marque pas la visite comme vue :
                 // elle reprend dans la bonne langue au lancement suivant.
                 VStack(spacing: 18) {
@@ -54,6 +73,7 @@ struct IntroTourView: View {
                 }
                 .padding(.horizontal, 24)
                 .tag(0)
+                #endif
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                     VStack(spacing: 18) {
                         Image(systemName: step.icon)
@@ -78,7 +98,11 @@ struct IntroTourView: View {
             Button {
                 if page < steps.count { withAnimation { page += 1 } } else { onFinish() }
             } label: {
+                #if !targetEnvironment(macCatalyst)
+                Text(page < steps.count ? "Suivant" : "Terminer").frame(maxWidth: 280)
+                #else
                 Text(page < steps.count ? String(localized: "Suivant") : String(localized: "Commencer")).frame(maxWidth: 280)
+                #endif
             }
             .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
             .keyboardShortcut(.defaultAction)
@@ -157,17 +181,120 @@ struct WhatsNewView: View {
     }
 }
 
+#if !targetEnvironment(macCatalyst)
+extension Notification.Name {
+    static let introImportRequested = Notification.Name("introImportRequested")
+}
+
+private struct FirstReading: View {
+    enum Stage { case welcome, sentence, definition, card, tour }
+    @State private var stage = Stage.welcome
+    var replay = false
+    let finish: (Bool) -> Void
+
+    var body: some View {
+        if stage == .tour {
+            IntroTourView(onFinish: { finish(false) }, onSkip: { stage = .welcome })
+        } else {
+            GeometryReader { geo in
+                ScrollView {
+                    VStack(spacing: 24) {
+                        content
+                        if stage == .welcome {
+                            Button(replay ? "Retour aux réglages" : "Aller à la bibliothèque") { finish(false) }
+                        } else {
+                            Button("Retour à l’accueil de la visite") { stage = .welcome }
+                        }
+                    }
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Atelier.textPrimary)
+                    .tint(Atelier.textPrimary)
+                    .padding(28)
+                    .frame(maxWidth: 530)
+                    .frame(maxWidth: .infinity, minHeight: geo.size.height)
+                }
+            }
+            .background(IntroDecor())
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch stage {
+        case .welcome:
+            Image(systemName: "book").font(.system(size: 48)).accessibilityHidden(true)
+            Text("Bienvenue dans Kyōkasho").font(Atelier.display(38))
+            if replay {
+                Text("Refais l’exercice ou retrouve les conseils sur la lecture et les kits.")
+                primary("Essayer sans fichier") { stage = .sentence }
+            } else {
+                Text("Commence avec ton manuel ou essaie le dictionnaire sur une phrase.")
+                primary("Importer mon premier livre") { finish(true) }
+                Button("Essayer sans fichier") { stage = .sentence }.font(.headline)
+            }
+            Button("Visite guidée") { stage = .tour }
+        case .sentence:
+            Text("Sélectionne le mot en jaune").font(Atelier.display(30))
+            HStack(spacing: 3) {
+                Text(verbatim: "今日は")
+                Button { stage = .definition } label: {
+                    Text(verbatim: "本").foregroundStyle(.black).padding(8)
+                        .background(.yellow, in: RoundedRectangle(cornerRadius: 10))
+                }
+                .accessibilityLabel("Mot en jaune, hon")
+                Text(verbatim: "を読みます。")
+            }.font(.system(size: 34)).lineLimit(1).minimumScaleFactor(0.55)
+            Text("En lecture, active 辞 pour chercher un mot.")
+        case .definition:
+            Text(verbatim: "今日は本を読みます。").font(.title)
+            Text(verbatim: "本　ほん").font(.largeTitle.bold())
+            Text("Livre").font(.title2.bold())
+            Text("Aujourd’hui, je lis un livre.")
+            primary("Essayer de créer une carte") { stage = .card }
+        case .card:
+            Text("Ta première carte").font(Atelier.display(32))
+            VStack(spacing: 12) {
+                Text(verbatim: "本").font(.system(size: 64))
+                Text("ほん · Livre").font(.title2)
+            }.padding(28).frame(maxWidth: 310)
+                .background(Atelier.textPrimary.opacity(0.1), in: RoundedRectangle(cornerRadius: 20))
+            Text("Cet exemple ne sera pas enregistré. Retrouve tes propres cartes dans Révisions.")
+            primary("Continuer avec la visite guidée") { stage = .tour }
+            Button(replay ? "Retour aux réglages" : "Aller à la bibliothèque") { finish(false) }
+        case .tour: EmptyView()
+        }
+    }
+
+    private func primary(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(verbatim: title).frame(maxWidth: 320) }
+            .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
+    }
+}
+#endif
+
 /// Au lancement : visite pour un nouvel utilisateur, nouveautés après une mise à jour (`IntroGate`).
 struct IntroPresenter: ViewModifier {
     /// Lu après le délai (pas à la création de la vue, où la bibliothèque est encore vide).
     let hasLibrary: () -> Bool
     @State private var showing: IntroGate = .none
 
+    #if !targetEnvironment(macCatalyst)
+    @State private var pendingImport = false
+    private var previewIntro: Bool {
+        #if targetEnvironment(simulator)
+        return ProcessInfo.processInfo.arguments.contains("-demoIntro")
+        #else
+        return false
+        #endif
+    }
+    #endif
     func body(content: Content) -> some View {
         content
             .task {
                 // Laisser la bibliothèque se charger : un utilisateur existant voit les nouveautés, pas la visite.
                 try? await Task.sleep(nanoseconds: 900_000_000)
+                #if !targetEnvironment(macCatalyst)
+                if previewIntro { showing = .tour; return }
+                #endif
                 let defaults = UserDefaults.standard
                 showing = IntroGate.decide(tourSeen: defaults.bool(forKey: IntroStore.tourSeenKey),
                                            lastSeen: defaults.string(forKey: IntroStore.lastSeenKey),
@@ -176,10 +303,27 @@ struct IntroPresenter: ViewModifier {
                                            hasLibrary: hasLibrary())
                 if showing == .none { IntroStore.markSeen(tour: false) }
             }
+            #if !targetEnvironment(macCatalyst)
+            .fullScreenCover(isPresented: Binding(get: { showing == .tour }, set: { if !$0 { showing = .none } }), onDismiss: {
+                if pendingImport {
+                    pendingImport = false
+                    NotificationCenter.default.post(name: .introImportRequested, object: nil)
+                }
+            }) {
+                FirstReading { wantsImport in
+                    pendingImport = wantsImport
+                    if !previewIntro { IntroStore.markSeen(tour: true) }
+                    showing = .none
+                }
+                .preferredColorScheme(Theme.current.colorScheme)
+                .environment(\.locale, Locale(identifier: "fr"))
+            }
+            #else
             .fullScreenCover(isPresented: Binding(get: { showing == .tour }, set: { if !$0 { showing = .none } })) {
                 IntroTourView { IntroStore.markSeen(tour: true); showing = .none }
                     .preferredColorScheme(Theme.current.colorScheme)
             }
+            #endif
             .sheet(isPresented: Binding(get: { showing == .whatsNew }, set: { if !$0 { IntroStore.markSeen(tour: false); showing = .none } })) {
                 if let notes = ReleaseNotes.notes(for: IntroStore.marketingVersion) {
                     WhatsNewView(notes: notes) { IntroStore.markSeen(tour: false); showing = .none }
@@ -216,7 +360,13 @@ struct IntroSettingsSection: View {
             Text("Version \(IntroStore.currentVersion).")
         }
         .fullScreenCover(isPresented: $tour) {
+            #if !targetEnvironment(macCatalyst)
+            FirstReading(replay: true) { _ in tour = false }
+                .preferredColorScheme(Theme.current.colorScheme)
+                .environment(\.locale, Locale(identifier: "fr"))
+            #else
             IntroTourView { IntroStore.markSeen(tour: true); tour = false }.preferredColorScheme(Theme.current.colorScheme)
+            #endif
         }
         .sheet(isPresented: $news) {
             if let notes = ReleaseNotes.notes(for: IntroStore.marketingVersion) {

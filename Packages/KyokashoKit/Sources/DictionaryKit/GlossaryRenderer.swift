@@ -449,10 +449,30 @@ public struct GlossaryRenderer: Sendable {
           const r=document.caretRangeFromPoint(e.clientX,e.clientY);
           if(!r||r.startContainer.nodeType!==3)return;
           let p=r.startContainer.parentElement;while(p){if(p.tagName==='RT')return;p=p.parentElement}
-          // Mot français (lettre latine touchée) : la recherche part du début du mot, pas du milieu (PLAN-DICO-FR-001).
-          let o=r.startOffset;const tx=r.startContainer.textContent;let z=o+1;const L=/[A-Za-z\\u00C0-\\u024F\\u1E00-\\u1EFF]/;
-          if(L.test(tx[o]||'')){while(o>0&&(L.test(tx[o-1])||(o>1&&/['\\u2019-]/.test(tx[o-1])&&L.test(tx[o-2]))))o--;while(z<tx.length&&(L.test(tx[z])||(/['\\u2019-]/.test(tx[z])&&L.test(tx[z+1]||''))))z++}
-          const text=textAfter(r.startContainer,o,Math.max(20,z-o));
+          // WebKit peut placer le curseur après la lettre touchée. Vérifier le glyphe
+          // avant de choisir le mot, en particulier de part et d’autre d’un séparateur.
+          const tx=r.startContainer.textContent;
+          let o=r.startOffset;
+          if(o>0){
+            const prev=document.createRange();
+            prev.setStart(r.startContainer,o-1);prev.setEnd(r.startContainer,o);
+            const box=prev.getBoundingClientRect();
+            if(e.clientX>=box.left && e.clientX<box.right && e.clientY>=box.top && e.clientY<box.bottom)o--;
+          }
+          // Une définition latine envoie seulement le mot touché. Le japonais garde
+          // le contexte à droite pour trouver les composés et les formes conjuguées.
+          const words=/[\\p{Script=Latin}][\\p{Script=Latin}\\p{M}]*(?:['’-][\\p{Script=Latin}][\\p{Script=Latin}\\p{M}]*)*/gu;
+          let z=o+1, text;
+          for(const m of tx.matchAll(words)){
+            if(m.index>o)break;
+            if(o<m.index+m[0].length){
+              o=m.index;z=o+m[0].length;text=m[0].normalize('NFC');break;
+            }
+          }
+          if(text===undefined){
+            if(o>=tx.length || /[\\s,;:!?./，、；]/u.test(tx[o]))return;
+            text=textAfter(r.startContainer,o,20);
+          }
           if(!text.trim())return;
           document.querySelectorAll('.tapped').forEach(n=>{n.replaceWith(document.createTextNode(n.textContent))});
           try{const rr=document.createRange();rr.setStart(r.startContainer,o);rr.setEnd(r.startContainer,Math.min(z,r.startContainer.length));const s=document.createElement('span');s.className='tapped';rr.surroundContents(s)}catch(_){}

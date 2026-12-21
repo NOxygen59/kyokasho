@@ -530,7 +530,9 @@ struct ThemePickerView: View {
                         .font(.subheadline).tint(Atelier.Tint.read)
                     Text("Si tu choisis une couleur de fond pour la lecture, elle passe avant le décor.")
                         .font(.footnote).foregroundStyle(Atelier.textSecondary)
+                    #if targetEnvironment(macCatalyst)
                     AppLanguagePicker()
+                    #endif
                 }
                 if PersonalPadLibrary.isAvailable {
                     HStack(spacing: 4) {

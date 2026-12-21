@@ -3,6 +3,9 @@
 
 import DictionaryKit
 import SwiftUI
+#if os(iOS) && !targetEnvironment(macCatalyst)
+import GLMOCRKit
+#endif
 
 /// Pile de recherches d'un popup : chaque mot touché dans une définition ouvre une page de plus
 /// (recherche imbriquée), avec retour arrière et historique.
@@ -47,7 +50,43 @@ final class LookupSession: ObservableObject {
     var current: Page? { stack.last }
     var canGoBack: Bool { stack.count > 1 }
 
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    var explicitQuery: String?
+    @Published var suggestions: [JapaneseHeadword: String] = [:]
+    var headword: JapaneseHeadword? {
+        if case .kanji(let entry)? = current { return JapaneseHeadword(entry.character, reading: "") }
+        guard let term = currentTerms.first else {
+            guard case .terms(let q, _)? = current, stack.count == 1, q == explicitQuery else { return nil }
+            return JapaneseHeadword(q, reading: "")
+        }
+        return JapaneseHeadword(term.expression, reading: term.reading)
+    }
+
+    /// Recherche locale stricte. Aucun repli japonais, audio automatique ou appel DeepL.
+    func pushFrench(_ word: String) {
+        requestID = UUID()
+        let token = requestID
+        stack.append(.loading(word))
+        guard let translator = dictionary.translator, let options = dictionary.frenchLookupOptions else {
+            stack.removeLast()
+            return
+        }
+        Task { [weak self] in
+            let results = await Task.detached(priority: .userInitiated) {
+                DictionaryOperations.findTerms(translator, word, options: options,
+                                               find: { try $0.findFrenchTerms($1, options: $2) })
+            }.value
+            guard let self, requestID == token, !stack.isEmpty else { return }
+            stack[stack.count - 1] = .terms(query: word, results: results)
+        }
+    }
+    #endif
+
     func start(_ text: String, preferredReading: String? = nil) {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        explicitQuery = nil
+        suggestions = [:]
+        #endif
         stack = []
         push(text, preferredReading: preferredReading)
     }
@@ -101,6 +140,10 @@ final class LookupSession: ObservableObject {
 
     func clear() {
         requestID = UUID()
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        explicitQuery = nil
+        suggestions = [:]
+        #endif
         stack = []
         matchedLength = 0
     }
@@ -143,6 +186,9 @@ struct LookupPopup: View {
     var compact = false
     var close: () -> Void
     @State private var toast: String?
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    @State private var catalog = false
+    #endif
     @ObservedObject private var translations = DefinitionTranslations.shared
     @ObservedObject private var deepl = DeepLService.shared
     @AppStorage(DefinitionTranslations.autoKey) private var autoTranslate = false
@@ -212,11 +258,22 @@ struct LookupPopup: View {
             if showsWordCard, dictionaryModel.hasLookupDictionaries, let term = session.currentTerms.first {
                 wordCard(term)
             }
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            if let headword = session.headword {
+                LocalFrenchWord(word: headword, session: session).id(headword)
+            }
+            #endif
             if !dictionaryModel.hasLookupDictionaries {
                 VStack(spacing: 8) {
                     Text("Aucun dictionnaire").font(.headline).foregroundStyle(Atelier.textPrimary)
+                    #if os(iOS) && !targetEnvironment(macCatalyst)
+                    Button("Choisir dans le catalogue") { catalog = true }
+                        .buttonStyle(.borderedProminent)
+                    Text("Tu peux aussi importer un fichier Yomitan dans les réglages.").font(.footnote)
+                    #else
                     Text("Importe un dictionnaire Yomitan (.zip) dans Réglages → Japonais et révision → Dictionnaires.")
                         .multilineTextAlignment(.center).foregroundStyle(Atelier.textSecondary)
+                    #endif
                 }
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -235,6 +292,20 @@ struct LookupPopup: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .onChange(of: dictionaryModel.dictionaries) { _ in
+            guard case .terms(let query, let results)? = session.current, results.isEmpty, !session.canGoBack else { return }
+            let input = session.explicitQuery
+            session.start(query)
+            session.explicitQuery = input
+        }
+        .sheet(isPresented: $catalog) {
+            NavigationStack {
+                DictionaryCatalogView()
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Terminé") { catalog = false } } }
+            }.environmentObject(dictionaryModel)
+        }
+        #endif
         .animation(.easeOut(duration: 0.2), value: toast)
         // Traduction automatique (option) du premier mot anglais pas encore traduit.
         .task(id: englishTerm.map(DefinitionTranslations.key)) {
@@ -346,3 +417,80 @@ struct LookupPopup: View {
         do { try await translations.translate(term) } catch { translateError = error.localizedDescription }
     }
 }
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+/// L'identité de la vue suit le mot. La tâche est annulée au changement de fiche.
+private struct LocalFrenchWord: View {
+    let word: JapaneseHeadword
+    @ObservedObject var session: LookupSession
+    @EnvironmentObject private var dictionary: DictionaryModel
+    @State private var request: UUID?
+    @State private var message: String?
+    @State private var manage = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let result = session.suggestions[word] {
+                HStack {
+                    Label("IA locale", systemImage: "sparkles").font(.caption)
+                    Spacer()
+                    Button {
+                        if dictionary.frenchLookupOptions == nil { manage = true }
+                        else { session.pushFrench(result) }
+                    } label: {
+                        Label(result, systemImage: "book.closed").font(.headline)
+                    }
+                    .accessibilityHint("Consulter le dictionnaire français")
+                }
+            } else if request != nil {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text("Traduction locale…")
+                    Spacer()
+                    Button("Annuler") { request = nil }
+                }
+            } else {
+                Button { request = UUID() } label: {
+                    Label("Traduire le mot en français · IA locale", systemImage: "sparkles")
+                }
+            }
+            if let message { Text(message).font(.footnote).foregroundStyle(Atelier.textSecondary) }
+        }
+        .font(.subheadline.weight(.medium))
+        .tint(Atelier.Tint.japanese)
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Atelier.textPrimary.opacity(0.05))
+        .sheet(isPresented: $manage) {
+            NavigationStack {
+                DictionaryManagerView()
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Terminé") { manage = false } } }
+            }.environmentObject(dictionary)
+        }
+        .task(id: request) {
+            guard let token = request else { return }
+            message = nil
+            defer { if token == request { request = nil } }
+            #if targetEnvironment(simulator)
+            message = "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible."
+            return
+            #endif
+            guard let translator = PageTranslator.current else {
+                message = "Installe Hy-MT3 ou Qwen dans Réglages → IA et texte des pages → Traduire et discuter."
+                return
+            }
+            do {
+                let result = try await Diagnostics.measure("Mot japonais vers français", "traduction") {
+                    return try await translator.frenchWord(word)
+                }
+                try Task.checkCancellation()
+                guard request == token, session.headword == word else { return }
+                guard let result else { message = "L’IA n’a pas proposé de mot unique."; return }
+                session.suggestions[word] = result
+            } catch {
+                if !Task.isCancelled && token == request { message = "Traduction locale indisponible. Réessaie dans un instant." }
+            }
+        }
+    }
+}
+#endif

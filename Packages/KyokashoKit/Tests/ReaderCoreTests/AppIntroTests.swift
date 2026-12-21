@@ -6,6 +6,16 @@ import XCTest
 
 /// Visite guidée et nouveautés.
 final class AppIntroTests: XCTestCase {
+    func testIPadTourExplainsCurrentKitsAndReplay() {
+        let steps = AppTour.steps(mac: false)
+        let text = steps.map { $0.how + " " + $0.why }.joined(separator: " ")
+        for term in ["Rapide", "Auto", "OvisOCR3", "PaddleOCR-VL", "Qwen", "Hy-MT3", "Revoir la visite guidée"] {
+            XCTAssertTrue(text.contains(term), term)
+        }
+        XCTAssertFalse(text.contains("OvisOCR2"))
+        XCTAssertEqual(Set(steps.map(\.id)).count, steps.count)
+    }
+
     func testNewUserSeesTourOnce() {
         XCTAssertEqual(IntroGate.decide(tourSeen: false, lastSeen: nil, current: "1.3.2 (65)", hasNotes: true, hasLibrary: false), .tour)
         XCTAssertEqual(IntroGate.decide(tourSeen: true, lastSeen: "1.3.2 (65)", current: "1.3.2 (65)", hasNotes: true, hasLibrary: true), .none)
@@ -29,13 +39,13 @@ final class AppIntroTests: XCTestCase {
     /// Historique : de la 0.1.0 à la version en cours, 49 versions publiées et les builds de test intercalées.
     func testHistoryIsCompleteAndOrdered() {
         let all = ReleaseNotes.all
-        XCTAssertEqual(all.first?.version, "1.8.3")
+        XCTAssertEqual(all.first?.version, "1.8.4")
         XCTAssertEqual(all.last?.version, "0.1.0")
         XCTAssertEqual(all.filter(\.published).count, 49)
         XCTAssertEqual(Set(all.map(\.id)).count, all.count)
         XCTAssertEqual(all.map(\.date), all.map(\.date).sorted(by: >))
         XCTAssertTrue(all.allSatisfy { !($0.added + $0.fixed + $0.removed).isEmpty })
-        XCTAssertEqual(ReleaseNotes.notes(for: "1.8.3"), ReleaseNotes.current)
+        XCTAssertEqual(ReleaseNotes.notes(for: "1.8.4"), ReleaseNotes.current)
         XCTAssertFalse(ReleaseNotes.current.published)
         // Releases GitHub publiées (v1.6.1 en pré-version) : marquées publiées dans l'historique.
         for v in ["1.7.0", "1.6.9", "1.6.8", "1.6.5", "1.6.4", "1.6.3", "1.6.2", "1.6.1", "1.5.9"] { XCTAssertEqual(ReleaseNotes.notes(for: v)?.published, true, v) }

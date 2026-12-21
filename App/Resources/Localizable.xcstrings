@@ -1,6 +1,72 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Lecture et dictionnaire sur iPad": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture et dictionnaire sur iPad"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading and dictionary on iPad"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPad 阅读与词典"
+          }
+        }
+      }
+    },
+    "Retrouve la visite complète et les kits pour lire des pages scannées dans les réglages.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrouve la visite complète et les kits pour lire des pages scannées dans les réglages."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find the complete tour and kits for reading scanned pages in Settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在设置中查看完整导览与扫描页面阅读套件。"
+          }
+        }
+      }
+    },
+    "Sur iPad, choisis le mode de sélection dans le lecteur et demande à l’IA locale un mot en français à consulter dans ton dictionnaire.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur iPad, choisis le mode de sélection dans le lecteur et demande à l’IA locale un mot en français à consulter dans ton dictionnaire."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On iPad, choose a selection mode in the reader and ask local AI for a French word to look up in your dictionary."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 iPad 阅读器中选择取词模式，让本地 AI 提供一个可在词典中查找的法语单词。"
+          }
+        }
+      }
+    },
     "Une voix naturelle pour le chat": {
       "localizations": {
         "en": {
@@ -59778,24 +59844,24 @@
         }
       }
     },
-    "Réglages → IA et texte des pages → IA et outils hors ligne : OvisOCR2 lit les pages, NDLOCR-Lite fait l'OCR rapide et Qwen3.5-9B répond à tes questions sur le livre, dans la langue de l'app. Tout tourne sur ce Mac, hors ligne.": {
+    "Dans Réglages → IA et texte des pages → IA et outils hors ligne, installe un seul kit. Rapide utilise OvisOCR3 et prend moins de place. Auto ajoute PaddleOCR-VL pour les pages complexes.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settings → AI and page text → AI and offline tools: OvisOCR2 reads pages, NDLOCR-Lite does fast OCR and Qwen3.5-9B answers your questions about the book, in the app's language. Everything runs on this Mac, offline."
+            "value": "In Settings → AI and page text → AI and offline tools, install one kit. Fast uses OvisOCR3 and takes up less space. Auto adds PaddleOCR-VL for complex pages."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Réglages → IA et texte des pages → IA et outils hors ligne : OvisOCR2 lit les pages, NDLOCR-Lite fait l'OCR rapide et Qwen3.5-9B répond à tes questions sur le livre, dans la langue de l'app. Tout tourne sur ce Mac, hors ligne."
+            "value": "Dans Réglages → IA et texte des pages → IA et outils hors ligne, installe un seul kit. Rapide utilise OvisOCR3 et prend moins de place. Auto ajoute PaddleOCR-VL pour les pages complexes."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设置 → AI 与页面文本 → AI 和离线工具：OvisOCR2 识别页面，NDLOCR-Lite 进行快速 OCR，Qwen3.5-9B 用应用语言回答你关于书籍的问题。全部在这台 Mac 上离线运行。"
+            "value": "打开「设置」→「AI 与页面文本」→「AI 和离线工具」，安装一个套件即可。「快速」使用 OvisOCR3，占用空间较少。「自动」还会使用 PaddleOCR-VL 处理复杂页面。"
           }
         }
       }

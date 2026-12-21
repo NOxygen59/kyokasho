@@ -9,6 +9,12 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidate 1.8.3 (135), non publiée.
+        ReleaseNotes("1.8.3", "2026-12-19", published: false, String(localized: "Une voix naturelle pour le chat", bundle: .main), added: [
+                String(localized: "Chat : voix naturelle Supertonic 3, hors ligne, 10 voix au choix ; à télécharger dans IA et outils hors ligne (401 Mo), puis à choisir dans les réglages du chat. Le modèle du chat est libéré pendant la lecture.", bundle: .main),
+            ], fixed: [
+            ], removed: [
+            ]),
         // Candidate 1.8.2 (134), non publiée, recette iPad du 19/12/2026 : 5 points OK.
         ReleaseNotes("1.8.2", "2026-12-18", published: false, String(localized: "Voix du chat et moniteur détaillé", bundle: .main), added: [
                 String(localized: "Moniteur : une petite liste dit qui prend quoi (CPU, mémoire), aussi dans un livre ; elle défile, se replie avec « Détail », et le logo explique chaque nom.", bundle: .main),

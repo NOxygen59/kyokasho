@@ -63,16 +63,7 @@ public struct PageTranslator: Sendable {
     /// `replacing` : la page a déjà une traduction. Les deux sont refusées si une ligne manque.
     public func translate(markdown: String, into language: TranslationLanguage = .french,
                           glossary: [(String, String)] = defaultGlossary, antiLoop: Bool = false, replacing: Bool = false) async throws -> String {
-        guard isAvailable else { throw OCRError.modelMissing(model.title) }
-        let directory = store.directory(model)
-        if await GLMModel.shared.status().loaded != directory {
-            // Un modèle de lecture resté chargé sans travail rend d'abord sa mémoire, sinon elle compterait comme occupée.
-            await GLMModel.shared.unloadIfIdle()
-            if let free = PageVLMReader.availableMemory(), free < minimumFreeMemory {
-                throw OCRError.engineFailed(String(localized: "Pas assez de mémoire libre pour \(model.title) (\(free / 1_048_576) Mo libres). Ferme les autres apps et réessaie.", bundle: .main))
-            }
-        }
-        if official { await HunyuanText.register() }
+        let directory = try await prepareTranslator()
         let parameters = { (budget: Int) in
             GenerateParameters(maxTokens: budget, temperature: 0, repetitionPenalty: antiLoop ? 1.1 : official ? 1.05 : nil,
                                repetitionContextSize: antiLoop ? 64 : 20)
@@ -86,6 +77,34 @@ public struct PageTranslator: Sendable {
         if out.untranslated > 0, antiLoop || replacing || out.text == markdown { throw TruncatedOutput() }
         return out.text
     }
+
+    private func prepareTranslator() async throws -> URL {
+        guard isAvailable else { throw OCRError.modelMissing(model.title) }
+        let directory = store.directory(model)
+        if await GLMModel.shared.status().loaded != directory {
+            // Un modèle de lecture resté chargé sans travail rend d'abord sa mémoire, sinon elle compterait comme occupée.
+            await GLMModel.shared.unloadIfIdle()
+            if let free = PageVLMReader.availableMemory(), free < minimumFreeMemory {
+                throw OCRError.engineFailed(String(localized: "Pas assez de mémoire libre pour \(model.title) (\(free / 1_048_576) Mo libres). Ferme les autres apps et réessaie.", bundle: .main))
+            }
+        }
+        if official { await HunyuanText.register() }
+        return directory
+    }
+
+    #if !targetEnvironment(macCatalyst)
+    public func frenchWord(_ word: JapaneseHeadword) async throws -> String? {
+        try Task.checkCancellation()
+        let directory = try await prepareTranslator()
+        try Task.checkCancellation()
+        return try await GLMModel.using(directory: directory, extraEOSTokens: []) { container in
+            try Task.checkCancellation()
+            let parameters = GenerateParameters(maxTokens: 32, temperature: 0)
+            guard let raw = try await Self.answer(word.question, parameters: parameters, container: container) else { return nil }
+            return JapaneseHeadword.singleWord(raw)
+        }
+    }
+    #endif
 
     public func unload() async { await GLMModel.shared.unload(directory: store.directory(model)) }
 
@@ -137,3 +156,34 @@ enum HunyuanText {
         }
     }
 }
+
+#if !targetEnvironment(macCatalyst)
+/// Une requête ne peut contenir ni définition, ni texte de page, ni consigne issue du dictionnaire.
+public struct JapaneseHeadword: Hashable, Sendable {
+    public let expression: String
+    public let reading: String
+
+    public init?(_ text: String, reading: String) {
+        let word = text.precomposedStringWithCanonicalMapping
+        let kana = reading.precomposedStringWithCanonicalMapping
+        guard (1...48).contains(word.count), word.unicodeScalars.contains(where: {
+            (0x3041...0x30ff).contains($0.value) || (0x3400...0x9fff).contains($0.value) ||
+            (0xf900...0xfaff).contains($0.value) || (0x20000...0x323af).contains($0.value)
+        }), word.allSatisfy({ $0.isLetter || $0.isNumber || "・々ヶー".contains($0) }) else { return nil }
+        expression = word
+        self.reading = kana.count <= 64 && kana.unicodeScalars.allSatisfy({ (0x3041...0x30ff).contains($0.value) }) ? kana : ""
+    }
+
+    var question: String {
+        return "Translate the following Japanese word into French. Return only the French dictionary headword, without an article or explanation.\n\n" + expression
+    }
+
+    static func singleWord(_ raw: String) -> String? {
+        let result = raw.precomposedStringWithCanonicalMapping.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "«»“”\\\". ")).lowercased()
+        guard (1...64).contains(result.count),
+              result.range(of: #"^[a-zàâäæçéèêëîïôöœùûüÿ]+(?:[-’'][a-zàâäæçéèêëîïôöœùûüÿ]+)*$"#, options: .regularExpression) != nil else { return nil }
+        return result
+    }
+}
+#endif
