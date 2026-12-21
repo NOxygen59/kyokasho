@@ -221,7 +221,7 @@ private struct FirstReading: View {
     @ViewBuilder private var content: some View {
         switch stage {
         case .welcome:
-            Image(systemName: "book").font(.system(size: 48)).accessibilityHidden(true)
+            Image(systemName: "book").font(Atelier.font(48)).accessibilityHidden(true)
             Text("Bienvenue dans Kyōkasho").font(Atelier.display(38))
             if replay {
                 Text("Refais l’exercice ou retrouve les conseils sur la lecture et les kits.")
@@ -237,12 +237,12 @@ private struct FirstReading: View {
             HStack(spacing: 3) {
                 Text(verbatim: "今日は")
                 Button { stage = .definition } label: {
-                    Text(verbatim: "本").foregroundStyle(.black).padding(8)
-                        .background(.yellow, in: RoundedRectangle(cornerRadius: 10))
+                    Text(verbatim: "本").foregroundStyle(Atelier.shadow).padding(8)
+                        .background(.yellow, in: RoundedRectangle(cornerRadius: Atelier.corner(10)))
                 }
                 .accessibilityLabel("Mot en jaune, hon")
                 Text(verbatim: "を読みます。")
-            }.font(.system(size: 34)).lineLimit(1).minimumScaleFactor(0.55)
+            }.font(Atelier.font(34)).lineLimit(1).minimumScaleFactor(0.55)
             Text("En lecture, active 辞 pour chercher un mot.")
         case .definition:
             Text(verbatim: "今日は本を読みます。").font(.title)
@@ -253,10 +253,10 @@ private struct FirstReading: View {
         case .card:
             Text("Ta première carte").font(Atelier.display(32))
             VStack(spacing: 12) {
-                Text(verbatim: "本").font(.system(size: 64))
+                Text(verbatim: "本").font(Atelier.font(64))
                 Text("ほん · Livre").font(.title2)
             }.padding(28).frame(maxWidth: 310)
-                .background(Atelier.textPrimary.opacity(0.1), in: RoundedRectangle(cornerRadius: 20))
+                .background(Atelier.textPrimary.opacity(0.1), in: RoundedRectangle(cornerRadius: Atelier.corner(20)))
             Text("Cet exemple ne sera pas enregistré. Retrouve tes propres cartes dans Révisions.")
             primary("Continuer avec la visite guidée") { stage = .tour }
             Button(replay ? "Retour aux réglages" : "Aller à la bibliothèque") { finish(false) }

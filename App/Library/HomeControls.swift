@@ -376,7 +376,7 @@ struct HomeBar: View {
             // Pilule entière mesurée mais cachée : en Manga, Notes garde sa place et la barre le même choix mots ou icônes.
             ZStack(alignment: .trailing) {
                 pill { HomeTabs(content: content, skin: skin, icons: icons, study: true, reviews: reviews) }.hidden()
-                pill { HomeTabs(content: content, skin: skin, icons: icons, study: content.space == .study, reviews: reviews) }
+                pill { HomeTabs(content: content, skin: skin, icons: icons, study: content.reviewCount != nil, reviews: reviews) }
             }
             // Place de Conversations gardée quand le mode propriétaire est fermé : les autres blocs ne bougent pas.
             pill { HomeSystem(content: content, skin: skin) }.padding(.leading, content.conversations == nil ? 46 : 0)
@@ -703,7 +703,7 @@ struct SessionPreview: View {
     private func shortcut(_ title: String, detail: String, icon: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                if width >= 1060 { Image(systemName: icon).font(.system(size: 25, weight: .semibold)).foregroundStyle(tint) }
+                if width >= 1060 { Image(systemName: icon).font(Atelier.font(25, weight: .semibold)).foregroundStyle(tint) }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: title).font(heading(21)).foregroundStyle(tint)
                     Text(verbatim: detail).font(Atelier.font(15, weight: .medium)).foregroundStyle(skin.ink)

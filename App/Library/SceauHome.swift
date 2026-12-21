@@ -329,7 +329,7 @@ struct SceauPoster: View {
         VStack(alignment: .trailing, spacing: scale * 0.014) {
             Text(verbatim: "17   PERFECT EDITION")
             Text(verbatim: "25   ORIGINAL EDITION")
-        }.font(.system(size: scale * 0.039, weight: .black, design: .monospaced))
+        }.font(.system(size: scale * 0.039, weight: .heavy, design: .monospaced))
     }
 }
 
@@ -343,7 +343,7 @@ private struct SceauGallery: View {
             Button { collection.advance() } label: {
                 HStack(alignment: .bottom, spacing: 20) {
                     VStack(spacing: 16) {
-                        Text("VOL.").font(.system(size: 12, weight: .bold)).tracking(2)
+                        Text("VOL.").font(Atelier.font(12, weight: .bold)).tracking(2)
                         Text(verbatim: number).font(Sceau.didot(52))
                         Rectangle().frame(width: 1).foregroundStyle(Sceau.line)
                         Text(verbatim: "大\n久\n保\n篤").font(Sceau.mincho(19)).lineSpacing(5)
@@ -354,9 +354,9 @@ private struct SceauGallery: View {
                             .overlay { Rectangle().strokeBorder(Sceau.bone.opacity(0.35)) }
                             .background { Sceau.bone.offset(x: 5, y: 4) }
                             .background { Sceau.line.offset(x: 10, y: 8) }
-                            .shadow(color: .black.opacity(0.48), radius: 18, y: 12)
+                            .atelierShapeShadow(Rectangle(), opacity: 0.48, radius: 18, y: 12)
                         HStack(spacing: 12) {
-                            Text(verbatim: edition).font(.system(size: 13, weight: .heavy)).tracking(2.4)
+                            Text(verbatim: edition).font(Atelier.font(13, weight: .heavy)).tracking(2.4)
                             Image(systemName: "arrow.right").font(.headline)
                         }.foregroundStyle(Sceau.bone).padding(.top, 6)
                     }.frame(maxWidth: 370)
