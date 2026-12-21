@@ -5,6 +5,7 @@ import DictionaryKit
 import SwiftUI
 #if os(iOS) && !targetEnvironment(macCatalyst)
 import GLMOCRKit
+import DiagnosticKit
 #endif
 
 /// Pile de recherches d'un popup : chaque mot touché dans une définition ouvre une page de plus
@@ -471,25 +472,40 @@ private struct LocalFrenchWord: View {
             guard let token = request else { return }
             message = nil
             defer { if token == request { request = nil } }
+            let journey = DiagnosticJourney(.traduction, "mot_fr")
             #if targetEnvironment(simulator)
+            _ = journey.refuse("mot_fr_simulateur")
             message = "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible."
-            return
-            #endif
+            #else
             guard let translator = PageTranslator.current else {
+                _ = journey.refuse("mot_fr_modele", cause: .introuvable)
                 message = "Installe Hy-MT3 ou Qwen dans Réglages → IA et texte des pages → Traduire et discuter."
                 return
             }
             do {
-                let result = try await Diagnostics.measure("Mot japonais vers français", "traduction") {
-                    return try await translator.frenchWord(word)
-                }
+                let result = try await translator.frenchWord(word)
                 try Task.checkCancellation()
-                guard request == token, session.headword == word else { return }
-                guard let result else { message = "L’IA n’a pas proposé de mot unique."; return }
+                guard request == token, session.headword == word else {
+                    _ = journey.cancel("mot_fr_obsolete")
+                    return
+                }
+                guard let result else {
+                    _ = journey.refuse("mot_fr_non_unique", cause: .donneesInvalides)
+                    message = "L’IA n’a pas proposé de mot unique."
+                    return
+                }
                 session.suggestions[word] = result
+                _ = journey.succeed("mot_fr")
             } catch {
-                if !Task.isCancelled && token == request { message = "Traduction locale indisponible. Réessaie dans un instant." }
+                let cause = DiagnosticCause.from(error)
+                if Task.isCancelled || cause.isCancellation || token != request {
+                    _ = journey.cancel("mot_fr")
+                } else {
+                    _ = journey.fail("mot_fr", cause: cause)
+                    message = "Traduction locale indisponible. Réessaie dans un instant."
+                }
             }
+            #endif
         }
     }
 }

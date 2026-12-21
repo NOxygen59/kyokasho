@@ -706,7 +706,11 @@ struct ReaderScreen: View {
             let enable = !reader.pencilLookup
             stopAnnotating()
             reader.endLookup()
-            if enable { reader.pencilLookup = true }
+            if enable {
+                // Le lecteur ne rétablit ce mode que si son bouton Pencil est disponible.
+                pencilOption = true
+                reader.pencilLookup = true
+            }
         #endif
         case .read: stopAnnotating()
         case .annotate: annotationToolsShown ? stopAnnotating() : startAnnotating()

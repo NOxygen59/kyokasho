@@ -466,7 +466,12 @@ public struct GlossaryRenderer: Sendable {
           for(const m of tx.matchAll(words)){
             if(m.index>o)break;
             if(o<m.index+m[0].length){
-              o=m.index;z=o+m[0].length;text=m[0].normalize('NFC');break;
+              o=m.index;z=o+m[0].length;
+              // Un préfixe latin peut aussi commencer un composé comme USB端子 ou Tシャツ.
+              const context=textAfter(r.startContainer,o,Math.max(20,z-o+2));
+              text=/^[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]/u.test(context.slice(z-o))
+                ? context : m[0].normalize('NFC');
+              break;
             }
           }
           if(text===undefined){
