@@ -198,6 +198,13 @@ public struct GlossaryRenderer: Sendable {
         return "<ol class=\"gloss\">" + rendered.map { "<li>\($0)</li>" }.joined() + "</ol>"
     }
 
+    /// La fiche montrerait-elle quelque chose ? Vrai pour un texte non blanc ou une image, jugé sur le rendu lui-même.
+    func hasVisibleGlossary(_ json: String) -> Bool {
+        let html = glossaryHTML(json, dictionaryId: 0)
+        return html.contains("<img") || html.replacingOccurrences(of: "<[^>]*>", with: "", options: .regularExpression)
+            .contains { !$0.isWhitespace }
+    }
+
     static let allowedTags: Set<String> = ["br", "ruby", "rt", "rp", "table", "thead", "tbody", "tfoot", "tr", "td", "th",
                                            "span", "div", "ol", "ul", "li", "details", "summary", "a", "img"]
     static let allowedStyles: Set<String> = ["fontStyle", "fontWeight", "fontSize", "color", "background", "backgroundColor",

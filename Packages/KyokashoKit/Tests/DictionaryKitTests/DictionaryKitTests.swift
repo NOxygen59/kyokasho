@@ -319,7 +319,21 @@ final class DictionaryKitTests: XCTestCase {
                          #"[["食べる","たべる","","",0,[],1,""]]"#, #"[["食べる","たべる","","",0,[""],1,""]]"#] {
                 try assertUpdateFails([index, ("term_bank_1.json", bank), meta], with: .emptyOrDamaged)
             }
+            for glossary in ["[{}]", "[0]", "[[]]", "[null]", #"["  "]"#, #"[{"type":"text","text":""}]"#, #"[["食べる",["v1"]]]"#,
+                             #"[{"type":"structured-content","content":{"tag":"div","content":[" ",{"tag":"br"}]}}]"#, #"[{"type":"image"}]"#] {
+                try assertUpdateFails([index, ("term_bank_1.json", #"[["食べる","たべる","","",0,\#(glossary),1,""]]"#)], with: .emptyOrDamaged)
+            }
             try assertUpdateFails([index, ("kanji_bank_1.json", #"[["食","ショク","た.べる",""]]"#), meta], with: .emptyOrDamaged)
+        }
+    }
+
+    /// Une vraie définition, même structurée ou faite d'une seule image, reste admise.
+    func testVisibleGlossary() {
+        let renderer = GlossaryRenderer()
+        for json in [#"["manger"]"#, #"["", "manger"]"#, #"[{"type":"text","text":"manger"}]"#, #"[{"type":"image","path":"a.png"}]"#,
+                     #"[{"type":"structured-content","content":{"tag":"ul","content":[{"tag":"li","content":"manger"}]}}]"#,
+                     #"[{"type":"structured-content","content":{"tag":"img","path":"a.png"}}]"#] {
+            XCTAssertTrue(renderer.hasVisibleGlossary(json), json)
         }
     }
 

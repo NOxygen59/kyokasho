@@ -115,6 +115,7 @@ public struct DictionaryImporter: Sendable {
             // Format 1 : les tags sont dans index.json (tagMeta) — ignorés (rarissime aujourd'hui).
 
             var hasDefinitions = false
+            let renderer = GlossaryRenderer()
             for entry in termBanks {
                 try Task.checkCancellation()
                 report(String(localized: "Termes · \(entry.path)", bundle: .main))
@@ -137,14 +138,14 @@ public struct DictionaryImporter: Sendable {
                         sequence = row.count > 6 ? int(row[6]) : 0
                         termTags = row.count > 7 ? str(row[7]) : ""
                     }
-                    if !hasDefinitions { hasDefinitions = glossary.contains { !(($0 as? String)?.isEmpty ?? ($0 is NSNull)) } }
+                    if !hasDefinitions { hasDefinitions = renderer.hasVisibleGlossary(json(glossary)) }
                     return [dictionaryId, expression, reading, str(row[2]), str(row[3]), int(row[4]),
                             json(glossary), sequence, termTags]
                 }
                 done += 1
             }
 
-            // Des mots, mais aucune définition dans tout le dictionnaire : abîmé.
+            // Des mots, mais aucune définition que la fiche sache montrer dans tout le dictionnaire : abîmé.
             guard counts.terms == 0 || hasDefinitions else { throw ImportError.emptyOrDamaged }
 
             for entry in termMetaBanks {
