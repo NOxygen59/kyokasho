@@ -20,7 +20,7 @@ public struct DictionaryImporter: Sendable {
         case unsupportedFormat(Int)
         case alreadyImported(String, String)
         case cancelled
-        case noEntries
+        case emptyOrDamaged
 
         public var errorDescription: String? {
             switch self {
@@ -28,7 +28,7 @@ public struct DictionaryImporter: Sendable {
             case .unsupportedFormat(let f): return String(localized: "Format de dictionnaire non pris en charge (\(f)).", bundle: .main)
             case .alreadyImported(let title, let revision): return String(localized: "« \(title) » (\(revision)) est déjà importé.", bundle: .main)
             case .cancelled: return String(localized: "Import annulé.", bundle: .main)
-            case .noEntries: return String(localized: "Ce dictionnaire ne contient aucun mot : rien n'a été changé.", bundle: .main)
+            case .emptyOrDamaged: return String(localized: "Ce dictionnaire est vide ou abîmé : rien n'a été changé.", bundle: .main)
             }
         }
     }
@@ -243,7 +243,11 @@ public struct DictionaryImporter: Sendable {
                             map: ([Any]) -> [DatabaseValueConvertible?]?) throws -> Int {
         let rows: [Any] = try autoreleasepool {
             let data = try extract(entry, from: archive)
-            return (try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) as? [Any]) ?? []
+            // Une liste d'une autre forme n'est pas une liste vide : sans elle, l'import perdrait des mots en silence.
+            guard let rows = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) as? [Any] else {
+                throw ImportError.emptyOrDamaged
+            }
+            return rows
         }
         var inserted = 0
         var start = 0
@@ -268,6 +272,7 @@ public struct DictionaryImporter: Sendable {
             }
             start = end
         }
+        guard rows.isEmpty || inserted > 0 else { throw ImportError.emptyOrDamaged }
         return inserted
     }
 }

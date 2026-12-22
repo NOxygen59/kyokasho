@@ -308,7 +308,16 @@ final class DictionaryKitTests: XCTestCase {
         try assertUpdateFails([index]) // ZIP sans aucune entrée.
         try assertUpdateFails([index, ("term_bank_1.json", #"[[" ","","","",0,[],0,""]]"#)]) // Que des entrées sans mot.
         // Catalogue : l'édition suivante porte un autre titre (sa date), et l'ancienne n'est effacée qu'après un import réussi.
-        try assertUpdateFails([("index.json", #"{"title":"Test JMdict [2026-12-22]","revision":"2","format":3}"#)], with: .noEntries)
+        let dated = ("index.json", #"{"title":"Test JMdict [2026-12-22]","revision":"2","format":3}"#)
+        try assertUpdateFails([dated], with: .emptyOrDamaged)
+        // Liste de mots absente, d'une autre forme ou sans ligne lisible : des fréquences valides ne suffisent pas.
+        let meta = ("term_meta_bank_1.json", #"[["食べる","freq",1]]"#)
+        for index in [index, dated] {
+            try assertUpdateFails([index, meta], with: .emptyOrDamaged)
+            for bank in [#"{"a":1}"#, #"[{"a":1}]"#] {
+                try assertUpdateFails([index, ("term_bank_1.json", bank), meta], with: .emptyOrDamaged)
+            }
+        }
     }
 
     private func assertUpdateFails(_ files: [(String, String)], with expected: DictionaryImporter.ImportError? = nil) throws {

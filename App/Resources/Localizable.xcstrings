@@ -64332,24 +64332,24 @@
         }
       }
     },
-    "Mot sans résultat : l'app propose un dictionnaire adapté, avec sa taille.": {
+    "Sans dictionnaire actif : la fiche propose un dictionnaire adapté, avec sa taille.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mot sans résultat : l'app propose un dictionnaire adapté, avec sa taille."
+            "value": "Sans dictionnaire actif : la fiche propose un dictionnaire adapté, avec sa taille."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No result for a word: the app suggests a suitable dictionary, with its size."
+            "value": "No active dictionary: the popup suggests a suitable one, with its size."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查不到单词时：应用会推荐合适的词典并显示大小。"
+            "value": "没有启用的词典时：窗口会推荐合适的词典并显示大小。"
           }
         }
       }
@@ -64530,24 +64530,24 @@
         }
       }
     },
-    "Ce dictionnaire ne contient aucun mot : rien n'a été changé.": {
+    "Ce dictionnaire est vide ou abîmé : rien n'a été changé.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce dictionnaire ne contient aucun mot : rien n'a été changé."
+            "value": "Ce dictionnaire est vide ou abîmé : rien n'a été changé."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This dictionary has no words: nothing was changed."
+            "value": "This dictionary is empty or damaged: nothing was changed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此词典没有任何词条：未作任何更改。"
+            "value": "此词典为空或已损坏：未作任何更改。"
           }
         }
       }

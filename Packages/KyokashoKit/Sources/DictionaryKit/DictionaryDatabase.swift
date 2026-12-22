@@ -375,7 +375,15 @@ public final class DictionaryDatabase: @unchecked Sendable {
             // Un ZIP réduit à son index n'est jamais publié, même sous un titre nouveau : le catalogue efface ensuite
             // l'édition précédente, dont le titre porte une autre date.
             guard info.termCount + info.termMetaCount + info.kanjiCount + info.kanjiMetaCount > 0 else {
-                throw DictionaryImporter.ImportError.noEntries
+                throw DictionaryImporter.ImportError.emptyOrDamaged
+            }
+            // Ni une mise à jour qui a perdu tous ses mots ou tous ses kanji : des fréquences seules ne remplacent pas des définitions.
+            let base = DictionaryCatalog.baseTitle(info.title)
+            for edition in try DictionaryInfo.fetchAll(db)
+            where edition.id != info.id && edition.format != Self.provisionalFormat && DictionaryCatalog.baseTitle(edition.title) == base {
+                guard (edition.termCount == 0 || info.termCount > 0) && (edition.kanjiCount == 0 || info.kanjiCount > 0) else {
+                    throw DictionaryImporter.ImportError.emptyOrDamaged
+                }
             }
             let old = try DictionaryInfo.filter(Column("title") == info.title).fetchOne(db)
             if let old {

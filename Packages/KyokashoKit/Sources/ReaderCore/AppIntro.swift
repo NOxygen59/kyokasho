@@ -148,7 +148,7 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
             String(localized: "Retrouve la visite complète et les kits pour lire des pages scannées dans les réglages.", bundle: .main),
             String(localized: "Sur iPad, choisis le mode de sélection dans le lecteur.", bundle: .main),
             String(localized: "Dictionnaire : sans définition française, une ligne « FR » apparaît sous chaque sens anglais. Qwen propose un ou deux mots, tu gardes celui que tu veux. Il revient sur la fiche et en tête de ta carte.", bundle: .main),
-            String(localized: "Mot sans résultat : l'app propose un dictionnaire adapté, avec sa taille.", bundle: .main),
+            String(localized: "Sans dictionnaire actif : la fiche propose un dictionnaire adapté, avec sa taille.", bundle: .main),
             String(localized: "Cartes : un mot déjà en carte le dit et ouvre sa carte. Depuis une carte ou une révision, va voir la page d'origine, puis reviens.", bundle: .main),
             String(localized: "Modèles d'IA rangés par usage : lire, traduire, discuter, avec la place prise et la taille restante.", bundle: .main),
             String(localized: "Réglages : une page dit ce qui reste sur l'iPad et ce qui part en ligne. Les exports et la sauvegarde disent ce qu'ils contiennent.", bundle: .main),
