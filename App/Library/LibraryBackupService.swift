@@ -379,7 +379,7 @@ struct BackupSettingsView: View {
                     LabeledContent("Dernière sauvegarde dans ton dossier", value: last.formatted(date: .abbreviated, time: .shortened))
                 }
             } footer: {
-                Text("La sauvegarde va seulement dans le dossier que tu choisis. S'il est dans iCloud ou Google Drive, elle est aussi en ligne.")
+                Text("Si tu as choisi un dossier, la sauvegarde y est copiée. Sinon, tu choisis où l'enregistrer ou la partager. Un dossier iCloud ou Google Drive peut la synchroniser en ligne.")
             }
             Section("Ce qu'une sauvegarde remet") {
                 contents("Livres, notes, dessins, textes lus, traductions", "checkmark.circle.fill", .green)

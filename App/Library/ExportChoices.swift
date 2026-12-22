@@ -36,7 +36,7 @@ extension DocumentExport.Format {
         switch self {
         case .original where document.isComicArchive: return String(localized: "Les pages actuelles, sans les notes, dessins et surlignages ajoutés dans Kyōkasho. Le fichier CBZ lui-même n'est pas gardé.")
         case .original: return String(localized: "Les pages actuelles, sans les notes, dessins et surlignages ajoutés dans Kyōkasho.")
-        case .images: return String(localized: "Une image par page dans un fichier zip, avec surlignages et dessins. Les notes : leur repère, pas leur texte.")
+        case .images: return String(localized: "Une image par page dans un fichier zip, avec surlignages et dessins. Seuls les repères des notes ancrées apparaissent, pas le texte des notes.")
         case .cards: return String(localized: "Les cartes créées depuis ce document, sans leur historique de révision.")
         case .annotated, .markdown, .package: return detail
         }

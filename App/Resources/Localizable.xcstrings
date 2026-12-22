@@ -63342,24 +63342,24 @@
         }
       }
     },
-    "Une image par page dans un fichier zip, avec surlignages et dessins. Les notes : leur repère, pas leur texte.": {
+    "Une image par page dans un fichier zip, avec surlignages et dessins. Seuls les repères des notes ancrées apparaissent, pas le texte des notes.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une image par page dans un fichier zip, avec surlignages et dessins. Les notes : leur repère, pas leur texte."
+            "value": "Une image par page dans un fichier zip, avec surlignages et dessins. Seuls les repères des notes ancrées apparaissent, pas le texte des notes."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One image per page in a zip file, with highlights and drawings. Notes: their marker, not their text."
+            "value": "One image per page in a zip file, with highlights and drawings. Only the markers of anchored notes appear, not the text of notes."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每页一张图片，打包为 zip，含高亮和绘图。笔记仅显示标记，不含文字。"
+            "value": "每页一张图片，打包为 zip，含高亮和绘图。仅显示已锚定笔记的标记，不显示笔记文字。"
           }
         }
       }
@@ -63562,24 +63562,24 @@
         }
       }
     },
-    "La sauvegarde va seulement dans le dossier que tu choisis. S'il est dans iCloud ou Google Drive, elle est aussi en ligne.": {
+    "Si tu as choisi un dossier, la sauvegarde y est copiée. Sinon, tu choisis où l'enregistrer ou la partager. Un dossier iCloud ou Google Drive peut la synchroniser en ligne.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La sauvegarde va seulement dans le dossier que tu choisis. S'il est dans iCloud ou Google Drive, elle est aussi en ligne."
+            "value": "Si tu as choisi un dossier, la sauvegarde y est copiée. Sinon, tu choisis où l'enregistrer ou la partager. Un dossier iCloud ou Google Drive peut la synchroniser en ligne."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The backup only goes to the folder you choose. If it's in iCloud or Google Drive, it's also online."
+            "value": "If you've chosen a folder, the backup is copied there. Otherwise, you choose where to save or share it. An iCloud or Google Drive folder can sync it online."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "备份只保存到你选择的文件夹。如果该文件夹在 iCloud 或 Google Drive 中，备份也会在线。"
+            "value": "如果你已选择文件夹，备份会复制到其中。否则，由你选择保存或分享的位置。iCloud 或 Google Drive 文件夹可能会将其同步到网上。"
           }
         }
       }
