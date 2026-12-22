@@ -118,11 +118,15 @@ public struct DictionaryImporter: Sendable {
             var hasDefinitions = false
             let renderer = GlossaryRenderer()
             let files = Dictionary(media.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
-            // Une image illisible compte comme absente ; seule la première définition montrable est cherchée.
+            // Une image absente, coupée ou illisible ne compte pas ; seule la première définition montrable est cherchée. Un SVG non
+            // plus : rien ici ne prouve qu'il se dessine. Un dictionnaire fait seulement de SVG, sans aucun texte, est donc refusé.
+            let formats: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif"]
             func isImage(_ path: String) -> Bool {
-                guard let entry = files[path], let data = try? extract(entry, from: archive) else { return false }
-                if path.lowercased().hasSuffix(".svg") { return data.range(of: Data("<svg".utf8)) != nil }
-                return CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) } != nil
+                guard formats.contains((path as NSString).pathExtension.lowercased()), let entry = files[path],
+                      let data = try? extract(entry, from: archive),
+                      let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      CGImageSourceCreateImageAtIndex(source, 0, nil) != nil else { return false }
+                return CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete
             }
             for entry in termBanks {
                 try Task.checkCancellation()

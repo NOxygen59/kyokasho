@@ -337,8 +337,11 @@ final class DictionaryKitTests: XCTestCase {
         }
         for title in ["Test JMdict", "Test JMdict [2026-12-22]"] {
             for structured in [false, true] {
-                for media in [[], [("b.png", png)], [("a.png", Data())], [("a.png", Data("texte".utf8))]] as [[(String, Data)]] {
+                for media in [[], [("b.png", png)], [("a.png", Data())], [("a.png", Data("texte".utf8))], [("a.png", png.prefix(50))]] as [[(String, Data)]] {
                     try assertUpdateFails(files(title, "a.png", structured: structured, media), with: .emptyOrDamaged)
+                }
+                for svg in ["<svg", "<!-- <svg -->", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"] {
+                    try assertUpdateFails(files(title, "a.svg", structured: structured, [("a.svg", Data(svg.utf8))]), with: .emptyOrDamaged)
                 }
                 try assertUpdateFails(files(title, "", structured: structured, [("a.png", png)]), with: .emptyOrDamaged)
             }
@@ -398,6 +401,18 @@ final class DictionaryKitTests: XCTestCase {
         }
         XCTAssertEqual(try translator.findTerms("食べる").first?.definitions.first.map { GlossaryText.plain($0.glossaryJSON, limit: 50) }, "dévorer")
         XCTAssertEqual(try db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM term") }, 1, "l'ancienne version est effacée")
+    }
+
+    /// Une lecture ratée juste après une mise à jour ne fige pas les anciens identifiants : l'appel suivant réessaie.
+    func testFailedReadAfterAnUpdateIsRetried() throws {
+        let translator = Translator(database: db)
+        let old = try XCTUnwrap(translator.dictionaries().keys.first)
+        try DictionaryImporter(database: db).importDictionary(at: try FakeDictionary.make(revision: "2"))
+        try db.writer.write { try $0.execute(sql: "ALTER TABLE dictionary RENAME TO ailleurs") }
+        XCTAssertThrowsError(try translator.dictionaries())
+        try db.writer.write { try $0.execute(sql: "ALTER TABLE ailleurs RENAME TO dictionary") }
+        XCTAssertNil(try translator.dictionaries()[old])
+        XCTAssertEqual(try translator.dictionaries().count, 1)
     }
 
     /// Reste d'un arrêt brutal : masqué, puis effacé par l'import suivant. Un import en cours de ce lancement est épargné, et un

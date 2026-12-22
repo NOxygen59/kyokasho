@@ -41,6 +41,14 @@ class HoverShiftTests(unittest.TestCase):
         present = source.split("func present(text:", 1)[1]
         self.assertLess(present.index("if hover { hoverPlace = .found }"), present.index("lookupCharacterRects.first == rects.first { return }"))
 
+    def test_the_panel_closing_delay_is_not_time_on_the_word(self):
+        panel = read("App/Study/StudyPanel.swift")
+        end = panel.split("case .hoverEnd:", 1)[1].split("case .tapOutside:", 1)[0]
+        self.assertLess(end.index("lookup?.isPointerOnWord = { false }"), end.index("asyncAfter"))
+        opened = panel.split("hoverGate.opened()", 1)[1]
+        self.assertLess(opened.index("session.isPointerOnWord = { true }"), opened.index("bubble.wordRect == wordRect { return }"))
+        self.assertIn("bubble.session.isPointerOnWord = { inside }", panel)
+
     def test_highlight_follows_nested_scroll_views(self):
         self.assertIn("[$0 as? UIScrollView].compactMap { $0 } + scrolls(in: $0)", read("App/Reader/ReaderController.swift"),
                       "sans `??` : l'addition passe avant lui et la page intérieure n'était pas suivie")

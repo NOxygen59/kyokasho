@@ -155,10 +155,10 @@ public final class Translator: @unchecked Sendable {
         defer { lock.unlock() }
         let generation = database.generation
         if let dictionaryCache, databaseGeneration == generation { return dictionaryCache }
-        databaseGeneration = generation
         let all = try database.dictionaries()
         let map = Dictionary(uniqueKeysWithValues: all.compactMap { d in d.id.map { ($0, d) } })
         dictionaryCache = map
+        databaseGeneration = generation // Après la lecture : si elle échoue, l'appel suivant réessaie.
         return map
     }
 

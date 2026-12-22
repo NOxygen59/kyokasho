@@ -377,6 +377,7 @@ struct StudyTextTab: View {
             // Même mot déjà ouvert au survol : rien à refaire (évite de relancer la recherche à chaque mouvement).
             // Revenu dessus avant la fermeture différée : elle ne s'applique plus.
             hoverGate.opened()
+            session.isPointerOnWord = { true }
             if let bubble, bubble.hover, hover, bubble.wordRect == wordRect { return }
             session.start(text, hover: hover)
             pointerInBubble = false
@@ -390,6 +391,8 @@ struct StudyTextTab: View {
             }
         case .hoverEnd:
             guard bubble?.hover == true else { return }
+            // Parti du mot dès maintenant : le délai de fermeture ne compte pas comme du temps passé dessus.
+            lookup?.isPointerOnWord = { false }
             // Laisser le temps au pointeur d'entrer dans la bulle (elle est collée au mot). Si un autre mot s'ouvre
             // entre-temps, cette fermeture ne s'applique plus (RET-042, #61).
             let token = hoverGate.token
@@ -434,6 +437,7 @@ struct StudyTextTab: View {
                     Button {
                         let session = bubble.session
                         closeBubble(keepSession: true)
+                        session.isPointerOnWord = { true }
                         presentedLookup = session
                     } label: {
                         Label("Agrandir", systemImage: "arrow.up.left.and.arrow.down.right").font(.caption.weight(.semibold))
@@ -443,6 +447,7 @@ struct StudyTextTab: View {
                 }
                 .frame(width: frame.width, height: frame.height)
                 .onHover { inside in
+                    bubble.session.isPointerOnWord = { inside }
                     if inside { pointerInBubble = true } else if pointerInBubble, !bubble.session.held { closeBubble() }
                 }
                 .offset(x: frame.minX, y: frame.minY)

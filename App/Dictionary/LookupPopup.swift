@@ -55,7 +55,7 @@ final class LookupSession: ObservableObject {
     struct Match: Equatable { let request: UUID, length: Int }
     /// Fiche ouverte au survol : elle ne compte comme une consultation que si le pointeur reste sur le mot.
     private(set) var hovered = false
-    /// Dans le lecteur, la fiche reste quand le pointeur passe sur un blanc : ce temps-là ne compte pas.
+    /// Dans le lecteur et le panneau, la fiche reste quand le pointeur passe sur un blanc : ce temps-là ne compte pas.
     var isPointerOnWord: () -> Bool = { true }
 
     /// Fiche fermée, encore visible le temps de son animation : plus rien ne part pour ce mot.
