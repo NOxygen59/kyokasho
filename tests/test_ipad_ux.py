@@ -51,6 +51,8 @@ class IPadUXTests(unittest.TestCase):
         popup = (ROOT / "App/Dictionary/LookupPopup.swift").read_text()
         refresh = popup.split("func refreshAfterInstall()", 1)[1].split("\n    }\n", 1)[0]
         self.assertIn("preferredReading: startReading", refresh)
+        self.assertIn("refreshing: true", refresh)
+        self.assertIn("if !refreshing { stack.append(.loading(query)) }", popup)
         self.assertNotIn("suggestions", refresh)
         # Vide puis lecture renseignée : la clé de la traduction ne change pas.
         self.assertIn("return JapaneseHeadword(q)", popup)

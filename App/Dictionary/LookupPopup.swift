@@ -68,8 +68,7 @@ final class LookupSession: ObservableObject {
     /// Dictionnaire ajouté depuis la fiche vide : même mot, même lecture, traduction gardée.
     func refreshAfterInstall() {
         guard case .terms(let query, let results)? = current, results.isEmpty, !canGoBack else { return }
-        stack = []
-        push(query, preferredReading: startReading)
+        push(query, preferredReading: startReading, refreshing: true)
     }
 
     /// Recherche locale stricte. Aucun repli japonais, audio automatique ou appel DeepL.
@@ -102,13 +101,14 @@ final class LookupSession: ObservableObject {
         push(text, preferredReading: preferredReading)
     }
 
-    func push(_ text: String, preferredReading: String? = nil) {
+    /// `refreshing` : la page affichée reste en place jusqu'aux résultats, sans couper une traduction en cours.
+    func push(_ text: String, preferredReading: String? = nil, refreshing: Bool = false) {
         let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
         requestID = UUID()
         let request = requestID
         Diagnostics.log("Recherche dictionnaire démarrée", "lookup")
-        stack.append(.loading(query))
+        if !refreshing { stack.append(.loading(query)) }
         let depth = stack.count
         Task {
             var results = await dictionary.lookup(query)

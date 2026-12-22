@@ -137,7 +137,7 @@ contrôle (mémoire `ios16-backport-rules`). Chaque correctif est listé dans `I
 `PageTranslation` (OCRKit, sans modèle, testé) découpe le Markdown : titres, tableaux, images et retours sont recopiés, l'IA
 ne reçoit que le japonais, en lignes numérotées de 500 signes au plus par envoi. Une ligne suspecte (vide, nombre perdu,
 japonais laissé, trop courte) est refaite seule une fois ; sans réponse, elle reste en japonais. La consigne ne suppose
-aucun sujet ; le lexique n'est imposé qu'au français, et jamais à un manga. Un mot touché (`PageTranslator.forWord`, 22/12/2026) passe par Qwen3.5-4B quel que soit le réglage des pages, et `ModelSlot.acquireIfFree` refuse au lieu de remplacer un modèle en service ; donner la lecture en kana ne change pas les réponses (40 mots, Mac). `HunyuanText` enregistre Hy-MT3 auprès du
+aucun sujet ; le lexique n'est imposé qu'au français, et jamais à un manga. Un mot touché (`PageTranslator.forWord`, 22/12/2026) passe par Qwen3.5-4B quel que soit le réglage des pages (Hy-MT3 seulement si Qwen n'est pas installé), et `ModelSlot.acquireIfFree` refuse au lieu de remplacer un modèle en service ; donner la lecture en kana ne change pas les réponses (40 mots, Mac). `HunyuanText` enregistre Hy-MT3 auprès du
 chargeur commun (modèles à image), sans toucher à la façade `GLMModel`.
 
 **Qwen3-VL 4B est retiré** (17/12/2026) : plus aucun code ne le charge, `RetiredModelCleanup` efface son seul dossier au
