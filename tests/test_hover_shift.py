@@ -33,6 +33,12 @@ class HoverShiftTests(unittest.TestCase):
         self.assertLess(push.index("guard await dwelled()"), push.index("dictionary.remember("))
         self.assertIn("guard await session.dwelled() else { return }", read("App/Dictionary/LookupPopup.swift"), "DeepL aussi")
 
+    def test_presence_on_the_word_is_computed_not_remembered(self):
+        source = read("App/Reader/ReaderController.swift")
+        self.assertIn("var pointerOnWord: Bool { hoverPoint.map(isOnLookupWord) ?? true }", source)
+        present = source.split("func present(text:", 1)[1]
+        self.assertLess(present.index("if hover { hoverPoint = nil }"), present.index("lookupCharacterRects.first == rects.first { return }"))
+
     def test_replaced_document_forgets_the_old_place(self):
         source = read("App/Reader/ReaderController.swift")
         self.assertEqual(source.count("pdfView.document = "), source.count("        forgetLookupPlace()\n"))

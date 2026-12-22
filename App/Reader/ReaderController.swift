@@ -259,8 +259,11 @@ final class ReaderController: NSObject, ObservableObject {
     /// Le mot dans le repère de sa page : le surlignage suit la page quand elle défile, zoome ou tourne.
     private var lookupOnPage: (page: PDFPage, rects: [CGRect])?
     private var lookupMatchLength = 1
-    /// Le pointeur est sur le mot de la fiche, ou l'a quittée pour la lire. Un blanc de la page : non.
-    var pointerOnWord = true
+    /// Dernier point survolé dans la page depuis que le mot a été trouvé ; `nil` : pas bougé, ou parti lire la fiche.
+    var hoverPoint: CGPoint?
+    /// Calculé à la demande : le surlignage change après coup (mot reconnu en entier, page qui défile).
+    var pointerOnWord: Bool { hoverPoint.map(isOnLookupWord) ?? true }
+    func isOnLookupWord(_ point: CGPoint) -> Bool { lookupHighlight.contains { $0.insetBy(dx: -2, dy: -2).contains(point) } }
     private var lookupScrolls: [NSKeyValueObservation] = []
 
     enum OCRState: Equatable {
@@ -988,12 +991,13 @@ final class ReaderController: NSObject, ObservableObject {
 
     func present(text: String, rects: [CGRect], anchor: CGPoint, context: LookupContext, hover: Bool = false) {
         guard !lookupHeld else { return }
+        // Ce survol vient de trouver ce mot, même là où il n'est pas surligné.
+        if hover { hoverPoint = nil }
         // Même mot que celui déjà affiché (le curseur bouge un peu) : on garde le popup.
         if let current = lookupRequest, current.text == text, lookupCharacterRects.first == rects.first { return }
         lookupCharacterRects = rects
         lookupContext = context
         lookupMatchLength = 1
-        pointerOnWord = true
         lookupHighlight = Array(rects.prefix(1))
         followLookup(rects, presentedIndex: context.presentedIndex)
         let first = rects.first { !$0.isEmpty } ?? CGRect(origin: anchor, size: .zero)
