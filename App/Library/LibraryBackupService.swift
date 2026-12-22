@@ -34,6 +34,7 @@ enum LibraryBackupService {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         UserDefaults.standard.set(try url.bookmarkData(), forKey: bookmarkKey)
+        UserDefaults.standard.removeObject(forKey: lastBackupKey) // Le nouveau dossier ne contient encore rien.
     }
 
     static var lastBackup: Date? { UserDefaults.standard.object(forKey: lastBackupKey) as? Date }
@@ -392,7 +393,7 @@ struct BackupSettingsView: View {
             }
             Section {
                 LabeledContent("Dossier", value: folderName ?? String(localized: "aucun"))
-                Button(folderName == nil ? String(localized: "Choisir le dossier de sauvegarde…") : String(localized: "Changer de dossier…")) { choosing = true }
+                Button(folderName == nil ? String(localized: "Choisir le dossier de sauvegarde…") : String(localized: "Changer de dossier…")) { choosing = true }.disabled(working)
             } footer: {
                 Text("Choisis une fois un dossier dans Fichiers (sur l'iPad, iCloud Drive ou Google Drive). Les \(LibraryBackupService.keep) dernières sauvegardes y sont gardées ; seules les plus anciennes sauvegardes de Kyōkasho sont effacées, jamais tes autres fichiers.")
             }

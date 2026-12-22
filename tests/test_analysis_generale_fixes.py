@@ -19,6 +19,12 @@ class AnalysisFixesTests(unittest.TestCase):
         self.assertEqual(source.count(write), 1)
         self.assertLess(source.index("try fm.copyItem(at: zip, to: target)"), source.index(write))
 
+    def test_a_new_folder_starts_without_a_date(self):
+        source = read("App/Library/LibraryBackupService.swift")
+        choose = source.split("static func setFolder(", 1)[1].split("\n    }", 1)[0]
+        self.assertIn("removeObject(forKey: lastBackupKey)", choose)
+        self.assertIn("{ choosing = true }.disabled(working)", source)
+
     def test_old_backup_date_is_not_reused_and_errors_leave_after_a_success(self):
         self.assertNotIn('Key = "backup.lastDate"', read("App/Library/LibraryBackupService.swift"))
         self.assertIn("func addPicked() {\n        error = nil", read("App/Dictionary/LexiconHarvestView.swift"))
