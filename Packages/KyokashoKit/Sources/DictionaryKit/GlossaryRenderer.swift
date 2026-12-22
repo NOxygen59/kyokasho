@@ -198,11 +198,15 @@ public struct GlossaryRenderer: Sendable {
         return "<ol class=\"gloss\">" + rendered.map { "<li>\($0)</li>" }.joined() + "</ol>"
     }
 
-    /// La fiche montrerait-elle quelque chose ? Vrai pour un texte non blanc ou une image, jugé sur le rendu lui-même.
-    func hasVisibleGlossary(_ json: String) -> Bool {
+    /// La fiche montrerait-elle quelque chose ? Un texte non blanc, ou une image que `isImage` sait lire, jugés sur le rendu lui-même.
+    /// Le chemin donné à `isImage` est celui que cherche `MediaSchemeHandler`.
+    func hasVisibleGlossary(_ json: String, isImage: (String) -> Bool) -> Bool {
         let html = glossaryHTML(json, dictionaryId: 0)
-        return html.contains("<img") || html.replacingOccurrences(of: "<[^>]*>", with: "", options: .regularExpression)
-            .contains { !$0.isWhitespace }
+        if html.replacingOccurrences(of: "<[^>]*>", with: "", options: .regularExpression).contains(where: { !$0.isWhitespace }) { return true }
+        return html.components(separatedBy: " src=\"").dropFirst().contains { rest in
+            guard let path = URL(string: String(rest.prefix { $0 != "\"" }))?.path else { return false }
+            return isImage(String((path.removingPercentEncoding ?? path).drop { $0 == "/" }))
+        }
     }
 
     static let allowedTags: Set<String> = ["br", "ruby", "rt", "rp", "table", "thead", "tbody", "tfoot", "tr", "td", "th",

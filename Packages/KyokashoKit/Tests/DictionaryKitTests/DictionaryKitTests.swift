@@ -327,27 +327,56 @@ final class DictionaryKitTests: XCTestCase {
         }
     }
 
-    /// Une vraie définition, même structurée ou faite d'une seule image, reste admise.
-    func testVisibleGlossary() {
-        let renderer = GlossaryRenderer()
-        for json in [#"["manger"]"#, #"["", "manger"]"#, #"[{"type":"text","text":"manger"}]"#, #"[{"type":"image","path":"a.png"}]"#,
-                     #"[{"type":"structured-content","content":{"tag":"ul","content":[{"tag":"li","content":"manger"}]}}]"#,
-                     #"[{"type":"structured-content","content":{"tag":"img","path":"a.png"}}]"#] {
-            XCTAssertTrue(renderer.hasVisibleGlossary(json), json)
+    /// Dictionnaire d'images seules : admis si la fiche peut en montrer une, refusé si elles sont absentes ou illisibles.
+    func testImageOnlyDictionaryNeedsAReadableImage() throws {
+        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")!
+        func files(_ title: String, _ path: String, structured: Bool, _ media: [(String, Data)]) -> [(String, Data)] {
+            let image = structured ? #"{"type":"structured-content","content":{"tag":"img","path":"\#(path)"}}"# : #"{"type":"image","path":"\#(path)"}"#
+            return [("index.json", Data(#"{"title":"\#(title)","revision":"2","format":3}"#.utf8)),
+                    ("term_bank_1.json", Data(#"[["食べる","たべる","","",0,[\#(image)],1,""]]"#.utf8))] + media
+        }
+        for title in ["Test JMdict", "Test JMdict [2026-12-22]"] {
+            for structured in [false, true] {
+                for media in [[], [("b.png", png)], [("a.png", Data())], [("a.png", Data("texte".utf8))]] as [[(String, Data)]] {
+                    try assertUpdateFails(files(title, "a.png", structured: structured, media), with: .emptyOrDamaged)
+                }
+                try assertUpdateFails(files(title, "", structured: structured, [("a.png", png)]), with: .emptyOrDamaged)
+            }
+        }
+        for (n, structured) in [false, true].enumerated() {
+            let url = try zip(files("Images \(n)", "img/図 1.png", structured: structured, [("img/図 1.png", png)]))
+            defer { try? FileManager.default.removeItem(at: url) }
+            XCTAssertEqual(try DictionaryImporter(database: db).importDictionary(at: url).termCount, 1)
         }
     }
 
-    private func assertUpdateFails(_ files: [(String, String)], with expected: DictionaryImporter.ImportError? = nil) throws {
-        let before = try db.dictionaries()
+    /// Une vraie définition, simple ou structurée, reste admise, même à côté d'une image manquante.
+    func testVisibleGlossary() {
+        for json in [#"["manger"]"#, #"["", "manger"]"#, #"[{"type":"text","text":"manger"}]"#, #"["manger",{"type":"image","path":"a.png"}]"#,
+                     #"[{"type":"structured-content","content":{"tag":"ul","content":[{"tag":"li","content":"manger"}]}}]"#] {
+            XCTAssertTrue(GlossaryRenderer().hasVisibleGlossary(json, isImage: { _ in false }), json)
+        }
+    }
+
+    private func zip(_ files: [(String, Data)]) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".zip")
-        defer { try? FileManager.default.removeItem(at: url) }
         let archive = try Archive(url: url, accessMode: .create)
-        for (path, text) in files {
-            let data = Data(text.utf8)
+        for (path, data) in files {
             try archive.addEntry(with: path, type: .file, uncompressedSize: Int64(data.count)) { pos, size in
                 data.subdata(in: Int(pos)..<Int(pos) + size)
             }
         }
+        return url
+    }
+
+    private func assertUpdateFails(_ files: [(String, String)], with expected: DictionaryImporter.ImportError? = nil) throws {
+        try assertUpdateFails(files.map { ($0.0, Data($0.1.utf8)) }, with: expected)
+    }
+
+    private func assertUpdateFails(_ files: [(String, Data)], with expected: DictionaryImporter.ImportError? = nil) throws {
+        let before = try db.dictionaries()
+        let url = try zip(files)
+        defer { try? FileManager.default.removeItem(at: url) }
         XCTAssertThrowsError(try DictionaryImporter(database: db).importDictionary(at: url)) {
             if let expected { XCTAssertEqual($0 as? DictionaryImporter.ImportError, expected) }
         }

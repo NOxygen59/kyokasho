@@ -3,6 +3,7 @@
 
 import Foundation
 import GRDB
+import ImageIO
 import ZIPFoundation
 
 /// Importe un dictionnaire au format Yomitan (zip : index.json, term_bank_N.json,
@@ -116,6 +117,13 @@ public struct DictionaryImporter: Sendable {
 
             var hasDefinitions = false
             let renderer = GlossaryRenderer()
+            let files = Dictionary(media.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+            // Une image illisible compte comme absente ; seule la première définition montrable est cherchée.
+            func isImage(_ path: String) -> Bool {
+                guard let entry = files[path], let data = try? extract(entry, from: archive) else { return false }
+                if path.lowercased().hasSuffix(".svg") { return data.range(of: Data("<svg".utf8)) != nil }
+                return CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) } != nil
+            }
             for entry in termBanks {
                 try Task.checkCancellation()
                 report(String(localized: "Termes · \(entry.path)", bundle: .main))
@@ -138,7 +146,7 @@ public struct DictionaryImporter: Sendable {
                         sequence = row.count > 6 ? int(row[6]) : 0
                         termTags = row.count > 7 ? str(row[7]) : ""
                     }
-                    if !hasDefinitions { hasDefinitions = renderer.hasVisibleGlossary(json(glossary)) }
+                    if !hasDefinitions { hasDefinitions = renderer.hasVisibleGlossary(json(glossary), isImage: isImage) }
                     return [dictionaryId, expression, reading, str(row[2]), str(row[3]), int(row[4]),
                             json(glossary), sequence, termTags]
                 }
