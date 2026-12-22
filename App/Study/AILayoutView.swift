@@ -105,12 +105,11 @@ struct AILayoutView: View {
         // Valeurs construites localement, publiées ensemble après le contrôle d'annulation : une tâche annulée
         // (changement de page pendant la construction) ne touche ni `combined` ni `html` (revue de Codex, #78).
         let built: String, bothLanguages: Bool
-        let rotation = await reader.model.ocr.additionalRotation(documentId: reader.document.id, pageIndex: source)
         if let frenchMarkdown, !vertical {
             // Les deux langues dans la même page ; `RubyWebView` affiche celle de `french` dès le chargement.
-            let japanese = await Self.body(markdown, furigana: furigana, dictionary: dictionary, url: reader.fileURL, page: source, rotation: rotation)
+            let japanese = await Self.body(markdown, furigana: furigana, dictionary: dictionary, url: reader.fileURL, page: source)
             let translated = await Self.body(frenchMarkdown, furigana: false, french: true, dictionary: dictionary,
-                                             url: reader.fileURL, page: source, rotation: rotation)
+                                             url: reader.fileURL, page: source)
             built = FuriganaTextView.page("<div id=\"langs\" class=\"\(french ? "fr" : "ja")\"><div id=\"ja\">\(japanese)</div>"
                                           + "<div id=\"fr\">\(translated)</div></div><script>\(Self.languageSwitchScript)</script>")
             bothLanguages = true
@@ -118,7 +117,7 @@ struct AILayoutView: View {
             let showFrench = french && frenchMarkdown != nil
             built = await Self.html(showFrench ? frenchMarkdown! : markdown, furigana: furigana && !showFrench,
                                     french: showFrench, vertical: !showFrench && vertical,
-                                    dictionary: dictionary, url: reader.fileURL, page: source, rotation: rotation)
+                                    dictionary: dictionary, url: reader.fileURL, page: source)
             bothLanguages = false
         }
         // Deux corrections de suite : la première, finie après la seconde, remettait l'ancien texte.
@@ -191,17 +190,15 @@ struct AILayoutView: View {
     }
 
     static func html(_ markdown: String, furigana: Bool, french: Bool = false, vertical: Bool = false, dictionary: DictionaryModel,
-                     url: URL, page: Int, rotation: Int) async -> String {
-        FuriganaTextView.page(await body(markdown, furigana: furigana, french: french, dictionary: dictionary, url: url, page: page,
-                                         rotation: rotation),
+                     url: URL, page: Int) async -> String {
+        FuriganaTextView.page(await body(markdown, furigana: furigana, french: french, dictionary: dictionary, url: url, page: page),
                               vertical: vertical)
     }
 
     /// Blocs → HTML. Tout texte passe par `FuriganaTextView.markup` (échappé, mot entier au toucher, furigana).
     /// Chaque élément de premier niveau porte `data-b` (indice du bloc Markdown) : repère commun aux deux langues.
-    /// `rotation` : celle de la lecture ; les places des figures ont été données sur la page tournée.
     static func body(_ markdown: String, furigana: Bool, french: Bool = false, dictionary: DictionaryModel,
-                     url: URL, page: Int, rotation: Int) async -> String {
+                     url: URL, page: Int) async -> String {
         let blocks = AILayout.blocks(markdown)
         func text(_ s: String) async -> String {
             // Traduction : pas de dictionnaire japonais au toucher. En français, chaque mot ouvre sa définition dans le
@@ -226,12 +223,14 @@ struct AILayoutView: View {
             return result
         }
         // Figures : une seule image de la page, découpée hors du fil principal.
+        // shortcut: page tournée à la main puis lue, ses figures sont mal découpées ; la rotation d'aujourd'hui ne suffit pas
+        // (« Tourner et tout garder » garde l'ancienne lecture), il faudrait enregistrer celle de chaque lecture.
         let boxes = blocks.compactMap { b -> (Int, Int, Int, Int)? in
             if case .figure(let l, let t, let r, let bt) = b { return (l, t, r, bt) }
             return nil
         }
         let figures: [String] = boxes.isEmpty ? [] : await Task.detached(priority: .userInitiated) {
-            guard let image = try? PageRenderer.render(url: url, pageIndex: page, longSide: 1600, additionalRotation: rotation) else { return [] }
+            guard let image = try? PageRenderer.render(url: url, pageIndex: page, longSide: 1600) else { return [] }
             return boxes.map { figureURI(image, $0) ?? "" }
         }.value
         var body = """
