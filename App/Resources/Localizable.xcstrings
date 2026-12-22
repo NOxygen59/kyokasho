@@ -45,28 +45,6 @@
         }
       }
     },
-    "Sur iPad, choisis le mode de sélection dans le lecteur et demande à l’IA locale un mot en français à consulter dans ton dictionnaire.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sur iPad, choisis le mode de sélection dans le lecteur et demande à l’IA locale un mot en français à consulter dans ton dictionnaire."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On iPad, choose a selection mode in the reader and ask local AI for a French word to look up in your dictionary."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 iPad 阅读器中选择取词模式，让本地 AI 提供一个可在词典中查找的法语单词。"
-          }
-        }
-      }
-    },
     "Une voix naturelle pour le chat": {
       "localizations": {
         "en": {
@@ -64306,6 +64284,248 @@
           "stringUnit": {
             "state": "translated",
             "value": "本地翻译暂不可用。请稍后重试。"
+          }
+        }
+      }
+    },
+    "Sur iPad, choisis le mode de sélection dans le lecteur.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur iPad, choisis le mode de sélection dans le lecteur."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On iPad, choose the selection mode in the reader."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 iPad 上，可在阅读器中选择选择模式。"
+          }
+        }
+      }
+    },
+    "Dictionnaire : une ligne « FR » sous chaque sens anglais. Qwen propose deux mots, tu gardes celui que tu veux. Il revient sur la fiche et en tête de ta carte.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionnaire : une ligne « FR » sous chaque sens anglais. Qwen propose deux mots, tu gardes celui que tu veux. Il revient sur la fiche et en tête de ta carte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionary: an “FR” line under each English sense. Qwen suggests two words and you keep the one you want. It comes back in the popup and at the top of your card."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词典：每个英文释义下新增“FR”一行。Qwen 提供两个词，由你选择保留哪一个。它会再次显示在词条窗口和卡片顶部。"
+          }
+        }
+      }
+    },
+    "Mot sans résultat : l'app propose un dictionnaire adapté, avec sa taille.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mot sans résultat : l'app propose un dictionnaire adapté, avec sa taille."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No result for a word: the app suggests a suitable dictionary, with its size."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查不到单词时：应用会推荐合适的词典并显示大小。"
+          }
+        }
+      }
+    },
+    "Cartes : un mot déjà en carte le dit et ouvre sa carte. Depuis une carte ou une révision, va voir la page d'origine, puis reviens.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartes : un mot déjà en carte le dit et ouvre sa carte. Depuis une carte ou une révision, va voir la page d'origine, puis reviens."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards: a word that already has a card says so and opens it. From a card or a review, go to the original page, then come back."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡片：已有卡片的单词会提示并可打开卡片。可从卡片或复习中查看原页面，然后返回。"
+          }
+        }
+      }
+    },
+    "Modèles d'IA rangés par usage : lire, traduire, discuter, avec la place prise et la taille restante.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèles d'IA rangés par usage : lire, traduire, discuter, avec la place prise et la taille restante."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI models sorted by use: read, translate, chat, with the space used and the size left to download."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 模型按用途分类：阅读、翻译、聊天，并显示已占空间和剩余下载大小。"
+          }
+        }
+      }
+    },
+    "Réglages : une page dit ce qui reste sur l'iPad et ce qui part en ligne. Les exports et la sauvegarde disent ce qu'ils contiennent.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages : une page dit ce qui reste sur l'iPad et ce qui part en ligne. Les exports et la sauvegarde disent ce qu'ils contiennent."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings: one page says what stays on the iPad and what goes online. Exports and backups say what they contain."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置：新增页面说明哪些内容留在 iPad 上、哪些会联网。导出和备份会说明其内容。"
+          }
+        }
+      }
+    },
+    "Survol avec Maj : la fiche reste stable sur un même mot, le surlignage suit la page et les mots juste balayés ne vont plus dans l'historique.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Survol avec Maj : la fiche reste stable sur un même mot, le surlignage suit la page et les mots juste balayés ne vont plus dans l'historique."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hovering with Shift: the popup stays stable on the same word, the highlight follows the page, and words you only pass over no longer go into the history."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按住 Shift 悬停：停在同一单词上时窗口保持稳定，高亮随页面移动，仅划过的单词不再进入历史记录。"
+          }
+        }
+      }
+    },
+    "Dictionnaires : une mise à jour ratée ou vide ne remplace plus le dictionnaire installé.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionnaires : une mise à jour ratée ou vide ne remplace plus le dictionnaire installé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionaries: a failed or empty update no longer replaces the installed dictionary."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词典：失败或空的更新不再替换已安装的词典。"
+          }
+        }
+      }
+    },
+    "Sauvegarde : des dossiers vides ne bloquent plus une restauration, et la date affichée est celle de la dernière copie réussie dans ton dossier.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauvegarde : des dossiers vides ne bloquent plus une restauration, et la date affichée est celle de la dernière copie réussie dans ton dossier."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup: empty folders no longer block a restore, and the date shown is that of the last successful copy in your folder."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份：空文件夹不再阻止恢复，显示的日期为上次成功复制到你文件夹的日期。"
+          }
+        }
+      }
+    },
+    "Fiche ou carte devenue blanche quand iOS libère de la mémoire : elle se recharge.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fiche ou carte devenue blanche quand iOS libère de la mémoire : elle se recharge."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Popup or card gone blank when iOS frees memory: it reloads."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS 释放内存导致窗口或卡片变空白时，会重新加载。"
+          }
+        }
+      }
+    },
+    "Ancien outil de nettoyage de page : son fichier est effacé au premier lancement. « Papier blanc » et « Noir et blanc net » restent.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancien outil de nettoyage de page : son fichier est effacé au premier lancement. « Papier blanc » et « Noir et blanc net » restent."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Old page clean-up tool: its file is deleted on first launch. “White paper” and “Sharp black and white” stay."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧的页面清理工具：首次启动时删除其文件。“白纸”和“清晰黑白”仍保留。"
           }
         }
       }
