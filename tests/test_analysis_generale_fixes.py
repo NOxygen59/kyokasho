@@ -81,6 +81,8 @@ class RetiredToolsTests(unittest.TestCase):
             if path.name not in kept:
                 self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?i)de-?gan\b", path.name)
         self.assertIn("return Method(rawValue: raw) ?? .color", read("App/Reader/ScanSharpening.swift"), "ancien réglage « degan »")
+        settings = read("App/Settings/SettingsView.swift")
+        self.assertEqual(settings.count("downloads.installed.contains(ModelSpec.ovisocr2.id)"), 2, "ancien lecteur : seulement s'il est installé")
         for path in ROOT.glob("App/Library/*.swift"):
             self.assertNotRegex(path.read_text(encoding="utf-8"), r'"[^"\n]*(OvisOCR2|corrections Ovis|Qwen3-VL)', path.name)
 

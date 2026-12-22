@@ -435,6 +435,7 @@ struct OCRAdvancedSettingsView: View {
 }
 
 struct AboutView: View {
+    @ObservedObject private var downloads = ModelDownloads.shared
     @ObservedObject private var update = AppUpdate.shared
     @Environment(\.openURL) private var openURL
 
@@ -475,7 +476,13 @@ struct AboutView: View {
             Section("IA locale (MLX)") {
                 credit(String(localized: "MLX / mlx-swift-lm (fork iOS 16)"), "Apple · NOxygen59", "MIT", "https://github.com/NOxygen59/mlx-swift-lm")
                 credit(String(localized: "swift-transformers (tokenizers)"), "Hugging Face", "Apache-2.0", "https://github.com/huggingface/swift-transformers")
-                credit(String(localized: "OvisOCR2 (modèle téléchargé)"), "ATH-MaaS · conversion MLX tokimoa", "Apache-2.0", "https://huggingface.co/ATH-MaaS/OvisOCR2")
+                if downloads.installed.contains(ModelSpec.ovisocr2.id) {
+                    credit(String(localized: "OvisOCR2 (modèle téléchargé)"), "ATH-MaaS · conversion MLX tokimoa", "Apache-2.0", "https://huggingface.co/ATH-MaaS/OvisOCR2")
+                }
+                // Modèles proposés aujourd'hui : auteur et licence viennent de leur fiche.
+                ForEach(ModelSpec.duoModels + [.hymt3, .supertonic]) { spec in
+                    if let page = spec.homepage { credit(spec.title, spec.license, page.absoluteString) }
+                }
                 credit(String(localized: "Qwen3.5-4B (chat, modèle téléchargé)"), "Alibaba Qwen · conversion mlx-community", "Apache-2.0", "https://huggingface.co/Qwen/Qwen3.5-4B")
             }
             Section("Analyseur japonais") {
@@ -505,9 +512,13 @@ struct AboutView: View {
     }
 
     private func credit(_ name: String, _ author: String, _ license: String, _ url: String) -> some View {
+        credit(name, String(localized: "\(author) — licence \(license)"), url)
+    }
+
+    private func credit(_ name: String, _ terms: String, _ url: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Link(name, destination: URL(string: url)!).font(.body.bold())
-            Text("\(author) — licence \(license)").font(.caption).foregroundStyle(.secondary)
+            Text(terms).font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -552,8 +563,9 @@ struct TranslationSettingsSection: View {
     }
 }
 
-/// Tous les modèles à télécharger (OCR, netteté des scans), avec leurs liens.
+/// Tous les modèles à télécharger, avec leurs liens.
 struct ModelsView: View {
+    @ObservedObject private var downloads = ModelDownloads.shared
     @AppStorage(AITaskPill.visibleKey) private var showAIBadges = true
     @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
 
@@ -572,7 +584,7 @@ struct ModelsView: View {
             }
             Section {
                 // Recette 1.5.8 (3.3) : les modèles importés ont aussi leur page (chat, mémoire), mode propriétaire ouvert.
-                ForEach(ModelSpec.duoModels + [.ovisocr2, .hymt3, .qwen35chat4b, .glmocr, .ndlocr, .ppocr5] + (ownerUnlocked ? LocalModels.specs() : [])) { spec in
+                ForEach(ModelSpec.duoModels + (downloads.installed.contains(ModelSpec.ovisocr2.id) ? [.ovisocr2] : []) + [.hymt3, .qwen35chat4b, .glmocr, .ndlocr, .ppocr5] + (ownerUnlocked ? LocalModels.specs() : [])) { spec in
                     NavigationLink { AIModelDetailView(spec: spec) } label: { Text(spec.title) }
                 }
             } header: {
