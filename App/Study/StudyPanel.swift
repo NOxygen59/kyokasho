@@ -229,6 +229,9 @@ struct StudyTextTab: View {
                     case (_, _) where !query.isEmpty && reader.ocrPage != nil:
                         PageSearchResults(matches: matches)
                     case (let page?, _):
+                        #if os(iOS) && !targetEnvironment(macCatalyst)
+                        OCRDictionaryCard(dictionary: model.dictionary)
+                        #endif
                         if let layoutError, formatted {
                             Text(layoutError).font(.caption).foregroundStyle(Atelier.textTertiary)
                         }
@@ -265,9 +268,17 @@ struct StudyTextTab: View {
                         }
                         translationBlock(for: page.text)
                     default:
+                        #if os(iOS) && !targetEnvironment(macCatalyst)
+                        OCRStateCard(icon: "text.viewfinder", title: "Page pas encore lue",
+                                     detail: "Le texte de cette page n'a pas été reconnu.") {
+                            Button("Lire la page") { reader.runOCR() }
+                                .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
+                        }
+                        #else
                         Text("La page n'a pas encore été lue.").foregroundStyle(Atelier.textSecondary)
                         Button { reader.runOCR() } label: { Label("Lire la page", systemImage: "text.viewfinder") }
                             .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
+                        #endif
                     }
                     documentOCRRow
                 }
@@ -388,7 +399,7 @@ struct StudyTextTab: View {
 
     /// Ferme la bulle ; `keepSession` quand la vue agrandie reprend la même session.
     private func closeBubble(keepSession: Bool = false) {
-        guard bubble != nil else { return }
+        guard let open = bubble, !open.session.presenting else { return }
         withAnimation(bubbleAnimation) { bubble = nil }
         pointerInBubble = false
         hoverReset &+= 1

@@ -44,6 +44,9 @@ final class LookupSession: ObservableObject {
     /// Mot reconnu sur la page (pour surligner le texte touché).
     @Published private(set) var matchedLength = 0
 
+    /// Catalogue ou sélecteur de fichiers ouvert depuis la fiche : le survol et Maj ne doivent pas la fermer dessous.
+    var presenting = false
+
     init(dictionary: DictionaryModel) {
         self.dictionary = dictionary
     }
@@ -200,6 +203,7 @@ struct LookupPopup: View {
     @State private var toast: String?
     #if os(iOS) && !targetEnvironment(macCatalyst)
     @State private var catalog = false
+    @State private var importer = false
     #endif
     @ObservedObject private var translations = DefinitionTranslations.shared
     @ObservedObject private var deepl = DeepLService.shared
@@ -276,18 +280,17 @@ struct LookupPopup: View {
             }
             #endif
             if !dictionaryModel.hasLookupDictionaries {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                MissingDictionaryView(word: session.current?.title ?? "", catalog: $catalog, importer: $importer)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                #else
                 VStack(spacing: 8) {
                     Text("Aucun dictionnaire").font(.headline).foregroundStyle(Atelier.textPrimary)
-                    #if os(iOS) && !targetEnvironment(macCatalyst)
-                    Button("Choisir dans le catalogue") { catalog = true }
-                        .buttonStyle(.borderedProminent)
-                    Text("Tu peux aussi importer un fichier Yomitan dans les réglages.").font(.footnote)
-                    #else
                     Text("Importe un dictionnaire Yomitan (.zip) dans Réglages → Japonais et révision → Dictionnaires.")
                         .multilineTextAlignment(.center).foregroundStyle(Atelier.textSecondary)
-                    #endif
                 }
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                #endif
             } else {
                 LookupWebView(html: pageHTML,
                               mediaRoot: dictionaryModel.database?.mediaRoot) { message in
@@ -311,9 +314,20 @@ struct LookupPopup: View {
         .sheet(isPresented: $catalog) {
             NavigationStack {
                 DictionaryCatalogView()
+                    // Un seul import à la fois : le ZIP en cours finit d'abord.
+                    .disabled(dictionaryModel.importState != nil)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Terminé") { catalog = false } } }
             }.environmentObject(dictionaryModel)
         }
+        .fileImporter(isPresented: $importer, allowedContentTypes: [.zip], allowsMultipleSelection: true) { result in
+            switch result {
+            case .success(let urls): dictionaryModel.importDictionaries(urls)
+            case .failure(let error) where (error as? CocoaError)?.code == .userCancelled: break
+            case .failure(let error): dictionaryModel.lastError = error.localizedDescription
+            }
+        }
+        .onChange(of: catalog || importer) { session.presenting = $0 }
+        .onDisappear { session.presenting = false }
         #endif
         .animation(.easeOut(duration: 0.2), value: toast)
         // Traduction automatique (option) du premier mot anglais pas encore traduit.

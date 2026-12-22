@@ -63,6 +63,39 @@ class IPadUXTests(unittest.TestCase):
         tap = navigation.split("func handlePencilTap", 1)[1].split("\n    }\n", 1)[0]
         self.assertLess(tap.index("tapLookupGeneration += 1"), tap.index("tapGeneration: generation"))
 
+    def test_word_without_dictionary_offers_sizes_zip_and_catalogue(self):
+        missing = (ROOT / "App/Dictionary/MissingDictionaryView.swift").read_text()
+        popup = (ROOT / "App/Dictionary/LookupPopup.swift").read_text()
+        for wanted in ['"jmdict-fr", "jitendex"', "entry.approxBytes", "service.install(entry, model: model)",
+                       "service.errors[entry.id]", "model.lastError", "model.cancelImport()", "service.cancel()"]:
+            self.assertIn(wanted, missing)
+        # Présentés par la fiche : la vue sans dictionnaire disparaît dès que l'un d'eux répond.
+        self.assertNotIn(".sheet(", missing)
+        self.assertNotIn(".fileImporter(", missing)
+        self.assertIn(".fileImporter(isPresented: $importer", popup)
+
+    def test_nothing_closes_the_card_under_its_file_picker(self):
+        popup = (ROOT / "App/Dictionary/LookupPopup.swift").read_text()
+        panel = (ROOT / "App/Study/StudyPanel.swift").read_text()
+        screen = (ROOT / "App/Reader/ReaderScreen.swift").read_text()
+        self.assertIn(".onChange(of: catalog || importer) { session.presenting = $0 }", popup)
+        self.assertIn("guard let open = bubble, !open.session.presenting else { return }", panel)
+        self.assertIn("!lookup.presenting, HoverLookupMode.closesOnShiftRelease", screen)
+
+    def test_ocr_window_has_one_action_per_missing_piece(self):
+        cards = (ROOT / "App/Study/OCRStateCards.swift").read_text()
+        self.assertIn("if !dictionary.hasLookupDictionaries {", cards)
+        self.assertIn("downloads.start(spec)", cards)
+        self.assertIn("downloads.errors[spec.id]", cards)
+        self.assertIn("OCRDictionaryCard(dictionary: model.dictionary)", (ROOT / "App/Study/StudyPanel.swift").read_text())
+        bar = (ROOT / "App/Study/AILayoutView.swift").read_text()
+        self.assertIn("OCRTranslatorCard()", bar)
+        self.assertIn("@ObservedObject private var downloads = ModelDownloads.shared", bar)
+
+    def test_cancelled_import_is_not_an_error(self):
+        missing = (ROOT / "App/Dictionary/MissingDictionaryView.swift").read_text()
+        self.assertIn("if finished, cancelled { model.lastError = nil; cancelled = false }", missing)
+
     @unittest.skipUnless(shutil.which("node"), "Node requis pour le script WebKit")
     def test_glossary_hit_testing(self):
         subprocess.run(["node", "tests/glossary_hit_testing.cjs"], cwd=ROOT, check=True)

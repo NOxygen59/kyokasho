@@ -436,6 +436,10 @@ struct AILayoutLanguageBar: View {
     @AppStorage("study.translationLanguage") private var language = TranslationLanguage.french.rawValue
     @State private var markdown: String?
     @State private var hasFrench = false
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    // Le bouton « Traduire » remplace la carte dès que le modèle est installé.
+    @ObservedObject private var downloads = ModelDownloads.shared
+    #endif
     private var target: TranslationLanguage { TranslationLanguage(rawValue: language) ?? .french }
 
     private var source: Int { reader.focusSource }
@@ -499,10 +503,14 @@ struct AILayoutLanguageBar: View {
             }
         } else {
             // Sans traducteur ni traduction gardée : un message plutôt qu'une barre vide.
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            OCRTranslatorCard()
+            #else
             Label("Traduction hors ligne : télécharge un traducteur dans Réglages → IA et texte des pages → IA et outils hors ligne.",
                   systemImage: "character.bubble")
                 .font(.caption)
                 .foregroundStyle(Atelier.textTertiary)
+            #endif
         }
     }
 

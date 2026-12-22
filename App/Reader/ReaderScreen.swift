@@ -373,7 +373,7 @@ struct ReaderScreen: View {
         .onChange(of: lookup.matchedLength) { reader.setLookupMatchLength($0) }
         .onChange(of: shift.pressed) { pressed in
             // Bulle ouverte au survol avec Maj seule : relâcher Maj la ferme, comme dans le panneau Texte (RET-021, #24).
-            if !pressed, HoverLookupMode.closesOnShiftRelease(toggleOn: reader.hoverLookup,
+            if !pressed, !lookup.presenting, HoverLookupMode.closesOnShiftRelease(toggleOn: reader.hoverLookup,
                                                              openedByShiftOnly: reader.lookupOpenedByShiftOnly,
                                                              bubbleOpen: reader.lookupRequest != nil) {
                 reader.endLookup()

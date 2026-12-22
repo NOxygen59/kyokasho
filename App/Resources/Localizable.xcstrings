@@ -3839,6 +3839,28 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "OCR 文本窗口：轻点其栏中的图标即可放在左侧或右侧（也可在设置中选择）。" } }
       }
     },
+    "Le texte de cette page n'a pas été reconnu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This page's text hasn't been recognized."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le texte de cette page n'a pas été reconnu."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此页的文字尚未识别。"
+          }
+        }
+      }
+    },
     "Le texte de l'app suit la taille de texte d'iOS, jusqu'au premier cran Accessibilité.": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "The app's text follows the iOS text size, up to the first Accessibility step." } },
@@ -9270,6 +9292,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "若要同时查看此页的其他词语，请安装或启用词典（设置 → 日语与复习 → 词典）。"
+          }
+        }
+      }
+    },
+    "Qwen3.5-4B n'est pas installé.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qwen3.5-4B isn't installed."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qwen3.5-4B n'est pas installé."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未安装 Qwen3.5-4B。"
           }
         }
       }
@@ -15236,6 +15280,28 @@
         }
       }
     },
+    "1,2 Go une fois installé": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1.2 GB once installed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1,2 Go une fois installé"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装后占用 1.2 GB"
+          }
+        }
+      }
+    },
     "1. github.com → Settings → Developer settings → GitHub Apps → New GitHub App.\n2. Nom : « Kyokasho Updater », Homepage : l'adresse de ton dépôt. Webhook : décocher « Active ».\n3. Cocher « Enable Device Flow ». Décocher « Expire user authorization tokens ».\n4. Permissions → Repository → Contents : Read-only. Rien d'autre.\n5. « Only on this account » → Create. Puis Install App → Only select repositories → kyokasho.\n6. Copier le « Client ID » ici, puis « Se connecter ».": {
       "localizations": {
         "en": {
@@ -15716,6 +15782,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "启用 Google Drive API"
+          }
+        }
+      }
+    },
+    "Activer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用"
           }
         }
       }
@@ -22466,6 +22554,28 @@
         }
       }
     },
+    "Choisir un dictionnaire": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a dictionary"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir un dictionnaire"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择词典"
+          }
+        }
+      }
+    },
     "Choisir un préréglage": {
       "localizations": {
         "en": {
@@ -22770,6 +22880,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "在聊天中选择模型。打开时加载，离开对话时卸载。"
+          }
+        }
+      }
+    },
+    "Choisis un dictionnaire pour lire ce mot.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a dictionary to look up this word."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisis un dictionnaire pour lire ce mot."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择一本词典来查看这个词。"
           }
         }
       }
@@ -32806,6 +32938,28 @@
         }
       }
     },
+    "Importer mon ZIP": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import my ZIP"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer mon ZIP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入我的 ZIP"
+          }
+        }
+      }
+    },
     "Importer un glossaire (CSV, texte)": {
       "localizations": {
         "en": {
@@ -33132,6 +33286,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "安装整个目录？"
+          }
+        }
+      }
+    },
+    "Installer · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install · %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装 · %@"
           }
         }
       }
@@ -35644,6 +35820,28 @@
         }
       }
     },
+    "Le texte est lu, mais les mots n'ont pas de fiche.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The text has been read, but words have no entries."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le texte est lu, mais les mots n'ont pas de fiche."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字已识别，但没有词条可查。"
+          }
+        }
+      }
+    },
     "Le texte exact de l'image. Espaces et retours à la ligne ne comptent pas dans l'erreur.": {
       "localizations": {
         "en": {
@@ -36498,6 +36696,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "两者"
+          }
+        }
+      }
+    },
+    "Les dictionnaires n'ont pas pu être ouverts. Relance l'app.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The dictionaries couldn't be opened. Restart the app."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les dictionnaires n'ont pas pu être ouverts. Relance l'app."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开词典。请重新启动 App。"
           }
         }
       }
@@ -42508,6 +42728,28 @@
         }
       }
     },
+    "Page pas encore lue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page not read yet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page pas encore lue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面尚未识别"
+          }
+        }
+      }
+    },
     "Page pas encore lue par l'OCR.": {
       "localizations": {
         "en": {
@@ -44528,6 +44770,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "另有 %@ 的旧记录，计入主页总时间，无明细。"
+          }
+        }
+      }
+    },
+    "Plus complet, en anglais": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More complete, in English"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus complet, en anglais"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更完整，英语释义"
           }
         }
       }
@@ -53046,6 +53310,28 @@
         }
       }
     },
+    "Tout le catalogue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full catalogue"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout le catalogue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整目录"
+          }
+        }
+      }
+    },
     "Tout le document": {
       "localizations": {
         "en": {
@@ -53328,6 +53614,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "法语翻译"
+          }
+        }
+      }
+    },
+    "Traduction locale absente": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local translation missing"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduction locale absente"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缺少本地翻译"
           }
         }
       }
