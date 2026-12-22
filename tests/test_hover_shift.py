@@ -41,6 +41,10 @@ class HoverShiftTests(unittest.TestCase):
         present = source.split("func present(text:", 1)[1]
         self.assertLess(present.index("if hover { hoverPlace = .found }"), present.index("lookupCharacterRects.first == rects.first { return }"))
 
+    def test_highlight_follows_nested_scroll_views(self):
+        self.assertIn("[$0 as? UIScrollView].compactMap { $0 } + scrolls(in: $0)", read("App/Reader/ReaderController.swift"),
+                      "sans `??` : l'addition passe avant lui et la page intérieure n'était pas suivie")
+
     def test_replaced_document_forgets_the_old_place(self):
         source = read("App/Reader/ReaderController.swift")
         self.assertEqual(source.count("pdfView.document = "), source.count("        forgetLookupPlace()\n"))

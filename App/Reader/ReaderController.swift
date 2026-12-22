@@ -1039,7 +1039,8 @@ final class ReaderController: NSObject, ObservableObject {
         }
         guard lookupScrolls.isEmpty else { return }
         func scrolls(in view: UIView) -> [UIScrollView] {
-            view.subviews.flatMap { ($0 as? UIScrollView).map { [$0] } ?? [] + scrolls(in: $0) }
+            // Imbriquées en page simple avec glissement : celle qui tourne les pages, et celle qui défile dans chacune.
+            view.subviews.flatMap { [$0 as? UIScrollView].compactMap { $0 } + scrolls(in: $0) }
         }
         lookupScrolls = scrolls(in: pdfView).map { scroll in
             scroll.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.reprojectLookup() } }
