@@ -289,6 +289,8 @@ struct StudyTextTab: View {
             }
         }
         .overlay(alignment: .bottomTrailing) { copyButton }
+        // Les résultats de la page quittée ne restent pas affichés pendant la nouvelle recherche.
+        .onChange(of: reader.focusSource) { _ in matches = [] }
         .task(id: "\(query)|\(reader.focusSource)|\(reader.ocrPage?.hashValue ?? 0)") {
             guard let page = reader.ocrPage, !query.isEmpty else { matches = []; return }
             try? await Task.sleep(nanoseconds: 150_000_000)

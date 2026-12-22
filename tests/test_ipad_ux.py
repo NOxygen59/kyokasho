@@ -204,7 +204,19 @@ class IPadUXTests(unittest.TestCase):
         self.assertIn("self.fitHeight(view)", observer)
         check = web.split("private func checkOverflow(", 1)[1].split("func applyScrollPolicy(", 1)[0]
         self.assertIn("CGFloat(sizes[0]) > self.cssHeight + 1", check)
+        self.assertIn("guard taller || abs(", check)
+        self.assertIn("!web.scrollView.isZooming, !web.scrollView.isZoomBouncing", check)
         self.assertIn("overflowCheck?.cancel()", web.split("func detachScrollPolicy(", 1)[1][:120])
+
+    def test_page_layout_shows_the_latest_text_and_its_own_figures(self):
+        layout = (ROOT / "App/Study/AILayoutView.swift").read_text()
+        load = layout.split("private func load() async {", 1)[1].split("static let languageSwitchScript", 1)[0]
+        self.assertIn("let token = loads.advance()", load)
+        self.assertLess(load.index("loads.isCurrent(token)"), load.index("html = built"))
+        self.assertEqual(load.count("rotation: rotation"), 3)
+        self.assertIn("longSide: 1600, additionalRotation: rotation", layout)
+        panel = (ROOT / "App/Study/StudyPanel.swift").read_text()
+        self.assertIn(".onChange(of: reader.focusSource) { _ in matches = [] }", panel)
 
     def test_update_banner_reports_only_its_own_failures(self):
         banner = (ROOT / "App/Dictionary/DictionaryUpdateBanner.swift").read_text()

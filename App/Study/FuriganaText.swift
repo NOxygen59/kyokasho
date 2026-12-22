@@ -442,10 +442,15 @@ struct RubyWebView: UIViewRepresentable {
                 guard let self, let web else { return }
                 let token = self.switchGeneration.value
                 web.evaluateJavaScript("[document.documentElement.scrollHeight,document.documentElement.clientHeight]") { [weak self, weak web] result, _ in
-                    guard let self, let web, self.switchGeneration.isCurrent(token), let sizes = result as? [Double], sizes.count == 2,
-                          sizes[0] > sizes[1] + 1, CGFloat(sizes[0]) > self.cssHeight + 1 else { return }
-                    Diagnostics.log("Texte OCR plus haut que mesuré : \(Int(sizes[0])) au lieu de \(Int(self.cssHeight))", "ocr-scroll")
-                    self.cssHeight = CGFloat(sizes[0])
+                    // Pincement commencé entre-temps : la vue ne change pas de taille sous les doigts, `pinchChanged` reprend après.
+                    guard let self, let web, !web.scrollView.isZooming, !web.scrollView.isZoomBouncing,
+                          self.switchGeneration.isCurrent(token), let sizes = result as? [Double], sizes.count == 2,
+                          sizes[0] > sizes[1] + 1 else { return }
+                    let taller = CGFloat(sizes[0]) > self.cssHeight + 1
+                    // Hauteur juste mais cadre posé avec un ancien zoom : à reposer aussi. Déjà demandé : rien, sinon sans fin.
+                    guard taller || abs((self.cssHeight * web.scrollView.zoomScale).rounded(.up) - self.parent.height) > 1 else { return }
+                    Diagnostics.log("Texte OCR plus haut que son cadre : \(Int(sizes[0])), mesuré \(Int(self.cssHeight))", "ocr-scroll")
+                    if taller { self.cssHeight = CGFloat(sizes[0]) }
                     self.fitHeight(web)
                 }
             }

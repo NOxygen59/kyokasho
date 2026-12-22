@@ -4,6 +4,7 @@
 import DictionaryKit
 import GLMOCRKit
 import OCRKit
+import ReaderCore
 import SwiftUI
 import UIKit
 
@@ -36,6 +37,8 @@ struct AILayoutView: View {
     @State private var confirmingRedo = false
     /// Page dont `html` est le texte. Reconstruire la même page garde la vue web (et son processus) au lieu de la recréer.
     @State private var shownKey = ""
+    /// Numéro du dernier chargement : une correction en lance un à part, que rien n'annule.
+    @State private var loads = LatestGeneration()
 
     private var source: Int { reader.focusSource }
 
@@ -91,6 +94,7 @@ struct AILayoutView: View {
     }
 
     private func load() async {
+        let token = loads.advance()
         markdown = DocumentAITextStore.read(documentId: reader.document.id, reader: ModelSpec.ovisocr2.id, page: source)
         frenchMarkdown = DocumentAITextStore.read(documentId: reader.document.id, reader: language, page: source)
         let key = "\(reader.document.id)|\(source)"
@@ -101,11 +105,12 @@ struct AILayoutView: View {
         // Valeurs construites localement, publiées ensemble après le contrôle d'annulation : une tâche annulée
         // (changement de page pendant la construction) ne touche ni `combined` ni `html` (revue de Codex, #78).
         let built: String, bothLanguages: Bool
+        let rotation = await reader.model.ocr.additionalRotation(documentId: reader.document.id, pageIndex: source)
         if let frenchMarkdown, !vertical {
             // Les deux langues dans la même page ; `RubyWebView` affiche celle de `french` dès le chargement.
-            let japanese = await Self.body(markdown, furigana: furigana, dictionary: dictionary, url: reader.fileURL, page: source)
+            let japanese = await Self.body(markdown, furigana: furigana, dictionary: dictionary, url: reader.fileURL, page: source, rotation: rotation)
             let translated = await Self.body(frenchMarkdown, furigana: false, french: true, dictionary: dictionary,
-                                             url: reader.fileURL, page: source)
+                                             url: reader.fileURL, page: source, rotation: rotation)
             built = FuriganaTextView.page("<div id=\"langs\" class=\"\(french ? "fr" : "ja")\"><div id=\"ja\">\(japanese)</div>"
                                           + "<div id=\"fr\">\(translated)</div></div><script>\(Self.languageSwitchScript)</script>")
             bothLanguages = true
@@ -113,10 +118,11 @@ struct AILayoutView: View {
             let showFrench = french && frenchMarkdown != nil
             built = await Self.html(showFrench ? frenchMarkdown! : markdown, furigana: furigana && !showFrench,
                                     french: showFrench, vertical: !showFrench && vertical,
-                                    dictionary: dictionary, url: reader.fileURL, page: source)
+                                    dictionary: dictionary, url: reader.fileURL, page: source, rotation: rotation)
             bothLanguages = false
         }
-        guard !Task.isCancelled else { return }
+        // Deux corrections de suite : la première, finie après la seconde, remettait l'ancien texte.
+        guard !Task.isCancelled, loads.isCurrent(token) else { return }
         combined = bothLanguages
         html = built
     }
@@ -185,15 +191,17 @@ struct AILayoutView: View {
     }
 
     static func html(_ markdown: String, furigana: Bool, french: Bool = false, vertical: Bool = false, dictionary: DictionaryModel,
-                     url: URL, page: Int) async -> String {
-        FuriganaTextView.page(await body(markdown, furigana: furigana, french: french, dictionary: dictionary, url: url, page: page),
+                     url: URL, page: Int, rotation: Int) async -> String {
+        FuriganaTextView.page(await body(markdown, furigana: furigana, french: french, dictionary: dictionary, url: url, page: page,
+                                         rotation: rotation),
                               vertical: vertical)
     }
 
     /// Blocs → HTML. Tout texte passe par `FuriganaTextView.markup` (échappé, mot entier au toucher, furigana).
     /// Chaque élément de premier niveau porte `data-b` (indice du bloc Markdown) : repère commun aux deux langues.
+    /// `rotation` : celle de la lecture ; les places des figures ont été données sur la page tournée.
     static func body(_ markdown: String, furigana: Bool, french: Bool = false, dictionary: DictionaryModel,
-                     url: URL, page: Int) async -> String {
+                     url: URL, page: Int, rotation: Int) async -> String {
         let blocks = AILayout.blocks(markdown)
         func text(_ s: String) async -> String {
             // Traduction : pas de dictionnaire japonais au toucher. En français, chaque mot ouvre sa définition dans le
@@ -223,7 +231,7 @@ struct AILayoutView: View {
             return nil
         }
         let figures: [String] = boxes.isEmpty ? [] : await Task.detached(priority: .userInitiated) {
-            guard let image = try? PageRenderer.render(url: url, pageIndex: page, longSide: 1600) else { return [] }
+            guard let image = try? PageRenderer.render(url: url, pageIndex: page, longSide: 1600, additionalRotation: rotation) else { return [] }
             return boxes.map { figureURI(image, $0) ?? "" }
         }.value
         var body = """
