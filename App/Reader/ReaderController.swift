@@ -259,6 +259,8 @@ final class ReaderController: NSObject, ObservableObject {
     /// Le mot dans le repère de sa page : le surlignage suit la page quand elle défile, zoome ou tourne.
     private var lookupOnPage: (page: PDFPage, rects: [CGRect])?
     private var lookupMatchLength = 1
+    /// Le pointeur est sur le mot de la fiche, ou l'a quittée pour la lire. Un blanc de la page : non.
+    var pointerOnWord = true
     private var lookupScrolls: [NSKeyValueObservation] = []
 
     enum OCRState: Equatable {
@@ -762,6 +764,7 @@ final class ReaderController: NSObject, ObservableObject {
         #endif
         pdfView.pageOverlayViewProvider = overlays ? ink : nil
         pdfView.document = pdf
+        forgetLookupPlace()
         // E4 L9 : PDF de la construction propriétaire adopté par la vue : jalon puis issue, sans suspension.
         if let ticket { opening.adopted(ticket, equalization: equalization, pages: built.presented.count) }
         applyDisplaySettings(refit: true)
@@ -990,6 +993,7 @@ final class ReaderController: NSObject, ObservableObject {
         lookupCharacterRects = rects
         lookupContext = context
         lookupMatchLength = 1
+        pointerOnWord = true
         lookupHighlight = Array(rects.prefix(1))
         followLookup(rects, presentedIndex: context.presentedIndex)
         let first = rects.first { !$0.isEmpty } ?? CGRect(origin: anchor, size: .zero)
@@ -1020,6 +1024,17 @@ final class ReaderController: NSObject, ObservableObject {
         lookupScrolls = scrolls(in: pdfView).map { scroll in
             scroll.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.reprojectLookup() } }
         }
+    }
+
+    /// Document remplacé (page coupée, égalisée…) : l'ancienne place du mot ne vaut plus rien et bloquerait le survol. La
+    /// fiche reste, avec ce qui y est écrit.
+    func forgetLookupPlace() {
+        tapLookupGeneration += 1
+        hoverTask?.cancel()
+        lookupHighlight = []
+        lookupCharacterRects = []
+        lookupOnPage = nil
+        lookupScrolls = []
     }
 
     /// Même mot, nouvelle place à l'écran. La fiche, elle, ne bouge pas : on la lit.

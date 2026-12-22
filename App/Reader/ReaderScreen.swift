@@ -375,7 +375,10 @@ struct ReaderScreen: View {
         .onChange(of: scenePhase) { ReadingTimeTracker.shared.scenePhaseChanged($0) }
         .task { await deepl.refreshUsage() }
         .onChange(of: reader.lookupRequest) { request in
-            if let request { lookup.start(request.text, hover: request.hover) } else { lookup.clear() }
+            if let request {
+                lookup.isPointerOnWord = { [weak reader] in reader?.pointerOnWord ?? false }
+                lookup.start(request.text, hover: request.hover)
+            } else { lookup.clear() }
         }
         .onChange(of: lookup.presenting) { reader.lookupHeld = $0 }
         .onChange(of: lookup.held) { reader.hoverHeld = $0 }

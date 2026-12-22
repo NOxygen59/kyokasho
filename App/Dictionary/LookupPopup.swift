@@ -55,7 +55,20 @@ final class LookupSession: ObservableObject {
     struct Match: Equatable { let request: UUID, length: Int }
     /// Fiche ouverte au survol : elle ne compte comme une consultation que si le pointeur reste sur le mot.
     private(set) var hovered = false
-    static let hoverDwell: UInt64 = 600_000_000
+    /// Dans le lecteur, la fiche reste quand le pointeur passe sur un blanc : ce temps-là ne compte pas.
+    var isPointerOnWord: () -> Bool = { true }
+
+    /// `true` après 0,6 s de suite sur le mot (tout de suite s'il a été touché) ; `false` si la fiche a changé.
+    func dwelled() async -> Bool {
+        let request = requestID
+        var stayed = 0
+        while hovered, stayed < 3 {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            guard !Task.isCancelled, requestID == request else { return false }
+            stayed = isPointerOnWord() ? stayed + 1 : 0
+        }
+        return true
+    }
 
     /// Catalogue ou sélecteur de fichiers ouvert depuis la fiche : ni le survol ni Maj ne la ferment ou ne changent son
     /// mot. Posé dès le bouton, avant l'ouverture. Seul un changement de page la ferme.
@@ -275,11 +288,8 @@ final class LookupSession: ObservableObject {
             stack[depth - 1] = .terms(query: query, results: results)
             if depth == 1 { match = Match(request: request, length: results.first?.matchLength ?? 0) }
             if let first = results.first {
-                if hovered, depth == 1 {
-                    // Balayer une ligne ne remplit ni l'historique ni les oreilles.
-                    try? await Task.sleep(nanoseconds: Self.hoverDwell)
-                    guard requestID == request else { return }
-                }
+                // Balayer une ligne ne remplit ni l'historique ni les oreilles.
+                if depth == 1 { guard await dwelled() else { return } }
                 dictionary.remember(.init(kind: .word, expression: first.expression, reading: first.reading))
                 if dictionary.profile.autoPlayAudio { await dictionary.playAudio(term: first.expression, reading: first.reading) }
             }
@@ -548,10 +558,7 @@ struct LookupPopup: View {
             translateError = nil
             guard autoTranslate, deepl.hasKey, let term = englishTerm,
                   translations.entry(for: term) == nil else { return }
-            if session.hovered {
-                try? await Task.sleep(nanoseconds: LookupSession.hoverDwell)
-                guard !Task.isCancelled else { return }
-            }
+            guard await session.dwelled() else { return }
             await translateFrench(term)
         }
         .alert("Traduction française", isPresented: $editingFrench) {

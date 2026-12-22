@@ -30,8 +30,12 @@ class HoverShiftTests(unittest.TestCase):
 
     def test_swept_words_are_not_consultations(self):
         push = read("App/Dictionary/LookupPopup.swift").split("func push(", 1)[1].split("func pushKanji", 1)[0]
-        self.assertLess(push.index("Task.sleep(nanoseconds: Self.hoverDwell)"), push.index("dictionary.remember("))
-        self.assertIn("guard requestID == request else { return }", push)
+        self.assertLess(push.index("guard await dwelled()"), push.index("dictionary.remember("))
+        self.assertIn("guard await session.dwelled() else { return }", read("App/Dictionary/LookupPopup.swift"), "DeepL aussi")
+
+    def test_replaced_document_forgets_the_old_place(self):
+        source = read("App/Reader/ReaderController.swift")
+        self.assertEqual(source.count("pdfView.document = "), source.count("        forgetLookupPlace()\n"))
 
     def test_dead_web_pages_are_reloaded_twice_at_most(self):
         for path in ("App/Dictionary/LookupWebView.swift", "App/Study/FuriganaText.swift", "App/Review/CardWebView.swift"):
