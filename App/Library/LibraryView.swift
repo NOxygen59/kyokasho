@@ -1564,7 +1564,7 @@ struct LibraryView: View {
 
     private func noSearchResult(_ query: String) -> some View {
         VStack(spacing: 16) {
-            Image(systemName: "magnifyingglass").font(.system(size: 44)).foregroundStyle(Atelier.textTertiary)
+            Image(systemName: "magnifyingglass").font(Atelier.font(44)).foregroundStyle(Atelier.textTertiary)
             Text(space == .manga ? String(localized: "Aucun manga pour « \(query) »") : String(localized: "Aucun livre pour « \(query) »"))
                 .font(Atelier.display(24)).foregroundStyle(Atelier.textPrimary).multilineTextAlignment(.center)
             Button { search = "" } label: { Label("Effacer la recherche", systemImage: "xmark.circle") }

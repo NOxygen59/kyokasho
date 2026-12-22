@@ -13,17 +13,17 @@ struct OnlineUsageView: View {
                 row("Lecture du texte, IA et chat installés, dictionnaires", icon: "cpu")
             }
             Section("Part en ligne si tu t'en sers") {
-                row("DeepL", "Le texte à traduire. Avec la traduction automatique des définitions anglaises, chaque définition cherchée.",
+                row("DeepL", "Le texte à traduire. Avec la traduction automatique, les définitions anglaises que tu cherches et qui n'ont pas encore de traduction.",
                     icon: "character.bubble")
                 row("Prononciation en ligne", "Le mot et sa lecture, quand tu l'écoutes, en lecture automatique ou pour l'audio d'une carte.",
                     icon: "speaker.wave.2")
                 row("Google Drive", "Liste et téléchargement de tes cours. Rien n'y est envoyé.", icon: "externaldrive.badge.icloud")
                 row("Navigateur à côté", "Les sites que tu ouvres et ce que tu y écris.", icon: "globe")
                 row("Modèles et dictionnaires", "Téléchargement seulement.", icon: "arrow.down.circle")
-                row("Modèle de carte", "Seulement si tu y mets une image d'un site.", icon: "photo")
+                row("Modèle de carte", "À l'affichage, seulement si ton modèle utilise une image ou une police d'un site.", icon: "photo")
             }
             Section {
-                row("Nouvelles versions", "Vérifiées à l'ouverture, pour l'app et les dictionnaires. Avec GitHub connecté, la nouvelle version de l'app est aussi téléchargée.",
+                row("Nouvelles versions", "Vérifiées à l'ouverture, pour l'app et les dictionnaires. Avec GitHub connecté, l'app peut aussi télécharger sa mise à jour.",
                     icon: "arrow.triangle.2.circlepath")
                 row("Quota DeepL", "Demandé quand tu ouvres ses réglages, si tu as une clé.", icon: "gauge")
             } header: {

@@ -63298,46 +63298,46 @@
         }
       }
     },
-    "Les pages du CBZ, sans tes notes. Le fichier CBZ lui-même n'est pas gardé.": {
+    "Les pages actuelles, sans ce que tu as ajouté dans Kyōkasho. Le fichier CBZ lui-même n'est pas gardé.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les pages du CBZ, sans tes notes. Le fichier CBZ lui-même n'est pas gardé."
+            "value": "Les pages actuelles, sans ce que tu as ajouté dans Kyōkasho. Le fichier CBZ lui-même n'est pas gardé."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The CBZ pages, without your notes. The CBZ file itself isn't kept."
+            "value": "The current pages, without what you added in Kyōkasho. The CBZ file itself isn't kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "CBZ 的页面，不含你的笔记。CBZ 文件本身不会保留。"
+            "value": "当前的页面，不含你在 Kyōkasho 中添加的内容。CBZ 文件本身不会保留。"
           }
         }
       }
     },
-    "Le fichier importé, tel quel, sans tes notes.": {
+    "Les pages actuelles du PDF, sans ce que tu as ajouté dans Kyōkasho.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le fichier importé, tel quel, sans tes notes."
+            "value": "Les pages actuelles du PDF, sans ce que tu as ajouté dans Kyōkasho."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The imported file, as is, without your notes."
+            "value": "The PDF's current pages, without what you added in Kyōkasho."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "导入的文件，保持原样，不含你的笔记。"
+            "value": "PDF 当前的页面，不含你在 Kyōkasho 中添加的内容。"
           }
         }
       }
@@ -63535,7 +63535,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不含账户，也不含此 iPad 专属的设置"
+            "value": "不会替换此 iPad 上的账户和设备专属设置"
           }
         }
       }
@@ -63738,24 +63738,24 @@
         }
       }
     },
-    "Le texte à traduire. Avec la traduction automatique des définitions anglaises, chaque définition cherchée.": {
+    "Le texte à traduire. Avec la traduction automatique, les définitions anglaises que tu cherches et qui n'ont pas encore de traduction.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le texte à traduire. Avec la traduction automatique des définitions anglaises, chaque définition cherchée."
+            "value": "Le texte à traduire. Avec la traduction automatique, les définitions anglaises que tu cherches et qui n'ont pas encore de traduction."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The text to translate. With automatic translation of English definitions, each definition you look up."
+            "value": "The text to translate. With automatic translation, the English definitions you look up that don't have a translation yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "要翻译的文本。开启英文释义自动翻译时，还包括你查询的每条释义。"
+            "value": "要翻译的文本。开启自动翻译时，还包括你查询的、尚无译文的英文释义。"
           }
         }
       }
@@ -63914,24 +63914,24 @@
         }
       }
     },
-    "Seulement si tu y mets une image d'un site.": {
+    "À l'affichage, seulement si ton modèle utilise une image ou une police d'un site.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seulement si tu y mets une image d'un site."
+            "value": "À l'affichage, seulement si ton modèle utilise une image ou une police d'un site."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only if you add an image from a website to it."
+            "value": "When shown, only if your template uses an image or font from a website."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅当你在其中加入网站图片时。"
+            "value": "显示时，仅当你的模板使用网站上的图片或字体。"
           }
         }
       }
@@ -63980,24 +63980,24 @@
         }
       }
     },
-    "Vérifiées à l'ouverture, pour l'app et les dictionnaires. Avec GitHub connecté, la nouvelle version de l'app est aussi téléchargée.": {
+    "Vérifiées à l'ouverture, pour l'app et les dictionnaires. Avec GitHub connecté, l'app peut aussi télécharger sa mise à jour.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vérifiées à l'ouverture, pour l'app et les dictionnaires. Avec GitHub connecté, la nouvelle version de l'app est aussi téléchargée."
+            "value": "Vérifiées à l'ouverture, pour l'app et les dictionnaires. Avec GitHub connecté, l'app peut aussi télécharger sa mise à jour."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checked on launch, for the app and dictionaries. With GitHub connected, the new app version is also downloaded."
+            "value": "Checked on launch, for the app and dictionaries. With GitHub connected, the app can also download its update."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "启动时检查应用和词典的新版本。连接 GitHub 后，还会下载应用的新版本。"
+            "value": "启动时检查应用和词典的新版本。连接 GitHub 后，应用还可能下载自身的更新。"
           }
         }
       }
@@ -64262,6 +64262,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在备份或修改页面：请在完成后重试。"
+          }
+        }
+      }
+    },
+    "PDF sans annotations": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF sans annotations"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF without annotations"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不含标注的 PDF"
           }
         }
       }
