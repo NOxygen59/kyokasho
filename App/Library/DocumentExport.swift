@@ -322,14 +322,15 @@ struct DocumentExportSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Format") {
-                    ForEach(DocumentExport.Format.allCases) { f in
+                ForEach(DocumentExport.Format.Group.allCases) { group in
+                Section(group.title) {
+                    ForEach(group.formats) { f in
                         Button { format = f; result = nil } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: f.icon).frame(width: 24)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(f.title).foregroundStyle(.primary)
-                                    Text(f.detail).font(.caption).foregroundStyle(.secondary)
+                                    Text(f.title(for: document)).foregroundStyle(.primary)
+                                    Text(f.detail(for: document)).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 if format == f { Image(systemName: "checkmark").foregroundStyle(Atelier.Tint.read) }
@@ -338,6 +339,7 @@ struct DocumentExportSheet: View {
                     }
                 }
                 .disabled(working != nil)
+                }
                 if format.usesPages {
                     Section("Pages (\(document.pageCount) dans le PDF)") {
                         PageRangeFields(first: $first, last: $last, count: document.pageCount)

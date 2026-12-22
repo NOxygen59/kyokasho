@@ -58,7 +58,7 @@ enum SettingsArea: String, Identifiable {
         case .reading: return [.reading, .panel, .pencil]
         case .aiText: return [.models, .ocr, .translation]
         case .japaneseReview: return [.dictionaries, .lexicon, .cards]
-        case .data: return [.backup, .storage, .drive]
+        case .data: return [.backup, .storage, .drive, .online]
         case .help: return [.diagnostics, .about]
         }
     }
@@ -74,7 +74,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         #endif
     }
 
-    case theme, appIcon, intro, reading, panel, pencil, models, ocr, translation, dictionaries, lexicon, cards, backup, storage, drive, diagnostics, about
+    case theme, appIcon, intro, reading, panel, pencil, models, ocr, translation, dictionaries, lexicon, cards, backup, storage, drive, online, diagnostics, about
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -93,6 +93,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .storage: return String(localized: "Espace de stockage")
         case .backup: return String(localized: "Sauvegarde")
         case .drive: return String(localized: "Google Drive")
+        case .online: return String(localized: "Ce qui part en ligne")
         case .diagnostics: return String(localized: "Aide au diagnostic")
         case .about: return String(localized: "À propos et mises à jour")
         }
@@ -114,6 +115,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .storage: return String(localized: "Voir ce qui prend de la place et nettoyer les caches")
         case .backup: return String(localized: "Sauvegarder toute la bibliothèque dans un dossier de Fichiers")
         case .drive: return String(localized: "Connecter ton compte pour retrouver tes fichiers")
+        case .online: return String(localized: "Ce qui reste sur l'iPad et ce qui utilise Internet")
         case .diagnostics: return String(localized: "Journal d'erreurs et suivi de la mémoire")
         case .about: return String(localized: "Version de l'app, GitHub et crédits")
         }
@@ -135,6 +137,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .storage: return String(localized: "cache place disque mémoire fichiers")
         case .backup: return String(localized: "sauvegarde restauration copie dossier fichiers icloud drive")
         case .drive: return String(localized: "Google Drive compte connexion import")
+        case .online: return String(localized: "internet réseau vie privée confidentialité hors ligne")
         case .diagnostics: return String(localized: "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance banc essai OCR")
         case .about: return String(localized: "GitHub compte connexion version mise à jour installation crédits licences")
         }
@@ -163,6 +166,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .storage: return "internaldrive"
         case .backup: return "externaldrive.badge.checkmark"
         case .drive: return "externaldrive.badge.icloud"
+        case .online: return "network"
         case .diagnostics: return "stethoscope"
         case .about: return "info.circle"
         }
@@ -173,7 +177,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .reading, .panel, .diagnostics: return Atelier.Tint.read
         case .dictionaries, .lexicon, .ocr, .cards: return Atelier.Tint.japanese
         case .translation, .models: return Atelier.Tint.ai
-        case .storage, .backup, .drive, .about: return Atelier.Tint.cloud
+        case .storage, .backup, .drive, .online, .about: return Atelier.Tint.cloud
         }
     }
 }
@@ -251,6 +255,7 @@ struct SettingsRouteLink: View {
         case .storage: StorageUsageView()
         case .backup: BackupSettingsView()
         case .drive: DriveAccountView()
+        case .online: OnlineUsageView()
         case .diagnostics: ReaderHelpSettingsView()
         case .about: AboutView()
         }

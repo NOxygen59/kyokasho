@@ -63209,6 +63209,1062 @@
           }
         }
       }
+    },
+    "Pour lire ailleurs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour lire ailleurs"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To read elsewhere"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在其他地方阅读"
+          }
+        }
+      }
+    },
+    "Pour réviser ailleurs": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour réviser ailleurs"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To review elsewhere"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在其他地方复习"
+          }
+        }
+      }
+    },
+    "Pour le remettre dans Kyōkasho": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour le remettre dans Kyōkasho"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To bring it back into Kyōkasho"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新导入 Kyōkasho"
+          }
+        }
+      }
+    },
+    "PDF créé depuis le CBZ": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF créé depuis le CBZ"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF made from the CBZ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由 CBZ 生成的 PDF"
+          }
+        }
+      }
+    },
+    "Les pages du CBZ, sans tes notes. Le fichier CBZ lui-même n'est pas gardé.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les pages du CBZ, sans tes notes. Le fichier CBZ lui-même n'est pas gardé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The CBZ pages, without your notes. The CBZ file itself isn't kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CBZ 的页面，不含你的笔记。CBZ 文件本身不会保留。"
+          }
+        }
+      }
+    },
+    "Le fichier importé, tel quel, sans tes notes.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier importé, tel quel, sans tes notes."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The imported file, as is, without your notes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入的文件，保持原样，不含你的笔记。"
+          }
+        }
+      }
+    },
+    "Une image par page dans un fichier zip, avec surlignages et dessins. Les notes : leur repère, pas leur texte.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une image par page dans un fichier zip, avec surlignages et dessins. Les notes : leur repère, pas leur texte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One image per page in a zip file, with highlights and drawings. Notes: their marker, not their text."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每页一张图片，打包为 zip，含高亮和绘图。笔记仅显示标记，不含文字。"
+          }
+        }
+      }
+    },
+    "Les cartes créées depuis ce document, sans leur historique de révision.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les cartes créées depuis ce document, sans leur historique de révision."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The cards created from this document, without their review history."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从此文档创建的卡片，不含复习记录。"
+          }
+        }
+      }
+    },
+    "Aucun manga pour « %@ »": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun manga pour « %@ »"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No manga for “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有找到“%@”相关的漫画"
+          }
+        }
+      }
+    },
+    "Aucun livre pour « %@ »": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun livre pour « %@ »"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No book for “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有找到“%@”相关的书"
+          }
+        }
+      }
+    },
+    "Ce qu'une sauvegarde remet": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qu'une sauvegarde remet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What a backup restores"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份会恢复的内容"
+          }
+        }
+      }
+    },
+    "Livres, notes, dessins, textes lus, traductions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Livres, notes, dessins, textes lus, traductions"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Books, notes, drawings, recognized text, translations"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "书籍、笔记、绘图、识别文本、译文"
+          }
+        }
+      }
+    },
+    "Cartes et historique, conversations, lexique, dictionnaires, réglages": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartes et historique, conversations, lexique, dictionnaires, réglages"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards and history, conversations, lexicon, dictionaries, settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡片和复习记录、对话、词库、词典、设置"
+          }
+        }
+      }
+    },
+    "Pas les modèles d'IA : ceux de cet iPad sont gardés, les autres sont à retélécharger": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas les modèles d'IA : ceux de cet iPad sont gardés, les autres sont à retélécharger"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not AI models: those on this iPad are kept, others must be downloaded again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不含 AI 模型：此 iPad 上的会保留，其他需重新下载"
+          }
+        }
+      }
+    },
+    "Pas les comptes, ni les réglages propres à cet iPad": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas les comptes, ni les réglages propres à cet iPad"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not accounts, nor settings specific to this iPad"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不含账户，也不含此 iPad 专属的设置"
+          }
+        }
+      }
+    },
+    "Restaurer remplace toute la bibliothèque": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurer remplace toute la bibliothèque"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restoring replaces the whole library"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复会替换整个书库"
+          }
+        }
+      }
+    },
+    "La sauvegarde va seulement dans le dossier que tu choisis. S'il est dans iCloud ou Google Drive, elle est aussi en ligne.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La sauvegarde va seulement dans le dossier que tu choisis. S'il est dans iCloud ou Google Drive, elle est aussi en ligne."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup only goes to the folder you choose. If it's in iCloud or Google Drive, it's also online."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份只保存到你选择的文件夹。如果该文件夹在 iCloud 或 Google Drive 中，备份也会在线。"
+          }
+        }
+      }
+    },
+    "Ce qui part en ligne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qui part en ligne"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What goes online"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "哪些内容会联网"
+          }
+        }
+      }
+    },
+    "Ce qui reste sur l'iPad et ce qui utilise Internet": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qui reste sur l'iPad et ce qui utilise Internet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What stays on the iPad and what uses the Internet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "哪些留在 iPad 上，哪些使用互联网"
+          }
+        }
+      }
+    },
+    "internet réseau vie privée confidentialité hors ligne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "internet réseau vie privée confidentialité hors ligne"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "internet network privacy offline online"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "互联网 网络 隐私 离线 联网"
+          }
+        }
+      }
+    },
+    "Reste sur l'iPad": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reste sur l'iPad"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays on the iPad"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留在 iPad 上"
+          }
+        }
+      }
+    },
+    "Livres, notes, dessins, cartes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Livres, notes, dessins, cartes"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Books, notes, drawings, cards"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "书籍、笔记、绘图、卡片"
+          }
+        }
+      }
+    },
+    "Lecture du texte, IA et chat installés, dictionnaires": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture du texte, IA et chat installés, dictionnaires"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text recognition, installed AI and chat, dictionaries"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文本识别、已安装的 AI 和对话、词典"
+          }
+        }
+      }
+    },
+    "Part en ligne si tu t'en sers": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part en ligne si tu t'en sers"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goes online if you use it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用时才会联网"
+          }
+        }
+      }
+    },
+    "Le texte à traduire. Avec la traduction automatique des définitions anglaises, chaque définition cherchée.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le texte à traduire. Avec la traduction automatique des définitions anglaises, chaque définition cherchée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The text to translate. With automatic translation of English definitions, each definition you look up."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要翻译的文本。开启英文释义自动翻译时，还包括你查询的每条释义。"
+          }
+        }
+      }
+    },
+    "Prononciation en ligne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prononciation en ligne"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online pronunciation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在线发音"
+          }
+        }
+      }
+    },
+    "Le mot et sa lecture, quand tu l'écoutes, en lecture automatique ou pour l'audio d'une carte.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le mot et sa lecture, quand tu l'écoutes, en lecture automatique ou pour l'audio d'une carte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The word and its reading, when you listen to it, with automatic playback or for a card's audio."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单词及其读音：在你收听、自动播放或为卡片添加音频时。"
+          }
+        }
+      }
+    },
+    "Liste et téléchargement de tes cours. Rien n'y est envoyé.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste et téléchargement de tes cours. Rien n'y est envoyé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listing and downloading your courses. Nothing is sent there."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列出并下载你的课程。不会上传任何内容。"
+          }
+        }
+      }
+    },
+    "Les sites que tu ouvres et ce que tu y écris.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les sites que tu ouvres et ce que tu y écris."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sites you open and what you write there."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你打开的网站以及你在其中输入的内容。"
+          }
+        }
+      }
+    },
+    "Modèles et dictionnaires": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèles et dictionnaires"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Models and dictionaries"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型和词典"
+          }
+        }
+      }
+    },
+    "Téléchargement seulement.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargement seulement."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download only."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅下载。"
+          }
+        }
+      }
+    },
+    "Modèle de carte": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèle de carte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card template"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡片模板"
+          }
+        }
+      }
+    },
+    "Seulement si tu y mets une image d'un site.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement si tu y mets une image d'un site."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only if you add an image from a website to it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅当你在其中加入网站图片时。"
+          }
+        }
+      }
+    },
+    "Se fait tout seul": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se fait tout seul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Happens automatically"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动进行"
+          }
+        }
+      }
+    },
+    "Nouvelles versions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelles versions"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New versions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新版本"
+          }
+        }
+      }
+    },
+    "Vérifiées à l'ouverture, pour l'app et les dictionnaires. Avec GitHub connecté, la nouvelle version de l'app est aussi téléchargée.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiées à l'ouverture, pour l'app et les dictionnaires. Avec GitHub connecté, la nouvelle version de l'app est aussi téléchargée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked on launch, for the app and dictionaries. With GitHub connected, the new app version is also downloaded."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启动时检查应用和词典的新版本。连接 GitHub 后，还会下载应用的新版本。"
+          }
+        }
+      }
+    },
+    "Quota DeepL": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quota DeepL"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DeepL quota"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DeepL 配额"
+          }
+        }
+      }
+    },
+    "Demandé quand tu ouvres ses réglages, si tu as une clé.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demandé quand tu ouvres ses réglages, si tu as une clé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requested when you open its settings, if you have a key."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开其设置时查询（如果你有密钥）。"
+          }
+        }
+      }
+    },
+    "Rien de tes livres ne part avec ces vérifications.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien de tes livres ne part avec ces vérifications."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing from your books is sent with these checks."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些检查不会发送你书籍中的任何内容。"
+          }
+        }
+      }
+    },
+    "Va où tu l'envoies": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Va où tu l'envoies"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goes where you send it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送到你选择的位置"
+          }
+        }
+      }
+    },
+    "Sauvegardes, exports, partages": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauvegardes, exports, partages"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backups, exports, shares"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份、导出、分享"
+          }
+        }
+      }
+    },
+    "Vers le dossier ou l'app que tu choisis. Un dossier iCloud ou Google Drive met la copie en ligne.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vers le dossier ou l'app que tu choisis. Un dossier iCloud ou Google Drive met la copie en ligne."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To the folder or app you choose. An iCloud or Google Drive folder puts the copy online."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送到你选择的文件夹或应用。iCloud 或 Google Drive 文件夹会将副本放到网上。"
+          }
+        }
+      }
+    },
+    "Dernière sauvegarde dans ton dossier": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernière sauvegarde dans ton dossier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last backup in your folder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件夹中的最近备份"
+          }
+        }
+      }
+    },
+    "Ton lexique n'a pas pu être lu : voici les termes de départ. Ton fichier est gardé.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ton lexique n'a pas pu être lu : voici les termes de départ. Ton fichier est gardé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your lexicon couldn't be read: here are the starter terms. Your file is kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取你的词库：以下是初始词条。你的文件已保留。"
+          }
+        }
+      }
+    },
+    "Lexique non enregistré : %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lexique non enregistré : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lexicon not saved: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词库未保存：%@"
+          }
+        }
+      }
+    },
+    "Modèle non enregistré : %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèle non enregistré : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Template not saved: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模板未保存：%@"
+          }
+        }
+      }
+    },
+    "Cartes illisibles pour le moment : %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartes illisibles pour le moment : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards can't be read right now: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法读取卡片：%@"
+          }
+        }
+      }
+    },
+    "Une sauvegarde ou une modification des pages est en cours : réessaie après sa fin.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une sauvegarde ou une modification des pages est en cours : réessaie après sa fin."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A backup or a page change is in progress: try again when it's done."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在备份或修改页面：请在完成后重试。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

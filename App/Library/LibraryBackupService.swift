@@ -379,7 +379,14 @@ struct BackupSettingsView: View {
                     LabeledContent("Dernière sauvegarde dans ton dossier", value: last.formatted(date: .abbreviated, time: .shortened))
                 }
             } footer: {
-                Text("Tout : documents, notes, dessins, OCR, lectures IA, traductions, cartes et révisions, conversations, lexique, dictionnaires, réglages. Les modèles d'IA ne sont pas inclus (à retélécharger). Rien ne part en ligne : le fichier va seulement dans le dossier que tu choisis.")
+                Text("La sauvegarde va seulement dans le dossier que tu choisis. S'il est dans iCloud ou Google Drive, elle est aussi en ligne.")
+            }
+            Section("Ce qu'une sauvegarde remet") {
+                contents("Livres, notes, dessins, textes lus, traductions", "checkmark.circle.fill", .green)
+                contents("Cartes et historique, conversations, lexique, dictionnaires, réglages", "checkmark.circle.fill", .green)
+                contents("Pas les modèles d'IA : ceux de cet iPad sont gardés, les autres sont à retélécharger", "xmark.circle.fill", .red)
+                contents("Pas les comptes, ni les réglages propres à cet iPad", "xmark.circle.fill", .red)
+                contents("Restaurer remplace toute la bibliothèque", "exclamationmark.triangle.fill", .orange)
             }
             Section {
                 Button("Restaurer une sauvegarde…") { pickingBackup = true }.disabled(working)
@@ -442,6 +449,10 @@ struct BackupSettingsView: View {
         } message: {
             Text("Ferme Kyōkasho (balaye-la vers le haut dans le sélecteur d'apps) puis rouvre-la : la restauration se fera au lancement.")
         }
+    }
+
+    private func contents(_ text: LocalizedStringKey, _ icon: String, _ tint: Color) -> some View {
+        Label { Text(text) } icon: { Image(systemName: icon).foregroundStyle(tint) }
     }
 
     private func run() async {

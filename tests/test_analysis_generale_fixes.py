@@ -52,5 +52,24 @@ class AnalysisFixesTests(unittest.TestCase):
         self.assertIn("if lexicon.save(entry) { dismiss() }", lexicon)
 
 
+class OnlineUsagePageTests(unittest.TestCase):
+    """E6 : la page « Ce qui part en ligne » doit rester vraie."""
+
+    def test_every_file_that_uses_the_network_is_known(self):
+        marks = ("URLSession.shared", "URLSession = .shared", "URLSession(configuration", ".load(URLRequest")
+        files = [*ROOT.glob("App/**/*.swift"), *ROOT.glob("Packages/*/Sources/**/*.swift")]
+        using = {path.name for path in files if any(mark in path.read_text(encoding="utf-8") for mark in marks)}
+        self.assertEqual(using, {"ReaderSheets.swift", "GitHubUpdate.swift", "AppUpdate.swift", "DeepL.swift", "MorphologyService.swift",
+                                 "DictionaryCatalogService.swift", "DictionaryDiagnosedOperations.swift", "GoogleDrive.swift",
+                                 "ModelStore.swift"},
+                         "nouvel accès réseau : ajouter sa ligne à OnlineUsageView, puis ici")
+        self.assertIn("auth/drive.readonly", read("App/Drive/GoogleDrive.swift"), "« Rien n'y est envoyé »")
+
+    def test_empty_search_is_not_an_empty_library(self):
+        source = read("App/Library/LibraryView.swift")
+        self.assertIn("if query.isEmpty { emptyLibrary } else { noSearchResult(query) }", source)
+        self.assertIn('Button { search = "" }', source)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1556,7 +1556,24 @@ struct LibraryView: View {
         if on { Label(title, systemImage: "checkmark") } else { Text(title) }
     }
 
+    @ViewBuilder
     private var emptyState: some View {
+        let query = search.trimmingCharacters(in: .whitespaces)
+        if query.isEmpty { emptyLibrary } else { noSearchResult(query) }
+    }
+
+    private func noSearchResult(_ query: String) -> some View {
+        VStack(spacing: 16) {
+            Image(systemName: "magnifyingglass").font(.system(size: 44)).foregroundStyle(Atelier.textTertiary)
+            Text(space == .manga ? String(localized: "Aucun manga pour « \(query) »") : String(localized: "Aucun livre pour « \(query) »"))
+                .font(Atelier.display(24)).foregroundStyle(Atelier.textPrimary).multilineTextAlignment(.center)
+            Button { search = "" } label: { Label("Effacer la recherche", systemImage: "xmark.circle") }
+                .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyLibrary: some View {
         VStack(spacing: 16) {
             Text("教").font(.custom("HiraMinProN-W6", size: 64)).foregroundStyle(Atelier.Tint.japanese.opacity(0.8))
             Text(space == .manga && filter == .all ? String(localized: "Aucun manga pour l'instant") : filter == .all ? String(localized: "Ta bibliothèque est vide") : String(localized: "Rien ici pour l'instant"))
