@@ -156,11 +156,17 @@ class IPadUXTests(unittest.TestCase):
         self.assertNotIn("answer(", resume)
         self.assertIn("card.reps == session.card.reps", resume)
         # Une carte supprimée pendant le détour ne bloque pas « Annuler » pour les autres.
-        self.assertIn("undoStack = try session.undoStack.filter", resume)
+        self.assertIn("undoStack = try undoable(session.undoStack)", resume)
+
+    def test_a_card_deleted_during_review_does_not_block_undo(self):
+        screen = (ROOT / "App/Review/ReviewScreen.swift").read_text()
+        self.assertIn("onDismiss: { dropGoneAnswers(); advance(excluding: nil) }", screen)
+        self.assertIn("undoStack = try undoable(session.undoStack)", screen)
 
     def test_update_banner_reports_only_its_own_failures(self):
         banner = (ROOT / "App/Dictionary/DictionaryUpdateBanner.swift").read_text()
-        self.assertIn("failed = launched.filter { service.errors[$0] != nil }", banner)
+        self.assertIn("failed = (failed + launched).filter { service.errors[$0] != nil && isInstalled($0) }", banner)
+        self.assertIn("if service.working == nil { launched = [] }", banner)
         self.assertLess(banner.index("launched = service.offeredUpdates"), banner.index("service.installOfferedUpdates("))
 
     def test_a_done_undo_is_never_shown_as_a_failure(self):

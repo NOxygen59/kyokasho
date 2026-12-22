@@ -26,7 +26,8 @@ struct DictionaryUpdateBanner: View {
             // Fin de la suite (le service enchaîne les dictionnaires sans repasser par `nil`). Une annulation n'a pas d'erreur.
             .onChange(of: service.working == nil) { finished in
                 guard finished else { return }
-                failed = launched.filter { service.errors[$0] != nil }
+                // Un échec déjà affiché reste jusqu'à « OK » ou un réessai réussi ; un dictionnaire supprimé n'a plus d'ancienne version.
+                failed = (failed + launched).filter { service.errors[$0] != nil && isInstalled($0) }
                 launched = []
             }
     }
@@ -38,6 +39,11 @@ struct DictionaryUpdateBanner: View {
         case .download(let part): return part / 2
         case .importing(let part): return id == BundledLexicon.resource ? part : 0.5 + part / 2
         }
+    }
+
+    private func isInstalled(_ id: String) -> Bool {
+        if id == BundledLexicon.resource { return service.installedBundled(in: dictionaries) != nil }
+        return DictionaryCatalog.entries.contains { $0.id == id && service.installed($0, in: dictionaries) != nil }
     }
 
     private func name(_ id: String) -> String {
@@ -83,7 +89,7 @@ struct DictionaryUpdateBanner: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Pas mis à jour : \(failed.map(name).joined(separator: ", "))").font(Atelier.font(15, weight: .semibold))
                         .foregroundStyle(Atelier.textPrimary)
-                    Text("L'ancienne version est gardée. Tu peux réessayer depuis le catalogue.")
+                    Text("L'ancienne version est gardée. Pour réessayer : catalogue, « Rechercher des mises à jour ».")
                         .font(.footnote).foregroundStyle(Atelier.textSecondary)
                 }
                 Spacer()
@@ -106,6 +112,7 @@ struct DictionaryUpdateBanner: View {
                 Button("Mettre à jour") {
                     launched = service.offeredUpdates
                     service.installOfferedUpdates(model: dictionaries)
+                    if service.working == nil { launched = [] } // Tous supprimés entre-temps : rien n'est parti.
                 }
                     .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
             }

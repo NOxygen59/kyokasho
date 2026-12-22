@@ -64618,24 +64618,24 @@
         }
       }
     },
-    "L'ancienne version est gardée. Tu peux réessayer depuis le catalogue.": {
+    "L'ancienne version est gardée. Pour réessayer : catalogue, « Rechercher des mises à jour ».": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'ancienne version est gardée. Tu peux réessayer depuis le catalogue."
+            "value": "L'ancienne version est gardée. Pour réessayer : catalogue, « Rechercher des mises à jour »."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The old version is kept. You can try again from the catalogue."
+            "value": "The old version is kept. To try again: catalogue, “Check for updates”."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "旧版本已保留。你可以在目录中重试。"
+            "value": "旧版本已保留。如需重试：打开目录，点按“检查更新”。"
           }
         }
       }

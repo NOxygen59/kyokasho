@@ -50,7 +50,7 @@ struct ReviewScreen: View {
             if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
             if !Task.isCancelled { advance(excluding: nil) }
         }
-        .sheet(isPresented: $showBrowser, onDismiss: { advance(excluding: nil) }) {
+        .sheet(isPresented: $showBrowser, onDismiss: { dropGoneAnswers(); advance(excluding: nil) }) {
             CardBrowserView().environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
         }
         .alert("Erreur", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
@@ -227,11 +227,7 @@ struct ReviewScreen: View {
         undoStack = session.undoStack
         guard let id = session.card.id else { journey.refuse("revision_reprise_carte"); return false }
         do {
-            // Carte supprimée ou suspendue pendant le détour : sa réponse ne s'annule plus, et ne bloque pas les autres.
-            undoStack = try session.undoStack.filter { entry in
-                guard let id = entry.before.id, let card = try review.store.card(id: id) else { return false }
-                return !card.suspended
-            }
+            undoStack = try undoable(session.undoStack)
             guard let card = try review.store.card(id: id), !card.suspended, card.reps == session.card.reps else {
                 journey.refuse("revision_reprise_carte")
                 return false
@@ -310,6 +306,20 @@ struct ReviewScreen: View {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    /// Carte supprimée ou suspendue entre-temps : sa réponse ne s'annule plus, et ne bloque pas les autres.
+    private func undoable(_ stack: [Undo]) throws -> [Undo] {
+        try stack.filter { entry in
+            guard let id = entry.before.id, let card = try review.store.card(id: id) else { return false }
+            return !card.suspended
+        }
+    }
+
+    /// Retour de la fenêtre « Cartes ». Lecture ratée : la pile reste telle quelle.
+    private func dropGoneAnswers() {
+        do { undoStack = try undoable(undoStack) }
+        catch { Diagnostics.failure("revision_annulables", zone: .revision, error: error, documentId: nil) }
     }
 
     private func undo() {
