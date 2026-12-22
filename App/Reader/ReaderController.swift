@@ -259,10 +259,26 @@ final class ReaderController: NSObject, ObservableObject {
     /// Le mot dans le repère de sa page : le surlignage suit la page quand elle défile, zoome ou tourne.
     private var lookupOnPage: (page: PDFPage, rects: [CGRect])?
     private var lookupMatchLength = 1
-    /// Dernier point survolé dans la page depuis que le mot a été trouvé ; `nil` : pas bougé, ou parti lire la fiche.
-    var hoverPoint: CGPoint?
-    /// Calculé à la demande : le surlignage change après coup (mot reconnu en entier, page qui défile).
-    var pointerOnWord: Bool { hoverPoint.map(isOnLookupWord) ?? true }
+    /// Où est le pointeur depuis que la fiche est ouverte.
+    enum HoverPlace: Equatable {
+        /// Pas bougé depuis que le survol a trouvé ce mot.
+        case found
+        case page(CGPoint)
+        /// Dans la fiche, pour la lire.
+        case card
+        /// Hors de la page et de la fiche (panneau, barre).
+        case away
+    }
+    var hoverPlace = HoverPlace.found
+    /// Le mot est vraiment consulté. Calculé à la demande : le surlignage change après coup (mot reconnu en entier, page qui
+    /// défile).
+    var pointerOnWord: Bool {
+        switch hoverPlace {
+        case .found, .card: return true
+        case .page(let point): return isOnLookupWord(point)
+        case .away: return false
+        }
+    }
     func isOnLookupWord(_ point: CGPoint) -> Bool { lookupHighlight.contains { $0.insetBy(dx: -2, dy: -2).contains(point) } }
     private var lookupScrolls: [NSKeyValueObservation] = []
 
@@ -992,7 +1008,7 @@ final class ReaderController: NSObject, ObservableObject {
     func present(text: String, rects: [CGRect], anchor: CGPoint, context: LookupContext, hover: Bool = false) {
         guard !lookupHeld else { return }
         // Ce survol vient de trouver ce mot, même là où il n'est pas surligné.
-        if hover { hoverPoint = nil }
+        if hover { hoverPlace = .found }
         // Même mot que celui déjà affiché (le curseur bouge un peu) : on garde le popup.
         if let current = lookupRequest, current.text == text, lookupCharacterRects.first == rects.first { return }
         lookupCharacterRects = rects

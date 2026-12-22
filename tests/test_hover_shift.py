@@ -35,9 +35,11 @@ class HoverShiftTests(unittest.TestCase):
 
     def test_presence_on_the_word_is_computed_not_remembered(self):
         source = read("App/Reader/ReaderController.swift")
-        self.assertIn("var pointerOnWord: Bool { hoverPoint.map(isOnLookupWord) ?? true }", source)
+        self.assertIn("case .page(let point): return isOnLookupWord(point)", source)
+        self.assertIn("case .away: return false", source)
+        self.assertIn(".onHover { reader.hoverPlace = $0 ? .card : .away }", read("App/Reader/ReaderScreen.swift"))
         present = source.split("func present(text:", 1)[1]
-        self.assertLess(present.index("if hover { hoverPoint = nil }"), present.index("lookupCharacterRects.first == rects.first { return }"))
+        self.assertLess(present.index("if hover { hoverPlace = .found }"), present.index("lookupCharacterRects.first == rects.first { return }"))
 
     def test_replaced_document_forgets_the_old_place(self):
         source = read("App/Reader/ReaderController.swift")

@@ -272,8 +272,9 @@ extension ReaderController {
 
     @objc func handleHover(_ gesture: UIHoverGestureRecognizer) {
         traceLookup("Événement survol état=\(gesture.state.rawValue)")
-        // Sorti de la vue : le plus souvent pour aller lire la fiche.
-        hoverPoint = gesture.state == .changed ? gesture.location(in: pdfView) : nil
+        // Entrer dans la fiche peut être annoncé avant la sortie de la page : ne pas l'effacer.
+        if gesture.state == .began || gesture.state == .changed { hoverPlace = .page(gesture.location(in: pdfView)) }
+        else if hoverPlace != .card { hoverPlace = .away }
         // Maj tenue : survol même bouton éteint (RET-021, #24). Les modificateurs viennent de l'événement lui-même.
         let shift = gesture.modifierFlags.contains(.shift)
         guard !hoverHeld, HoverLookupMode.isActive(toggleOn: hoverLookup, shiftHeld: shift, drawing: isDrawing),

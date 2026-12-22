@@ -209,6 +209,7 @@ struct ReaderScreen: View {
                                            dictionary: model.dictionary)
                             }, library: model, close: { reader.endLookup(); lookup.clear() })
                                 .frame(width: frame.width, height: frame.height)
+                                .onHover { reader.hoverPlace = $0 ? .card : .away }
                                 .offset(x: frame.minX, y: frame.minY)
                                 .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
                         }
