@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 #if os(iOS) && !targetEnvironment(macCatalyst)
+import DiagnosticKit
 import ReaderCore
 import ReviewKit
 import SwiftUI
@@ -22,6 +23,8 @@ final class CardTrip: ObservableObject {
     var session: ReviewSession?
     /// « Reprendre la révision » : l'accueil rouvre l'écran une fois le livre fermé.
     var reopensReview = false
+    /// Une racine par trajet : `succes` au retour ou si on choisit de rester, `annule` si le livre est quitté autrement.
+    private var journey: DiagnosticJourney?
 
     /// Livre et page d'origine, s'ils existent encore (ni corbeille, ni page retirée).
     static func source(of card: StudyCard, in model: AppModel) -> (document: LibraryDocument, page: Int)? {
@@ -39,12 +42,17 @@ final class CardTrip: ObservableObject {
 
     /// Une seconde carte ouverte en route garde le premier départ.
     func start(documentId: String, page: Int, from origin: Origin) {
+        journey?.cancel("carte_page")
+        journey = DiagnosticJourney(.cartes, "carte_page", ref: DiagnosticCenter.shared.ref(documentId))
         trip = Trip(documentId: documentId, page: page, origin: trip?.origin ?? origin)
     }
 
     /// Livre affiché changé (onglet, fermeture) : le trajet ne vaut que pour le livre visité.
     func opened(_ documentId: String?) {
-        if trip?.documentId != documentId { trip = nil }
+        guard trip?.documentId != documentId else { return }
+        journey?.cancel("carte_page")
+        journey = nil
+        trip = nil
     }
 
     /// Un onglet fermé entre-temps n'est pas rouvert.
@@ -58,6 +66,7 @@ final class CardTrip: ObservableObject {
 
     func goBack(_ reader: ReaderController, model: AppModel) {
         guard let trip else { return }
+        finish("carte_page_retour")
         switch trip.origin {
         case .review:
             reopensReview = true
@@ -71,8 +80,14 @@ final class CardTrip: ObservableObject {
         }
     }
 
+    private func finish(_ step: StaticString) {
+        journey?.succeed(step)
+        journey = nil
+    }
+
     /// ✕ : rester ici ; la page affichée devient la position de lecture.
     func stay(_ reader: ReaderController) {
+        finish("carte_page_gardee")
         trip = nil
         reader.scheduleSavePosition()
     }

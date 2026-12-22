@@ -52,6 +52,33 @@ public enum ReviewJourney {
         try run("revision_retour", make) { try store.undo(restoring: card, logId: logId) }
     }
 
+    // MARK: Carte modifiée ou supprimée à la main
+
+    /// Une autre carte porte déjà ce mot et cette lecture : `refus`, rien n'est écrit. L'erreur est relancée telle quelle.
+    public static func edit(_ card: StudyCard, store: ReviewStore, make: Make = app) throws -> StudyCard {
+        let journey = make(.cartes, "carte_modification", nil)
+        do {
+            let saved = try store.saveEdited(card)
+            journey.succeed("carte_modification")
+            return saved
+        } catch {
+            if error as? ReviewStore.EditError == .duplicate { journey.refuse("carte_modification_doublon") }
+            else { journey.fail("carte_modification", error) }
+            throw error
+        }
+    }
+
+    public static func delete(_ id: Int64, store: ReviewStore, make: Make = app) throws {
+        let journey = make(.cartes, "carte_suppression", nil)
+        do {
+            try store.deleteCards([id])
+            journey.succeed("carte_suppression")
+        } catch {
+            journey.fail("carte_suppression", error)
+            throw error
+        }
+    }
+
     private static func run<T>(_ step: StaticString, _ make: Make, _ body: () throws -> T) throws -> T {
         let journey = make(.revision, step, nil)
         do {

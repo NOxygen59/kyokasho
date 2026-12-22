@@ -344,6 +344,41 @@ final class ReviewJourneyTests: XCTestCase {
                                      "[info] [revision] op=#1 étape=revision_retour issue=succes t=0ms"])
     }
 
+    /// Carte modifiée, doublon refusé, suppression en panne puis réussie : une issue chacune, jamais le mot.
+    func testEditAndDeleteHaveOneOutcomeEach() throws {
+        var card = try store.add(try studyCard())
+        var other = try studyCard()
+        other.key = "autre|autre"
+        other.fields = ["Mot": "autre", "Lecture": "autre"]
+        try store.add(other)
+        card.fields["Sens"] = "PhraseSecrete"
+        XCTAssertEqual(try ReviewJourney.edit(card, store: store, make: make).fields["Sens"], "PhraseSecrete")
+        try settle()
+        var twin = card
+        twin.fields["Mot"] = "autre"
+        twin.fields["Lecture"] = "autre"
+        XCTAssertThrowsError(try ReviewJourney.edit(twin, store: store, make: make)) {
+            XCTAssertEqual($0 as? ReviewStore.EditError, .duplicate)
+        }
+        try settle()
+        let id = try XCTUnwrap(card.id)
+        try refuse("DELETE", on: "card")
+        XCTAssertThrowsError(try ReviewJourney.delete(id, store: store, make: make))
+        XCTAssertNotNil(try store.card(id: id))
+        try settle()
+        try execute("DROP TRIGGER refus")
+        try ReviewJourney.delete(id, store: store, make: make)
+        XCTAssertNil(try store.card(id: id))
+        try assertJournal(roots: 4, ["[info] [cartes] op=#0 étape=carte_modification issue=debut",
+                                     "[info] [cartes] op=#0 étape=carte_modification issue=succes t=0ms",
+                                     "[info] [cartes] op=#1 étape=carte_modification issue=debut",
+                                     "[info] [cartes] op=#1 étape=carte_modification_doublon issue=refus t=0ms",
+                                     "[info] [cartes] op=#2 étape=carte_suppression issue=debut",
+                                     "[erreur] [cartes] op=#2 étape=carte_suppression issue=erreur cause=GRDB.DatabaseError#1811 t=0ms",
+                                     "[info] [cartes] op=#3 étape=carte_suppression issue=debut",
+                                     "[info] [cartes] op=#3 étape=carte_suppression issue=succes t=0ms"])
+    }
+
     /// Réponse refusée à l'insertion de l'historique, puis retour refusé à la suppression d'un historique réel : carte et
     /// historique inchangés, même erreur que l'appel direct.
     func testRefusedAnswerAndUndoAreErrorsAndChangeNothing() throws {

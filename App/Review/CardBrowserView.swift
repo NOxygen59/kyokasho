@@ -148,7 +148,7 @@ struct CardEditor: View {
                     // de révision reste. Une autre carte pour le même mot : refus, rien n'est enregistré.
                     let oldKey = card.key
                     do {
-                        let saved = try review.store.saveEdited(card)
+                        let saved = try ReviewJourney.edit(card, store: review.store)
                         #if os(iOS) && !targetEnvironment(macCatalyst)
                         CardDrafts.set(nil, for: card.guid)
                         #endif
@@ -178,9 +178,8 @@ struct CardEditor: View {
         .confirmationDialog("Supprimer cette carte et son historique ?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Supprimer", role: .destructive) {
                 do {
-                    if let id = card.id { try review.store.deleteCards([id]) }
+                    if let id = card.id { try ReviewJourney.delete(id, store: review.store) }
                 } catch {
-                    Diagnostics.failure("carte_suppression", zone: .cartes, error: error, documentId: nil)
                     saveError = String(localized: "Suppression impossible : \(error.localizedDescription)")
                     return
                 }

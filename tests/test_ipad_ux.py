@@ -156,10 +156,26 @@ class IPadUXTests(unittest.TestCase):
 
     def test_card_draft_survives_until_saved_or_dropped(self):
         editor = (ROOT / "App/Review/CardBrowserView.swift").read_text().split("struct CardEditor", 1)[1]
-        self.assertLess(editor.index("try review.store.saveEdited(card)"), editor.index("CardDrafts.set(nil"))
+        self.assertLess(editor.index("try ReviewJourney.edit(card, store: review.store)"), editor.index("CardDrafts.set(nil"))
         # Carte changée depuis : le brouillon n'est jamais appliqué tout seul.
         self.assertIn("if draft.base == card.fields {", editor)
-        self.assertNotIn("try? review.store.deleteCards", editor)
+        self.assertIn("try ReviewJourney.delete(id, store: review.store)", editor)
+
+    def test_new_operations_reach_the_diagnostic(self):
+        trip = (ROOT / "App/Review/CardTrip.swift").read_text()
+        self.assertIn('DiagnosticJourney(.cartes, "carte_page"', trip)
+        back = trip.split("func goBack(", 1)[1]
+        # L'issue est posée avant de quitter le livre : `opened` fermerait sinon le trajet en « annule ».
+        self.assertLess(back.index('finish("carte_page_retour")'), back.index("model.openDocumentId = nil"))
+        self.assertIn('journey?.cancel("carte_page")', trip.split("func opened(", 1)[1])
+        resume = (ROOT / "App/Review/ReviewScreen.swift").read_text().split("func resumeSession()", 1)[1].split("\n    }\n", 1)[0]
+        for outcome in ("succeed(", "refuse(", "fail("):
+            self.assertIn("journey." + outcome, resume)
+        models = (ROOT / "App/Settings/OCRModelsView.swift").read_text()
+        for outcome in ('succeed("modele_telechargement"', 'cancel("modele_telechargement"', 'fail("modele_telechargement"',
+                        'fail("modele_suppression"'):
+            self.assertIn("journey." + outcome, models)
+        self.assertNotIn("try? store.delete(spec)", models)
 
     @unittest.skipUnless(shutil.which("node"), "Node requis pour le script WebKit")
     def test_glossary_hit_testing(self):

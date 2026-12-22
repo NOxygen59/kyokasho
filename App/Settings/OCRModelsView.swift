@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import GLMOCRKit
+import DiagnosticKit
 import OCRKit
 import ONNXOCRKit
 import SwiftUI
@@ -30,6 +31,9 @@ final class ModelDownloads: ObservableObject {
         progress[spec.id] = 0
         let store = store
         let percent = PercentGate()
+        // La taille distingue les modèles dans le journal ; jamais de nom, d'adresse ni de chemin.
+        let journey = DiagnosticJourney(.modeles, "modele_telechargement")
+        let size = [DiagnosticCount("mo", Int(spec.totalSize / 1_000_000))]
         tasks[spec.id] = Task {
             do {
                 try await store.download(spec) { done, total in
@@ -42,9 +46,13 @@ final class ModelDownloads: ObservableObject {
                         ModelDownloads.shared.progress[spec.id] = fraction
                     }
                 }
+                journey.succeed("modele_telechargement", counts: size)
             } catch is CancellationError {
+                journey.cancel("modele_telechargement", counts: size)
             } catch let error as URLError where error.code == .cancelled {
+                journey.cancel("modele_telechargement", counts: size)
             } catch {
+                journey.fail("modele_telechargement", error, counts: size)
                 errors[spec.id] = error.localizedDescription
             }
             tasks[spec.id] = nil
@@ -58,7 +66,14 @@ final class ModelDownloads: ObservableObject {
     func delete(_ spec: ModelSpec) {
         ONNXEngines.unload()
         Task { await GLMOCREngine.unload() }
-        try? store.delete(spec)
+        let journey = DiagnosticJourney(.modeles, "modele_suppression")
+        do {
+            try store.delete(spec)
+            journey.succeed("modele_suppression")
+        } catch {
+            journey.fail("modele_suppression", error)
+            errors[spec.id] = error.localizedDescription
+        }
         refresh()
     }
 }

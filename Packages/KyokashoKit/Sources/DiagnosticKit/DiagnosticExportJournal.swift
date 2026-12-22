@@ -48,6 +48,12 @@ struct DiagnosticExportJournal {
         "etat_thermique", "fil_principal_lent", "metrickit_mesures", "metrickit_diagnostics",
         "metrickit_abonnement", "metrickit_desabonnement",
         "releve_cpu", "fil_persistant",
+        // UX-C : cartes, aller-retour vers le livre, traduction d'un mot, téléchargement des modèles.
+        "carte_modification", "carte_modification_doublon", "carte_suppression", "carte_page", "carte_page_retour",
+        "carte_page_gardee", "carte_du_mot_lecture", "carte_relecture", "carte_notes_lecture", "carte_brouillon_lecture",
+        "carte_brouillon_ecriture", "revision_reponse", "revision_retour", "revision_carte_suivante", "revision_reprise",
+        "revision_reprise_carte", "mot_fr", "mot_fr_modele", "mot_fr_non_unique", "mot_fr_obsolete", "mot_fr_simulateur",
+        "modele_telechargement", "modele_suppression",
     ]
 
     static let counters: Set<String> = [
@@ -58,7 +64,7 @@ struct DiagnosticExportJournal {
         "remplacement", "v2", "v3", "ancien_annule", "ancien_rien", "attentes", "libere", "generation", "age_s", "duree_s",
         "operations_suivies", "tronquee", "memoire_inconnue", "limite", "avant", "apres", "seuil_ms", "omis", "omis_max_ms",
         "lots", "sorties_pp_limite_memoire", "sorties_pp_chien_de_garde", "sorties_fond_limite_memoire",
-        "sorties_fond_chien_de_garde", "plantages", "gels", "ios_majeur", "ios_mineur",
+        "sorties_fond_chien_de_garde", "plantages", "gels", "ios_majeur", "ios_mineur", "mo",
     ]
 
     private static let causes: Set<String> = ["aucune", "inconnue", "lecture", "ecriture", "introuvable", "permission",

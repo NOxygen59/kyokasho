@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import ReviewKit
 import SwiftUI
 
@@ -220,26 +221,31 @@ struct ReviewScreen: View {
         #if os(iOS) && !targetEnvironment(macCatalyst)
         guard let session = CardTrip.shared.session else { return false }
         CardTrip.shared.session = nil
+        let journey = DiagnosticJourney(.revision, "revision_reprise")
         reviewed = session.reviewed
         again = session.again
         undoStack = session.undoStack
-        guard let id = session.card.id else { return false }
+        guard let id = session.card.id else { journey.refuse("revision_reprise_carte"); return false }
         do {
             // Carte supprimée ou suspendue pendant le détour : sa réponse ne s'annule plus, et ne bloque pas les autres.
             undoStack = try session.undoStack.filter { entry in
                 guard let id = entry.before.id, let card = try review.store.card(id: id) else { return false }
                 return !card.suspended
             }
-            guard let card = try review.store.card(id: id), !card.suspended, card.reps == session.card.reps else { return false }
+            guard let card = try review.store.card(id: id), !card.suspended, card.reps == session.card.reps else {
+                journey.refuse("revision_reprise_carte")
+                return false
+            }
             review.refresh()
             current = card
             later = nil
             // Texte modifié depuis : la question d'abord.
             showAnswer = session.showAnswer && card.fields == session.card.fields
             shownAt = Date()
+            journey.succeed("revision_reprise")
             return true
         } catch {
-            Diagnostics.failure("revision_reprise", zone: .revision, error: error, documentId: nil)
+            journey.fail("revision_reprise", error)
             return false
         }
         #else
