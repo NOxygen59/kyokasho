@@ -179,7 +179,7 @@ struct NoteReminderSettingsView: View {
     @State private var status: UNAuthorizationStatus?
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 DatePicker(String(localized: "Heure d'une échéance sans heure"), selection: Binding(
                     get: { NoteSettingsView.time(defaultDueMinute) },

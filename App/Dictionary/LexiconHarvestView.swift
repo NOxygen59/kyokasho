@@ -50,7 +50,7 @@ struct LexiconHarvestView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 Section {
                     Picker("Livre", selection: documentSelection) {
                         Text("Choisir…").tag(String?.none)

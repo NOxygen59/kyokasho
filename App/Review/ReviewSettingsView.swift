@@ -13,7 +13,7 @@ struct ReviewSettingsView: View {
     @State private var message: String?
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Stepper("Nouvelles cartes par jour : \(review.settings.newCardsPerDay)",
                         value: $review.settings.newCardsPerDay, in: 0...200, step: 5)

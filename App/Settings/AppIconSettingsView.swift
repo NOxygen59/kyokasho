@@ -48,7 +48,7 @@ struct AppIconSettingsView: View {
     private let columns = [GridItem(.adaptive(minimum: 132, maximum: 180), spacing: 18)]
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 LazyVGrid(columns: columns, spacing: 18) {
                     ForEach(AppIconChoice.allCases) { choice in

@@ -205,6 +205,9 @@ struct FuriganaTextView: View {
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=5,user-scalable=yes">
         <style>
         html,body{margin:0;background:transparent;color:\(text);font:17px/2.1 "Hiragino Mincho ProN",serif;-webkit-user-select:none}
+        /* Les marges du premier et du dernier bloc comptent dans la hauteur du corps : sorties de lui, elles manquaient à la
+           mesure, et la dernière ligne de la page était coupée (recette 1.8.4 (137)). */
+        body{display:flow-root}
         body.vertical{writing-mode:vertical-rl;text-orientation:mixed;height:460px;max-width:100%;overflow-x:auto;overflow-y:hidden}
         body.vertical ruby{ruby-position:over}
         p,h2,h3,td{margin:0 0 .6em} h2{font-size:1.35em} h3{font-size:1.15em}
@@ -364,6 +367,7 @@ struct RubyWebView: UIViewRepresentable {
         /// JavaScript ou un décalage différé d'une bascule plus ancienne est ignoré (revue de Codex, #78).
         var switchGeneration = LatestGeneration()
         private var contentSizeObservation: NSKeyValueObservation?
+        private var overflowCheck: DispatchWorkItem?
         var diagnosticsEnabled = false
         private var lastNativeScroll = Date.distantPast
 
@@ -390,12 +394,21 @@ struct RubyWebView: UIViewRepresentable {
         /// Suit la fin des pincements et la taille du contenu pour garder un seul défilement vertical.
         func attachScrollPolicy(_ view: WKWebView) {
             view.scrollView.pinchGestureRecognizer?.addTarget(self, action: #selector(pinchChanged(_:)))
-            contentSizeObservation = view.scrollView.observe(\.contentSize, options: [.new]) { [weak self] scroll, _ in
-                DispatchQueue.main.async { self?.applyScrollPolicy(scroll) }
+            contentSizeObservation = view.scrollView.observe(\.contentSize, options: [.old, .new]) { [weak self, weak view] scroll, change in
+                // WebKit repose souvent la même taille, même après une simple question de `checkOverflow` : sans ce test, les
+                // deux se relanceraient sans fin.
+                let changed = change.oldValue != change.newValue
+                DispatchQueue.main.async {
+                    guard let self, let view else { return }
+                    // La taille change aussi quand le zoom revient à 1 (page rechargée, ouverture animée) : sans nouvelle
+                    // mesure, le cadre gardait la hauteur de l'ancien zoom. Pendant un pincement, `pinchChanged` s'en charge.
+                    if !changed || scroll.isZooming || scroll.isZoomBouncing { self.applyScrollPolicy(scroll) } else { self.fitHeight(view) }
+                }
             }
         }
 
         func detachScrollPolicy(_ view: WKWebView) {
+            overflowCheck?.cancel()
             view.scrollView.pinchGestureRecognizer?.removeTarget(self, action: #selector(pinchChanged(_:)))
             contentSizeObservation?.invalidate()
             contentSizeObservation = nil
@@ -417,6 +430,27 @@ struct RubyWebView: UIViewRepresentable {
             let target = (cssHeight * web.scrollView.zoomScale).rounded(.up)
             if target > 0, abs(target - parent.height) > 1 { parent.height = target }
             applyScrollPolicy(web.scrollView)
+            checkOverflow(web)
+        }
+
+        /// Filet : une fois la hauteur posée, demande à la page si elle déborde encore de son cadre, et l'agrandit alors.
+        /// Les deux valeurs viennent de la même mise en page : jamais une ancienne taille comparée à une nouvelle.
+        private func checkOverflow(_ web: WKWebView) {
+            overflowCheck?.cancel()
+            guard loaded else { return }
+            let work = DispatchWorkItem { [weak self, weak web] in
+                guard let self, let web else { return }
+                let token = self.switchGeneration.value
+                web.evaluateJavaScript("[document.documentElement.scrollHeight,document.documentElement.clientHeight]") { [weak self, weak web] result, _ in
+                    guard let self, let web, self.switchGeneration.isCurrent(token), let sizes = result as? [Double], sizes.count == 2,
+                          sizes[0] > sizes[1] + 1, CGFloat(sizes[0]) > self.cssHeight + 1 else { return }
+                    Diagnostics.log("Texte OCR plus haut que mesuré : \(Int(sizes[0])) au lieu de \(Int(self.cssHeight))", "ocr-scroll")
+                    self.cssHeight = CGFloat(sizes[0])
+                    self.fitHeight(web)
+                }
+            }
+            overflowCheck = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
         }
 
         /// Geste de la vue web actif seulement s'il y a un déplacement horizontal possible (zoom ou contenu large).
@@ -487,6 +521,7 @@ struct RubyWebView: UIViewRepresentable {
             loaded = true
             // Page à deux langues : afficher la langue demandée entre-temps, sans chercher à garder une position.
             if let language = parent.language { switchLanguage(webView, french: language, keepPosition: false) }
+            fitHeight(webView) // Page finie : le filet de `checkOverflow` peut enfin passer.
             setDiagnostics(webView, enabled: parent.diagnosticsEnabled)
             if diagnosticsEnabled {
                 webView.evaluateJavaScript(RubyWebView.scrollDiagnosticScript, completionHandler: nil)

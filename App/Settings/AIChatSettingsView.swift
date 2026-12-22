@@ -45,7 +45,7 @@ struct AIChatSettingsView: View {
     @ObservedObject private var speech = ChatSpeech.shared
 
     var body: some View {
-        Form {
+        ThemedForm {
             if !fixedModel {
                 Picker("Modèle", selection: $modelID) {
                     ForEach(AIChatSettingsStore.models, id: \.id) { Text(AIChatSettingsStore.name($0.id)).tag($0.id) }

@@ -27,7 +27,7 @@ struct NoteGroupsView: View {
     @State private var busy = false
 
     var body: some View {
-        Form {
+        ThemedForm {
             if let error { Text(error).foregroundStyle(.red) }
             Section(String(localized: "Classeurs")) {
                 if folders.isEmpty { Text("Aucun classeur").foregroundStyle(Atelier.textSecondary) }

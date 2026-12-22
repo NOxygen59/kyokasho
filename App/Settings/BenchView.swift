@@ -23,7 +23,7 @@ struct BenchView: View {
         + OCREngineMenu.extra.compactMap { OCRService.engine($0) }
 
     var body: some View {
-        List {
+        ThemedList {
             Section("Résultats") {
                 if runs.isEmpty {
                     Text("Ajoute des images puis lance le test.").foregroundStyle(.secondary)
@@ -172,7 +172,7 @@ struct BenchSampleEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section("Titre") { TextField("Titre", text: $sample.title) }
                 Section("Image") {
                     BenchThumbnail(url: model.benchDirectory.appendingPathComponent(sample.imageFile)).frame(height: 260)

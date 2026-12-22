@@ -64,7 +64,7 @@ struct NoteSettingsView: View {
     }
 
     var body: some View {
-        Form {
+        ThemedForm {
             if let error {
                 Text(error).foregroundStyle(.red)
             }

@@ -115,7 +115,7 @@ struct DomainLexiconView: View {
     }
 
     var body: some View {
-        List {
+        ThemedList {
             Section {
                 // Lexique du design d'intérieur (#50, D4) : termes relevés dans les manuels ou importés, à valider.
                 Button { showHarvest = true } label: { Label("Enrichir : relever dans mes manuels, importer un glossaire", systemImage: "sparkles") }
@@ -158,7 +158,7 @@ private struct LexiconEntryEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 if let failure = lexicon.failure { Text(failure).foregroundStyle(.red) }
                 TextField("Terme (ex. 野縁)", text: $entry.term)
                 TextField("Lecture en kana (ex. のぶち)", text: $entry.reading)

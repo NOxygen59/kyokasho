@@ -17,7 +17,7 @@ struct DiagnosticLogView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 if let journal = read.value {
                     DiagnosticSessionSummary(session: .init(launchReport: DiagnosticSessionController.shared.launchReport,
                                                             retained: journal.latestSession))

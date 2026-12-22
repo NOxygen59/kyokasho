@@ -17,7 +17,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Section {
                         VStack(alignment: .leading, spacing: 7) {
@@ -72,7 +72,7 @@ struct ReadingSettingsView: View {
     @AppStorage(BrightnessReminder.enabledKey) private var brightnessReminder = true
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Text("Ces choix s'appliquent par défaut à tes livres. Un livre peut garder ses propres réglages depuis le menu « … » du lecteur.")
                     .font(.subheadline).foregroundStyle(Atelier.textSecondary)
@@ -87,7 +87,7 @@ struct ReadingSettingsView: View {
             #endif
             Section {
                 NavigationLink("Options avancées") {
-                    Form {
+                    ThemedForm {
                         Section {
                             Stepper("Pages voisines : \(model.readerDefaults.preloadCount)", value: $model.readerDefaults.preloadCount, in: 0...10)
                         } header: { Text("Précharger les aperçus") } footer: {
@@ -107,7 +107,7 @@ struct AnnotationSettingsView: View {
     @AppStorage("pencil.lookupOption") private var pencilOption = false
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Toggle("Dessiner aussi au doigt", isOn: $model.drawWithFinger)
             } footer: {
@@ -193,7 +193,7 @@ struct DocumentSettingsSheet: View {
     var body: some View {
         let d = model.readerDefaults
         NavigationStack {
-            Form {
+            ThemedForm {
                 if reader.document.capabilities.editableShelf {
                     Section {
                         // Repère de l'accueil (RET-039, #54) : requête ciblée, la copie du lecteur suit pour ne pas
@@ -332,7 +332,7 @@ struct OCRSettingsView: View {
     @AppStorage(DocumentScan.autoKey) private var autoScan = true
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Toggle("Précharger le texte de la page affichée", isOn: $model.appSettings.ocrAutoCurrentPage)
                 Toggle("Montrer les zones de texte sur la page", isOn: $model.appSettings.showOCRBoxes)
@@ -370,7 +370,7 @@ struct OCRAdvancedSettingsView: View {
     @State private var cache: (bytes: Int, results: Int) = (0, 0)
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Picker("Moteur par défaut", selection: $model.readerDefaults.ocrEngine) {
                     ForEach(OCREngineChoice.allCases, id: \.self) { Text($0.label).tag($0) }
@@ -445,7 +445,7 @@ struct AboutView: View {
     }
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 LabeledContent("Version", value: version)
                 if let latest = update.available {
@@ -570,7 +570,7 @@ struct ModelsView: View {
     @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Text("Rien n'est obligatoire : l'app marche sans aucun modèle. Pour un livre japonais scanné, le duo conseillé est **NDLOCR-Lite** (lire le texte) + **MeCab** (furigana justes). Le reste ajoute des options.")
                     .font(.footnote)

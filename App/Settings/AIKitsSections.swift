@@ -22,6 +22,8 @@ struct AIKitsSections<Reading: View, Translation: View>: View {
     private struct StorageKey: Equatable { let installed: Set<String>, active: Set<String> }
 
     var body: some View {
+        // Lus ici exprès : SwiftUI ne garantit de redessiner que pour une valeur lue, et `current` lit les réglages à part.
+        let _ = (kitChoice, translatorChoice)
         let kit = ReadingKit.current
         let translator = PageTranslator.current?.model.id
         Section {
@@ -30,6 +32,8 @@ struct AIKitsSections<Reading: View, Translation: View>: View {
             LabeledContent("Place libre sur l'iPad") { size(free) }
         }
         Section {
+            // Auto contient Rapide : les deux installés, le choix se voit d'un coup d'œil (recette 1.8.4 (137)).
+            if ReadingKit.allCases.filter({ $0.isInstalled(in: downloads.store) }).count > 1 { ReadingKitPicker() }
             AIKitRow(title: String(localized: "Rapide"), detail: "Lit le texte, les tableaux et les images.", models: [.ovisocr3], own: .ovisocr3,
                      inUse: kit == .fast, use: { kitChoice = ReadingKit.fast.rawValue }) { reading }
             AIKitRow(title: String(localized: "Auto"), detail: "Rapide, plus une relecture des tableaux, des furigana et du texte vertical.",
@@ -99,7 +103,7 @@ private struct AIKitRow<Detail: View>: View {
 
     var body: some View {
         NavigationLink {
-            Form { destination }.navigationTitle(Text(verbatim: title)).navigationBarTitleDisplayMode(.inline)
+            ThemedForm { destination }.navigationTitle(Text(verbatim: title)).navigationBarTitleDisplayMode(.inline)
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 ViewThatFits(in: .horizontal) {

@@ -524,7 +524,8 @@ struct LibraryView: View {
 
     /// Place sous le dernier livre : les cartes fixées en bas (Koï, « Azur ») ne le cachent pas.
     private func bottomRoom(scene: ThemeScene?, home: HomeLook?, hasSide: Bool) -> CGFloat {
-        if usesSession { return 14 }
+        // Le panneau compact flotte sur la page : la liste passe derrière et finit au-dessus de lui.
+        if usesSession { return 214 }
         if scene != nil && showsHomeCards {
             return HomeDock.height(resume: !resumeItems.isEmpty && !resumeCollapsed, review: space != .manga && !reviewCollapsed) + 58
         }
@@ -1149,7 +1150,6 @@ struct LibraryView: View {
                     }
                 }
                 // Moniteur déroulé : les documents s'arrêtent avant lui.
-                .padding(.bottom, usesSession ? 200 : 0)
                 .padding(.trailing, monitorColumn ? Self.monitorWidth + Atelier.gap : 0)
                 // La liste prend sa nouvelle largeur d'un coup : animée, toute la grille se recalculait à chaque image
                 // et le défilement saccadait pendant l'animation (recette 1.3.2 (65), point 6). Seul le moniteur s'anime.

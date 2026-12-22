@@ -40,7 +40,7 @@ struct AIModelDetailView: View {
     }
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Text(spec.summary).font(.callout)
                 LabeledContent("Installé", value: installed ? String(localized: "oui") : String(localized: "non"))

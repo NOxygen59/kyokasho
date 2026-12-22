@@ -156,7 +156,7 @@ struct EnergySummaryView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 if Diagnostics.filesReady { DiagnosticExportButton() }
                 if let report {
                     if report.activities.isEmpty {

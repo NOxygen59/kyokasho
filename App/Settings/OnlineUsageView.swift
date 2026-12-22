@@ -7,7 +7,7 @@ import SwiftUI
 /// Tout nouvel accès réseau de l'app doit avoir sa ligne ici : `test_online_usage_page` compte les fichiers qui en font.
 struct OnlineUsageView: View {
     var body: some View {
-        Form {
+        ThemedForm {
             Section("Reste sur l'iPad") {
                 row("Livres, notes, dessins, cartes", icon: "books.vertical")
                 row("Lecture du texte, IA et chat installés, dictionnaires", icon: "cpu")

@@ -23,7 +23,7 @@ struct ReadingKitPicker: View {
     @ObservedObject private var downloads = ModelDownloads.shared
 
     var body: some View {
-        Picker("Lecture des pages", selection: Binding(get: { (ReadingKit.current ?? .auto).rawValue }, set: { choice = $0 })) {
+        Picker("Lecture des pages", selection: Binding(get: { _ = choice; return (ReadingKit.current ?? .auto).rawValue }, set: { choice = $0 })) {
             ForEach(ReadingKit.allCases.filter { $0.isInstalled(in: downloads.store) }, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
         }
     }
@@ -35,7 +35,7 @@ struct TranslatorPicker: View {
     @ObservedObject private var downloads = ModelDownloads.shared
 
     var body: some View {
-        Picker("Traducteur", selection: Binding(get: { PageTranslator.current?.model.id ?? "" }, set: { choice = $0 })) {
+        Picker("Traducteur", selection: Binding(get: { _ = choice; return PageTranslator.current?.model.id ?? "" }, set: { choice = $0 })) {
             ForEach(PageTranslator.models.filter { downloads.installed.contains($0.id) }, id: \.id) { Text($0.title).tag($0.id) }
         }
     }

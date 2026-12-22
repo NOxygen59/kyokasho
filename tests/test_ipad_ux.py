@@ -172,6 +172,36 @@ class IPadUXTests(unittest.TestCase):
         self.assertIn(".onDisappear { showOthers = false }", controls)
         self.assertIn("sidebar.frame(width: 248).padding(.bottom, usesSession ? 135 : 0)", (ROOT / "App/Library/LibraryView.swift").read_text())
 
+    def test_books_pass_behind_the_compact_home_panel(self):
+        """La liste s'arrêtait 200 points avant le bas : une bande vide passait pour un fond (recette 1.8.4 (137))."""
+        library = (ROOT / "App/Library/LibraryView.swift").read_text()
+        self.assertIn("if usesSession { return 214 }", library)
+        self.assertNotIn(".padding(.bottom, usesSession ? 200 : 0)", library)
+
+    def test_settings_pages_use_the_theme(self):
+        """Fond et lignes du thème : une page de réglages passe par `ThemedForm` ou `ThemedList`."""
+        pages = list((ROOT / "App/Settings").glob("*.swift")) + [ROOT / "App" / name for name in (
+            "Dictionary/DictionaryViews.swift", "Dictionary/DomainLexicon.swift", "Notes/NoteSettingsView.swift",
+            "Notes/NoteNotifications.swift", "Review/ReviewSettingsView.swift", "Drive/DriveViews.swift")]
+        for page in pages:
+            self.assertNotRegex(page.read_text(), r"(?<![\w.])(Form|List) \{", page.name)
+
+    def test_reading_kit_choice_is_visible_when_both_are_installed(self):
+        kits = (ROOT / "App/Settings/AIKitsSections.swift").read_text()
+        self.assertIn(".count > 1 { ReadingKitPicker() }", kits)
+        self.assertIn("let _ = (kitChoice, translatorChoice)", kits)
+
+    def test_page_text_is_never_cut_at_the_bottom(self):
+        """Marges comptées dans la hauteur, nouvelle mesure quand le zoom change, filet qui ne tourne pas en boucle."""
+        web = (ROOT / "App/Study/FuriganaText.swift").read_text()
+        self.assertIn("body{display:flow-root}", web)
+        observer = web.split("func attachScrollPolicy(", 1)[1].split("func detachScrollPolicy(", 1)[0]
+        self.assertIn("change.oldValue != change.newValue", observer)
+        self.assertIn("self.fitHeight(view)", observer)
+        check = web.split("private func checkOverflow(", 1)[1].split("func applyScrollPolicy(", 1)[0]
+        self.assertIn("CGFloat(sizes[0]) > self.cssHeight + 1", check)
+        self.assertIn("overflowCheck?.cancel()", web.split("func detachScrollPolicy(", 1)[1][:120])
+
     def test_update_banner_reports_only_its_own_failures(self):
         banner = (ROOT / "App/Dictionary/DictionaryUpdateBanner.swift").read_text()
         self.assertIn("failed = (failed + launched).filter { service.errors[$0] != nil }", banner)

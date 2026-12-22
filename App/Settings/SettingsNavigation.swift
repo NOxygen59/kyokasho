@@ -217,7 +217,7 @@ struct SettingsAreaView: View {
     }
 
     private var standard: some View {
-        Form {
+        ThemedForm {
             Section {
                 ForEach(area.routes) { route in SettingsRouteLink(route: route) }
             } footer: { Text(area.subtitle) }
@@ -249,7 +249,7 @@ struct SettingsRouteLink: View {
         case .dictionaries: DictionaryManagerView()
         case .lexicon: DomainLexiconView()
         case .ocr: OCRSettingsView()
-        case .translation: Form { TranslationSettingsSection() }.navigationTitle("Traduction en ligne")
+        case .translation: ThemedForm { TranslationSettingsSection() }.navigationTitle("Traduction en ligne")
         case .models: ModelsView()
         case .cards: ReviewSettingsView()
         case .storage: StorageUsageView()
@@ -271,7 +271,7 @@ struct StudyPanelSettingsView: View {
     @AppStorage(StudyPanelMotion.leftSideKey) private var panelOnLeft = false
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Picker("Position", selection: $mode) {
                     Text("Fixe sur le côté").tag(StudyPanelMode.docked)
@@ -308,7 +308,7 @@ struct ReaderHelpSettingsView: View {
     }
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Text("Un problème d'affichage ou de lecture ? Active le journal, refais l'action, puis partage-le pour qu'on puisse comprendre ce qui se passe.")
                     .font(.subheadline).foregroundStyle(Atelier.textSecondary)
@@ -340,7 +340,7 @@ private struct AISettingsPreview: View {
     private func choice<Destination: View>(_ icon: String, _ title: String, _ detail: String,
                                            @ViewBuilder destination: () -> Destination) -> some View {
         NavigationLink {
-            Form { destination() }.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            ThemedForm { destination() }.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         } label: {
             SettingsEntryRow(icon: icon, title: title, subtitle: detail, tint: Atelier.Tint.ai)
         }
@@ -348,7 +348,7 @@ private struct AISettingsPreview: View {
     }
 
     var body: some View {
-        Form {
+        ThemedForm {
             AIKitsSections {
                 Section {
                     Text(verbatim: tr("Tu peux déjà lire avec Apple Vision. Choisis un seul kit pour analyser un livre hors ligne.", "Apple Vision is built in. Choose one kit to analyse a book offline."))

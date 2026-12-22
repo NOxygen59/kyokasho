@@ -153,7 +153,7 @@ struct WhatsNewView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 section(String(localized: "Ajouté"), icon: "plus.circle.fill", tint: .green, items: notes.added)
                 section(String(localized: "Corrigé"), icon: "wrench.and.screwdriver.fill", tint: .orange, items: notes.fixed)
                 section(String(localized: "Retiré"), icon: "minus.circle.fill", tint: .red, items: notes.removed)
@@ -336,7 +336,7 @@ struct IntroPresenter: ViewModifier {
 /// Réglages → Général : revoir la visite, les nouveautés ou l'historique.
 struct IntroSettingsView: View {
     var body: some View {
-        Form { IntroSettingsSection() }
+        ThemedForm { IntroSettingsSection() }
             .navigationTitle("Visite guidée et nouveautés")
     }
 }
@@ -380,7 +380,7 @@ struct IntroSettingsSection: View {
 /// (`ReleaseNotes.all`). Chaque version se déplie.
 struct VersionHistoryView: View {
     var body: some View {
-        List {
+        ThemedList {
             ForEach(ReleaseNotes.all) { notes in
                 DisclosureGroup {
                     lines(notes.added, icon: "plus.circle.fill", tint: .green)

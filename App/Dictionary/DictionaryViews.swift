@@ -394,7 +394,7 @@ struct DictionaryManagerView: View {
     @State private var deleting: DictionaryInfo?
 
     var body: some View {
-        List {
+        ThemedList {
             if let state = dictionaryModel.importState {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {

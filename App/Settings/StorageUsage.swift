@@ -145,7 +145,7 @@ struct StorageUsageView: View {
     private var total: Int64 { items?.reduce(0) { $0 + $1.bytes } ?? 0 }
 
     var body: some View {
-        List {
+        ThemedList {
             if let items {
                 Section {
                     VStack(alignment: .leading, spacing: 12) {
