@@ -90,6 +90,13 @@ class IPadUXTests(unittest.TestCase):
             self.assertIn("session.presenting = true; %s = true" % name, popup)
         self.assertIn("!lookup.presenting, HoverLookupMode.closesOnShiftRelease", screen)
 
+    def test_new_dictionary_refreshes_any_empty_card(self):
+        popup = (ROOT / "App/Dictionary/LookupPopup.swift").read_text()
+        refresh = popup[popup.index("func refreshAfterInstall()"):popup.index("func pushFrench(")]
+        # Une tuile kanji sans fiche finit aussi en page de mots vide, sans mot de départ.
+        self.assertIn("case .terms(let query, let results)? where results.isEmpty:", refresh)
+        self.assertIn("case .loading(let query)? where query == startQuery:", refresh)
+
     def test_ocr_window_has_one_action_per_missing_piece(self):
         cards = (ROOT / "App/Study/OCRStateCards.swift").read_text()
         self.assertIn("if !dictionary.hasLookupDictionaries {", cards)

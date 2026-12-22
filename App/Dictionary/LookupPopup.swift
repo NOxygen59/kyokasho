@@ -59,7 +59,7 @@ final class LookupSession: ObservableObject {
     var explicitQuery: String?
     /// Lecture demandée au départ (favori, historique) : 人気 se lit にんき ou ひとけ.
     private var startReading: String?
-    /// Mot du départ, tant que la fiche vit : le seul qu'un dictionnaire ajouté relance.
+    /// Mot du départ, tant que la fiche vit : le seul relancé pendant sa recherche.
     private var startQuery: String?
     @Published var suggestions: [JapaneseHeadword: String] = [:]
     var headword: JapaneseHeadword? {
@@ -73,14 +73,15 @@ final class LookupSession: ObservableObject {
 
     /// Dictionnaire ajouté depuis la fiche vide : même mot, même lecture, traduction gardée.
     func refreshAfterInstall() {
-        guard let startQuery, !canGoBack else { return }
+        guard !canGoBack else { return }
         switch current {
-        case .terms(startQuery, let results)? where results.isEmpty: break
-        // Recherche partie avec les anciens dictionnaires : sa réponse serait vide.
-        case .loading(startQuery)?: break
+        case .terms(let query, let results)? where results.isEmpty:
+            push(query, preferredReading: startReading, refreshing: true)
+        // Recherche partie avec les anciens dictionnaires : sa réponse serait vide. Un kanji en cours n'est pas un mot.
+        case .loading(let query)? where query == startQuery:
+            push(query, preferredReading: startReading, refreshing: true)
         default: return
         }
-        push(startQuery, preferredReading: startReading, refreshing: true)
     }
 
     /// Recherche locale stricte. Aucun repli japonais, audio automatique ou appel DeepL.
