@@ -766,8 +766,8 @@ final class ReaderController: NSObject, ObservableObject {
         pdfView.document = pdf
         // E4 L9 : PDF de la construction propriétaire adopté par la vue : jalon puis issue, sans suspension.
         if let ticket { opening.adopted(ticket, equalization: equalization, pages: built.presented.count) }
-        forgetLookupPlace()
         applyDisplaySettings(refit: true)
+        forgetLookupPlace()
         go(toSource: target, animated: false)
         // La navigation annule les restaurations précédentes : ajuster le nouveau document après elle.
         pdfView.finishLayout(preserving: nil)
