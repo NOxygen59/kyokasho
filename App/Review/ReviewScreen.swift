@@ -7,10 +7,11 @@ import SwiftUI
 /// Séance de révision plein écran. Paysage : carte au centre, réponses à droite.
 /// Clavier : Espace = montrer / Bien, 1–4 = réponses, ⌘Z = annuler, Échap = fermer.
 struct ReviewScreen: View {
+    @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var review: ReviewModel
     @Environment(\.dismiss) private var dismiss
 
-    private struct Undo { let before: StudyCard; let logId: Int64; let grade: Grade }
+    struct Undo { let before: StudyCard; let logId: Int64; let grade: Grade }
 
     @State private var current: StudyCard?
     @State private var showAnswer = false
@@ -40,7 +41,7 @@ struct ReviewScreen: View {
             .padding(Atelier.gap)
         }
         .background(Atelier.canvas.ignoresSafeArea())
-        .onAppear { advance(excluding: nil) }
+        .onAppear { if !resumeSession() { advance(excluding: nil) } }
         .task(id: later) {
             // Une carte en apprentissage revient : on l'affiche dès qu'elle est due.
             guard let later else { return }
@@ -109,10 +110,21 @@ struct ReviewScreen: View {
                 let sides = template.render(card.fields)
                 let html = CardHTML.page(css: template.css, body: showAnswer ? sides.back : sides.front)
                 let frontSounds = CardHTML.sounds(in: sides.front)
-                CardWebView(html: html, mediaRoot: review.store.mediaRoot,
-                            autoplay: showAnswer ? CardHTML.sounds(in: sides.back).filter { !frontSounds.contains($0) } : frontSounds,
-                            onTap: { if !showAnswer { reveal() } })
-                    .id(card.id)
+                VStack(spacing: 0) {
+                    CardWebView(html: html, mediaRoot: review.store.mediaRoot,
+                                autoplay: showAnswer ? CardHTML.sounds(in: sides.back).filter { !frontSounds.contains($0) } : frontSounds,
+                                onTap: { if !showAnswer { reveal() } })
+                        .id(card.id)
+                    #if os(iOS) && !targetEnvironment(macCatalyst)
+                    if showAnswer, let source = CardTrip.source(of: card, in: model) {
+                        Button { visit(card, source.document.id, source.page) } label: {
+                            Label("Voir dans le livre · p. \(source.document.pageLabel(source.page))", systemImage: "book")
+                                .font(Atelier.font(14, weight: .semibold)).frame(minHeight: 44)
+                        }
+                        .foregroundStyle(Atelier.Tint.japanese)
+                    }
+                    #endif
+                }
             } else {
                 finished
             }
@@ -202,6 +214,43 @@ struct ReviewScreen: View {
 
     // MARK: Logique
 
+    /// Séance quittée pour voir une page : même carte, mêmes compteurs. Aucune réponse n'est enregistrée ici.
+    /// Faux si rien n'est à reprendre, ou si la carte n'est plus à montrer (supprimée, suspendue).
+    private func resumeSession() -> Bool {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        guard let session = CardTrip.shared.session else { return false }
+        CardTrip.shared.session = nil
+        reviewed = session.reviewed
+        again = session.again
+        undoStack = session.undoStack
+        guard let id = session.card.id else { return false }
+        do {
+            guard let card = try review.store.card(id: id), !card.suspended, card.reps == session.card.reps else { return false }
+            review.refresh()
+            current = card
+            later = nil
+            // Texte modifié depuis : la question d'abord.
+            showAnswer = session.showAnswer && card.fields == session.card.fields
+            shownAt = Date()
+            return true
+        } catch {
+            Diagnostics.failure("revision_reprise", zone: .revision, error: error, documentId: nil)
+            return false
+        }
+        #else
+        return false
+        #endif
+    }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    /// L'accueil ouvre le livre une fois cet écran fermé.
+    private func visit(_ card: StudyCard, _ documentId: String, _ page: Int) {
+        CardTrip.shared.session = ReviewSession(card: card, showAnswer: showAnswer, undoStack: undoStack, reviewed: reviewed, again: again)
+        CardTrip.shared.start(documentId: documentId, page: page, from: .review)
+        dismiss()
+    }
+    #endif
+
     private func template(for card: StudyCard) -> NoteTemplate? {
         review.templates.first { $0.id == card.templateId } ?? review.defaultTemplate
     }
@@ -260,7 +309,8 @@ struct ReviewScreen: View {
             reviewed = max(0, reviewed - 1)
             if last.grade == .again { again = max(0, again - 1) }
             review.refresh()
-            current = last.before
+            // Relue : son texte a pu être modifié depuis la réponse.
+            current = try review.store.card(id: last.before.id ?? 0) ?? last.before
             later = nil
             showAnswer = false
             shownAt = Date()

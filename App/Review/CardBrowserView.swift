@@ -97,6 +97,12 @@ struct CardEditor: View {
     var onChange: () -> Void
     @State private var confirmDelete = false
     @State private var saveError: String?
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    /// Texte à l'ouverture, et brouillon écrit sur une version plus ancienne de la carte.
+    @State private var base: [String: String]?
+    @State private var restored = false
+    @State private var olderDraft: [String: String]?
+    #endif
 
     private var fieldNames: [String] {
         let names = review.templates.first { $0.id == card.templateId }?.fieldNames ?? []
@@ -105,6 +111,9 @@ struct CardEditor: View {
 
     var body: some View {
         Form {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            draftNotice
+            #endif
             ForEach(fieldNames, id: \.self) { name in
                 Section(name) {
                     TextEditor(text: Binding(get: { card.fields[name] ?? "" }, set: { card.fields[name] = $0 }))
@@ -130,6 +139,9 @@ struct CardEditor: View {
                     let oldKey = card.key
                     do {
                         let saved = try review.store.saveEdited(card)
+                        #if os(iOS) && !targetEnvironment(macCatalyst)
+                        CardDrafts.set(nil, for: card.guid)
+                        #endif
                         if saved.key != oldKey {
                             review.forgetKey(oldKey)
                             review.loadKeys([saved.key])
@@ -142,16 +154,71 @@ struct CardEditor: View {
                 }
             }
         }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .onAppear(perform: loadDraft)
+        .onChange(of: card.fields) { fields in
+            guard let base, olderDraft == nil else { return }
+            CardDrafts.set(fields == base ? nil : .init(base: base, fields: fields), for: card.guid)
+        }
+        #endif
         .alert("Carte non enregistrée", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(saveError ?? "") }
         .confirmationDialog("Supprimer cette carte et son historique ?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Supprimer", role: .destructive) {
-                if let id = card.id { try? review.store.deleteCards([id]) }
+                do {
+                    if let id = card.id { try review.store.deleteCards([id]) }
+                } catch {
+                    Diagnostics.failure("carte_suppression", zone: .cartes, error: error, documentId: nil)
+                    saveError = String(localized: "Suppression impossible : \(error.localizedDescription)")
+                    return
+                }
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                CardDrafts.set(nil, for: card.guid)
+                #endif
                 review.forgetKey(card.key)
                 onChange()
                 dismiss()
             }
         }
     }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    private func loadDraft() {
+        guard base == nil else { return }
+        base = card.fields
+        guard let draft = CardDrafts.all()[card.guid], draft.fields != card.fields else { return }
+        if draft.base == card.fields {
+            card.fields = draft.fields
+            restored = true
+        } else {
+            olderDraft = draft.fields
+        }
+    }
+
+    @ViewBuilder private var draftNotice: some View {
+        if let olderDraft {
+            Section {
+                Text("Cette carte a changé depuis ton brouillon.")
+                Button("Reprendre le brouillon") {
+                    self.olderDraft = nil
+                    card.fields = olderDraft
+                    restored = true
+                }
+                Button("Abandonner le brouillon", role: .destructive) {
+                    CardDrafts.set(nil, for: card.guid)
+                    self.olderDraft = nil
+                }
+            }
+        } else if restored {
+            Section {
+                Text("Brouillon repris, pas encore enregistré.")
+                Button("Abandonner le brouillon", role: .destructive) {
+                    if let base { card.fields = base }
+                    restored = false
+                }
+            }
+        }
+    }
+    #endif
 }

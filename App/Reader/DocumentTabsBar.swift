@@ -16,6 +16,14 @@ struct ReaderTabsHost: View {
         copy.lastPageIndex = min(max(page, 0), max(document.pageCount - 1, 0))
         return copy
     }
+    /// Page d'ouverture : celle d'une carte à montrer, sinon la dernière lue.
+    private func page(for id: String) -> Int? {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if let trip = CardTrip.shared.trip, trip.documentId == id { return trip.page }
+        #endif
+        return model.latestReadingPage[id]
+    }
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Bulle mémoire façon notification (recette 1.3.2 (62), L8) : glisse du haut, repart après 3 s.
     @State private var notice = false
@@ -25,7 +33,7 @@ struct ReaderTabsHost: View {
         ZStack(alignment: .top) {
             if let id = model.openDocumentId, let document = model.documents.first(where: { $0.id == id }) {
                 // Le calque gère le fondu d'entrée ; le changement d'onglet ne doit pas le rejouer.
-                ReaderScreen(document: Self.atLatestPage(document, model.latestReadingPage[id]), model: model).id(document.id)
+                ReaderScreen(document: Self.atLatestPage(document, page(for: id)), model: model).id(document.id)
                     .transition(.identity)
             }
             if notice {

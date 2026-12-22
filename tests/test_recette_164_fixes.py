@@ -76,7 +76,8 @@ class Recette164FixesTests(unittest.TestCase):
         nav = source("App/Reader/ReaderController+Navigation.swift")
         self.assertIn("model.latestReadingPage[id] = page", nav)
         host = source("App/Reader/DocumentTabsBar.swift")
-        self.assertIn("Self.atLatestPage(document, model.latestReadingPage[id])", host)
+        self.assertIn("return model.latestReadingPage[id]", host)
+        self.assertIn("Self.atLatestPage(document, page(for: id))", host)
         app = source("App/AppModel.swift")
         self.assertEqual(app.count("latestReadingPage = [:]"), 2)
 

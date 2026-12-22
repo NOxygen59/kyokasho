@@ -134,6 +134,31 @@ class IPadUXTests(unittest.TestCase):
         self.assertNotIn("allowsMultipleSelection", popup)
         self.assertIn("DictionaryCatalogService.shared.working != nil", popup)
 
+    def test_visiting_a_card_page_keeps_the_reading_position(self):
+        navigation = (ROOT / "App/Reader/ReaderController+Navigation.swift").read_text()
+        save = navigation.split("func scheduleSavePosition() {", 1)[1].split("\n    }\n", 1)[0]
+        held = save.index("if CardTrip.shared.holds(id) { return }")
+        # Ni annuler l'écriture en attente de la vraie page, ni la remplacer.
+        self.assertLess(held, save.index("savePositionWork?.cancel()"))
+        self.assertLess(held, save.index("model.latestReadingPage[id] = page"))
+        opened = (ROOT / "App/Reader/ReaderController.swift").read_text().split("func markOpened() {", 1)[1]
+        self.assertIn("CardTrip.shared.holds(id) ? CardTrip.readingPage(of: id, in: model)", opened)
+
+    def test_looking_at_a_card_never_answers_it(self):
+        trip = (ROOT / "App/Review/CardTrip.swift").read_text()
+        for write in (".record(", ".update(", "ReviewJourney.answer", "ReviewScheduler"):
+            self.assertNotIn(write, trip)
+        resume = (ROOT / "App/Review/ReviewScreen.swift").read_text().split("func resumeSession()", 1)[1].split("\n    }\n", 1)[0]
+        self.assertNotIn("answer(", resume)
+        self.assertIn("card.reps == session.card.reps", resume)
+
+    def test_card_draft_survives_until_saved_or_dropped(self):
+        editor = (ROOT / "App/Review/CardBrowserView.swift").read_text().split("struct CardEditor", 1)[1]
+        self.assertLess(editor.index("try review.store.saveEdited(card)"), editor.index("CardDrafts.set(nil"))
+        # Carte changée depuis : le brouillon n'est jamais appliqué tout seul.
+        self.assertIn("if draft.base == card.fields {", editor)
+        self.assertNotIn("try? review.store.deleteCards", editor)
+
     @unittest.skipUnless(shutil.which("node"), "Node requis pour le script WebKit")
     def test_glossary_hit_testing(self):
         subprocess.run(["node", "tests/glossary_hit_testing.cjs"], cwd=ROOT, check=True)

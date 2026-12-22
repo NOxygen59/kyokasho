@@ -133,10 +133,14 @@ extension ReaderController {
     }
 
     func scheduleSavePosition() {
-        savePositionWork?.cancel()
         let id = document.id
         let page = currentSourcePage
         document.lastPageIndex = page
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // Page montrée le temps d'une carte : la vraie position, même en attente d'écriture, n'est pas remplacée.
+        if CardTrip.shared.holds(id) { return }
+        #endif
+        savePositionWork?.cancel()
         model.latestReadingPage[id] = page
         let work = DispatchWorkItem { [model] in
             model.persist { try $0.updateReadingPosition(documentId: id, pageIndex: page) }

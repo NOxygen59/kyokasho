@@ -2751,6 +2751,28 @@
         }
       }
     },
+    "Brouillon repris, pas encore enregistré.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft restored, not saved yet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brouillon repris, pas encore enregistré."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已恢复草稿，尚未保存。"
+          }
+        }
+      }
+    },
     "Brume verte · feuilles et papier": {
       "localizations": {
         "en": {
@@ -5552,6 +5574,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "已打开"
+          }
+        }
+      }
+    },
+    "Reprendre la révision": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume review"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre la révision"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续复习"
+          }
+        }
+      }
+    },
+    "Reprendre le brouillon": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the draft"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre le brouillon"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用草稿"
           }
         }
       }
@@ -9538,6 +9604,28 @@
         }
       }
     },
+    "Rester sur cette page": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stay on this page"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rester sur cette page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留在此页"
+          }
+        }
+      }
+    },
     "Retirer": {
       "localizations": {
         "en": {
@@ -10304,6 +10392,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "请输入名称。"
+          }
+        }
+      }
+    },
+    "Dans tes cartes · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In your cards · %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans tes cartes · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在卡片中 · %@"
           }
         }
       }
@@ -15676,6 +15786,28 @@
         }
       }
     },
+    "Abandonner le brouillon": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard the draft"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandonner le brouillon"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放弃草稿"
+          }
+        }
+      }
+    },
     "Abandonner les modifications ?": {
       "localizations": {
         "en": {
@@ -16904,6 +17036,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "已添加到本页笔记"
+          }
+        }
+      }
+    },
+    "Ajoutée depuis %@, p. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added from %1$@, p. %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutée depuis %1$@, p. %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加自 %1$@，第 %2$@ 页"
           }
         }
       }
@@ -20618,6 +20772,28 @@
         }
       }
     },
+    "Carte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carte"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡片"
+          }
+        }
+      }
+    },
     "Carte absente ou associée à un autre document.": {
       "localizations": {
         "en": {
@@ -21670,6 +21846,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "这些页面已被清除：无法恢复。"
+          }
+        }
+      }
+    },
+    "Cette carte a changé depuis ton brouillon.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This card has changed since your draft."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette carte a changé depuis ton brouillon."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此卡片在你的草稿之后已被修改。"
           }
         }
       }
@@ -40638,6 +40836,28 @@
         }
       }
     },
+    "Notes de cette page": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes on this page"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes de cette page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此页笔记"
+          }
+        }
+      }
+    },
     "Notes de la page": {
       "localizations": {
         "en": {
@@ -42878,6 +43098,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "第 %lld 页第 %lld 行：分析后文本已更改。已保留你的版本；请先重新分析再选择。"
+          }
+        }
+      }
+    },
+    "Page d'origine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source page"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page d'origine"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来源页面"
           }
         }
       }
@@ -45500,6 +45742,28 @@
         }
       }
     },
+    "Prochaine révision": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next review"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prochaine révision"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次复习"
+          }
+        }
+      }
+    },
     "Professeur de japonais": {
       "localizations": {
         "en": {
@@ -48096,6 +48360,28 @@
         }
       }
     },
+    "Revenir au livre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to book"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenir au livre"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回书本"
+          }
+        }
+      }
+    },
     "Revenir aux réglages de l'app": {
       "localizations": {
         "en": {
@@ -48136,6 +48422,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "返回通用设置"
+          }
+        }
+      }
+    },
+    "Revenir à ma page": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to my page"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenir à ma page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回我的页面"
           }
         }
       }
@@ -56302,6 +56610,72 @@
         }
       }
     },
+    "Voir dans le livre · p. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View in book · p. %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir dans le livre · p. %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在书中查看 · 第 %@ 页"
+          }
+        }
+      }
+    },
+    "Voir la carte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View card"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir la carte"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看卡片"
+          }
+        }
+      }
+    },
+    "Voir la p. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View p. %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir la p. %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看第 %@ 页"
+          }
+        }
+      }
+    },
     "Voir le détail": {
       "localizations": {
         "en": {
@@ -58546,6 +58920,28 @@
         }
       }
     },
+    "prochaine séance": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "next session"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "prochaine séance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次复习时"
+          }
+        }
+      }
+    },
     "relecture": {
       "localizations": {
         "en": {
@@ -58806,6 +59202,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "手写笔 手指 绘图 墨迹 笔记"
+          }
+        }
+      }
+    },
+    "suspendue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "suspended"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "suspendue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暂停"
           }
         }
       }
@@ -59928,6 +60346,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "待重学"
+          }
+        }
+      }
+    },
+    "à revoir aujourd'hui": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "due today"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "à revoir aujourd'hui"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天复习"
+          }
+        }
+      }
+    },
+    "à revoir demain": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "due tomorrow"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "à revoir demain"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "明天复习"
+          }
+        }
+      }
+    },
+    "à revoir le %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "due %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "à revoir le %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 复习"
+          }
+        }
+      }
+    },
+    "à revoir maintenant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "due now"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "à revoir maintenant"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现在复习"
           }
         }
       }

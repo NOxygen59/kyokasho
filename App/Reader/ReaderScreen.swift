@@ -192,6 +192,13 @@ struct ReaderScreen: View {
                         restoreBarsButton
                             .transition(.opacity)
                     }
+                    #if os(iOS) && !targetEnvironment(macCatalyst)
+                    if !reader.ocrHighlightMode {
+                        CardTripPill(reader: reader)
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                            .padding(.bottom, chromeVisible ? floatingPanelBottomReserve + 24 : 24)
+                    }
+                    #endif
                     if let request = reader.lookupRequest {
                         GeometryReader { area in
                             let frame = PopupPlacement.frame(for: request, in: area.size)
@@ -200,7 +207,7 @@ struct ReaderScreen: View {
                                            image: review.settings.includeImage ? reader.lookupLineJPEG() : nil,
                                            documentId: reader.document.id, page: reader.lookupContext?.source,
                                            dictionary: model.dictionary)
-                            }, close: { reader.endLookup(); lookup.clear() })
+                            }, library: model, close: { reader.endLookup(); lookup.clear() })
                                 .frame(width: frame.width, height: frame.height)
                                 .offset(x: frame.minX, y: frame.minY)
                                 .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
@@ -371,6 +378,14 @@ struct ReaderScreen: View {
             if let request { lookup.start(request.text) } else { lookup.clear() }
         }
         .onChange(of: lookup.presenting) { reader.lookupHeld = $0 }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // Livre déjà affiché : aller à la page de la carte. Un livre qui s'ouvre part déjà d'elle (`ReaderTabsHost`).
+        .onReceive(CardTrip.shared.$trip.dropFirst()) { trip in
+            // `@Published` prévient avant d'écrire : attendre que le trajet soit posé pour ne rien enregistrer.
+            guard let trip, trip.documentId == reader.document.id else { return }
+            DispatchQueue.main.async { if CardTrip.shared.trip == trip { reader.go(toSource: trip.page) } }
+        }
+        #endif
         .onChange(of: lookup.matchedLength) { reader.setLookupMatchLength($0) }
         .onChange(of: shift.pressed) { pressed in
             // Bulle ouverte au survol avec Maj seule : relâcher Maj la ferme, comme dans le panneau Texte (RET-021, #24).

@@ -351,6 +351,13 @@ struct LibraryView: View {
         // au retour dans l'app (changement de jour) et quand la corbeille change (revue DeepSeek F4).
         .onAppear { model.refreshNotesToReview() }
         .onChange(of: model.openDocumentId) {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            CardTrip.shared.opened($0)
+            if $0 == nil, CardTrip.shared.reopensReview {
+                CardTrip.shared.reopensReview = false
+                showReview = true
+            }
+            #endif
             if $0 == nil {
                 #if os(iOS) && !targetEnvironment(macCatalyst)
                 if themes.effectiveTheme.id == "sceau" { SceauCollection.shared.advance() }
@@ -406,7 +413,12 @@ struct LibraryView: View {
                 if let id = renaming?.id, let document = model.documents.first(where: { $0.id == id }) { model.rename(document, to: newTitle) }
             }
         }
-        .fullScreenCover(isPresented: $showReview, onDismiss: { review.refresh() }) {
+        .fullScreenCover(isPresented: $showReview, onDismiss: {
+            review.refresh()
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            if let id = CardTrip.shared.trip?.documentId { model.openDocumentId = id }
+            #endif
+        }) {
             ReviewScreen().environmentObject(model).environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
         }
         .onAppear { review.refresh(); takeIncomingPackage(); RetiredModelCleanup.run() }

@@ -329,7 +329,7 @@ struct StudyTextTab: View {
                                  source: "\(reader.document.title) · p. \(reader.document.pageLabel(reader.focusSource))",
                                  image: nil, documentId: reader.document.id, page: reader.focusSource,
                                  dictionary: model.dictionary)
-            }, close: { presentedLookup = nil })
+            }, library: model, close: { presentedLookup = nil })
             .environmentObject(model.dictionary)
             .presentationDetents([.medium, .large])
             .preferredColorScheme(Theme.current.colorScheme)
@@ -424,7 +424,7 @@ struct StudyTextTab: View {
                                      source: "\(reader.document.title) · p. \(reader.document.pageLabel(reader.focusSource))",
                                      image: nil, documentId: reader.document.id, page: reader.focusSource,
                                      dictionary: model.dictionary)
-                }, compact: true, close: { closeBubble() })
+                }, compact: true, library: model, close: { closeBubble() })
                 .environmentObject(model.dictionary)
                 .overlay(alignment: .bottomTrailing) {
                     Button {

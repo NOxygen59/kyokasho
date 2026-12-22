@@ -766,7 +766,11 @@ final class ReaderController: NSObject, ObservableObject {
 
     func markOpened() {
         let id = document.id
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let page = CardTrip.shared.holds(id) ? CardTrip.readingPage(of: id, in: model) ?? document.lastPageIndex : document.lastPageIndex
+        #else
         let page = document.lastPageIndex
+        #endif
         model.persist { try $0.updateReadingPosition(documentId: id, pageIndex: page) }
     }
 

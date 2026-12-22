@@ -428,11 +428,14 @@ public final class ReviewStore: @unchecked Sendable {
         }
     }
 
-    /// Annule une réponse : remet la carte dans son état d'avant et efface la ligne d'historique.
+    /// Annule une réponse : remet la planification d'avant et efface la ligne d'historique. Le texte n'est pas touché :
+    /// la carte a pu être modifiée depuis la réponse.
     public func undo(restoring card: StudyCard, logId: Int64) throws {
         try writer.write { db in
-            var c = card
-            try c.update(db)
+            var columns = ["due", "stability", "difficulty", "elapsedDays", "scheduledDays", "learningSteps",
+                           "reps", "lapses", "state", "lastReview"]
+            if let id = card.id, try StudyCard.fetchOne(db, key: id)?.fields == card.fields { columns.append("modifiedAt") }
+            try card.update(db, columns: columns)
             _ = try ReviewEntry.deleteOne(db, key: logId)
         }
     }

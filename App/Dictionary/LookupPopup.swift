@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import DictionaryKit
+import ReviewKit
 import SwiftUI
 #if os(iOS) && !targetEnvironment(macCatalyst)
 import GLMOCRKit
@@ -211,11 +212,18 @@ struct LookupPopup: View {
     var onAddCard: ((TermResult) -> String?)? = nil
     /// Bulle de la fenêtre OCR : mot et définitions seulement (`GlossaryRenderer.compactCSS`).
     var compact = false
+    /// Lecteur : cartes et livres, pour montrer la carte déjà faite d'un mot (iPad).
+    var library: AppModel? = nil
     var close: () -> Void
     @State private var toast: String?
     #if os(iOS) && !targetEnvironment(macCatalyst)
     @State private var catalog = false
     @State private var importer = false
+    /// Carte du premier mot, si elle existe ; `openedCard` : la feuille qui la montre.
+    @State private var card: StudyCard?
+    @State private var openedCard: StudyCard?
+    /// Page demandée depuis la feuille : ouverte une fois celle-ci fermée.
+    @State private var cardPage: (documentId: String, page: Int)?
     #endif
     @ObservedObject private var translations = DefinitionTranslations.shared
     @ObservedObject private var deepl = DeepLService.shared
@@ -342,6 +350,15 @@ struct LookupPopup: View {
             case .failure(let error): dictionaryModel.lastError = error.localizedDescription
             }
         }
+        .sheet(item: $openedCard, onDismiss: leaveCard) { card in
+            if let library {
+                CardSheet(card: card, model: library) { documentId, page in
+                    cardPage = (documentId, page)
+                    openedCard = nil
+                }
+                .preferredColorScheme(Theme.current.colorScheme)
+            }
+        }
         .onChange(of: catalog || importer) { session.presenting = $0 }
         .onDisappear { session.presenting = false }
         #endif
@@ -389,8 +406,23 @@ struct LookupPopup: View {
                         .accessibilityLabel(Text("Niveau JLPT \(level)"))
                 }
             }
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            if let card = existingCard(term) { cardStatus(card) }
+            #endif
             HStack(spacing: 8) {
-                if onAddCard != nil {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                if let card = existingCard(term) {
+                    NewLayoutPillButton(icon: "rectangle.stack", title: String(localized: "Voir la carte"), active: true,
+                                        selectable: false) {
+                        session.presenting = true
+                        openedCard = card
+                    }
+                }
+                let canAdd = onAddCard != nil && existingCard(term) == nil
+                #else
+                let canAdd = onAddCard != nil
+                #endif
+                if canAdd {
                     NewLayoutPillButton(icon: "plus", title: String(localized: "Ajouter aux cartes"), active: true,
                                         selectable: false) {
                         guard !addingCard else { return }
@@ -414,7 +446,52 @@ struct LookupPopup: View {
         .padding(.horizontal, 14).padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(NewLayoutInk.accent.opacity(0.09))
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // Relue au changement de mot, à l'ajout (l'audio peut le retarder) et au retour de la feuille.
+        .task(id: "\(cardKey(term))|\(added.contains(cardKey(term)))|\(openedCard == nil)") { loadCard(term) }
+        #endif
     }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    private func cardKey(_ term: TermResult) -> String { StudyCard.key(expression: term.expression, reading: term.reading) }
+
+    private func existingCard(_ term: TermResult) -> StudyCard? { card?.key == cardKey(term) ? card : nil }
+
+    private func loadCard(_ term: TermResult) {
+        guard let library else { return }
+        do { card = try library.review.store.card(key: cardKey(term)) } catch {
+            card = nil
+            Diagnostics.failure("carte_du_mot_lecture", zone: .cartes, error: error, documentId: nil, once: true)
+        }
+    }
+
+    private func cardStatus(_ card: StudyCard) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label("Dans tes cartes · \(card.nextReviewLabel)", systemImage: "checkmark")
+                .font(Atelier.font(13, weight: .semibold)).foregroundStyle(.green)
+            if !compact, let library, let source = CardTrip.source(of: card, in: library) {
+                Text("Ajoutée depuis \(source.document.title), p. \(source.document.pageLabel(source.page))")
+                    .font(.caption).foregroundStyle(Atelier.textSecondary).lineLimit(2)
+            }
+        }
+    }
+
+    /// Feuille fermée : la fiche se ferme, puis le livre va à la page.
+    private func leaveCard() {
+        session.presenting = false
+        guard let library, let target = cardPage, let current = library.openDocumentId else { return }
+        cardPage = nil
+        close()
+        CardTrip.shared.start(documentId: target.documentId, page: target.page, from: .book(current))
+        guard current != target.documentId else { return }
+        // La fiche agrandie est elle-même une feuille : elle finit de partir avant que son lecteur soit remplacé.
+        let serial = library.openRequestSerial
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            if library.openRequestSerial == serial, library.openDocumentId == current { library.openDocumentId = target.documentId }
+            else if library.openDocumentId != target.documentId { CardTrip.shared.opened(library.openDocumentId) }
+        }
+    }
+    #endif
 
     private func handle(_ message: LookupMessage) {
         switch message {
