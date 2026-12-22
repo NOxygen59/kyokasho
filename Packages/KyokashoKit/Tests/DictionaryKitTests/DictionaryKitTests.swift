@@ -301,13 +301,19 @@ final class DictionaryKitTests: XCTestCase {
         XCTAssertThrowsError(try DictionaryImporter(database: db).importDictionary(at: try FakeDictionary.make(), replaceExisting: false))
     }
 
-    /// Une mise à jour qui échoue (fichier abîmé après son index) laisse l'ancienne version entière, et rien d'autre.
+    /// Une mise à jour qui échoue (fichier abîmé ou vide après son index) laisse l'ancienne version entière, et rien d'autre.
     func testFailedUpdateKeepsThePreviousVersion() throws {
+        let index = ("index.json", #"{"title":"Test JMdict","revision":"2","format":3}"#)
+        try assertUpdateFails([index, ("term_bank_1.json", "[[")])
+        try assertUpdateFails([index]) // ZIP sans aucune entrée.
+    }
+
+    private func assertUpdateFails(_ files: [(String, String)]) throws {
         let before = try db.dictionaries()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".zip")
         defer { try? FileManager.default.removeItem(at: url) }
         let archive = try Archive(url: url, accessMode: .create)
-        for (path, text) in [("index.json", #"{"title":"Test JMdict","revision":"2","format":3}"#), ("term_bank_1.json", "[[")] {
+        for (path, text) in files {
             let data = Data(text.utf8)
             try archive.addEntry(with: path, type: .file, uncompressedSize: Int64(data.count)) { pos, size in
                 data.subdata(in: Int(pos)..<Int(pos) + size)
@@ -333,17 +339,20 @@ final class DictionaryKitTests: XCTestCase {
         XCTAssertEqual(try db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM term") }, 1, "l'ancienne version est effacée")
     }
 
-    /// Reste d'un arrêt brutal : masqué, puis effacé par l'import suivant ; un import en cours de ce lancement est épargné.
+    /// Reste d'un arrêt brutal : masqué, puis effacé par l'import suivant. Un import en cours de ce lancement est épargné, et un
+    /// vrai dictionnaire aussi, même si son titre ressemble à un titre provisoire.
     func testInterruptedImportIsHiddenThenRemoved() throws {
-        for title in [DictionaryDatabase.importPrefix + "autre-lancement:x", DictionaryDatabase.provisionalTitle()] {
-            _ = try db.writer.write { try DictionaryInfo(title: title, revision: "1", format: 3, sequenced: false).inserted($0) }
+        let odd = "\u{1}import:manuel"
+        for (title, format) in [("\u{1}import:autre-lancement:x", 0), (DictionaryDatabase.provisionalTitle(), 0), (odd, 3)] {
+            _ = try db.writer.write { try DictionaryInfo(title: title, revision: "1", format: format, sequenced: false).inserted($0) }
         }
-        XCTAssertEqual(try db.dictionaries().map(\.title), ["Test JMdict"])
+        XCTAssertEqual(Set(try db.dictionaries().map(\.title)), ["Test JMdict", odd])
         try DictionaryImporter(database: db).importDictionary(at: try FakeDictionary.make(title: "Autre"))
-        let hidden = try db.writer.read { try String.fetchAll($0, sql: "SELECT title FROM dictionary") }.filter { $0.hasPrefix(DictionaryDatabase.importPrefix) }
+        XCTAssertEqual(Set(try db.dictionaries().map(\.title)), ["Test JMdict", odd, "Autre"])
+        XCTAssertEqual(try db.dictionary(title: "Autre")?.format, 3)
+        let hidden = try db.writer.read { try String.fetchAll($0, sql: "SELECT title FROM dictionary WHERE format = 0") }
         XCTAssertEqual(hidden.count, 1)
         XCTAssertTrue(hidden[0].hasPrefix(DictionaryDatabase.importSession))
-        XCTAssertThrowsError(try DictionaryImporter(database: db).importDictionary(at: try FakeDictionary.make(title: hidden[0])))
     }
 
     func testDictionaryPageLoadsNothingFromTheNetwork() throws {

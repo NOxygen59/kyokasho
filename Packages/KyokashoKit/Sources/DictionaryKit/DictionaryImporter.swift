@@ -60,7 +60,6 @@ public struct DictionaryImporter: Sendable {
         let index = try JSONDecoder().decode(Index.self, from: try extract(indexEntry, from: archive))
         let format = index.format ?? index.version ?? 3
         guard format == 1 || format == 2 || format == 3 else { throw ImportError.unsupportedFormat(format) }
-        guard !index.title.hasPrefix(DictionaryDatabase.importPrefix) else { throw ImportError.notADictionary }
         if !replaceExisting, try database.dictionary(title: index.title) != nil {
             throw ImportError.alreadyImported(index.title, index.revision)
         }
@@ -70,7 +69,7 @@ public struct DictionaryImporter: Sendable {
 
         let styles = archive["styles.css"].flatMap { try? String(decoding: extract($0, from: archive), as: UTF8.self) }
         // Rempli à l'abri sous un titre provisoire : l'ancienne version sert jusqu'à la bascule, et reste si l'import échoue.
-        var info = DictionaryInfo(title: DictionaryDatabase.provisionalTitle(), revision: index.revision, format: format, sequenced: index.sequenced ?? false,
+        var info = DictionaryInfo(title: DictionaryDatabase.provisionalTitle(), revision: index.revision, format: DictionaryDatabase.provisionalFormat, sequenced: index.sequenced ?? false,
                                   author: index.author, url: index.url, description: index.description,
                                   attribution: index.attribution, priority: 0, enabled: false,
                                   styles: styles)
@@ -204,6 +203,7 @@ public struct DictionaryImporter: Sendable {
             info.kanjiMetaCount = counts.kanjiMeta
             info.mediaCount = counts.media
             info.title = index.title
+            info.format = format
             info.enabled = true
             // Dernier point d'arrêt avant de rendre le dictionnaire visible.
             try Task.checkCancellation()

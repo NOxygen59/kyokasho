@@ -195,7 +195,7 @@ public final class DictionaryDatabase: @unchecked Sendable {
 
     public func dictionaries() throws -> [DictionaryInfo] {
         try writer.read { db in
-            try DictionaryInfo.order(Column("priority"), Column("title")).fetchAll(db).filter { !$0.title.hasPrefix(Self.importPrefix) }
+            try DictionaryInfo.order(Column("priority"), Column("title")).fetchAll(db).filter { $0.format != Self.provisionalFormat }
         }
     }
 
@@ -354,17 +354,17 @@ public final class DictionaryDatabase: @unchecked Sendable {
         return rows
     }
 
-    /// Titre provisoire d'un import en cours, ou d'une version remplacée pas encore effacée. Aucun ZIP ne peut le porter
-    /// (`DictionaryImporter` le refuse) : ce préfixe prouve donc l'origine de la ligne.
-    static let importPrefix = "\u{1}import:"
-    /// Commun aux titres provisoires de ce lancement : ceux d'un autre lancement sont des restes.
-    static let importSession = importPrefix + UUID().uuidString + ":"
+    /// Format d'un import en cours, ou d'une version remplacée pas encore effacée. Un dictionnaire publié a toujours 1, 2 ou 3 :
+    /// cette valeur prouve l'origine de la ligne, quel que soit son titre.
+    static let provisionalFormat = 0
+    /// Début des titres provisoires de ce lancement : ceux d'un autre lancement sont des restes.
+    static let importSession = "\u{1}import:" + UUID().uuidString + ":"
     static func provisionalTitle() -> String { importSession + UUID().uuidString }
 
     /// Restes d'un import arrêté brutalement, ou d'une ancienne version dont l'effacement a échoué.
     func interruptedImports() throws -> [Int64] {
         try writer.read { db in try DictionaryInfo.fetchAll(db) }
-            .filter { $0.title.hasPrefix(Self.importPrefix) && !$0.title.hasPrefix(Self.importSession) }.compactMap(\.id)
+            .filter { $0.format == Self.provisionalFormat && !$0.title.hasPrefix(Self.importSession) }.compactMap(\.id)
     }
 
     /// Bascule d'un import fini, en une transaction : il prend son vrai titre et, s'il remplace un dictionnaire, sa place et son
@@ -374,7 +374,12 @@ public final class DictionaryDatabase: @unchecked Sendable {
             var info = info
             let old = try DictionaryInfo.filter(Column("title") == info.title).fetchOne(db)
             if let old {
-                try db.execute(sql: "UPDATE dictionary SET title = ?, enabled = 0 WHERE id = ?", arguments: [Self.provisionalTitle(), old.id])
+                // Un ZIP réduit à son index ne remplace pas un dictionnaire rempli.
+                guard info.termCount + info.termMetaCount + info.kanjiCount + info.kanjiMetaCount > 0 else {
+                    throw DictionaryImporter.ImportError.notADictionary
+                }
+                try db.execute(sql: "UPDATE dictionary SET title = ?, format = ?, enabled = 0 WHERE id = ?",
+                               arguments: [Self.provisionalTitle(), Self.provisionalFormat, old.id])
                 info.priority = old.priority
                 info.enabled = old.enabled
             } else {
