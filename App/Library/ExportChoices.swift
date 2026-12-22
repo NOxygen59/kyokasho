@@ -29,13 +29,13 @@ extension DocumentExport.Format {
     /// Jamais « d'origine » : des pages ont pu être ajoutées ou retirées, et un CBZ est gardé en PDF.
     func title(for document: LibraryDocument) -> String {
         guard self == .original else { return title }
-        return document.isComicArchive ? String(localized: "PDF créé depuis le CBZ") : String(localized: "PDF sans annotations")
+        return document.isComicArchive ? String(localized: "PDF créé depuis le CBZ") : String(localized: "PDF sans les annotations de Kyōkasho")
     }
 
     func detail(for document: LibraryDocument) -> String {
         switch self {
-        case .original where document.isComicArchive: return String(localized: "Les pages actuelles, sans ce que tu as ajouté dans Kyōkasho. Le fichier CBZ lui-même n'est pas gardé.")
-        case .original: return String(localized: "Les pages actuelles du PDF, sans ce que tu as ajouté dans Kyōkasho.")
+        case .original where document.isComicArchive: return String(localized: "Les pages actuelles, sans les notes, dessins et surlignages ajoutés dans Kyōkasho. Le fichier CBZ lui-même n'est pas gardé.")
+        case .original: return String(localized: "Les pages actuelles, sans les notes, dessins et surlignages ajoutés dans Kyōkasho.")
         case .images: return String(localized: "Une image par page dans un fichier zip, avec surlignages et dessins. Les notes : leur repère, pas leur texte.")
         case .cards: return String(localized: "Les cartes créées depuis ce document, sans leur historique de révision.")
         case .annotated, .markdown, .package: return detail

@@ -63298,46 +63298,46 @@
         }
       }
     },
-    "Les pages actuelles, sans ce que tu as ajouté dans Kyōkasho. Le fichier CBZ lui-même n'est pas gardé.": {
+    "Les pages actuelles, sans les notes, dessins et surlignages ajoutés dans Kyōkasho. Le fichier CBZ lui-même n'est pas gardé.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les pages actuelles, sans ce que tu as ajouté dans Kyōkasho. Le fichier CBZ lui-même n'est pas gardé."
+            "value": "Les pages actuelles, sans les notes, dessins et surlignages ajoutés dans Kyōkasho. Le fichier CBZ lui-même n'est pas gardé."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current pages, without what you added in Kyōkasho. The CBZ file itself isn't kept."
+            "value": "The current pages, without the notes, drawings and highlights added in Kyōkasho. The CBZ file itself isn't kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前的页面，不含你在 Kyōkasho 中添加的内容。CBZ 文件本身不会保留。"
+            "value": "当前的页面，不含在 Kyōkasho 中添加的笔记、绘图和高亮。CBZ 文件本身不会保留。"
           }
         }
       }
     },
-    "Les pages actuelles du PDF, sans ce que tu as ajouté dans Kyōkasho.": {
+    "Les pages actuelles, sans les notes, dessins et surlignages ajoutés dans Kyōkasho.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les pages actuelles du PDF, sans ce que tu as ajouté dans Kyōkasho."
+            "value": "Les pages actuelles, sans les notes, dessins et surlignages ajoutés dans Kyōkasho."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The PDF's current pages, without what you added in Kyōkasho."
+            "value": "The current pages, without the notes, drawings and highlights added in Kyōkasho."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "PDF 当前的页面，不含你在 Kyōkasho 中添加的内容。"
+            "value": "当前的页面，不含在 Kyōkasho 中添加的笔记、绘图和高亮。"
           }
         }
       }
@@ -63914,24 +63914,24 @@
         }
       }
     },
-    "À l'affichage, seulement si ton modèle utilise une image ou une police d'un site.": {
+    "À l'affichage, si ton modèle charge une ressource en ligne, par exemple une image ou une police.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À l'affichage, seulement si ton modèle utilise une image ou une police d'un site."
+            "value": "À l'affichage, si ton modèle charge une ressource en ligne, par exemple une image ou une police."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When shown, only if your template uses an image or font from a website."
+            "value": "When shown, if your template loads an online resource, such as an image or font."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示时，仅当你的模板使用网站上的图片或字体。"
+            "value": "显示时，如果你的模板加载在线资源（例如图片或字体）。"
           }
         }
       }
@@ -64266,24 +64266,24 @@
         }
       }
     },
-    "PDF sans annotations": {
+    "PDF sans les annotations de Kyōkasho": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "PDF sans annotations"
+            "value": "PDF sans les annotations de Kyōkasho"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "PDF without annotations"
+            "value": "PDF without Kyōkasho annotations"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不含标注的 PDF"
+            "value": "不含 Kyōkasho 标注的 PDF"
           }
         }
       }

@@ -20,7 +20,7 @@ struct OnlineUsageView: View {
                 row("Google Drive", "Liste et téléchargement de tes cours. Rien n'y est envoyé.", icon: "externaldrive.badge.icloud")
                 row("Navigateur à côté", "Les sites que tu ouvres et ce que tu y écris.", icon: "globe")
                 row("Modèles et dictionnaires", "Téléchargement seulement.", icon: "arrow.down.circle")
-                row("Modèle de carte", "À l'affichage, seulement si ton modèle utilise une image ou une police d'un site.", icon: "photo")
+                row("Modèle de carte", "À l'affichage, si ton modèle charge une ressource en ligne, par exemple une image ou une police.", icon: "photo")
             }
             Section {
                 row("Nouvelles versions", "Vérifiées à l'ouverture, pour l'app et les dictionnaires. Avec GitHub connecté, l'app peut aussi télécharger sa mise à jour.",
