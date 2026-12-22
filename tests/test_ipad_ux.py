@@ -52,6 +52,9 @@ class IPadUXTests(unittest.TestCase):
         refresh = popup.split("func refreshAfterInstall()", 1)[1].split("\n    }\n", 1)[0]
         self.assertIn("preferredReading: startReading", refresh)
         self.assertNotIn("suggestions", refresh)
+        # Vide puis lecture renseignée : la clé de la traduction ne change pas.
+        self.assertIn("return JapaneseHeadword(q)", popup)
+        self.assertIn("return JapaneseHeadword(term.expression)", popup)
 
     def test_pencil_touch_outdates_the_previous_search(self):
         navigation = (ROOT / "App/Reader/ReaderController+Navigation.swift").read_text()

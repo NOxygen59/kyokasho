@@ -57,12 +57,12 @@ final class LookupSession: ObservableObject {
     private var startReading: String?
     @Published var suggestions: [JapaneseHeadword: String] = [:]
     var headword: JapaneseHeadword? {
-        if case .kanji(let entry)? = current { return JapaneseHeadword(entry.character, reading: "") }
+        if case .kanji(let entry)? = current { return JapaneseHeadword(entry.character) }
         guard let term = currentTerms.first else {
             guard case .terms(let q, _)? = current, stack.count == 1, q == explicitQuery else { return nil }
-            return JapaneseHeadword(q, reading: startReading ?? "")
+            return JapaneseHeadword(q)
         }
-        return JapaneseHeadword(term.expression, reading: term.reading)
+        return JapaneseHeadword(term.expression)
     }
 
     /// Dictionnaire ajouté depuis la fiche vide : même mot, même lecture, traduction gardée.

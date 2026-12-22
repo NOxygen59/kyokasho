@@ -11,7 +11,7 @@ final class LocalWordTests: XCTestCase {
         XCTAssertEqual(JapaneseHeadword.singleWord("« Plafond »"), "plafond")
         XCTAssertNil(JapaneseHeadword.singleWord("un plafond"))
         XCTAssertNil(JapaneseHeadword.singleWord("天井"))
-        XCTAssertNil(JapaneseHeadword("ceiling", reading: ""))
+        XCTAssertNil(JapaneseHeadword("ceiling"))
     }
 
     func testWordUsesQwenWhateverThePageTranslator() {
@@ -23,8 +23,8 @@ final class LocalWordTests: XCTestCase {
         guard let root = ProcessInfo.processInfo.environment["KYOKASHO_MODELS"] else { throw XCTSkip("Modèles locaux requis") }
         let translator = PageTranslator(store: ModelStore(root: URL(fileURLWithPath: root)), model: .qwen35chat4b)
         var answers: [String:String] = [:]
-        for (text, reading) in [("天井","てんじょう"), ("天井高","てんじょうだか"), ("食べる","たべる"), ("窓","まど"), ("照明","しょうめい")] {
-            let word = try XCTUnwrap(JapaneseHeadword(text, reading: reading))
+        for text in ["天井", "天井高", "食べる", "窓", "照明"] {
+            let word = try XCTUnwrap(JapaneseHeadword(text))
             let result = try await translator.frenchWord(word)
             print("TEST-JA-FR", text, result ?? "—")
             answers[text] = result

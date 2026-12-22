@@ -171,19 +171,18 @@ enum HunyuanText {
 
 #if !targetEnvironment(macCatalyst)
 /// Une requête ne peut contenir ni définition, ni texte de page, ni consigne issue du dictionnaire.
+/// Sans lecture : le modèle n'en tient pas compte (40 mots essayés), et une traduction reste ainsi attachée au mot quand
+/// un dictionnaire ajouté lui donne sa lecture.
 public struct JapaneseHeadword: Hashable, Sendable {
     public let expression: String
-    public let reading: String
 
-    public init?(_ text: String, reading: String) {
+    public init?(_ text: String) {
         let word = text.precomposedStringWithCanonicalMapping
-        let kana = reading.precomposedStringWithCanonicalMapping
         guard (1...48).contains(word.count), word.unicodeScalars.contains(where: {
             (0x3041...0x30ff).contains($0.value) || (0x3400...0x9fff).contains($0.value) ||
             (0xf900...0xfaff).contains($0.value) || (0x20000...0x323af).contains($0.value)
         }), word.allSatisfy({ $0.isLetter || $0.isNumber || "・々ヶー".contains($0) }) else { return nil }
         expression = word
-        self.reading = kana.count <= 64 && kana.unicodeScalars.allSatisfy({ (0x3041...0x30ff).contains($0.value) }) ? kana : ""
     }
 
     var question: String {
