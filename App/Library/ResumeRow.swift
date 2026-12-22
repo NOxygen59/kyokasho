@@ -43,6 +43,10 @@ struct ResumeRow: View {
 
     private static var lastClosed: String?
 
+    static func pages(_ document: LibraryDocument) -> String {
+        "p. \(document.pageLabel(document.lastPageIndex)) / \(document.pageLabel(document.pageCount - 1))"
+    }
+
     /// Rouvrir un livre le remet dans Reprendre (mesure SSH du 24/11 : retiré à sa page, rouvert puis refermé à la même
     /// page, il restait caché). Appelé à chaque ouverture (`AppModel.openDocumentId`).
     static func forgetDismissal(_ id: String, defaults: UserDefaults = .standard) {
@@ -243,7 +247,7 @@ private struct ResumeCard: View {
                 }
                 Text(document.title).font(Atelier.font(14, weight: .semibold)).lineLimit(2)
                     .foregroundStyle(Atelier.textPrimary)
-                Text(verbatim: "p. \(document.pageLabel(document.lastPageIndex)) / \(document.pageLabel(document.pageCount - 1))")
+                Text(verbatim: ResumeRow.pages(document))
                     .font(Atelier.font(12).monospacedDigit()).foregroundStyle(Atelier.textSecondary)
                 ProgressView(value: progress).tint(NewLayoutInk.accent)
                 Spacer(minLength: 4)

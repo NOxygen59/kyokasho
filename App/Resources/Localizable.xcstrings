@@ -64639,6 +64639,28 @@
           }
         }
       }
+    },
+    "Autres livres · %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autres livres · %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other books · %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他书籍 · %lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

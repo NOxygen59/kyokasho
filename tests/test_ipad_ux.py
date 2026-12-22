@@ -163,6 +163,13 @@ class IPadUXTests(unittest.TestCase):
         self.assertIn("onDismiss: { dropGoneAnswers(); advance(excluding: nil) }", screen)
         self.assertIn("undoStack = try undoable(session.undoStack)", screen)
 
+    def test_compact_home_can_close_every_book(self):
+        """Accueil compact (défaut) : il cache « Reprendre », donc « Fermer » doit y être, pour le livre montré et les autres."""
+        controls = (ROOT / "App/Library/HomeControls.swift").read_text().split("struct SessionPreview: View {", 1)[1]
+        self.assertIn("ResumeCloseButton(skin: skin, document: document)", controls)
+        self.assertIn("ResumeCloseButton(skin: .current, document: document)", controls)
+        self.assertIn("bar(Array(content.resume.dropFirst()))", controls)
+
     def test_update_banner_reports_only_its_own_failures(self):
         banner = (ROOT / "App/Dictionary/DictionaryUpdateBanner.swift").read_text()
         self.assertIn("failed = (failed + launched).filter { service.errors[$0] != nil && isInstalled($0) }", banner)

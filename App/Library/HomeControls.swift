@@ -694,6 +694,7 @@ struct SessionPreview: View {
     @Binding var compactSession: Bool
     @AppStorage("home.session.cards") private var showCards = true
     @AppStorage("home.session.notes") private var showNotes = true
+    @State private var showOthers = false
     @Environment(\.locale) private var locale
 
     private func caption(_ fr: String, _ en: String) -> String {
@@ -720,26 +721,34 @@ struct SessionPreview: View {
 
     private func session(_ document: LibraryDocument, count: Int) -> some View {
         HStack(spacing: width < 1060 ? 12 : 22) {
-            Button { model.openDocumentId = document.id } label: {
-                HStack(spacing: 18) {
-                    if width >= 950 { ResumeCover(document: document, width: 54, height: 74, radius: skin.coverRadius, marksOpen: false) }
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(verbatim: caption("Reprendre", "Continue")).font(heading(20)).foregroundStyle(botanical ? Herbier.blue : skin.ink)
-                            Spacer()
-                            Text(verbatim: "p. \(document.pageLabel(document.lastPageIndex)) / \(document.pageLabel(document.pageCount - 1))")
-                                .font(Atelier.font(14, weight: .semibold))
+            // « Fermer » est à côté du bouton du livre, jamais dedans : un bouton dans un bouton ne reçoit pas son toucher.
+            HStack(spacing: 14) {
+                Button { model.openDocumentId = document.id } label: {
+                    HStack(spacing: 18) {
+                        if width >= 950 { ResumeCover(document: document, width: 54, height: 74, radius: skin.coverRadius, marksOpen: false) }
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(verbatim: caption("Reprendre", "Continue")).font(heading(20)).foregroundStyle(botanical ? Herbier.blue : skin.ink)
+                                Spacer(minLength: 6)
+                                Text(verbatim: ResumeRow.pages(document)).font(Atelier.font(14, weight: .semibold))
+                            }
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            Text(verbatim: document.title).font(.custom("HiraginoSans-W7", size: 20)).lineLimit(1).minimumScaleFactor(0.8)
+                            HomeSkinProgress(skin: skin, value: document.readingProgress, height: 5)
                         }
-                        Text(verbatim: document.title).font(.custom("HiraginoSans-W7", size: 20)).lineLimit(1).minimumScaleFactor(0.8)
-                        HomeSkinProgress(skin: skin, value: document.readingProgress, height: 5)
                     }
+                    .foregroundStyle(skin.ink).frame(maxHeight: .infinity).contentShape(Rectangle())
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel(Text("Reprendre « \(document.title) »"))
+                ResumeCloseButton(skin: skin, document: document)
+                Button { model.openDocumentId = document.id } label: {
                     Image(systemName: "play.fill").foregroundStyle(skin.selectedInk).frame(width: 44, height: 44).background(skin.selectedFill, in: Circle())
                 }
-                .foregroundStyle(skin.ink).padding(.horizontal, 20).frame(maxHeight: .infinity)
-                .sessionBox(skin, botanical, botanical ? Herbier.blue : skin.ink).contentShape(Rectangle())
+                .buttonStyle(PressScale()).accessibilityHidden(true)
             }
-            .buttonStyle(PressScale())
-            .accessibilityLabel(Text("Reprendre « \(document.title) »"))
+            .padding(.horizontal, 20).frame(maxHeight: .infinity)
+            .sessionBox(skin, botanical, botanical ? Herbier.blue : skin.ink)
             if showCards {
                 shortcut(caption("Révisions", "Reviews"),
                          detail: count == 0 ? caption("À jour", "All caught up") : "\(count) " + HomeDock.reviewLabel(count),
@@ -753,21 +762,76 @@ struct SessionPreview: View {
         .frame(height: 110).padding(.trailing, 9).padding(.bottom, 9)
     }
 
+    /// Les autres livres ouverts ou en cours : l'accueil compact n'en montre qu'un, et « Fermer » manquait pour eux.
+    private func othersButton(_ others: [LibraryDocument]) -> some View {
+        Button { showOthers = true } label: {
+            Label("Autres livres · \(others.count)", systemImage: "books.vertical")
+                .font(Atelier.font(15, weight: .semibold)).foregroundStyle(skin.ink)
+                .padding(.horizontal, 14).frame(height: 44).homePanel(skin, radius: min(22, skin.radius)).contentShape(Rectangle())
+        }
+        .buttonStyle(PressScale())
+        .popover(isPresented: $showOthers) {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(others) { document in
+                        HStack(spacing: 14) {
+                            Button { showOthers = false; model.openDocumentId = document.id } label: {
+                                HStack(spacing: 14) {
+                                    ResumeCover(document: document, width: 34, height: 46, radius: 4)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(verbatim: document.title).font(Atelier.font(16, weight: .semibold)).lineLimit(1)
+                                            .foregroundStyle(Atelier.textPrimary)
+                                        HStack(spacing: 5) {
+                                            if model.tabs.ids.contains(document.id) { Text("Ouvert") } else { Text("En cours") }
+                                            Text(verbatim: "· " + ResumeRow.pages(document))
+                                        }
+                                        .font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(PressScale())
+                            .accessibilityLabel(Text("Reprendre « \(document.title) »"))
+                            ResumeCloseButton(skin: .current, document: document)
+                        }
+                        .frame(height: Self.otherHeight)
+                    }
+                }
+                .padding(.horizontal, 18).padding(.vertical, 6)
+            }
+            .frame(width: 480, height: min(CGFloat(others.count), 6) * Self.otherHeight + 12)
+            .background(Atelier.canvas).preferredColorScheme(Theme.current.colorScheme)
+        }
+    }
+
+    private static let otherHeight: CGFloat = 70
+
+    private func bar(_ others: [LibraryDocument]) -> some View {
+        HStack(spacing: 10) {
+            if compactSession, !others.isEmpty { othersButton(others) }
+            customize
+        }
+    }
+
+    private var customize: some View {
+        Menu {
+            Toggle(caption("Accueil compact", "Compact home"), isOn: $compactSession)
+            if compactSession {
+                Toggle(caption("Révisions", "Reviews"), isOn: $showCards)
+                Toggle("Notes", isOn: $showNotes)
+            }
+        } label: {
+            Label(caption("Personnaliser", "Customize"), systemImage: "slider.horizontal.3")
+                .font(Atelier.font(15, weight: .semibold)).foregroundStyle(skin.ink)
+                .padding(.horizontal, 14).frame(height: 44).homePanel(skin, radius: min(22, skin.radius))
+        }
+    }
 
     var body: some View {
         if width >= 760, let document = content.resume.first, let count = content.reviewCount {
             VStack(alignment: .trailing, spacing: 6) {
-                Menu {
-                    Toggle(caption("Accueil compact", "Compact home"), isOn: $compactSession)
-                    if compactSession {
-                        Toggle(caption("Révisions", "Reviews"), isOn: $showCards)
-                        Toggle("Notes", isOn: $showNotes)
-                    }
-                } label: {
-                    Label(caption("Personnaliser", "Customize"), systemImage: "slider.horizontal.3")
-                        .font(Atelier.font(15, weight: .semibold)).foregroundStyle(skin.ink)
-                        .padding(.horizontal, 14).frame(height: 44).homePanel(skin, radius: min(22, skin.radius))
-                }
+                bar(Array(content.resume.dropFirst()))
                 if compactSession { session(document, count: count) }
             }
         }
