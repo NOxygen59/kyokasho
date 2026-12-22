@@ -321,7 +321,7 @@ struct StudyTextTab: View {
             // Bulle ouverte au survol avec Maj : relâcher Maj la ferme (Issue #13).
             if !pressed, bubble?.hover == true { closeBubble() }
         }
-        .onChange(of: reader.focusSource) { _ in closeBubble() }
+        .onChange(of: reader.focusSource) { _ in closeBubble(pageChanged: true) }
         .sheet(item: $presentedLookup, onDismiss: { lookup?.clear() }) { lookup in
             // Fenêtre compacte du dictionnaire (mot touché dans le texte à furigana).
             LookupPopup(session: lookup, added: model.review.keys, showsWordCard: true, onAddCard: { term in
@@ -367,6 +367,7 @@ struct StudyTextTab: View {
     private var bubbleAnimation: Animation { reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.18, dampingFraction: 0.9) }
 
     private func handleLookup(_ event: PanelLookupEvent) {
+        guard lookup?.presenting != true else { return }
         switch event {
         case .open(let text, let wordRect, let hover):
             let session = lookup ?? LookupSession(dictionary: model.dictionary)
@@ -398,8 +399,8 @@ struct StudyTextTab: View {
     }
 
     /// Ferme la bulle ; `keepSession` quand la vue agrandie reprend la même session.
-    private func closeBubble(keepSession: Bool = false) {
-        guard let open = bubble, !open.session.presenting else { return }
+    private func closeBubble(keepSession: Bool = false, pageChanged: Bool = false) {
+        guard let open = bubble, pageChanged || !open.session.presenting else { return }
         withAnimation(bubbleAnimation) { bubble = nil }
         pointerInBubble = false
         hoverReset &+= 1

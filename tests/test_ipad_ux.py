@@ -79,12 +79,21 @@ class IPadUXTests(unittest.TestCase):
         panel = (ROOT / "App/Study/StudyPanel.swift").read_text()
         screen = (ROOT / "App/Reader/ReaderScreen.swift").read_text()
         self.assertIn(".onChange(of: catalog || importer) { session.presenting = $0 }", popup)
-        self.assertIn("guard let open = bubble, !open.session.presenting else { return }", panel)
+        self.assertIn("guard let open = bubble, pageChanged || !open.session.presenting else { return }", panel)
+        # Changer de page ferme quand même : la fiche garderait sinon le mot d'une autre page.
+        self.assertIn("closeBubble(pageChanged: true)", panel)
+        # Un mot trouvé en retard ne remplace pas la fiche ; le verrou est posé avant l'ouverture.
+        self.assertIn("guard lookup?.presenting != true else { return }", panel)
+        self.assertIn("reader.lookupHeld = $0", screen)
+        self.assertIn("guard !lookupHeld else { return }", (ROOT / "App/Reader/ReaderController.swift").read_text())
+        for name in ("catalog", "importer"):
+            self.assertIn("session.presenting = true; %s = true" % name, popup)
         self.assertIn("!lookup.presenting, HoverLookupMode.closesOnShiftRelease", screen)
 
     def test_ocr_window_has_one_action_per_missing_piece(self):
         cards = (ROOT / "App/Study/OCRStateCards.swift").read_text()
         self.assertIn("if !dictionary.hasLookupDictionaries {", cards)
+        self.assertIn("if dictionary.database == nil {", cards)
         self.assertIn("downloads.start(spec)", cards)
         self.assertIn("downloads.errors[spec.id]", cards)
         self.assertIn("OCRDictionaryCard(dictionary: model.dictionary)", (ROOT / "App/Study/StudyPanel.swift").read_text())
@@ -95,6 +104,11 @@ class IPadUXTests(unittest.TestCase):
     def test_cancelled_import_is_not_an_error(self):
         missing = (ROOT / "App/Dictionary/MissingDictionaryView.swift").read_text()
         self.assertIn("if finished, cancelled { model.lastError = nil; cancelled = false }", missing)
+        # Une vraie erreur déjà affichée survit à « Annuler », et un seul ZIP à la fois évite un échec caché.
+        self.assertIn("cancelled = model.lastError == nil", missing)
+        popup = (ROOT / "App/Dictionary/LookupPopup.swift").read_text()
+        self.assertNotIn("allowsMultipleSelection", popup)
+        self.assertIn("DictionaryCatalogService.shared.working != nil", popup)
 
     @unittest.skipUnless(shutil.which("node"), "Node requis pour le script WebKit")
     def test_glossary_hit_testing(self):

@@ -370,6 +370,7 @@ struct ReaderScreen: View {
         .onChange(of: reader.lookupRequest) { request in
             if let request { lookup.start(request.text) } else { lookup.clear() }
         }
+        .onChange(of: lookup.presenting) { reader.lookupHeld = $0 }
         .onChange(of: lookup.matchedLength) { reader.setLookupMatchLength($0) }
         .onChange(of: shift.pressed) { pressed in
             // Bulle ouverte au survol avec Maj seule : relâcher Maj la ferme, comme dans le panneau Texte (RET-021, #24).

@@ -218,6 +218,8 @@ final class ReaderController: NSObject, ObservableObject {
     /// Dernière recherche au survol lancée grâce à Maj seule (bouton de survol éteint) : relâcher Maj la ferme
     /// (RET-021, #24).
     var lookupOpenedByShiftOnly = false
+    /// Catalogue ou sélecteur ouvert depuis la fiche : un mot trouvé en retard ne la remplace pas.
+    var lookupHeld = false
     private var lookupDiagnosticTimes: [String: Date] = [:]
 
     /// Trace bornée du trajet du pointeur, sans texte, titre ou identifiant du document.
@@ -959,6 +961,7 @@ final class ReaderController: NSObject, ObservableObject {
     }
 
     func present(text: String, rects: [CGRect], anchor: CGPoint, context: LookupContext) {
+        guard !lookupHeld else { return }
         // Même mot que celui déjà affiché (le curseur bouge un peu) : on garde le popup.
         if let current = lookupRequest, current.text == text, lookupCharacterRects.first == rects.first { return }
         lookupCharacterRects = rects

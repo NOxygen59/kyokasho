@@ -10,8 +10,8 @@ import SwiftUI
 /// disparaît dès qu'un dictionnaire répond, et les fermerait avec elle.
 struct MissingDictionaryView: View {
     let word: String
-    @Binding var catalog: Bool
-    @Binding var importer: Bool
+    let openCatalog: () -> Void
+    let openImporter: () -> Void
     @EnvironmentObject private var model: DictionaryModel
     @ObservedObject private var service = DictionaryCatalogService.shared
     @State private var cancelled = false
@@ -39,7 +39,7 @@ struct MissingDictionaryView: View {
                     }
                     if let state = model.importState {
                         ProgressView(value: state.fraction) { Text(state.fileName).font(.caption).lineLimit(1) }
-                        Button("Annuler", role: .destructive) { cancelled = true; model.cancelImport() }.font(.caption)
+                        Button("Annuler", role: .destructive) { cancelled = model.lastError == nil; model.cancelImport() }.font(.caption)
                     }
                     if let error = model.lastError {
                         Text("Échec : \(error)").font(.caption).foregroundStyle(.red)
@@ -53,15 +53,15 @@ struct MissingDictionaryView: View {
             .foregroundStyle(Atelier.textPrimary)
             .padding(16).frame(maxWidth: .infinity, alignment: .leading)
         }
-        // Un import annulé finit avec une erreur : ce n'est pas un échec à montrer.
+        // Un import annulé finit avec une erreur : ce n'est pas un échec à montrer. Une erreur déjà là reste.
         .onChange(of: model.importState == nil) { finished in
             if finished, cancelled { model.lastError = nil; cancelled = false }
         }
     }
 
     @ViewBuilder private var otherWays: some View {
-        Button("Importer mon ZIP") { model.lastError = nil; importer = true }.buttonStyle(.bordered).disabled(busy)
-        Button("Tout le catalogue") { catalog = true }.buttonStyle(.bordered)
+        Button("Importer mon ZIP") { model.lastError = nil; openImporter() }.buttonStyle(.bordered).disabled(busy)
+        Button("Tout le catalogue", action: openCatalog).buttonStyle(.bordered)
     }
 
     private func row(_ entry: CatalogEntry) -> some View {

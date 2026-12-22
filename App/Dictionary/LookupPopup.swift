@@ -44,8 +44,9 @@ final class LookupSession: ObservableObject {
     /// Mot reconnu sur la page (pour surligner le texte touché).
     @Published private(set) var matchedLength = 0
 
-    /// Catalogue ou sélecteur de fichiers ouvert depuis la fiche : le survol et Maj ne doivent pas la fermer dessous.
-    var presenting = false
+    /// Catalogue ou sélecteur de fichiers ouvert depuis la fiche : ni le survol ni Maj ne la ferment ou ne changent son
+    /// mot. Posé dès le bouton, avant l'ouverture. Seul un changement de page la ferme.
+    @Published var presenting = false
 
     init(dictionary: DictionaryModel) {
         self.dictionary = dictionary
@@ -58,6 +59,8 @@ final class LookupSession: ObservableObject {
     var explicitQuery: String?
     /// Lecture demandée au départ (favori, historique) : 人気 se lit にんき ou ひとけ.
     private var startReading: String?
+    /// Mot du départ, tant que la fiche vit : le seul qu'un dictionnaire ajouté relance.
+    private var startQuery: String?
     @Published var suggestions: [JapaneseHeadword: String] = [:]
     var headword: JapaneseHeadword? {
         if case .kanji(let entry)? = current { return JapaneseHeadword(entry.character) }
@@ -70,8 +73,14 @@ final class LookupSession: ObservableObject {
 
     /// Dictionnaire ajouté depuis la fiche vide : même mot, même lecture, traduction gardée.
     func refreshAfterInstall() {
-        guard case .terms(let query, let results)? = current, results.isEmpty, !canGoBack else { return }
-        push(query, preferredReading: startReading, refreshing: true)
+        guard let startQuery, !canGoBack else { return }
+        switch current {
+        case .terms(startQuery, let results)? where results.isEmpty: break
+        // Recherche partie avec les anciens dictionnaires : sa réponse serait vide.
+        case .loading(startQuery)?: break
+        default: return
+        }
+        push(startQuery, preferredReading: startReading, refreshing: true)
     }
 
     /// Recherche locale stricte. Aucun repli japonais, audio automatique ou appel DeepL.
@@ -98,6 +107,7 @@ final class LookupSession: ObservableObject {
         #if os(iOS) && !targetEnvironment(macCatalyst)
         explicitQuery = nil
         startReading = preferredReading
+        startQuery = text.trimmingCharacters(in: .whitespacesAndNewlines)
         suggestions = [:]
         #endif
         stack = []
@@ -157,6 +167,7 @@ final class LookupSession: ObservableObject {
         #if os(iOS) && !targetEnvironment(macCatalyst)
         explicitQuery = nil
         startReading = nil
+        startQuery = nil
         suggestions = [:]
         #endif
         stack = []
@@ -281,7 +292,8 @@ struct LookupPopup: View {
             #endif
             if !dictionaryModel.hasLookupDictionaries {
                 #if os(iOS) && !targetEnvironment(macCatalyst)
-                MissingDictionaryView(word: session.current?.title ?? "", catalog: $catalog, importer: $importer)
+                MissingDictionaryView(word: session.current?.title ?? "", openCatalog: { session.presenting = true; catalog = true },
+                                      openImporter: { session.presenting = true; importer = true })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 #else
                 VStack(spacing: 8) {
@@ -319,9 +331,12 @@ struct LookupPopup: View {
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Terminé") { catalog = false } } }
             }.environmentObject(dictionaryModel)
         }
-        .fileImporter(isPresented: $importer, allowedContentTypes: [.zip], allowsMultipleSelection: true) { result in
+        .fileImporter(isPresented: $importer, allowedContentTypes: [.zip]) { result in
+            // Un seul fichier : dès qu'un dictionnaire répond, la fiche ne montre plus l'échec d'un autre.
             switch result {
-            case .success(let urls): dictionaryModel.importDictionaries(urls)
+            case .success where dictionaryModel.importState != nil || DictionaryCatalogService.shared.working != nil:
+                dictionaryModel.lastError = String(localized: "Une installation est déjà en cours.")
+            case .success(let url): dictionaryModel.importDictionaries([url])
             case .failure(let error) where (error as? CocoaError)?.code == .userCancelled: break
             case .failure(let error): dictionaryModel.lastError = error.localizedDescription
             }

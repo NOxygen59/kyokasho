@@ -31,7 +31,10 @@ struct OCRDictionaryCard: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !dictionary.hasLookupDictionaries {
+            if dictionary.database == nil {
+                Text("Les dictionnaires n'ont pas pu être ouverts. Relance l'app.")
+                    .font(.footnote).foregroundStyle(Atelier.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
+            } else if !dictionary.hasLookupDictionaries {
                 OCRStateCard(icon: "book", title: "Aucun dictionnaire", detail: "Le texte est lu, mais les mots n'ont pas de fiche.") {
                     Button("Choisir un dictionnaire") { catalog = true }
                         .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))

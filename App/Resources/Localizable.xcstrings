@@ -54938,6 +54938,28 @@
         }
       }
     },
+    "Une installation est déjà en cours.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An installation is already in progress."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une installation est déjà en cours."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已有安装正在进行。"
+          }
+        }
+      }
+    },
     "Une lecture IA a commencé pendant l'attente : réessayer après sa fin.": {
       "localizations": {
         "en": {
