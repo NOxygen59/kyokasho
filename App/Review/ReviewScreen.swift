@@ -225,6 +225,11 @@ struct ReviewScreen: View {
         undoStack = session.undoStack
         guard let id = session.card.id else { return false }
         do {
+            // Carte supprimée ou suspendue pendant le détour : sa réponse ne s'annule plus, et ne bloque pas les autres.
+            undoStack = try session.undoStack.filter { entry in
+                guard let id = entry.before.id, let card = try review.store.card(id: id) else { return false }
+                return !card.suspended
+            }
             guard let card = try review.store.card(id: id), !card.suspended, card.reps == session.card.reps else { return false }
             review.refresh()
             current = card

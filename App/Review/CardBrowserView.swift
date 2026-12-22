@@ -104,6 +104,15 @@ struct CardEditor: View {
     @State private var olderDraft: [String: String]?
     #endif
 
+    /// Deux textes en conflit : rien ne se tape ni ne s'enregistre avant d'avoir choisi.
+    private var mustChoose: Bool {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        return olderDraft != nil
+        #else
+        return false
+        #endif
+    }
+
     private var fieldNames: [String] {
         let names = review.templates.first { $0.id == card.templateId }?.fieldNames ?? []
         return names + card.fields.keys.filter { !names.contains($0) }.sorted()
@@ -117,6 +126,7 @@ struct CardEditor: View {
             ForEach(fieldNames, id: \.self) { name in
                 Section(name) {
                     TextEditor(text: Binding(get: { card.fields[name] ?? "" }, set: { card.fields[name] = $0 }))
+                        .disabled(mustChoose)
                         .font(Atelier.font(15, design: name == "Sens" || name == "Image" ? .monospaced : .default))
                         .frame(minHeight: 44)
                 }
@@ -152,6 +162,7 @@ struct CardEditor: View {
                         saveError = error.localizedDescription
                     }
                 }
+                .disabled(mustChoose)
             }
         }
         #if os(iOS) && !targetEnvironment(macCatalyst)

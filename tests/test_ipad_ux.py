@@ -151,6 +151,8 @@ class IPadUXTests(unittest.TestCase):
         resume = (ROOT / "App/Review/ReviewScreen.swift").read_text().split("func resumeSession()", 1)[1].split("\n    }\n", 1)[0]
         self.assertNotIn("answer(", resume)
         self.assertIn("card.reps == session.card.reps", resume)
+        # Une carte supprimée pendant le détour ne bloque pas « Annuler » pour les autres.
+        self.assertIn("undoStack = try session.undoStack.filter", resume)
 
     def test_card_draft_survives_until_saved_or_dropped(self):
         editor = (ROOT / "App/Review/CardBrowserView.swift").read_text().split("struct CardEditor", 1)[1]
