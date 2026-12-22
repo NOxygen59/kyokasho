@@ -363,6 +363,7 @@ struct ReaderScreen: View {
         }
         .onDisappear {
             reader.close()
+            lookup.clear()
             menuActions.detach()
             ReadingTimeTracker.shared.readerClosed(documentId: reader.document.id)
             // Réglage général rétabli pour les autres livres ; `nil` d'abord, pour ne pas l'enregistrer dans celui-ci.

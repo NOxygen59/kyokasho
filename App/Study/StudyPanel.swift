@@ -317,6 +317,7 @@ struct StudyTextTab: View {
         }
         .overlay(alignment: .topLeading) { bubbleOverlay }
         .onDisappear { menuActions.detach() }
+        .onDisappear { lookup?.settle() }
         .onChange(of: shift.pressed) { pressed in
             // Bulle ouverte au survol avec Maj : relâcher Maj la ferme (Issue #13).
             if !pressed, bubble?.hover == true, lookup?.held != true { closeBubble() }
@@ -407,6 +408,7 @@ struct StudyTextTab: View {
         pointerInBubble = false
         hoverReset &+= 1
         if !keepSession {
+            open.session.settle()
             // Après l'animation de sortie, pour ne pas vider la bulle pendant qu'elle disparaît.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { if bubble == nil, presentedLookup == nil { lookup?.clear() } }
         }

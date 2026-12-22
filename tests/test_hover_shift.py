@@ -37,6 +37,12 @@ class HoverShiftTests(unittest.TestCase):
         source = read("App/Reader/ReaderController.swift")
         self.assertEqual(source.count("pdfView.document = "), source.count("        forgetLookupPlace()\n"))
 
+    def test_a_closed_card_stops_waiting(self):
+        close = read("App/Study/StudyPanel.swift").split("private func closeBubble(", 1)[1].split("\n    }\n", 1)[0]
+        self.assertLess(close.index("open.session.settle()"), close.index("asyncAfter"))
+        leaving = read("App/Reader/ReaderScreen.swift").split("reader.close()", 1)[1][:80]
+        self.assertIn("lookup.clear()", leaving)
+
     def test_dead_web_pages_are_reloaded_twice_at_most(self):
         for path in ("App/Dictionary/LookupWebView.swift", "App/Study/FuriganaText.swift", "App/Review/CardWebView.swift"):
             body = read(path).split("webViewWebContentProcessDidTerminate", 1)[1].split("\n        }\n", 1)[0]

@@ -58,6 +58,9 @@ final class LookupSession: ObservableObject {
     /// Dans le lecteur, la fiche reste quand le pointeur passe sur un blanc : ce temps-là ne compte pas.
     var isPointerOnWord: () -> Bool = { true }
 
+    /// Fiche fermée, encore visible le temps de son animation : plus rien ne part pour ce mot.
+    func settle() { requestID = UUID() }
+
     /// `true` après 0,6 s de suite sur le mot (tout de suite s'il a été touché) ; `false` si la fiche a changé.
     func dwelled() async -> Bool {
         let request = requestID
