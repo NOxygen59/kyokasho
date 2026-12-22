@@ -19,6 +19,10 @@ public struct GlossaryRenderer: Sendable {
         public init() {}
     }
 
+    /// Rien ne se charge depuis Internet, quel que soit le style d'un dictionnaire importé : une image distante signalerait
+    /// les mots consultés. Images des dictionnaires et images intégrées seulement.
+    static let resourcePolicy = "img-src \(mediaScheme): data:; style-src 'unsafe-inline'; font-src data:; media-src data:; connect-src 'none'"
+
     /// Schéma des images des dictionnaires (servi par l'app).
     public static let mediaScheme = "kyomedia"
 
@@ -272,6 +276,7 @@ public struct GlossaryRenderer: Sendable {
         }.joined(separator: "\n")
         return """
             <!doctype html><html lang="ja"><head><meta charset="utf-8">
+            <meta http-equiv="Content-Security-Policy" content="\(Self.resourcePolicy)">
             <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
             <style>\(Self.baseCSS.replacingOccurrences(of: "FONTSIZE", with: String(options.fontSize)))\(paletteCSS)</style>
             <style>\(styles)</style></head><body>\(body)<script>\(Self.script)</script></body></html>

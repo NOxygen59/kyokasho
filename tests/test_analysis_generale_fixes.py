@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 NOxygen59
+"""Corrections de l'analyse générale (AV-UX-C-14) dans le code de l'app, que `swift test` ne compile pas."""
+
+import pathlib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+class AnalysisFixesTests(unittest.TestCase):
+    def test_backup_date_only_after_the_copy(self):
+        source = read("App/Library/LibraryBackupService.swift")
+        write = "UserDefaults.standard.set(Date(), forKey: lastBackupKey)"
+        self.assertEqual(source.count(write), 1)
+        self.assertLess(source.index("try fm.copyItem(at: zip, to: target)"), source.index(write))
+
+    def test_analysis_progress_counts_pages_of_the_range(self):
+        self.assertNotIn("step(done: p + 1)", read("App/Library/DocumentAnalysisService.swift"))
+
+    def test_translation_and_corrections_wait_for_backup_and_page_changes(self):
+        source = read("App/Library/DocumentAnalysisService.swift")
+        for name in ("func translateAll(", "func applyOvisToDocument("):
+            head = source.split(name, 1)[1].split("progress = Progress(", 1)[0]
+            self.assertIn("!PageShift.isBusy(document.id), !LibraryBackupService.inProgress", head, name)
+
+    def test_large_model_hash_releases_each_block(self):
+        source = read("Packages/KyokashoKit/Sources/OCRKit/ModelStore.swift")
+        self.assertIn("autoreleasepool", source.split("static func sha256(of file: URL)", 1)[1].split("return hasher", 1)[0])
+
+    def test_card_template_and_lexicon_failures_are_shown(self):
+        self.assertNotIn("try? review.store.save(template)", read("App/Review/ReviewSettingsView.swift"))
+        self.assertNotIn("try? review.store.cards(deckId", read("App/Review/CardBrowserView.swift"))
+        lexicon = read("App/Dictionary/DomainLexicon.swift")
+        self.assertNotIn("try? ", lexicon)
+        self.assertIn("if lexicon.save(entry) { dismiss() }", lexicon)
+
+
+if __name__ == "__main__":
+    unittest.main()

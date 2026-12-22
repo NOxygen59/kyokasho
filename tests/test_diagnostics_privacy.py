@@ -253,5 +253,30 @@ class DiagnosticsPrivacyTests(unittest.TestCase):
         self.assertIn('LocalModels.specs().map { ($0, "modèle importé") }', meter)
 
 
+# Noms d'étapes et de compteurs émis par le code : `StaticString`, jamais du contenu.
+EMITTED_STEPS = [r'(?:DiagnosticJourney|\.journey)\([^"\n]{0,60}"([a-z0-9_]+)"', r'fallback\(\s*"([a-z0-9_]+)"',
+                 r'\.failure\(\s*"([a-z0-9_]+)"', r'\.(?:step|succeed|fail|refuse|cancel|end)\(\s*"([a-z0-9_]+)"',
+                 r'step: "([a-z0-9_]+)"', r'stage(?:: StaticString)? = "([a-z0-9_]+)"']
+
+
+class SharedCatalogTests(unittest.TestCase):
+    def test_every_emitted_step_and_counter_is_in_the_shared_catalog(self):
+        """Une étape absente du catalogue perd son nom et son résultat dans le journal partagé."""
+        root = pathlib.Path(__file__).resolve().parents[1]
+        catalog = root / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticExportJournal.swift"
+        text = catalog.read_text(encoding="utf-8")
+        steps, counters = (set(re.findall(r'"([a-z0-9_]+)"', text.split(f"static let {name}: Set<String> = [", 1)[1].split("]", 1)[0]))
+                           for name in ("steps", "counters"))
+        missing_steps, missing_counters = set(), set()
+        for source in [*root.glob("App/**/*.swift"), *root.glob("Packages/*/Sources/**/*.swift")]:
+            if source == catalog:
+                continue
+            code = source.read_text(encoding="utf-8")
+            for pattern in EMITTED_STEPS:
+                missing_steps |= {name for name in re.findall(pattern, code) if "_" in name} - steps
+            missing_counters |= set(re.findall(r'DiagnosticCount\(\s*"([a-z0-9_]+)"', code)) - counters
+        self.assertEqual((sorted(missing_steps), sorted(missing_counters)), ([], []))
+
+
 if __name__ == "__main__":
     unittest.main()

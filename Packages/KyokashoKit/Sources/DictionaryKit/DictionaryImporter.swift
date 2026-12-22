@@ -60,24 +60,24 @@ public struct DictionaryImporter: Sendable {
         let index = try JSONDecoder().decode(Index.self, from: try extract(indexEntry, from: archive))
         let format = index.format ?? index.version ?? 3
         guard format == 1 || format == 2 || format == 3 else { throw ImportError.unsupportedFormat(format) }
-
-        var replacedPriority: Int?
-        if let existing = try database.dictionary(title: index.title) {
-            guard replaceExisting else { throw ImportError.alreadyImported(index.title, index.revision) }
-            progress(Progress(step: String(localized: "Suppression de l'ancienne version", bundle: .main), fraction: 0))
-            replacedPriority = existing.priority
-            try database.deleteDictionary(id: existing.id!)
+        guard !index.title.hasPrefix(DictionaryDatabase.importPrefix) else { throw ImportError.notADictionary }
+        if !replaceExisting, try database.dictionary(title: index.title) != nil {
+            throw ImportError.alreadyImported(index.title, index.revision)
+        }
+        do { for id in try database.interruptedImports() { try database.deleteDictionary(id: id) } } catch {
+            DictionaryOperations.reportLeftover(error) // De la place perdue seulement : l'import continue.
         }
 
         let styles = archive["styles.css"].flatMap { try? String(decoding: extract($0, from: archive), as: UTF8.self) }
-        let nextPriority = try database.writer.read { db in try Int.fetchOne(db, sql: "SELECT COALESCE(MAX(priority) + 1, 0) FROM dictionary") ?? 0 }
-        var info = DictionaryInfo(title: index.title, revision: index.revision, format: format, sequenced: index.sequenced ?? false,
+        // Rempli à l'abri sous un titre provisoire : l'ancienne version sert jusqu'à la bascule, et reste si l'import échoue.
+        var info = DictionaryInfo(title: DictionaryDatabase.provisionalTitle(), revision: index.revision, format: format, sequenced: index.sequenced ?? false,
                                   author: index.author, url: index.url, description: index.description,
-                                  attribution: index.attribution, priority: replacedPriority ?? nextPriority, enabled: true,
+                                  attribution: index.attribution, priority: 0, enabled: false,
                                   styles: styles)
         info = try database.writer.write { [info] db in try info.inserted(db) }
         let dictionaryId = info.id!
 
+        let published: (info: DictionaryInfo, replaced: Int64?)
         do {
             let entries = archive.filter { $0.type == .file }
             func banks(_ prefix: String) -> [Entry] {
@@ -203,19 +203,27 @@ public struct DictionaryImporter: Sendable {
             info.kanjiCount = counts.kanji
             info.kanjiMetaCount = counts.kanjiMeta
             info.mediaCount = counts.media
-            let final = info
+            info.title = index.title
+            info.enabled = true
             // Dernier point d'arrêt avant de rendre le dictionnaire visible.
             try Task.checkCancellation()
-            try database.writer.write { db in try final.update(db) }
-            database.clearCaches()
-            progress(Progress(step: String(localized: "Terminé", bundle: .main), fraction: 1))
-            return final
+            published = try database.publish(info)
         } catch {
             // Import incomplet : on ne laisse pas un dictionnaire à moitié rempli.
             try? database.deleteDictionary(id: dictionaryId)
             if error is CancellationError { throw ImportError.cancelled }
             throw error
         }
+        // Hors du `catch` : la nouvelle version est en place, une panne de ménage ne doit pas la retirer.
+        if let replaced = published.replaced {
+            progress(Progress(step: String(localized: "Suppression de l'ancienne version", bundle: .main), fraction: 1))
+            do { try database.deleteDictionary(id: replaced) } catch {
+                // Il reste masqué ; le premier import du prochain lancement réessaie.
+                DictionaryOperations.reportLeftover(error)
+            }
+        }
+        progress(Progress(step: String(localized: "Terminé", bundle: .main), fraction: 1))
+        return published.info
     }
 
     // MARK: Lecture d'un fichier du zip

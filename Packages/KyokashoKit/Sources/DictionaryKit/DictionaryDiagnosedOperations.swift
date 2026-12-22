@@ -195,6 +195,11 @@ public enum DictionaryOperations {
         }
     }
 
+    /// Reste d'un import ou d'une ancienne version non effacé : place perdue, aucun dictionnaire touché.
+    static func reportLeftover(_ error: Error) {
+        fallback("dictionnaire_reste_non_efface", error, filter: nil, report: center)
+    }
+
     /// Site 24 : version du lexique fourni, ou `nil`.
     public static func bundledRevision(of zip: URL, report: Report = center) -> String? {
         do { return try BundledLexicon.revision(of: zip) } catch {

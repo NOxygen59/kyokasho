@@ -194,7 +194,9 @@ public final class DictionaryDatabase: @unchecked Sendable {
     // MARK: Dictionnaires
 
     public func dictionaries() throws -> [DictionaryInfo] {
-        try writer.read { db in try DictionaryInfo.order(Column("priority"), Column("title")).fetchAll(db) }
+        try writer.read { db in
+            try DictionaryInfo.order(Column("priority"), Column("title")).fetchAll(db).filter { !$0.title.hasPrefix(Self.importPrefix) }
+        }
     }
 
     public func dictionary(title: String) throws -> DictionaryInfo? {
@@ -351,6 +353,47 @@ public final class DictionaryDatabase: @unchecked Sendable {
         tagCacheLock.withLock { tagCache[dictionaryId] = rows }
         return rows
     }
+
+    /// Titre provisoire d'un import en cours, ou d'une version remplacée pas encore effacée. Aucun ZIP ne peut le porter
+    /// (`DictionaryImporter` le refuse) : ce préfixe prouve donc l'origine de la ligne.
+    static let importPrefix = "\u{1}import:"
+    /// Commun aux titres provisoires de ce lancement : ceux d'un autre lancement sont des restes.
+    static let importSession = importPrefix + UUID().uuidString + ":"
+    static func provisionalTitle() -> String { importSession + UUID().uuidString }
+
+    /// Restes d'un import arrêté brutalement, ou d'une ancienne version dont l'effacement a échoué.
+    func interruptedImports() throws -> [Int64] {
+        try writer.read { db in try DictionaryInfo.fetchAll(db) }
+            .filter { $0.title.hasPrefix(Self.importPrefix) && !$0.title.hasPrefix(Self.importSession) }.compactMap(\.id)
+    }
+
+    /// Bascule d'un import fini, en une transaction : il prend son vrai titre et, s'il remplace un dictionnaire, sa place et son
+    /// état. Le titulaire est relu ici : un autre import a pu le remplacer entre-temps. Rend l'identifiant de l'ancien, à effacer.
+    func publish(_ info: DictionaryInfo) throws -> (info: DictionaryInfo, replaced: Int64?) {
+        let result: (DictionaryInfo, Int64?) = try writer.write { db in
+            var info = info
+            let old = try DictionaryInfo.filter(Column("title") == info.title).fetchOne(db)
+            if let old {
+                try db.execute(sql: "UPDATE dictionary SET title = ?, enabled = 0 WHERE id = ?", arguments: [Self.provisionalTitle(), old.id])
+                info.priority = old.priority
+                info.enabled = old.enabled
+            } else {
+                // Priorité donnée maintenant : la liste a pu changer pendant l'import.
+                info.priority = try Int.fetchOne(db, sql: "SELECT COALESCE(MAX(priority) + 1, 0) FROM dictionary WHERE id <> ?",
+                                                 arguments: [info.id]) ?? 0
+            }
+            try info.update(db)
+            return (info, old?.id)
+        }
+        generationLock.withLock { publishedGeneration += 1 }
+        clearCaches()
+        return result
+    }
+
+    /// Avance à chaque bascule : `Translator` ne garde pas les identifiants d'un dictionnaire remplacé.
+    var generation: Int { generationLock.withLock { publishedGeneration } }
+    private var publishedGeneration = 0
+    private let generationLock = NSLock()
 
     public func clearCaches() {
         tagCacheLock.withLock { tagCache.removeAll() }

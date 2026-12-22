@@ -33,7 +33,8 @@ RESTORE = ROOT / "Packages/KyokashoKit/Sources/ReaderCore/LibraryRestore.swift"
 # 24 h (date de la copie partagée rafraîchie à la fermeture de la feuille, choix A), au lancement (relevé puis retrait hors du fil principal) ; dossier de travail effacé aussi quand la préparation
 # ou la copie échoue ; revue R2 Codex `REVUES/DIAG/R2-CODEX-D7-*.md` (passages 1 à 3 À CORRIGER, corrigés).
 # Fiche données fragiles 17/12, point 5 : refuser les bases de repli et protéger leurs fichiers avant restauration.
-APP_SHA256 = "cf98875acf128c2b1748155e9a49d8aab50237d88e51ad497ef993602b3b0293"
+# AV-UX-C-14 (accord de NOxygen59, 22/12) : la date « Dernière sauvegarde » attend la copie dans le dossier choisi.
+APP_SHA256 = "d17c219bfde124902a650b23ce0a3d484956e78bd67ba62c33cdbdc06d9ef511"
 HOUSEKEEPING_SHA256 = "b472e9e0ec7c99bdd682f49ee2fa888e944caa1a75c55c52125e547c9248603b"
 
 

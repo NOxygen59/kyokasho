@@ -161,7 +161,6 @@ enum LibraryBackupService {
             LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface_echec") // E3 site 5
             throw error
         }
-        UserDefaults.standard.set(Date(), forKey: lastBackupKey)
         guard let folder else {
             Diagnostics.log("sauvegarde : prête à partager", "sauvegarde") // AV4-04 : sans nom de fichier
             return Result(url: zip, inChosenFolder: false, removed: 0)
@@ -178,6 +177,8 @@ enum LibraryBackupService {
             LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface_echec") // D-7 : copie ratée
             throw error
         }
+        // Seulement une fois la copie en place : après un simple partage, rien ne prouve qu'elle a été gardée.
+        UserDefaults.standard.set(Date(), forKey: lastBackupKey)
         journey.step("copie") // E4 L3 : copiée dans le dossier choisi (avant la rotation)
         LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface") // E3 site 6
         let removed = LibraryBackupHousekeeping.rotate(in: folder, keep: keep) // E3 site 7
@@ -373,7 +374,7 @@ struct BackupSettingsView: View {
                 }
                 if let message { Text(message).font(.footnote).foregroundStyle(Atelier.textSecondary) }
                 if let last = LibraryBackupService.lastBackup {
-                    LabeledContent("Dernière sauvegarde", value: last.formatted(date: .abbreviated, time: .shortened))
+                    LabeledContent("Dernière sauvegarde dans ton dossier", value: last.formatted(date: .abbreviated, time: .shortened))
                 }
             } footer: {
                 Text("Tout : documents, notes, dessins, OCR, lectures IA, traductions, cartes et révisions, conversations, lexique, dictionnaires, réglages. Les modèles d'IA ne sont pas inclus (à retélécharger). Rien ne part en ligne : le fichier va seulement dans le dossier que tu choisis.")

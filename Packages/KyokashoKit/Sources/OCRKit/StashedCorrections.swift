@@ -57,6 +57,11 @@ public enum StashedCorrections {
             // Le texte exact d'abord : en langue automatique, 对 et 対 sont deux lignes différentes.
             let exact = read.indices.filter { read[$0] == original }
             let same = exact.isEmpty ? read.indices.filter { read[$0] == normalizedOriginal } : exact
+            // Sans rang, et déjà posée sur une ligne : l'app a pu s'arrêter entre l'écriture de la page et le retrait de
+            // l'entrée. La reposer viserait une autre ligne de même texte ; l'entrée attend.
+            if candidate.entry.rank == nil, same.contains(where: {
+                result.lines[$0].originalText != nil && result.lines[$0].text == candidate.entry.corrected
+            }) { continue }
             let isFree = { result.lines[$0].originalText == nil }
             let target = candidate.entry.rank.flatMap { same.indices.contains($0) ? same[$0] : nil }
             // La page reçue porte déjà cette correction sur cette ligne : rien ne dit quelle entrée l'a posée. L'entrée

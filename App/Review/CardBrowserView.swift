@@ -12,6 +12,7 @@ struct CardBrowserView: View {
     @State private var deckId: Int64?
     @State private var cards: [StudyCard] = []
     @State private var stats: ReviewStore.Stats?
+    @State private var loadError: String?
 
     var body: some View {
         NavigationStack {
@@ -26,6 +27,7 @@ struct CardBrowserView: View {
                         }
                     }
                 }
+                if let loadError { Text(loadError).foregroundStyle(.red) }
                 Section("\(cards.count) carte\(cards.count > 1 ? "s" : "")") {
                     ForEach(cards) { card in
                         NavigationLink {
@@ -83,8 +85,14 @@ struct CardBrowserView: View {
     }
 
     private func reload() {
-        cards = (try? review.store.cards(deckId: deckId, query: query)) ?? []
-        stats = try? review.store.stats(settings: review.settings)
+        do {
+            cards = try review.store.cards(deckId: deckId, query: query)
+            stats = try review.store.stats(settings: review.settings)
+            loadError = nil
+        } catch {
+            Diagnostics.failure("cartes_liste_lecture", zone: .cartes, error: error, documentId: nil)
+            loadError = String(localized: "Cartes illisibles pour le moment : \(error.localizedDescription)")
+        }
         review.refresh()
     }
 }

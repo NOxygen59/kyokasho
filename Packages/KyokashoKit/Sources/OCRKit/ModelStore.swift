@@ -442,7 +442,12 @@ public final class ModelStore: @unchecked Sendable {
         let handle = try FileHandle(forReadingFrom: file)
         defer { try? handle.close() }
         var hasher = SHA256()
-        while let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
+        // Sans ce pool, chaque bloc lu reste en mémoire jusqu'à la fin : un modèle de 3 Go occupait 3,2 Go.
+        while try autoreleasepool(invoking: {
+            guard let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty else { return false }
+            hasher.update(data: chunk)
+            return true
+        }) {}
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }

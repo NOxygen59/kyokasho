@@ -301,6 +301,59 @@ final class DictionaryKitTests: XCTestCase {
         XCTAssertThrowsError(try DictionaryImporter(database: db).importDictionary(at: try FakeDictionary.make(), replaceExisting: false))
     }
 
+    /// Une mise à jour qui échoue (fichier abîmé après son index) laisse l'ancienne version entière, et rien d'autre.
+    func testFailedUpdateKeepsThePreviousVersion() throws {
+        let before = try db.dictionaries()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".zip")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let archive = try Archive(url: url, accessMode: .create)
+        for (path, text) in [("index.json", #"{"title":"Test JMdict","revision":"2","format":3}"#), ("term_bank_1.json", "[[")] {
+            let data = Data(text.utf8)
+            try archive.addEntry(with: path, type: .file, uncompressedSize: Int64(data.count)) { pos, size in
+                data.subdata(in: Int(pos)..<Int(pos) + size)
+            }
+        }
+        XCTAssertThrowsError(try DictionaryImporter(database: db).importDictionary(at: url))
+        XCTAssertEqual(try db.dictionaries(), before)
+        XCTAssertEqual(try db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM dictionary") }, before.count)
+        XCTAssertFalse(try Translator(database: db).findTerms("食べる").isEmpty)
+    }
+
+    /// Pendant l'import, l'ancienne version répond ; après la bascule, un traducteur déjà ouvert suit sans `invalidate()`.
+    func testUpdateIsInvisibleUntilItIsComplete() throws {
+        let translator = Translator(database: db)
+        XCTAssertEqual(try translator.findTerms("食べる").first?.definitions.first.map { GlossaryText.plain($0.glossaryJSON, limit: 50) }, "manger")
+        try db.setEnabled(false, dictionaryId: XCTUnwrap(db.dictionary(title: "Test JMdict")?.id))
+        try db.setEnabled(true, dictionaryId: XCTUnwrap(db.dictionary(title: "Test JMdict")?.id))
+        let update = try FakeDictionary.make(revision: "2", terms: [["食べる", "たべる", "v1", "v1", 100, ["dévorer"], 1, ""]])
+        try DictionaryImporter(database: db).importDictionary(at: update) { [db] _ in
+            XCTAssertEqual(try? db?.dictionaries().map(\.title), ["Test JMdict"])
+        }
+        XCTAssertEqual(try translator.findTerms("食べる").first?.definitions.first.map { GlossaryText.plain($0.glossaryJSON, limit: 50) }, "dévorer")
+        XCTAssertEqual(try db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM term") }, 1, "l'ancienne version est effacée")
+    }
+
+    /// Reste d'un arrêt brutal : masqué, puis effacé par l'import suivant ; un import en cours de ce lancement est épargné.
+    func testInterruptedImportIsHiddenThenRemoved() throws {
+        for title in [DictionaryDatabase.importPrefix + "autre-lancement:x", DictionaryDatabase.provisionalTitle()] {
+            _ = try db.writer.write { try DictionaryInfo(title: title, revision: "1", format: 3, sequenced: false).inserted($0) }
+        }
+        XCTAssertEqual(try db.dictionaries().map(\.title), ["Test JMdict"])
+        try DictionaryImporter(database: db).importDictionary(at: try FakeDictionary.make(title: "Autre"))
+        let hidden = try db.writer.read { try String.fetchAll($0, sql: "SELECT title FROM dictionary") }.filter { $0.hasPrefix(DictionaryDatabase.importPrefix) }
+        XCTAssertEqual(hidden.count, 1)
+        XCTAssertTrue(hidden[0].hasPrefix(DictionaryDatabase.importSession))
+        XCTAssertThrowsError(try DictionaryImporter(database: db).importDictionary(at: try FakeDictionary.make(title: hidden[0])))
+    }
+
+    func testDictionaryPageLoadsNothingFromTheNetwork() throws {
+        let html = GlossaryRenderer().page(terms: [], dictionaries: [])
+        let policy = try XCTUnwrap(html.range(of: "Content-Security-Policy"))
+        XCTAssertLessThan(policy.lowerBound, try XCTUnwrap(html.range(of: "<style>")).lowerBound, "avant tout style")
+        XCTAssertFalse(GlossaryRenderer.resourcePolicy.contains("http"))
+        XCTAssertTrue(GlossaryRenderer.resourcePolicy.contains("img-src \(GlossaryRenderer.mediaScheme):"))
+    }
+
     func testProfilesAndAudio() throws {
         var profiles = DictionaryProfiles()
         var p = profiles.active

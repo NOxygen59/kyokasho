@@ -192,9 +192,10 @@ struct LexiconHarvestView: View {
 
     private func addPicked() {
         for c in candidates where picked.contains(c.term) {
-            lexicon.save(DomainLexicon.Entry(term: c.term, reading: c.reading, meaning: c.meaning))
+            // Échec : ce terme et les suivants restent cochés.
+            guard lexicon.save(DomainLexicon.Entry(term: c.term, reading: c.reading, meaning: c.meaning)) else { error = lexicon.failure; return }
+            candidates.removeAll { $0.term == c.term }
+            picked.remove(c.term)
         }
-        candidates.removeAll { picked.contains($0.term) }
-        picked = []
     }
 }

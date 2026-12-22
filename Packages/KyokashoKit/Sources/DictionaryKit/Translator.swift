@@ -115,6 +115,8 @@ public final class Translator: @unchecked Sendable {
     let transformer: LanguageTransformer
 
     private var dictionaryCache: [Int64: DictionaryInfo]?
+    /// Bascule de la base vue par `dictionaryCache` (un import peut remplacer un dictionnaire avant `invalidate()`).
+    private var databaseGeneration = 0
     private let lock = NSLock()
     /// Formes de base d'un texte : calcul pur, le plus coûteux de la recherche. Bornes basses : l'iPad doit garder sa
     /// mémoire pour les modèles d'IA, et `NSCache` se vide seul sous pression.
@@ -135,7 +137,7 @@ public final class Translator: @unchecked Sendable {
     }
 
     /// Change à chaque invalidation : ce qui a été calculé d'après les dictionnaires ne vaut que pour cette valeur.
-    public var cacheGeneration: Int { lock.withLock { memoGeneration } }
+    public var cacheGeneration: Int { lock.withLock { memoGeneration } + database.generation }
 
     /// À appeler après un import, une suppression ou un changement d'activation/priorité.
     public func invalidate() {
@@ -151,7 +153,9 @@ public final class Translator: @unchecked Sendable {
     func dictionaries() throws -> [Int64: DictionaryInfo] {
         lock.lock()
         defer { lock.unlock() }
-        if let dictionaryCache { return dictionaryCache }
+        let generation = database.generation
+        if let dictionaryCache, databaseGeneration == generation { return dictionaryCache }
+        databaseGeneration = generation
         let all = try database.dictionaries()
         let map = Dictionary(uniqueKeysWithValues: all.compactMap { d in d.id.map { ($0, d) } })
         dictionaryCache = map
@@ -523,7 +527,7 @@ public final class Translator: @unchecked Sendable {
     public func segment(_ text: String, options: LookupOptions = LookupOptions()) throws -> [Segment] {
         var opts = options
         opts.maxResults = 1
-        let generation = lock.withLock { memoGeneration }
+        let generation = cacheGeneration
         let optionsKey = "\(generation)|\(opts.scanLength)|\(opts.partsOfSpeechFilter)|\(opts.excludedDictionaryIds.sorted())|"
         let chars = Array(text)
         var segments: [Segment] = []

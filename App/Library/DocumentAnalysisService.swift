@@ -220,13 +220,13 @@ final class DocumentAnalysisService: ObservableObject {
             // 1. OCR habituel (en cache le plus souvent).
             var base: [Int: OCRPage] = [:]
             var errors: [Int: String] = [:]
-            for p in pages {
+            for (rank, p) in pages.enumerated() {
                 guard !Task.isCancelled, let self else { return }
                 ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(page: p, total: document.pageCount, stage: .ocr))
                 let engine = await Task.detached { OCRService.resolve(choice, url: url, pageIndex: p) }.value
                 do { base[p] = try await service.page(documentId: id, url: url, pageIndex: p, engine: engine) }
                 catch { errors[p] = String(localized: "OCR : \(error.localizedDescription)") }
-                self.step(done: p + 1)
+                self.step(done: rank + 1)
             }
             // 2. Chaque modèle lit toutes les pages, l'un après l'autre (un seul modèle en mémoire).
             for reader in readers {
@@ -238,7 +238,7 @@ final class DocumentAnalysisService: ObservableObject {
                     continue
                 }
                 self.phase(reader == ovis ? String(localized: "Lecture IA") : String(localized: "Lecture \(Self.name(reader))"), total: pages.count)
-                for p in pages {
+                for (rank, p) in pages.enumerated() {
                     guard !Task.isCancelled else { break }
                     ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(page: p, total: document.pageCount, stage: .aiReading))
                     let file = Self.rawURL(id, reader, p)
@@ -263,18 +263,18 @@ final class DocumentAnalysisService: ObservableObject {
                             errors[p] = "\(Self.name(reader)) : \(error.localizedDescription)"
                         }
                     }
-                    self.step(done: p + 1)
+                    self.step(done: rank + 1)
                 }
                 await Self.unload(reader)
             }
             // 3. Vote (calcul lourd : hors du fil principal).
             guard let self, !Task.isCancelled else { return }
             self.phase(String(localized: "Vote"), total: pages.count)
-            for p in pages {
+            for (rank, p) in pages.enumerated() {
                 guard !Task.isCancelled else { return }
                 ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(page: p, total: document.pageCount, stage: .voting))
                 await self.vote(p, documentId: id, base: base[p], error: errors[p], dictionary: dictionary, voters: voters)
-                self.step(done: p + 1)
+                self.step(done: rank + 1)
             }
             if let r = self.report(for: id) {
                 Diagnostics.log("analyse finie : fiabilité \(Int(r.reliability * 100)) %, \(r.openDisagreements) désaccord(s), \(r.errorPages) page(s) en erreur", "analyse")
@@ -493,6 +493,10 @@ final class DocumentAnalysisService: ObservableObject {
     /// traduites dans cette langue ; même écran de progression que l'analyse (reprise possible).
     func translateAll(_ document: LibraryDocument, into language: TranslationLanguage = .french) {
         guard progress == nil, let translator = PageTranslator.current else { return }
+        guard !PageShift.isBusy(document.id), !LibraryBackupService.inProgress else {
+            setError(String(localized: "Une sauvegarde ou une modification des pages est en cours : réessaie après sa fin."), for: document.id)
+            return
+        }
         let id = document.id
         let pages = (0..<document.pageCount).filter {
             FileManager.default.fileExists(atPath: Self.rawURL(id, ModelSpec.ovisocr2.id, $0).path)
@@ -650,6 +654,10 @@ final class DocumentAnalysisService: ObservableObject {
     func applyOvisToDocument(_ document: LibraryDocument, model: AppModel) {
         guard document.capabilities.study else { return }
         guard progress == nil else { return }
+        guard !PageShift.isBusy(document.id), !LibraryBackupService.inProgress else {
+            setError(String(localized: "Une sauvegarde ou une modification des pages est en cours : réessaie après sa fin."), for: document.id)
+            return
+        }
         let id = document.id
         let url = model.storage.url(for: id)
         let choice = model.settings(for: document).ocrEngine

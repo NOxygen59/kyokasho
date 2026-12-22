@@ -140,6 +140,7 @@ struct TemplateEditorView: View {
     @State var template: NoteTemplate
     @State private var side = 0
     @State private var showBack = false
+    @State private var saveError: String?
 
     private var sample: [String: String] {
         if let id = template.id, let card = (try? review.store.cards(limit: 50))?.first(where: { $0.templateId == id }) {
@@ -163,7 +164,7 @@ struct TemplateEditorView: View {
                     .scrollContentBackground(.hidden)
                     .padding(8)
                     .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: Atelier.corner(10)))
-                if let error = template.validationError {
+                if let error = template.validationError ?? saveError {
                     Label(error, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -185,9 +186,14 @@ struct TemplateEditorView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Enregistrer") {
-                    _ = try? review.store.save(template)
-                    review.refresh()
-                    dismiss()
+                    do {
+                        _ = try review.store.save(template)
+                        review.refresh()
+                        dismiss()
+                    } catch {
+                        Diagnostics.failure("carte_modele_ecriture", zone: .cartes, error: error, documentId: nil)
+                        saveError = String(localized: "Modèle non enregistré : \(error.localizedDescription)")
+                    }
                 }
                 .disabled(template.validationError != nil)
             }

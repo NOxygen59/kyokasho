@@ -140,6 +140,21 @@ public enum LibraryRestore {
         return .restored(marker)
     }
 
+    /// Retire `folder` s'il ne contient que des dossiers vides. Faux au premier fichier (même caché), lien ou refus de lecture :
+    /// rien n'est alors retiré. `rmdir` ne peut pas effacer un dossier qui se serait rempli entre-temps.
+    private static func removeEmptyFolders(_ folder: URL) -> Bool {
+        let fm = FileManager.default
+        var folders = [folder.path], index = 0
+        while index < folders.count {
+            let path = folders[index]
+            guard let type = try? fm.attributesOfItem(atPath: path)[.type] as? FileAttributeType, type == .typeDirectory,
+                  let names = try? fm.contentsOfDirectory(atPath: path) else { return false }
+            folders += names.map { path + "/" + $0 }
+            index += 1
+        }
+        return folders.reversed().allSatisfy { rmdir($0) == 0 }
+    }
+
     private static func install(_ marker: Marker, support: URL, analysis: URL, staging: URL, old: URL,
                                 applyPreferences: ([String: Any]) -> Void) throws {
         let fm = FileManager.default
@@ -161,9 +176,13 @@ public enum LibraryRestore {
                 // Déjà installé (rejeu après une coupure) : rien à faire.
                 if !stagedExists { guard liveExists else { throw RestoreError(String(localized: "Restauration incohérente pour « \(name) ».", bundle: .main)) }; continue }
                 if liveExists {
-                    guard !asideExists else { throw RestoreError(String(localized: "Restauration incohérente pour « \(name) » : fichiers gardés.", bundle: .main)) }
-                    try fm.moveItem(at: live, to: aside)
-                    try hit("aside.\(name)")
+                    if asideExists {
+                        // Bibliothèque déjà mise de côté : l'app bloquée a pu recréer des dossiers vides à sa place (`Bench`).
+                        guard removeEmptyFolders(live) else { throw RestoreError(String(localized: "Restauration incohérente pour « \(name) » : fichiers gardés.", bundle: .main)) }
+                    } else {
+                        try fm.moveItem(at: live, to: aside)
+                        try hit("aside.\(name)")
+                    }
                 }
                 try fm.createDirectory(at: live.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try fm.moveItem(at: staged, to: live)
