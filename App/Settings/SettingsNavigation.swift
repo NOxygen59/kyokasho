@@ -344,16 +344,22 @@ private struct AISettingsPreview: View {
 
     var body: some View {
         Form {
-            Section(tr("Pour commencer", "Get started")) {
-                choice("book", tr("Lire un livre scanné", "Read a scanned book"),
-                       tr("Auto vérifie les passages complexes. Rapide prend moins de place.", "Auto checks complex passages. Fast uses less space.")) {
-                    Section {
-                        Text(verbatim: tr("Tu peux déjà lire avec Apple Vision. Choisis un seul kit pour analyser un livre hors ligne.", "Apple Vision is built in. Choose one kit to analyse a book offline."))
-                        Text(verbatim: tr("Rapide utilise OvisOCR3. Auto l’inclut et ajoute PaddleOCR-VL pour les tableaux, les furigana et les colonnes verticales.", "Fast uses OvisOCR3. Auto includes it and adds PaddleOCR-VL for tables, furigana and vertical columns."))
-                    }
-                    ReadingKitSection()
-                    SettingsRouteLink(route: .ocr)
+            AIKitsSections {
+                Section {
+                    Text(verbatim: tr("Tu peux déjà lire avec Apple Vision. Choisis un seul kit pour analyser un livre hors ligne.", "Apple Vision is built in. Choose one kit to analyse a book offline."))
+                    Text(verbatim: tr("Rapide utilise OvisOCR3. Auto l’inclut et ajoute PaddleOCR-VL pour les tableaux, les furigana et les colonnes verticales.", "Fast uses OvisOCR3. Auto includes it and adds PaddleOCR-VL for tables, furigana and vertical columns."))
                 }
+                ReadingKitSection()
+                SettingsRouteLink(route: .ocr)
+            } translation: {
+                OCRModelsSection(group: .translate)
+                SettingsRouteLink(route: .translation)
+                if ownerUnlocked {
+                    NavigationLink { AIChatSettingsView() } label: { Label("Consignes et paramètres du chat", systemImage: "slider.horizontal.3") }
+                }
+            }
+            .listRowBackground(Atelier.surface)
+            Section {
                 choice("character.book.closed.ja", tr("Comprendre le japonais", "Understand Japanese"),
                        tr("Toucher un mot, lire les furigana et repérer le texte vertical.", "Look up words, read furigana and locate vertical text.")) {
                     Section {
@@ -362,16 +368,6 @@ private struct AISettingsPreview: View {
                     }
                     MorphologySection()
                     OCRModelsSection(group: .ocr)
-                }
-            }
-            Section(tr("Selon tes besoins", "Optional tools")) {
-                choice("character.bubble", tr("Traduire et discuter", "Translate and chat"),
-                       tr("Qwen sert aussi au chat. Hy-MT3 est spécialisé en traduction.", "Qwen also handles chat. Hy-MT3 focuses on translation.")) {
-                    OCRModelsSection(group: .translate)
-                    SettingsRouteLink(route: .translation)
-                    if ownerUnlocked {
-                        NavigationLink { AIChatSettingsView() } label: { Label("Consignes et paramètres du chat", systemImage: "slider.horizontal.3") }
-                    }
                 }
                 choice("speaker.wave.2", tr("Écouter les réponses", "Listen to replies"),
                        tr("Voix de l’iPad ou voix locale Supertonic 3.", "Use iPad voices or Supertonic 3 offline.")) {
@@ -383,14 +379,17 @@ private struct AISettingsPreview: View {
                     OCRModelsSection(group: .sharpen)
                     OCRModelsSection(group: .layout)
                 }
-            }
-            Section(tr("Options avancées", "Advanced options")) {
-                SettingsRouteLink(route: .ocr)
-                NavigationLink { ModelsView() } label: {
-                    SettingsEntryRow(icon: "slider.horizontal.3", title: tr("Tous les modèles et outils", "All models and tools"),
-                                     subtitle: tr("Mémoire, activité, réglages et anciens moteurs. GLM-OCR vérifie les lignes douteuses.", "Memory, activity, settings and legacy engines. GLM-OCR checks uncertain lines."), tint: Atelier.Tint.ai)
+                choice("slider.horizontal.3", tr("Options avancées", "Advanced options"),
+                       tr("Moteurs, mémoire, activité et traduction en ligne.", "Engines, memory, activity and online translation.")) {
+                    Section {
+                        SettingsRouteLink(route: .ocr)
+                        NavigationLink { ModelsView() } label: {
+                            SettingsEntryRow(icon: "slider.horizontal.3", title: tr("Tous les modèles et outils", "All models and tools"),
+                                             subtitle: tr("Mémoire, activité, réglages et anciens moteurs. GLM-OCR vérifie les lignes douteuses.", "Memory, activity, settings and legacy engines. GLM-OCR checks uncertain lines."), tint: Atelier.Tint.ai)
+                        }
+                        SettingsRouteLink(route: .translation)
+                    }
                 }
-                SettingsRouteLink(route: .translation)
             }
         }
         .scrollContentBackground(.hidden).background(Atelier.canvas)

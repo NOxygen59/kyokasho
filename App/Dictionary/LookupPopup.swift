@@ -517,7 +517,7 @@ private struct LocalFrenchWord: View {
             #else
             guard let translator = PageTranslator.forWord else {
                 _ = journey.refuse("mot_fr_modele", cause: .introuvable)
-                message = "Installe Qwen3.5-4B dans Réglages → IA et texte des pages → Traduire et discuter."
+                message = "Installe Qwen3.5-4B dans Réglages → IA et texte des pages → Traduire."
                 return
             }
             do {

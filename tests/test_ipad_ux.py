@@ -63,6 +63,23 @@ class IPadUXTests(unittest.TestCase):
         tap = navigation.split("func handlePencilTap", 1)[1].split("\n    }\n", 1)[0]
         self.assertLess(tap.index("tapLookupGeneration += 1"), tap.index("tapGeneration: generation"))
 
+    def test_kits_page_shows_real_sizes_and_shared_model_once(self):
+        kits = (ROOT / "App/Settings/AIKitsSections.swift").read_text()
+        page = (ROOT / "App/Settings/SettingsNavigation.swift").read_text()
+        # Seuls les fichiers absents comptent, et un modèle déjà en route n'est ni recompté ni relancé.
+        self.assertIn("missing.filter { downloads.progress[$0.id] == nil }", kits)
+        self.assertIn("!FileManager.default.fileExists(atPath: downloads.store.url(spec, $0.name).path)", kits)
+        # Rapide et Auto partagent OvisOCR3 : chaque ligne n'annule que son propre modèle.
+        self.assertIn("models: ModelSpec.duoModels, own: .paddleocrvl", kits)
+        self.assertIn("downloads.cancel(own)", kits)
+        # Le chat reste derrière son verrou ; la traduction, non.
+        self.assertLess(kits.index("if ownerUnlocked {"), kits.index('Label("Discuter"'))
+        self.assertGreater(kits.index("if ownerUnlocked {"), kits.index('Label("Traduire"'))
+        # Aucun écran perdu.
+        for wanted in ("ReadingKitSection()", "OCRModelsSection(group: .translate)", "AIChatSettingsView()", "ModelsView()",
+                       "OCRModelsSection(group: .voice)", "OCRModelsSection(group: .layout)", "MorphologySection()"):
+            self.assertIn(wanted, page[page.index("struct AISettingsPreview"):])
+
     def test_word_without_dictionary_offers_sizes_zip_and_catalogue(self):
         missing = (ROOT / "App/Dictionary/MissingDictionaryView.swift").read_text()
         popup = (ROOT / "App/Dictionary/LookupPopup.swift").read_text()

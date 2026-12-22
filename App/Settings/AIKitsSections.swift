@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+#if os(iOS) && !targetEnvironment(macCatalyst)
+import GLMOCRKit
+import OCRKit
+import SwiftUI
+
+/// Haut de la page « IA et outils hors ligne » (maquette E4.3, validée le 22/12/2026) : la place prise, puis un groupe par
+/// rôle. Les pages de détail gardent licences, mémoire et suppression.
+struct AIKitsSections<Reading: View, Translation: View>: View {
+    @ViewBuilder let reading: Reading
+    @ViewBuilder let translation: Translation
+    @AppStorage(ReadingKit.key) private var kitChoice = ReadingKit.auto.rawValue
+    @AppStorage(PageTranslator.key) private var translatorChoice = ""
+    @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
+    @ObservedObject private var downloads = ModelDownloads.shared
+    @State private var used: Int64?
+    @State private var free: Int64?
+
+    /// Change à l'installation, à la suppression, au début et à la fin d'un téléchargement : la place est alors relue.
+    private struct StorageKey: Equatable { let installed: Set<String>, active: Set<String> }
+
+    var body: some View {
+        let kit = ReadingKit.current
+        let translator = PageTranslator.current?.model.id
+        Section {
+            LabeledContent("Place prise par l'IA") { size(used) }
+                .task(id: StorageKey(installed: downloads.installed, active: Set(downloads.progress.keys))) { await measure() }
+            LabeledContent("Place libre sur l'iPad") { size(free) }
+        }
+        Section {
+            AIKitRow(title: String(localized: "Rapide"), detail: "Lit le texte, les tableaux et les images.", models: [.ovisocr3], own: .ovisocr3,
+                     inUse: kit == .fast, use: { kitChoice = ReadingKit.fast.rawValue }) { reading }
+            AIKitRow(title: String(localized: "Auto"), detail: "Rapide, plus une relecture des tableaux, des furigana et du texte vertical.",
+                     models: ModelSpec.duoModels, own: .paddleocrvl,
+                     inUse: kit == .auto, use: { kitChoice = ReadingKit.auto.rawValue }) { reading }
+            // Plus proposé, mais montré tant qu'il est là : il peut être celui qui lit.
+            if downloads.installed.contains(ModelSpec.ovisocr2.id) {
+                AIKitRow(title: ReadingKit.ovis2.title, detail: "Remplacé par Rapide et Auto.", models: [.ovisocr2], own: .ovisocr2,
+                         inUse: kit == .ovis2, use: { kitChoice = ReadingKit.ovis2.rawValue }) { OCRModelsSection(group: .ai) }
+            }
+        } header: { Label("Lire les pages", systemImage: "book") }
+        Section {
+            AIKitRow(title: "Qwen3.5-4B", detail: "Pages et mots. Sert aussi à discuter.", models: [.qwen35chat4b], own: .qwen35chat4b,
+                     inUse: translator == ModelSpec.qwen35chat4b.id, use: { translatorChoice = ModelSpec.qwen35chat4b.id }) { translation }
+            AIKitRow(title: "Hy-MT3 7B", detail: "Se trompe moins sur les pages, mais plus lourd.", models: [.hymt3], own: .hymt3,
+                     inUse: translator == ModelSpec.hymt3.id, use: { translatorChoice = ModelSpec.hymt3.id }) { translation }
+        } header: { Label("Traduire", systemImage: "character.bubble") } footer: {
+            Text("« Utilisé » : le modèle qui traduit les pages. Pour un mot, Qwen passe en premier.")
+        }
+        if ownerUnlocked {
+            Section {
+                NavigationLink { AIModelDetailView(spec: .qwen35chat4b) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: "Qwen3.5-4B").font(.body.weight(.semibold))
+                            Text("Le même que pour traduire : rien de plus à télécharger.").font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        if downloads.installed.contains(ModelSpec.qwen35chat4b.id) {
+                            Label("Prêt", systemImage: "checkmark").font(.footnote).foregroundStyle(.green)
+                        } else {
+                            Text("Pas installé").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } header: { Label("Discuter", systemImage: "bubble.left.and.bubble.right") }
+        }
+    }
+
+    @ViewBuilder private func size(_ bytes: Int64?) -> some View {
+        if let bytes { Text(verbatim: StorageUsage.format(bytes)) } else { Text(verbatim: "—") }
+    }
+
+    private func measure() async {
+        let root = downloads.store.root
+        used = await Task.detached(priority: .utility) { StorageUsage.size(of: root) }.value
+        let home = URL(fileURLWithPath: NSHomeDirectory())
+        free = (try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
+    }
+}
+
+/// Un kit ou un modèle : installé et utilisé, ou ce qu'il reste vraiment à télécharger. Progression, « Annuler » et erreur ne
+/// concernent que `own` : Auto et Rapide partagent OvisOCR3, dont l'avancement s'affiche sur la ligne de Rapide.
+private struct AIKitRow<Detail: View>: View {
+    let title: String
+    let detail: LocalizedStringKey
+    let models: [ModelSpec]
+    let own: ModelSpec
+    let inUse: Bool
+    let use: () -> Void
+    @ViewBuilder let destination: Detail
+    @ObservedObject private var downloads = ModelDownloads.shared
+
+    private var missing: [ModelSpec] { models.filter { !downloads.installed.contains($0.id) } }
+    /// À lancer : absents, et pas déjà en route.
+    private var pending: [ModelSpec] { missing.filter { downloads.progress[$0.id] == nil } }
+
+    var body: some View {
+        NavigationLink {
+            Form { destination }.navigationTitle(Text(verbatim: title)).navigationBarTitleDisplayMode(.inline)
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { name.fixedSize(horizontal: true, vertical: false); Spacer(minLength: 0); state }
+                    VStack(alignment: .leading, spacing: 8) { name; state }
+                }
+                if let progress = downloads.progress[own.id] {
+                    HStack {
+                        ProgressView(value: progress)
+                        Text(verbatim: "\(Int(progress * 100)) %").font(.caption.monospacedDigit())
+                        Button("Annuler", role: .destructive) { downloads.cancel(own) }.font(.caption).buttonStyle(.borderless)
+                    }
+                }
+                if let error = downloads.errors[own.id] {
+                    Text("Échec : \(error)").font(.caption).foregroundStyle(.red)
+                }
+            }
+        }
+    }
+
+    private var name: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                Text(verbatim: title).font(.body.weight(.semibold))
+                if inUse {
+                    Text("Utilisé").font(.caption).padding(.horizontal, 7).padding(.vertical, 2)
+                        .foregroundStyle(Atelier.Tint.ai).background(Atelier.Tint.ai.opacity(0.15), in: Capsule())
+                }
+            }
+            Text(detail).font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var state: some View {
+        if missing.isEmpty {
+            HStack(spacing: 10) {
+                Label("Installé · \(StorageUsage.format(models.reduce(0) { $0 + downloads.store.installedSize($1) }))", systemImage: "checkmark")
+                    .font(.footnote).foregroundStyle(.green)
+                if !inUse { Button("Utiliser", action: use).buttonStyle(.bordered) }
+            }
+        } else if !pending.isEmpty {
+            Button { pending.forEach(downloads.start) } label: {
+                let size = StorageUsage.format(pending.reduce(0) { $0 + remaining($1) })
+                if missing.count < models.count { Text("Compléter · \(size)") } else { Text("Installer · \(size)") }
+            }
+            .buttonStyle(.bordered)
+        } else if downloads.progress[own.id] == nil {
+            Text("Attend la fin de Rapide").font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    /// Fichiers absents seulement : une installation interrompue garde ceux déjà reçus en entier.
+    private func remaining(_ spec: ModelSpec) -> Int64 {
+        spec.files.filter { !FileManager.default.fileExists(atPath: downloads.store.url(spec, $0.name).path) }.reduce(0) { $0 + $1.size }
+    }
+}
+#endif

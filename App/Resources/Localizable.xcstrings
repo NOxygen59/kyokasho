@@ -3494,6 +3494,28 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "请选择一个对话。" } }
       }
     },
+    "Attend la fin de Rapide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for Fast to finish"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attend la fin de Rapide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待“快速”下载完成"
+          }
+        }
+      }
+    },
     "Attends la fin de la réponse.": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Wait for the answer to finish." } },
@@ -3653,6 +3675,28 @@
         "en": { "stringUnit": { "state": "translated", "value": "Conversation not saved on the iPad yet: it stays on screen, and the app will try again with the next message." } },
         "fr": { "stringUnit": { "state": "translated", "value": "Conversation pas encore enregistrée sur l'iPad : elle reste affichée, et l'app réessaiera au prochain message." } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "对话尚未保存到 iPad：内容仍会显示，应用会在下一条消息时重试。" } }
+      }
+    },
+    "Pages et mots. Sert aussi à discuter.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages and words. Also used for chat."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages et mots. Sert aussi à discuter."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "翻译页面和单词，也用于聊天。"
+          }
+        }
       }
     },
     "Pages introuvables dans ce document : %@. Vérifie le numéro imprimé sur la page.": {
@@ -5002,6 +5046,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "旧诊断文件未隔离（%@ MB）：请勿分享。"
+          }
+        }
+      }
+    },
+    "Remplacé par Rapide et Auto.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaced by Fast and Auto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacé par Rapide et Auto."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已由“快速”和“自动”取代。"
           }
         }
       }
@@ -6700,6 +6766,28 @@
         }
       }
     },
+    "Rapide, plus une relecture des tableaux, des furigana et du texte vertical.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast, plus a second pass on tables, furigana and vertical text."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rapide, plus une relecture des tableaux, des furigana et du texte vertical."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在“快速”基础上，再次校对表格、振假名和竖排文字。"
+          }
+        }
+      }
+    },
     "Rappel d'une nouvelle échéance": {
       "localizations": {
         "en": {
@@ -6718,6 +6806,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "新截止日期的提醒"
+          }
+        }
+      }
+    },
+    "Utiliser": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用"
+          }
+        }
+      }
+    },
+    "Utilisé": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In use"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisé"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用中"
           }
         }
       }
@@ -23368,6 +23500,28 @@
         }
       }
     },
+    "Compléter · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete · %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compléter · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补全 · %@"
+          }
+        }
+      }
+    },
     "Comprendre et apprendre": {
       "localizations": {
         "en": {
@@ -26400,6 +26554,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "困难"
+          }
+        }
+      }
+    },
+    "Discuter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discuter"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聊天"
           }
         }
       }
@@ -35600,6 +35776,28 @@
         }
       }
     },
+    "Le même que pour traduire : rien de plus à télécharger.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same model as for translation: nothing more to download."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le même que pour traduire : rien de plus à télécharger."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与翻译使用同一模型，无需另外下载。"
+          }
+        }
+      }
+    },
     "Le nouveau PDF n'a pas pu être écrit : aucune modification des pages.": {
       "localizations": {
         "en": {
@@ -37360,6 +37558,28 @@
         }
       }
     },
+    "Lire les pages": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read pages"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire les pages"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "识别页面"
+          }
+        }
+      }
+    },
     "Lire tout le document": {
       "localizations": {
         "en": {
@@ -37422,6 +37642,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "列出%@的日语专业词汇，附读音和释义。"
+          }
+        }
+      }
+    },
+    "Lit le texte, les tableaux et les images.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reads text, tables and images."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lit le texte, les tableaux et les images."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "识别文字、表格和图片。"
           }
         }
       }
@@ -44268,6 +44510,28 @@
         }
       }
     },
+    "Pas installé": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not installed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas installé"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未安装"
+          }
+        }
+      }
+    },
     "Passer": {
       "localizations": {
         "en": {
@@ -44620,6 +44884,28 @@
         }
       }
     },
+    "Place libre sur l'iPad": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free space on iPad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place libre sur l'iPad"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPad 可用空间"
+          }
+        }
+      }
+    },
     "Place occupée": {
       "localizations": {
         "en": {
@@ -44638,6 +44924,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "占用空间"
+          }
+        }
+      }
+    },
+    "Place prise par l'IA": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space used by AI"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place prise par l'IA"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 占用空间"
           }
         }
       }
@@ -45540,6 +45848,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "预设"
+          }
+        }
+      }
+    },
+    "Prêt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prêt"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "就绪"
           }
         }
       }
@@ -49636,6 +49966,28 @@
         }
       }
     },
+    "Se trompe moins sur les pages, mais plus lourd.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Makes fewer mistakes on pages, but is larger."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se trompe moins sur les pages, mais plus lourd."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面翻译错误更少，但体积更大。"
+          }
+        }
+      }
+    },
     "Sens de lecture": {
       "localizations": {
         "en": {
@@ -53724,6 +54076,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在翻译……"
+          }
+        }
+      }
+    },
+    "Traduire": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduire"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "翻译"
           }
         }
       }
@@ -58938,6 +59312,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "“复习”每天在合适的时间提供已保存的单词。"
+          }
+        }
+      }
+    },
+    "« Utilisé » : le modèle qui traduit les pages. Pour un mot, Qwen passe en premier.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“In use”: the model that translates pages. For a single word, Qwen goes first."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« Utilisé » : le modèle qui traduit les pages. Pour un mot, Qwen passe en premier."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“使用中”：翻译页面的模型。翻译单词时优先使用 Qwen。"
           }
         }
       }
