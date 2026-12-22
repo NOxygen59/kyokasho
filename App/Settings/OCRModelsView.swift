@@ -66,6 +66,7 @@ final class ModelDownloads: ObservableObject {
     func delete(_ spec: ModelSpec) {
         ONNXEngines.unload()
         Task { await GLMOCREngine.unload() }
+        errors[spec.id] = nil
         let journey = DiagnosticJourney(.modeles, "modele_suppression")
         do {
             try store.delete(spec)
