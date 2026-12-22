@@ -315,13 +315,12 @@ struct ReviewScreen: View {
     private func undo() {
         guard let last = undoStack.last else { return }
         do {
-            try ReviewJourney.undo(restoring: last.before, logId: last.logId, store: review.store)
+            // Son texte a pu être modifié depuis la réponse : c'est la carte de maintenant qui revient.
+            current = try ReviewJourney.undo(restoring: last.before, logId: last.logId, store: review.store)
             undoStack.removeLast()
             reviewed = max(0, reviewed - 1)
             if last.grade == .again { again = max(0, again - 1) }
             review.refresh()
-            // Relue : son texte a pu être modifié depuis la réponse.
-            current = try review.store.card(id: last.before.id ?? 0) ?? last.before
             later = nil
             showAnswer = false
             shownAt = Date()

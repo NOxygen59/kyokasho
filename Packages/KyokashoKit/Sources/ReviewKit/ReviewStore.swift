@@ -429,14 +429,17 @@ public final class ReviewStore: @unchecked Sendable {
     }
 
     /// Annule une réponse : remet la planification d'avant et efface la ligne d'historique. Le texte n'est pas touché :
-    /// la carte a pu être modifiée depuis la réponse.
-    public func undo(restoring card: StudyCard, logId: Int64) throws {
+    /// la carte a pu être modifiée depuis la réponse. Rend la carte à jour, lue dans la même transaction : une lecture ratée
+    /// n'annule donc rien, et une annulation faite n'est jamais annoncée comme un échec.
+    @discardableResult
+    public func undo(restoring card: StudyCard, logId: Int64) throws -> StudyCard {
         try writer.write { db in
             var columns = ["due", "stability", "difficulty", "elapsedDays", "scheduledDays", "learningSteps",
                            "reps", "lapses", "state", "lastReview"]
             if let id = card.id, try StudyCard.fetchOne(db, key: id)?.fields == card.fields { columns.append("modifiedAt") }
             try card.update(db, columns: columns)
             _ = try ReviewEntry.deleteOne(db, key: logId)
+            return try StudyCard.fetchOne(db, key: card.id) ?? card
         }
     }
 

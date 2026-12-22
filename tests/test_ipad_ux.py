@@ -158,6 +158,11 @@ class IPadUXTests(unittest.TestCase):
         # Une carte supprimée pendant le détour ne bloque pas « Annuler » pour les autres.
         self.assertIn("undoStack = try session.undoStack.filter", resume)
 
+    def test_a_done_undo_is_never_shown_as_a_failure(self):
+        undo = (ROOT / "App/Review/ReviewScreen.swift").read_text().split("private func undo() {", 1)[1]
+        self.assertIn("current = try ReviewJourney.undo(", undo)
+        self.assertEqual(undo.count("try "), 1, "rien d'autre ne peut échouer après l'annulation")
+
     def test_card_draft_survives_until_saved_or_dropped(self):
         editor = (ROOT / "App/Review/CardBrowserView.swift").read_text().split("struct CardEditor", 1)[1]
         self.assertLess(editor.index("try ReviewJourney.edit(card, store: review.store)"), editor.index("CardDrafts.set(nil"))

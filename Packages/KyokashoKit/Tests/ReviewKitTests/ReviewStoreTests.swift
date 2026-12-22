@@ -146,8 +146,9 @@ final class ReviewStoreTests: XCTestCase {
         edited.fields["Sens"] = "chat"
         try store.saveEdited(edited)
 
-        try store.undo(restoring: before, logId: try XCTUnwrap(saved.id))
+        let back = try store.undo(restoring: before, logId: try XCTUnwrap(saved.id))
         let card = try XCTUnwrap(try store.card(id: before.id!))
+        XCTAssertEqual(back, card, "la carte rendue est celle enregistrée")
         XCTAssertEqual(card.fields["Sens"], "chat")
         XCTAssertEqual(card.reps, 0)
         XCTAssertEqual(card.state, .new)

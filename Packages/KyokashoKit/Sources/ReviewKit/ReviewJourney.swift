@@ -48,7 +48,8 @@ public enum ReviewJourney {
     }
 
     /// Réponse annulée par l'utilisateur : c'est une écriture réussie (`succes`), pas une opération `annule`.
-    public static func undo(restoring card: StudyCard, logId: Int64, store: ReviewStore, make: Make = app) throws {
+    @discardableResult
+    public static func undo(restoring card: StudyCard, logId: Int64, store: ReviewStore, make: Make = app) throws -> StudyCard {
         try run("revision_retour", make) { try store.undo(restoring: card, logId: logId) }
     }
 

@@ -63760,24 +63760,24 @@
         }
       }
     },
-    "Demandé quand tu ouvres ses réglages, si tu as une clé.": {
+    "Demandé quand tu ouvres un livre ou ses réglages, après une traduction et quand tu l'actualises, si tu as une clé.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demandé quand tu ouvres ses réglages, si tu as une clé."
+            "value": "Demandé quand tu ouvres un livre ou ses réglages, après une traduction et quand tu l'actualises, si tu as une clé."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Requested when you open its settings, if you have a key."
+            "value": "Requested when you open a book or its settings, after a translation and when you refresh it, if you have a key."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开其设置时查询（如果你有密钥）。"
+            "value": "打开书籍或其设置时、翻译之后以及手动刷新时查询（如果你有密钥）。"
           }
         }
       }

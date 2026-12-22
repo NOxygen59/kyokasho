@@ -78,9 +78,11 @@ public struct GlossaryRenderer: Sendable {
         h += "<header><div class=\"headword\" lang=\"ja\">\(headword(t))</div><div class=\"actions\">"
         h += "<button class=\"btn audio\" data-term=\"\(attr(t.expression))\" data-reading=\"\(attr(t.reading))\" title=\"Prononciation\">▶︎</button>"
         if options.canAddCards {
+            // `data-other` : l'infobulle de l'autre état, échangée par `kyoFR` quand la carte arrive ou part.
+            let done = attr(String(localized: "Déjà dans tes cartes", bundle: .main)), create = attr(String(localized: "Créer une carte", bundle: .main))
             h += addedTermIds.contains(t.id)
-                ? "<button class=\"btn done\" data-index=\"\(index)\" title=\"\(String(localized: "Déjà dans tes cartes", bundle: .main))\">✓</button>"
-                : "<button class=\"btn card\" data-index=\"\(index)\" title=\"\(String(localized: "Créer une carte", bundle: .main))\">＋</button>"
+                ? "<button class=\"btn done\" data-index=\"\(index)\" title=\"\(done)\" data-other=\"\(create)\">✓</button>"
+                : "<button class=\"btn card\" data-index=\"\(index)\" title=\"\(create)\" data-other=\"\(done)\">＋</button>"
         }
         h += "</div></header>"
         if !t.inflectionRules.isEmpty {

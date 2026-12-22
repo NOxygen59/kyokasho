@@ -56,6 +56,18 @@ final class GlossaryTouchTests: XCTestCase {
         }
     }
 
+    /// L'infobulle du bouton suit la carte : ajoutée, reposée sans changement, puis retirée.
+    func testCardButtonTitleFollowsTheCard() async throws {
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 400))
+        view.loadHTMLString("<html><body><button class='btn card' data-index='0' title='Créer' data-other='Déjà'>＋</button><script>\(FrenchRow.script)</script></body></html>", baseURL: nil)
+        let end = Date().addingTimeInterval(20)
+        while Date() < end, (try? await view.evaluateJavaScript("typeof kyoFR")) as? String != "function" { try await Task.sleep(nanoseconds: 20_000_000) }
+        for (carded, expected) in [("[0]", "Déjà✓"), ("[0]", "Déjà✓"), ("[]", "Créer＋"), ("[]", "Créer＋")] {
+            let shown = try await view.evaluateJavaScript("kyoFR({},null,\(carded));(b=>b.title+b.textContent)(document.querySelector('.btn'))") as? String
+            XCTAssertEqual(shown, expected)
+        }
+    }
+
     /// Un composé écrit en plusieurs morceaux dans le même bloc reste entier.
     func testCompoundsStayWhole() async throws {
         for (html, touched, expected) in [

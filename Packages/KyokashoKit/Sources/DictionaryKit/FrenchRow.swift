@@ -76,6 +76,7 @@ public enum FrenchRow: Equatable, Sendable {
         window.kyoFR=function(rows,block,carded){
           if(carded)document.querySelectorAll('.btn.card,.btn.done').forEach(function(b){
             const done=carded.includes(+b.dataset.index);
+            if(done!==b.classList.contains('done')&&b.dataset.other){const t=b.title;b.title=b.dataset.other;b.dataset.other=t}
             b.classList.toggle('done',done);b.classList.toggle('card',!done);b.textContent=done?'✓':'＋';
           });
           const deepl=document.querySelector('.fr-tr');

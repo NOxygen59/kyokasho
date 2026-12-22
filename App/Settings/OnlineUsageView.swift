@@ -25,7 +25,7 @@ struct OnlineUsageView: View {
             Section {
                 row("Nouvelles versions", "Vérifiées à l'ouverture, pour l'app et les dictionnaires. Avec GitHub connecté, l'app peut aussi télécharger sa mise à jour.",
                     icon: "arrow.triangle.2.circlepath")
-                row("Quota DeepL", "Demandé quand tu ouvres ses réglages, si tu as une clé.", icon: "gauge")
+                row("Quota DeepL", "Demandé quand tu ouvres un livre ou ses réglages, après une traduction et quand tu l'actualises, si tu as une clé.", icon: "gauge")
             } header: {
                 Text("Se fait tout seul")
             } footer: {
