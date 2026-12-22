@@ -64133,6 +64133,182 @@
           }
         }
       }
+    },
+    "Écrire ma traduction": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrire ma traduction"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write my translation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自己填写译文"
+          }
+        }
+      }
+    },
+    "Consulter le dictionnaire français": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consulter le dictionnaire français"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look up in the French dictionary"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查询法语词典"
+          }
+        }
+      }
+    },
+    "%@, changer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, changer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, change"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@，更改"
+          }
+        }
+      }
+    },
+    "Mot non enregistré : %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mot non enregistré : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Word not saved: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单词未保存：%@"
+          }
+        }
+      }
+    },
+    "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The simulator can't run local AI. Try on a compatible device."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模拟器无法运行本地 AI。请在兼容设备上尝试。"
+          }
+        }
+      }
+    },
+    "Installe Qwen3.5-4B dans Réglages → IA et texte des pages → Traduire.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installe Qwen3.5-4B dans Réglages → IA et texte des pages → Traduire."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install Qwen3.5-4B in Settings → AI and page text → Translate."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在“设置 → AI 与页面文本 → 翻译”中安装 Qwen3.5-4B。"
+          }
+        }
+      }
+    },
+    "L’IA n’a pas trouvé de mot. Écris le tien.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’IA n’a pas trouvé de mot. Écris le tien."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI didn't find a word. Write yours."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 没有找到合适的词。请自己填写。"
+          }
+        }
+      }
+    },
+    "Traduction locale indisponible. Réessaie dans un instant.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduction locale indisponible. Réessaie dans un instant."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local translation unavailable. Try again in a moment."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地翻译暂不可用。请稍后重试。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

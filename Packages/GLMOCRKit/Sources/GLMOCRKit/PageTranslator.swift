@@ -99,7 +99,9 @@ public struct PageTranslator: Sendable {
     }
 
     #if !targetEnvironment(macCatalyst)
-    public func frenchWord(_ word: JapaneseHeadword) async throws -> String? {
+    /// Un mot français d'après le sens anglais, un autre d'après le mot japonais seul : NOxygen59 choisit (AV-UX-C-17).
+    /// Les deux dans le même chargement. `nil` : pas de sens anglais, ou réponse inutilisable.
+    public func frenchWords(_ word: JapaneseHeadword, english sense: String?) async throws -> (english: String?, japanese: String?) {
         try Task.checkCancellation()
         // Vérifié avant la mémoire : pendant une analyse, « Ferme les autres apps » serait un mauvais conseil.
         try await GLMModel.shared.requireFree(for: store.directory(model))
@@ -108,9 +110,13 @@ public struct PageTranslator: Sendable {
         let container = try await GLMModel.shared.acquireIfFree(directory: directory)
         do {
             try Task.checkCancellation()
-            let raw = try await Self.answer(word.question, parameters: GenerateParameters(maxTokens: 32, temperature: 0), container: container)
+            let parameters = GenerateParameters(maxTokens: 32, temperature: 0)
+            var english: String?
+            if let sense { english = try await Self.answer(JapaneseHeadword.question(english: sense), parameters: parameters, container: container) }
+            try Task.checkCancellation()
+            let japanese = try await Self.answer(word.question, parameters: parameters, container: container)
             await GLMModel.shared.release()
-            return raw.flatMap(JapaneseHeadword.singleWord)
+            return (english.flatMap(JapaneseHeadword.phrase), japanese.flatMap(JapaneseHeadword.phrase))
         } catch {
             await GLMModel.shared.release()
             throw error
@@ -170,7 +176,7 @@ enum HunyuanText {
 }
 
 #if !targetEnvironment(macCatalyst)
-/// Une requête ne peut contenir ni définition, ni texte de page, ni consigne issue du dictionnaire.
+/// Mot à traduire. Sa question ne contient que lui : ni texte de page, ni définition (celle-ci a sa propre question).
 /// Sans lecture : le modèle n'en tient pas compte (40 mots essayés), et une traduction reste ainsi attachée au mot quand
 /// un dictionnaire ajouté lui donne sa lecture.
 public struct JapaneseHeadword: Hashable, Sendable {
@@ -189,11 +195,20 @@ public struct JapaneseHeadword: Hashable, Sendable {
         return "Translate the following Japanese word into French. Return only the French dictionary headword, without an article or explanation.\n\n" + expression
     }
 
-    static func singleWord(_ raw: String) -> String? {
-        let result = raw.precomposedStringWithCanonicalMapping.trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "«»“”\\\". ")).lowercased()
+    /// Question sur le sens anglais du dictionnaire, borné et sur une ligne. La réponse est filtrée par `phrase`.
+    static func question(english sense: String) -> String {
+        "Translate the following English dictionary definition into French. Return only the French dictionary headword, without an article or explanation.\n\n"
+            + sense.split(whereSeparator: \.isNewline).joined(separator: " ").prefix(200)
+    }
+
+    /// Première proposition de la réponse : un mot ou une expression courte (« isolation thermique »), sans article.
+    static func phrase(_ raw: String) -> String? {
+        let first = raw.trimmingCharacters(in: .whitespacesAndNewlines).split(whereSeparator: { ";,/(\n".contains($0) }).first ?? ""
+        let result = String(first).precomposedStringWithCanonicalMapping.lowercased()
+            .trimmingCharacters(in: CharacterSet(charactersIn: "«»“”\". ").union(.whitespaces))
+            .replacingOccurrences(of: "^(un|une|le|la|les|des) ", with: "", options: .regularExpression)
         guard (1...64).contains(result.count),
-              result.range(of: #"^[a-zàâäæçéèêëîïôöœùûüÿ]+(?:[-’'][a-zàâäæçéèêëîïôöœùûüÿ]+)*$"#, options: .regularExpression) != nil else { return nil }
+              result.range(of: #"^[a-zàâäæçéèêëîïôöœùûüÿ]+(?:[-’' ][a-zàâäæçéèêëîïôöœùûüÿ]+){0,5}$"#, options: .regularExpression) != nil else { return nil }
         return result
     }
 }

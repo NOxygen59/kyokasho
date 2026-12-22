@@ -378,6 +378,7 @@ struct ReaderScreen: View {
             if let request { lookup.start(request.text) } else { lookup.clear() }
         }
         .onChange(of: lookup.presenting) { reader.lookupHeld = $0 }
+        .onChange(of: lookup.held) { reader.hoverHeld = $0 }
         #if os(iOS) && !targetEnvironment(macCatalyst)
         // Livre déjà affiché : aller à la page de la carte. Un livre qui s'ouvre part déjà d'elle (`ReaderTabsHost`).
         .onReceive(CardTrip.shared.$trip.dropFirst()) { trip in
@@ -389,7 +390,7 @@ struct ReaderScreen: View {
         .onChange(of: lookup.matchedLength) { reader.setLookupMatchLength($0) }
         .onChange(of: shift.pressed) { pressed in
             // Bulle ouverte au survol avec Maj seule : relâcher Maj la ferme, comme dans le panneau Texte (RET-021, #24).
-            if !pressed, !lookup.presenting, HoverLookupMode.closesOnShiftRelease(toggleOn: reader.hoverLookup,
+            if !pressed, !lookup.held, !lookup.presenting, HoverLookupMode.closesOnShiftRelease(toggleOn: reader.hoverLookup,
                                                              openedByShiftOnly: reader.lookupOpenedByShiftOnly,
                                                              bubbleOpen: reader.lookupRequest != nil) {
                 reader.endLookup()

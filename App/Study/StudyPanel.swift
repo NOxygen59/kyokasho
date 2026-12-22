@@ -319,7 +319,7 @@ struct StudyTextTab: View {
         .onDisappear { menuActions.detach() }
         .onChange(of: shift.pressed) { pressed in
             // Bulle ouverte au survol avec Maj : relâcher Maj la ferme (Issue #13).
-            if !pressed, bubble?.hover == true { closeBubble() }
+            if !pressed, bubble?.hover == true, lookup?.held != true { closeBubble() }
         }
         .onChange(of: reader.focusSource) { _ in closeBubble(pageChanged: true) }
         .sheet(item: $presentedLookup, onDismiss: { lookup?.clear() }) { lookup in
@@ -369,6 +369,7 @@ struct StudyTextTab: View {
     private func handleLookup(_ event: PanelLookupEvent) {
         guard lookup?.presenting != true else { return }
         switch event {
+        case .open(_, _, let hover) where hover && lookup?.held == true: return
         case .open(let text, let wordRect, let hover):
             let session = lookup ?? LookupSession(dictionary: model.dictionary)
             lookup = session
@@ -391,7 +392,7 @@ struct StudyTextTab: View {
             // entre-temps, cette fermeture ne s'applique plus (RET-042, #61).
             let token = hoverGate.token
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                if hoverGate.shouldClose(token: token), bubble?.hover == true, !pointerInBubble { closeBubble() }
+                if hoverGate.shouldClose(token: token), bubble?.hover == true, !pointerInBubble, lookup?.held != true { closeBubble() }
             }
         case .tapOutside:
             closeBubble()
@@ -439,7 +440,7 @@ struct StudyTextTab: View {
                 }
                 .frame(width: frame.width, height: frame.height)
                 .onHover { inside in
-                    if inside { pointerInBubble = true } else if pointerInBubble { closeBubble() }
+                    if inside { pointerInBubble = true } else if pointerInBubble, !bubble.session.held { closeBubble() }
                 }
                 .offset(x: frame.minX, y: frame.minY)
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.85, anchor: anchor).combined(with: .opacity))

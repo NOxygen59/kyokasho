@@ -220,6 +220,10 @@ final class ReaderController: NSObject, ObservableObject {
     var lookupOpenedByShiftOnly = false
     /// Catalogue ou sélecteur ouvert depuis la fiche : un mot trouvé en retard ne la remplace pas.
     var lookupHeld = false
+    /// Fiche où une traduction attend un geste (`LookupSession.held`) : le survol ne change plus son mot, un toucher si.
+    var hoverHeld = false {
+        didSet { if hoverHeld { hoverTask?.cancel() } }
+    }
     private var lookupDiagnosticTimes: [String: Date] = [:]
 
     /// Trace bornée du trajet du pointeur, sans texte, titre ou identifiant du document.

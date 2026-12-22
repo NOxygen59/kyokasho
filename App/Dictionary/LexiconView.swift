@@ -210,7 +210,11 @@ struct LexiconView: View {
                 show(String(localized: "Fiche introuvable pour ce mot : carte non créée."))
                 return
             }
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            let message = onAddCard(EnglishSenses.term(term, withFrench: FrenchWords.shared.french(for: term)))
+            #else
             let message = onAddCard(term)
+            #endif
             if message == nil { addedNow.insert(cardKey(word)) } else { review.loadKeys([cardKey(word)]) }
             show(message ?? String(localized: "Carte ajoutée"))
         }

@@ -24,7 +24,7 @@ class IPadUXTests(unittest.TestCase):
         source = (ROOT / "App/Dictionary/LookupPopup.swift").read_text().split('DiagnosticJourney(.traduction, "mot_fr")')[1]
         for outcome in ['refuse("mot_fr_modele"', 'refuse("mot_fr_non_unique"', 'cancel("mot_fr"', 'fail("mot_fr"']:
             self.assertIn("journey." + outcome, source)
-        self.assertLess(source.index("session.suggestions[word] = result"), source.index("journey.succeed"))
+        self.assertLess(source.index("self.french[sense] = .choices(choices"), source.index("journey.succeed"))
 
     def test_home_choices_survive_a_restart(self):
         library = (ROOT / "App/Library/LibraryView.swift").read_text()
@@ -105,7 +105,7 @@ class IPadUXTests(unittest.TestCase):
         self.assertIn("guard !lookupHeld else { return }", (ROOT / "App/Reader/ReaderController.swift").read_text())
         for name in ("catalog", "importer"):
             self.assertIn("session.presenting = true; %s = true" % name, popup)
-        self.assertIn("!lookup.presenting, HoverLookupMode.closesOnShiftRelease", screen)
+        self.assertIn("!lookup.held, !lookup.presenting, HoverLookupMode.closesOnShiftRelease", screen)
 
     def test_new_dictionary_refreshes_any_empty_card(self):
         popup = (ROOT / "App/Dictionary/LookupPopup.swift").read_text()

@@ -64,14 +64,6 @@ final class DefinitionTranslations: ObservableObject {
             .joined(separator: " ; ")
     }
 
-    /// Définition surtout en lettres latines (et pas de kana/kanji) : anglaise.
-    static func isEnglish(_ text: String) -> Bool {
-        let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
-        guard letters.count >= 3 else { return false }
-        let latin = letters.filter { $0.isASCII }.count
-        return Double(latin) / Double(letters.count) > 0.8
-    }
-
     func translate(_ term: TermResult) async throws {
         let source = Self.source(term)
         guard !source.isEmpty else { return }
@@ -100,7 +92,7 @@ enum DefinitionTranslationHTML {
             s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
                 .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
         }
-        var h = "<div class=\"fr-tr\"><span class=\"fr-tag\">FR</span>"
+        var h = "<div class=\"fr-tr\"><span class=\"fr-tag\">DeepL</span>"
         if let entry {
             let liked = entry.status == .liked || entry.status == .edited
             h += "<span class=\"fr-text\">\(esc(entry.text))</span><span class=\"fr-act\">"

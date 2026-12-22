@@ -274,7 +274,7 @@ extension ReaderController {
         traceLookup("Événement survol état=\(gesture.state.rawValue)")
         // Maj tenue : survol même bouton éteint (RET-021, #24). Les modificateurs viennent de l'événement lui-même.
         let shift = gesture.modifierFlags.contains(.shift)
-        guard HoverLookupMode.isActive(toggleOn: hoverLookup, shiftHeld: shift, drawing: isDrawing),
+        guard !hoverHeld, HoverLookupMode.isActive(toggleOn: hoverLookup, shiftHeld: shift, drawing: isDrawing),
               gesture.state == .began || gesture.state == .changed else {
             hoverTask?.cancel()
             return

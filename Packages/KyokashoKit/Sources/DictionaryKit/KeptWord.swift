@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import Foundation
+
+/// Traduction française choisie par NOxygen59 pour **un sens** d'un mot (ligne « FR » de la fiche, AV-UX-C-17).
+public struct KeptWord: Codable, Equatable, Sendable {
+    /// Sens consulté. Sans date de version du dictionnaire : une mise à jour qui garde le même texte garde le choix.
+    /// `dictionary` et `text` vides : le mot lui-même, quand la fiche n'a aucun sens anglais.
+    public struct Sense: Codable, Hashable, Sendable {
+        public var expression: String
+        public var reading: String
+        public var dictionary: String
+        public var text: String
+
+        public init(expression: String, reading: String = "", dictionary: String = "", text: String = "") {
+            self.expression = expression
+            self.reading = reading
+            self.dictionary = dictionary
+            self.text = text
+        }
+    }
+
+    /// Proposition, et la ou les questions qui l'ont donnée.
+    public struct Choice: Codable, Hashable, Sendable {
+        public var text: String
+        public var english: Bool
+        public var japanese: Bool
+
+        public init(text: String, english: Bool, japanese: Bool) {
+            self.text = text
+            self.english = english
+            self.japanese = japanese
+        }
+    }
+
+    public var sense: Sense
+    public var text: String
+    /// Propositions d'alors : elles reviennent quand on touche le mot, sans relancer l'IA.
+    public var choices: [Choice]
+
+    public init(sense: Sense, text: String, choices: [Choice]) {
+        self.sense = sense
+        self.text = text
+        self.choices = choices
+    }
+
+    /// L'anglais d'abord : plus souvent juste à l'essai (21 mots sur 30, contre 17). Deux réponses égales n'en font qu'une.
+    public static func choices(english: String?, japanese: String?) -> [Choice] {
+        if let english, english == japanese { return [Choice(text: english, english: true, japanese: true)] }
+        return [english.map { Choice(text: $0, english: true, japanese: false) },
+                japanese.map { Choice(text: $0, english: false, japanese: true) }].compactMap { $0 }
+    }
+
+    /// Mots gardés pour cette graphie et cette lecture dont le sens n'est plus dans la fiche (dictionnaire mis à jour) :
+    /// à reproposer, jamais à appliquer seuls.
+    public static func orphans<Words: Sequence>(of sense: Sense, shown: Set<Sense>, in words: Words) -> [String] where Words.Element == KeptWord {
+        var seen: Set<String> = []
+        return words.filter {
+            $0.sense.expression == sense.expression && !shown.contains($0.sense)
+                && ($0.sense.reading == sense.reading || $0.sense.reading.isEmpty)
+        }.map(\.text).sorted().filter { seen.insert($0).inserted }
+    }
+}
+
+/// Sens anglais d'une fiche qui n'ont pas encore de français.
+public enum EnglishSenses {
+    /// Sens et sa place dans la page : mot, définition, rang du nœud `glossary` (voir `FrenchRow.script`).
+    public struct Place: Equatable, Sendable {
+        public let term: Int, definition: Int, position: Int
+        public let sense: KeptWord.Sense
+        public var id: String { "\(term)-\(definition)-\(position)" }
+    }
+
+    /// Dictionnaire qui donne du français : catalogue, lexique fourni, ou langue dite dans le titre (« wty-ja-fr »).
+    public static func isFrench(title: String) -> Bool {
+        DictionaryCatalog.entry(forInstalledTitle: title)?.language == .french || BundledLexicon.language(forTitle: title) == .french
+            || title.range(of: #"\bfr\b|french|fran[cç]ais"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// Le mot a déjà une définition en français.
+    public static func hasFrench(_ term: TermResult) -> Bool { term.definitions.contains { isFrench(title: $0.dictionaryTitle) } }
+
+    public static func hasFrench(_ kanji: KanjiResult) -> Bool {
+        kanji.entries.contains { isFrench(title: $0.dictionaryTitle) && !$0.meanings.isEmpty }
+    }
+
+    /// Texte surtout en lettres latines (et pas de kana/kanji) : anglais.
+    public static func isEnglish(_ text: String) -> Bool {
+        let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+        guard letters.count >= 3 else { return false }
+        return Double(letters.filter { $0.isASCII }.count) / Double(letters.count) > 0.8
+    }
+
+    /// Sens anglais du mot consulté : les résultats de même graphie que le premier, sauf ceux qui ont déjà du français.
+    public static func places(in terms: [TermResult]) -> [Place] {
+        guard let expression = terms.first?.expression else { return [] }
+        var places: [Place] = []
+        for (t, term) in terms.enumerated() where term.expression == expression && !hasFrench(term) {
+            for (d, definition) in term.definitions.enumerated() {
+                let title = definition.dictionaryTitle
+                guard DictionaryCatalog.entry(forInstalledTitle: title)?.role != .names else { continue }
+                for (p, text) in texts(definition.glossaryJSON).enumerated() where isEnglish(text) {
+                    places.append(Place(term: t, definition: d, position: p, sense: KeptWord.Sense(
+                        expression: term.expression, reading: term.reading, dictionary: DictionaryCatalog.baseTitle(title), text: text)))
+                }
+            }
+        }
+        return places
+    }
+
+    /// Un texte par nœud `glossary` (Jitendex), dans l'ordre de la page, vides compris ; sinon un seul pour la définition,
+    /// fait de ses gloses courtes (les longues sont des explications).
+    static func texts(_ glossaryJSON: String) -> [String] {
+        guard let items = try? JSONSerialization.jsonObject(with: Data(glossaryJSON.utf8)) as? [Any] else { return [] }
+        var nodes: [Any] = []
+        func search(_ node: Any?) {
+            if let list = node as? [Any] { list.forEach(search) }
+            guard let object = node as? [String: Any] else { return }
+            if (object["data"] as? [String: Any])?["content"] as? String == "glossary" { nodes.append(object) } else { search(object["content"]) }
+        }
+        items.forEach(search)
+        if nodes.isEmpty {
+            let glosses = GlossaryText.items(glossaryJSON).filter { $0.count <= 80 }.prefix(4)
+            return [glosses.joined(separator: "; ")]
+        }
+        return nodes.map { node in
+            let glosses = (node as? [String: Any])?["content"] as? [Any] ?? [(node as? [String: Any])?["content"] ?? ""]
+            let wrapped = glosses.map { ["type": "structured-content", "content": $0] as [String: Any] }
+            let json = (try? JSONSerialization.data(withJSONObject: wrapped)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
+            return GlossaryText.items(json).joined(separator: "; ")
+        }
+    }
+
+    /// Mot à mettre en carte : les traductions gardées passent devant les définitions.
+    public static func term(_ term: TermResult, withFrench french: [String]) -> TermResult {
+        guard !french.isEmpty, let first = term.definitions.first,
+              let json = try? JSONEncoder().encode(french) else { return term }
+        var term = term
+        term.definitions.insert(.init(dictionaryId: first.dictionaryId, dictionaryTitle: "FR", tags: [], termTags: [], rules: [],
+                                      glossaryJSON: String(decoding: json, as: UTF8.self), score: 0, sequence: 0), at: 0)
+        return term
+    }
+}

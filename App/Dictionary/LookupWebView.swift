@@ -14,12 +14,16 @@ enum LookupMessage {
     case card(index: Int)
     /// Bloc de traduction française : translate / like / dislike / edit.
     case french(String)
+    /// Ligne « FR » d'un sens (`FrenchRow.script`) : go / stop / pick / open / pen / unpen / write / book.
+    case word(row: String, action: String, text: String)
 }
 
 /// Vue web des définitions. Pas de JavaScript venant des dictionnaires (seulement notre script),
 /// pas de chargement réseau sauf les liens que tu touches (ouverts dans Safari).
 struct LookupWebView: UIViewRepresentable {
     let html: String
+    /// Lignes « FR » (identifiant → contenu), posées sans recharger la page.
+    var rows: [String: String] = [:]
     let mediaRoot: URL?
     var onMessage: (LookupMessage) -> Void
 
@@ -29,6 +33,7 @@ struct LookupWebView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.userContentController.add(context.coordinator, name: "kyokasho")
+        config.userContentController.addUserScript(WKUserScript(source: FrenchRow.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         if let mediaRoot {
             config.setURLSchemeHandler(MediaSchemeHandler(root: mediaRoot), forURLScheme: GlossaryRenderer.mediaScheme)
         }
@@ -39,6 +44,7 @@ struct LookupWebView: UIViewRepresentable {
         view.scrollView.backgroundColor = .clear
         view.navigationDelegate = context.coordinator
         context.coordinator.lastHTML = html
+        context.coordinator.rows = rows
         view.loadHTMLString(html, baseURL: nil)
         return view
     }
@@ -47,7 +53,11 @@ struct LookupWebView: UIViewRepresentable {
         context.coordinator.onMessage = onMessage
         if context.coordinator.lastHTML != html {
             context.coordinator.lastHTML = html
+            context.coordinator.rows = rows
             view.loadHTMLString(html, baseURL: nil)
+        } else if context.coordinator.rows != rows {
+            context.coordinator.rows = rows
+            context.coordinator.showRows(in: view)
         }
     }
 
@@ -59,6 +69,7 @@ struct LookupWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         var onMessage: (LookupMessage) -> Void
         var lastHTML = ""
+        var rows: [String: String] = [:]
         private var lastMessageDiagnostic = Date.distantPast
 
         init(onMessage: @escaping (LookupMessage) -> Void) {
@@ -77,12 +88,24 @@ struct LookupWebView: UIViewRepresentable {
             case "audio": onMessage(.audio(term: body["term"] as? String ?? "", reading: body["reading"] as? String ?? ""))
             case "card": if let i = body["index"] as? Int { onMessage(.card(index: i)) }
             case "fr": if let a = body["action"] as? String { onMessage(.french(a)) }
+            case "word":
+                if let row = body["row"] as? String, let action = body["action"] as? String {
+                    onMessage(.word(row: row, action: action, text: body["text"] as? String ?? ""))
+                }
             default: break
             }
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             Diagnostics.log("Navigation terminée", "lookup-web")
+            showRows(in: webView)
+        }
+
+        /// À la fin de chaque chargement (DeepL ou une carte ajoutée refont la page), puis à chaque changement.
+        /// Page pas encore prête : `kyoFR` manque, et la fin du chargement s'en charge.
+        func showRows(in view: WKWebView) {
+            guard !rows.isEmpty, let json = try? JSONEncoder().encode(rows) else { return }
+            view.evaluateJavaScript("window.kyoFR&&kyoFR(\(String(decoding: json, as: UTF8.self)))")
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

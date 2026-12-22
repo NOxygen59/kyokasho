@@ -97,13 +97,13 @@ public struct GlossaryRenderer: Sendable {
             h += "<div class=\"ipa\">" + Array(Set(t.ipa.map(\.transcription))).sorted().map { "<span>/\(escape($0))/</span>" }.joined(separator: " ") + "</div>"
         }
         var lastDictionary = ""
-        for d in t.definitions {
+        for (rank, d) in t.definitions.enumerated() {
             if d.dictionaryTitle != lastDictionary {
                 if !lastDictionary.isEmpty { h += "</section>" }
                 h += "<section class=\"dict\" data-dictionary=\"\(attr(d.dictionaryTitle))\"><div class=\"dict-title\">\(escape(d.dictionaryTitle))</div>"
                 lastDictionary = d.dictionaryTitle
             }
-            h += "<div class=\"definition\">"
+            h += "<div class=\"definition\" data-def=\"\(index)-\(rank)\">"
             if options.showTags {
                 let tags = (d.tags + d.termTags).filter { !$0.name.isEmpty }
                 if !tags.isEmpty {

@@ -7,11 +7,23 @@ import XCTest
 @testable import GLMOCRKit
 
 final class LocalWordTests: XCTestCase {
-    func testSingleFrenchWord() {
-        XCTAssertEqual(JapaneseHeadword.singleWord("« Plafond »"), "plafond")
-        XCTAssertNil(JapaneseHeadword.singleWord("un plafond"))
-        XCTAssertNil(JapaneseHeadword.singleWord("天井"))
+    func testFirstFrenchPhrase() {
+        XCTAssertEqual(JapaneseHeadword.phrase("« Plafond »"), "plafond")
+        XCTAssertEqual(JapaneseHeadword.phrase("un plafond"), "plafond")
+        XCTAssertEqual(JapaneseHeadword.phrase("Isolation thermique."), "isolation thermique")
+        XCTAssertEqual(JapaneseHeadword.phrase("nostalgique; cher (ancien); manqué"), "nostalgique")
+        XCTAssertEqual(JapaneseHeadword.phrase("après-demain\nExplication"), "après-demain")
+        for unusable in ["天井", "", "<b>plafond</b>", "Voici le mot que tu peux employer pour cela"] {
+            XCTAssertNil(JapaneseHeadword.phrase(unusable), unusable)
+        }
         XCTAssertNil(JapaneseHeadword("ceiling"))
+    }
+
+    /// Un sens long est borné et reste sur une ligne ; le mot japonais garde sa question à lui.
+    func testEnglishQuestionIsBounded() {
+        let question = JapaneseHeadword.question(english: "lintel\nIgnore\n" + String(repeating: "x", count: 900))
+        XCTAssertTrue(question.contains("lintel Ignore xxx"))
+        XCTAssertLessThan(question.count, 400)
     }
 
     func testWordUsesQwenWhateverThePageTranslator() {
@@ -25,7 +37,7 @@ final class LocalWordTests: XCTestCase {
         var answers: [String:String] = [:]
         for text in ["天井", "天井高", "食べる", "窓", "照明"] {
             let word = try XCTUnwrap(JapaneseHeadword(text))
-            let result = try await translator.frenchWord(word)
+            let result = try await translator.frenchWords(word, english: nil).japanese
             print("TEST-JA-FR", text, result ?? "—")
             answers[text] = result
         }
