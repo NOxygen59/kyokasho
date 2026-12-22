@@ -103,8 +103,12 @@ struct MissingDictionaryView: View {
     }
 
     @ViewBuilder private func action(_ entry: CatalogEntry) -> some View {
-        if let installed = service.installed(entry, in: model), !installed.enabled {
+        let installed = service.installed(entry, in: model)
+        if let installed, !installed.enabled {
             Button("Activer") { model.setEnabled(installed, true) }.buttonStyle(.borderedProminent).disabled(busy)
+        } else if installed != nil {
+            // Déjà actif, sans ce mot : le retélécharger n'y changerait rien.
+            Text("Installé").font(.footnote).foregroundStyle(Atelier.textSecondary)
         } else {
             Button { service.install(entry, model: model) } label: {
                 Text("Installer · \(ByteCountFormatter.string(fromByteCount: entry.approxBytes, countStyle: .file))")

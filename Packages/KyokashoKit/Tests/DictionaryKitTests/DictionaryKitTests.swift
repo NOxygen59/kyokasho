@@ -307,9 +307,11 @@ final class DictionaryKitTests: XCTestCase {
         try assertUpdateFails([index, ("term_bank_1.json", "[[")])
         try assertUpdateFails([index]) // ZIP sans aucune entrée.
         try assertUpdateFails([index, ("term_bank_1.json", #"[[" ","","","",0,[],0,""]]"#)]) // Que des entrées sans mot.
+        // Catalogue : l'édition suivante porte un autre titre (sa date), et l'ancienne n'est effacée qu'après un import réussi.
+        try assertUpdateFails([("index.json", #"{"title":"Test JMdict [2026-12-22]","revision":"2","format":3}"#)], with: .noEntries)
     }
 
-    private func assertUpdateFails(_ files: [(String, String)]) throws {
+    private func assertUpdateFails(_ files: [(String, String)], with expected: DictionaryImporter.ImportError? = nil) throws {
         let before = try db.dictionaries()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".zip")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -320,7 +322,9 @@ final class DictionaryKitTests: XCTestCase {
                 data.subdata(in: Int(pos)..<Int(pos) + size)
             }
         }
-        XCTAssertThrowsError(try DictionaryImporter(database: db).importDictionary(at: url))
+        XCTAssertThrowsError(try DictionaryImporter(database: db).importDictionary(at: url)) {
+            if let expected { XCTAssertEqual($0 as? DictionaryImporter.ImportError, expected) }
+        }
         XCTAssertEqual(try db.dictionaries(), before)
         XCTAssertEqual(try db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM dictionary") }, before.count)
         XCTAssertFalse(try Translator(database: db).findTerms("食べる").isEmpty)

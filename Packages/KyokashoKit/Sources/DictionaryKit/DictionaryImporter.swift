@@ -20,6 +20,7 @@ public struct DictionaryImporter: Sendable {
         case unsupportedFormat(Int)
         case alreadyImported(String, String)
         case cancelled
+        case noEntries
 
         public var errorDescription: String? {
             switch self {
@@ -27,6 +28,7 @@ public struct DictionaryImporter: Sendable {
             case .unsupportedFormat(let f): return String(localized: "Format de dictionnaire non pris en charge (\(f)).", bundle: .main)
             case .alreadyImported(let title, let revision): return String(localized: "« \(title) » (\(revision)) est déjà importé.", bundle: .main)
             case .cancelled: return String(localized: "Import annulé.", bundle: .main)
+            case .noEntries: return String(localized: "Ce dictionnaire ne contient aucun mot : rien n'a été changé.", bundle: .main)
             }
         }
     }

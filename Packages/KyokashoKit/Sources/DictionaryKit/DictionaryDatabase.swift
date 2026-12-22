@@ -372,12 +372,13 @@ public final class DictionaryDatabase: @unchecked Sendable {
     func publish(_ info: DictionaryInfo) throws -> (info: DictionaryInfo, replaced: Int64?) {
         let result: (DictionaryInfo, Int64?) = try writer.write { db in
             var info = info
+            // Un ZIP réduit à son index n'est jamais publié, même sous un titre nouveau : le catalogue efface ensuite
+            // l'édition précédente, dont le titre porte une autre date.
+            guard info.termCount + info.termMetaCount + info.kanjiCount + info.kanjiMetaCount > 0 else {
+                throw DictionaryImporter.ImportError.noEntries
+            }
             let old = try DictionaryInfo.filter(Column("title") == info.title).fetchOne(db)
             if let old {
-                // Un ZIP réduit à son index ne remplace pas un dictionnaire rempli.
-                guard info.termCount + info.termMetaCount + info.kanjiCount + info.kanjiMetaCount > 0 else {
-                    throw DictionaryImporter.ImportError.notADictionary
-                }
                 try db.execute(sql: "UPDATE dictionary SET title = ?, format = ?, enabled = 0 WHERE id = ?",
                                arguments: [Self.provisionalTitle(), Self.provisionalFormat, old.id])
                 info.priority = old.priority

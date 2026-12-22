@@ -134,6 +134,10 @@ class IPadUXTests(unittest.TestCase):
         self.assertNotIn("allowsMultipleSelection", popup)
         self.assertIn("DictionaryCatalogService.shared.working != nil", popup)
 
+    def test_an_active_dictionary_is_not_offered_again(self):
+        missing = (ROOT / "App/Dictionary/MissingDictionaryView.swift").read_text().split("func action(", 1)[1]
+        self.assertLess(missing.index("} else if installed != nil {"), missing.index("service.install(entry"))
+
     def test_visiting_a_card_page_keeps_the_reading_position(self):
         navigation = (ROOT / "App/Reader/ReaderController+Navigation.swift").read_text()
         save = navigation.split("func scheduleSavePosition() {", 1)[1].split("\n    }\n", 1)[0]
@@ -160,6 +164,9 @@ class IPadUXTests(unittest.TestCase):
         # Carte changée depuis : le brouillon n'est jamais appliqué tout seul.
         self.assertIn("if draft.base == card.fields {", editor)
         self.assertIn("try ReviewJourney.delete(id, store: review.store)", editor)
+        # Brouillons illisibles : mis de côté avant de rendre une liste vide, que la prochaine saisie enregistrera.
+        read = (ROOT / "App/Review/CardTrip.swift").read_text().split("static func all(", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("if !kept.contains(data) { defaults.set(kept + [data], forKey: unreadableKey) }\n            return [:]", read)
 
     def test_new_operations_reach_the_diagnostic(self):
         trip = (ROOT / "App/Review/CardTrip.swift").read_text()

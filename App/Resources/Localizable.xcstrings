@@ -64310,24 +64310,24 @@
         }
       }
     },
-    "Dictionnaire : une ligne « FR » sous chaque sens anglais. Qwen propose deux mots, tu gardes celui que tu veux. Il revient sur la fiche et en tête de ta carte.": {
+    "Dictionnaire : sans définition française, une ligne « FR » apparaît sous chaque sens anglais. Qwen propose un ou deux mots, tu gardes celui que tu veux. Il revient sur la fiche et en tête de ta carte.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dictionnaire : une ligne « FR » sous chaque sens anglais. Qwen propose deux mots, tu gardes celui que tu veux. Il revient sur la fiche et en tête de ta carte."
+            "value": "Dictionnaire : sans définition française, une ligne « FR » apparaît sous chaque sens anglais. Qwen propose un ou deux mots, tu gardes celui que tu veux. Il revient sur la fiche et en tête de ta carte."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dictionary: an “FR” line under each English sense. Qwen suggests two words and you keep the one you want. It comes back in the popup and at the top of your card."
+            "value": "Dictionary: when there is no French definition, an “FR” line appears under each English sense. Qwen suggests one or two words and you keep the one you want. It comes back in the popup and at the top of your card."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "词典：每个英文释义下新增“FR”一行。Qwen 提供两个词，由你选择保留哪一个。它会再次显示在词条窗口和卡片顶部。"
+            "value": "词典：没有法语释义时，每个英文释义下会出现“FR”一行。Qwen 提供一两个词，由你选择保留哪一个。它会再次显示在词条窗口和卡片顶部。"
           }
         }
       }
@@ -64526,6 +64526,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "旧的页面清理工具：首次启动时删除其文件。“白纸”和“清晰黑白”仍保留。"
+          }
+        }
+      }
+    },
+    "Ce dictionnaire ne contient aucun mot : rien n'a été changé.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce dictionnaire ne contient aucun mot : rien n'a été changé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This dictionary has no words: nothing was changed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此词典没有任何词条：未作任何更改。"
           }
         }
       }

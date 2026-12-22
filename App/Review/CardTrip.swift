@@ -136,11 +136,15 @@ struct ReviewSession {
 enum CardDrafts {
     struct Draft: Codable, Equatable { let base: [String: String], fields: [String: String] }
     static let key = "review.cardDrafts"
+    /// Brouillons illisibles, gardés tels quels : la prochaine écriture de `key` repart d'une liste vide.
+    static let unreadableKey = "review.cardDraftsUnreadable"
 
     static func all(_ defaults: UserDefaults = .standard) -> [String: Draft] {
         guard let data = defaults.data(forKey: key) else { return [:] }
         do { return try JSONDecoder().decode([String: Draft].self, from: data) } catch {
             Diagnostics.failure("carte_brouillon_lecture", zone: .cartes, error: error, documentId: nil, once: true)
+            let kept = defaults.array(forKey: unreadableKey) as? [Data] ?? []
+            if !kept.contains(data) { defaults.set(kept + [data], forKey: unreadableKey) }
             return [:]
         }
     }
