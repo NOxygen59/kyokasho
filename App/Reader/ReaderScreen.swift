@@ -169,7 +169,7 @@ struct ReaderScreen: View {
                         .background { if reader.showsThemeDecor { ThemeReaderDecor(theme: Theme.current) } }
                         .clipShape(RoundedRectangle(cornerRadius: docked == nil ? 0 : Atelier.radius, style: .continuous))
                         .onAppear { reader.applyTone() }
-                    LookupHighlightLayer(rects: reader.lookupHighlight)
+                    LookupHighlightLayer(mark: reader.lookupMark)
                     if reader.ocrHighlightMode {
                         OCRHighlightDragLayer(reader: reader, color: ocrHighlightColor)
                         OCRHighlightControls(reader: reader, handlesEscape: !searchCardShown)
@@ -375,7 +375,7 @@ struct ReaderScreen: View {
         .onChange(of: scenePhase) { ReadingTimeTracker.shared.scenePhaseChanged($0) }
         .task { await deepl.refreshUsage() }
         .onChange(of: reader.lookupRequest) { request in
-            if let request { lookup.start(request.text) } else { lookup.clear() }
+            if let request { lookup.start(request.text, hover: request.hover) } else { lookup.clear() }
         }
         .onChange(of: lookup.presenting) { reader.lookupHeld = $0 }
         .onChange(of: lookup.held) { reader.hoverHeld = $0 }
@@ -387,8 +387,10 @@ struct ReaderScreen: View {
             DispatchQueue.main.async { if CardTrip.shared.trip == trip { reader.go(toSource: trip.page) } }
         }
         #endif
-        .onChange(of: lookup.matchedLength) { reader.setLookupMatchLength($0) }
+        .onChange(of: lookup.match) { if let match = $0 { reader.setLookupMatchLength(match.length) } }
         .onChange(of: shift.pressed) { pressed in
+            // Maj relâchée pendant l'attente ou la recherche : la fiche ne s'ouvre pas après coup.
+            if !pressed, !reader.hoverLookup { reader.hoverTask?.cancel() }
             // Bulle ouverte au survol avec Maj seule : relâcher Maj la ferme, comme dans le panneau Texte (RET-021, #24).
             if !pressed, !lookup.held, !lookup.presenting, HoverLookupMode.closesOnShiftRelease(toggleOn: reader.hoverLookup,
                                                              openedByShiftOnly: reader.lookupOpenedByShiftOnly,
@@ -1563,11 +1565,11 @@ extension HighlightColor {
 
 /// Surlignage du mot touché (dans le repère de la vue PDF).
 struct LookupHighlightLayer: View {
-    let rects: [CGRect]
+    @ObservedObject var mark: ReaderController.LookupHighlight
 
     var body: some View {
         Canvas { context, _ in
-            for r in rects where r.width > 0 {
+            for r in mark.rects where r.width > 0 {
                 context.fill(Path(roundedRect: r.insetBy(dx: -1.5, dy: -1.5), cornerRadius: 3),
                              with: .color(Atelier.Tint.japanese.opacity(0.32)))
                 context.stroke(Path(CGRect(x: r.minX, y: r.maxY + 1, width: r.width, height: 0)).strokedPath(.init(lineWidth: 2)),
@@ -1575,7 +1577,7 @@ struct LookupHighlightLayer: View {
             }
         }
         .allowsHitTesting(false)
-        .animation(.easeOut(duration: 0.12), value: rects)
+        .animation(.easeOut(duration: 0.12), value: mark.rects)
     }
 }
 

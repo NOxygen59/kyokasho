@@ -291,8 +291,11 @@ extension ReaderController {
         hoverTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 120_000_000)
             guard !Task.isCancelled, let self else { return }
-            self.lookupOpenedByShiftOnly = HoverLookupMode.opensWithShiftOnly(toggleOn: self.hoverLookup, shiftHeld: shift)
+            let shown = self.lookupRequest?.id, generation = self.tapLookupGeneration
             await self.lookup(at: point, fromHover: true)
+            // Seulement si ce survol a ouvert une fiche : passer sur un blanc ne change pas l'origine de celle d'un toucher.
+            guard let opened = self.lookupRequest, opened.id != shown, opened.hover, generation == self.tapLookupGeneration else { return }
+            self.lookupOpenedByShiftOnly = HoverLookupMode.opensWithShiftOnly(toggleOn: self.hoverLookup, shiftHeld: shift)
         }
     }
 

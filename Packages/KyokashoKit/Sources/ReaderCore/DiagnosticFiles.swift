@@ -13,8 +13,6 @@ public typealias DiagnosticLevel = DiagnosticKit.DiagnosticLevel
 /// Demande de NOxygen59 du 10/11/2026 : une bannière **permanente**, dans la bibliothèque comme dans le lecteur,
 /// tant que les fichiers dépassent les seuils ; elle disparaît d'elle-même une fois les fichiers effacés.
 public enum DiagnosticFiles {
-    /// Rotation du journal : au-delà, il devient `journal.1.txt` et un nouveau journal commence (DEC-06 B, 5 Mo).
-    public static let journalRotationBytes = DiagnosticJournalPolicy.rotationBytes
     /// Rotation du relevé de batterie : **au-dessus** du seuil d'alerte (1 Mo), sinon le fichier serait coupé avant de
     /// pouvoir dépasser 1 Mo et la bannière ne resterait jamais affichée (relevé de 12 jours ≈ 1,5 Mo).
     public static let energyRotationBytes = 2_000_000

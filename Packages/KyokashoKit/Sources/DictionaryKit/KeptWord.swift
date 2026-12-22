@@ -95,6 +95,12 @@ public enum EnglishSenses {
         return Double(letters.filter { $0.isASCII }.count) / Double(letters.count) > 0.8
     }
 
+    /// Glose courte (« up ») d'un dictionnaire connu comme anglais : lettres latines seulement.
+    private static func isLatin(_ text: String) -> Bool {
+        let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+        return !letters.isEmpty && letters.allSatisfy(\.isASCII)
+    }
+
     /// Sens anglais du mot consulté : les résultats de même graphie que le premier, sauf ceux qui ont déjà du français.
     public static func places(in terms: [TermResult]) -> [Place] {
         guard let expression = terms.first?.expression else { return [] }
@@ -102,8 +108,9 @@ public enum EnglishSenses {
         for (t, term) in terms.enumerated() where term.expression == expression && !hasFrench(term) {
             for (d, definition) in term.definitions.enumerated() {
                 let title = definition.dictionaryTitle
-                guard !isNames(title: title) else { continue }
-                for (p, found) in texts(definition.glossaryJSON).enumerated() where isEnglish(found.question) {
+                let entry = DictionaryCatalog.entry(forInstalledTitle: title)
+                guard entry?.role != .names else { continue }
+                for (p, found) in texts(definition.glossaryJSON).enumerated() where isEnglish(found.question) || (entry?.language == .english && isLatin(found.question)) {
                     places.append(Place(term: t, definition: d, position: p, sense: KeptWord.Sense(
                         expression: term.expression, reading: term.reading, dictionary: DictionaryCatalog.baseTitle(title), text: found.text),
                         question: found.question))

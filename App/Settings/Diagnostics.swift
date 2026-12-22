@@ -163,9 +163,6 @@ enum Diagnostics {
     /// Fichiers de diagnostic utilisables (mise à l'écart réussie). Fixé une fois au lancement.
     static var filesReady: Bool { store.isReady }
 
-    /// Anciens fichiers mis à l'écart d'une famille, qui existent (comptés et effacés, jamais partagés).
-    static func isolatedFiles(_ family: DiagnosticFileMigration.Family) -> [URL] { store.isolated(family) }
-
     /// Sel des références de documents, tiré une fois par installation.
     private static func referenceSalt() -> UInt64 {
         let defaults = UserDefaults.standard

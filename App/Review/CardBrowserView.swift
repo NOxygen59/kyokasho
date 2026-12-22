@@ -50,10 +50,9 @@ struct CardBrowserView: View {
                     }
                 }
             }
-            .onAppear(perform: reload)
-            // Recherche tapée : on attend une courte pause avant d'interroger la base.
+            // À l'ouverture, tout de suite ; recherche tapée : après une courte pause.
             .task(id: query) {
-                try? await Task.sleep(nanoseconds: 250_000_000)
+                if !query.isEmpty { try? await Task.sleep(nanoseconds: 250_000_000) }
                 if !Task.isCancelled { reload() }
             }
             .onChange(of: deckId) { _ in reload() }

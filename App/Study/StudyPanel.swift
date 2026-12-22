@@ -374,10 +374,11 @@ struct StudyTextTab: View {
             let session = lookup ?? LookupSession(dictionary: model.dictionary)
             lookup = session
             // Même mot déjà ouvert au survol : rien à refaire (évite de relancer la recherche à chaque mouvement).
-            if let bubble, bubble.hover, hover, bubble.wordRect == wordRect { return }
-            session.start(text)
-            pointerInBubble = false
+            // Revenu dessus avant la fermeture différée : elle ne s'applique plus.
             hoverGate.opened()
+            if let bubble, bubble.hover, hover, bubble.wordRect == wordRect { return }
+            session.start(text, hover: hover)
+            pointerInBubble = false
             if let current = bubble, HoverBubbleGate.reusesBubble(currentIsHover: current.hover, incomingIsHover: hover) {
                 // Autre mot survolé : la même bulle suit le pointeur, sans rejouer son apparition (RET-042, #61).
                 var moved = PanelBubble(session: session, wordRect: wordRect, hover: hover)

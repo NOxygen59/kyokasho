@@ -119,7 +119,13 @@ final class ReaderController: NSObject, ObservableObject {
     /// Demande de recherche (texte à partir du caractère touché, point d'ancrage dans la vue).
     @Published var lookupRequest: LookupRequest?
     /// Rectangles (repère de la vue PDF) du texte touché puis du mot reconnu.
-    @Published var lookupHighlight: [CGRect] = []
+    /// À part : défiler avec une fiche ouverte ne redessine que le surlignage, pas tout le lecteur.
+    final class LookupHighlight: ObservableObject { @Published var rects: [CGRect] = [] }
+    let lookupMark = LookupHighlight()
+    var lookupHighlight: [CGRect] {
+        get { lookupMark.rects }
+        set { if lookupMark.rects != newValue { lookupMark.rects = newValue } }
+    }
     /// Mode « Surligner l'OCR » (#23) : glisser sur les zones de l'OCR surligne au lieu de faire défiler.
     @Published var ocrHighlightMode = false
     /// Geste à un doigt du mode surlignage, créé à sa première activation.
@@ -153,6 +159,8 @@ final class ReaderController: NSObject, ObservableObject {
         var wordRect: CGRect = .zero
         /// Texte vertical (colonnes) : popup à côté de la colonne ; horizontal : popup sous la ligne.
         var vertical = false
+        /// Ouverte au survol, pas par un geste.
+        var hover = false
     }
 
     /// Survol au curseur (trackpad / souris) : le popup du dictionnaire suit le pointeur.
@@ -188,6 +196,8 @@ final class ReaderController: NSObject, ObservableObject {
     var ensureGeneration = 0
     /// Début de mot par caractère, par ligne de texte (découpage du dictionnaire), pour le survol.
     var wordStartMemo: [String: [Int]] = [:]
+    /// Version des dictionnaires qui a donné `wordStartMemo`.
+    var wordStartVersion: Int?
     var pageTextTask: Task<Void, Never>?
     var sharpenTask: Task<Void, Never>?
     var furiganaTask: Task<Void, Never>?
@@ -246,6 +256,10 @@ final class ReaderController: NSObject, ObservableObject {
 
     /// Caractères du texte touché, pour surligner exactement le mot reconnu (n premiers).
     var lookupCharacterRects: [CGRect] = []
+    /// Le mot dans le repère de sa page : le surlignage suit la page quand elle défile, zoome ou tourne.
+    private var lookupOnPage: (page: PDFPage, rects: [CGRect])?
+    private var lookupMatchLength = 1
+    private var lookupScrolls: [NSKeyValueObservation] = []
 
     enum OCRState: Equatable {
         case idle, running, failed(String)
@@ -321,6 +335,7 @@ final class ReaderController: NSObject, ObservableObject {
         ink.controller = self
         configureGestures()
         pdfView.onLookupSelection = { [weak self] in self?.lookupSelection() }
+        pdfView.onResize = { [weak self] in self?.reprojectLookup() }
         observe()
     }
 
@@ -865,7 +880,7 @@ final class ReaderController: NSObject, ObservableObject {
                                                 sentence: line?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? text,
                                                 lineRect: line?.bounds(for: page) ?? .zero, vertical: false)
                     guard !isStale() else { return }
-                    present(text: text, rects: rects, anchor: point, context: context)
+                    present(text: text, rects: rects, anchor: point, context: context, hover: fromHover)
                     return
                 }
                 if !fromHover, !isStale() { lookupHighlight = [] }
@@ -936,7 +951,7 @@ final class ReaderController: NSObject, ObservableObject {
             start = 0
         }
         guard !isStale() else { return }  // `wordStart` attend le dictionnaire.
-        present(text: text, rects: rects, anchor: point, context: context)
+        present(text: text, rects: rects, anchor: point, context: context, hover: fromHover)
     }
 
     /// `characterIndex(at:)` / `characterBounds(at:)` ne comptent pas les fins de ligne de `page.string`
@@ -968,26 +983,50 @@ final class ReaderController: NSObject, ObservableObject {
         return nil
     }
 
-    func present(text: String, rects: [CGRect], anchor: CGPoint, context: LookupContext) {
+    func present(text: String, rects: [CGRect], anchor: CGPoint, context: LookupContext, hover: Bool = false) {
         guard !lookupHeld else { return }
         // Même mot que celui déjà affiché (le curseur bouge un peu) : on garde le popup.
         if let current = lookupRequest, current.text == text, lookupCharacterRects.first == rects.first { return }
         lookupCharacterRects = rects
         lookupContext = context
+        lookupMatchLength = 1
         lookupHighlight = Array(rects.prefix(1))
+        followLookup(rects, presentedIndex: context.presentedIndex)
         let first = rects.first { !$0.isEmpty } ?? CGRect(origin: anchor, size: .zero)
         var vertical = false
         if rects.count > 1, !rects[0].isEmpty, !rects[1].isEmpty {
             vertical = abs(rects[1].midX - rects[0].midX) < rects[0].width * 0.5 && rects[1].midY > rects[0].midY
         }
         traceLookup("Présentation du dictionnaire")
-        lookupRequest = LookupRequest(text: text, anchor: anchor, wordRect: first, vertical: vertical)
+        lookupRequest = LookupRequest(text: text, anchor: anchor, wordRect: first, vertical: vertical, hover: hover)
         ReadingTimeTracker.shared.wordLookedUp()
     }
 
     /// Le dictionnaire a reconnu `length` caractères : on surligne exactement le mot.
     func setLookupMatchLength(_ length: Int) {
-        lookupHighlight = Array(lookupCharacterRects.prefix(max(1, length))).filter { !$0.isEmpty }
+        lookupMatchLength = max(1, length)
+        lookupHighlight = Array(lookupCharacterRects.prefix(lookupMatchLength)).filter { !$0.isEmpty }
+    }
+
+    /// Observe le défilement et le zoom tant que la fiche est ouverte.
+    private func followLookup(_ rects: [CGRect], presentedIndex: Int) {
+        lookupOnPage = pdf?.page(at: presentedIndex).map { page in
+            (page, rects.map { $0.isEmpty ? .zero : pdfView.convert($0, to: page) })
+        }
+        guard lookupScrolls.isEmpty else { return }
+        func scrolls(in view: UIView) -> [UIScrollView] {
+            view.subviews.flatMap { ($0 as? UIScrollView).map { [$0] } ?? [] + scrolls(in: $0) }
+        }
+        lookupScrolls = scrolls(in: pdfView).map { scroll in
+            scroll.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.reprojectLookup() } }
+        }
+    }
+
+    /// Même mot, nouvelle place à l'écran. La fiche, elle, ne bouge pas : on la lit.
+    func reprojectLookup() {
+        guard lookupRequest != nil, !lookupHighlight.isEmpty, let word = lookupOnPage, word.page.document === pdfView.document else { return }
+        lookupCharacterRects = word.rects.map { $0.isEmpty ? .zero : pdfView.convert($0, from: word.page) }
+        lookupHighlight = Array(lookupCharacterRects.prefix(lookupMatchLength)).filter { !$0.isEmpty }
     }
 
     /// Cherche le texte sélectionné (menu iOS → « Dictionnaire »). Texte du PDF seulement.
@@ -1056,6 +1095,8 @@ final class ReaderController: NSObject, ObservableObject {
         lookupRequest = nil
         lookupHighlight = []
         lookupCharacterRects = []
+        lookupOnPage = nil
+        lookupScrolls = []
     }
 
     /// `cropBox` d'origine d'une page source (repère des résultats OCR).
@@ -1190,6 +1231,17 @@ extension ReaderController: PDFDocumentDelegate {
 final class ReaderPDFView: PDFView {
     /// Action « Dictionnaire » du menu de sélection d'iOS (Copier, Rechercher…).
     var onLookupSelection: (() -> Void)?
+    /// Taille changée (rotation, panneau) : le surlignage du mot est reposé.
+    var onResize: (() -> Void)?
+    private var laidOutSize: CGSize = .zero
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.size != laidOutSize else { return }
+        laidOutSize = bounds.size
+        // PDFKit replace ses pages après cette passe.
+        DispatchQueue.main.async { [weak self] in self?.onResize?() }
+    }
 
     /// Redessine les pages affichées sans reconstruire le document (page nettoyée prête, réglage changé).
     func redrawVisiblePages() {

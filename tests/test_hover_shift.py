@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 NOxygen59
+"""Survol avec Maj (AV-UX-C-18), dans le code de l'app que `swift test` ne compile pas."""
+
+import pathlib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+class HoverShiftTests(unittest.TestCase):
+    def test_same_word_does_not_reopen_and_cancels_the_pending_close(self):
+        script = read("App/Study/FuriganaText.swift")
+        self.assertIn("var same=sameWord(hovered,s); hovered=s; if(!same){open(s,true)}", script)
+        self.assertIn('data-s=\\"\\(from)\\"', script)
+        panel = read("App/Study/StudyPanel.swift")
+        self.assertLess(panel.index("hoverGate.opened()"), panel.index("bubble.wordRect == wordRect { return }"))
+        self.assertEqual(panel.count("hoverGate.opened()"), 1)
+
+    def test_shift_released_early_cancels_the_search(self):
+        screen = read("App/Reader/ReaderScreen.swift")
+        self.assertIn("if !pressed, !reader.hoverLookup { reader.hoverTask?.cancel() }", screen)
+        self.assertIn(".onChange(of: lookup.match)", screen)
+        hover = read("App/Reader/ReaderController+Navigation.swift").split("@objc func handleHover", 1)[1].split("@objc func", 1)[0]
+        self.assertLess(hover.index("await self.lookup(at: point, fromHover: true)"), hover.index("self.lookupOpenedByShiftOnly ="))
+
+    def test_swept_words_are_not_consultations(self):
+        push = read("App/Dictionary/LookupPopup.swift").split("func push(", 1)[1].split("func pushKanji", 1)[0]
+        self.assertLess(push.index("Task.sleep(nanoseconds: Self.hoverDwell)"), push.index("dictionary.remember("))
+        self.assertIn("guard requestID == request else { return }", push)
+
+    def test_dead_web_pages_are_reloaded_twice_at_most(self):
+        for path in ("App/Dictionary/LookupWebView.swift", "App/Study/FuriganaText.swift", "App/Review/CardWebView.swift"):
+            body = read(path).split("webViewWebContentProcessDidTerminate", 1)[1].split("\n        }\n", 1)[0]
+            self.assertIn("reloads < 2", body, path)
+            self.assertNotIn("play(", body, path)
+
+
+if __name__ == "__main__":
+    unittest.main()

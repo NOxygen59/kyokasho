@@ -102,6 +102,7 @@ struct CardWebView: UIViewRepresentable {
 
     private func load(_ view: WKWebView, context: Context) {
         context.coordinator.lastHTML = html
+        context.coordinator.reloads = 0
         view.loadHTMLString(html, baseURL: nil)
         if let first = autoplay.first { context.coordinator.play(first) }
     }
@@ -115,11 +116,20 @@ struct CardWebView: UIViewRepresentable {
         let mediaRoot: URL
         var onTap: () -> Void
         var lastHTML = ""
+        var reloads = 0
         var player: AVAudioPlayer?
 
         init(mediaRoot: URL, onTap: @escaping () -> Void) {
             self.mediaRoot = mediaRoot
             self.onTap = onTap
+        }
+
+        /// iOS a repris la mémoire de la page : la carte resterait blanche. Deux essais au plus, sans rejouer le son.
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            Diagnostics.log("Processus web de la carte terminé", "carte-web")
+            guard reloads < 2 else { return }
+            reloads += 1
+            webView.loadHTMLString(lastHTML, baseURL: nil)
         }
 
         func play(_ name: String) {

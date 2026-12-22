@@ -44,6 +44,13 @@ final class KeptWordTests: XCTestCase {
         XCTAssertFalse(EnglishSenses.isOnlyName(term([])))
     }
 
+    /// Glose de deux lettres : gardée pour un dictionnaire connu comme anglais, jamais devinée ailleurs.
+    func testShortGlossOfAnEnglishDictionary() {
+        XCTAssertEqual(EnglishSenses.places(in: [term([("Jitendex.org [x]", #"["up"]"#)])]).map(\.question), ["up"])
+        XCTAssertEqual(EnglishSenses.places(in: [term([("Autre", #"["up"]"#)])]), [])
+        XCTAssertEqual(EnglishSenses.places(in: [term([("Jitendex.org [x]", #"["上"]"#)])]), [])
+    }
+
     func testNoLineWhenFrenchExistsNorForNamesOrJapanese() {
         for title in ["JMdict (French) [2026-11-03]", "Lexique du design d'intérieur (Wikipédia, Wiktionnaire)", "wty-ja-fr", "Dictionnaire français"] {
             XCTAssertEqual(EnglishSenses.places(in: [term([("Jitendex.org [x]", jitendex), (title, #"["ennui"]"#)])]), [], title)

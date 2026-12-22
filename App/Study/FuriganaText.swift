@@ -156,7 +156,7 @@ struct FuriganaTextView: View {
         let chars = Array(text)
         func span(_ i: Int) -> String {
             let from = wordStarts.flatMap { $0.count == chars.count ? $0[i] : nil } ?? i
-            return "<span\(doubt.contains(i) ? " class=\"doubt\"" : "") data-q=\"\(escape(String(chars[from..<min(chars.count, from + 24)])))\">\(escape(String(chars[i])))</span>"
+            return "<span\(doubt.contains(i) ? " class=\"doubt\"" : "") data-s=\"\(from)\" data-q=\"\(escape(String(chars[from..<min(chars.count, from + 24)])))\">\(escape(String(chars[i])))</span>"
         }
         var starts: [Int: (Range<Int>, String)] = [:]
         for r in rubies where r.range.upperBound <= chars.count && !r.range.isEmpty { starts[r.range.lowerBound] = (r.range, r.reading) }
@@ -281,6 +281,7 @@ struct RubyWebView: UIViewRepresentable {
             return
         }
         context.coordinator.lastHTML = html
+        context.coordinator.reloads = 0
         context.coordinator.switchGeneration.advance()
         context.coordinator.loaded = false
         context.coordinator.shownLanguage = nil
@@ -311,12 +312,15 @@ struct RubyWebView: UIViewRepresentable {
       open(s,false);
     });
     var hovered=null;
+    function block(s){return s.closest('p,div,li,td,th,blockquote,h1,h2,h3,h4,h5,h6')}
+    /* Autre caractère du même mot (même début, même bloc) : la fiche reste. Deux fois le même mot : deux débuts. */
+    function sameWord(a,b){return a&&a.dataset.s===b.dataset.s&&a.dataset.q===b.dataset.q&&block(a)===block(b)}
     function endHover(){if(hovered){hovered=null; hit(null); post({type:'hoverEnd'})}}
     window.__kyokashoResetHover=function(){hovered=null; hit(null)};
     document.addEventListener('mousemove',function(e){
       if(e.buttons){return}
       var s=e.target.closest?e.target.closest('span[data-q]'):null;
-      if(e.shiftKey&&s){if(s!==hovered){hovered=s; open(s,true)}} else {endHover()}
+      if(e.shiftKey&&s){if(s!==hovered){var same=sameWord(hovered,s); hovered=s; if(!same){open(s,true)}}} else {endHover()}
     },{passive:true});
     document.addEventListener('mouseleave',endHover);
     """
@@ -347,6 +351,7 @@ struct RubyWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         var parent: RubyWebView
         var lastHTML = ""
+        var reloads = 0
         var lastHoverReset = 0
         weak var controller: WKUserContentController?
         var offsetObservation: NSKeyValueObservation?
@@ -494,6 +499,13 @@ struct RubyWebView: UIViewRepresentable {
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
             Diagnostics.log("Processus HTML OCR terminé", "ocr-scroll")
+            // iOS a repris la mémoire de la page : elle resterait blanche. Deux essais au plus pour un même texte.
+            guard !lastHTML.isEmpty, reloads < 2 else { return }
+            reloads += 1
+            switchGeneration.advance()
+            loaded = false
+            shownLanguage = nil
+            webView.loadHTMLString(lastHTML, baseURL: nil)
         }
 
         init(_ parent: RubyWebView) { self.parent = parent }

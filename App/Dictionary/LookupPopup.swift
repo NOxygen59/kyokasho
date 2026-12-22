@@ -45,13 +45,17 @@ final class LookupSession: ObservableObject {
     private struct HTMLKey: Equatable {
         var revision: Int
         var canAddCards: Bool
-        var added: Set<String>
         var options: GlossaryRenderer.Options
         var dictionaries: [DictionaryInfo]
     }
     private var htmlCache: (key: HTMLKey, html: String)?
     /// Mot reconnu sur la page (pour surligner le texte touché).
-    @Published private(set) var matchedLength = 0
+    @Published private(set) var match: Match?
+    /// Longueur reconnue **pour une recherche** : deux mots de même longueur sont deux changements.
+    struct Match: Equatable { let request: UUID, length: Int }
+    /// Fiche ouverte au survol : elle ne compte comme une consultation que si le pointeur reste sur le mot.
+    private(set) var hovered = false
+    static let hoverDwell: UInt64 = 600_000_000
 
     /// Catalogue ou sélecteur de fichiers ouvert depuis la fiche : ni le survol ni Maj ne la ferment ou ne changent son
     /// mot. Posé dès le bouton, avant l'ouverture. Seul un changement de page la ferme.
@@ -237,7 +241,8 @@ final class LookupSession: ObservableObject {
     }
     #endif
 
-    func start(_ text: String, preferredReading: String? = nil) {
+    func start(_ text: String, preferredReading: String? = nil, hover: Bool = false) {
+        hovered = hover
         #if os(iOS) && !targetEnvironment(macCatalyst)
         explicitQuery = nil
         startReading = preferredReading
@@ -268,8 +273,13 @@ final class LookupSession: ObservableObject {
             }
             Diagnostics.log("Recherche dictionnaire terminée : \(results.count) résultats", "lookup")
             stack[depth - 1] = .terms(query: query, results: results)
-            if depth == 1 { matchedLength = results.first?.matchLength ?? 0 }
+            if depth == 1 { match = Match(request: request, length: results.first?.matchLength ?? 0) }
             if let first = results.first {
+                if hovered, depth == 1 {
+                    // Balayer une ligne ne remplit ni l'historique ni les oreilles.
+                    try? await Task.sleep(nanoseconds: Self.hoverDwell)
+                    guard requestID == request else { return }
+                }
                 dictionary.remember(.init(kind: .word, expression: first.expression, reading: first.reading))
                 if dictionary.profile.autoPlayAudio { await dictionary.playAudio(term: first.expression, reading: first.reading) }
             }
@@ -307,16 +317,16 @@ final class LookupSession: ObservableObject {
         french = [:]
         #endif
         stack = []
-        matchedLength = 0
+        match = nil
     }
 
     /// HTML de la page affichée. Gardé tant que rien ne change : le popup se redessine souvent
     /// (toast, sélection…) et reconstruire tout le HTML à chaque fois coûtait pour rien.
-    func html(canAddCards: Bool, added: Set<String> = []) -> String {
-        let key = HTMLKey(revision: stackRevision, canAddCards: canAddCards, added: added,
+    func html(canAddCards: Bool) -> String {
+        let key = HTMLKey(revision: stackRevision, canAddCards: canAddCards,
                           options: dictionary.profile.display, dictionaries: dictionary.dictionaries)
         if let htmlCache, htmlCache.key == key { return htmlCache.html }
-        let renderer = dictionary.renderer(canAddCards: canAddCards, added: added)
+        let renderer = dictionary.renderer(canAddCards: canAddCards)
         let html: String
         switch current {
         case .terms(let q, let r)?: html = renderer.page(terms: r, dictionaries: dictionary.dictionaries, query: q)
@@ -386,6 +396,11 @@ struct LookupPopup: View {
         return term
     }
 
+    /// Résultats qui ont déjà une carte (✓) : posés sur la page sans la recharger, une saisie en cours reste.
+    private var carded: [Int] {
+        onAddCard == nil ? [] : session.currentTerms.indices.filter { added.contains(session.currentTerms[$0].id) }
+    }
+
     private var frenchRows: [String: String] {
         #if os(iOS) && !targetEnvironment(macCatalyst)
         Dictionary(uniqueKeysWithValues: session.places.map { (session.rowID($0), session.row(for: $0.sense).html) })
@@ -403,7 +418,7 @@ struct LookupPopup: View {
     #endif
 
     private var pageHTML: String {
-        let rendered = session.html(canAddCards: onAddCard != nil, added: added)
+        let rendered = session.html(canAddCards: onAddCard != nil)
         return compact ? GlossaryRenderer.compact(rendered) : rendered
     }
 
@@ -472,7 +487,7 @@ struct LookupPopup: View {
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
                 #endif
             } else {
-                LookupWebView(html: pageHTML, block: deeplBlock, rows: frenchRows,
+                LookupWebView(html: pageHTML, block: deeplBlock, rows: frenchRows, carded: carded,
                               mediaRoot: dictionaryModel.database?.mediaRoot) { message in
                     handle(message)
                 }
@@ -533,6 +548,10 @@ struct LookupPopup: View {
             translateError = nil
             guard autoTranslate, deepl.hasKey, let term = englishTerm,
                   translations.entry(for: term) == nil else { return }
+            if session.hovered {
+                try? await Task.sleep(nanoseconds: LookupSession.hoverDwell)
+                guard !Task.isCancelled else { return }
+            }
             await translateFrench(term)
         }
         .alert("Traduction française", isPresented: $editingFrench) {

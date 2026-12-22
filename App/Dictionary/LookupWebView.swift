@@ -27,6 +27,8 @@ struct LookupWebView: UIViewRepresentable {
     var block: String?
     /// Lignes « FR » (identifiant → contenu), posées sans recharger la page.
     var rows: [String: String] = [:]
+    /// Rangs des résultats qui ont déjà une carte.
+    var carded: [Int] = []
     let mediaRoot: URL?
     var onMessage: (LookupMessage) -> Void
 
@@ -56,8 +58,9 @@ struct LookupWebView: UIViewRepresentable {
         // Bloc apparu ou disparu : sa place n'existe pas (ou plus) dans la page.
         if coordinator.lastHTML != html || (coordinator.block == nil) != (block == nil) {
             load(in: view, coordinator)
-        } else if coordinator.rows != rows || coordinator.block != block {
+        } else if coordinator.rows != rows || coordinator.block != block || coordinator.carded != carded {
             coordinator.rows = rows
+            coordinator.carded = carded
             coordinator.block = block
             coordinator.showRows(in: view)
         }
@@ -66,8 +69,10 @@ struct LookupWebView: UIViewRepresentable {
     private func load(in view: WKWebView, _ coordinator: Coordinator) {
         coordinator.lastHTML = html
         coordinator.rows = rows
+        coordinator.carded = carded
         coordinator.block = block
-        view.loadHTMLString(block.map { DefinitionTranslationHTML.inject($0, into: html) } ?? html, baseURL: nil)
+        coordinator.reloads = 0
+        coordinator.load(in: view)
     }
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
@@ -79,7 +84,9 @@ struct LookupWebView: UIViewRepresentable {
         var onMessage: (LookupMessage) -> Void
         var lastHTML = ""
         var rows: [String: String] = [:]
+        var carded: [Int] = []
         var block: String?
+        var reloads = 0
         private var lastMessageDiagnostic = Date.distantPast
 
         init(onMessage: @escaping (LookupMessage) -> Void) {
@@ -111,13 +118,17 @@ struct LookupWebView: UIViewRepresentable {
             showRows(in: webView)
         }
 
-        /// À la fin de chaque chargement (une carte ajoutée refait la page), puis à chaque changement.
+        func load(in view: WKWebView) {
+            view.loadHTMLString(block.map { DefinitionTranslationHTML.inject($0, into: lastHTML) } ?? lastHTML, baseURL: nil)
+        }
+
+        /// À la fin de chaque chargement, puis à chaque changement.
         /// Page pas encore prête : `kyoFR` manque, et la fin du chargement s'en charge.
         func showRows(in view: WKWebView) {
             func js<Value: Encodable>(_ value: Value) -> String {
                 (try? JSONEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? "null"
             }
-            view.evaluateJavaScript("window.kyoFR&&kyoFR(\(js(rows)),\(js(block)))")
+            view.evaluateJavaScript("window.kyoFR&&kyoFR(\(js(rows)),\(js(block)),\(js(carded)))")
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -130,6 +141,10 @@ struct LookupWebView: UIViewRepresentable {
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
             Diagnostics.log("Processus web terminé", "lookup-web")
+            // iOS a repris la mémoire de la page : elle resterait blanche. Deux essais au plus pour une même fiche.
+            guard reloads < 2 else { return }
+            reloads += 1
+            load(in: webView)
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,

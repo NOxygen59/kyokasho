@@ -153,13 +153,16 @@ extension ReaderController {
     /// position, comme le panneau d'étude). Sans dictionnaire : le caractère lui-même.
     func wordStart(in text: String, at offset: Int) async -> Int {
         let starts: [Int]
+        // Dictionnaire ajouté ou retiré : les débuts de mots déjà calculés ne valent plus.
+        let version = model.dictionary.translator?.cacheGeneration
+        if wordStartVersion != version { wordStartMemo.removeAll(); wordStartVersion = version }
         if let memo = wordStartMemo[text] {
             starts = memo
         } else {
             let segments = await model.dictionary.segment(text)
             starts = FuriganaTextView.wordStarts(text, segments: segments) ?? Array(0..<text.count)
             if wordStartMemo.count > 300 { wordStartMemo.removeAll() }
-            wordStartMemo[text] = starts
+            if version == model.dictionary.translator?.cacheGeneration { wordStartMemo[text] = starts }
         }
         return starts.indices.contains(offset) ? min(starts[offset], offset) : offset
     }
