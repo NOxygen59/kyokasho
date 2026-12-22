@@ -112,6 +112,11 @@ Décision de NOxygen59 du 13/11/2026, après le blocage du compte GitHub en octo
 
 ## Relecture finale par un autre modèle
 
+> **Depuis le 22/12/2026 (décision de NOxygen59)** : relecture finale et revue R2 par un sous-agent Claude Opus 5.6, effort
+> medium, session neuve, avec la consigne écrite du pont (`outils/CONSIGNE-RELECTEUR-OPUS.md`). Il remplace GLM et Codex dans
+> ce guide. Limite connue : même famille de modèle que l'auteur ; la consigne lui demande donc de partir de l'idée que l'auteur
+> se trompe, d'ouvrir tous les appelants et de prouver ses constats par l'exécution.
+
 Décision de NOxygen59 du 13/11/2026. Avant **chaque push** et **chaque candidate**, le diff assemblé entier (pas les
 parties) est relu par un modèle d'une autre famille que Claude (GLM depuis le 01/12/2026 ; si GLM manque, ou s'il a écrit une partie du lot — aucune auto-relecture, voir « Qui décide » —, attendre ou demander à NOxygen59 quel autre modèle relit, pas de remplacement automatique), en lecture seule :
 `python3 -I <pont>/outils/revue_finale.py --base <dernier commit publié ou de la candidate précédente> --head <sha> --agent glm --in <copie de travail>`.

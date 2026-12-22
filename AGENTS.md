@@ -25,6 +25,11 @@ dictionnaires, cartes de révision. Usage personnel, jamais distribué, install�
 
 ## Travailler à plusieurs agents
 
+**Relectures depuis le 22/12/2026 (décision de NOxygen59) :** la revue R2 de chaque étape et la relecture finale avant chaque
+push et chaque candidate sont faites par un sous-agent Claude Opus 5.6 (effort medium), dans une session neuve qui n'a pas
+écrit le code. Codex et GLM ne relisent plus : là où un guide les nomme comme relecteurs, lire « ce relecteur ». Les exigences
+ne changent pas (`VERDICT : OK` sur le commit exact, sinon ni push ni candidate).
+
 **Répartition au 01/12/2026 (décision de NOxygen59) :** NOxygen59 décide et teste sur l'iPad. Claude planifie, code
 (par défaut tout le travail sensible R2 : données, migrations, sauvegardes, concurrence), vérifie et reprend le travail des
 autres agents. **Codex** (réintégré le 19/11/2026) fait la revue R2 indépendante de chaque étape sensible et peut coder

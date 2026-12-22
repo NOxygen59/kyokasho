@@ -129,6 +129,23 @@ public enum DictionaryUpdateOffers {
     }
 }
 
+/// Avancement d'une suite de mises à jour, faites l'une après l'autre : une seule barre, qui ne revient jamais en arrière.
+public struct DictionaryUpdateProgress: Equatable, Sendable {
+    /// Rang du dictionnaire en cours, à partir de 1.
+    public let position: Int
+    public let count: Int
+    /// 0 à 1 pour toute la suite.
+    public let fraction: Double
+
+    /// `ids` : la suite lancée par l'utilisateur. Un dictionnaire hors de cette suite (lancé du catalogue) compte seul.
+    public init(id: String, in ids: [String], fraction: Double) {
+        let index = ids.firstIndex(of: id)
+        position = (index ?? 0) + 1
+        count = index == nil ? 1 : ids.count
+        self.fraction = (Double(position - 1) + min(max(fraction, 0), 1)) / Double(count)
+    }
+}
+
 /// Dictionnaire **fourni avec l'app** (#50, D4 piste B ; décision de NOxygen59 du 29/10/2026) : le lexique du design
 /// d'intérieur, construit sur le Mac par `tools/build_domain_lexicon.py` et ajouté au paquet par `build_ipa.sh`. Il
 /// n'est jamais dans le dépôt ; une app construite sans lui le signale. L'installer l'importe depuis le paquet, sans
