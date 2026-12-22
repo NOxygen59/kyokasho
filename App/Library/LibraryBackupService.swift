@@ -15,7 +15,8 @@ import UniformTypeIdentifiers
 enum LibraryBackupService {
     static let keep = 10
     private static let bookmarkKey = "backup.folderBookmark"
-    static let lastBackupKey = "backup.lastDate"
+    /// Copies réussies dans le dossier choisi. L'ancienne clé `backup.lastDate` comptait aussi les partages annulés : jamais reprise.
+    static let lastBackupKey = "backup.lastFolderCopy"
 
     static var support: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0] }
     static var kyokasho: URL { support.appendingPathComponent("Kyokasho", isDirectory: true) }

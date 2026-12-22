@@ -34,7 +34,7 @@ RESTORE = ROOT / "Packages/KyokashoKit/Sources/ReaderCore/LibraryRestore.swift"
 # ou la copie échoue ; revue R2 Codex `REVUES/DIAG/R2-CODEX-D7-*.md` (passages 1 à 3 À CORRIGER, corrigés).
 # Fiche données fragiles 17/12, point 5 : refuser les bases de repli et protéger leurs fichiers avant restauration.
 # AV-UX-C-14 (accord de NOxygen59, 22/12) : la date « Dernière sauvegarde » attend la copie dans le dossier choisi.
-APP_SHA256 = "d17c219bfde124902a650b23ce0a3d484956e78bd67ba62c33cdbdc06d9ef511"
+APP_SHA256 = "0eefdf9eedbba7e311f04448c8faa356f16db03cfc7e86401b1a80f4f2913812"
 HOUSEKEEPING_SHA256 = "b472e9e0ec7c99bdd682f49ee2fa888e944caa1a75c55c52125e547c9248603b"
 
 

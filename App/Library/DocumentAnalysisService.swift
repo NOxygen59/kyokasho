@@ -503,6 +503,7 @@ final class DocumentAnalysisService: ObservableObject {
                 && !FileManager.default.fileExists(atPath: Self.rawURL(id, language.rawValue, $0).path)
         }
         guard !pages.isEmpty else { return }
+        lastError = nil
         progress = Progress(documentId: id, phase: String(localized: "Traduction"), done: 0, total: pages.count, phaseStarted: Date())
         UIApplication.shared.isIdleTimerDisabled = true
         // Toute tâche créée est marquée de son document avant la création : c'est la clé qui borne

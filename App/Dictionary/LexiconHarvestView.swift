@@ -191,6 +191,7 @@ struct LexiconHarvestView: View {
     }
 
     private func addPicked() {
+        error = nil
         for c in candidates where picked.contains(c.term) {
             // Échec : ce terme et les suivants restent cochés.
             guard lexicon.save(DomainLexicon.Entry(term: c.term, reading: c.reading, meaning: c.meaning)) else { error = lexicon.failure; return }

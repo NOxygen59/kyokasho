@@ -19,6 +19,12 @@ class AnalysisFixesTests(unittest.TestCase):
         self.assertEqual(source.count(write), 1)
         self.assertLess(source.index("try fm.copyItem(at: zip, to: target)"), source.index(write))
 
+    def test_old_backup_date_is_not_reused_and_errors_leave_after_a_success(self):
+        self.assertNotIn('Key = "backup.lastDate"', read("App/Library/LibraryBackupService.swift"))
+        self.assertIn("func addPicked() {\n        error = nil", read("App/Dictionary/LexiconHarvestView.swift"))
+        translate = read("App/Library/DocumentAnalysisService.swift").split("func translateAll(", 1)[1]
+        self.assertLess(translate.index("lastError = nil"), translate.index("progress = Progress("))
+
     def test_analysis_progress_counts_pages_of_the_range(self):
         self.assertNotIn("step(done: p + 1)", read("App/Library/DocumentAnalysisService.swift"))
 
