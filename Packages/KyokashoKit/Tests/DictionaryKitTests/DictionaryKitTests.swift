@@ -314,9 +314,12 @@ final class DictionaryKitTests: XCTestCase {
         let meta = ("term_meta_bank_1.json", #"[["食べる","freq",1]]"#)
         for index in [index, dated] {
             try assertUpdateFails([index, meta], with: .emptyOrDamaged)
-            for bank in [#"{"a":1}"#, #"[{"a":1}]"#] {
+            // Dont une ligne coupée avant ses définitions, une définition d'une autre forme, ou aucune définition.
+            for bank in [#"{"a":1}"#, #"[{"a":1}]"#, #"[["食べる","たべる","","",0]]"#, #"[["食べる","たべる","","",0,"x",1,""]]"#,
+                         #"[["食べる","たべる","","",0,[],1,""]]"#, #"[["食べる","たべる","","",0,[""],1,""]]"#] {
                 try assertUpdateFails([index, ("term_bank_1.json", bank), meta], with: .emptyOrDamaged)
             }
+            try assertUpdateFails([index, ("kanji_bank_1.json", #"[["食","ショク","た.べる",""]]"#), meta], with: .emptyOrDamaged)
         }
     }
 
@@ -336,7 +339,8 @@ final class DictionaryKitTests: XCTestCase {
         }
         XCTAssertEqual(try db.dictionaries(), before)
         XCTAssertEqual(try db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM dictionary") }, before.count)
-        XCTAssertFalse(try Translator(database: db).findTerms("食べる").isEmpty)
+        XCTAssertEqual(try Translator(database: db).findTerms("食べる").first?.definitions.first.map { GlossaryText.plain($0.glossaryJSON, limit: 50) },
+                       "manger", "l'ancienne définition répond encore")
     }
 
     /// Pendant l'import, l'ancienne version répond ; après la bascule, un traducteur déjà ouvert suit sans `invalidate()`.

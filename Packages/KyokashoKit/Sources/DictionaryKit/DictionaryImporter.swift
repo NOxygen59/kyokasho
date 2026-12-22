@@ -114,6 +114,7 @@ public struct DictionaryImporter: Sendable {
             }
             // Format 1 : les tags sont dans index.json (tagMeta) — ignorés (rarissime aujourd'hui).
 
+            var hasDefinitions = false
             for entry in termBanks {
                 try Task.checkCancellation()
                 report(String(localized: "Termes · \(entry.path)", bundle: .main))
@@ -122,7 +123,7 @@ public struct DictionaryImporter: Sendable {
                     guard row.count >= 5 else { return nil }
                     let expression = str(row[0])
                     let reading = str(row[1]).isEmpty ? expression : str(row[1])
-                    let glossary: Any
+                    let glossary: [Any]
                     let sequence: Int
                     let termTags: String
                     if format == 1 {
@@ -130,15 +131,21 @@ public struct DictionaryImporter: Sendable {
                         sequence = 0
                         termTags = ""
                     } else {
-                        glossary = row.count > 5 ? row[5] : []
+                        // Champ des définitions absent ou d'une autre forme : ligne illisible, jamais une définition vide inventée.
+                        guard row.count > 5, let senses = row[5] as? [Any] else { return nil }
+                        glossary = senses
                         sequence = row.count > 6 ? int(row[6]) : 0
                         termTags = row.count > 7 ? str(row[7]) : ""
                     }
+                    if !hasDefinitions { hasDefinitions = glossary.contains { !(($0 as? String)?.isEmpty ?? ($0 is NSNull)) } }
                     return [dictionaryId, expression, reading, str(row[2]), str(row[3]), int(row[4]),
                             json(glossary), sequence, termTags]
                 }
                 done += 1
             }
+
+            // Des mots, mais aucune définition dans tout le dictionnaire : abîmé.
+            guard counts.terms == 0 || hasDefinitions else { throw ImportError.emptyOrDamaged }
 
             for entry in termMetaBanks {
                 try Task.checkCancellation()
@@ -162,7 +169,8 @@ public struct DictionaryImporter: Sendable {
                     if format == 1 {
                         meanings = Array(row.dropFirst(4))
                     } else {
-                        meanings = (row.count > 4 ? row[4] as? [Any] : nil) ?? []
+                        guard row.count > 4, let senses = row[4] as? [Any] else { return nil }
+                        meanings = senses
                         if row.count > 5, let s = row[5] as? [String: Any] {
                             for (k, v) in s { stats[k] = "\(v)" }
                         }
