@@ -177,6 +177,10 @@ class IPadUXTests(unittest.TestCase):
         library = (ROOT / "App/Library/LibraryView.swift").read_text()
         self.assertIn("if usesSession { return 214 }", library)
         self.assertNotIn(".padding(.bottom, usesSession ? 200 : 0)", library)
+        # Panneaux transparents (Tokyo, Aquarelle) : la couleur de la page dessous, sinon les livres se lisent à travers.
+        controls = (ROOT / "App/Library/HomeControls.swift").read_text()
+        self.assertIn(".background(Atelier.canvas, in: RoundedRectangle(cornerRadius: radius", controls)
+        self.assertNotIn("homePanel(", controls.split("struct SessionPreview: View {", 1)[1])
 
     def test_settings_pages_use_the_theme(self):
         """Fond et lignes du thème : une page de réglages passe par `ThemedForm` ou `ThemedList`."""

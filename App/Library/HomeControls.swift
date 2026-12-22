@@ -676,8 +676,14 @@ private extension View {
                 .overlay { Rectangle().strokeBorder(Herbier.navy, lineWidth: Atelier.border(2)) }
                 .background { color.offset(x: 9, y: 9) }
         } else {
-            homePanel(skin, radius: min(skin.radius, 26))
+            floatingPanel(skin, radius: min(skin.radius, 26))
         }
+    }
+
+    /// Les livres passent derrière ces panneaux : sous un fond presque transparent (Tokyo, Aquarelle), leurs titres se
+    /// mêleraient au texte. La couleur de la page est posée dessous, de la même forme.
+    func floatingPanel(_ skin: HomeSkin, radius: CGFloat) -> some View {
+        homePanel(skin, radius: radius).background(Atelier.canvas, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 
@@ -767,7 +773,7 @@ struct SessionPreview: View {
         Button { showOthers = true } label: {
             Label("Autres livres · \(others.count)", systemImage: "books.vertical")
                 .font(Atelier.font(15, weight: .semibold)).foregroundStyle(skin.ink)
-                .padding(.horizontal, 14).frame(height: 44).homePanel(skin, radius: min(22, skin.radius)).contentShape(Rectangle())
+                .padding(.horizontal, 14).frame(height: 44).floatingPanel(skin, radius: min(22, skin.radius)).contentShape(Rectangle())
         }
         .buttonStyle(PressScale())
         // Dernier livre retiré : le bouton part fenêtre ouverte, et elle se rouvrirait seule à son retour.
@@ -826,7 +832,7 @@ struct SessionPreview: View {
         } label: {
             Label(caption("Personnaliser", "Customize"), systemImage: "slider.horizontal.3")
                 .font(Atelier.font(15, weight: .semibold)).foregroundStyle(skin.ink)
-                .padding(.horizontal, 14).frame(height: 44).homePanel(skin, radius: min(22, skin.radius))
+                .padding(.horizontal, 14).frame(height: 44).floatingPanel(skin, radius: min(22, skin.radius))
         }
     }
 
