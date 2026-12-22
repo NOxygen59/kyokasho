@@ -56,7 +56,7 @@ public enum FrenchRow: Equatable, Sendable {
         return words.count == 1 && String(text[words[0]]) == text
     }
 
-    /// Pose les lignes (`kyoFR({"version.mot-définition-rang": html})`) sans recharger la page : la position reste.
+    /// Pose les lignes (`kyoFR({"version.mot-définition-rang": html}, blocDeepL)`) sans recharger la page : la position reste.
     /// Les gestes de la ligne sont pris avant ceux de la page, qui chercheraient sinon le mot touché.
     public static let script = """
         (function(){
@@ -73,7 +73,9 @@ public enum FrenchRow: Equatable, Sendable {
         .w-fr em{flex-basis:100%;font-style:normal;font-size:13px;color:var(--fg2)}
         .w-fr input{flex:1;min-width:120px;font:inherit;font-size:16px;color:inherit;background:var(--bg2);border:1.5px solid var(--ai);border-radius:10px;padding:6px 10px}`;
         document.head.appendChild(style);
-        window.kyoFR=function(rows){
+        window.kyoFR=function(rows,block){
+          const deepl=document.querySelector('.fr-tr');
+          if(block&&deepl&&window.kyoBlock!==block){window.kyoBlock=block;deepl.outerHTML=block}
           for(const id in rows){
             const at=id.split('.')[1].split('-'), def=document.querySelector('[data-def="'+at[0]+'-'+at[1]+'"]');
             if(!def)continue;

@@ -95,7 +95,7 @@ class IPadUXTests(unittest.TestCase):
         popup = (ROOT / "App/Dictionary/LookupPopup.swift").read_text()
         panel = (ROOT / "App/Study/StudyPanel.swift").read_text()
         screen = (ROOT / "App/Reader/ReaderScreen.swift").read_text()
-        self.assertIn(".onChange(of: catalog || importer) { session.presenting = $0 }", popup)
+        self.assertIn(".onChange(of: catalog || importer || manage || editingFrench) { session.presenting = $0 }", popup)
         self.assertIn("guard let open = bubble, pageChanged || !open.session.presenting else { return }", panel)
         # Changer de page ferme quand même : la fiche garderait sinon le mot d'une autre page.
         self.assertIn("closeBubble(pageChanged: true)", panel)

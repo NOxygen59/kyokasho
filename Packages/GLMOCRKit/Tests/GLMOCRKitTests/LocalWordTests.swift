@@ -13,7 +13,7 @@ final class LocalWordTests: XCTestCase {
         XCTAssertEqual(JapaneseHeadword.phrase("Isolation thermique."), "isolation thermique")
         XCTAssertEqual(JapaneseHeadword.phrase("nostalgique; cher (ancien); manqué"), "nostalgique")
         XCTAssertEqual(JapaneseHeadword.phrase("après-demain\nExplication"), "après-demain")
-        for unusable in ["天井", "", "<b>plafond</b>", "Voici le mot que tu peux employer pour cela"] {
+        for unusable in ["天井", "", "<b>plafond</b>", "mise en place de la porte"] {
             XCTAssertNil(JapaneseHeadword.phrase(unusable), unusable)
         }
         XCTAssertNil(JapaneseHeadword("ceiling"))

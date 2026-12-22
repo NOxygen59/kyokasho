@@ -398,17 +398,19 @@ struct LookupPopup: View {
     private func act(_ action: String, _ text: String, on sense: KeptWord.Sense) {
         guard action == "book" else { session.act(action, text, on: sense); return }
         guard let kept = frenchWords.words[sense]?.text else { return }
-        if dictionaryModel.frenchLookupOptions == nil { manage = true } else { session.pushFrench(kept) }
+        if dictionaryModel.frenchLookupOptions == nil { session.presenting = true; manage = true } else { session.pushFrench(kept) }
     }
     #endif
 
     private var pageHTML: String {
         let rendered = session.html(canAddCards: onAddCard != nil, added: added)
-        let html = compact ? GlossaryRenderer.compact(rendered) : rendered
-        guard let term = englishTerm else { return html }
-        let block = DefinitionTranslationHTML.block(entry: translations.entry(for: term),
-                                                    hasKey: deepl.hasKey, busy: translating, error: translateError)
-        return DefinitionTranslationHTML.inject(block, into: html)
+        return compact ? GlossaryRenderer.compact(rendered) : rendered
+    }
+
+    private var deeplBlock: String? {
+        englishTerm.map {
+            DefinitionTranslationHTML.block(entry: translations.entry(for: $0), hasKey: deepl.hasKey, busy: translating, error: translateError)
+        }
     }
 
     private var savedEntry: DictionaryModel.SavedEntry? {
@@ -470,7 +472,7 @@ struct LookupPopup: View {
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
                 #endif
             } else {
-                LookupWebView(html: pageHTML, rows: frenchRows,
+                LookupWebView(html: pageHTML, block: deeplBlock, rows: frenchRows,
                               mediaRoot: dictionaryModel.database?.mediaRoot) { message in
                     handle(message)
                 }
@@ -516,7 +518,7 @@ struct LookupPopup: View {
                 .preferredColorScheme(Theme.current.colorScheme)
             }
         }
-        .onChange(of: catalog || importer) { session.presenting = $0 }
+        .onChange(of: catalog || importer || manage || editingFrench) { session.presenting = $0 }
         .sheet(isPresented: $manage) {
             NavigationStack {
                 DictionaryManagerView()

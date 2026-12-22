@@ -207,8 +207,8 @@ public struct JapaneseHeadword: Hashable, Sendable {
         let result = String(first).precomposedStringWithCanonicalMapping.lowercased()
             .trimmingCharacters(in: CharacterSet(charactersIn: "«»“”\". ").union(.whitespaces))
             .replacingOccurrences(of: "^(un|une|le|la|les|des) ", with: "", options: .regularExpression)
-        guard (1...64).contains(result.count),
-              result.range(of: #"^[a-zàâäæçéèêëîïôöœùûüÿ]+(?:[-’' ][a-zàâäæçéèêëîïôöœùûüÿ]+){0,5}$"#, options: .regularExpression) != nil else { return nil }
+        guard (1...64).contains(result.count), result.split(separator: " ").count <= 5,
+              result.range(of: #"^[a-zàâäæçéèêëîïôöœùûüÿ]+(?:[-’' ][a-zàâäæçéèêëîïôöœùûüÿ]+)*$"#, options: .regularExpression) != nil else { return nil }
         return result
     }
 }

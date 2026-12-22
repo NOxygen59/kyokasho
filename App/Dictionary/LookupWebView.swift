@@ -21,7 +21,10 @@ enum LookupMessage {
 /// Vue web des définitions. Pas de JavaScript venant des dictionnaires (seulement notre script),
 /// pas de chargement réseau sauf les liens que tu touches (ouverts dans Safari).
 struct LookupWebView: UIViewRepresentable {
+    /// Page sans le bloc DeepL : tant qu'elle ne change pas, rien n'est rechargé (position et saisie en cours restent).
     let html: String
+    /// Bloc DeepL (`DefinitionTranslationHTML.block`), remplacé sur place quand sa traduction arrive.
+    var block: String?
     /// Lignes « FR » (identifiant → contenu), posées sans recharger la page.
     var rows: [String: String] = [:]
     let mediaRoot: URL?
@@ -43,22 +46,28 @@ struct LookupWebView: UIViewRepresentable {
         view.backgroundColor = .clear
         view.scrollView.backgroundColor = .clear
         view.navigationDelegate = context.coordinator
-        context.coordinator.lastHTML = html
-        context.coordinator.rows = rows
-        view.loadHTMLString(html, baseURL: nil)
+        load(in: view, context.coordinator)
         return view
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
         context.coordinator.onMessage = onMessage
-        if context.coordinator.lastHTML != html {
-            context.coordinator.lastHTML = html
-            context.coordinator.rows = rows
-            view.loadHTMLString(html, baseURL: nil)
-        } else if context.coordinator.rows != rows {
-            context.coordinator.rows = rows
-            context.coordinator.showRows(in: view)
+        let coordinator = context.coordinator
+        // Bloc apparu ou disparu : sa place n'existe pas (ou plus) dans la page.
+        if coordinator.lastHTML != html || (coordinator.block == nil) != (block == nil) {
+            load(in: view, coordinator)
+        } else if coordinator.rows != rows || coordinator.block != block {
+            coordinator.rows = rows
+            coordinator.block = block
+            coordinator.showRows(in: view)
         }
+    }
+
+    private func load(in view: WKWebView, _ coordinator: Coordinator) {
+        coordinator.lastHTML = html
+        coordinator.rows = rows
+        coordinator.block = block
+        view.loadHTMLString(block.map { DefinitionTranslationHTML.inject($0, into: html) } ?? html, baseURL: nil)
     }
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
@@ -70,6 +79,7 @@ struct LookupWebView: UIViewRepresentable {
         var onMessage: (LookupMessage) -> Void
         var lastHTML = ""
         var rows: [String: String] = [:]
+        var block: String?
         private var lastMessageDiagnostic = Date.distantPast
 
         init(onMessage: @escaping (LookupMessage) -> Void) {
@@ -101,11 +111,13 @@ struct LookupWebView: UIViewRepresentable {
             showRows(in: webView)
         }
 
-        /// À la fin de chaque chargement (DeepL ou une carte ajoutée refont la page), puis à chaque changement.
+        /// À la fin de chaque chargement (une carte ajoutée refait la page), puis à chaque changement.
         /// Page pas encore prête : `kyoFR` manque, et la fin du chargement s'en charge.
         func showRows(in view: WKWebView) {
-            guard !rows.isEmpty, let json = try? JSONEncoder().encode(rows) else { return }
-            view.evaluateJavaScript("window.kyoFR&&kyoFR(\(String(decoding: json, as: UTF8.self)))")
+            func js<Value: Encodable>(_ value: Value) -> String {
+                (try? JSONEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? "null"
+            }
+            view.evaluateJavaScript("window.kyoFR&&kyoFR(\(js(rows)),\(js(block)))")
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
