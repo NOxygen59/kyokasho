@@ -259,7 +259,8 @@ struct LibraryView: View {
                         homePage(home, width: geo.size.width, top: top)
                     } else if landscape {
                         HStack(alignment: .top, spacing: Atelier.gap) {
-                            sidebar.frame(width: 248)
+                            // Au-dessus du panneau compact (110 + marges), qui couvrait la carte « Aujourd'hui ».
+                            sidebar.frame(width: 248).padding(.bottom, usesSession ? 135 : 0)
                             main(width: geo.size.width - 248 - Atelier.gap * 3)
                         }
                         .padding(Atelier.gap).padding(.top, HomeBar.room)

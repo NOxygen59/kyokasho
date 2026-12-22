@@ -169,10 +169,13 @@ class IPadUXTests(unittest.TestCase):
         self.assertIn("ResumeCloseButton(skin: skin, document: document)", controls)
         self.assertIn("ResumeCloseButton(skin: .current, document: document)", controls)
         self.assertIn("bar(Array(content.resume.dropFirst()))", controls)
+        self.assertIn(".onDisappear { showOthers = false }", controls)
+        self.assertIn("sidebar.frame(width: 248).padding(.bottom, usesSession ? 135 : 0)", (ROOT / "App/Library/LibraryView.swift").read_text())
 
     def test_update_banner_reports_only_its_own_failures(self):
         banner = (ROOT / "App/Dictionary/DictionaryUpdateBanner.swift").read_text()
-        self.assertIn("failed = (failed + launched).filter { service.errors[$0] != nil && isInstalled($0) }", banner)
+        self.assertIn("failed = (failed + launched).filter { service.errors[$0] != nil }", banner)
+        self.assertIn("let failed = failed.filter(isInstalled)", banner)
         self.assertIn("if service.working == nil { launched = [] }", banner)
         self.assertLess(banner.index("launched = service.offeredUpdates"), banner.index("service.installOfferedUpdates("))
 

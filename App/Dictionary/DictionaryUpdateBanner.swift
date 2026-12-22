@@ -26,8 +26,8 @@ struct DictionaryUpdateBanner: View {
             // Fin de la suite (le service enchaîne les dictionnaires sans repasser par `nil`). Une annulation n'a pas d'erreur.
             .onChange(of: service.working == nil) { finished in
                 guard finished else { return }
-                // Un échec déjà affiché reste jusqu'à « OK » ou un réessai réussi ; un dictionnaire supprimé n'a plus d'ancienne version.
-                failed = (failed + launched).filter { service.errors[$0] != nil && isInstalled($0) }
+                // Un échec déjà affiché reste jusqu'à « OK » ou un nouvel essai qui n'échoue pas.
+                failed = (failed + launched).filter { service.errors[$0] != nil }
                 launched = []
             }
     }
@@ -41,8 +41,10 @@ struct DictionaryUpdateBanner: View {
         }
     }
 
+    /// Un dictionnaire supprimé n'a plus d'ancienne version : son échec n'est pas montré. Lexique fourni : n'importe
+    /// laquelle de ses langues compte, car changer la langue de l'app propose l'autre.
     private func isInstalled(_ id: String) -> Bool {
-        if id == BundledLexicon.resource { return service.installedBundled(in: dictionaries) != nil }
+        if id == BundledLexicon.resource { return dictionaries.dictionaries.contains { BundledLexicon.language(forTitle: $0.title) != nil } }
         return DictionaryCatalog.entries.contains { $0.id == id && service.installed($0, in: dictionaries) != nil }
     }
 
@@ -80,6 +82,7 @@ struct DictionaryUpdateBanner: View {
 
     @ViewBuilder
     private var content: some View {
+        let failed = failed.filter(isInstalled)
         if let working = service.working {
             // Après « Mettre à jour » : la notification ne disparaît pas sans rien dire pendant l'import.
             progress(working.id, working.phase)
@@ -93,7 +96,7 @@ struct DictionaryUpdateBanner: View {
                         .font(.footnote).foregroundStyle(Atelier.textSecondary)
                 }
                 Spacer()
-                Button("OK") { failed = [] }.buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
+                Button("OK") { self.failed = [] }.buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             .atelierPanel(radius: 16)

@@ -770,6 +770,8 @@ struct SessionPreview: View {
                 .padding(.horizontal, 14).frame(height: 44).homePanel(skin, radius: min(22, skin.radius)).contentShape(Rectangle())
         }
         .buttonStyle(PressScale())
+        // Dernier livre retiré : le bouton part fenêtre ouverte, et elle se rouvrirait seule à son retour.
+        .onDisappear { showOthers = false }
         .popover(isPresented: $showOthers) {
             ScrollView {
                 VStack(spacing: 0) {
