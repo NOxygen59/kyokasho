@@ -136,7 +136,7 @@ extension ReaderController {
     }
 
     /// Applique de nouveaux réglages (globaux ou du document). Reconstruit si la structure change.
-    // MARK: Netteté des scans (DE-GAN)
+    // MARK: Nettoyage des scans
 
     /// Pages visibles scannées : version nettoyée préparée en tâche de fond, puis redessinées.
     func scheduleSharpening(_ pages: [Int]) {

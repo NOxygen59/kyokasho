@@ -94,7 +94,7 @@ struct ReadingKitSection: View {
     private static func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
 }
 
-/// Efface au lancement les fichiers de Qwen3-VL (`RetiredModel`), une fois la restauration éventuelle finie. Raté : noté,
+/// Efface au lancement les fichiers des modèles retirés (`RetiredModel`), une fois la restauration éventuelle finie. Raté : noté,
 /// et refait au lancement suivant ; aucun drapeau, une sauvegarde ou une copie qui le ramènerait serait nettoyée aussi.
 @MainActor
 enum RetiredModelCleanup {
@@ -105,6 +105,7 @@ enum RetiredModelCleanup {
         started = true
         Task.detached(priority: .utility) {
             do {
+                try ScanSharpening.removeRetiredCache()
                 guard try RetiredModel.remove() else { return }
                 _ = DiagnosticJourney(.modeles, "modele_retire").succeed("modele_retire")
             } catch {

@@ -599,7 +599,7 @@ final class DocumentAnalysisService: ObservableObject {
         case ModelSpec.ovisocr2.id: return String(localized: "Lecture IA")
         case OCREngineID.glmocr: return "GLM-OCR"
         case ModelSpec.ovisocr3.id: return "OvisOCR3"
-        case RetiredModel.id: return "Qwen3-VL-4B"  // analyses faites avant son retrait
+        case RetiredModel.id: return String(localized: "Ancienne IA")  // modèle retiré de l'app
         case exchangeReader: return "OvisOCR3 + PaddleOCR-VL"
         case "ocr": return "OCR"
         default: return OCREngineID.displayName(engine)
@@ -667,7 +667,7 @@ final class DocumentAnalysisService: ObservableObject {
         lastError = nil
         progress = Progress(documentId: id, phase: String(localized: "Corrections IA"), done: 0,
                             total: document.pageCount, phaseStarted: Date())
-        Diagnostics.log("Corrections OvisOCR2 : début de \(document.pageCount) pages", "analyse")
+        Diagnostics.log("Corrections de la lecture IA : début de \(document.pageCount) pages", "analyse")
         // Toute tâche créée est marquée de son document avant la création : c'est la clé qui borne
         // l'attente de `cancelAndFinish` au bon document (revue DeepSeek constat n°1).
         taskDocumentId = id
@@ -716,11 +716,11 @@ final class DocumentAnalysisService: ObservableObject {
                     self.invalidatePage(source, documentId: id)
                 } catch {
                     self.lastError = String(localized: "Page \(document.pageLabel(source)) : \(error.localizedDescription)")
-                    Diagnostics.error("corrections OvisOCR2 p. \(source + 1) : \(Diagnostics.describe(error))", "analyse")
+                    Diagnostics.error("corrections de la lecture IA p. \(source + 1) : \(Diagnostics.describe(error))", "analyse")
                 }
             }
             self?.correctionsDone = total
-            Diagnostics.log("Corrections OvisOCR2 : \(total) lignes enregistrées", "analyse")
+            Diagnostics.log("Corrections de la lecture IA : \(total) lignes enregistrées", "analyse")
         }
     }
 

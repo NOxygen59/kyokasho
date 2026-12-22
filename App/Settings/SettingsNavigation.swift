@@ -380,8 +380,7 @@ private struct AISettingsPreview: View {
                 }
                 choice("doc.viewfinder", tr("Améliorer un scan", "Improve a scan"),
                        tr("Nettoyer le fond et retrouver les colonnes ou les tableaux.", "Clean the background and identify columns or tables.")) {
-                    Section { Text(verbatim: tr("DE-GAN nettoie les pages ternes. PP-DocLayout et YOLO organisent le texte extrait. Tu peux garder la mise en page automatique sans téléchargement.", "DE-GAN cleans faded scans. PP-DocLayout and YOLO organise extracted text. Automatic layout works without downloads.")) }
-                    OCRModelsSection(group: .sharpen)
+                    Section { Text(verbatim: tr("Pour nettoyer le fond d'une page : menu « … » du lecteur, Affichage, Nettoyage des scans, sans téléchargement. PP-DocLayout et YOLO organisent le texte extrait. Tu peux garder la mise en page automatique sans téléchargement.", "To clean a page's background: reader “…” menu, Display, Scan cleanup, no download. PP-DocLayout and YOLO organise extracted text. Automatic layout works without downloads.")) }
                     OCRModelsSection(group: .layout)
                 }
                 choice("slider.horizontal.3", tr("Options avancées", "Advanced options"),

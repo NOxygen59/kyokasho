@@ -33,7 +33,6 @@ public struct ModelSpec: Identifiable, Sendable, Equatable {
         case "qwen35chat4b": return URL(string: "https://huggingface.co/Qwen/Qwen3.5-4B")
         case "ovisocr3": return URL(string: "https://huggingface.co/ATH-MaaS/OvisOCR3")
         case "paddleocrvl": return URL(string: "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8")
-        case "degan": return URL(string: "https://github.com/dali92002/DE-GAN")
         case "supertonic": return URL(string: "https://huggingface.co/Supertone/supertonic-3")
         case "ppdoclayout": return URL(string: "https://github.com/PaddlePaddle/PaddleOCR")
         case "doclayoutyolo": return URL(string: "https://github.com/opendatalab/DocLayout-YOLO")
@@ -233,17 +232,6 @@ public extension ModelSpec {
                      size: 75_324_621, sha256: "3b452baef10ecabd615491bc82cc4d49475fbc2cd7a8e535044f2c6bb28fb9fe")])
 
     static let layoutModels: [ModelSpec] = [.ppdoclayout, .doclayoutyolo]
-
-    /// DE-GAN (Souibgui & Kessentini, GPL-3.0) : poids « binarisation » du dépôt d'origine convertis en ONNX
-    /// (tuiles 256×256) par `tools/degan_to_onnx.py`, publiés (avec la licence) sur le dépôt public
-    /// NOxygen59/kyokasho-models (release `degan-v1`).
-    static let degan = ModelSpec(
-        id: "degan", title: String(localized: "DE-GAN (netteté des scans)", bundle: .main),
-        summary: String(localized: "Nettoie le fond (taches, jaunissement) et rend les caractères noirs et nets sur les pages scannées.", bundle: .main),
-        license: String(localized: "GPL-3.0 (M. A. Souibgui, Y. Kessentini) — conversion ONNX : tools/degan_to_onnx.py", bundle: .main),
-        files: [File(name: "degan-binarize.onnx",
-                     url: URL(string: "https://github.com/NOxygen59/kyokasho-models/releases/download/degan-v1/degan-binarize.onnx")!,
-                     size: 124_131_855, sha256: "b75e185e92c98e77b314f979ef339121a63fec9ac3a500f8b3b7e717ffe996c8")])
 
     /// Supertonic 3 (Supertone, OpenRAIL-M) : voix de l'app pour lire les réponses du chat, hors ligne (PLAN-VOIX-001,
     /// option B). Révision Hugging Face épinglée ; tailles et SHA-256 relevés le 19/12/2026 (égaux à ceux publiés).

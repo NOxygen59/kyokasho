@@ -143,7 +143,7 @@ struct DocumentAnalysisSheet: View {
         let read = DocumentKnowledge.readCount(document)
         return Section {
             Button { confirmOvisAll = true } label: {
-                Label("Accepter les corrections Ovis pour tout le document", systemImage: "text.badge.checkmark")
+                Label("Accepter les corrections de la lecture IA pour tout le document", systemImage: "text.badge.checkmark")
             }
             .disabled(read == 0 || service.progress != nil)
             if let done = service.correctionsDone {

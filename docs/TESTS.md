@@ -183,7 +183,7 @@ Base : `16d2dd8`, Mac arm64, Apple Swift 6.4 (`swiftlang-6.4.0.34.1`), cible pac
 | MorphologyKitTests | 3 | 2 | 0 |
 | DictionaryKitTests | 22 | 0 | 0 |
 
-Les cinq essais de modèles ONNX (DE-GAN, mise en page, NDLOCR, PP-OCR horizontal/vertical), la lecture MeCab contextuelle et l'extraction UniDic sont ignorés faute d'assets configurés. Les messages Swift Testing « 0 tests » additionnels ne remplacent pas ces résultats XCTest. Le journal complet a été conservé comme pièce locale de l'intervention, hors dépôt public.
+Les essais de modèles ONNX (mise en page, NDLOCR, PP-OCR horizontal/vertical), la lecture MeCab contextuelle et l'extraction UniDic sont ignorés faute d'assets configurés. Les messages Swift Testing « 0 tests » additionnels ne remplacent pas ces résultats XCTest. Le journal complet a été conservé comme pièce locale de l'intervention, hors dépôt public.
 
 Contrôles documentaires : 49 liens locaux examinés sans erreur ; diff sans erreur d'espacement ; YAML du workflow lisible ; vérificateur essayé sur un lien valide, un exemple dans un bloc de code et un lien cassé volontairement (rejeté). Les deux `Package.resolved` restent identiques à la base. L'exécution distante du workflow, après ouverture de la PR, doit être distinguée de ces contrôles locaux.
 

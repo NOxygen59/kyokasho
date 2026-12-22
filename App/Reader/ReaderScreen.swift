@@ -531,7 +531,7 @@ struct ReaderScreen: View {
                         }
                         .pickerStyle(.menu)
                         Picker(selection: $scanCleaning) {
-                            ForEach(ScanSharpening.Method.allCases.filter { $0 != .degan || ScanSharpening.isInstalled }) {
+                            ForEach(ScanSharpening.Method.allCases) {
                                 Text($0.title).tag($0)
                             }
                         } label: {

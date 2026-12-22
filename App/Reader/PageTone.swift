@@ -167,7 +167,7 @@ enum ToneCache {
     }
 }
 
-/// Page qui affiche sa version nettoyée par DE-GAN si elle est prête (`ScanSharpening`), puis applique
+/// Page qui affiche sa version nettoyée si elle est prête (`ScanSharpening`), puis applique
 /// `PageTone.current` par-dessus.
 final class TonedPage: PDFPage {
     /// Clé de la page d'origine (document + page) : version nettoyée, furigana.

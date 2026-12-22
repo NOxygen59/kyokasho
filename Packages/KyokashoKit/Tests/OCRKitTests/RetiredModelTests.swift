@@ -5,11 +5,11 @@
 import XCTest
 
 final class RetiredModelTests: XCTestCase {
-    /// Seul son dossier part, même incomplet ; les autres modèles restent ; rejouer ne fait rien.
+    /// Seuls leurs dossiers partent, même incomplets ; les autres modèles restent ; rejouer ne fait rien.
     func testRemovesOnlyItsOwnFolder() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        for id in [RetiredModel.id, ModelSpec.qwen35chat4b.id] {
+        for id in RetiredModel.folders + [ModelSpec.qwen35chat4b.id] {
             try FileManager.default.createDirectory(at: root.appendingPathComponent(id), withIntermediateDirectories: true)
             try Data([1]).write(to: root.appendingPathComponent(id + "/config.json"))
         }

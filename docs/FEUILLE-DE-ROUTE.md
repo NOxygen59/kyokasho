@@ -155,7 +155,7 @@ s'il y en a, sinon l'étape suivante non cochée (§ 7 bis puis § 8). Pas de si
   contrôle du compilateur (voir `docs/IA-LOCALE.md`). Forks MLX : `NOxygen59/mlx-swift`, `NOxygen59/mlx-swift-lm`
   (branche `ipad-ios16`, publics comme ses autres forks).
 - Dépôt **public** `NOxygen59/kyokasho-models` (`~/Projets-iPad/kyokasho-modeles`) : **seulement** DE-GAN
-  (release `degan-v1` + GPL) et `latest.json`. Jamais le code ni le `.tipa`.
+  (release `degan-v1` + GPL, plus utilisé par l'app depuis le 22/12/2026) et `latest.json`. Jamais le code ni le `.tipa`.
 - Chaque fichier : `// SPDX-License-Identifier: MIT` + `// Copyright (c) 2026 NOxygen59`. Code GPL → seulement
   `YomitanKit`. Code copié → garder son copyright (`MeCabC` BSD). Toute dépendance / modèle →
   `THIRD_PARTY_NOTICES.md` + `AboutView` (`App/Settings/SettingsView.swift`, fonction `credit`).
@@ -526,7 +526,7 @@ Comptes (Drive) ; À propos (+ **connexion GitHub** device flow → mise à jour
 - `Packages/KyokashoKit` (`swift test`, macOS 14+) : `ReaderCore` (modèles, `AppDatabase` GRDB, réglages,
   `Furigana` + `analyzer`), `OCRKit` (`OCRModels`, `OCRService`, `ModelStore` = catalogue des modèles,
   `OCRProofreader`, `OCRReferenceDiff`, `DocumentAnalysis`, `AILayout`, `OCRLayout`, `PageCleaner`, `NeuralOCR`),
-  `ONNXOCRKit` (NDLOCR, PP-OCRv5, `SessionCache`, DE-GAN, `LayoutDetector`), `DictionaryKit`, `YomitanKit` (GPL),
+  `ONNXOCRKit` (NDLOCR, PP-OCRv5, `SessionCache`, `LayoutDetector`), `DictionaryKit`, `YomitanKit` (GPL),
   `ReviewKit` (FSRS), `MeCabC` + `MorphologyKit` (MeCab, `UniDic.extract`).
 - `Packages/GLMOCRKit` (MLX) : `GLMOCREngine` (+ `GLMModel`), `OvisOCR2.swift` (`PageVLMReader`, `OvisOCR2Reader`,
   `Qwen3VLReader` + `translate` + glossaire), `Tokenizers+MLX.swift`, tests `OvisOCR2Tests` (vraies pages).

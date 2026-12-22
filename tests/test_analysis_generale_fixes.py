@@ -71,5 +71,19 @@ class OnlineUsagePageTests(unittest.TestCase):
         self.assertIn('Button { search = "" }', source)
 
 
+class RetiredToolsTests(unittest.TestCase):
+    """NOxygen59, 22/12/2026 : plus de DE-GAN, plus de noms d'anciennes IA dans les textes généraux."""
+
+    def test_retired_names_are_gone_from_the_interface(self):
+        # Historique, effacement du modèle et reprise du réglage : seuls endroits où le nom reste.
+        kept = {"ReleaseHistory.swift", "RetiredModel.swift", "ScanSharpening.swift"}
+        for path in [*ROOT.glob("App/**/*.swift"), *ROOT.glob("Packages/*/Sources/**/*.swift")]:
+            if path.name not in kept:
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?i)de-?gan\b", path.name)
+        self.assertIn("return Method(rawValue: raw) ?? .color", read("App/Reader/ScanSharpening.swift"), "ancien réglage « degan »")
+        for path in ROOT.glob("App/Library/*.swift"):
+            self.assertNotRegex(path.read_text(encoding="utf-8"), r'"[^"\n]*(OvisOCR2|corrections Ovis|Qwen3-VL)', path.name)
+
+
 if __name__ == "__main__":
     unittest.main()

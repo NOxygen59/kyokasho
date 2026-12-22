@@ -11,7 +11,7 @@
 | **mlx-swift-lm** (modèles LLM/VLM en Swift) | fork `NOxygen59/mlx-swift-lm`, branche **`ipad-ios16`**, clone `~/Projets-iPad/mlx-swift-lm` | Qwen3.5 (OvisOCR2, OvisOCR3), Hunyuan (Hy-MT3), GLM-OCR… |
 | **swift-transformers 1.3.5** (Hugging Face) | dépendance de `Packages/GLMOCRKit` | tokenizers (mlx-swift-lm 3.x ne les charge plus lui-même) |
 | **`Packages/GLMOCRKit`** | dépôt kyokasho | nos lecteurs : `GLMOCREngine`, `ReadingKit` (choix du lecteur) → `DuoReader` / `OvisOCR2Reader`, `PageTranslator`, `GLMModel` (cache), `Tokenizers+MLX.swift` |
-| **ONNX Runtime** (Microsoft) | `ONNXOCRKit` | NDLOCR-Lite, PP-OCRv5, DE-GAN, PP-DocLayout, DocLayout-YOLO (pas MLX) |
+| **ONNX Runtime** (Microsoft) | `ONNXOCRKit` | NDLOCR-Lite, PP-OCRv5, PP-DocLayout, DocLayout-YOLO (pas MLX) |
 | **MeCab + UniDic-lite** | `MeCabC` + `MorphologyKit` | analyseur japonais (furigana), C++ CPU, dictionnaire `mmap` |
 
 Versions de base : mlx-swift **0.32.3**, mlx-swift-lm **3.32.3**. `Package.resolved` de l'app épingle une

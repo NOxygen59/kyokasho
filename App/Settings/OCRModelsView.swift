@@ -21,7 +21,7 @@ final class ModelDownloads: ObservableObject {
     private init() { refresh() }
 
     func refresh() {
-        installed = Set((ModelSpec.all + [.degan, .supertonic] + ModelSpec.layoutModels).filter { store.isInstalled($0) }.map(\.id))
+        installed = Set((ModelSpec.all + [.supertonic] + ModelSpec.layoutModels).filter { store.isInstalled($0) }.map(\.id))
             .union(LocalModels.installed(in: store.root).map(\.id))   // modèles importés (PLAN-MODLOC-001, E3)
     }
 
@@ -82,7 +82,7 @@ final class ModelDownloads: ObservableObject {
 /// Réglages → OCR → Modèles.
 /// Réglages → IA et texte des pages → IA et outils hors ligne : un groupe par usage (à quoi ça sert, où ça se règle), « Recommandé » ou « Optionnel ».
 struct OCRModelsSection: View {
-    enum Group { case ocr, ai, translate, layout, sharpen, voice }
+    enum Group { case ocr, ai, translate, layout, voice }
 
     let group: Group
     @ObservedObject private var downloads = ModelDownloads.shared
@@ -96,15 +96,13 @@ struct OCRModelsSection: View {
                 row(.ppocr5, badge: String(localized: "Optionnel"))
             case .ai:
                 row(.glmocr, badge: String(localized: "Optionnel"))
-                row(.ovisocr2, badge: String(localized: "Optionnel"))
+                if downloads.installed.contains(ModelSpec.ovisocr2.id) { row(.ovisocr2, badge: String(localized: "Optionnel")) }
             case .translate:
                 if PageTranslator.models.filter({ downloads.installed.contains($0.id) }).count > 1 { TranslatorPicker() }
                 row(.hymt3, badge: String(localized: "Optionnel · lourd"))
                 row(.qwen35chat4b, badge: String(localized: "Optionnel"))
             case .layout:
                 ForEach(ModelSpec.layoutModels) { spec in row(spec, badge: String(localized: "Optionnel")) }
-            case .sharpen:
-                row(.degan, badge: String(localized: "Optionnel"))
             case .voice:
                 row(.supertonic, badge: String(localized: "Optionnel"))
             }
@@ -127,8 +125,7 @@ struct OCRModelsSection: View {
         case .ai: return String(localized: "5 · Relire et vérifier avec l'IA")
         case .translate: return String(localized: "4 · Traduire les pages")
         case .layout: return String(localized: "6 · Mise en forme du texte extrait")
-        case .sharpen: return String(localized: "7 · Nettoyer les scans")
-        case .voice: return String(localized: "8 · Lire les réponses du chat à voix haute")
+        case .voice: return String(localized: "7 · Lire les réponses du chat à voix haute")
         }
     }
 
@@ -137,13 +134,11 @@ struct OCRModelsSection: View {
         case .ocr:
             return String(localized: "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages → Options OCR avancées, ou le bouton du moteur dans le panneau Texte.")
         case .ai:
-            return String(localized: "GLM-OCR relit les lignes douteuses ; OvisOCR2 est l'ancien lecteur, remplacé par le kit de lecture. Un seul modèle IA est chargé à la fois ; tout reste sur l'iPad.")
+            return String(localized: "GLM-OCR relit les lignes douteuses. Un seul modèle IA est chargé à la fois ; tout reste sur l'iPad.")
         case .translate:
             return String(localized: "Hors ligne, une page à la fois. Hy-MT3 se trompe moins ; Qwen3.5 est plus léger et sert aussi au chat du livre.")
         case .layout:
             return String(localized: "Sans modèle, la mise en forme se fait par la géométrie des lignes. Avec un modèle : titres, colonnes, tableaux, légendes repérés sur l'image ; en-têtes et pieds de page écartés. Choix : panneau Texte, mode « Mis en forme » (bouton Géo / PP / YOLO).")
-        case .sharpen:
-            return String(localized: "Sans modèle, « Papier blanc » et « Noir et blanc net » marchent déjà. DE-GAN rend les caractères noirs et nets sur les vieux scans (moins bon sur les photos). Dans le lecteur : menu « … » → Affichage → Nettoyage des scans.")
         case .voice:
             return String(localized: "Sans modèle, le chat lit avec les voix de l'iPad. Avec Supertonic 3 : voix plus naturelle, choisie dans IA et outils hors ligne → Consignes et paramètres du chat → Lecture à voix haute. Pour garder assez de mémoire, le modèle du chat est libéré pendant la lecture, puis rechargé à la question suivante.")
         }

@@ -634,7 +634,7 @@ final class ReaderController: NSObject, ObservableObject {
             boxes[index] = box
             rotations[index] = page.rotation
             ordered.append(page)
-            // Version nettoyée (DE-GAN) possible : posée sur le cadre d'origine.
+            // Version nettoyée possible : posée sur le cadre d'origine.
             let pageKey = ScanSharpening.key(documentId: documentId, page: index)
             (page as? TonedPage)?.pageKey = pageKey
             (page as? TonedPage)?.originalBox = box

@@ -61,19 +61,19 @@ extension ReaderController {
                         // même page, température 0 → même texte ; réutilisé au lieu de ≈ 20 à 40 s de lecture.
                         if !force, let known = DocumentAITextStore.read(documentId: documentId, reader: ModelSpec.ovisocr2.id, page: source), !known.isEmpty {
                             markdown = known
-                            Diagnostics.log("OvisOCR2 page \(source) : déjà lue (\(markdown.count) caractères)", "verif")
+                            Diagnostics.log("lecture IA page \(source) : déjà lue (\(markdown.count) caractères)", "verif")
                             AITaskCenter.shared.log(id, String(localized: "p. \(source + 1) : déjà lue par l'IA, lecture réutilisée"))
                         } else {
                             AITaskCenter.shared.log(id, String(localized: "p. \(source + 1) : l'IA lit la page…"))
                             let rotation = await service.additionalRotation(documentId: documentId, pageIndex: source)
-                            markdown = try await Diagnostics.measure("OvisOCR2 page \(source)", "verif") {
+                            markdown = try await Diagnostics.measure("lecture IA page \(source)", "verif") {
                                 try await kit.read(.pdfPage(url: url, index: source, additionalRotation: rotation),
                                                    language: OCRTargetLanguage.forDocument(documentId),
                                                    maxTokens: DocumentAnalysisService.tokenBudget(ocr), replacing: force)
                             }
                             // Arrêtée : texte partiel, jamais gardé.
                             try Task.checkCancellation()
-                            Diagnostics.log("OvisOCR2 page \(source) : \(markdown.count) caractères lus", "verif")
+                            Diagnostics.log("lecture IA page \(source) : \(markdown.count) caractères lus", "verif")
                             // Gardé : sert aussi à la vue « Mise en page IA » du panneau Texte.
                             try DocumentAITextStore.write(markdown, documentId: documentId, reader: ModelSpec.ovisocr2.id, page: source)
                             DocumentAnalysisService.shared.invalidatePage(source, documentId: documentId)

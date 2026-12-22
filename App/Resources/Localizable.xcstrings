@@ -177,28 +177,6 @@
         }
       }
     },
-    "8 · Lire les réponses du chat à voix haute": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8 · Read the chat answers aloud"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8 · Lire les réponses du chat à voix haute"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "8 · 朗读聊天回答"
-          }
-        }
-      }
-    },
     "Sans modèle, le chat lit avec les voix de l'iPad. Avec Supertonic 3 : voix plus naturelle, choisie dans IA et outils hors ligne → Consignes et paramètres du chat → Lecture à voix haute. Pour garder assez de mémoire, le modèle du chat est libéré pendant la lecture, puis rechargé à la question suivante.": {
       "localizations": {
         "en": {
@@ -991,28 +969,6 @@
         }
       }
     },
-    "GLM-OCR relit les lignes douteuses ; OvisOCR2 est l'ancien lecteur, remplacé par le kit de lecture. Un seul modèle IA est chargé à la fois ; tout reste sur l'iPad.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GLM-OCR rereads doubtful lines; OvisOCR2 is the former reader, replaced by the reading kit. Only one AI model is loaded at a time; everything stays on the iPad."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GLM-OCR relit les lignes douteuses ; OvisOCR2 est l'ancien lecteur, remplacé par le kit de lecture. Un seul modèle IA est chargé à la fois ; tout reste sur l'iPad."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GLM-OCR 重读可疑的行；OvisOCR2 是旧的阅读模型，已由阅读套件取代。同一时间只加载一个 AI 模型；一切都留在 iPad 上。"
-          }
-        }
-      }
-    },
     "Hors ligne, une page à la fois. Hy-MT3 se trompe moins ; Qwen3.5 est plus léger et sert aussi au chat du livre.": {
       "localizations": {
         "en": {
@@ -1713,28 +1669,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "6 · 提取文本的版面"
-          }
-        }
-      }
-    },
-    "7 · Nettoyer les scans": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "7 · Clean the scans"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "7 · Nettoyer les scans"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "7 · 清理扫描件"
           }
         }
       }
@@ -15896,28 +15830,6 @@
         }
       }
     },
-    "Accepter les corrections Ovis pour tout le document": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accept Ovis corrections for the whole document"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accepter les corrections Ovis pour tout le document"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接受整个文档的 Ovis 更正"
-          }
-        }
-      }
-    },
     "Accolades {{ … }} pas fermées.": {
       "localizations": {
         "en": {
@@ -25590,72 +25502,6 @@
         }
       }
     },
-    "DE-GAN (modèle)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DE-GAN (model)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DE-GAN (modèle)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DE-GAN（模型）"
-          }
-        }
-      }
-    },
-    "DE-GAN (netteté des scans)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DE-GAN (scan sharpness)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DE-GAN (netteté des scans)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DE-GAN（扫描清晰度）"
-          }
-        }
-      }
-    },
-    "DE-GAN (netteté des scans, modèle téléchargé)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DE-GAN (scan sharpness, downloaded model)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DE-GAN (netteté des scans, modèle téléchargé)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DE-GAN（扫描清晰度，已下载模型）"
-          }
-        }
-      }
-    },
     "DE-GAN et avis de mise à jour": {
       "localizations": {
         "en": {
@@ -31416,28 +31262,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "GLM-OCR 正在重读第 %2$lld 页的 %1$lld 行存疑内容……"
-          }
-        }
-      }
-    },
-    "GPL-3.0 (M. A. Souibgui, Y. Kessentini) — conversion ONNX : tools/degan_to_onnx.py": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GPL-3.0 (M. A. Souibgui, Y. Kessentini) — ONNX conversion: tools/degan_to_onnx.py"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GPL-3.0 (M. A. Souibgui, Y. Kessentini) — conversion ONNX : tools/degan_to_onnx.py"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GPL-3.0（M. A. Souibgui、Y. Kessentini）— ONNX 转换：tools/degan_to_onnx.py"
           }
         }
       }
@@ -40176,28 +40000,6 @@
         }
       }
     },
-    "Nettoie le fond (taches, jaunissement) et rend les caractères noirs et nets sur les pages scannées.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cleans the background (stains, yellowing) and makes characters black and sharp on scanned pages."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nettoie le fond (taches, jaunissement) et rend les caractères noirs et nets sur les pages scannées."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清理扫描页的背景（污渍、泛黄），让文字黑而清晰。"
-          }
-        }
-      }
-    },
     "Nettoyage des scans": {
       "localizations": {
         "en": {
@@ -46358,28 +46160,6 @@
         }
       }
     },
-    "Qwen3-VL-4B (IA, analyse du document)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qwen3-VL-4B (AI, document analysis)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qwen3-VL-4B (IA, analyse du document)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qwen3-VL-4B（AI，文档分析）"
-          }
-        }
-      }
-    },
     "Qwen3-VL-4B rendu optionnel dans l'analyse.": {
       "localizations": {
         "en": {
@@ -49786,28 +49566,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有模型时，排版依据行的几何位置。有模型时：可在图片上识别标题、分栏、表格和图注；去除页眉和页脚。选择：文本面板的“已排版”模式（Geo / PP / YOLO 按钮）。"
-          }
-        }
-      }
-    },
-    "Sans modèle, « Papier blanc » et « Noir et blanc net » marchent déjà. DE-GAN rend les caractères noirs et nets sur les vieux scans (moins bon sur les photos). Dans le lecteur : menu « … » → Affichage → Nettoyage des scans.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Without a model, “White paper” and “Sharp black and white” already work. DE-GAN makes characters black and sharp on old scans (less good on photos). In the reader: “…” menu → Display → Scan cleaning."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sans modèle, « Papier blanc » et « Noir et blanc net » marchent déjà. DE-GAN rend les caractères noirs et nets sur les vieux scans (moins bon sur les photos). Dans le lecteur : menu « … » → Affichage → Nettoyage des scans."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有模型时，“白纸”和“清晰黑白”也可使用。DE-GAN 让旧扫描件的文字黑而清晰（对照片效果较差）。在阅读器中：“…”菜单 → 显示 → 扫描清理。"
           }
         }
       }
@@ -64284,6 +64042,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "不含 Kyōkasho 标注的 PDF"
+          }
+        }
+      }
+    },
+    "7 · Lire les réponses du chat à voix haute": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 · Lire les réponses du chat à voix haute"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 · Read the chat answers aloud"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 · 朗读聊天回答"
+          }
+        }
+      }
+    },
+    "GLM-OCR relit les lignes douteuses. Un seul modèle IA est chargé à la fois ; tout reste sur l'iPad.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GLM-OCR relit les lignes douteuses. Un seul modèle IA est chargé à la fois ; tout reste sur l'iPad."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GLM-OCR rereads doubtful lines. Only one AI model is loaded at a time; everything stays on the iPad."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GLM-OCR 重读可疑的行。同一时间只加载一个 AI 模型；一切都留在 iPad 上。"
+          }
+        }
+      }
+    },
+    "Accepter les corrections de la lecture IA pour tout le document": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepter les corrections de la lecture IA pour tout le document"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accept the AI reading corrections for the whole document"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接受整个文档的 AI 识别更正"
+          }
+        }
+      }
+    },
+    "Ancienne IA": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancienne IA"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Former AI"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧版 AI"
           }
         }
       }

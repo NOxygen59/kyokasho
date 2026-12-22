@@ -489,7 +489,6 @@ struct AboutView: View {
                 credit(String(localized: "NDLOCR-Lite (modèles téléchargés)"), "国立国会図書館 (National Diet Library)", "CC-BY-4.0", "https://github.com/ndl-lab/ndlocr-lite")
                 credit(String(localized: "PP-DocLayout v3 (mise en page, modèle téléchargé)"), "PaddlePaddle · conversion RapidAI", "Apache-2.0", "https://github.com/RapidAI/RapidLayout")
                 credit(String(localized: "DocLayout-YOLO (mise en page de MinerU, modèle téléchargé)"), "OpenDataLab · conversion RapidAI", "AGPL-3.0", "https://github.com/opendatalab/DocLayout-YOLO")
-                credit(String(localized: "DE-GAN (netteté des scans, modèle téléchargé)"), "M. A. Souibgui, Y. Kessentini", "GPL-3.0", "https://github.com/dali92002/DE-GAN")
                 credit(String(localized: "GLM-OCR (modèle téléchargé)"), "Zhipu AI · conversion mlx-community", "MIT", "https://huggingface.co/zai-org/GLM-OCR")
                 credit(String(localized: "MLX Swift, mlx-swift-lm (GLM-OCR porté)"), "ml-explore (Apple)", "MIT", "https://github.com/ml-explore/mlx-swift-lm")
                 credit(String(localized: "swift-transformers (tokenizer)"), "Hugging Face", "Apache-2.0", "https://github.com/huggingface/swift-transformers")
@@ -597,7 +596,6 @@ struct ModelsView: View {
             OCRModelsSection(group: .translate)
             OCRModelsSection(group: .ai)
             OCRModelsSection(group: .layout)
-            OCRModelsSection(group: .sharpen)
             OCRModelsSection(group: .voice)
         }
             .navigationTitle("IA et outils hors ligne")
