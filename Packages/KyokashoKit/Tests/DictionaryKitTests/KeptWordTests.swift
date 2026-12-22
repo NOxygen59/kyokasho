@@ -28,6 +28,22 @@ final class KeptWordTests: XCTestCase {
         XCTAssertEqual(EnglishSenses.places(in: [term([("Autre", #"["lintel","head jamb"]"#)])]).map(\.sense.text), ["lintel; head jamb"])
     }
 
+    /// Dictionnaire simple : toute la définition identifie le sens, l'IA ne reçoit que les premières gloses courtes.
+    func testWholeDefinitionIdentifiesThePlainSense() {
+        let long = String(repeating: "explanation ", count: 20)
+        func place(_ last: String) -> EnglishSenses.Place? {
+            EnglishSenses.places(in: [term([("Autre", "[\"a one\",\"b two\",\"c three\",\"d four\",\"\(long)\",\"\(last)\"]")])]).first
+        }
+        XCTAssertEqual(place("five")?.question, "a one; b two; c three; d four")
+        XCTAssertNotEqual(place("five")?.sense, place("six")?.sense)
+    }
+
+    func testNameOnlyWordHasNothingToTranslate() {
+        XCTAssertTrue(EnglishSenses.isOnlyName(term([("JMnedict [2026-11-03]", #"["Tanaka"]"#)])))
+        XCTAssertFalse(EnglishSenses.isOnlyName(term([("JMnedict [x]", #"["Tanaka"]"#), ("Autre", #"["paddy"]"#)])))
+        XCTAssertFalse(EnglishSenses.isOnlyName(term([])))
+    }
+
     func testNoLineWhenFrenchExistsNorForNamesOrJapanese() {
         for title in ["JMdict (French) [2026-11-03]", "Lexique du design d'intérieur (Wikipédia, Wiktionnaire)", "wty-ja-fr", "Dictionnaire français"] {
             XCTAssertEqual(EnglishSenses.places(in: [term([("Jitendex.org [x]", jitendex), (title, #"["ennui"]"#)])]), [], title)

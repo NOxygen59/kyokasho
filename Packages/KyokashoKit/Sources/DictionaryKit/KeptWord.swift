@@ -68,7 +68,10 @@ public enum EnglishSenses {
     /// Sens et sa place dans la page : mot, définition, rang du nœud `glossary` (voir `FrenchRow.script`).
     public struct Place: Equatable, Sendable {
         public let term: Int, definition: Int, position: Int
+        /// Toute la définition : le moindre changement de texte en fait un autre sens.
         public let sense: KeptWord.Sense
+        /// Ce qui part à l'IA : les gloses, sans les longues explications.
+        public let question: String
         public var id: String { "\(term)-\(definition)-\(position)" }
     }
 
@@ -99,19 +102,27 @@ public enum EnglishSenses {
         for (t, term) in terms.enumerated() where term.expression == expression && !hasFrench(term) {
             for (d, definition) in term.definitions.enumerated() {
                 let title = definition.dictionaryTitle
-                guard DictionaryCatalog.entry(forInstalledTitle: title)?.role != .names else { continue }
-                for (p, text) in texts(definition.glossaryJSON).enumerated() where isEnglish(text) {
+                guard !isNames(title: title) else { continue }
+                for (p, found) in texts(definition.glossaryJSON).enumerated() where isEnglish(found.question) {
                     places.append(Place(term: t, definition: d, position: p, sense: KeptWord.Sense(
-                        expression: term.expression, reading: term.reading, dictionary: DictionaryCatalog.baseTitle(title), text: text)))
+                        expression: term.expression, reading: term.reading, dictionary: DictionaryCatalog.baseTitle(title), text: found.text),
+                        question: found.question))
                 }
             }
         }
         return places
     }
 
+    private static func isNames(title: String) -> Bool { DictionaryCatalog.entry(forInstalledTitle: title)?.role == .names }
+
+    /// Mot connu seulement comme nom propre : rien à traduire.
+    public static func isOnlyName(_ term: TermResult) -> Bool {
+        !term.definitions.isEmpty && term.definitions.allSatisfy { isNames(title: $0.dictionaryTitle) }
+    }
+
     /// Un texte par nœud `glossary` (Jitendex), dans l'ordre de la page, vides compris ; sinon un seul pour la définition,
     /// fait de ses gloses courtes (les longues sont des explications).
-    static func texts(_ glossaryJSON: String) -> [String] {
+    static func texts(_ glossaryJSON: String) -> [(text: String, question: String)] {
         guard let items = try? JSONSerialization.jsonObject(with: Data(glossaryJSON.utf8)) as? [Any] else { return [] }
         var nodes: [Any] = []
         func search(_ node: Any?) {
@@ -121,14 +132,17 @@ public enum EnglishSenses {
         }
         items.forEach(search)
         if nodes.isEmpty {
-            let glosses = GlossaryText.items(glossaryJSON).filter { $0.count <= 80 }.prefix(4)
-            return [glosses.joined(separator: "; ")]
+            let glosses = GlossaryText.items(glossaryJSON)
+            let all = glosses.joined(separator: "; ")
+            let short = glosses.filter { $0.count <= 80 }.prefix(4).joined(separator: "; ")
+            return [(all, short.isEmpty ? all : short)]
         }
         return nodes.map { node in
             let glosses = (node as? [String: Any])?["content"] as? [Any] ?? [(node as? [String: Any])?["content"] ?? ""]
             let wrapped = glosses.map { ["type": "structured-content", "content": $0] as [String: Any] }
             let json = (try? JSONSerialization.data(withJSONObject: wrapped)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
-            return GlossaryText.items(json).joined(separator: "; ")
+            let text = GlossaryText.items(json).joined(separator: "; ")
+            return (text, text)
         }
     }
 

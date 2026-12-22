@@ -43,7 +43,8 @@ final class FrenchWords: ObservableObject {
 
     /// Mots gardés pour les sens de ce résultat, dans l'ordre de la fiche : en tête de sa carte.
     func french(for term: TermResult) -> [String] {
-        let whole = KeptWord.Sense(expression: term.expression)
+        // Mot gardé sans lecture (fiche alors vide) : 人気 vaut にんき ou ひとけ, il reste une proposition.
+        let whole = KeptWord.Sense(expression: term.expression, reading: term.reading)
         return (EnglishSenses.places(in: [term]).map(\.sense) + [whole]).compactMap { words[$0]?.text }
             .reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
@@ -62,7 +63,7 @@ struct FrenchWordLine: View {
             HStack(spacing: 8) {
                 Text(verbatim: "FR").font(Atelier.font(11, weight: .bold)).foregroundStyle(Atelier.Tint.ai)
                     .padding(.horizontal, 7).padding(.vertical, 3)
-                    .background(Atelier.Tint.ai.opacity(0.16), in: RoundedRectangle(cornerRadius: 6))
+                    .background(Atelier.Tint.ai.opacity(0.16), in: RoundedRectangle(cornerRadius: Atelier.corner(6)))
                 if writing {
                     TextField("Ta traduction", text: $draft).textFieldStyle(.roundedBorder)
                         .textInputAutocapitalization(.never).onSubmit(write)

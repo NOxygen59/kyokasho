@@ -33,6 +33,7 @@ final class LookupSession: ObservableObject {
             stackRevision &+= 1
             #if os(iOS) && !targetEnvironment(macCatalyst)
             placesCache = nil
+            if !writing.isEmpty { writing = [] }
             // Une réponse ne vaut que pour le mot affiché ; un dictionnaire ajouté à la fiche ne la coupe pas.
             if let asked, headword?.expression != asked.expression { stopFrench() }
             #endif
@@ -57,7 +58,16 @@ final class LookupSession: ObservableObject {
     @Published var presenting = false
     /// Une ligne « FR » attend un choix ou une saisie : relâcher Maj, survoler un autre mot ou sortir de la fiche ne la ferme
     /// ni ne la change. Un toucher ailleurs, si.
-    @Published private(set) var held = false
+    var held: Bool {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        return (places.map(\.sense) + [wholeWord].compactMap { $0 }).contains { sense in
+            if case .kept? = french[sense] { return false }
+            return french[sense] != nil || writing.contains(sense)
+        }
+        #else
+        return false
+        #endif
+    }
 
     init(dictionary: DictionaryModel) {
         self.dictionary = dictionary
@@ -74,6 +84,8 @@ final class LookupSession: ObservableObject {
     private var startQuery: String?
     /// Lignes « FR » en cours ou ouvertes, tant que la fiche vit ; les mots gardés sont dans `FrenchWords`.
     @Published private(set) var french: [KeptWord.Sense: FrenchRow] = [:]
+    /// Lignes où le crayon est ouvert.
+    @Published private var writing: Set<KeptWord.Sense> = []
     /// Sens demandé à l'IA : un seul à la fois, comme le modèle.
     private var asked: KeptWord.Sense?
     private var askTask: Task<Void, Never>?
@@ -91,8 +103,8 @@ final class LookupSession: ObservableObject {
     var wholeWord: KeptWord.Sense? {
         guard let headword, places.isEmpty else { return nil }
         if case .kanji(let kanji)? = current, EnglishSenses.hasFrench(kanji) { return nil }
-        if let first = currentTerms.first, EnglishSenses.hasFrench(first) { return nil }
-        return KeptWord.Sense(expression: headword.expression)
+        if let first = currentTerms.first, EnglishSenses.hasFrench(first) || EnglishSenses.isOnlyName(first) { return nil }
+        return KeptWord.Sense(expression: headword.expression, reading: currentTerms.first?.reading ?? "")
     }
 
     /// Version de la page : un geste venu d'une page déjà remplacée est ignoré.
@@ -113,7 +125,7 @@ final class LookupSession: ObservableObject {
     /// Geste sur une ligne. `book` est à la fiche, qui sait ouvrir les dictionnaires.
     func act(_ action: String, _ text: String, on sense: KeptWord.Sense) {
         let kept = FrenchWords.shared.words[sense]
-        held = ["go", "open", "pen"].contains(action)
+        if action == "pen" { writing.insert(sense) } else { writing.remove(sense) }
         switch action {
         case "go": ask(sense)
         case "stop": stopFrench()
@@ -155,11 +167,12 @@ final class LookupSession: ObservableObject {
             fail(String(localized: "Installe Qwen3.5-4B dans Réglages → IA et texte des pages → Traduire."))
             return
         }
+        let english = places.first { $0.sense == sense }?.question
         asked = sense
         french[sense] = .busy
         askTask = Task { [weak self] in
             do {
-                let answer = try await translator.frenchWords(word, english: sense.text.isEmpty ? nil : sense.text)
+                let answer = try await translator.frenchWords(word, english: english)
                 try Task.checkCancellation()
                 guard let self, self.asked == sense else { _ = journey.cancel("mot_fr_obsolete"); return }
                 self.asked = nil
@@ -231,7 +244,6 @@ final class LookupSession: ObservableObject {
         startQuery = text.trimmingCharacters(in: .whitespacesAndNewlines)
         stopFrench()
         french = [:]
-        held = false
         #endif
         stack = []
         push(text, preferredReading: preferredReading)
@@ -293,7 +305,6 @@ final class LookupSession: ObservableObject {
         startQuery = nil
         stopFrench()
         french = [:]
-        held = false
         #endif
         stack = []
         matchedLength = 0
