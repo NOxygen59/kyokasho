@@ -257,7 +257,8 @@ public struct DictionaryImporter: Sendable {
                 try database.writer.write { db in
                     let statement = try db.cachedStatement(sql: sql)
                     for case let row as [Any] in slice {
-                        guard let values = map(row) else { continue }
+                        // Sans mot (ou kanji), une entrée est introuvable : ni insérée, ni comptée.
+                        guard let key = row.first, str(key).contains(where: { !$0.isWhitespace }), let values = map(row) else { continue }
                         try statement.execute(arguments: StatementArguments(values))
                         inserted += 1
                     }

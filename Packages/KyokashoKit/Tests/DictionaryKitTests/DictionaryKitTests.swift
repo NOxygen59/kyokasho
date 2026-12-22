@@ -306,6 +306,7 @@ final class DictionaryKitTests: XCTestCase {
         let index = ("index.json", #"{"title":"Test JMdict","revision":"2","format":3}"#)
         try assertUpdateFails([index, ("term_bank_1.json", "[[")])
         try assertUpdateFails([index]) // ZIP sans aucune entrée.
+        try assertUpdateFails([index, ("term_bank_1.json", #"[[" ","","","",0,[],0,""]]"#)]) // Que des entrées sans mot.
     }
 
     private func assertUpdateFails(_ files: [(String, String)]) throws {
