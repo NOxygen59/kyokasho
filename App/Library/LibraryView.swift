@@ -223,7 +223,7 @@ struct LibraryView: View {
     }
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
-    @State private var compactSession = true
+    @AppStorage("home.session.compact") private var compactSession = true
     @State private var sessionFits = false
     // Affiche rose conserve sa reprise sur la planche et la révision latérale.
     private var offersSession: Bool {
@@ -272,12 +272,16 @@ struct LibraryView: View {
                     }
                 }
                 #if os(iOS) && !targetEnvironment(macCatalyst)
+                // Accueil complet : une bande sous toute la page pour « Personnaliser », qui ne couvre alors aucune carte.
+                .padding(.bottom, offersSession && !compactSession ? 56 : 0)
+                #endif
+                #if os(iOS) && !targetEnvironment(macCatalyst)
                 if offersSession {
                     let look = homeLook(width: geo.size.width)
                     SessionPreview(content: sessionContent, width: geo.size.width, skin: look?.skin ?? .current,
                                    botanical: look == .herbier, compactSession: $compactSession)
-                        .padding(.horizontal, 42).padding(.bottom, compactSession ? 16 : 0)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compactSession ? .bottom : .trailing)
+                        .padding(.horizontal, 42).padding(.bottom, compactSession ? 16 : 6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }
                 #endif
                 HomeBar(content: sessionContent, skin: homeLook(width: geo.size.width)?.skin ?? .current, reviews: review.counts.total)

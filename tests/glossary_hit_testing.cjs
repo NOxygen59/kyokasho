@@ -5,7 +5,7 @@ const source=fs.readFileSync('Packages/KyokashoKit/Sources/DictionaryKit/Glossar
 let handler, text, offset, posted, start
 const window={webkit:{messageHandlers:{kyokasho:{postMessage:m=>posted=m.text}}}}
 const target={closest:()=>null}
-const NodeFilter={SHOW_TEXT:4};const document={createTreeWalker:()=>({nextNode:()=>null}),
+const NodeFilter={SHOW_ELEMENT:1,SHOW_TEXT:4};const document={createTreeWalker:()=>({nextNode:()=>null}),
   addEventListener:(name,cb)=>handler=cb,querySelectorAll:()=>[],
   caretRangeFromPoint:()=>({startOffset:offset,startContainer:{nodeType:3,textContent:text,length:text.length,parentElement:null}}),
   createRange:()=>({setStart:(node,x)=>start=x,setEnd(){},getBoundingClientRect:()=>({left:start,right:start+1,top:0,bottom:1}),surroundContents(){}}),

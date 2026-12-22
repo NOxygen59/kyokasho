@@ -34038,6 +34038,28 @@
         }
       }
     },
+    "L'IA locale est déjà occupée (lecture, analyse ou discussion). Réessaie quand elle aura fini.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The local AI is already busy (reading, analysis or chat). Try again once it has finished."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'IA locale est déjà occupée (lecture, analyse ou discussion). Réessaie quand elle aura fini."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地 AI 正忙（识别、分析或对话）。请等它完成后再试。"
+          }
+        }
+      }
+    },
     "L'IA locale lit les pages sur iOS 16": {
       "localizations": {
         "en": {

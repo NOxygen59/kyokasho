@@ -238,6 +238,9 @@ FACADE_TAIL = [
     "func acquire(directory: URL, extraEOSTokens: Set<String>) async throws -> ModelContainer {",
     "try await slot.acquire(directory: directory, extraEOSTokens: extraEOSTokens)",
     "}",
+    # UX-C (22/12/2026) : traduction d'un mot, refusée plutôt que de remplacer un modèle en service.
+    "func acquireIfFree(directory: URL) async throws -> ModelContainer { try await slot.acquireIfFree(directory: directory) }",
+    "func requireFree(for directory: URL) async throws { try await slot.requireFree(for: directory) }",
     "func release() async { await slot.release() }",
     "func unloadIfIdle() async { await slot.unloadIfIdle() }",
     "func status() async -> AIModelStatus { await slot.status() }",

@@ -53,14 +53,23 @@ final class LookupSession: ObservableObject {
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
     var explicitQuery: String?
+    /// Lecture demandée au départ (favori, historique) : 人気 se lit にんき ou ひとけ.
+    private var startReading: String?
     @Published var suggestions: [JapaneseHeadword: String] = [:]
     var headword: JapaneseHeadword? {
         if case .kanji(let entry)? = current { return JapaneseHeadword(entry.character, reading: "") }
         guard let term = currentTerms.first else {
             guard case .terms(let q, _)? = current, stack.count == 1, q == explicitQuery else { return nil }
-            return JapaneseHeadword(q, reading: "")
+            return JapaneseHeadword(q, reading: startReading ?? "")
         }
         return JapaneseHeadword(term.expression, reading: term.reading)
+    }
+
+    /// Dictionnaire ajouté depuis la fiche vide : même mot, même lecture, traduction gardée.
+    func refreshAfterInstall() {
+        guard case .terms(let query, let results)? = current, results.isEmpty, !canGoBack else { return }
+        stack = []
+        push(query, preferredReading: startReading)
     }
 
     /// Recherche locale stricte. Aucun repli japonais, audio automatique ou appel DeepL.
@@ -86,6 +95,7 @@ final class LookupSession: ObservableObject {
     func start(_ text: String, preferredReading: String? = nil) {
         #if os(iOS) && !targetEnvironment(macCatalyst)
         explicitQuery = nil
+        startReading = preferredReading
         suggestions = [:]
         #endif
         stack = []
@@ -143,6 +153,7 @@ final class LookupSession: ObservableObject {
         requestID = UUID()
         #if os(iOS) && !targetEnvironment(macCatalyst)
         explicitQuery = nil
+        startReading = nil
         suggestions = [:]
         #endif
         stack = []
@@ -295,10 +306,7 @@ struct LookupPopup: View {
         }
         #if os(iOS) && !targetEnvironment(macCatalyst)
         .onChange(of: dictionaryModel.dictionaries) { _ in
-            guard case .terms(let query, let results)? = session.current, results.isEmpty, !session.canGoBack else { return }
-            let input = session.explicitQuery
-            session.start(query)
-            session.explicitQuery = input
+            session.refreshAfterInstall()
         }
         .sheet(isPresented: $catalog) {
             NavigationStack {
@@ -477,9 +485,9 @@ private struct LocalFrenchWord: View {
             _ = journey.refuse("mot_fr_simulateur")
             message = "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible."
             #else
-            guard let translator = PageTranslator.current else {
+            guard let translator = PageTranslator.forWord else {
                 _ = journey.refuse("mot_fr_modele", cause: .introuvable)
-                message = "Installe Hy-MT3 ou Qwen dans Réglages → IA et texte des pages → Traduire et discuter."
+                message = "Installe Qwen3.5-4B dans Réglages → IA et texte des pages → Traduire et discuter."
                 return
             }
             do {
@@ -502,7 +510,7 @@ private struct LocalFrenchWord: View {
                     _ = journey.cancel("mot_fr")
                 } else {
                     _ = journey.fail("mot_fr", cause: cause)
-                    message = "Traduction locale indisponible. Réessaie dans un instant."
+                    message = (error as? LocalAINotReady)?.errorDescription ?? "Traduction locale indisponible. Réessaie dans un instant."
                 }
             }
             #endif

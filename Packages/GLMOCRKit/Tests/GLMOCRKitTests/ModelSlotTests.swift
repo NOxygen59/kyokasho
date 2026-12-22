@@ -207,6 +207,30 @@ final class ModelSlotTests: XCTestCase {
         return rec.releases().filter { $0.outcome == .etape }.map { "\($0.step)" }.sorted()
     }
 
+    // MARK: - Traduction d'un mot (UX-C)
+
+    /// Un autre modèle travaille ou se charge : refus, sans l'annuler ni le remplacer. Libre ou identique : accepté.
+    func testWordNeverReplacesAWorkingModel() async throws {
+        let loader = Loader(), rec = Record()
+        let slot = makeSlot(loader, rec)
+        let reading = Task { try await slot.acquire(directory: A, extraEOSTokens: []) }
+        try await until("chargement parti") { loader.calls.count == 1 }
+        for state in ["pendant le chargement", "pendant la lecture"] {
+            do { _ = try await slot.acquireIfFree(directory: B); XCTFail("B accepté \(state)") } catch { XCTAssertTrue(error is LocalAINotReady, state) }
+            loader.gate(0).open()
+            let read = try await settle(reading, "lecture")
+            XCTAssertEqual(read.id, 0, state)
+        }
+        XCTAssertEqual(loader.calls, [A], "le refus ne charge rien")
+        let shared = try await slot.acquireIfFree(directory: A)
+        XCTAssertEqual(shared.id, 0, "même modèle : partagé")
+        await slot.release(); await slot.release()
+        loader.spareFrom(1)
+        let word = try await slot.acquireIfFree(directory: B)
+        XCTAssertEqual(word.id, 1, "modèle gardé mais inactif : remplacé")
+        await slot.release()
+    }
+
     // MARK: - Cache
 
     func testCacheHitCreatesNothing() async throws {

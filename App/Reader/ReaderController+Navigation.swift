@@ -260,7 +260,10 @@ extension ReaderController {
     @objc func handlePencilTap(_ gesture: UITapGestureRecognizer) {
         guard pencilLookup, !isDrawing else { return }
         let point = gesture.location(in: pdfView)
-        Task { await lookup(at: point) }
+        // Comme au doigt : un nouveau toucher périme la recherche précédente, même si son OCR finit après.
+        tapLookupGeneration += 1
+        let generation = tapLookupGeneration
+        Task { [weak self] in await self?.lookup(at: point, tapGeneration: generation) }
     }
 
     @objc func handleHover(_ gesture: UIHoverGestureRecognizer) {

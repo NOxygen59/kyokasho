@@ -1017,6 +1017,7 @@ struct ReaderScreen: View {
             NewLayoutPillButton(icon: "cursorarrow.rays", title: "Survol", active: reader.hoverLookup, large: true) {
                 [menuActions] in menuActions.perform?(.hover)
             }
+            .disabled(!reader.pageHasText && !reader.hoverLookup)
             .accessibilityHint("Active ou désactive la recherche au survol du curseur, indépendamment du doigt et du Pencil.")
         }
         .animation(toolAnimation, value: reader.lookupMode)

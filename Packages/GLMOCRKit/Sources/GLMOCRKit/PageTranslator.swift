@@ -21,6 +21,12 @@ public struct PageTranslator: Sendable {
         pick(UserDefaults.standard.string(forKey: key)) { ModelStore.shared.isInstalled($0) }.map { PageTranslator(model: $0) }
     }
 
+    /// Traduction d'un mot : Qwen3.5 4B, choisi par NOxygen59 (22/12/2026), sinon le traducteur installé.
+    /// Le réglage « Traducteur » ne concerne que les pages.
+    public static var forWord: PageTranslator? {
+        pick(ModelSpec.qwen35chat4b.id) { ModelStore.shared.isInstalled($0) }.map { PageTranslator(model: $0) }
+    }
+
     static func pick(_ choice: String?, installed: (ModelSpec) -> Bool) -> ModelSpec? {
         models.first { $0.id == choice && installed($0) } ?? models.first(where: installed)
     }
@@ -85,7 +91,7 @@ public struct PageTranslator: Sendable {
             // Un modèle de lecture resté chargé sans travail rend d'abord sa mémoire, sinon elle compterait comme occupée.
             await GLMModel.shared.unloadIfIdle()
             if let free = PageVLMReader.availableMemory(), free < minimumFreeMemory {
-                throw OCRError.engineFailed(String(localized: "Pas assez de mémoire libre pour \(model.title) (\(free / 1_048_576) Mo libres). Ferme les autres apps et réessaie.", bundle: .main))
+                throw LocalAINotReady(errorDescription: String(localized: "Pas assez de mémoire libre pour \(model.title) (\(free / 1_048_576) Mo libres). Ferme les autres apps et réessaie.", bundle: .main))
             }
         }
         if official { await HunyuanText.register() }
@@ -95,13 +101,19 @@ public struct PageTranslator: Sendable {
     #if !targetEnvironment(macCatalyst)
     public func frenchWord(_ word: JapaneseHeadword) async throws -> String? {
         try Task.checkCancellation()
+        // Vérifié avant la mémoire : pendant une analyse, « Ferme les autres apps » serait un mauvais conseil.
+        try await GLMModel.shared.requireFree(for: store.directory(model))
         let directory = try await prepareTranslator()
         try Task.checkCancellation()
-        return try await GLMModel.using(directory: directory, extraEOSTokens: []) { container in
+        let container = try await GLMModel.shared.acquireIfFree(directory: directory)
+        do {
             try Task.checkCancellation()
-            let parameters = GenerateParameters(maxTokens: 32, temperature: 0)
-            guard let raw = try await Self.answer(word.question, parameters: parameters, container: container) else { return nil }
-            return JapaneseHeadword.singleWord(raw)
+            let raw = try await Self.answer(word.question, parameters: GenerateParameters(maxTokens: 32, temperature: 0), container: container)
+            await GLMModel.shared.release()
+            return raw.flatMap(JapaneseHeadword.singleWord)
+        } catch {
+            await GLMModel.shared.release()
+            throw error
         }
     }
     #endif

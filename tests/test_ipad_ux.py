@@ -26,6 +26,38 @@ class IPadUXTests(unittest.TestCase):
             self.assertIn("journey." + outcome, source)
         self.assertLess(source.index("session.suggestions[word] = result"), source.index("journey.succeed"))
 
+    def test_home_choices_survive_a_restart(self):
+        library = (ROOT / "App/Library/LibraryView.swift").read_text()
+        controls = (ROOT / "App/Library/HomeControls.swift").read_text()
+        self.assertIn('@AppStorage("home.session.compact") private var compactSession = true', library)
+        self.assertIn('@AppStorage("home.session.cards") private var showCards = true', controls)
+        self.assertIn('@AppStorage("home.session.notes") private var showNotes = true', controls)
+
+    def test_customize_button_has_its_own_strip(self):
+        library = (ROOT / "App/Library/LibraryView.swift").read_text()
+        self.assertIn(".padding(.bottom, offersSession && !compactSession ? 56 : 0)", library)
+        self.assertIn("alignment: .bottomTrailing)", library)
+
+    def test_word_translation_uses_qwen_and_shows_why_it_cannot_start(self):
+        popup = (ROOT / "App/Dictionary/LookupPopup.swift").read_text()
+        translator = (ROOT / "Packages/GLMOCRKit/Sources/GLMOCRKit/PageTranslator.swift").read_text()
+        self.assertIn("PageTranslator.forWord", popup)
+        self.assertNotIn("PageTranslator.current", popup)
+        self.assertIn("(error as? LocalAINotReady)?.errorDescription ??", popup)
+        self.assertIn("pick(ModelSpec.qwen35chat4b.id)", translator)
+        self.assertIn("acquireIfFree(directory: directory)", translator)
+
+    def test_installing_a_dictionary_keeps_reading_and_translation(self):
+        popup = (ROOT / "App/Dictionary/LookupPopup.swift").read_text()
+        refresh = popup.split("func refreshAfterInstall()", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("preferredReading: startReading", refresh)
+        self.assertNotIn("suggestions", refresh)
+
+    def test_pencil_touch_outdates_the_previous_search(self):
+        navigation = (ROOT / "App/Reader/ReaderController+Navigation.swift").read_text()
+        tap = navigation.split("func handlePencilTap", 1)[1].split("\n    }\n", 1)[0]
+        self.assertLess(tap.index("tapLookupGeneration += 1"), tap.index("tapGeneration: generation"))
+
     @unittest.skipUnless(shutil.which("node"), "Node requis pour le script WebKit")
     def test_glossary_hit_testing(self):
         subprocess.run(["node", "tests/glossary_hit_testing.cjs"], cwd=ROOT, check=True)

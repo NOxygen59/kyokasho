@@ -692,8 +692,8 @@ struct SessionPreview: View {
     }
 
     @Binding var compactSession: Bool
-    @State private var showCards = true
-    @State private var showNotes = true
+    @AppStorage("home.session.cards") private var showCards = true
+    @AppStorage("home.session.notes") private var showNotes = true
     @Environment(\.locale) private var locale
 
     private func caption(_ fr: String, _ en: String) -> String {

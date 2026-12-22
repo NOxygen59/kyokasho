@@ -169,6 +169,13 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         new = re.sub(r"def undone\(text, changes\):\n.*?    return undone\(text, CHAT_STOP\)\n\n\n", "", new, count=1, flags=re.S)
         new = new.replace('            changes = {"QwenChat.swift": CHAT_THINKING + CHAT_STOP, "OvisOCR2.swift": ANTI_LOOP}.get(path.rsplit("/", 1)[1], [])\n', "")
         new = new.replace("undone(before_kits(path), changes)", "raw(path)")
+        # UX-C (22/12/2026) : les deux passages de la façade pour la traduction d'un mot, retirés mot pour mot.
+        word = '''    # UX-C (22/12/2026) : traduction d'un mot, refusée plutôt que de remplacer un modèle en service.
+    "func acquireIfFree(directory: URL) async throws -> ModelContainer { try await slot.acquireIfFree(directory: directory) }",
+    "func requireFree(for directory: URL) async throws { try await slot.requireFree(for: directory) }",
+'''
+        self.assertEqual(new.count(word), 1)
+        new = new.replace(word, "")
         caller_check = "    def test_callers_unchanged(self):"
         self.assertEqual(re.sub(r"^DELIVERED = .*\n", "", new.split(caller_check)[0], flags=re.M), old.split(caller_check)[0])
         self.assertEqual(new.split(caller_check)[1].split("        # La promesse", 1)[0],

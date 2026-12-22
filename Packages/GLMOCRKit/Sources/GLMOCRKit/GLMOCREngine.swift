@@ -205,6 +205,10 @@ final class GLMModel: Sendable {
         try await slot.acquire(directory: directory, extraEOSTokens: extraEOSTokens)
     }
 
+    func acquireIfFree(directory: URL) async throws -> ModelContainer { try await slot.acquireIfFree(directory: directory) }
+
+    func requireFree(for directory: URL) async throws { try await slot.requireFree(for: directory) }
+
     func release() async { await slot.release() }
 
     func unloadIfIdle() async { await slot.unloadIfIdle() }

@@ -202,6 +202,7 @@ final class ReaderController: NSObject, ObservableObject {
     @Published var pencilLookup = false {
         didSet {
             toolModes.update(documentId: document.id) { [pencilLookup] in $0.pencilLookup = pencilLookup }
+            tapLookupGeneration += 1
             applyPencilLookupGestures()
         }
     }

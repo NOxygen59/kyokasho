@@ -429,14 +429,18 @@ public struct GlossaryRenderer: Sendable {
     static let script = """
         (function(){
         const post=(m)=>window.webkit&&window.webkit.messageHandlers.kyokasho&&window.webkit.messageHandlers.kyokasho.postMessage(m);
+        // Bloc qui contient le texte : « li » et « td » en sont aussi, pas seulement `display:block`.
+        function blockOf(el){while(el&&(el.tagName==='RUBY'||['inline','contents'].includes(getComputedStyle(el).display)))el=el.parentElement;return el}
         // S'arrête à la lecture écrite à côté du mot : « wallウォール » passait pour un mot mixte et donnait « w ».
+        // Texte à droite du toucher, jamais au-delà d'un <br> ou du bloc : deux sens voisins ne se collent pas.
         function textAfter(node,offset,max){
           let out=node.textContent.slice(offset);
-          const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:(n)=>{
-            let p=n.parentElement;while(p){if(p.tagName==='RT'||p.tagName==='RP'||p.tagName==='SCRIPT'||p.tagName==='STYLE'||p.tagName==='BUTTON')return NodeFilter.FILTER_REJECT;p=p.parentElement}
+          const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT,{acceptNode:(n)=>{
+            let p=n.nodeType===1?n:n.parentElement;while(p){if(p.tagName==='RT'||p.tagName==='RP'||p.tagName==='SCRIPT'||p.tagName==='STYLE'||p.tagName==='BUTTON')return NodeFilter.FILTER_REJECT;p=p.parentElement}
             return NodeFilter.FILTER_ACCEPT}});
           walker.currentNode=node;
-          while(out.length<max){const n=walker.nextNode();if(!n)break;if(n.parentElement&&n.parentElement.closest('.reading')&&!node.parentElement.closest('.reading'))break;if(n.parentElement&&getComputedStyle(n.parentElement).display==='block'&&out.length>0)break;out+=n.textContent}
+          const block=blockOf(node.parentElement);
+          while(out.length<max){const n=walker.nextNode();if(!n||n.tagName==='BR')break;if(n.nodeType!==3)continue;if(n.parentElement.closest('.reading')&&!node.parentElement.closest('.reading'))break;if(blockOf(n.parentElement)!==block&&out.length>0)break;out+=n.textContent}
           return out.slice(0,max);
         }
         document.addEventListener('click',function(e){
