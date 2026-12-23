@@ -131,10 +131,8 @@ extension ReaderController {
         documentOCRTask = Task { [weak self] in
             for page in 0..<count {
                 if Task.isCancelled { break }
-                let engine = await Task.detached(priority: .utility) {
-                    OCRService.resolve(usesPDFText: usesPDFText, url: url, pageIndex: page)
-                }.value
-                _ = try? await service.page(documentId: documentId, url: url, pageIndex: page, engine: engine)
+                // Page corrigée ou déjà lue : gardée. Une lecture brute à côté passerait devant elle à l'export et en recherche.
+                _ = try? await service.startingPage(documentId: documentId, url: url, pageIndex: page, usesPDFText: usesPDFText)
                 await MainActor.run { self?.documentOCRProgress = (page + 1, count) }
             }
             await MainActor.run {
@@ -182,15 +180,15 @@ extension ReaderController {
         let service = model.ocr, documentId = document.id
         let engines = Self.searchEngines
         searchFlashTask = Task { @MainActor [weak self] in
-            var groups: [[NormBox]] = []
+            // Même choix que `OCRService.search` : version corrigée, sinon premier moteur qui a du texte.
+            var chosen: OCRPage?
             for engine in engines {
                 guard !Task.isCancelled else { return }
-                if let page = await service.cached(documentId: documentId, pageIndex: source, engine: engine), !page.lines.isEmpty {
-                    // Premier moteur qui a du texte pour la page, comme la recherche : on s'arrête là, trouvé ou non.
-                    groups = page.matchBoxes(of: query)
-                    break
-                }
+                guard let page = await service.cached(documentId: documentId, pageIndex: source, engine: engine), !page.lines.isEmpty else { continue }
+                if OCRSelectionPolicy.isCorrected(page) { chosen = page; break }
+                if chosen == nil { chosen = page }
             }
+            let groups = chosen?.matchBoxes(of: query) ?? []
             guard !Task.isCancelled, !groups.isEmpty, let self, let frame = self.pageFrame(ofSource: source),
                   let pdf = self.pdf else { return }
             let rects = groups.compactMap { group in

@@ -107,6 +107,8 @@ class IPadUXTests(unittest.TestCase):
         verify = (ROOT / "App/Reader/ReaderController+Verification.swift").read_text()
         self.assertIn("ocr = await self.cachedOCR(source: source)", verify)
         self.assertIn("ocr = await service.retained(", verify)
+        search = (ROOT / "App/Reader/ReaderController+Search.swift").read_text()
+        self.assertIn("service.startingPage(", search)
         for path, code in app.items():
             if path.name != "ReaderController+OCR.swift":
                 self.assertNotIn("OCRSelectionPolicy.cacheOrder", code, path.name)

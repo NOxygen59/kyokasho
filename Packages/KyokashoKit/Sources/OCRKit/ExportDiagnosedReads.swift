@@ -95,7 +95,8 @@ public enum ExportReads {
                 fallback("export_ocr_illisible", error, documentId: documentId, filter: filter, report: report)
                 continue
             }
-            if !page.lines.isEmpty { a.ocr[record.pageIndex] = page }
+            // La plus récente, sauf devant une version corrigée à la main : elle passe toujours d'abord, comme à l'écran.
+            if !page.lines.isEmpty, page.hasManualEdits || a.ocr[record.pageIndex]?.hasManualEdits != true { a.ocr[record.pageIndex] = page }
         }
         return a
     }

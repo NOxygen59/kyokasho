@@ -130,4 +130,47 @@ final class StashedCorrectionsServiceTests: XCTestCase {
         try await service.store(Self.page(OCREngineID.ndlocr, []), documentId: id, pageIndex: 0)
         XCTAssertEqual(service.search("床材", documentId: id, engines: [OCREngineID.ndlocr, OCREngineID.vision]).count, 1)
     }
+
+    /// Kit simulé, présent seulement pendant son essai.
+    private struct Kit: OCREngine {
+        nonisolated(unsafe) static var texts: [String]?
+        let id = OCREngineID.ndlocr
+        var isAvailable: Bool { Self.texts != nil }
+        func recognize(_ input: OCRInput) async throws -> OCRPage { StashedCorrectionsServiceTests.page(id, Self.texts ?? []) }
+    }
+
+    /// Relecture R2 de `fc20f427` : « Lire tout le document », l'export et la recherche suivent la lecture affichée.
+    func testExportAndSearchFollowTheDisplayedReading() async throws {
+        let database = try AppDatabase.inMemory(), id = UUID().uuidString, order = [OCREngineID.ndlocr, OCREngineID.vision]
+        try database.save(LibraryDocument(id: id, title: "Synthétique", originalFileName: "test.pdf", pageCount: 2, fileSize: 1))
+        let service = OCRService(database: database)
+        OCRService.register(Kit())
+        defer { Kit.texts = nil }
+        func exported(_ page: Int) throws -> [String]? {
+            try ExportReads.annotations(database, documentId: id, pages: 0...1, includingOCR: true).ocr[page]?.lines.map(\.text)
+        }
+        // Le kit ne trouve rien : le texte d'Apple Vision reste la lecture de départ.
+        Kit.texts = []
+        try await service.store(Self.page(OCREngineID.vision, ["空間"]), documentId: id, pageIndex: 1)
+        let fallback = try await service.startingPage(documentId: id, url: url, pageIndex: 1, usesPDFText: false)
+        XCTAssertEqual(fallback.lines.map(\.text), ["空間"])
+        // Page corrigée : pas relue.
+        Kit.texts = ["照明"]
+        var corrected = Self.page(OCREngineID.vision, ["床"])
+        corrected.lines[0] = corrected.lines[0].acceptingCorrection("床材")
+        try await service.store(corrected, documentId: id, pageIndex: 0)
+        _ = try await service.startingPage(documentId: id, url: url, pageIndex: 0, usesPDFText: false)
+        XCTAssertEqual(try database.ocrEngines(documentId: id, pageIndex: 0), [OCREngineID.vision])
+        // Lecture brute ajoutée à côté (analyse, ancienne version) : la correction garde sa place partout.
+        try await service.store(Self.page(OCREngineID.ndlocr, ["照明"]), documentId: id, pageIndex: 0)
+        XCTAssertEqual(try exported(0), ["床材"])
+        XCTAssertEqual(service.search("床材", documentId: id, engines: order).count, 1)
+        XCTAssertEqual(service.search("照明", documentId: id, engines: order).count, 0)
+        // « Relire et effacer mes corrections » : la lecture du kit passe devant partout.
+        let generation = await service.generation(documentId: id)
+        _ = try await service.page(documentId: id, url: url, pageIndex: 0, engine: OCREngineID.ndlocr, force: true)
+        try await service.releaseCorrections(documentId: id, pageIndex: 0, keeping: OCREngineID.ndlocr, expectedGeneration: generation)
+        XCTAssertEqual(try exported(0), ["照明"])
+        XCTAssertEqual(service.search("照明", documentId: id, engines: order).count, 1)
+    }
 }

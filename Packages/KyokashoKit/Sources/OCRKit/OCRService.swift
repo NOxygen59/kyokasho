@@ -245,7 +245,9 @@ public actor OCRService {
         for other in try database.ocrEngines(documentId: documentId, pageIndex: pageIndex) where other != engine {
             guard var page = cached(documentId: documentId, pageIndex: pageIndex, engine: other), page.hasManualEdits else { continue }
             for index in page.lines.indices { page.lines[index].edited = nil }
-            try store(page, documentId: documentId, pageIndex: pageIndex, expectedGeneration: expectedGeneration)
+            // Date d'origine : l'export prend la lecture la plus récente, qui doit rester celle du kit.
+            let read = try database.ocrResult(documentId: documentId, pageIndex: pageIndex, engine: other)?.createdAt ?? Date()
+            try store(page, documentId: documentId, pageIndex: pageIndex, expectedGeneration: expectedGeneration, createdAt: read)
         }
     }
 
@@ -261,7 +263,7 @@ public actor OCRService {
     ///     `pageIndex` peut désigner une autre page : l'écriture est refusée (`CancellationError`), sans notification
     ///     (étape 2 de la reconstruction de l'OCR ; revue Codex de d87e048, §2). `nil` : refus seulement pendant le
     ///     changement de pages, comme avant.
-    public func store(_ page: OCRPage, documentId: String, pageIndex: Int, expectedGeneration: UInt64? = nil) throws {
+    public func store(_ page: OCRPage, documentId: String, pageIndex: Int, expectedGeneration: UInt64? = nil, createdAt: Date = Date()) throws {
         guard documentsBeingReplaced[documentId] == nil else { throw CancellationError() }
         if let expectedGeneration, documentGeneration[documentId, default: 0] != expectedGeneration {
             throw CancellationError()
@@ -274,14 +276,14 @@ public actor OCRService {
         let stashed = StashedCorrections.applied(to: normalized, documentId: documentId, pageIndex: pageIndex)
         let final = stashed?.page ?? normalized
         try database.save(OCRResultRecord(documentId: documentId, pageIndex: pageIndex, engine: final.engine,
-                                          json: try encoder.encode(final), durationMs: final.durationMs))
+                                          json: try encoder.encode(final), durationMs: final.durationMs, createdAt: createdAt))
         stashed?.commit()
         NotificationCenter.default.post(name: Self.cacheUpdated, object: nil,
                                         userInfo: ["documentId": documentId, "pageIndex": pageIndex, "engine": normalized.engine])
     }
 
     /// Pages (source) dont le texte OCR contient `query`, avec un extrait autour.
-    /// Un seul résultat par page et par moteur préféré (premier moteur de `engines` qui a la page).
+    /// Un seul résultat par page : version corrigée, sinon premier moteur de `engines` qui a du texte pour la page.
     // FDR-6.2 : décode toutes les pages → index FTS5 (GRDB) rempli à l'enregistrement. Voir § 6 étape 6.
     /// `nonisolated` (recette 1.6.4, point 11) : la recherche ne fait plus la queue derrière les lectures OCR en cours de
     /// l'acteur, qui pouvaient la retarder au point que la carte affichait « Aucun résultat ». Elle ne lit que la base
@@ -298,8 +300,9 @@ public actor OCRService {
                   let stored = try? decoder.decode(OCRPage.self, from: record.json),
                   let page = stored.readable(atAdditionalRotation: rotations[record.pageIndex] ?? 0), !page.lines.isEmpty
             else { continue }
+            // Version corrigée à la main d'abord, comme à l'écran ; sinon ordre des moteurs.
             if let current = bestByPage[record.pageIndex], let currentRank = engines.firstIndex(of: current.engine),
-               currentRank <= rank { continue }
+               current.hasManualEdits == page.hasManualEdits ? currentRank <= rank : current.hasManualEdits { continue }
             bestByPage[record.pageIndex] = japanese ? JapaneseOCRText.normalize(page) : page
         }
         var results: [(Int, String)] = []
