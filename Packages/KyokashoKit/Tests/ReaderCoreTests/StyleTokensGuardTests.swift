@@ -61,7 +61,7 @@ final class StyleTokensGuardTests: XCTestCase {
         XCTAssertTrue(verification.contains("} else if !self.closed, let candidate = await self.candidateOCR(source: source) {"))
         // Étape 2, partie 1 : les écritures d'une relecture ou d'une suggestion portent la génération des pages capturée
         // au début du travail (pas d'écriture sous un index devenu une autre page).
-        XCTAssertEqual(ocrFile.components(separatedBy: "expectedGeneration: generation").count, 4, "refineOCR, rereadDoubtful et relecture avec le kit")
+        XCTAssertEqual(ocrFile.components(separatedBy: "expectedGeneration: generation").count, 5, "refineOCR, rereadDoubtful et relecture avec le kit (2)")
         XCTAssertTrue(verification.contains("try await service.store(page, documentId: documentId, pageIndex: source, expectedGeneration: generation)"))
         // Étape 2, partie 2 : cache plus ancien refusé ; file ensureOCR à jeton ; page posée annulable ; relecture lancée
         // une fois ; autre page d'une double page rafraîchie.

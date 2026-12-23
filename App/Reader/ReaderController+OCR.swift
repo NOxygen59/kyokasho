@@ -245,9 +245,15 @@ extension ReaderController {
                     candidate = OCRCandidate(page: corrected, ticket: ticket, fromCache: true)
                 } else if let engine {
                     let generation = await service.generation(documentId: documentId)
+                    let before = force ? await service.cached(documentId: documentId, pageIndex: source, engine: engine) : nil
                     let cpuID = ActivityCenter.shared.beginDiagnostic(.ocr, progress: .init(page: source, total: reader.document.pageCount, stage: .ocr))
                     defer { ActivityCenter.shared.endDiagnostic(cpuID) }
                     let page = try await service.page(documentId: documentId, url: url, pageIndex: source, engine: engine, force: force)
+                    // Rien trouvé : pas une lecture à mettre à la place du texte et des corrections d'avant.
+                    if force, page.lines.isEmpty {
+                        if let before { try await service.store(before, documentId: documentId, pageIndex: source, expectedGeneration: generation) }
+                        throw OCRError.engineFailed(String(localized: "Le kit n'a trouvé aucun texte sur cette page. La lecture d'avant est gardée."))
+                    }
                     // Après la réussite seulement : un échec garde les corrections et leur priorité.
                     if force {
                         try await service.releaseCorrections(documentId: documentId, pageIndex: source, keeping: engine, expectedGeneration: generation)
@@ -269,7 +275,7 @@ extension ReaderController {
                 if linesBefore == candidate.page.lines { self.refineOCR() }
             } catch is CancellationError {
                 // Pages changées pendant la lecture : refusée sans que la tâche soit annulée, donc rien ne la suit.
-                if !Task.isCancelled { self?.ocrState = .idle }
+                if !Task.isCancelled, self?.focusSource == source { self?.ocrState = .idle }
                 return
             } catch {
                 // C1.9 étendu (revue DeepSeek #9) : une annulation remontée des moteurs en `URLError(.cancelled)` ou

@@ -64,6 +64,24 @@ public actor OCRService {
                                         isInstalled: { engine($0)?.isAvailable == true })
     }
 
+    /// Lecture déjà faite que la règle unique retient, hors d'un lecteur ouvert : celle que la page affiche.
+    public func retained(documentId: String, url: URL, pageIndex: Int, usesPDFText: Bool) async -> OCRPage? {
+        let hasText = usesPDFText ? await Task.detached { PDFTextEngine.hasTextLayer(url: url, pageIndex: pageIndex) }.value : false
+        let found = OCRSelectionPolicy.lookupOrder(pinned: nil, hasTextLayer: hasText)
+            .compactMap { cached(documentId: documentId, pageIndex: pageIndex, engine: $0) }
+        return OCRSelectionPolicy.retained(among: found, choiceOrder: OCRSelectionPolicy.cacheOrder(pinned: nil, hasTextLayer: hasText))
+    }
+
+    /// Lecture de départ d'une analyse : la lecture retenue, sinon une nouvelle. Une correction à la main reste donc le texte de
+    /// départ : corriger une autre lecture à côté la ferait passer derrière (relecture R2 de `24dbced1`). Une lecture Apple
+    /// Vision non corrigée cède la place au kit s'il est installé.
+    public func startingPage(documentId: String, url: URL, pageIndex: Int, usesPDFText: Bool) async throws -> OCRPage {
+        if let kept = await retained(documentId: documentId, url: url, pageIndex: pageIndex, usesPDFText: usesPDFText),
+           kept.hasManualEdits || (kept.engine != OCREngineID.vision && !kept.lines.isEmpty) { return kept }
+        let engine = await Task.detached { Self.resolve(usesPDFText: usesPDFText, url: url, pageIndex: pageIndex) }.value
+        return try await page(documentId: documentId, url: url, pageIndex: pageIndex, engine: engine)
+    }
+
     /// Résultat en cache, sans rien calculer.
     public func cached(documentId: String, pageIndex: Int, engine: String) -> OCRPage? {
         guard let record = try? database.ocrResult(documentId: documentId, pageIndex: pageIndex, engine: engine) else { return nil }

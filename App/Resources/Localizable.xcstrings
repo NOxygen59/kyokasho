@@ -64874,6 +64874,28 @@
           }
         }
       }
+    },
+    "Le kit n'a trouvé aucun texte sur cette page. La lecture d'avant est gardée.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le kit n'a trouvé aucun texte sur cette page. La lecture d'avant est gardée."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The kit found no text on this page. The previous reading is kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "套件未在此页找到文字，已保留之前的读取结果。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

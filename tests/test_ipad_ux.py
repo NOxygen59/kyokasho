@@ -96,7 +96,13 @@ class IPadUXTests(unittest.TestCase):
         ocr = (ROOT / "App/Reader/ReaderController+OCR.swift").read_text()
         run = ocr.split("func runOCR(", 1)[1].split("func focus(", 1)[0]
         # Les corrections ne cèdent leur place qu'après une nouvelle lecture réussie.
-        self.assertLess(run.index("service.page("), run.index("service.releaseCorrections("))
+        self.assertLess(run.index("service.page("), run.index("if force, page.lines.isEmpty {"))
+        self.assertLess(run.index("if force, page.lines.isEmpty {"), run.index("service.releaseCorrections("))
+        # L'analyse part de la lecture affichée : jamais d'une autre, ajoutée à côté d'une page corrigée.
+        analysis = (ROOT / "App/Library/DocumentAnalysisService.swift").read_text()
+        self.assertEqual(analysis.count("service.startingPage("), 2)
+        self.assertIn("await ocr.retained(", analysis)
+        self.assertNotIn("OCRService.resolve(", analysis)
 
     def test_first_launch_offers_kits_and_confirms_before_skipping(self):
         intro = (ROOT / "App/Settings/IntroViews.swift").read_text()
@@ -113,6 +119,8 @@ class IPadUXTests(unittest.TestCase):
         scan = (ROOT / "App/Library/DocumentScan.swift").read_text()
         self.assertIn("let lot = kit == .auto ? completeLot : 1", scan)
         self.assertIn("await DeepChain.run(pages: todo, batch: lot", scan)
+        # L'analyse du document passe devant, même au milieu d'un lot.
+        self.assertEqual(scan.count("try checkAnalysis()"), 3)
         keep = scan.split("func keep(", 1)[1].split("func failed(", 1)[0]
         self.assertLess(keep.index("Task.checkCancellation()"), keep.index("DocumentAITextStore.write("))
         self.assertLess(keep.index("fileExists"), keep.index("DocumentAITextStore.write("))

@@ -57,6 +57,43 @@ final class OCRCorrectionNotificationTests: XCTestCase {
         } catch { XCTAssertTrue(error is CancellationError) }
     }
 
+    /// Relecture R2 de `24dbced1` : « Analyser » puis « Accepter les corrections » partait d'une lecture du kit ajoutée à côté, qui
+    /// passait ensuite devant la page corrigée à la main. L'analyse part de la page corrigée.
+    func testAnalysisStartsFromTheCorrectedReading() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var box = CGRect(x: 0, y: 0, width: 200, height: 200)
+        let ctx = try XCTUnwrap(CGContext(url as CFURL, mediaBox: &box, nil))
+        for _ in 0..<3 { ctx.beginPDFPage(nil); ctx.fill(CGRect(x: 10, y: 10, width: 50, height: 50)); ctx.endPDFPage() }
+        ctx.closePDF()
+        let db = try AppDatabase.inMemory()
+        let id = UUID().uuidString
+        try db.save(LibraryDocument(id: id, title: "Synthétique", originalFileName: "test.pdf", pageCount: 3, fileSize: 1))
+        let service = OCRService(database: db)
+        func page(_ engine: String, _ text: String?, edited: Bool = false) -> OCRPage {
+            let lines = text.map { text -> [OCRLine] in
+                var line = OCRLine(text: text, box: NormBox(x: 0, y: 0, w: 1, h: 0.1), charBoxes: [], measuredCharBoxes: false, vertical: false, confidence: 1)
+                line.edited = edited ? true : nil
+                return [line]
+            }
+            return OCRPage(engine: engine, lines: lines ?? [], durationMs: 0)
+        }
+        // Page corrigée sous Vision, avec une lecture du kit à côté.
+        try await service.store(page(OCREngineID.vision, "retouche", edited: true), documentId: id, pageIndex: 0)
+        try await service.store(page(OCREngineID.ndlocr, "kit"), documentId: id, pageIndex: 0)
+        let start = try await service.startingPage(documentId: id, url: url, pageIndex: 0, usesPDFText: true)
+        XCTAssertEqual(start.text, "retouche")
+        // Livre lu seulement par GLM-OCR : retrouvé, pas sauté.
+        try await service.store(page(OCREngineID.glmocr, "glm"), documentId: id, pageIndex: 1)
+        let glm = try await service.startingPage(documentId: id, url: url, pageIndex: 1, usesPDFText: true)
+        XCTAssertEqual(glm.text, "glm")
+        // Kit qui ne trouve rien : le texte déjà lu reste retenu.
+        try await service.store(page(OCREngineID.vision, "vision"), documentId: id, pageIndex: 2)
+        try await service.store(page(OCREngineID.ndlocr, nil), documentId: id, pageIndex: 2)
+        let kept = await service.retained(documentId: id, url: url, pageIndex: 2, usesPDFText: true)
+        XCTAssertEqual(kept?.text, "vision")
+    }
+
     func testAcceptedLineSurvivesReopeningAndReproofreadingWithResidualDoubts() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

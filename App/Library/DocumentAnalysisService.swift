@@ -223,8 +223,7 @@ final class DocumentAnalysisService: ObservableObject {
             for (rank, p) in pages.enumerated() {
                 guard !Task.isCancelled, let self else { return }
                 ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(page: p, total: document.pageCount, stage: .ocr))
-                let engine = await Task.detached { OCRService.resolve(usesPDFText: usesPDFText, url: url, pageIndex: p) }.value
-                do { base[p] = try await service.page(documentId: id, url: url, pageIndex: p, engine: engine) }
+                do { base[p] = try await service.startingPage(documentId: id, url: url, pageIndex: p, usesPDFText: usesPDFText) }
                 catch { errors[p] = String(localized: "OCR : \(error.localizedDescription)") }
                 self.step(done: rank + 1)
             }
@@ -412,8 +411,7 @@ final class DocumentAnalysisService: ObservableObject {
                         self?.step(done: k + 1)
                         continue
                     }
-                    let engine = await Task.detached { OCRService.resolve(usesPDFText: usesPDFText, url: url, pageIndex: p) }.value
-                    let ocr = try await service.page(documentId: id, url: url, pageIndex: p, engine: engine)
+                    let ocr = try await service.startingPage(documentId: id, url: url, pageIndex: p, usesPDFText: usesPDFText)
                     guard !Task.isCancelled else { break }
                     // Deux fois la longueur habituelle : une page vraiment longue ne doit pas passer pour coupée.
                     let text = try await Self.read(ovis, url: url, page: p, maxTokens: min(4096, Self.tokenBudget(ocr) * 2),
@@ -687,14 +685,8 @@ final class DocumentAnalysisService: ObservableObject {
                 defer { self.step(done: source + 1) }
                 guard let reference = DocumentAITextStore.read(documentId: id, reader: ModelSpec.ovisocr2.id, page: source),
                       !reference.isEmpty else { continue }
-                let preferred = await Task.detached { OCRService.resolve(usesPDFText: usesPDFText, url: url, pageIndex: source) }.value
-                let engines = [preferred, OCREngineID.vision, OCREngineID.ndlocr, OCREngineID.ppocr5]
-                var cachedPage: OCRPage?
-                // Le choix de moteur peut avoir changé depuis l'import : chercher un cache existant.
-                for engine in engines where cachedPage == nil {
-                    cachedPage = await ocr.cached(documentId: id, pageIndex: source, engine: engine)
-                }
-                guard var page = cachedPage else { continue }
+                // Celle que la page affiche : marquer une autre lecture « corrigée » la ferait passer devant une retouche.
+                guard var page = await ocr.retained(documentId: id, url: url, pageIndex: source, usesPDFText: usesPDFText) else { continue }
                 let snapshot = page
                 let suggestions = await Task.detached(priority: .userInitiated) {
                     ActivityCenter.shared.measure(activity: cpuID) {

@@ -86,27 +86,32 @@ enum DocumentScan {
                 try await DiagnosticThreadHook.withContext(documentID: id, page: page, renderKind: .ovisRender) { try await body() }
             }
         }
+        // L'analyse du document entier a démarré : elle lit ces pages elle-même (mêmes fichiers, même mémoire). Regardé avant
+        // chaque lecture, au milieu d'un lot aussi ; une page laissée ainsi n'est pas en erreur.
+        struct LeftToAnalysis: Error {}
+        var left = false
+        func checkAnalysis() throws {
+            guard DocumentAnalysisService.shared.progress?.documentId == id else { return }
+            left = true
+            throw LeftToAnalysis()
+        }
         // Kit Complet : chaque IA lit plusieurs pages avant de laisser sa place, au lieu d'être rechargée à chaque page.
         let lot = kit == .auto ? completeLot : 1
         for start in stride(from: 0, to: pages.count, by: lot) {
             center.setProgress(job, done: start, total: pages.count)
             try Task.checkCancellation()
-            // L'analyse du document entier a démarré : elle lit ces pages elle-même (mêmes fichiers).
-            if DocumentAnalysisService.shared.progress?.documentId == id {
-                center.log(job, "Analyse du document lancée : elle lit la suite.")
-                return
-            }
+            do { try checkAnalysis() } catch { break }
             // Lue entre-temps (mise en page IA, vérification) : rien à refaire.
             let todo = pages[start..<min(start + lot, pages.count)].filter { !FileManager.default.fileExists(atPath: file(id, $0).path) }
             if kit == .auto {
                 let reader = DuoReader()
                 // Rien n'est enregistré à mi-chemin : arrêté, le lot en cours est relu à la prochaine ouverture.
                 await DeepChain.run(pages: todo, batch: lot, effects: .init(
-                    first: { page in try await reading(page) { try await reader.first(await input(page)) } },
-                    second: { page, exchange in try await reading(page) { try await reader.second(await input(page), exchange) } },
+                    first: { page in try checkAnalysis(); return try await reading(page) { try await reader.first(await input(page)) } },
+                    second: { page, exchange in try checkAnalysis(); return try await reading(page) { try await reader.second(await input(page), exchange) } },
                     release: { await reader.release($0) }, load: { _ in nil }, save: { exchange, _ in exchange },
                     finish: { result, page in try keep(result.markdown, page) },
-                    failed: failed,
+                    failed: { page, error in if !(error is LeftToAnalysis) { failed(page, error) } },
                     progress: { stage, count in
                         // Chaque page passe deux fois : la première IA fait la moitié du chemin.
                         let half = stage == .first ? count / 2 : (todo.count + count) / 2
@@ -126,6 +131,10 @@ enum DocumentScan {
             }
         }
         try Task.checkCancellation()
+        if left {
+            center.log(job, "Analyse du document lancée : elle lit la suite.")
+            return
+        }
         center.setProgress(job, done: pages.count, total: pages.count)
         center.log(job, failures == 0 ? String(localized: "Terminé.") : String(localized: "Terminé, \(failures) page(s) en erreur (relancées à la prochaine ouverture)."))
     }

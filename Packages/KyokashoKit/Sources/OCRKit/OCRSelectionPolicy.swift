@@ -46,10 +46,12 @@ public enum OCRSelectionPolicy {
     ///
     /// D7 et décision F4 de NOxygen59 (07/11/2026) : les corrections restent attachées à leur moteur, mais l'OCR retenu
     /// les prend **toujours** en premier. Plusieurs versions corrigées : la première dans l'ordre de recherche. Sans
-    /// correction : la première lecture d'un moteur de `choiceOrder`. Aucune version n'est supprimée, fusionnée ni déplacée.
+    /// correction : la première lecture d'un moteur de `choiceOrder` qui a du texte, une lecture vide seulement à défaut
+    /// (le kit peut ne rien trouver là où Apple Vision avait lu). Aucune version n'est supprimée, fusionnée ni déplacée.
     public static func retained(among pages: [OCRPage], choiceOrder: [String]) -> OCRPage? {
         if let corrected = pages.first(where: isCorrected) { return corrected }
-        return pages.first { choiceOrder.contains($0.engine) }
+        let chosen = pages.filter { choiceOrder.contains($0.engine) }
+        return chosen.first { !$0.lines.isEmpty } ?? chosen.first
     }
 
     /// Lecture dont au moins une ligne a été corrigée à la main.
