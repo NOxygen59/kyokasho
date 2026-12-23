@@ -103,6 +103,13 @@ class IPadUXTests(unittest.TestCase):
         self.assertEqual(analysis.count("service.startingPage("), 2)
         self.assertIn("await ocr.retained(", analysis)
         self.assertNotIn("OCRService.resolve(", analysis)
+        # Même règle pour la vérification par l'IA : une seule façon de trouver la lecture d'une page.
+        verify = (ROOT / "App/Reader/ReaderController+Verification.swift").read_text()
+        self.assertIn("ocr = await self.cachedOCR(source: source)", verify)
+        self.assertIn("ocr = await service.retained(", verify)
+        for path, code in app.items():
+            if path.name != "ReaderController+OCR.swift":
+                self.assertNotIn("OCRSelectionPolicy.cacheOrder", code, path.name)
 
     def test_first_launch_offers_kits_and_confirms_before_skipping(self):
         intro = (ROOT / "App/Settings/IntroViews.swift").read_text()

@@ -76,10 +76,18 @@ public actor OCRService {
     /// départ : corriger une autre lecture à côté la ferait passer derrière (relecture R2 de `24dbced1`). Une lecture Apple
     /// Vision non corrigée cède la place au kit s'il est installé.
     public func startingPage(documentId: String, url: URL, pageIndex: Int, usesPDFText: Bool) async throws -> OCRPage {
-        if let kept = await retained(documentId: documentId, url: url, pageIndex: pageIndex, usesPDFText: usesPDFText),
-           kept.hasManualEdits || (kept.engine != OCREngineID.vision && !kept.lines.isEmpty) { return kept }
+        let kept = await retained(documentId: documentId, url: url, pageIndex: pageIndex, usesPDFText: usesPDFText)
+        if let kept, kept.hasManualEdits || (kept.engine != OCREngineID.vision && !kept.lines.isEmpty) { return kept }
         let engine = await Task.detached { Self.resolve(usesPDFText: usesPDFText, url: url, pageIndex: pageIndex) }.value
-        return try await page(documentId: documentId, url: url, pageIndex: pageIndex, engine: engine)
+        let fresh = try await page(documentId: documentId, url: url, pageIndex: pageIndex, engine: engine)
+        return fresh.lines.isEmpty ? kept ?? fresh : fresh
+    }
+
+    /// Une lecture OCR de la page, de n'importe quel moteur, contient du texte.
+    private func hasReadText(documentId: String, pageIndex: Int) -> Bool {
+        [OCREngineID.ndlocr, OCREngineID.ppocr5, OCREngineID.glmocr, OCREngineID.vision].contains {
+            cached(documentId: documentId, pageIndex: pageIndex, engine: $0)?.lines.isEmpty == false
+        }
     }
 
     /// Résultat en cache, sans rien calculer.
@@ -209,6 +217,9 @@ public actor OCRService {
         // Corrections d'un cours remplacé : rapprochées, écrites, puis retirées de la réserve sans suspension.
         let stashed = StashedCorrections.applied(to: result, documentId: documentId, pageIndex: pageIndex)
         let final = stashed?.page ?? result
+        // Rien trouvé là où une autre lecture a du texte : pas enregistré, sinon la page vide passerait devant ce texte dans le
+        // lecteur, la recherche et l'export, ou écraserait une lecture corrigée (relecture R2 de `2c71f6a0`).
+        if final.lines.isEmpty, hasReadText(documentId: documentId, pageIndex: pageIndex) { return final }
         let json = try encoder.encode(final)
         do {
             try database.save(OCRResultRecord(documentId: documentId, pageIndex: pageIndex, engine: engine,
@@ -285,7 +296,7 @@ public actor OCRService {
         for record in records {
             guard let rank = engines.firstIndex(of: record.engine),
                   let stored = try? decoder.decode(OCRPage.self, from: record.json),
-                  let page = stored.readable(atAdditionalRotation: rotations[record.pageIndex] ?? 0)
+                  let page = stored.readable(atAdditionalRotation: rotations[record.pageIndex] ?? 0), !page.lines.isEmpty
             else { continue }
             if let current = bestByPage[record.pageIndex], let currentRank = engines.firstIndex(of: current.engine),
                currentRank <= rank { continue }

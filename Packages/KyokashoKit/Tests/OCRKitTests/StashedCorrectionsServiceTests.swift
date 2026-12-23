@@ -100,4 +100,34 @@ final class StashedCorrectionsServiceTests: XCTestCase {
         XCTAssertNil(StashedCorrections.applied(to: page, documentId: id, pageIndex: 0))
         XCTAssertEqual(pending(id, "vision"), 1)
     }
+
+    private struct EmptyEngine: OCREngine {
+        let id: String
+        func recognize(_ input: OCRInput) async throws -> OCRPage { StashedCorrectionsServiceTests.page(id, []) }
+    }
+
+    /// Relecture R2 de `2c71f6a0` : le kit qui ne trouve rien n'écrase ni ne masque un texte déjà lu ou corrigé.
+    func testEmptyReadIsNotStoredOverExistingText() async throws {
+        let (service, id, _) = try fixture()
+        let engine = "vide-" + UUID().uuidString
+        OCRService.register(EmptyEngine(id: engine))
+        // Page jamais lue : la page blanche est gardée, pour ne pas la relire sans fin.
+        _ = try await service.page(documentId: id, url: url, pageIndex: 0, engine: engine)
+        var stored = await service.cached(documentId: id, pageIndex: 0, engine: engine)
+        XCTAssertNotNil(stored)
+
+        var corrected = Self.page(OCREngineID.vision, ["床"])
+        corrected.lines[0] = corrected.lines[0].acceptingCorrection("床材")
+        try await service.store(corrected, documentId: id, pageIndex: 0)
+        try await service.store(Self.page(engine, ["照明"]), documentId: id, pageIndex: 0)
+        let read = try await service.page(documentId: id, url: url, pageIndex: 0, engine: engine, force: true)
+        XCTAssertTrue(read.lines.isEmpty, "l'appelant sait que rien n'a été trouvé")
+        stored = await service.cached(documentId: id, pageIndex: 0, engine: engine)
+        XCTAssertEqual(stored?.lines.map(\.text), ["照明"], "lecture d'avant gardée")
+        let kept = await service.retained(documentId: id, url: url, pageIndex: 0, usesPDFText: false)
+        XCTAssertEqual(kept?.lines.map(\.text), ["床材"])
+        // Page vide enregistrée par une version précédente : la recherche trouve encore le texte des autres lectures.
+        try await service.store(Self.page(OCREngineID.ndlocr, []), documentId: id, pageIndex: 0)
+        XCTAssertEqual(service.search("床材", documentId: id, engines: [OCREngineID.ndlocr, OCREngineID.vision]).count, 1)
+    }
 }

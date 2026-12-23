@@ -114,12 +114,6 @@ extension ReaderController {
         return [first, first + 1]
     }
 
-    /// Moteurs à essayer, dans l'ordre, pour lire le cache d'une page : règle unique `OCRSelectionPolicy`.
-    func preferredEngines(source: Int) async -> [String] {
-        let pinned = pinnedEngines[source], text = await usesTextLayer(source: source)
-        return OCRSelectionPolicy.cacheOrder(pinned: pinned, hasTextLayer: text)
-    }
-
     /// Texte du PDF à utiliser pour cette page : vrai, voulu par le livre, et pas remplacé par « Relire avec le kit ».
     private func usesTextLayer(source: Int) async -> Bool {
         guard settings.usesPDFText, pinnedEngines[source] == nil else { return false }
@@ -245,13 +239,11 @@ extension ReaderController {
                     candidate = OCRCandidate(page: corrected, ticket: ticket, fromCache: true)
                 } else if let engine {
                     let generation = await service.generation(documentId: documentId)
-                    let before = force ? await service.cached(documentId: documentId, pageIndex: source, engine: engine) : nil
                     let cpuID = ActivityCenter.shared.beginDiagnostic(.ocr, progress: .init(page: source, total: reader.document.pageCount, stage: .ocr))
                     defer { ActivityCenter.shared.endDiagnostic(cpuID) }
                     let page = try await service.page(documentId: documentId, url: url, pageIndex: source, engine: engine, force: force)
-                    // Rien trouvé : pas une lecture à mettre à la place du texte et des corrections d'avant.
+                    // Rien trouvé : `OCRService` a gardé la lecture d'avant, les corrections gardent donc leur place.
                     if force, page.lines.isEmpty {
-                        if let before { try await service.store(before, documentId: documentId, pageIndex: source, expectedGeneration: generation) }
                         throw OCRError.engineFailed(String(localized: "Le kit n'a trouvé aucun texte sur cette page. La lecture d'avant est gardée."))
                     }
                     // Après la réussite seulement : un échec garde les corrections et leur priorité.

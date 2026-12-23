@@ -31,7 +31,7 @@ extension ReaderController {
     func verifyShownPages(force: Bool = false) {
         guard let kit = ReadingKit.current, !AITaskCenter.shared.isRunning(verifyKey) else { return }
         let sources = force ? [focusSource] : shownSources
-        let url = fileURL, service = model.ocr, documentId = document.id
+        let url = fileURL, service = model.ocr, documentId = document.id, usesPDFText = settings.usesPDFText
         let focused = focusSource, focusedPage = ocrPage
         verifications = []
         verifyState = .running(done: 0, total: sources.count)
@@ -44,11 +44,11 @@ extension ReaderController {
                 var result = PageVerification(source: source, suggestions: [])
                 // Lecteur fermé entre-temps : on continue avec ce qui a été noté au départ (le Markdown est gardé).
                 var ocr: OCRPage? = source == focused ? focusedPage : nil
-                // Même règle que le lecteur (OCR retenu de la page) ; lecteur fermé : ordre Auto des lectures faites.
-                let engines = await self?.preferredEngines(source: source)
-                    ?? OCRSelectionPolicy.cacheOrder(pinned: nil, hasTextLayer: false)
-                for engine in engines where ocr == nil {
-                    ocr = await service.cached(documentId: documentId, pageIndex: source, engine: engine)
+                // Celle que la page affiche, version corrigée comprise : accepter une correction sur une autre lecture la ferait
+                // passer devant une retouche.
+                if ocr == nil {
+                    if let self { ocr = await self.cachedOCR(source: source) }
+                    else { ocr = await service.retained(documentId: documentId, url: url, pageIndex: source, usesPDFText: usesPDFText) }
                 }
                 if ocr == nil, let engine = await self?.scanEngine(source: source) {
                     ocr = try? await service.page(documentId: documentId, url: url, pageIndex: source, engine: engine)

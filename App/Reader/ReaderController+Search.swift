@@ -185,8 +185,8 @@ extension ReaderController {
             var groups: [[NormBox]] = []
             for engine in engines {
                 guard !Task.isCancelled else { return }
-                if let page = await service.cached(documentId: documentId, pageIndex: source, engine: engine) {
-                    // Premier moteur qui a la page, comme la recherche : on s'arrête là, trouvé ou non.
+                if let page = await service.cached(documentId: documentId, pageIndex: source, engine: engine), !page.lines.isEmpty {
+                    // Premier moteur qui a du texte pour la page, comme la recherche : on s'arrête là, trouvé ou non.
                     groups = page.matchBoxes(of: query)
                     break
                 }
