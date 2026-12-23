@@ -166,18 +166,18 @@ final class StashedCorrectionsServiceTests: XCTestCase {
         XCTAssertEqual(try exported(0), ["床材"])
         XCTAssertEqual(service.search("床材", documentId: id, engines: order).count, 1)
         XCTAssertEqual(service.search("照明", documentId: id, engines: order).count, 0)
-        // Correction d'un ancien format, invisible à l'écran : la lecture plus récente du kit passe devant.
-        var old = Self.page(OCREngineID.vision, ["旧文"])
-        old.lines[0] = old.lines[0].acceptingCorrection("旧文")
-        old.version = OCRPage.unrotatedMinimumVersion - 1
-        try await service.store(old, documentId: id, pageIndex: 1)
-        try await service.store(Self.page(OCREngineID.ndlocr, ["照明"]), documentId: id, pageIndex: 1)
-        XCTAssertEqual(try exported(1), ["照明"])
         // « Relire et effacer mes corrections » : la lecture du kit passe devant partout.
         let generation = await service.generation(documentId: id)
         _ = try await service.page(documentId: id, url: url, pageIndex: 0, engine: OCREngineID.ndlocr, force: true)
         try await service.releaseCorrections(documentId: id, pageIndex: 0, keeping: OCREngineID.ndlocr, expectedGeneration: generation)
         XCTAssertEqual(try exported(0), ["照明"])
         XCTAssertEqual(service.search("照明", documentId: id, engines: order).count, 1)
+        // Correction d'un ancien format, invisible à l'écran : la lecture plus récente du kit passe devant.
+        var old = Self.page(OCREngineID.vision, ["旧文"])
+        old.lines[0] = old.lines[0].acceptingCorrection("旧文")
+        old.version = OCRPage.unrotatedMinimumVersion - 1
+        try await service.store(old, documentId: id, pageIndex: 1, createdAt: Date(timeIntervalSinceNow: -60))
+        try await service.store(Self.page(OCREngineID.ndlocr, ["照明"]), documentId: id, pageIndex: 1)
+        XCTAssertEqual(try exported(1), ["照明"])
     }
 }
