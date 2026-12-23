@@ -144,21 +144,22 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.8.4", "2026-12-22", published: false, String(localized: "Lecture et dictionnaire sur iPad", bundle: .main), added: [
-            String(localized: "Retrouve la visite complète et les kits pour lire des pages scannées dans les réglages.", bundle: .main),
-            String(localized: "Sur iPad, choisis le mode de sélection dans le lecteur.", bundle: .main),
-            String(localized: "Dictionnaire : sans définition française, une ligne « FR » apparaît sous chaque sens anglais. Qwen propose un ou deux mots, tu gardes celui que tu veux. Il revient sur la fiche et en tête de ta carte.", bundle: .main),
-            String(localized: "Sans dictionnaire actif : la fiche propose un dictionnaire adapté, avec sa taille.", bundle: .main),
-            String(localized: "Cartes : un mot déjà en carte le dit et ouvre sa carte. Depuis une carte ou une révision, va voir la page d'origine, puis reviens.", bundle: .main),
-            String(localized: "Modèles d'IA rangés par usage : lire, traduire, discuter, avec la place prise et la taille restante.", bundle: .main),
-            String(localized: "Réglages : une page dit ce qui reste sur l'iPad et ce qui part en ligne. Les exports et la sauvegarde disent ce qu'ils contiennent.", bundle: .main),
+    public static let current = ReleaseNotes("1.8.5", "2026-12-23", published: false, String(localized: "Des kits pour lire, sans moteur à choisir", bundle: .main), added: [
+            String(localized: "Kit de base : lit le japonais et rend chaque mot touchable. Il s'installe et se supprime d'un seul bouton ; il n'y a plus de moteur à choisir.", bundle: .main),
+            String(localized: "Kit IA au choix, Rapide ou Complet : il relit les pages et propose des corrections. Complet remplace le nom Auto.", bundle: .main),
+            String(localized: "Premier lancement : l'app propose les kits avec leur taille, ou de continuer sans.", bundle: .main),
+            String(localized: "Panneau Texte : « Relire avec le kit ». Tes corrections restent, sauf si tu confirmes que tu veux les effacer.", bundle: .main),
+            String(localized: "Réglages d'un livre : « Utiliser le texte du PDF », à désactiver si ce texte est faux.", bundle: .main),
+            String(localized: "Mises à jour de dictionnaires : une barre montre l'avancement de toute la série.", bundle: .main),
+            String(localized: "Accueil compact : « Fermer » retire un livre de la reprise, « Autres livres » ouvre ou ferme la liste.", bundle: .main),
         ], fixed: [
-            String(localized: "Survol avec Maj : la fiche reste stable sur un même mot, le surlignage suit la page et les mots juste balayés ne vont plus dans l'historique.", bundle: .main),
-            String(localized: "Dictionnaires : une mise à jour ratée ou vide ne remplace plus le dictionnaire installé.", bundle: .main),
-            String(localized: "Sauvegarde : des dossiers vides ne bloquent plus une restauration, et la date affichée est celle de la dernière copie réussie dans ton dossier.", bundle: .main),
-            String(localized: "Fiche ou carte devenue blanche quand iOS libère de la mémoire : elle se recharge.", bundle: .main),
+            String(localized: "Fenêtre de texte de la page : la dernière ligne n'est plus coupée, quel que soit le zoom.", bundle: .main),
+            String(localized: "Sous-pages des réglages : elles suivent la couleur du thème.", bundle: .main),
+            String(localized: "Accueil compact : les livres passent derrière le panneau, sans bande vide en bas.", bundle: .main),
+            String(localized: "Une page corrigée à la main reste la référence pour l'analyse, la vérification par l'IA, la recherche et l'export.", bundle: .main),
+            String(localized: "Kit Complet : le livre est lu par petits groupes de pages, sans recharger les deux IA à chaque page.", bundle: .main),
         ], removed: [
-            String(localized: "Ancien outil de nettoyage de page : son fichier est effacé au premier lancement. « Papier blanc » et « Noir et blanc net » restent.", bundle: .main),
+            String(localized: "Choix entre cinq moteurs de lecture et comparaison des moteurs. Les pages déjà lues restent.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

@@ -9,6 +9,23 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidate 1.8.4 (137), non publiée, recette iPad du 23/12/2026 : 12 points OK.
+        ReleaseNotes("1.8.4", "2026-12-22", published: false, String(localized: "Lecture et dictionnaire sur iPad", bundle: .main), added: [
+                String(localized: "Retrouve la visite complète et les kits pour lire des pages scannées dans les réglages.", bundle: .main),
+                String(localized: "Sur iPad, choisis le mode de sélection dans le lecteur.", bundle: .main),
+                String(localized: "Dictionnaire : sans définition française, une ligne « FR » apparaît sous chaque sens anglais. Qwen propose un ou deux mots, tu gardes celui que tu veux. Il revient sur la fiche et en tête de ta carte.", bundle: .main),
+                String(localized: "Sans dictionnaire actif : la fiche propose un dictionnaire adapté, avec sa taille.", bundle: .main),
+                String(localized: "Cartes : un mot déjà en carte le dit et ouvre sa carte. Depuis une carte ou une révision, va voir la page d'origine, puis reviens.", bundle: .main),
+                String(localized: "Modèles d'IA rangés par usage : lire, traduire, discuter, avec la place prise et la taille restante.", bundle: .main),
+                String(localized: "Réglages : une page dit ce qui reste sur l'iPad et ce qui part en ligne. Les exports et la sauvegarde disent ce qu'ils contiennent.", bundle: .main),
+            ], fixed: [
+                String(localized: "Survol avec Maj : la fiche reste stable sur un même mot, le surlignage suit la page et les mots juste balayés ne vont plus dans l'historique.", bundle: .main),
+                String(localized: "Dictionnaires : une mise à jour ratée ou vide ne remplace plus le dictionnaire installé.", bundle: .main),
+                String(localized: "Sauvegarde : des dossiers vides ne bloquent plus une restauration, et la date affichée est celle de la dernière copie réussie dans ton dossier.", bundle: .main),
+                String(localized: "Fiche ou carte devenue blanche quand iOS libère de la mémoire : elle se recharge.", bundle: .main),
+            ], removed: [
+                String(localized: "Ancien outil de nettoyage de page : son fichier est effacé au premier lancement. « Papier blanc » et « Noir et blanc net » restent.", bundle: .main),
+            ]),
         // Candidate 1.8.3 (135), non publiée.
         ReleaseNotes("1.8.3", "2026-12-19", published: false, String(localized: "Une voix naturelle pour le chat", bundle: .main), added: [
                 String(localized: "Chat : voix naturelle Supertonic 3, hors ligne, 10 voix au choix ; à télécharger dans IA et outils hors ligne (401 Mo), puis à choisir dans les réglages du chat. Le modèle du chat est libéré pendant la lecture.", bundle: .main),

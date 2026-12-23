@@ -57,8 +57,8 @@ public enum ExportReads {
         public init() {}
     }
 
-    /// Sites 1 à 5. Mêmes lectures, mêmes filtres de pages, même ordre (OCR le plus récent de chaque page, corrections
-    /// à la main comprises). Une lecture de la base qui lève → événement non plafonné (une fois par export demandé) puis
+    /// Sites 1 à 5. Mêmes lectures, mêmes filtres de pages, même ordre (OCR le plus récent de chaque page, version
+    /// corrigée à la main d'abord). Une lecture de la base qui lève → événement non plafonné (une fois par export demandé) puis
     /// `AnnotationsUnreadable`, sans lire la suite. Une annulation est relancée telle quelle (ni événement, ni message).
     /// Un OCR enregistré indécodable est sauté comme avant (un plus ancien valide de la même page reste), avec un
     /// événement plafonné.
@@ -89,6 +89,8 @@ public enum ExportReads {
         guard includingOCR else { return a }
         let records = try required("export_ocr_lecture") { try sources.ocr(database, documentId) }
             .filter { pages.contains($0.pageIndex) }
+        // Correction d'un ancien format, que l'écran ne montre plus : pas de priorité.
+        func corrected(_ page: OCRPage) -> Bool { page.hasManualEdits && page.version >= OCRPage.unrotatedMinimumVersion }
         for record in records.sorted(by: { $0.createdAt < $1.createdAt }) {
             let page: OCRPage
             do { page = try sources.decode(record.json) } catch {
@@ -96,7 +98,7 @@ public enum ExportReads {
                 continue
             }
             // La plus récente, sauf devant une version corrigée à la main : elle passe toujours d'abord, comme à l'écran.
-            if !page.lines.isEmpty, page.hasManualEdits || a.ocr[record.pageIndex]?.hasManualEdits != true { a.ocr[record.pageIndex] = page }
+            if !page.lines.isEmpty, corrected(page) || a.ocr[record.pageIndex].map(corrected) != true { a.ocr[record.pageIndex] = page }
         }
         return a
     }

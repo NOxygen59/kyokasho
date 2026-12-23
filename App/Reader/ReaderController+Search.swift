@@ -172,8 +172,8 @@ extension ReaderController {
     /// Page scannée : le mot est retrouvé dans l'OCR en cache et surligné par une annotation **temporaire** (dans le
     /// repère de la page, elle suit le zoom et le défilement), retirée après 2 s, au résultat suivant ou à la fermeture.
     /// Rien n'est enregistré : ni dans les surlignages de l'utilisateur, ni dans le fichier.
-    /// Contre-revues Codex : moteurs essayés **dans l'ordre de la recherche** (`OCRService.search` garde le premier qui
-    /// a la page : même texte, même première occurrence que l'extrait) ; lecture du cache par le service, **sans** tenir
+    /// Contre-revues Codex : moteurs essayés **dans l'ordre de la recherche** (`OCRService.search` garde la version
+    /// corrigée, sinon le premier qui a du texte : même texte, même première occurrence que l'extrait) ; lecture du cache par le service, **sans** tenir
     /// le lecteur ; page coupée : chaque morceau va sur la moitié qu'il touche ; jamais de déplacement de la vue.
     private func flashOCRMatch(source: Int, query: String) {
         guard !query.isEmpty else { return }

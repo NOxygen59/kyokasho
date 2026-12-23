@@ -64896,6 +64896,314 @@
           }
         }
       }
+    },
+    "Kit de base : lit le japonais et rend chaque mot touchable. Il s'installe et se supprime d'un seul bouton ; il n'y a plus de moteur à choisir.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kit de base : lit le japonais et rend chaque mot touchable. Il s'installe et se supprime d'un seul bouton ; il n'y a plus de moteur à choisir."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base kit: reads Japanese and makes every word tappable. It installs and is removed with one button; there is no engine to choose any more."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基础套件：读取日语，让每个词都可点按。一键安装或删除，不再需要选择引擎。"
+          }
+        }
+      }
+    },
+    "Kit IA au choix, Rapide ou Complet : il relit les pages et propose des corrections. Complet remplace le nom Auto.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kit IA au choix, Rapide ou Complet : il relit les pages et propose des corrections. Complet remplace le nom Auto."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI kit, Fast or Full: it rereads pages and suggests corrections. Full replaces the name Auto."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 套件可选“快速”或“完整”：重新读取页面并提出更正建议。“完整”取代了原来的名称“自动”。"
+          }
+        }
+      }
+    },
+    "Premier lancement : l'app propose les kits avec leur taille, ou de continuer sans.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premier lancement : l'app propose les kits avec leur taille, ou de continuer sans."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First launch: the app offers the kits with their size, or lets you continue without them."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首次启动：应用会显示套件及其大小，也可以不使用套件继续。"
+          }
+        }
+      }
+    },
+    "Panneau Texte : « Relire avec le kit ». Tes corrections restent, sauf si tu confirmes que tu veux les effacer.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Panneau Texte : « Relire avec le kit ». Tes corrections restent, sauf si tu confirmes que tu veux les effacer."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text panel: “Reread with the kit”. Your corrections stay unless you confirm that you want to erase them."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文本面板：“用套件重新读取”。除非你确认清除，否则你的更正会保留。"
+          }
+        }
+      }
+    },
+    "Réglages d'un livre : « Utiliser le texte du PDF », à désactiver si ce texte est faux.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages d'un livre : « Utiliser le texte du PDF », à désactiver si ce texte est faux."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book settings: “Use the PDF's text”, to turn off if that text is wrong."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "书籍设置：“使用 PDF 自带文字”，如果文字有误可关闭。"
+          }
+        }
+      }
+    },
+    "Mises à jour de dictionnaires : une barre montre l'avancement de toute la série.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mises à jour de dictionnaires : une barre montre l'avancement de toute la série."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionary updates: a bar shows the progress of the whole batch."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词典更新：进度条显示整批更新的进度。"
+          }
+        }
+      }
+    },
+    "Accueil compact : « Fermer » retire un livre de la reprise, « Autres livres » ouvre ou ferme la liste.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accueil compact : « Fermer » retire un livre de la reprise, « Autres livres » ouvre ou ferme la liste."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact home: “Close” removes a book from the resume area, “Other books” opens or closes the list."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "紧凑主页：“关闭”会将书籍移出继续阅读区，“其他书籍”可展开或收起列表。"
+          }
+        }
+      }
+    },
+    "Fenêtre de texte de la page : la dernière ligne n'est plus coupée, quel que soit le zoom.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fenêtre de texte de la page : la dernière ligne n'est plus coupée, quel que soit le zoom."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page text window: the last line is no longer cut off, whatever the zoom."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面文本窗口：无论如何缩放，最后一行都不会再被截断。"
+          }
+        }
+      }
+    },
+    "Sous-pages des réglages : elles suivent la couleur du thème.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sous-pages des réglages : elles suivent la couleur du thème."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings subpages: they follow the theme colour."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置子页面：现在会跟随主题颜色。"
+          }
+        }
+      }
+    },
+    "Accueil compact : les livres passent derrière le panneau, sans bande vide en bas.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accueil compact : les livres passent derrière le panneau, sans bande vide en bas."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact home: books scroll behind the panel, with no empty strip at the bottom."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "紧凑主页：书籍会从面板后方滚过，底部不再有空白条。"
+          }
+        }
+      }
+    },
+    "Une page corrigée à la main reste la référence pour l'analyse, la vérification par l'IA, la recherche et l'export.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une page corrigée à la main reste la référence pour l'analyse, la vérification par l'IA, la recherche et l'export."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A page corrected by hand stays the reference for analysis, AI checking, search and export."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手动更正过的页面始终作为分析、AI 检查、搜索和导出的依据。"
+          }
+        }
+      }
+    },
+    "Kit Complet : le livre est lu par petits groupes de pages, sans recharger les deux IA à chaque page.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kit Complet : le livre est lu par petits groupes de pages, sans recharger les deux IA à chaque page."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full kit: the book is read in small groups of pages, without reloading both AIs for every page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整套件：按小组读取页面，不再每页重新加载两个 AI。"
+          }
+        }
+      }
+    },
+    "Choix entre cinq moteurs de lecture et comparaison des moteurs. Les pages déjà lues restent.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choix entre cinq moteurs de lecture et comparaison des moteurs. Les pages déjà lues restent."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choice between five reading engines, and engine comparison. Pages already read are kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除五种读取引擎的选择和引擎比较。已读取的页面会保留。"
+          }
+        }
+      }
+    },
+    "Des kits pour lire, sans moteur à choisir": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des kits pour lire, sans moteur à choisir"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading kits, no engine to choose"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阅读套件，无需选择引擎"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
