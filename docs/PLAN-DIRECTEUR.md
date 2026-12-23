@@ -3,6 +3,8 @@
 
 # Plan directeur — professionnalisation de Kyōkasho
 
+**23/12/2026 · PLAN-KITS-OCR-001.** Maquette acceptée et codage demandé par NOxygen59 (« Oui, code-la »). Codé sur `claude/ux-c`, non poussé : plus de moteur OCR à choisir ; NDLOCR-Lite et PP-OCRv5 forment un kit de base installé et supprimé d'un bloc ; kit IA Rapide ou Complet (ancien Auto) ; kits proposés au premier lancement, confirmation pour s'en passer ; « Relire avec le kit » remplace le choix du moteur ; interrupteur par livre « Utiliser le texte du PDF » ; lecture automatique du livre par lots de 5 pages avec le kit Complet. Lectures et corrections existantes gardées. Pas encore vu sur l'iPad ; gain de batterie non mesuré.
+
 **23/12/2026 · UX-C.** Recette iPad de la 1.8.4 (137) par NOxygen59 : douze essais sur douze OK. Retours corrigés sur `claude/ux-c`, non poussée : texte de la fenêtre OCR coupé en bas (marges absentes de la mesure, hauteur non remesurée quand le zoom change), thème dans les sous-pages des réglages (`ThemedForm`, `ThemedList`), livres qui passent derrière le panneau de l'accueil compact, choix Auto ou Rapide visible quand les deux sont installés. Pas encore vu sur l'iPad. Restent gris : les lignes du catalogue des dictionnaires, des licences et de la sauvegarde (fichiers figés, accord demandé).
 
 **22/12/2026 · UX-C.** Candidate privée iPad 1.8.4 (137), demandée par NOxygen59 (« Oui, prépare-la »). Elle remplace la 136, jamais installée, et ajoute les étapes E4.2 à E6, l'analyse générale, la ligne « FR », le retrait de DE-GAN et le survol avec Maj corrigé. Ni push, ni release. Recette physique en attente.

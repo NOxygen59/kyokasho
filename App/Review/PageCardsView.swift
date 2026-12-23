@@ -175,9 +175,9 @@ struct PageCardsView: View {
             } else if let cached = await reader.cachedOCR(source: page) {
                 text = cached.text
             } else {
-                let url = reader.fileURL, choice = reader.settings.ocrEngine
+                let url = reader.fileURL, usesPDFText = reader.settings.usesPDFText
                 let engine = await Task.detached(priority: .utility) {
-                    OCRService.resolve(choice, url: url, pageIndex: page)
+                    OCRService.resolve(usesPDFText: usesPDFText, url: url, pageIndex: page)
                 }.value
                 let result = try await Diagnostics.measure("Cartes : lecture p. \(page)", "cartes") {
                     try await reader.model.ocr.page(documentId: document.id, url: url, pageIndex: page, engine: engine)

@@ -63,6 +63,19 @@ final class ModelDownloads: ObservableObject {
 
     func cancel(_ spec: ModelSpec) { tasks[spec.id]?.cancel() }
 
+    // Un kit : plusieurs modèles, un seul état.
+    func has(_ kit: [ModelSpec]) -> Bool { kit.allSatisfy { installed.contains($0.id) } }
+
+    /// Part reçue des téléchargements en cours du kit ; `nil` : aucun.
+    func progress(of kit: [ModelSpec]) -> Double? {
+        let active = kit.filter { progress[$0.id] != nil }
+        let total = active.reduce(0.0) { $0 + Double($1.totalSize) }
+        return total > 0 ? active.reduce(0.0) { $0 + Double($1.totalSize) * (progress[$1.id] ?? 0) } / total : nil
+    }
+
+    /// Ce qui manque au kit, sans relancer ce qui est déjà en route.
+    func install(_ kit: [ModelSpec]) { kit.filter { !installed.contains($0.id) }.forEach(start) }
+
     func delete(_ spec: ModelSpec) {
         ONNXEngines.unload()
         Task { await GLMOCREngine.unload() }
@@ -92,10 +105,11 @@ struct OCRModelsSection: View {
         Section {
             switch group {
             case .ocr:
-                row(.ndlocr, badge: String(localized: "Recommandé"))
-                row(.ppocr5, badge: String(localized: "Optionnel"))
+                ForEach(ModelSpec.baseKit) { row($0, inKit: true) }
+                BaseKitActions()
             case .ai:
-                row(.glmocr, badge: String(localized: "Optionnel"))
+                // Plus proposé (PLAN-KITS-OCR-001, D3) ; installé, il relit encore les lignes douteuses.
+                if downloads.installed.contains(ModelSpec.glmocr.id) { row(.glmocr, badge: String(localized: "Optionnel")) }
                 if downloads.installed.contains(ModelSpec.ovisocr2.id) { row(.ovisocr2, badge: String(localized: "Optionnel")) }
             case .translate:
                 if PageTranslator.models.filter({ downloads.installed.contains($0.id) }).count > 1 { TranslatorPicker() }
@@ -121,7 +135,7 @@ struct OCRModelsSection: View {
 
     private var header: String {
         switch group {
-        case .ocr: return String(localized: "1 · Lire le texte des scans (OCR)")
+        case .ocr: return String(localized: "1 · Kit de base : lire le japonais")
         case .ai: return String(localized: "5 · Relire et vérifier avec l'IA")
         case .translate: return String(localized: "4 · Traduire les pages")
         case .layout: return String(localized: "6 · Mise en forme du texte extrait")
@@ -132,7 +146,7 @@ struct OCRModelsSection: View {
     private var footer: String {
         switch group {
         case .ocr:
-            return String(localized: "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages → Options OCR avancées, ou le bouton du moteur dans le panneau Texte.")
+            return String(localized: "Les deux modèles s'installent ensemble : NDLOCR-Lite lit le texte, colonnes verticales comprises, et PP-OCRv5 place chaque caractère pour le dictionnaire. Sans ce kit, Apple Vision lit les pages, moins bien.")
         case .ai:
             return String(localized: "GLM-OCR relit les lignes douteuses. Un seul modèle IA est chargé à la fois ; tout reste sur l'iPad.")
         case .translate:
@@ -144,7 +158,8 @@ struct OCRModelsSection: View {
         }
     }
 
-    private func row(_ spec: ModelSpec, badge: String? = nil) -> some View {
+    /// `inKit` : le modèle s'installe et se supprime avec son kit, jamais seul.
+    private func row(_ spec: ModelSpec, badge: String? = nil, inKit: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(spec.title).font(.body.bold())
@@ -172,7 +187,9 @@ struct OCRModelsSection: View {
             if spec.id == ModelSpec.ndlocr.id, downloads.store.hasNDLOCRv1 {
                 Text("L'ancienne version est installée et marche toujours. La nouvelle fait moins de fautes.").font(.caption).foregroundStyle(.secondary)
             }
-            if let p = downloads.progress[spec.id] {
+            if inKit {
+                EmptyView()
+            } else if let p = downloads.progress[spec.id] {
                 HStack {
                     ProgressView(value: p)
                     Text("\(Int(p * 100)) %").font(.caption.monospacedDigit())
@@ -187,7 +204,7 @@ struct OCRModelsSection: View {
                 }
                 .buttonStyle(.borderless)
             }
-            if let error = downloads.errors[spec.id] {
+            if !inKit, let error = downloads.errors[spec.id] {
                 Text(error).font(.caption).foregroundStyle(.red)
             }
         }
@@ -199,7 +216,7 @@ struct OCRModelsSection: View {
     private static func short(_ url: URL) -> String { (url.host ?? "") + url.path }
 }
 
-/// Moteurs à proposer dans les menus « Moteur » : ceux qui marchent tout de suite + modèles installés.
+/// Icônes des lectures, et moteurs du banc d'essai : ceux qui marchent tout de suite + modèles installés.
 enum OCREngineMenu {
     /// Icône du moteur (sélecteur du panneau d'étude).
     static func icon(_ id: String?) -> String {
@@ -217,6 +234,49 @@ enum OCREngineMenu {
 
     static var extra: [String] {
         [OCREngineID.ndlocr, OCREngineID.ppocr5, OCREngineID.glmocr].filter { OCRService.engine($0)?.isAvailable == true }
+    }
+}
+
+/// Installe ou complète un kit : un bouton avec la taille qui reste, puis la progression et « Annuler ».
+struct KitInstallButton: View {
+    let models: [ModelSpec]
+    @ObservedObject private var downloads = ModelDownloads.shared
+
+    var body: some View {
+        if let progress = downloads.progress(of: models) {
+            HStack {
+                ProgressView(value: progress)
+                Text(verbatim: "\(Int(progress * 100)) %").font(.caption.monospacedDigit())
+                Button("Annuler", role: .destructive) { models.forEach(downloads.cancel) }.font(.caption).buttonStyle(.borderless)
+            }
+        } else if !downloads.has(models) {
+            let size = StorageUsage.format(downloads.store.remainingSize(models))
+            Button { downloads.install(models) } label: {
+                if models.contains(where: { downloads.installed.contains($0.id) }) { Text("Compléter · \(size)") } else { Text("Installer · \(size)") }
+            }
+            .buttonStyle(.bordered)
+        }
+        ForEach(models.compactMap { downloads.errors[$0.id] }, id: \.self) { Text("Échec : \($0)").font(.caption).foregroundStyle(.red) }
+    }
+}
+
+/// Kit de base : installer, compléter ou supprimer les deux modèles d'un bloc.
+private struct BaseKitActions: View {
+    @ObservedObject private var downloads = ModelDownloads.shared
+    @State private var confirming = false
+
+    var body: some View {
+        KitInstallButton(models: ModelSpec.baseKit)
+        // Aussi après une installation interrompue, ou l'ancienne version de NDLOCR : ce qui prend de la place se retire.
+        let used = ModelSpec.baseKit.reduce(Int64(0)) { $0 + downloads.store.installedSize($1) }
+        if used > 0, downloads.progress(of: ModelSpec.baseKit) == nil {
+            Button("Supprimer (\(StorageUsage.format(used)))", role: .destructive) { confirming = true }
+                .confirmationDialog("Supprimer ce kit ?", isPresented: $confirming, titleVisibility: .visible) {
+                    Button("Supprimer", role: .destructive) { ModelSpec.baseKit.forEach(downloads.delete) }
+                } message: {
+                    Text("Tu pourras le retélécharger. Les pages déjà lues restent en cache.")
+                }
+        }
     }
 }
 

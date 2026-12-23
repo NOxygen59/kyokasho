@@ -13,6 +13,7 @@ struct AIKitsSections<Reading: View, Translation: View>: View {
     @ViewBuilder let translation: Translation
     @AppStorage(ReadingKit.key) private var kitChoice = ReadingKit.auto.rawValue
     @AppStorage(PageTranslator.key) private var translatorChoice = ""
+    @AppStorage(DocumentScan.autoKey) private var autoScan = true
     @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
     @ObservedObject private var downloads = ModelDownloads.shared
     @State private var used: Int64?
@@ -32,23 +33,30 @@ struct AIKitsSections<Reading: View, Translation: View>: View {
             LabeledContent("Place libre sur l'iPad") { size(free) }
         }
         Section {
-            // Auto contient Rapide : les deux installés, le choix se voit d'un coup d'œil (recette 1.8.4 (137)).
+            AIKitRow(title: String(localized: "Kit de base"), detail: "Lit le japonais et rend chaque mot touchable.", models: ModelSpec.baseKit,
+                     own: ModelSpec.baseKit) { OCRModelsSection(group: .ocr) }
+        } header: { Label("Lire les pages", systemImage: "book") } footer: {
+            Text("Sans ce kit, Apple Vision lit les pages et se trompe plus sur le japonais vertical.")
+        }
+        Section {
+            // Complet contient Rapide : les deux installés, le choix se voit d'un coup d'œil (recette 1.8.4 (137)).
             if ReadingKit.allCases.filter({ $0.isInstalled(in: downloads.store) }).count > 1 { ReadingKitPicker() }
-            AIKitRow(title: String(localized: "Rapide"), detail: "Lit le texte, les tableaux et les images.", models: [.ovisocr3], own: .ovisocr3,
+            AIKitRow(title: String(localized: "Rapide"), detail: "Lit le texte, les tableaux et les images.", models: [.ovisocr3], own: [.ovisocr3],
                      inUse: kit == .fast, use: { kitChoice = ReadingKit.fast.rawValue }) { reading }
-            AIKitRow(title: String(localized: "Auto"), detail: "Rapide, plus une relecture des tableaux, des furigana et du texte vertical.",
-                     models: ModelSpec.duoModels, own: .paddleocrvl,
+            AIKitRow(title: String(localized: "Complet"), detail: "Rapide, plus une relecture des tableaux, des furigana et du texte vertical.",
+                     models: ModelSpec.duoModels, own: [.paddleocrvl],
                      inUse: kit == .auto, use: { kitChoice = ReadingKit.auto.rawValue }) { reading }
             // Plus proposé, mais montré tant qu'il est là : il peut être celui qui lit.
             if downloads.installed.contains(ModelSpec.ovisocr2.id) {
-                AIKitRow(title: ReadingKit.ovis2.title, detail: "Remplacé par Rapide et Auto.", models: [.ovisocr2], own: .ovisocr2,
+                AIKitRow(title: ReadingKit.ovis2.title, detail: "Remplacé par Rapide et Complet.", models: [.ovisocr2], own: [.ovisocr2],
                          inUse: kit == .ovis2, use: { kitChoice = ReadingKit.ovis2.rawValue }) { OCRModelsSection(group: .ai) }
             }
-        } header: { Label("Lire les pages", systemImage: "book") }
+            if kit != nil { Toggle("Lire tout le livre dès l'import", isOn: $autoScan) }
+        } header: { Label("Kit IA : relire et proposer des corrections", systemImage: "sparkles") }
         Section {
-            AIKitRow(title: "Qwen3.5-4B", detail: "Pages et mots. Sert aussi à discuter.", models: [.qwen35chat4b], own: .qwen35chat4b,
+            AIKitRow(title: "Qwen3.5-4B", detail: "Pages et mots. Sert aussi à discuter.", models: [.qwen35chat4b], own: [.qwen35chat4b],
                      inUse: translator == ModelSpec.qwen35chat4b.id, use: { translatorChoice = ModelSpec.qwen35chat4b.id }) { translation }
-            AIKitRow(title: "Hy-MT3 7B", detail: "Se trompe moins sur les pages, mais plus lourd.", models: [.hymt3], own: .hymt3,
+            AIKitRow(title: "Hy-MT3 7B", detail: "Se trompe moins sur les pages, mais plus lourd.", models: [.hymt3], own: [.hymt3],
                      inUse: translator == ModelSpec.hymt3.id, use: { translatorChoice = ModelSpec.hymt3.id }) { translation }
         } header: { Label("Traduire", systemImage: "character.bubble") } footer: {
             Text("« Utilisé » : le modèle qui traduit les pages. Pour un mot, Qwen passe en premier.")
@@ -86,14 +94,15 @@ struct AIKitsSections<Reading: View, Translation: View>: View {
 }
 
 /// Un kit ou un modèle : installé et utilisé, ou ce qu'il reste vraiment à télécharger. Progression, « Annuler » et erreur ne
-/// concernent que `own` : Auto et Rapide partagent OvisOCR3, dont l'avancement s'affiche sur la ligne de Rapide.
+/// concernent que `own` : Complet et Rapide partagent OvisOCR3, dont l'avancement s'affiche sur la ligne de Rapide.
 private struct AIKitRow<Detail: View>: View {
     let title: String
     let detail: LocalizedStringKey
     let models: [ModelSpec]
-    let own: ModelSpec
-    let inUse: Bool
-    let use: () -> Void
+    let own: [ModelSpec]
+    var inUse = false
+    /// `nil` : rien à choisir, le kit sert dès qu'il est installé.
+    var use: (() -> Void)?
     @ViewBuilder let destination: Detail
     @ObservedObject private var downloads = ModelDownloads.shared
 
@@ -110,16 +119,14 @@ private struct AIKitRow<Detail: View>: View {
                     HStack(spacing: 12) { name.fixedSize(horizontal: true, vertical: false); Spacer(minLength: 0); state }
                     VStack(alignment: .leading, spacing: 8) { name; state }
                 }
-                if let progress = downloads.progress[own.id] {
+                if let progress = downloads.progress(of: own) {
                     HStack {
                         ProgressView(value: progress)
                         Text(verbatim: "\(Int(progress * 100)) %").font(.caption.monospacedDigit())
-                        Button("Annuler", role: .destructive) { downloads.cancel(own) }.font(.caption).buttonStyle(.borderless)
+                        Button("Annuler", role: .destructive) { own.forEach(downloads.cancel) }.font(.caption).buttonStyle(.borderless)
                     }
                 }
-                if let error = downloads.errors[own.id] {
-                    Text("Échec : \(error)").font(.caption).foregroundStyle(.red)
-                }
+                ForEach(own.compactMap { downloads.errors[$0.id] }, id: \.self) { Text("Échec : \($0)").font(.caption).foregroundStyle(.red) }
             }
         }
     }
@@ -142,22 +149,17 @@ private struct AIKitRow<Detail: View>: View {
             HStack(spacing: 10) {
                 Label("Installé · \(StorageUsage.format(models.reduce(0) { $0 + downloads.store.installedSize($1) }))", systemImage: "checkmark")
                     .font(.footnote).foregroundStyle(.green)
-                if !inUse { Button("Utiliser", action: use).buttonStyle(.bordered) }
+                if !inUse, let use { Button("Utiliser", action: use).buttonStyle(.bordered) }
             }
         } else if !pending.isEmpty {
             Button { pending.forEach(downloads.start) } label: {
-                let size = StorageUsage.format(pending.reduce(0) { $0 + remaining($1) })
+                let size = StorageUsage.format(downloads.store.remainingSize(pending))
                 if missing.count < models.count { Text("Compléter · \(size)") } else { Text("Installer · \(size)") }
             }
             .buttonStyle(.bordered)
-        } else if downloads.progress[own.id] == nil {
+        } else if downloads.progress(of: own) == nil {
             Text("Attend la fin de Rapide").font(.footnote).foregroundStyle(.secondary)
         }
-    }
-
-    /// Fichiers absents seulement : une installation interrompue garde ceux déjà reçus en entier.
-    private func remaining(_ spec: ModelSpec) -> Int64 {
-        spec.files.filter { !FileManager.default.fileExists(atPath: downloads.store.url(spec, $0.name).path) }.reduce(0) { $0 + $1.size }
     }
 }
 #endif

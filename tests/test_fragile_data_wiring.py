@@ -19,14 +19,14 @@ class FragileDataWiringTests(unittest.TestCase):
     def test_replacement_alert_and_confirmation_are_localized(self):
         strings = json.loads((APP / 'Resources/Localizable.xcstrings').read_text())['strings']
         for text, file in [('Les pages retirées ne pourront plus être remises.', 'Library/LibraryView.swift'),
-                           ('Relancer et effacer mes corrections', 'Study/StudyPanel.swift')]:
+                           ('Relire et effacer mes corrections', 'Study/StudyPanel.swift')]:
             key = next(key for key in strings if key.endswith(text))
             self.assertIn(key, (APP / file).read_text())
             for language in ('fr', 'en', 'zh-Hans'):
                 self.assertTrue(strings[key]['localizations'][language]['stringUnit']['value'])
 
     def test_corrected_ocr_requires_destructive_submenu(self):
-        code = (APP / 'Study/StudyPanel.swift').read_text().split('if indicator.corrected {', 1)[1]
+        code = (APP / 'Study/StudyPanel.swift').read_text().split('if corrected {', 1)[1]
         corrected, other = code.split('} else {', 1)
         self.assertIn('Menu {', corrected)
         self.assertLess(corrected.index('role: .destructive'), corrected.index('force: true'))

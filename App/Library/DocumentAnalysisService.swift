@@ -181,7 +181,7 @@ final class DocumentAnalysisService: ObservableObject {
         let id = document.id
         guard ensureReport(id) else { return }
         let url = model.storage.url(for: id)
-        let choice = model.settings(for: document).ocrEngine
+        let usesPDFText = model.settings(for: document).usesPDFText
         let service = model.ocr
         let dictionary = model.dictionary
         let all = 0...max(0, document.pageCount - 1)
@@ -223,7 +223,7 @@ final class DocumentAnalysisService: ObservableObject {
             for (rank, p) in pages.enumerated() {
                 guard !Task.isCancelled, let self else { return }
                 ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(page: p, total: document.pageCount, stage: .ocr))
-                let engine = await Task.detached { OCRService.resolve(choice, url: url, pageIndex: p) }.value
+                let engine = await Task.detached { OCRService.resolve(usesPDFText: usesPDFText, url: url, pageIndex: p) }.value
                 do { base[p] = try await service.page(documentId: id, url: url, pageIndex: p, engine: engine) }
                 catch { errors[p] = String(localized: "OCR : \(error.localizedDescription)") }
                 self.step(done: rank + 1)
@@ -360,7 +360,7 @@ final class DocumentAnalysisService: ObservableObject {
             setError(String(localized: "Installe un traducteur : ces pages ont des traductions à refaire."), for: id)
             return
         }
-        let url = model.storage.url(for: id), choice = model.settings(for: document).ocrEngine
+        let url = model.storage.url(for: id), usesPDFText = model.settings(for: document).usesPDFText
         let service = model.ocr, dictionary = model.dictionary
         let journey = DiagnosticJourney(.analyse, "boucles_relance", ref: DiagnosticCenter.shared.ref(id))
         loopOutcomes = (id, [:])
@@ -412,7 +412,7 @@ final class DocumentAnalysisService: ObservableObject {
                         self?.step(done: k + 1)
                         continue
                     }
-                    let engine = await Task.detached { OCRService.resolve(choice, url: url, pageIndex: p) }.value
+                    let engine = await Task.detached { OCRService.resolve(usesPDFText: usesPDFText, url: url, pageIndex: p) }.value
                     let ocr = try await service.page(documentId: id, url: url, pageIndex: p, engine: engine)
                     guard !Task.isCancelled else { break }
                     // Deux fois la longueur habituelle : une page vraiment longue ne doit pas passer pour coupée.
@@ -661,7 +661,7 @@ final class DocumentAnalysisService: ObservableObject {
         }
         let id = document.id
         let url = model.storage.url(for: id)
-        let choice = model.settings(for: document).ocrEngine
+        let usesPDFText = model.settings(for: document).usesPDFText
         let ocr = model.ocr
         correctionsDone = nil
         lastError = nil
@@ -687,7 +687,7 @@ final class DocumentAnalysisService: ObservableObject {
                 defer { self.step(done: source + 1) }
                 guard let reference = DocumentAITextStore.read(documentId: id, reader: ModelSpec.ovisocr2.id, page: source),
                       !reference.isEmpty else { continue }
-                let preferred = await Task.detached { OCRService.resolve(choice, url: url, pageIndex: source) }.value
+                let preferred = await Task.detached { OCRService.resolve(usesPDFText: usesPDFText, url: url, pageIndex: source) }.value
                 let engines = [preferred, OCREngineID.vision, OCREngineID.ndlocr, OCREngineID.ppocr5]
                 var cachedPage: OCRPage?
                 // Le choix de moteur peut avoir changé depuis l'import : chercher un cache existant.

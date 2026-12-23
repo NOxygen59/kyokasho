@@ -61,7 +61,7 @@ final class StyleTokensGuardTests: XCTestCase {
         XCTAssertTrue(verification.contains("} else if !self.closed, let candidate = await self.candidateOCR(source: source) {"))
         // Étape 2, partie 1 : les écritures d'une relecture ou d'une suggestion portent la génération des pages capturée
         // au début du travail (pas d'écriture sous un index devenu une autre page).
-        XCTAssertEqual(ocrFile.components(separatedBy: "expectedGeneration: generation").count, 3, "refineOCR et rereadDoubtful")
+        XCTAssertEqual(ocrFile.components(separatedBy: "expectedGeneration: generation").count, 4, "refineOCR, rereadDoubtful et relecture avec le kit")
         XCTAssertTrue(verification.contains("try await service.store(page, documentId: documentId, pageIndex: source, expectedGeneration: generation)"))
         // Étape 2, partie 2 : cache plus ancien refusé ; file ensureOCR à jeton ; page posée annulable ; relecture lancée
         // une fois ; autre page d'une double page rafraîchie.
@@ -108,7 +108,6 @@ final class StyleTokensGuardTests: XCTestCase {
             ("Reader/ReaderScreen.swift", "private func openStudy(_ tab: StudyPanel.Tab) {\n        guard capabilities.study"),
             ("Library/DocumentScan.swift", "guard document.capabilities.study, UserDefaults"),
             ("Reader/ReaderController+Search.swift", "func search(_ query: String) {\n        guard document.capabilities.textAnalysis"),
-            ("Reader/ReaderController+OCR.swift", "func ocr(engine: String) async throws -> OCRPage {\n        guard document.capabilities.textAnalysis"),
             ("Reader/ReaderController+OCR.swift", "if document.capabilities.textAnalysis {\n            let url = fileURL\n            let total = document.pageCount\n            let documentID = document.id\n            pageTextTask"),
             ("AppModel.swift", "capabilities.pageEditing == true else { return }"),
             ("Reader/ReaderScreen.swift", "if capabilities.pageEditing {\n                // #49"),

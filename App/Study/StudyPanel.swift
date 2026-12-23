@@ -183,7 +183,6 @@ struct StudyTextTab: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var translating = false
     @State private var translateError: String?
-    @State private var showCompare = false
     @State private var menuActions = StudyMenuActions()
     @State private var query = ""
     @State private var matches: [PageTextSearch.Match] = []
@@ -217,7 +216,7 @@ struct StudyTextTab: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if reader.ocrPage != nil && (searchShown || !query.isEmpty) { PageSearchField(query: $query) }
-                    engineMismatchNote
+                    kitNote
                     switch (reader.ocrPage, reader.ocrState) {
                     case (_, .running):
                         HStack(spacing: 10) { ProgressView().tint(Atelier.Tint.japanese); Text("Lecture de la page…") }
@@ -351,7 +350,6 @@ struct StudyTextTab: View {
             Text("Ta correction est gardée ; la relecture automatique n'y touchera plus.")
         }
         .sheet(isPresented: $showVerify) { VerifySheet(reader: reader).preferredColorScheme(Theme.current.colorScheme) }
-        .sheet(isPresented: $showCompare) { CompareEnginesView(reader: reader).environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review) }
     }
 
     /// Zones de mise en page de la page de travail (modèle choisi, gardées en mémoire par page).
@@ -493,11 +491,6 @@ struct StudyTextTab: View {
         }
     }
 
-    /// Moteur affiché, moteur choisi et correction (recette iPad 1.5.3, retour 2.10) : voir `OCREngineIndicator`.
-    private var indicator: OCREngineIndicator {
-        OCREngineIndicator(page: reader.ocrPage, pinned: reader.pinnedEngines[reader.focusSource], setting: reader.settings.ocrEngine)
-    }
-
     /// En-tête du texte : menu des moteurs, affichage, mise en page, furigana. Recette iPad 1.5.3 (retour 2.10) : dans la
     /// colonne de droite, tout tenait sur une ligne et s'écrasait. `ViewThatFits` garde une ligne quand la place suffit
     /// (fenêtre large, plein écran) et passe sur deux lignes sinon ; il mesure la place réellement donnée, donc suit le
@@ -545,23 +538,23 @@ struct StudyTextTab: View {
     private var newSourceLine: String {
         let page = reader.document.pageLabel(reader.focusSource)
         if aiLayout { return String(localized: "Mise en page IA · page \(page)") }
-        guard let engine = indicator.shown else { return String(localized: "Page \(page)") }
+        guard let engine = reader.ocrPage?.engine else { return String(localized: "Page \(page)") }
         return String(localized: "Lu par \(OCREngineID.displayName(engine)) · page \(page)")
     }
 
     /// Menu du panneau Texte. Ordre demandé par NOxygen59 (recette 1.5.3, retour 2.10) : OvisOCR2 en haut (mise en page
     /// IA, vérification), puis les moteurs, puis les actions, puis les réglages du document.
     private var engineMenu: some View {
-        let indicator = indicator
+        let shown = reader.ocrPage?.engine, corrected = reader.ocrPage.map(OCRSelectionPolicy.isCorrected) ?? false
         // Les actions ne capturent ni la vue ni le lecteur (voir `StudyMenuActions`) : relais faible et liaisons.
         let actions = menuActions
         actions.reader = reader
         actions.openDocumentSettings = openDocumentSettings
-        let aiLayoutBinding = $aiLayout, showVerifyBinding = $showVerify, showCompareBinding = $showCompare
+        let aiLayoutBinding = $aiLayout, showVerifyBinding = $showVerify
         let verifyTitle = reader.shownSources.count > 1 ? String(localized: "Vérifier la double page avec l'IA") : String(localized: "Vérifier la page avec l'IA")
-        let pinned = reader.pinnedEngines[reader.focusSource].flatMap { reader.settings.ocrEngine.rawValue != $0 ? $0 : nil }
+        // Sans kit, relire avec Apple Vision redonnerait la même chose : `kitNote` propose alors de l'installer.
+        let canReread = shown != nil && ReaderController.isInstalled(OCREngineID.ndlocr)
         let hasDocumentSettings = openDocumentSettings != nil
-        let aiLayoutOn = aiLayout
         return Menu {
             if ReadingKit.current != nil {
                 // Sa lecture s'affiche dans « Mise en page IA » (#39).
@@ -576,38 +569,22 @@ struct StudyTextTab: View {
                 }
                 Divider()
             }
-            ForEach([OCREngineID.pdfText, OCREngineID.vision] + OCREngineMenu.extra, id: \.self) { id in
-                // Quitter la mise en page IA : sinon le texte du moteur choisi resterait caché.
-                Button { aiLayoutBinding.wrappedValue = false; actions.reader?.runOCR(engine: id) } label: {
-                    // Coche : le moteur du texte affiché, le même que le libellé du menu. Ni coche ni « (choisi) » en
-                    // « Mise en page IA » : le texte lu vient d'OvisOCR2 (revue DeepSeek de 2a9da9e, A5).
-                    Label(!aiLayoutOn && indicator.differs && id == indicator.chosen
-                            ? String(localized: "\(OCREngineID.displayName(id)) (choisi)") : OCREngineID.displayName(id),
-                          systemImage: !aiLayoutOn && id == indicator.shown ? "checkmark" : OCREngineMenu.icon(id))
+            // Le kit de base remplace tout choix de moteur (PLAN-KITS-OCR-001). Une page corrigée demande une confirmation.
+            if canReread {
+                if corrected {
+                    Menu {
+                        Button("Relire et effacer mes corrections", role: .destructive) {
+                            aiLayoutBinding.wrappedValue = false
+                            actions.reader?.runOCR(engine: OCREngineID.ndlocr, force: true)
+                        }
+                    } label: { Label("Relire avec le kit", systemImage: "arrow.clockwise") }
+                } else {
+                    Button {
+                        // Quitter la mise en page IA : sinon le nouveau texte resterait caché.
+                        aiLayoutBinding.wrappedValue = false
+                        actions.reader?.runOCR(engine: OCREngineID.ndlocr, force: true)
+                    } label: { Label("Relire avec le kit", systemImage: "arrow.clockwise") }
                 }
-            }
-            Divider()
-            // Moteur choisi ci-dessus : retenu pour cette page seulement ; ici, pour tout le document.
-            if let pinned {
-                Button {
-                    actions.reader?.keepPinnedEngineForDocument()
-                } label: {
-                    Label("Garder \(OCREngineID.displayName(pinned)) pour ce document", systemImage: "pin")
-                }
-            }
-            if indicator.corrected {
-                Menu {
-                    Button("Relancer et effacer mes corrections", role: .destructive) {
-                        actions.reader?.runOCR(engine: actions.reader?.ocrPage?.engine, force: true)
-                    }
-                } label: { Label("Relancer", systemImage: "arrow.clockwise") }
-            } else {
-                Button { actions.reader?.runOCR(engine: actions.reader?.ocrPage?.engine, force: true) } label: {
-                    Label("Relancer", systemImage: "arrow.clockwise")
-                }
-            }
-            Button { showCompareBinding.wrappedValue = true } label: {
-                Label("Comparer les moteurs", systemImage: "square.split.2x1")
             }
             if hasDocumentSettings {
                 Divider()
@@ -616,12 +593,11 @@ struct StudyTextTab: View {
                 }
             }
         } label: {
-            // Icône et nom du moteur du texte **affiché** ; crayon si ce texte est corrigé à la main.
+            // Icône et nom de ce qui a lu le texte **affiché** ; crayon si ce texte est corrigé à la main.
             HStack(spacing: 5) {
-                Image(systemName: OCREngineMenu.icon(indicator.shown))
-                Text(indicator.shown.map(OCREngineID.displayName) ?? String(localized: "Moteur"))
-                    .lineLimit(1)
-                if indicator.corrected { Image(systemName: "pencil").font(Atelier.font(11, weight: .bold)) }
+                Image(systemName: OCREngineMenu.icon(shown))
+                Text(shown.map(Self.readerName) ?? String(localized: "Lecture")).lineLimit(1)
+                if corrected { Image(systemName: "pencil").font(Atelier.font(11, weight: .bold)) }
                 Image(systemName: "chevron.down").font(Atelier.font(10, weight: .bold))
             }
             .font(Atelier.font(13, weight: .semibold))
@@ -629,40 +605,20 @@ struct StudyTextTab: View {
             .background(Atelier.surfaceHigh, in: Capsule())
         }
         .fixedSize()
-        .accessibilityLabel(engineAccessibilityLabel(indicator))
+        .accessibilityLabel(shown.map { String(localized: "Page lue par : \(Self.readerName($0))") } ?? String(localized: "Lecture"))
     }
 
-    /// VoiceOver annonce aussi la correction et l'écart avec le choix (audit DeepSeek du 08/11/2026).
-    private func engineAccessibilityLabel(_ indicator: OCREngineIndicator) -> String {
-        guard let shown = indicator.shown else { return String(localized: "Moteur OCR") }
-        var label = String(localized: "Moteur OCR : \(OCREngineID.displayName(shown))")
-        if indicator.corrected { label += String(localized: ", corrigé à la main") }
-        if indicator.differs, let chosen = indicator.chosen { label += String(localized: ", choisi : \(OCREngineID.displayName(chosen))") }
-        return label
+    /// Le kit de base porte son nom ; une lecture plus ancienne garde celui de son moteur.
+    private static func readerName(_ engine: String) -> String {
+        engine == OCREngineID.ndlocr ? String(localized: "Kit de base") : OCREngineID.displayName(engine)
     }
 
-    /// Le texte affiché ne vient pas du moteur choisi : le dire au lieu de laisser un logo qui semble contredire le choix.
-    /// Pas en « Mise en page IA » : le texte lu vient alors d'OvisOCR2, le moteur OCR n'y décide pas de l'affichage ; ni sans
-    /// texte lu (revue DeepSeek de 39d31d3) ; ni pendant une lecture ou après un échec, quand le panneau n'affiche pas ce
-    /// texte (revue DeepSeek de 2a9da9e, A4).
-    @ViewBuilder
-    private var engineMismatchNote: some View {
-        let indicator = indicator
-        if aiLayout || reader.ocrPage == nil || reader.ocrState != .idle {
-            EmptyView()
-        } else if indicator.differs, let shown = indicator.shown, let chosen = indicator.chosen {
-            Text(indicator.corrected
-                 ? String(localized: "Choisi : \(OCREngineID.displayName(chosen)). Affiché : ta correction (sur \(OCREngineID.displayName(shown))), qui passe toujours d'abord.")
-                 : String(localized: "Choisi : \(OCREngineID.displayName(chosen)). Affiché : \(OCREngineID.displayName(shown)), la dernière lecture réussie."))
-                .font(.caption2).foregroundStyle(Atelier.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-        } else if let pinned = reader.pinnedEngines[reader.focusSource], reader.settings.ocrEngine.rawValue != pinned {
-            // Relecture de 6cc15fc (P3-a) : un moteur choisi dans le menu ne vaut que pour sa page (décision D2) ; la
-            // page suivante revient au réglage. Le dire avant qu'on tourne la page.
-            Text("Choix valable pour cette page seulement. « Garder \(OCREngineID.displayName(pinned)) pour ce document » dans le menu l'étend à tout le document.")
-                .font(.caption2).foregroundStyle(Atelier.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+    /// Page lue par Apple Vision faute de kit : le dire, et l'installer d'ici (PLAN-KITS-OCR-001, D1). Pas en « Mise en page
+    /// IA », dont le texte vient d'une autre lecture.
+    @ViewBuilder private var kitNote: some View {
+        #if !targetEnvironment(macCatalyst)
+        if !aiLayout, reader.ocrPage?.engine == OCREngineID.vision { MissingKitNote() }
+        #endif
     }
 
     private var displayPicker: some View {
@@ -1412,3 +1368,20 @@ private struct TranslationWordsView: View {
             .frame(height: height)
     }
 }
+
+#if !targetEnvironment(macCatalyst)
+/// Vue à part : la progression du téléchargement ne redessine que cette note, pas tout le panneau.
+private struct MissingKitNote: View {
+    @ObservedObject private var downloads = ModelDownloads.shared
+
+    var body: some View {
+        if !downloads.has(ModelSpec.baseKit) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Lu avec Apple Vision, qui se trompe plus sur le japonais vertical. Le kit de base lit mieux.")
+                    .font(.caption).foregroundStyle(Atelier.textSecondary).fixedSize(horizontal: false, vertical: true)
+                KitInstallButton(models: ModelSpec.baseKit)
+            }
+        }
+    }
+}
+#endif

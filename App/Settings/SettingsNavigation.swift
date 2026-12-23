@@ -130,7 +130,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .pencil: return String(localized: "stylet doigt dessin encre notes")
         case .dictionaries: return String(localized: "Yomitan vocabulaire kanji fiches")
         case .lexicon: return String(localized: "glossaire domaine mots personnels")
-        case .ocr: return String(localized: "OCR moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache furigana")
+        case .ocr: return String(localized: "OCR kit moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache furigana")
         case .translation: return String(localized: "DeepL français traduction internet")
         case .models: return String(localized: "IA locale modèles OvisOCR Qwen GLM MeCab UniDic téléchargement chat furigana nettoyage netteté")
         case .cards: return String(localized: "Anki révisions cartes FSRS export")
@@ -351,8 +351,8 @@ private struct AISettingsPreview: View {
         ThemedForm {
             AIKitsSections {
                 Section {
-                    Text(verbatim: tr("Tu peux déjà lire avec Apple Vision. Choisis un seul kit pour analyser un livre hors ligne.", "Apple Vision is built in. Choose one kit to analyse a book offline."))
-                    Text(verbatim: tr("Rapide utilise OvisOCR3. Auto l’inclut et ajoute PaddleOCR-VL pour les tableaux, les furigana et les colonnes verticales.", "Fast uses OvisOCR3. Auto includes it and adds PaddleOCR-VL for tables, furigana and vertical columns."))
+                    Text(verbatim: tr("Le kit de base lit les pages. Le kit IA les relit et propose des corrections, hors ligne.", "The base kit reads pages. The AI kit rereads them offline and suggests corrections."))
+                    Text(verbatim: tr("Rapide utilise OvisOCR3. Complet l’inclut et ajoute PaddleOCR-VL pour les tableaux, les furigana et les colonnes verticales.", "Fast uses OvisOCR3. Full includes it and adds PaddleOCR-VL for tables, furigana and vertical columns."))
                 }
                 ReadingKitSection()
                 SettingsRouteLink(route: .ocr)

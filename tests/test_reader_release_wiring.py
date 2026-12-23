@@ -28,8 +28,8 @@ class ReaderReleaseWiringTests(unittest.TestCase):
         self.assertIn(".onDisappear { menuActions.detach() }", panel)
         menu = panel.split("private var engineMenu: some View {", 1)[1].split("} label: {\n            // Icône", 1)[0]
         body = menu.split("return Menu {", 1)[1]
-        self.assertNotRegex(body, r"(?<!actions\.)\breader\.(runOCR|verifyShownPages|keepPinnedEngineForDocument)\(")
-        self.assertNotRegex(body, r"\{ aiLayout = |showVerify = true|showCompare = true|Button\(action: openDocumentSettings\)")
+        self.assertNotRegex(body, r"(?<!actions\.)\breader\.(runOCR|verifyShownPages)\(")
+        self.assertNotRegex(body, r"\{ aiLayout = |showVerify = true|Button\(action: openDocumentSettings\)")
 
     def test_display_picker_and_settings_action_use_bindings_only(self):
         panel = source("Study/StudyPanel.swift")

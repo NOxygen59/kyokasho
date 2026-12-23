@@ -114,19 +114,22 @@ extension ReaderController {
         return [first, first + 1]
     }
 
-    /// Moteurs à essayer, dans l'ordre, pour lire le cache d'une page : règle unique `OCRSelectionPolicy` (moteur
-    /// choisi pour la page, sinon réglage ; en Auto, la lecture déjà faite d'abord).
+    /// Moteurs à essayer, dans l'ordre, pour lire le cache d'une page : règle unique `OCRSelectionPolicy`.
     func preferredEngines(source: Int) async -> [String] {
-        let choice = settings.ocrEngine, pinned = pinnedEngines[source]
-        let text = pinned == nil && choice == .auto ? await hasTextLayer(source: source) : false
-        return OCRSelectionPolicy.cacheOrder(choice: choice, pinned: pinned, hasTextLayer: text)
+        let pinned = pinnedEngines[source], text = await usesTextLayer(source: source)
+        return OCRSelectionPolicy.cacheOrder(pinned: pinned, hasTextLayer: text)
+    }
+
+    /// Texte du PDF à utiliser pour cette page : vrai, voulu par le livre, et pas remplacé par « Relire avec le kit ».
+    private func usesTextLayer(source: Int) async -> Bool {
+        guard settings.usesPDFText, pinnedEngines[source] == nil else { return false }
+        return await hasTextLayer(source: source)
     }
 
     /// Moteur d'une nouvelle lecture de la page, quand aucune lecture faite n'est réutilisable.
     func engineToRead(source: Int) async -> String {
-        let choice = settings.ocrEngine, pinned = pinnedEngines[source]
-        let text = pinned == nil && choice == .auto ? await hasTextLayer(source: source) : false
-        return OCRSelectionPolicy.engineToRead(choice: choice, pinned: pinned, hasTextLayer: text, isInstalled: Self.isInstalled)
+        let pinned = pinnedEngines[source], text = await usesTextLayer(source: source)
+        return OCRSelectionPolicy.engineToRead(pinned: pinned, hasTextLayer: text, isInstalled: Self.isInstalled)
     }
 
     /// Vraie couche de texte (pas un scan avec image pleine page), hors du fil principal.
@@ -182,10 +185,9 @@ extension ReaderController {
     /// F4 de NOxygen59 du 07/11/2026), sinon la première lecture du choix (`OCRSelectionPolicy.cacheOrder`).
     /// Sans effet sur la sélection. Lit chaque moteur présent : il faut savoir si l'un d'eux est corrigé.
     private func policyCachedOCR(source: Int, excludingPDFText: Bool = false) async -> OCRPage? {
-        let choice = settings.ocrEngine, pinned = pinnedEngines[source]
-        let text = pinned == nil && choice == .auto ? await hasTextLayer(source: source) : false
-        let choiceOrder = OCRSelectionPolicy.cacheOrder(choice: choice, pinned: pinned, hasTextLayer: text)
-        var order = OCRSelectionPolicy.lookupOrder(choice: choice, pinned: pinned, hasTextLayer: text)
+        let pinned = pinnedEngines[source], text = await usesTextLayer(source: source)
+        let choiceOrder = OCRSelectionPolicy.cacheOrder(pinned: pinned, hasTextLayer: text)
+        var order = OCRSelectionPolicy.lookupOrder(pinned: pinned, hasTextLayer: text)
         if excludingPDFText { order.removeAll { $0 == OCREngineID.pdfText } }
         var found: [OCRPage] = []
         for engine in order {
@@ -216,8 +218,8 @@ extension ReaderController {
 
     /// Lance l'OCR de la page lue (en tâche de fond ; le cache évite de refaire).
     /// - Parameters:
-    ///   - engine: moteur imposé (sinon : réglage du document, « auto » résolu selon la page).
-    ///   - force: ignore le cache (bouton « Relancer »).
+    ///   - engine: moteur imposé (sinon : règle unique `OCRSelectionPolicy`).
+    ///   - force: avec `engine`, ignore le cache et les corrections de la page (« Relire avec le kit », confirmé si corrigée).
     func runOCR(engine: String? = nil, force: Bool = false) {
         guard document.capabilities.textAnalysis else { return }
         ocrTask?.cancel()
@@ -225,15 +227,9 @@ extension ReaderController {
         let url = fileURL
         let documentId = document.id
         let service = model.ocr
-        // Moteur demandé (menu du panneau, « Relancer ») : retenu pour cette page (décision D2), il gagne sur le cache.
+        // Moteur demandé : retenu pour cette page (décision D2), il gagne sur le cache.
         // Nouvelle intention : les lectures encore en cours pour la page deviennent périmées (revue Codex, R1).
-        var intent: OCRPageSelection.Intent?
-        if let engine {
-            // « Relancer » (force) relit le même moteur : ce n'est pas un nouveau choix pour la page.
-            intent = force ? ocrSelection.retain(engine, source: source) : ocrSelection.pin(engine, source: source)
-        } else if force {
-            ocrSelection.invalidate(source)
-        }
+        let intent = engine.map { ocrSelection.pin($0, source: source) }
         // Pris après l'intention, avant toute attente.
         let ticket = ocrSelection.ticket(for: source)
         ocrState = .running
@@ -248,15 +244,14 @@ extension ReaderController {
                     // choix reste noté pour la page ; il reprendra la main si les corrections sont annulées.
                     candidate = OCRCandidate(page: corrected, ticket: ticket, fromCache: true)
                 } else if let engine {
+                    let generation = await service.generation(documentId: documentId)
                     let cpuID = ActivityCenter.shared.beginDiagnostic(.ocr, progress: .init(page: source, total: reader.document.pageCount, stage: .ocr))
                     defer { ActivityCenter.shared.endDiagnostic(cpuID) }
                     let page = try await service.page(documentId: documentId, url: url, pageIndex: source, engine: engine, force: force)
-                    candidate = OCRCandidate(page: page, ticket: ticket, fromCache: false)
-                } else if force {
-                    let id = await reader.engineToRead(source: source)
-                    let cpuID = ActivityCenter.shared.beginDiagnostic(.ocr, progress: .init(page: source, total: reader.document.pageCount, stage: .ocr))
-                    defer { ActivityCenter.shared.endDiagnostic(cpuID) }
-                    let page = try await service.page(documentId: documentId, url: url, pageIndex: source, engine: id, force: true)
+                    // Après la réussite seulement : un échec garde les corrections et leur priorité.
+                    if force {
+                        try await service.releaseCorrections(documentId: documentId, pageIndex: source, keeping: engine, expectedGeneration: generation)
+                    }
                     candidate = OCRCandidate(page: page, ticket: ticket, fromCache: false)
                 } else {
                     // « Lire la page », ouverture du panneau : même règle que la page posée (lecture faite d'abord).
@@ -273,6 +268,8 @@ extension ReaderController {
                 // déjà la relecture ; l'appeler ici aussi la lançait deux fois (plan OCR, annexe).
                 if linesBefore == candidate.page.lines { self.refineOCR() }
             } catch is CancellationError {
+                // Pages changées pendant la lecture : refusée sans que la tâche soit annulée, donc rien ne la suit.
+                if !Task.isCancelled { self?.ocrState = .idle }
                 return
             } catch {
                 // C1.9 étendu (revue DeepSeek #9) : une annulation remontée des moteurs en `URLError(.cancelled)` ou
@@ -289,12 +286,6 @@ extension ReaderController {
                 self.ocrState = cancelled ? .idle : .failed(error.localizedDescription)
             }
         }
-    }
-
-    /// OCR d'une page avec un moteur précis (comparaison), sans changer la page affichée.
-    func ocr(engine: String) async throws -> OCRPage {
-        guard document.capabilities.textAnalysis else { throw CancellationError() }
-        return try await model.ocr.page(documentId: document.id, url: fileURL, pageIndex: focusSource, engine: engine)
     }
 
     /// Pilule du panneau : travailler sur l'autre page affichée (double page).

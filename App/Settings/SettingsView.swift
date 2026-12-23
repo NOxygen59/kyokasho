@@ -233,10 +233,9 @@ struct DocumentSettingsSheet: View {
                     OptionalBool(String(localized: "Masquer les barres"), value: $override.hideBarsOnScroll, defaultValue: d.hideBarsOnScroll)
                 }
                 if reader.document.capabilities.textAnalysis {
-                    Section("OCR") {
-                        OptionalPicker(String(localized: "Moteur"), value: $override.ocrEngine, defaultValue: d.ocrEngine,
-                                       options: OCREngineChoice.allCases.map { ($0, $0.label) })
-                    }
+                    Section {
+                        Toggle("Utiliser le texte du PDF", isOn: $override.usesPDFText)
+                    } footer: { Text(PDFTextNote.text) }
                 }
                 Section {
                     Button("Revenir aux réglages généraux", role: .destructive) {
@@ -248,7 +247,7 @@ struct DocumentSettingsSheet: View {
                     }
                         .disabled(!override.hasReaderOverrides)
                 } footer: {
-                    Text("Réinitialise les choix de lecture et le moteur OCR propres à ce livre.")
+                    Text("Réinitialise les choix de lecture propres à ce livre.")
                 }
                 if reader.document.capabilities.textAnalysis {
                     Section {
@@ -314,16 +313,10 @@ struct OptionalBool: View {
     }
 }
 
-extension OCREngineChoice {
-    var label: String {
-        switch self {
-        case .auto: return String(localized: "Auto")
-        case .pdfText: return String(localized: "Texte du PDF")
-        case .vision: return String(localized: "Apple Vision")
-        case .ndlocr: return "NDLOCR-Lite"
-        case .ppocr5: return "PP-OCRv5"
-        case .glmocr: return String(localized: "GLM-OCR (IA)")
-        }
+/// Explication de « Utiliser le texte du PDF », la même dans les deux écrans qui le règlent.
+enum PDFTextNote {
+    static var text: LocalizedStringKey {
+        "Beaucoup de PDF contiennent déjà leur texte, exact et instantané. S'il est faux dans ce livre, désactive ce choix : le kit lira les pages. Sans effet sur un scan."
     }
 }
 
@@ -354,7 +347,7 @@ struct OCRSettingsView: View {
                     Label("Options OCR avancées", systemImage: "slider.horizontal.3")
                 }
             } footer: {
-                Text("Choix du moteur, vérification des caractères, mise en page et textes enregistrés. Tu peux garder les valeurs actuelles pour commencer.")
+                Text("Vérification des caractères, mise en page et textes enregistrés. Tu peux garder les valeurs actuelles pour commencer.")
             }
         }.navigationTitle("Reconnaître le texte des pages")
     }
@@ -371,15 +364,6 @@ struct OCRAdvancedSettingsView: View {
 
     var body: some View {
         ThemedForm {
-            Section {
-                Picker("Moteur par défaut", selection: $model.readerDefaults.ocrEngine) {
-                    ForEach(OCREngineChoice.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-            } header: {
-                Text("Moteur")
-            } footer: {
-                Text("Auto : texte intégré au PDF quand il existe (exact et instantané). Sinon NDLOCR-Lite s'il est installé (livres japonais, vertical), puis PP-OCRv5, puis Apple Vision. Remplaçable par document. Un moteur choisi mais pas téléchargé renvoie une erreur.")
-            }
             Section {
                 Toggle("Relire les lignes douteuses avec GLM-OCR", isOn: $aiReread)
             } header: {
@@ -606,7 +590,8 @@ struct ModelsView: View {
             MorphologySection()
             ReadingKitSection()
             OCRModelsSection(group: .translate)
-            OCRModelsSection(group: .ai)
+            // GLM-OCR et l'ancien lecteur ne sont plus proposés : montrés tant qu'ils prennent de la place.
+            if !downloads.installed.isDisjoint(with: [ModelSpec.glmocr.id, ModelSpec.ovisocr2.id]) { OCRModelsSection(group: .ai) }
             OCRModelsSection(group: .layout)
             OCRModelsSection(group: .voice)
         }

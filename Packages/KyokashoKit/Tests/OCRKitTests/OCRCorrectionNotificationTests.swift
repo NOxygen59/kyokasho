@@ -26,6 +26,37 @@ final class OCRCorrectionNotificationTests: XCTestCase {
         await fulfillment(of: [updated], timeout: 1)
     }
 
+    /// « Relire avec le kit » sur une page corrigée (PLAN-KITS-OCR-001) : la correction laisse la première place, son texte reste.
+    func testReleasedCorrectionsStopWinningButKeepTheirText() async throws {
+        let db = try AppDatabase.inMemory()
+        let id = UUID().uuidString
+        try db.save(LibraryDocument(id: id, title: "Synthétique", originalFileName: "test.pdf", pageCount: 2, fileSize: 1))
+        let service = OCRService(database: db)
+        func page(_ engine: String, _ text: String, edited: Bool) -> OCRPage {
+            var line = OCRLine(text: text, box: NormBox(x: 0, y: 0, w: 1, h: 0.1), charBoxes: [], measuredCharBoxes: false, vertical: false, confidence: 1)
+            line.edited = edited ? true : nil
+            return OCRPage(engine: engine, lines: [line], durationMs: 0)
+        }
+        for index in [0, 1] {
+            try await service.store(page(OCREngineID.vision, "照明", edited: true), documentId: id, pageIndex: index)
+            try await service.store(page(OCREngineID.ndlocr, "空間", edited: true), documentId: id, pageIndex: index)
+        }
+        let generation = await service.generation(documentId: id)
+        try await service.releaseCorrections(documentId: id, pageIndex: 0, keeping: OCREngineID.ndlocr, expectedGeneration: generation)
+        let released = await service.cached(documentId: id, pageIndex: 0, engine: OCREngineID.vision)
+        XCTAssertEqual(released?.text, "照明")
+        XCTAssertEqual(released?.hasManualEdits, false)
+        let kept = await service.cached(documentId: id, pageIndex: 0, engine: OCREngineID.ndlocr)
+        XCTAssertEqual(kept?.hasManualEdits, true, "le moteur relu n'est pas touché")
+        let other = await service.cached(documentId: id, pageIndex: 1, engine: OCREngineID.vision)
+        XCTAssertEqual(other?.hasManualEdits, true, "les autres pages non plus")
+        // Pages ajoutées ou retirées pendant la lecture : l'index peut désigner une autre page.
+        do {
+            try await service.releaseCorrections(documentId: id, pageIndex: 1, keeping: OCREngineID.ndlocr, expectedGeneration: generation &+ 1)
+            XCTFail("aurait dû refuser")
+        } catch { XCTAssertTrue(error is CancellationError) }
+    }
+
     func testAcceptedLineSurvivesReopeningAndReproofreadingWithResidualDoubts() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

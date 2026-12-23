@@ -1255,28 +1255,6 @@
         }
       }
     },
-    "Auto (le plus fiable)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto (most reliable)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto (le plus fiable)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自动（最可靠）"
-          }
-        }
-      }
-    },
     "Rapide": {
       "localizations": {
         "en": {
@@ -1365,28 +1343,6 @@
         }
       }
     },
-    "Installer le kit Auto": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Install the Auto kit"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installer le kit Auto"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "安装自动套件"
-          }
-        }
-      }
-    },
     "Installer le kit Rapide seulement": {
       "localizations": {
         "en": {
@@ -1405,28 +1361,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "仅安装快速套件"
-          }
-        }
-      }
-    },
-    "Auto : une IA lit la page, une deuxième relit les tableaux, les furigana et le texte vertical. Rapide : la première seulement, deux fois moins lourd. Licences : Apache-2.0.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto: one AI reads the page, a second one rereads tables, furigana and vertical text. Fast: the first one only, half the size. Licences: Apache-2.0."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto : une IA lit la page, une deuxième relit les tableaux, les furigana et le texte vertical. Rapide : la première seulement, deux fois moins lourd. Licences : Apache-2.0."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自动：一个 AI 读取页面，另一个重读表格、振假名和竖排文字。快速：仅第一个，体积减半。许可证：Apache-2.0。"
           }
         }
       }
@@ -4980,28 +4914,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "旧诊断文件未隔离（%@ MB）：请勿分享。"
-          }
-        }
-      }
-    },
-    "Remplacé par Rapide et Auto.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Replaced by Fast and Auto."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remplacé par Rapide et Auto."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已由“快速”和“自动”取代。"
           }
         }
       }
@@ -15412,28 +15324,6 @@
         }
       }
     },
-    "1 · Lire le texte des scans (OCR)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 · Read the text of scans (OCR)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 · Lire le texte des scans (OCR)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 · 读取扫描件文字（OCR）"
-          }
-        }
-      }
-    },
     "1,2 Go une fois installé": {
       "localizations": {
         "en": {
@@ -19218,28 +19108,6 @@
         }
       }
     },
-    "Auto : texte intégré au PDF quand il existe (exact et instantané). Sinon NDLOCR-Lite s'il est installé (livres japonais, vertical), puis PP-OCRv5, puis Apple Vision. Remplaçable par document. Un moteur choisi mais pas téléchargé renvoie une erreur.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto: text embedded in the PDF when present (exact and instant). Otherwise NDLOCR-Lite if installed (Japanese books, vertical text), then PP-OCRv5, then Apple Vision. Can be changed per document. An engine that is chosen but not downloaded returns an error."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto : texte intégré au PDF quand il existe (exact et instantané). Sinon NDLOCR-Lite s'il est installé (livres japonais, vertical), puis PP-OCRv5, puis Apple Vision. Remplaçable par document. Un moteur choisi mais pas téléchargé renvoie une erreur."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自动：优先使用 PDF 内嵌文本（准确且即时）。否则，已安装时使用 NDLOCR-Lite（日语书籍、竖排），然后 PP-OCRv5，最后 Apple Vision。可按文档更改。选择了未下载的引擎会返回错误。"
-          }
-        }
-      }
-    },
     "Automatique (documents mixtes)": {
       "localizations": {
         "en": {
@@ -19656,13 +19524,6 @@
             "value": "备份中的数据库“%@”已损坏。"
           }
         }
-      }
-    },
-    "Relancer et effacer mes corrections": {
-      "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Run again and erase my corrections" } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Relancer et effacer mes corrections" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新识别并清除我的修改" } }
       }
     },
     "Sauvegarde impossible : la bibliothèque ou les cartes sont indisponibles.": {
@@ -23170,28 +23031,6 @@
         }
       }
     },
-    "Choix conseillé : la lecture de l'IA, sauf si deux autres lectures s'accordent contre elle ; sans elle, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. Ton OCR habituel reste le texte de base ; tu peux aussi choisir un autre moteur pour ce document (lecteur → « … » → réglages de ce document).": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recommended choice: the AI's reading, unless two other readings agree against it; without the AI, the majority of readings, or, on a tie, the one your dictionary understands best. Your usual OCR remains the base text; you can also choose another engine for this document (reader → “…” → settings for this document)."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choix conseillé : la lecture de l'IA, sauf si deux autres lectures s'accordent contre elle ; sans elle, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. Ton OCR habituel reste le texte de base ; tu peux aussi choisir un autre moteur pour ce document (lecteur → « … » → réglages de ce document)."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推荐选择：采用 AI 的识别结果，除非另外两种结果一致反对；没有 AI 时，采用多数结果，平局时采用你的词典最能理解的结果。你常用的 OCR 仍是基础文本；也可为此文档选择其他引擎（阅读器 →“…”→ 此文档的设置）。"
-          }
-        }
-      }
-    },
     "Choix de la langue dès la visite guidée.": {
       "localizations": {
         "en": {
@@ -23210,28 +23049,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "导览开始时即可选择语言。"
-          }
-        }
-      }
-    },
-    "Choix du moteur, vérification des caractères, mise en page et textes enregistrés. Tu peux garder les valeurs actuelles pour commencer.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Engine choice, character check, layout and saved texts. You can keep the current values to start."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choix du moteur, vérification des caractères, mise en page et textes enregistrés. Tu peux garder les valeurs actuelles pour commencer."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "引擎选择、字符检查、版面和已保存文本。可以先保留当前值。"
           }
         }
       }
@@ -23540,50 +23357,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "精简"
-          }
-        }
-      }
-    },
-    "Comparer les moteurs": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compare engines"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comparer les moteurs"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "比较引擎"
-          }
-        }
-      }
-    },
-    "Comparer — page %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compare — page %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comparer — page %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "比较 — 第 %@ 页"
           }
         }
       }
@@ -39494,50 +39267,6 @@
         }
       }
     },
-    "Le moteur n'a pas pu être enregistré. Le choix précédent est gardé.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The engine could not be saved. Your previous choice is kept."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le moteur n'a pas pu être enregistré. Le choix précédent est gardé."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法保存引擎设置，已保留之前的选择。"
-          }
-        }
-      }
-    },
-    "Moteur": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Engine"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moteur"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "引擎"
-          }
-        }
-      }
-    },
     "Moteur de mise en page : %@": {
       "localizations": {
         "en": {
@@ -39556,28 +39285,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "版面引擎：%@"
-          }
-        }
-      }
-    },
-    "Moteur par défaut": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Default engine"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moteur par défaut"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "默认引擎"
           }
         }
       }
@@ -41228,28 +40935,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "日语 OCR、主题"
-          }
-        }
-      }
-    },
-    "OCR moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache furigana": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OCR engine scans Vision NDLOCR PP-OCR Ovis AI reading automatic cache furigana"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OCR moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache furigana"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OCR 引擎 扫描 Vision NDLOCR PP-OCR Ovis AI 识别 自动 缓存 振假名"
           }
         }
       }
@@ -46754,28 +46439,6 @@
         }
       }
     },
-    "Relancer": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Run again"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Relancer"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新运行"
-          }
-        }
-      }
-    },
     "Relancer avec des choix…": {
       "localizations": {
         "en": {
@@ -48866,28 +48529,6 @@
         }
       }
     },
-    "Réinitialise les choix de lecture et le moteur OCR propres à ce livre.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resets the reading choices and OCR engine specific to this book."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Réinitialise les choix de lecture et le moteur OCR propres à ce livre."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重置此书专属的阅读选择和 OCR 引擎。"
-          }
-        }
-      }
-    },
     "Réinitialiser": {
       "localizations": {
         "en": {
@@ -49500,28 +49141,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "午夜蓝 · 等高线汉字"
-          }
-        }
-      }
-    },
-    "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages → Options OCR avancées, ou le bouton du moteur dans le panneau Texte.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Without a model, Apple Vision already reads Japanese (less well). NDLOCR-Lite is made for Japanese books (vertical columns). PP-OCRv5 also places each character for the dictionary. Engine choice: Settings → AI and page text → Recognize page text → Advanced OCR options, or the engine button in the Text panel."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sans modèle, Apple Vision lit déjà le japonais (moins bien). NDLOCR-Lite est fait pour les livres japonais (colonnes verticales). PP-OCRv5 sert aussi à placer chaque caractère pour le dictionnaire. Choix du moteur : Réglages → IA et texte des pages → Reconnaître le texte des pages → Options OCR avancées, ou le bouton du moteur dans le panneau Texte."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有模型时，Apple Vision 也能读日语（效果较差）。NDLOCR-Lite 专为日语书籍（竖排）设计。PP-OCRv5 还用于为词典定位每个字符。引擎选择：设置 → AI 与页面文本 → 识别页面文本 → 高级 OCR 选项，或文本面板中的引擎按钮。"
           }
         }
       }
@@ -59734,28 +59353,6 @@
         }
       }
     },
-    "Écart avec l'autre moteur : %lld %%": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gap with the other engine: %lld %%"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Écart avec l'autre moteur : %lld %%"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "与另一引擎的差距：%lld %%"
-          }
-        }
-      }
-    },
     "Échantillon": {
       "localizations": {
         "en": {
@@ -60834,28 +60431,6 @@
         }
       }
     },
-    "Dans Réglages → IA et texte des pages → IA et outils hors ligne, installe un seul kit. Rapide utilise OvisOCR3 et prend moins de place. Auto ajoute PaddleOCR-VL pour les pages complexes.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In Settings → AI and page text → AI and offline tools, install one kit. Fast uses OvisOCR3 and takes up less space. Auto adds PaddleOCR-VL for complex pages."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dans Réglages → IA et texte des pages → IA et outils hors ligne, installe un seul kit. Rapide utilise OvisOCR3 et prend moins de place. Auto ajoute PaddleOCR-VL pour les pages complexes."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开「设置」→「AI 与页面文本」→「AI 和离线工具」，安装一个套件即可。「快速」使用 OvisOCR3，占用空间较少。「自动」还会使用 PaddleOCR-VL 处理复杂页面。"
-          }
-        }
-      }
-    },
     "Rien ne part sur Internet. Un seul modèle est chargé à la fois ; sur batterie, préfère les lectures courtes.": {
       "localizations": {
         "en": {
@@ -61758,116 +61333,6 @@
         }
       }
     },
-    "Moteur OCR": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OCR engine"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moteur OCR"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OCR 引擎"
-          }
-        }
-      }
-    },
-    "Moteur OCR : %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OCR engine: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moteur OCR : %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OCR 引擎：%@"
-          }
-        }
-      }
-    },
-    "%@ (choisi)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (chosen)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ (choisi)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@（已选）"
-          }
-        }
-      }
-    },
-    "Choisi : %@. Affiché : ta correction (sur %@), qui passe toujours d'abord.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chosen: %1$@. Shown: your correction (on %2$@), which always comes first."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisi : %1$@. Affiché : ta correction (sur %2$@), qui passe toujours d'abord."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已选：%1$@。显示：你的更正（基于 %2$@），更正始终优先。"
-          }
-        }
-      }
-    },
-    "Choisi : %@. Affiché : %@, la dernière lecture réussie.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chosen: %1$@. Shown: %2$@, the last successful reading."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choisi : %1$@. Affiché : %2$@, la dernière lecture réussie."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已选：%1$@。显示：%2$@，即上次成功的识别。"
-          }
-        }
-      }
-    },
     "Rien à copier": {
       "localizations": {
         "en": {
@@ -61908,72 +61373,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制 AI 版面"
-          }
-        }
-      }
-    },
-    "Choix valable pour cette page seulement. « Garder %@ pour ce document » dans le menu l'étend à tout le document.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This choice applies to this page only. “Keep %@ for this document” in the menu extends it to the whole document."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choix valable pour cette page seulement. « Garder %@ pour ce document » dans le menu l'étend à tout le document."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此选择仅适用于本页。菜单中的“此文档保持使用 %@”可将其应用到整个文档。"
-          }
-        }
-      }
-    },
-    ", corrigé à la main": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": ", corrected by hand"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": ", corrigé à la main"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "，已手动更正"
-          }
-        }
-      }
-    },
-    ", choisi : %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": ", chosen: %@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": ", choisi : %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "，已选：%@"
           }
         }
       }
@@ -64658,6 +64057,820 @@
           "stringUnit": {
             "state": "translated",
             "value": "其他书籍 · %lld"
+          }
+        }
+      }
+    },
+    "Choisir un kit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir un kit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a kit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择套件"
+          }
+        }
+      }
+    },
+    "Continuer sans kit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuer sans kit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue without a kit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不使用套件继续"
+          }
+        }
+      }
+    },
+    "Continuer sans kit ?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuer sans kit ?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue without a kit?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不使用套件继续？"
+          }
+        }
+      }
+    },
+    "Relire et effacer mes corrections": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relire et effacer mes corrections"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reread and erase my corrections"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新读取并清除我的更正"
+          }
+        }
+      }
+    },
+    "Relire avec le kit": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relire avec le kit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reread with the kit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用套件重新读取"
+          }
+        }
+      }
+    },
+    "Kit IA : relire et proposer des corrections": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kit IA : relire et proposer des corrections"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI kit: reread and suggest corrections"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 套件：重新读取并提出更正建议"
+          }
+        }
+      }
+    },
+    "1 · Kit de base : lire le japonais": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 · Kit de base : lire le japonais"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 · Base kit: read Japanese"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 · 基础套件：读取日语"
+          }
+        }
+      }
+    },
+    "Complet (le plus fiable)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complet (le plus fiable)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full (most reliable)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整（最可靠）"
+          }
+        }
+      }
+    },
+    "Complet · %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complet · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整 · %@"
+          }
+        }
+      }
+    },
+    "Rapide · %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rapide · %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快速 · %@"
+          }
+        }
+      }
+    },
+    "Complet": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整"
+          }
+        }
+      }
+    },
+    "Installer le kit Complet": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer le kit Complet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install the Full kit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装完整套件"
+          }
+        }
+      }
+    },
+    "Kit de base": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kit de base"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base kit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基础套件"
+          }
+        }
+      }
+    },
+    "Kit IA": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kit IA"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI kit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 套件"
+          }
+        }
+      }
+    },
+    "Les deux modèles s'installent ensemble : NDLOCR-Lite lit le texte, colonnes verticales comprises, et PP-OCRv5 place chaque caractère pour le dictionnaire. Sans ce kit, Apple Vision lit les pages, moins bien.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les deux modèles s'installent ensemble : NDLOCR-Lite lit le texte, colonnes verticales comprises, et PP-OCRv5 place chaque caractère pour le dictionnaire. Sans ce kit, Apple Vision lit les pages, moins bien."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Both models install together: NDLOCR-Lite reads the text, vertical columns included, and PP-OCRv5 locates each character for the dictionary. Without this kit, Apple Vision reads the pages, less accurately."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两个模型一起安装：NDLOCR-Lite 读取文字（包括竖排），PP-OCRv5 为词典定位每个字符。没有此套件时，由 Apple Vision 读取页面，准确度较低。"
+          }
+        }
+      }
+    },
+    "Page lue par : %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page lue par : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page read by: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面读取者：%@"
+          }
+        }
+      }
+    },
+    "Sans IA pour l'instant": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans IA pour l'instant"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No AI for now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不使用 AI"
+          }
+        }
+      }
+    },
+    "Apple Vision lira tes pages. Il se trompe plus sur le japonais vertical. Tu pourras installer les kits dans Réglages → IA et texte des pages.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Vision lira tes pages. Il se trompe plus sur le japonais vertical. Tu pourras installer les kits dans Réglages → IA et texte des pages."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Vision will read your pages. It makes more mistakes on vertical Japanese. You can install the kits later in Settings → AI and page text."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Vision 将读取你的页面，但在竖排日语上错误较多。你可以稍后在“设置 → AI 与页面文本”中安装套件。"
+          }
+        }
+      }
+    },
+    "Complet : une IA lit la page, une deuxième relit les tableaux, les furigana et le texte vertical. Rapide : la première seulement, deux fois moins lourd. Licences : Apache-2.0.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complet : une IA lit la page, une deuxième relit les tableaux, les furigana et le texte vertical. Rapide : la première seulement, deux fois moins lourd. Licences : Apache-2.0."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full: one AI reads the page, a second rereads tables, furigana and vertical text. Fast: only the first, half the size. Licences: Apache-2.0."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整：一个 AI 读取页面，另一个重新读取表格、振假名和竖排文字。快速：仅使用第一个，体积减半。许可证：Apache-2.0。"
+          }
+        }
+      }
+    },
+    "Le choix n'a pas pu être enregistré. Le précédent est gardé.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le choix n'a pas pu être enregistré. Le précédent est gardé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The choice could not be saved. The previous one is kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存选择，已保留之前的设置。"
+          }
+        }
+      }
+    },
+    "Lit le japonais et rend chaque mot touchable.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lit le japonais et rend chaque mot touchable."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reads Japanese and makes every word tappable."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取日语，让每个词都可点按。"
+          }
+        }
+      }
+    },
+    "Lu avec Apple Vision, qui se trompe plus sur le japonais vertical. Le kit de base lit mieux.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lu avec Apple Vision, qui se trompe plus sur le japonais vertical. Le kit de base lit mieux."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read with Apple Vision, which makes more mistakes on vertical Japanese. The base kit reads better."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由 Apple Vision 读取，在竖排日语上错误较多。基础套件读取更准确。"
+          }
+        }
+      }
+    },
+    "Prépare la lecture": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prépare la lecture"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get ready to read"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "准备阅读"
+          }
+        }
+      }
+    },
+    "Relit les pages et propose des corrections.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relit les pages et propose des corrections."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rereads pages and suggests corrections."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新读取页面并提出更正建议。"
+          }
+        }
+      }
+    },
+    "Relit aussi les tableaux, les furigana et le texte vertical.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relit aussi les tableaux, les furigana et le texte vertical."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also rereads tables, furigana and vertical text."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还会重新读取表格、振假名和竖排文字。"
+          }
+        }
+      }
+    },
+    "Texte, tableaux et images.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte, tableaux et images."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text, tables and images."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字、表格和图片。"
+          }
+        }
+      }
+    },
+    "Sans ce kit, Apple Vision lit les pages et se trompe plus sur le japonais vertical.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans ce kit, Apple Vision lit les pages et se trompe plus sur le japonais vertical."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without this kit, Apple Vision reads the pages and makes more mistakes on vertical Japanese."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有此套件时，由 Apple Vision 读取页面，在竖排日语上错误较多。"
+          }
+        }
+      }
+    },
+    "Une fois installés, les kits lisent sans internet.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une fois installés, les kits lisent sans internet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once installed, the kits read without internet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装后，套件无需联网即可读取。"
+          }
+        }
+      }
+    },
+    "Vérification des caractères, mise en page et textes enregistrés. Tu peux garder les valeurs actuelles pour commencer.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérification des caractères, mise en page et textes enregistrés. Tu peux garder les valeurs actuelles pour commencer."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Character checking, layout and saved text. You can keep the current values to start."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字符检查、版面和已保存的文字。开始时可以保留当前设置。"
+          }
+        }
+      }
+    },
+    "Lire tout le livre dès l'import": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire tout le livre dès l'import"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the whole book on import"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入后立即读取整本书"
+          }
+        }
+      }
+    },
+    "Utiliser le texte du PDF": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser le texte du PDF"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the PDF's text"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 PDF 自带文字"
+          }
+        }
+      }
+    },
+    "Beaucoup de PDF contiennent déjà leur texte, exact et instantané. S'il est faux dans ce livre, désactive ce choix : le kit lira les pages. Sans effet sur un scan.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beaucoup de PDF contiennent déjà leur texte, exact et instantané. S'il est faux dans ce livre, désactive ce choix : le kit lira les pages. Sans effet sur un scan."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Many PDFs already contain their text, exact and instant. If it is wrong in this book, turn this off: the kit will read the pages. No effect on a scan."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "许多 PDF 已自带准确且即时的文字。如果本书自带文字有误，请关闭此选项，由套件读取页面。对扫描件无影响。"
+          }
+        }
+      }
+    },
+    "Remplacé par Rapide et Complet.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacé par Rapide et Complet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaced by Fast and Full."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已由快速和完整取代。"
+          }
+        }
+      }
+    },
+    "Choix conseillé : la lecture de l'IA, sauf si deux autres lectures s'accordent contre elle ; sans elle, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. La lecture du kit de base reste le texte de départ.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choix conseillé : la lecture de l'IA, sauf si deux autres lectures s'accordent contre elle ; sans elle, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. La lecture du kit de base reste le texte de départ."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended choice: the AI's reading, unless two other readings agree against it; without the AI, the majority of readings, or, on a tie, the one your dictionary understands best. The base kit's reading remains the starting text."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐选择：采用 AI 的识别结果，除非另外两种结果一致反对；没有 AI 时，采用多数结果，平局时采用你的词典最能理解的结果。基础套件的识别结果仍是起始文本。"
+          }
+        }
+      }
+    },
+    "Dans Réglages → IA et texte des pages → IA et outils hors ligne, installe le kit de base, puis un kit IA : Rapide prend moins de place, Complet relit aussi les pages complexes.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans Réglages → IA et texte des pages → IA et outils hors ligne, installe le kit de base, puis un kit IA : Rapide prend moins de place, Complet relit aussi les pages complexes."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Settings → AI and page text → AI and offline tools, install the base kit, then an AI kit: Fast takes up less space, Full also rereads complex pages."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开「设置」→「AI 与页面文本」→「AI 和离线工具」，先安装基础套件，再安装一个 AI 套件：「快速」占用空间较少，「完整」还会重新读取复杂页面。"
+          }
+        }
+      }
+    },
+    "Réinitialise les choix de lecture propres à ce livre.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réinitialise les choix de lecture propres à ce livre."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resets the reading choices specific to this book."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重置此书专属的阅读选择。"
+          }
+        }
+      }
+    },
+    "OCR kit moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache furigana": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OCR kit moteur scans Vision NDLOCR PP-OCR Ovis lecture IA automatique cache furigana"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OCR kit engine scans Vision NDLOCR PP-OCR Ovis AI reading automatic cache furigana"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OCR 套件 引擎 扫描 Vision NDLOCR PP-OCR Ovis AI 识别 自动 缓存 振假名"
           }
         }
       }

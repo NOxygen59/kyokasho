@@ -68,10 +68,10 @@ class IPadUXTests(unittest.TestCase):
         page = (ROOT / "App/Settings/SettingsNavigation.swift").read_text()
         # Seuls les fichiers absents comptent, et un modèle déjà en route n'est ni recompté ni relancé.
         self.assertIn("missing.filter { downloads.progress[$0.id] == nil }", kits)
-        self.assertIn("!FileManager.default.fileExists(atPath: downloads.store.url(spec, $0.name).path)", kits)
-        # Rapide et Auto partagent OvisOCR3 : chaque ligne n'annule que son propre modèle.
-        self.assertIn("models: ModelSpec.duoModels, own: .paddleocrvl", kits)
-        self.assertIn("downloads.cancel(own)", kits)
+        self.assertIn("downloads.store.remainingSize(pending)", kits)
+        # Rapide et Complet partagent OvisOCR3 : chaque ligne n'annule que son propre modèle.
+        self.assertIn("models: ModelSpec.duoModels, own: [.paddleocrvl]", kits)
+        self.assertIn("own.forEach(downloads.cancel)", kits)
         # Le chat reste derrière son verrou ; la traduction, non.
         self.assertLess(kits.index("if ownerUnlocked {"), kits.index('Label("Discuter"'))
         self.assertGreater(kits.index("if ownerUnlocked {"), kits.index('Label("Traduire"'))
@@ -79,6 +79,43 @@ class IPadUXTests(unittest.TestCase):
         for wanted in ("ReadingKitSection()", "OCRModelsSection(group: .translate)", "AIChatSettingsView()", "ModelsView()",
                        "OCRModelsSection(group: .voice)", "OCRModelsSection(group: .layout)", "MorphologySection()"):
             self.assertIn(wanted, page[page.index("struct AISettingsPreview"):])
+
+    def test_kits_replace_every_engine_choice(self):
+        app = {path: path.read_text() for path in (ROOT / "App").rglob("*.swift")}
+        for path, code in app.items():
+            for gone in ("OCREngineChoice.allCases", "readerDefaults.ocrEngine", "keepPinnedEngineForDocument", "CompareEnginesView"):
+                self.assertNotIn(gone, code, path.name)
+        models = (ROOT / "App/Settings/OCRModelsView.swift").read_text()
+        # Les deux modèles du kit de base s'installent et se suppriment ensemble.
+        self.assertIn("ForEach(ModelSpec.baseKit) { row($0, inKit: true) }", models)
+        self.assertIn("ModelSpec.baseKit.forEach(downloads.delete)", models)
+        self.assertIn("if downloads.installed.contains(ModelSpec.glmocr.id) { row(.glmocr", models)
+        panel = (ROOT / "App/Study/StudyPanel.swift").read_text()
+        self.assertEqual(panel.count("runOCR(engine: OCREngineID.ndlocr, force: true)"), 2)
+        self.assertIn("reader.ocrPage?.engine == OCREngineID.vision { MissingKitNote() }", panel)
+        ocr = (ROOT / "App/Reader/ReaderController+OCR.swift").read_text()
+        run = ocr.split("func runOCR(", 1)[1].split("func focus(", 1)[0]
+        # Les corrections ne cèdent leur place qu'après une nouvelle lecture réussie.
+        self.assertLess(run.index("service.page("), run.index("service.releaseCorrections("))
+
+    def test_first_launch_offers_kits_and_confirms_before_skipping(self):
+        intro = (ROOT / "App/Settings/IntroViews.swift").read_text()
+        first = intro.split("private struct FirstReading", 1)[1].split("struct IntroPresenter", 1)[0]
+        self.assertIn("guard !replay, !downloads.has(ModelSpec.baseKit) else { finish(importing); return }", first)
+        self.assertIn('Button("Plus tard") { confirmingNoKit = true }', first)
+        self.assertIn('Button("Continuer sans kit") { finish(wantsImport) }', first)
+        # Aucune autre sortie : tout passe par `leave`, l'installation ou la confirmation.
+        self.assertEqual(first.count("finish(wantsImport)"), 2)
+        self.assertNotIn("finish(false)", first)
+        self.assertNotIn("finish(true)", first)
+
+    def test_full_kit_reads_a_book_in_batches(self):
+        scan = (ROOT / "App/Library/DocumentScan.swift").read_text()
+        self.assertIn("let lot = kit == .auto ? completeLot : 1", scan)
+        self.assertIn("await DeepChain.run(pages: todo, batch: lot", scan)
+        keep = scan.split("func keep(", 1)[1].split("func failed(", 1)[0]
+        self.assertLess(keep.index("Task.checkCancellation()"), keep.index("DocumentAITextStore.write("))
+        self.assertLess(keep.index("fileExists"), keep.index("DocumentAITextStore.write("))
 
     def test_word_without_dictionary_offers_sizes_zip_and_catalogue(self):
         missing = (ROOT / "App/Dictionary/MissingDictionaryView.swift").read_text()

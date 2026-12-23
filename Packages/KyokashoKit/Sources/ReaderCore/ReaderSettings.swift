@@ -30,8 +30,9 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     public var invertTapZones: Bool = false
     public var doubleTapZoom: Bool = true
     public var hideBarsOnScroll: Bool = true
-    /// Moteur OCR (remplaçable par document).
-    public var ocrEngine: OCREngineChoice = .auto
+    /// Texte intégré au PDF utilisé quand il existe. Seul choix qui reste, propre à un livre dont ce texte est faux : plus
+    /// aucun moteur ne se choisit (PLAN-KITS-OCR-001), un ancien moteur général est ignoré.
+    public var usesPDFText = true
 
     public init() {}
 
@@ -54,7 +55,6 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
         invertTapZones = try c.decodeIfPresent(Bool.self, forKey: .invertTapZones) ?? d.invertTapZones
         doubleTapZoom = try c.decodeIfPresent(Bool.self, forKey: .doubleTapZoom) ?? d.doubleTapZoom
         hideBarsOnScroll = try c.decodeIfPresent(Bool.self, forKey: .hideBarsOnScroll) ?? d.hideBarsOnScroll
-        ocrEngine = try c.decodeIfPresent(OCREngineChoice.self, forKey: .ocrEngine) ?? d.ocrEngine
     }
 
     public func applying(_ override: ReaderSettingsOverride) -> ReaderSettings {
@@ -72,7 +72,7 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
         if let v = override.invertTapZones { s.invertTapZones = v }
         if let v = override.doubleTapZoom { s.doubleTapZoom = v }
         if let v = override.hideBarsOnScroll { s.hideBarsOnScroll = v }
-        if let v = override.ocrEngine { s.ocrEngine = v }
+        s.usesPDFText = override.usesPDFText
         return s
     }
 }
@@ -92,6 +92,7 @@ public struct ReaderSettingsOverride: Codable, Equatable, Sendable {
     public var invertTapZones: Bool?
     public var doubleTapZoom: Bool?
     public var hideBarsOnScroll: Bool?
+    /// Ancien choix de moteur, gardé pour les livres et sauvegardes existants : seul `usesPDFText` le lit.
     public var ocrEngine: OCREngineChoice?
     /// Rangé dans l'espace Manga. Dans ce JSON : il suit le document dans ses paquets, et une version plus ancienne
     /// de l'app l'ignore sans rien casser.
@@ -103,6 +104,12 @@ public struct ReaderSettingsOverride: Codable, Equatable, Sendable {
     public init() {}
 
     public var isEmpty: Bool { self == ReaderSettingsOverride() }
+
+    /// Faux : ce livre lisait ses pages avec un moteur de scan malgré le texte du PDF, le kit prend la suite.
+    public var usesPDFText: Bool {
+        get { ocrEngine == nil || ocrEngine == .auto || ocrEngine == .pdfText }
+        set { ocrEngine = newValue ? nil : .ndlocr }
+    }
 
     /// Clés dont la valeur diffère de `old` ; `NSNull` : revenue au réglage général.
     func changes(from old: ReaderSettingsOverride) throws -> [String: NSObject] {
@@ -155,7 +162,7 @@ public enum AppTheme: String, Codable, CaseIterable, Sendable {
     case dark, light, system
 }
 
-/// Choix du moteur OCR. `auto` : texte intégré au PDF s'il existe, sinon Apple Vision.
+/// Anciens choix du moteur OCR, encore présents dans les réglages des livres (`ReaderSettingsOverride.usesPDFText`).
 public enum OCREngineChoice: String, Codable, CaseIterable, Sendable {
     case auto, pdfText, vision, ndlocr, ppocr5, glmocr
 }

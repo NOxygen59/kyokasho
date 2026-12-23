@@ -25,7 +25,7 @@ class RunOCRCancellationTests(unittest.TestCase):
     def setUp(self):
         source = (ROOT / "App/Reader/ReaderController+OCR.swift").read_text(encoding="utf-8")
         self.run_ocr = body_of(source, "    func runOCR(engine: String? = nil",
-                               "    /// OCR d'une page avec un moteur précis")
+                               "    /// Pilule du panneau")
         self.ensure_ocr = body_of(source, "    func ensureOCR(", "    func cancelEnsureOCR()")
 
     def test_cancellation_is_not_shown_as_a_failure(self):

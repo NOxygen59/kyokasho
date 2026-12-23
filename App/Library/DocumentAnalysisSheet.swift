@@ -6,11 +6,11 @@ import OCRKit
 import ReaderCore
 import SwiftUI
 
-/// « Texte du livre » (appui long dans la bibliothèque, ou ⋯ → « Ce livre » dans le lecteur) : langue et moteur du
+/// « Texte du livre » (appui long dans la bibliothèque, ou ⋯ → « Ce livre » dans le lecteur) : langue et texte du PDF du
 /// livre, analyse du document entier, corrections et traduction.
 struct DocumentAnalysisSheet: View {
     private let source: LibraryDocument
-    /// Le livre avec le moteur choisi ici : l'analyse et la traduction lancées de cet écran suivent le choix tout de suite.
+    /// Le livre avec le choix fait ici : l'analyse et la traduction lancées de cet écran suivent le choix tout de suite.
     private var document: LibraryDocument {
         var current = source
         current.settingsOverride.ocrEngine = engine
@@ -116,12 +116,15 @@ struct DocumentAnalysisSheet: View {
     /// Même réglage que « Moteur » dans « Ce document ».
     private var engineSection: some View {
         Section {
-            OptionalPicker(String(localized: "Moteur"), value: Binding(get: { engine }, set: chooseEngine), defaultValue: model.readerDefaults.ocrEngine,
-                           options: OCREngineChoice.allCases.map { ($0, $0.label) })
+            Toggle("Utiliser le texte du PDF", isOn: Binding(get: { document.settingsOverride.usesPDFText }, set: { on in
+                var override = document.settingsOverride
+                override.usesPDFText = on
+                chooseEngine(override.ocrEngine)
+            }))
             if engineRefused {
-                Text("Le moteur n'a pas pu être enregistré. Le choix précédent est gardé.").foregroundStyle(.red).font(.footnote)
+                Text("Le choix n'a pas pu être enregistré. Le précédent est gardé.").foregroundStyle(.red).font(.footnote)
             }
-        }
+        } footer: { Text(PDFTextNote.text) }
     }
 
     private func chooseEngine(_ choice: OCREngineChoice?) {
@@ -291,7 +294,7 @@ struct DocumentAnalysisSheet: View {
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 if let run = report.runs?.last { Text(Self.describe(run, document: document)).font(.caption.weight(.semibold)) }
-                Text("Choix conseillé : la lecture de l'IA, sauf si deux autres lectures s'accordent contre elle ; sans elle, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. Ton OCR habituel reste le texte de base ; tu peux aussi choisir un autre moteur pour ce document (lecteur → « … » → réglages de ce document).")
+                Text("Choix conseillé : la lecture de l'IA, sauf si deux autres lectures s'accordent contre elle ; sans elle, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. La lecture du kit de base reste le texte de départ.")
             }
         }
         if let images = report.imageText, !images.isEmpty {

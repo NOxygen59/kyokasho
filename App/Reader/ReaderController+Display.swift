@@ -456,8 +456,8 @@ extension ReaderController {
         } else {
             applyDisplaySettings()
         }
-        if old.ocrEngine != newSettings.ocrEngine {
-            // Nouveau réglage du moteur : intention durable, qui remplace les choix faits page par page dans le panneau.
+        if old.usesPDFText != newSettings.usesPDFText {
+            // Texte du PDF accepté ou refusé : intention durable, qui remplace les choix faits page par page dans le panneau.
             // Les lectures encore en cours sont périmées, même si aucune sélection ne reste (revue Codex, R1).
             ocrSelection.reset()
             // Furigana mémorisés de l'ancien moteur : sans moteur retenu précédent, `adoptOCR` ne saurait pas qu'ils
@@ -471,15 +471,6 @@ extension ReaderController {
 
     /// `keepingChoices` : le classement Manga et le choix des furigana viennent de la copie courante du lecteur, pas d'une
     /// feuille ouverte avant un reclassement (contre-revue 5a0f68f, P2 2). Seul `setFurigana` les écrit lui-même.
-    /// « Garder pour ce document » (menu du panneau Texte, décision D2) : le moteur choisi pour la page de travail
-    /// devient le moteur du document ; les choix page par page sont alors remplacés par ce réglage.
-    func keepPinnedEngineForDocument() {
-        guard let id = pinnedEngines[focusSource], let choice = OCREngineChoice(rawValue: id) else { return }
-        var override = document.settingsOverride
-        override.ocrEngine = choice
-        setDocumentOverride(override)
-    }
-
     func setDocumentOverride(_ override: ReaderSettingsOverride, keepingChoices: Bool = true) {
         var override = override
         if keepingChoices {
@@ -496,7 +487,7 @@ extension ReaderController {
         if previous.background != new.background { applyTone() }
     }
 
-    /// Moteur choisi dans « Texte du livre » : la copie du lecteur ne change qu'après l'écriture ; `false` : refusée.
+    /// Texte du PDF accepté ou refusé dans « Texte du livre » : la copie du lecteur ne change qu'après l'écriture ; `false` : refusée.
     func setBookEngine(_ engine: OCREngineChoice?) async -> Bool {
         guard await model.setOCREngine(document.id, engine) else { return false }
         document.settingsOverride.ocrEngine = engine

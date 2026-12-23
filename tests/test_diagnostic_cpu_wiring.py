@@ -121,7 +121,11 @@ class DiagnosticCPUWiringTests(unittest.TestCase):
         self.assertIn('case (ModelSpec.ovisocr2.id, "verify", 2):', center)
         self.assertIn('(ModelSpec.qwen35chat4b.id, "translate", 3), (ModelSpec.hymt3.id, "translate", 3):', center)
         scan = source("App/Library/DocumentScan.swift")
-        self.assertRegex(scan, r"withContext\(documentID: id, page: page, renderKind: \.ovisRender\) \{\s*try await kit\.read\(")
+        self.assertIn("withContext(documentID: id, page: page, renderKind: .ovisRender) { try await body() }", scan)
+        # Toute lecture du livre, page par page ou par lots, passe par ce cadre.
+        for call in ("kit.read(", "reader.first(", "reader.second("):
+            self.assertEqual(scan.count(call), 1)
+            self.assertRegex(scan, r"reading\(page\) \{ try await " + re.escape(call))
 
     def test_ai_scan_uses_the_job_diagnostic_and_closes_it_on_exit(self):
         center = source("App/Reader/AITaskCenter.swift")
@@ -163,7 +167,7 @@ class DiagnosticCPUWiringTests(unittest.TestCase):
         ocr = source("App/Reader/ReaderController+OCR.swift")
         selected = ocr.split("    func selectedOCR(", 1)[1].split("\n    }", 1)[0]
         run = ocr.split("    func runOCR(", 1)[1].split("\n    }", 1)[0]
-        for body, owner, service, count in ((selected, "", "model.ocr", 1), (run, "reader.", "service", 2)):
+        for body, owner, service, count in ((selected, "", "model.ocr", 1), (run, "reader.", "service", 1)):
             opening = (f"let cpuID = ActivityCenter.shared.beginDiagnostic(.ocr, "
                        f"progress: .init(page: source, total: {owner}document.pageCount, stage: .ocr))")
             scoped_call = (re.escape(opening) + r"\s+defer \{ ActivityCenter\.shared\.endDiagnostic\(cpuID\) \}"

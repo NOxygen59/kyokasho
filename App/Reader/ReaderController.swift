@@ -1082,14 +1082,9 @@ final class ReaderController: NSObject, ObservableObject {
         present(text: text, rects: [viewRect], anchor: CGPoint(x: viewRect.maxX, y: viewRect.minY), context: context)
     }
 
-    /// Moteur pour lire une page scannée : le réglage du document (Auto = NDLOCR → PP-OCRv5 → Vision),
-    /// jamais « texte du PDF » ici (on n'arrive là que si le texte intégré n'a rien donné).
+    /// Moteur pour lire une page scannée, jamais « texte du PDF » ici (on n'arrive là que si le texte intégré n'a rien donné).
     func scanEngine(source: Int) async -> String {
-        let choice = settings.ocrEngine
-        let id = OCRSelectionPolicy.engineToRead(choice: choice == .pdfText ? .auto : choice, pinned: pinnedEngines[source],
-                                                 hasTextLayer: false, isInstalled: Self.isInstalled)
-        guard id == OCREngineID.pdfText else { return id }
-        return OCRSelectionPolicy.engineToRead(choice: .auto, pinned: nil, hasTextLayer: false, isInstalled: Self.isInstalled)
+        OCRSelectionPolicy.engineToRead(pinned: pinnedEngines[source], hasTextLayer: false, isInstalled: Self.isInstalled)
     }
 
     /// Modèle d'OCR présent sur l'appareil (Vision et le texte du PDF le sont toujours).

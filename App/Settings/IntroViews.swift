@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import GLMOCRKit
+import OCRKit
 import ReaderCore
 import SwiftUI
 
@@ -187,21 +189,40 @@ extension Notification.Name {
 }
 
 private struct FirstReading: View {
-    enum Stage { case welcome, sentence, definition, card, tour }
+    enum Stage { case welcome, sentence, definition, card, tour, kits }
     @State private var stage = Stage.welcome
+    /// Sortie demandée (importer ou non), reprise après le choix des kits.
+    @State private var wantsImport = false
+    @State private var wantedKit = ReadingKit.fast.rawValue
+    @State private var confirmingNoKit = false
+    @ObservedObject private var downloads = ModelDownloads.shared
     var replay = false
     let finish: (Bool) -> Void
 
+    /// Dernier écran avant la bibliothèque : les kits, proposés une fois (PLAN-KITS-OCR-001). Rien si le kit de base est là.
+    private func leave(importing: Bool) {
+        guard !replay, !downloads.has(ModelSpec.baseKit) else { finish(importing); return }
+        wantsImport = importing
+        stage = .kits
+    }
+
+    /// Modèles du choix affiché : le kit de base, et le kit IA s'il est voulu.
+    private var wantedModels: [ModelSpec] {
+        ModelSpec.baseKit + (ReadingKit(rawValue: wantedKit)?.models ?? [])
+    }
+
     var body: some View {
         if stage == .tour {
-            IntroTourView(onFinish: { finish(false) }, onSkip: { stage = .welcome })
+            IntroTourView(onFinish: { leave(importing: false) }, onSkip: { stage = .welcome })
         } else {
             GeometryReader { geo in
                 ScrollView {
                     VStack(spacing: 24) {
                         content
-                        if stage == .welcome {
-                            Button(replay ? "Retour aux réglages" : "Aller à la bibliothèque") { finish(false) }
+                        if stage == .kits {
+                            Button("Plus tard") { confirmingNoKit = true }
+                        } else if stage == .welcome {
+                            Button(replay ? "Retour aux réglages" : "Aller à la bibliothèque") { leave(importing: false) }
                         } else {
                             Button("Retour à l’accueil de la visite") { stage = .welcome }
                         }
@@ -215,8 +236,64 @@ private struct FirstReading: View {
                 }
             }
             .background(IntroDecor())
+            .alert("Continuer sans kit ?", isPresented: $confirmingNoKit) {
+                Button("Choisir un kit", role: .cancel) {}
+                Button("Continuer sans kit") { finish(wantsImport) }
+            } message: {
+                Text("Apple Vision lira tes pages. Il se trompe plus sur le japonais vertical. Tu pourras installer les kits dans Réglages → IA et texte des pages.")
+            }
         }
     }
+
+    @ViewBuilder private var kits: some View {
+        Image(systemName: "square.and.arrow.down").font(Atelier.font(44)).accessibilityHidden(true)
+        Text("Prépare la lecture").font(Atelier.display(32))
+        Text("Une fois installés, les kits lisent sans internet.").foregroundStyle(Atelier.textSecondary)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Kit de base").font(.headline)
+                Spacer()
+                Text(verbatim: size(ModelSpec.baseKit)).foregroundStyle(Atelier.textSecondary)
+            }
+            Text("Lit le japonais et rend chaque mot touchable.").font(.footnote).foregroundStyle(Atelier.textSecondary)
+        }
+        .multilineTextAlignment(.leading).padding(16).frame(maxWidth: 440)
+        .background(Atelier.textPrimary.opacity(0.1), in: RoundedRectangle(cornerRadius: Atelier.corner(16)))
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Kit IA").font(.headline)
+            Text("Relit les pages et propose des corrections.").font(.footnote).foregroundStyle(Atelier.textSecondary)
+            kitChoice("", String(localized: "Sans IA pour l'instant"), nil)
+            kitChoice(ReadingKit.fast.rawValue, String(localized: "Rapide · \(size(ReadingKit.fast.models))"), "Texte, tableaux et images.")
+            kitChoice(ReadingKit.auto.rawValue, String(localized: "Complet · \(size(ReadingKit.auto.models))"),
+                      "Relit aussi les tableaux, les furigana et le texte vertical.")
+        }
+        .multilineTextAlignment(.leading).padding(16).frame(maxWidth: 440, alignment: .leading)
+        .background(Atelier.textPrimary.opacity(0.1), in: RoundedRectangle(cornerRadius: Atelier.corner(16)))
+        primary(String(localized: "Installer · \(size(wantedModels))")) {
+            // Le téléchargement continue dans la bibliothèque ; suivi, erreur et reprise dans les réglages.
+            downloads.install(wantedModels)
+            if !wantedKit.isEmpty { UserDefaults.standard.set(wantedKit, forKey: ReadingKit.key) }
+            finish(wantsImport)
+        }
+    }
+
+    private func kitChoice(_ id: String, _ title: String, _ detail: LocalizedStringKey?) -> some View {
+        Button { wantedKit = id } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: wantedKit == id ? "largecircle.fill.circle" : "circle")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: title)
+                    if let detail { Text(detail).font(.footnote).foregroundStyle(Atelier.textSecondary) }
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(wantedKit == id ? .isSelected : [])
+    }
+
+    private func size(_ models: [ModelSpec]) -> String { StorageUsage.format(downloads.store.remainingSize(models)) }
 
     @ViewBuilder private var content: some View {
         switch stage {
@@ -228,7 +305,7 @@ private struct FirstReading: View {
                 primary("Essayer sans fichier") { stage = .sentence }
             } else {
                 Text("Commence avec ton manuel ou essaie le dictionnaire sur une phrase.")
-                primary("Importer mon premier livre") { finish(true) }
+                primary("Importer mon premier livre") { leave(importing: true) }
                 Button("Essayer sans fichier") { stage = .sentence }.font(.headline)
             }
             Button("Visite guidée") { stage = .tour }
@@ -259,7 +336,8 @@ private struct FirstReading: View {
                 .background(Atelier.textPrimary.opacity(0.1), in: RoundedRectangle(cornerRadius: Atelier.corner(20)))
             Text("Cet exemple ne sera pas enregistré. Retrouve tes propres cartes dans Révisions.")
             primary("Continuer avec la visite guidée") { stage = .tour }
-            Button(replay ? "Retour aux réglages" : "Aller à la bibliothèque") { finish(false) }
+            Button(replay ? "Retour aux réglages" : "Aller à la bibliothèque") { leave(importing: false) }
+        case .kits: kits
         case .tour: EmptyView()
         }
     }

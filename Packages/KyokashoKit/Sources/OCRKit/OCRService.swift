@@ -58,20 +58,10 @@ public actor OCRService {
         engines.first { $0.id == id }
     }
 
-    /// Moteur réel pour un choix : `auto` = texte du PDF s'il existe, sinon Vision.
-    public nonisolated static func resolve(_ choice: OCREngineChoice, url: URL, pageIndex: Int) -> String {
-        switch choice {
-        case .pdfText: return OCREngineID.pdfText
-        case .vision: return OCREngineID.vision
-        case .ppocr5: return OCREngineID.ppocr5
-        case .ndlocr: return OCREngineID.ndlocr
-        case .glmocr: return OCREngineID.glmocr
-        case .auto:
-            if PDFTextEngine.hasTextLayer(url: url, pageIndex: pageIndex) { return OCREngineID.pdfText }
-            // Scan : NDLOCR (fait pour les livres japonais), sinon PP-OCRv5, sinon Apple Vision.
-            for id in [OCREngineID.ndlocr, OCREngineID.ppocr5] where engine(id)?.isAvailable == true { return id }
-            return OCREngineID.vision
-        }
+    /// Moteur d'une nouvelle lecture de la page (`OCRSelectionPolicy.engineToRead`), hors d'un lecteur ouvert.
+    public nonisolated static func resolve(usesPDFText: Bool, url: URL, pageIndex: Int) -> String {
+        OCRSelectionPolicy.engineToRead(pinned: nil, hasTextLayer: usesPDFText && PDFTextEngine.hasTextLayer(url: url, pageIndex: pageIndex),
+                                        isInstalled: { engine($0)?.isAvailable == true })
     }
 
     /// Résultat en cache, sans rien calculer.
@@ -219,6 +209,16 @@ public actor OCRService {
     /// Page enregistrée par le créateur d'une lecture, partagée avec ceux qui l'attendent. Lue et écrite sur l'acteur seulement.
     private final class Outcome { var page: OCRPage? }
     private var outcomes: [String: Outcome] = [:]
+
+    /// « Relire avec le kit » sur une page corrigée, une fois la nouvelle lecture enregistrée : les lectures corrigées des autres
+    /// moteurs ne passent plus devant elle. Leur texte reste, seule la marque « corrigé à la main » part.
+    public func releaseCorrections(documentId: String, pageIndex: Int, keeping engine: String, expectedGeneration: UInt64) throws {
+        for other in try database.ocrEngines(documentId: documentId, pageIndex: pageIndex) where other != engine {
+            guard var page = cached(documentId: documentId, pageIndex: pageIndex, engine: other), page.hasManualEdits else { continue }
+            for index in page.lines.indices { page.lines[index].edited = nil }
+            try store(page, documentId: documentId, pageIndex: pageIndex, expectedGeneration: expectedGeneration)
+        }
+    }
 
     /// Génération des index de pages du document : change à chaque ajout ou suppression de pages (`beginPageMutation`).
     /// À capturer au début d'un travail qui écrira dans le cache, puis à passer à `store(expectedGeneration:)`.

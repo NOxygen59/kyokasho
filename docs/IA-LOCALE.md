@@ -128,7 +128,7 @@ contrôle (mémoire `ios16-backport-rules`). Chaque correctif est listé dans `I
 |---|---|---|---|---|
 | **OvisOCR2** (Qwen3.5, 0,9 B, 8 bits) | `ModelSpec.ovisocr2`, `OvisOCR2Reader` (consigne officielle de la carte HF, `enable_thinking: false`, 1600 px) | 1 Go | ancien lecteur, gardé jusqu'à la validation du kit sur l'iPad : page → Markdown | ≈ 22 s/page, pic GPU 2,1 Go, texte excellent |
 | **GLM-OCR** (0,9 B, 4 bits) | `ModelSpec.glmocr`, `GLMOCREngine` (ligne par ligne, détection PP-OCRv5) | 1,2 Go | relecture des lignes douteuses, 2e voix de l'analyse | ≈ 1 s/ligne |
-| **Kit de lecture** (OvisOCR3 + PaddleOCR-VL 1.8, 8 bits) | `ReadingKit`, `DuoReader`, `ModelSpec.duoModels` | 2,1 Go | **lecteur conseillé** ; Auto : les deux, Rapide : OvisOCR3 seul | 55 à 59 s/page (Mac) ; iPad non mesuré |
+| **Kit de lecture** (OvisOCR3 + PaddleOCR-VL 1.8, 8 bits) | `ReadingKit`, `DuoReader`, `ModelSpec.duoModels` | 2,1 Go | **lecteur conseillé** ; Complet (`auto` dans le code) : les deux, Rapide : OvisOCR3 seul | 55 à 59 s/page (Mac) ; iPad non mesuré |
 | **Hy-MT3 7B** (4 bits, texte seul) | `ModelSpec.hymt3`, `PageTranslator`, `HunyuanText` | 4,2 Go | **traduction** la plus fiable : 39 fautes graves sur 8 pages contre 72 pour Qwen3.5 | 41 s/page, pic 4,7 Go ; iPad non mesuré |
 | **Qwen3.5-4B** (4 bits) | `ModelSpec.qwen35chat4b`, `QwenChat` (MLX `qwen3_5`) | 3,06 Go | chat sur les pages lues par l'IA, et **traduction** légère (`PageTranslator`) ; chargement exclusif avec les autres IA | traduction 33 s/page, 4 Go ; iPad non mesuré |
 
@@ -175,7 +175,7 @@ l'image, sans IA) voit des furigana. Aucun autre moteur ne le guide.
 
 - **Tableaux** : la grille de Paddle ne remplace celle d'OvisOCR3 que si aucune case ne manque (`losesCell`, strict exprès). Sur
   4 tableaux du manuel comparés au scan : 2 meilleurs ainsi, 1 équivalent, 1 un peu moins bon.
-- **`DeepChain`** : par lots de 20 pages, OvisOCR3, libération, Paddle (chaque page est écrite dès qu'elle est complète), libération. Un seul gros modèle en mémoire.
+- **`DeepChain`** : par lots de 20 pages (5 pour la lecture automatique du livre, `DocumentScan`), OvisOCR3, libération, Paddle (chaque page est écrite dès qu'elle est complète), libération. Un seul gros modèle en mémoire.
   Une page en panne, ou dont OvisOCR3 n'a pas tout lu, n'arrête pas le livre ; une lecture incomplète ne remplace jamais une page déjà lue ; rien de partiel n'est écrit ; un arrêt n'est pas une panne.
 - **`DeepReading`** : règles de fusion sans IA. Une relecture coupée, en boucle ou trop différente ne remplace jamais le texte
   d'OvisOCR3 et compte un **doute**. Tableau : la grille de Paddle remplace l'autre, chaque case en désaccord est un doute.

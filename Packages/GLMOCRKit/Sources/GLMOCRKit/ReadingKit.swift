@@ -36,7 +36,7 @@ public enum ReadingKit: String, CaseIterable, Sendable {
 
     /// Une page → Markdown. Annulée : lève `CancellationError`, ou rend un texte partiel que l'appelant jette.
     /// `replacing` : la page a déjà une lecture, une nouvelle incomplète est refusée.
-    /// shortcut: kit Auto, les deux modèles sont rechargés à chaque page ; passer la lecture à l'ouverture par `DeepChain` si c'est trop lent sur l'iPad.
+    /// Une page seule : en kit Complet (`auto`), les deux modèles sont chargés l'un après l'autre. Plusieurs pages passent par `DeepChain`.
     public func read(_ input: OCRInput, language: OCRTargetLanguage, maxTokens: Int, antiLoop: Bool = false, replacing: Bool = false,
                      store: ModelStore = .shared) async throws -> String {
         guard self != .ovis2 else { return try await OvisOCR2Reader(store: store, language: language).read(input, maxTokens: maxTokens, antiLoop: antiLoop, replacing: replacing) }

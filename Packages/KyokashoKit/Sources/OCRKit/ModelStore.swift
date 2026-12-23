@@ -214,6 +214,9 @@ public extension ModelSpec {
     /// Les deux IA de la lecture à deux, dans l'ordre où elles passent.
     static let duoModels: [ModelSpec] = [.ovisocr3, .paddleocrvl]
 
+    /// Kit de base (PLAN-KITS-OCR-001), installé et supprimé d'un bloc : NDLOCR-Lite lit, PP-OCRv5 place chaque caractère.
+    static let baseKit: [ModelSpec] = [.ndlocr, .ppocr5]
+
     /// PP-DocLayout v3 (PaddleOCR / PP-Structure, Apache-2.0), version ONNX de RapidLayout :
     /// zones de la page (titre, texte, tableau, légende…) **et ordre de lecture**.
     static let ppdoclayout = ModelSpec(
@@ -364,6 +367,13 @@ public final class ModelStore: @unchecked Sendable {
         spec.files.reduce(0) { total, file in
             let attributes = try? FileManager.default.attributesOfItem(atPath: url(spec, file.name).path)
             return total + ((attributes?[.size] as? NSNumber)?.int64Value ?? 0)
+        }
+    }
+
+    /// Reste à télécharger : fichiers absents seulement, une installation interrompue garde ceux déjà reçus en entier.
+    public func remainingSize(_ specs: [ModelSpec]) -> Int64 {
+        specs.reduce(0) { total, spec in
+            total + spec.files.filter { !FileManager.default.fileExists(atPath: url(spec, $0.name).path) }.reduce(0) { $0 + $1.size }
         }
     }
 

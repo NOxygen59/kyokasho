@@ -46,7 +46,7 @@ extension ReaderController {
                 var ocr: OCRPage? = source == focused ? focusedPage : nil
                 // Même règle que le lecteur (OCR retenu de la page) ; lecteur fermé : ordre Auto des lectures faites.
                 let engines = await self?.preferredEngines(source: source)
-                    ?? OCRSelectionPolicy.cacheOrder(choice: .auto, pinned: nil, hasTextLayer: false)
+                    ?? OCRSelectionPolicy.cacheOrder(pinned: nil, hasTextLayer: false)
                 for engine in engines where ocr == nil {
                     ocr = await service.cached(documentId: documentId, pageIndex: source, engine: engine)
                 }

@@ -125,14 +125,14 @@ extension ReaderController {
         let url = fileURL
         let documentId = document.id
         let count = document.pageCount
-        let choice = settings.ocrEngine
+        let usesPDFText = settings.usesPDFText
         let service = model.ocr
         documentOCRProgress = (0, count)
         documentOCRTask = Task { [weak self] in
             for page in 0..<count {
                 if Task.isCancelled { break }
                 let engine = await Task.detached(priority: .utility) {
-                    OCRService.resolve(choice, url: url, pageIndex: page)
+                    OCRService.resolve(usesPDFText: usesPDFText, url: url, pageIndex: page)
                 }.value
                 _ = try? await service.page(documentId: documentId, url: url, pageIndex: page, engine: engine)
                 await MainActor.run { self?.documentOCRProgress = (page + 1, count) }
