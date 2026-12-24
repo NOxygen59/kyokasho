@@ -65380,6 +65380,94 @@
           }
         }
       }
+    },
+    "%lld page(s) n'ont pas pu être lues. Relance pour réessayer.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld page(s) n'ont pas pu être lues. Relance pour réessayer."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld page(s) could not be read. Run it again to retry."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 页未能读取。再运行一次即可重试。"
+          }
+        }
+      }
+    },
+    "Tes dernières traductions ne sont pas enregistrées : %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes dernières traductions ne sont pas enregistrées : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your latest translations are not saved: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你最近的翻译尚未保存：%@"
+          }
+        }
+      }
+    },
+    "Nettoyage impossible : %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nettoyage impossible : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cleanup failed: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法清理：%@"
+          }
+        }
+      }
+    },
+    "Paquet non créé : %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paquet non créé : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deck not created: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能创建牌组：%@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
