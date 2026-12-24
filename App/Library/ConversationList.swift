@@ -25,6 +25,8 @@ struct ConversationList: View {
     @ObservedObject private var library = ChatLibrary.shared
     @State private var allBooks = false
     @State private var collapsed: Set<String> = []
+    /// Texte tapé, puis texte cherché : la recherche relit tous les messages, elle attend une pause dans la frappe.
+    @State private var typed = ""
     @State private var query = ""
     @State private var editMode: EditMode = .inactive
     @State private var picked: Set<UUID> = []
@@ -118,7 +120,7 @@ struct ConversationList: View {
         let books = books, chats = generalItems
         VStack(spacing: 0) {
             bar(empty: books.isEmpty && chats.isEmpty && !searching)
-            PageSearchField(query: $query, prompt: "Chercher dans les conversations").padding(.horizontal, 16).padding(.bottom, 6)
+            PageSearchField(query: $typed, prompt: "Chercher dans les conversations").padding(.horizontal, 16).padding(.bottom, 6)
             List(selection: $picked) {
                 if startsWithThisBook {
                     Picker("Conversations", selection: $allBooks) {
@@ -177,6 +179,10 @@ struct ConversationList: View {
             }
         .onChange(of: allBooks) { _ in picked = [] }
         .onChange(of: query) { _ in picked = [] }
+        .task(id: typed) {
+            if !typed.isEmpty { try? await Task.sleep(nanoseconds: 200_000_000) }
+            if !Task.isCancelled { query = typed }
+        }
         .task(id: showsAll) { if showsAll { unreadable = !library.openAll(modelID: ChatLibrary.defaultModelID) } }
     }
 
@@ -322,7 +328,7 @@ struct ConversationList: View {
             return
         }
         collapsed.subtract([Self.generalSection, folder?.id, folder?.parentId].compactMap { $0 })
-        query = ""
+        typed = ""
         onOpen(nil, id)
     }
 
@@ -333,7 +339,7 @@ struct ConversationList: View {
 
     private func saveFolder(_ edit: FolderEdit?) {
         // Un dossier neuf est vide : la recherche le cacherait.
-        if case .create = edit { query = "" }
+        if case .create = edit { typed = "" }
         let name = String(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
         guard !name.isEmpty, let edit else { return }
         failure = library.editFolders {

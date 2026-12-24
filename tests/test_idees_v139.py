@@ -18,6 +18,7 @@ class IdeasTests(unittest.TestCase):
         self.assertIn("!searching && collapsed.contains(id)", view)
         self.assertEqual(view.count("collapsed.contains("), 1, "tout passe par isCollapsed")
         self.assertIn(".onChange(of: query) { _ in picked = [] }", view)
+        self.assertIn("if !Task.isCancelled { query = typed }", view)
         self.assertIn("bar(empty: books.isEmpty && chats.isEmpty && !searching)", view)
 
     def test_every_home_says_how_long_was_read_today(self):
@@ -26,6 +27,9 @@ class IdeasTests(unittest.TestCase):
         self.assertEqual(library.count("ReadingStats.time("), 1, "un seul calcul pour la carte et la barre")
 
     def test_both_texts_without_furigana_can_be_pinched(self):
+        pinch = read("Study/TextPinch.swift")
+        self.assertIn("gesture !== pinch || bounds.contains(", pinch, "le défilement du panneau n'est pas filtré")
+        self.assertIn("if again { self.keep(outer, again: false) }", pinch)
         panel = read("Study/StudyPanel.swift")
         self.assertEqual(panel.count(".background(TextPinch(scale: $textScale))"), 2)
         self.assertEqual(panel.count(".background(TextPinch.Block())"), 2)

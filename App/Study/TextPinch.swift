@@ -58,7 +58,8 @@ struct TextPinch: UIViewRepresentable {
         func detach() { pinch.view?.removeGestureRecognizer(pinch) }
 
         override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-            bounds.contains(gesture.location(in: self))
+            // Appelée aussi pour les gestes du panneau : seul le pincement est limité au texte.
+            gesture !== pinch || bounds.contains(gesture.location(in: self))
         }
 
         /// Le défilement à deux doigts et la sélection de texte ne bloquent pas le pincement.
@@ -103,14 +104,16 @@ struct TextPinch: UIViewRepresentable {
             view.subviews.flatMap { ($0 as? Block.Mark).map { [$0] } ?? marks(in: $0) }
         }
 
-        /// Après la remise en page par SwiftUI : défile pour que le point retenu soit de nouveau sous les doigts.
-        private func keep(_ outer: UIScrollView) {
-            DispatchQueue.main.async { [weak self, weak outer] in
+        /// Après la remise en page par SwiftUI : défile pour que le point retenu soit de nouveau sous les doigts. Refait une
+        /// image plus tard : SwiftUI n'a parfois pas encore posé la nouvelle taille au premier passage.
+        private func keep(_ outer: UIScrollView, again: Bool = true) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + (again ? 0 : 0.016)) { [weak self, weak outer] in
                 guard let self, let outer, let block = self.block, block.window != nil else { return }
                 outer.superview?.layoutIfNeeded()
                 let top = block.convert(CGPoint.zero, to: outer).y
                 RubyWebView.Coordinator.scroll(outer, to: PanelScroll.anchored(top: top, css: self.fraction * block.bounds.height,
                                                                               zoom: 1, viewport: self.viewport))
+                if again { self.keep(outer, again: false) }
             }
         }
     }
