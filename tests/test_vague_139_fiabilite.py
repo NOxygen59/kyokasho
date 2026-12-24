@@ -32,8 +32,7 @@ class Vague139FiabiliteTests(unittest.TestCase):
         self.assertIn("KeptJSONFile<[String: Entry]>", store)
         self.assertIn('.appendingPathComponent("definition-translations.json")', store)
         self.assertNotRegex(store, r"\btry\?")
-        block = store.split("static func block(", 1)[1].split("static let style", 1)[0]
-        self.assertIn("DefinitionTranslations.shared.failure", block)
+        self.assertIn("translations.failure", store.split("struct DefinitionTranslationLine", 1)[1])
 
     def test_whole_document_reading_tells_the_failed_pages(self):
         reading = source("Reader/ReaderController+Search.swift").split("func ocrWholeDocument()", 1)[1].split("func cancelWhole", 1)[0]

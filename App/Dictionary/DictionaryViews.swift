@@ -490,6 +490,7 @@ struct DictionaryManagerView: View {
 /// Profils (comme Yomitan) : choix du profil actif, création, réglages de recherche et d'affichage.
 struct ProfileSettings: View {
     @EnvironmentObject private var dictionaryModel: DictionaryModel
+    @AppStorage(DefinitionTranslations.shownKey) private var showsDeepL = true
     @State private var newName = ""
     @State private var naming = false
 
@@ -519,6 +520,8 @@ struct ProfileSettings: View {
         Toggle("Accent (graphique)", isOn: $dictionaryModel.profile.display.showPitch)
         Toggle("Étiquettes", isOn: $dictionaryModel.profile.display.showTags)
         Toggle("Définitions compactes", isOn: $dictionaryModel.profile.display.compactGlossary)
+        // Sans clé ni traduction gardée, la fiche ne montre pas DeepL : rien à couper.
+        if DeepLService.shared.hasKey || !DefinitionTranslations.shared.entries.isEmpty { Toggle("DeepL dans la fiche", isOn: $showsDeepL) }
         Toggle("Lire l'audio automatiquement", isOn: $dictionaryModel.profile.autoPlayAudio)
         if dictionaryModel.profiles.profiles.count > 1 {
             Button("Supprimer ce profil", role: .destructive) {

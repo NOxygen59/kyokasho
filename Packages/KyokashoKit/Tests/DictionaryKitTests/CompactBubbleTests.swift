@@ -20,7 +20,6 @@ final class CompactBubbleTests: XCTestCase {
             XCTAssertTrue(css.contains("html \(hidden)"), hidden)
         }
         XCTAssertFalse(css.contains("ol.gloss"))
-        XCTAssertFalse(css.contains(".fr-tr{display:none"))
     }
 
     func testPageWithoutHeadIsUnchanged() {

@@ -63,7 +63,7 @@ public struct KeptWord: Codable, Equatable, Sendable {
     }
 }
 
-/// Sens anglais d'une fiche qui n'ont pas encore de français.
+/// Sens anglais d'une fiche, qu'un dictionnaire français réponde ou non : le menu « Traduire » les propose tous.
 public enum EnglishSenses {
     /// Sens et sa place dans la page : mot, définition, rang du nœud `glossary` (voir `FrenchRow.script`).
     public struct Place: Equatable, Sendable {
@@ -81,11 +81,16 @@ public enum EnglishSenses {
             || title.range(of: #"\bfr\b|french|fran[cç]ais"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
-    /// Le mot a déjà une définition en français.
-    public static func hasFrench(_ term: TermResult) -> Bool { term.definitions.contains { isFrench(title: $0.dictionaryTitle) } }
+    /// Ce que dit déjà un dictionnaire français du mot consulté, rappelé en tête du menu.
+    public static func french(in terms: [TermResult]) -> String? {
+        guard let first = terms.first else { return nil }
+        return terms.filter { $0.expression == first.expression }.flatMap(\.definitions).lazy
+            .filter { isFrench(title: $0.dictionaryTitle) }
+            .map { GlossaryText.plain($0.glossaryJSON) }.first { !$0.isEmpty }
+    }
 
-    public static func hasFrench(_ kanji: KanjiResult) -> Bool {
-        kanji.entries.contains { isFrench(title: $0.dictionaryTitle) && !$0.meanings.isEmpty }
+    public static func french(in kanji: KanjiResult) -> String? {
+        kanji.entries.first { isFrench(title: $0.dictionaryTitle) && !$0.meanings.isEmpty }?.meanings.joined(separator: ", ")
     }
 
     /// Texte surtout en lettres latines (et pas de kana/kanji) : anglais.
@@ -101,15 +106,16 @@ public enum EnglishSenses {
         return !letters.isEmpty && letters.allSatisfy(\.isASCII)
     }
 
-    /// Sens anglais du mot consulté : les résultats de même graphie que le premier, sauf ceux qui ont déjà du français.
+    /// Sens anglais du mot consulté : les résultats de même graphie que le premier.
     public static func places(in terms: [TermResult]) -> [Place] {
         guard let expression = terms.first?.expression else { return [] }
         var places: [Place] = []
-        for (t, term) in terms.enumerated() where term.expression == expression && !hasFrench(term) {
+        for (t, term) in terms.enumerated() where term.expression == expression {
             for (d, definition) in term.definitions.enumerated() {
                 let title = definition.dictionaryTitle
                 let entry = DictionaryCatalog.entry(forInstalledTitle: title)
-                guard entry?.role != .names else { continue }
+                // Le français s'écrit lui aussi en lettres latines : son dictionnaire passerait pour de l'anglais.
+                guard entry?.role != .names, !isFrench(title: title) else { continue }
                 for (p, found) in texts(definition.glossaryJSON).enumerated() where isEnglish(found.question) || (entry?.language == .english && isLatin(found.question)) {
                     places.append(Place(term: t, definition: d, position: p, sense: KeptWord.Sense(
                         expression: term.expression, reading: term.reading, dictionary: DictionaryCatalog.baseTitle(title), text: found.text),
@@ -120,11 +126,16 @@ public enum EnglishSenses {
         return places
     }
 
-    private static func isNames(title: String) -> Bool { DictionaryCatalog.entry(forInstalledTitle: title)?.role == .names }
-
-    /// Mot connu seulement comme nom propre : rien à traduire.
-    public static func isOnlyName(_ term: TermResult) -> Bool {
-        !term.definitions.isEmpty && term.definitions.allSatisfy { isNames(title: $0.dictionaryTitle) }
+    /// Sens anglais d'un kanji : un seul, celui du premier dictionnaire anglais. Le mot gardé reste rattaché au kanji
+    /// lui-même (`Sense` sans dictionnaire ni texte), comme avant qu'un sens anglais lui soit associé.
+    public static func places(in kanji: KanjiResult) -> [Place] {
+        for (rank, entry) in kanji.entries.enumerated() where !isFrench(title: entry.dictionaryTitle) {
+            let question = entry.meanings.joined(separator: ", ")
+            if isEnglish(question) {
+                return [Place(term: 0, definition: rank, position: 0, sense: KeptWord.Sense(expression: kanji.character), question: question)]
+            }
+        }
+        return []
     }
 
     /// Un texte par nœud `glossary` (Jitendex), dans l'ordre de la page, vides compris ; sinon un seul pour la définition,

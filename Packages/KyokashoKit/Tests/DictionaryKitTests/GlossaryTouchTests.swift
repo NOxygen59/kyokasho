@@ -64,9 +64,44 @@ final class GlossaryTouchTests: XCTestCase {
         let end = Date().addingTimeInterval(20)
         while Date() < end, (try? await view.evaluateJavaScript("typeof kyoFR")) as? String != "function" { try await Task.sleep(nanoseconds: 20_000_000) }
         for (carded, expected) in [("[0]", "Déjà✓"), ("[0]", "Déjà✓"), ("[]", "Créer＋"), ("[]", "Créer＋")] {
-            let shown = try await view.evaluateJavaScript("kyoFR({},null,\(carded));(b=>b.title+b.textContent)(document.querySelector('.btn'))") as? String
+            let shown = try await view.evaluateJavaScript("kyoFR({},\(carded));(b=>b.title+b.textContent)(document.querySelector('.btn'))") as? String
             XCTAssertEqual(shown, expected)
         }
+    }
+
+    /// Mot gardé : posé sous son sens, retiré quand il ne l'est plus ; le toucher ouvre le menu sans chercher le mot.
+    func testKeptWordComesAndGoesUnderItsSense() async throws {
+        let receiver = Receiver(), configuration = WKWebViewConfiguration()
+        configuration.userContentController.add(receiver, name: "kyokasho")
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 400), configuration: configuration)
+        view.loadHTMLString("<html><body><div data-def='0-0'><ul data-sc-content='glossary'><li>ceiling</li></ul><p>exemple</p></div>"
+            + "<script>\(GlossaryRenderer.script)</script><script>\(FrenchRow.script)</script></body></html>", baseURL: nil)
+        let end = Date().addingTimeInterval(20)
+        while Date() < end, (try? await view.evaluateJavaScript("typeof kyoFR")) as? String != "function" { try await Task.sleep(nanoseconds: 20_000_000) }
+        let rows = String(decoding: try JSONEncoder().encode(["3.0-0-0": FrenchRow.kept("plafond")]), as: UTF8.self)
+        let place = "(e=>e?e.previousElementSibling.tagName+e.textContent:'rien')(document.querySelector('.w-fr'))"
+        let shown = try await view.evaluateJavaScript("kyoFR(\(rows),[]);\(place)") as? String
+        XCTAssertEqual(shown, "ULFRplafond✓")
+        _ = try await view.evaluateJavaScript("document.querySelector('.w-fr button').click()")
+        while receiver.messages.isEmpty, Date() < end { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertEqual(receiver.messages.map { $0["type"] as? String }, ["translate"])
+        let after = try await view.evaluateJavaScript("kyoFR({},[]);\(place)") as? String
+        XCTAssertEqual(after, "rien")
+    }
+
+    /// Écouter et Carte du premier mot sont dans l'en-tête de la fiche ; les autres résultats gardent les leurs.
+    func testOnlyTheFirstResultLosesItsButtons() async throws {
+        let term = TermResult(expression: "天井", reading: "てんじょう", matchedText: "天井", inflectionRules: [], definitions: [],
+                              frequencies: [], pitches: [], ipa: [])
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 400))
+        view.loadHTMLString(GlossaryRenderer().page(terms: [term, term], dictionaries: []), baseURL: nil)
+        let displays = "[...document.querySelectorAll('.actions')].map(e=>getComputedStyle(e).display).join()"
+        let end = Date().addingTimeInterval(20)
+        while Date() < end, (try? await view.evaluateJavaScript("document.readyState==='complete'&&document.querySelectorAll('.actions').length===2")) as? Bool != true {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        let shown = try await view.evaluateJavaScript(displays) as? String
+        XCTAssertEqual(shown, "none,flex")
     }
 
     /// Un composé écrit en plusieurs morceaux dans le même bloc reste entier.
