@@ -174,17 +174,18 @@ final class LookupSession: ObservableObject {
     func act(_ action: String, _ text: String, on sense: KeptWord.Sense) {
         let kept = FrenchWords.shared.words[sense]
         if action == "pen" { writing.insert(sense) } else { writing.remove(sense) }
+        // Propositions sous les yeux, sinon celles gardées avec le mot : garder ou retirer un mot ne les perd pas.
+        var choices = kept?.choices ?? []
+        if case .choices(let shown, _)? = french[sense] { choices = shown }
         switch action {
         case "go": ask(sense)
         case "stop": stopFrench()
         // Le mot gardé, touché une seconde fois : il ne l'est plus, ses propositions restent.
         // Champ vidé puis validé : pareil. Sans mot gardé, rien à retirer.
         case "write" where text.isEmpty && kept == nil: break
-        case "pick" where text == kept?.text, "write" where text.isEmpty: keep(nil, for: sense, choices: kept?.choices ?? [])
+        case "pick" where text == kept?.text, "write" where text.isEmpty: keep(nil, for: sense, choices: choices)
         case "pick", "write":
             if asked == sense { stopFrench() }
-            var choices = kept?.choices ?? []
-            if case .choices(let shown, _)? = french[sense] { choices = shown }
             keep(KeptWord(sense: sense, text: String(text.prefix(80)), choices: choices), for: sense, choices: choices)
         default: break
         }
