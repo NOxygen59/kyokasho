@@ -278,16 +278,85 @@ final class ChatLibraryTests: XCTestCase {
         XCTAssertTrue(library.beginAnswer(id, in: book))
     }
 
-    func testFreeChatKeepsItsFormat() throws {
+    /// v140 : plusieurs chats généraux ; l'ancien fil unique est repris, et son fichier reste tel quel.
+    func testGeneralChatsReplaceTheOldSingleThread() throws {
         try put(#"[{"role":"user","text":"bonjour"}]"#, "qwen.json")
+        let old = try bytes("qwen.json"), library = library()
+        XCTAssertTrue(library.openAll(modelID: "m"))
+        XCTAssertEqual(library.conversations[.free]?.map(\.title), ["bonjour"])
+        XCTAssertEqual(files(), ["qwen.json"], "lire n'écrit rien")
+        let second = try XCTUnwrap(library.add(modelID: "importé", in: .free))
+        put([.init(role: .user, text: "bonsoir")], of: second, in: .free, library)
+        library.rename(second, in: .free, to: "Soir")
+        let reread = self.library()
+        XCTAssertTrue(reread.openAll(modelID: "m"))
+        XCTAssertEqual(reread.conversations[.free], library.conversations[.free])
+        XCTAssertEqual(reread.conversations[.free]?.map(\.title), ["Soir", "bonjour"])
+        XCTAssertEqual(reread.conversations[.free]?.map(\.modelID), ["importé", "m"])
+        // Tout supprimé : l'ancien fil ne revient pas.
+        _ = try reread.delete(Set(reread.conversations[.free]!.map(\.id)), in: .free, modelID: "m")
+        let last = self.library()
+        XCTAssertTrue(last.open(.free, modelID: "m"))
+        XCTAssertEqual(last.conversations[.free]?.map(\.isBlank), [true])
+        XCTAssertEqual(try bytes("qwen.json"), old)
+        XCTAssertEqual(files(), ["general.json", "qwen.json"])
+    }
+
+    func testUnreadableGeneralChatsHideTheOldThreadAndStayIntact() throws {
+        try put(#"[{"role":"user","text":"bonjour"}]"#, "qwen.json")
+        try put("abîmé", "general.json")
+        let library = library()
+        XCTAssertFalse(library.openAll(modelID: "m"))
+        XCTAssertFalse(library.open(.free, modelID: "m"))
+        XCTAssertNil(library.conversations[.free])
+        XCTAssertNil(library.add(modelID: "m", in: .free))
+        XCTAssertEqual(try bytes("general.json"), Data("abîmé".utf8))
+    }
+
+    func testFoldersHoldOneLevelAndDeletingOneKeepsItsChats() throws {
         let library = library()
         XCTAssertTrue(library.open(.free, modelID: "m"))
-        let id = try XCTUnwrap(library.conversations[.free]?.first?.id)
-        put([.init(role: .user, text: "bonsoir")], of: id, in: .free, library)
-        XCTAssertEqual(try JSONDecoder().decode([QwenChat.Message].self, from: bytes("qwen.json")).map(\.text), ["bonsoir"])
-        put([], of: id, in: .free, library)  // « Nouvelle conversation »
-        XCTAssertEqual(try JSONDecoder().decode([QwenChat.Message].self, from: bytes("qwen.json")), [])
-        XCTAssertEqual(files(), ["qwen.json"])
+        try library.addFolder(named: "Écrire")
+        let top = try XCTUnwrap(library.folders(in: nil).first)
+        try library.addFolder(named: "Messages", in: top.id)
+        let sub = try XCTUnwrap(library.folders(in: top.id).first)
+        XCTAssertThrowsError(try library.addFolder(named: "Trop loin", in: sub.id))
+        let inTop = try XCTUnwrap(library.add(modelID: "m", in: .free, folder: top.id))
+        put([.init(role: .user, text: "a")], of: inTop, in: .free, library)
+        let inSub = try XCTUnwrap(library.add(modelID: "m", in: .free))
+        put([.init(role: .user, text: "b")], of: inSub, in: .free, library)
+        let date = library.conversations[.free]?.first?.updatedAt
+        library.move(inSub, toFolder: sub.id)
+        XCTAssertEqual(library.conversations[.free]?.first?.updatedAt, date, "ranger n'est pas écrire")
+        let chats = try bytes("general.json")
+
+        try library.deleteFolder(top.id)
+        XCTAssertEqual(try bytes("general.json"), chats, "aucun chat réécrit")
+        let reread = self.library()
+        XCTAssertTrue(reread.openAll(modelID: "m"))
+        XCTAssertEqual(reread.folders(in: nil).map(\.name), ["Messages"], "le sous-dossier remonte")
+        XCTAssertEqual(reread.conversations[.free]?.map { reread.folder(of: $0)?.name }, ["Messages", nil])
+        XCTAssertEqual(failures, [])
+    }
+
+    func testUnreadableFoldersAreNeverRewrittenAndHideNoChat() throws {
+        try put(#"[{"id":"6F0A2C9E-4B1D-4E55-9C53-0E6C6B0B8F11","title":"t","modelID":"m","messages":[],"folderId":"x"}]"#, "general.json")
+        try put("abîmé", "folders.json")
+        let library = library()
+        XCTAssertTrue(library.openAll(modelID: "m"), "les conversations, elles, sont lues")
+        XCTAssertTrue(library.foldersUnreadable)
+        XCTAssertThrowsError(try library.addFolder(named: "Neuf"))
+        XCTAssertNil(library.folder(of: try XCTUnwrap(library.conversations[.free]?.first)))
+        XCTAssertEqual(try bytes("folders.json"), Data("abîmé".utf8))
+        XCTAssertEqual(failures, [.readFolders])
+    }
+
+    /// Fichier retouché : deux dossiers rangés l'un dans l'autre restent visibles.
+    func testFoldersInALoopStayVisible() throws {
+        try put(#"[{"id":"a","name":"A","parentId":"b","createdAt":0},{"id":"b","name":"B","parentId":"a","createdAt":0}]"#, "folders.json")
+        let library = library()
+        XCTAssertTrue(library.openAll(modelID: "m"))
+        XCTAssertEqual(library.folders(in: nil).map(\.name), ["A", "B"])
     }
 
     /// Recette simulateur du 13/12 : une conversation vide renommée quittait la liste dès qu'une autre était ouverte.

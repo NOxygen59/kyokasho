@@ -60,6 +60,7 @@ extension BackupRoundTripTests {
         try NoteDraftStore(folder: library.appendingPathComponent("NoteDrafts"))
             .setDraft("Brouillon 図", documentId: doc.id, page: 0)
         let files = ["Kyokasho/lexique.json": "[]", "Kyokasho/Chats/qwen-synth.json": "[]",
+                     "Kyokasho/Chats/general.json": "[]", "Kyokasho/Chats/folders.json": "[]",
                      "Kyokasho/PageShift/archive/original.pdf": "copie synthétique",
                      "Analysis/synth/ovisocr2-0.md": "図 lecture corrigée",
                      "Analysis/synth.json": "{}",

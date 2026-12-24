@@ -15,6 +15,7 @@ extension ChatLibrary {
         switch operation {
         case .read: Diagnostics.failure("chat_conversations_lecture", zone: .chat, error: error, documentId: key.documentId)
         case .write: Diagnostics.failure("chat_conversations_ecriture", zone: .chat, error: error, documentId: key.documentId)
+        case .readFolders: Diagnostics.failure("chat_dossiers_lecture", zone: .chat, error: error, documentId: nil)
         }
     }
 
@@ -22,6 +23,19 @@ extension ChatLibrary {
     static var defaultModelID: String { ModelSpec.qwen35chat4b.id }
 
     static var waitForAnswer: String { String(localized: "Attends la fin de la réponse.") }
+
+    /// Crée, renomme ou supprime un dossier de chats ; rend la raison de l'échec : rien n'a alors changé.
+    func editFolders(_ edit: () throws -> Void) -> String? {
+        let journey = DiagnosticJourney(.chat, "chat_dossier")
+        do {
+            try edit()
+            _ = journey.succeed("chat_dossier")
+            return nil
+        } catch {
+            _ = journey.fail("chat_dossier_ecriture", error)
+            return String(localized: "Dossier pas enregistré : \(error.localizedDescription)")
+        }
+    }
 
     /// Supprime des conversations ; rend la raison de l'échec : rien n'a alors été supprimé.
     /// Règle diagnostic : succès = fichier réécrit sans elles.
