@@ -283,7 +283,8 @@ public actor OCRService {
     }
 
     /// Pages (source) dont le texte OCR contient `query`, avec un extrait autour.
-    /// Un seul résultat par page : version corrigée, sinon premier moteur de `engines` qui a du texte pour la page.
+    /// Un seul résultat par page : version corrigée, sinon premier moteur de `engines` qui a du texte pour la page. Le texte
+    /// du PDF ne compte que corrigé : PDFKit cherche déjà dans l'original, et ses pages rempliraient la liste en double.
     // FDR-6.2 : décode toutes les pages → index FTS5 (GRDB) rempli à l'enregistrement. Voir § 6 étape 6.
     /// `nonisolated` (recette 1.6.4, point 11) : la recherche ne fait plus la queue derrière les lectures OCR en cours de
     /// l'acteur, qui pouvaient la retarder au point que la carte affichait « Aucun résultat ». Elle ne lit que la base
@@ -298,7 +299,8 @@ public actor OCRService {
         for record in records {
             guard let rank = engines.firstIndex(of: record.engine),
                   let stored = try? decoder.decode(OCRPage.self, from: record.json),
-                  let page = stored.readable(atAdditionalRotation: rotations[record.pageIndex] ?? 0), !page.lines.isEmpty
+                  let page = stored.readable(atAdditionalRotation: rotations[record.pageIndex] ?? 0), !page.lines.isEmpty,
+                  record.engine != OCREngineID.pdfText || page.hasManualEdits
             else { continue }
             // Version corrigée à la main d'abord, comme à l'écran ; sinon ordre des moteurs.
             if let current = bestByPage[record.pageIndex], let currentRank = engines.firstIndex(of: current.engine),

@@ -138,7 +138,7 @@ class DiagnosticCPUWiringTests(unittest.TestCase):
         scan = source("App/Library/DocumentScan.swift")
         self.assertIn("diagnosticKind: .aiReading", scan)
         self.assertIn("let cpuID = center.jobs.first { $0.id == job }?.diagnosticID", scan)
-        for page, stage, work in (("", "waiting", "while center.jobs.contains"),
+        for page, stage, work in (("", "waiting", "while AITurn.scanWaits("),
                                   ("page: page, ", "aiReading", "let budget = await"),
                                   ("page: page, ", "saving", "try ActivityCenter.shared.measure(activity: cpuID)")):
             update = f"updateDiagnostic(cpuID, progress: .init({page}total: document.pageCount, stage: .{stage}))"

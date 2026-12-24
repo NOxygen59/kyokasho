@@ -256,7 +256,7 @@ struct KitInstallButton: View {
             }
             .buttonStyle(.bordered)
         }
-        ForEach(models.compactMap { downloads.errors[$0.id] }, id: \.self) { Text("Échec : \($0)").font(.caption).foregroundStyle(.red) }
+        ForEach(Set(models.compactMap { downloads.errors[$0.id] }).sorted(), id: \.self) { Text("Échec : \($0)").font(.caption).foregroundStyle(.red) }
     }
 }
 

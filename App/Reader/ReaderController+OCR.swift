@@ -483,6 +483,23 @@ extension ReaderController {
         let engine = GLMOCREngine()
         let lines = OCRProofreader.doubtful(page)
         guard engine.isAvailable, !lines.isEmpty else { return }
+        guard !force else { startReread(page, lines: lines, engine: engine); return }
+        let source = focusSource
+        Task { [weak self] in
+            // Un autre modèle travaille : deux en mémoire à la fois, sinon. La page garde ses doutes, repris à la prochaine visite.
+            let status = await GLMOCREngine.status()
+            let readingBook = AITaskCenter.shared.isRunning(prefix: "scan|") || DocumentAnalysisService.shared.progress != nil
+            guard !AITurn.rereadWaits(for: ModelStore.shared.directory(.glmocr), loaded: status.loaded, loading: status.loading,
+                                      inUse: status.inUse, readingBook: readingBook) else {
+                Diagnostics.log("Relecture automatique remise à plus tard : une autre IA lit", "relecture")
+                return
+            }
+            guard let self, !self.closed, self.focusSource == source, self.ocrPage == page else { return }
+            self.startReread(page, lines: lines, engine: engine)
+        }
+    }
+
+    private func startReread(_ page: OCRPage, lines: [Int], engine: GLMOCREngine) {
         // Tâche de l'app (continue si on change de page ou ferme le lecteur). Même version déjà en cours : rien
         // (le lecteur se met à jour à la fin, cf. `AITaskCenter.finished`). Autre version : l'ancienne est remplacée.
         let source = focusSource, url = fileURL, documentId = document.id, service = model.ocr

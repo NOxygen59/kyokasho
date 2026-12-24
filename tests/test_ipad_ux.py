@@ -129,7 +129,7 @@ class IPadUXTests(unittest.TestCase):
         self.assertIn("let lot = kit == .auto ? completeLot : 1", scan)
         self.assertIn("await DeepChain.run(pages: todo, batch: lot", scan)
         # L'analyse du document passe devant, même au milieu d'un lot.
-        self.assertEqual(scan.count("try checkAnalysis()"), 3)
+        self.assertEqual(scan.count("try await checkAnalysis()"), 3)
         keep = scan.split("func keep(", 1)[1].split("func failed(", 1)[0]
         self.assertLess(keep.index("Task.checkCancellation()"), keep.index("DocumentAITextStore.write("))
         self.assertLess(keep.index("fileExists"), keep.index("DocumentAITextStore.write("))

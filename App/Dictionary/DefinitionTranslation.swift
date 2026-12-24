@@ -3,6 +3,7 @@
 
 import DictionaryKit
 import Foundation
+import ReaderCore
 import SwiftUI
 
 /// Traductions françaises des définitions anglaises (DeepL), gardées sur l'appareil avec ton avis :
@@ -34,19 +35,17 @@ final class DefinitionTranslations: ObservableObject {
     }
 
     @Published private(set) var entries: [String: Entry] = [:]
-    private let url: URL = {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("definition-translations.json")
-    }()
+    /// Dernière écriture ratée, montrée dans le bloc « Français » de la fiche ; effacée dès qu'une écriture réussit.
+    @Published private(set) var failure: String?
+    private let file = KeptJSONFile<[String: Entry]>(url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("definition-translations.json"))
 
     private init() {
-        guard let data = try? Data(contentsOf: url) else { return }
-        if let saved = try? JSONDecoder().decode([String: Entry].self, from: data) {
-            entries = saved
-        } else {
-            // Fichier illisible : mis de côté plutôt qu'écrasé (tes corrections restent récupérables).
-            try? FileManager.default.moveItem(at: url, to: url.appendingPathExtension("bak"))
+        do {
+            entries = try file.load() ?? [:]
+        } catch {
+            // Fichier gardé : `KeptJSONFile` le copie avant la prochaine écriture (tes corrections restent récupérables).
+            Diagnostics.failure("traductions_def_lecture", zone: .traduction, error: error, documentId: nil)
         }
     }
 
@@ -80,14 +79,21 @@ final class DefinitionTranslations: ObservableObject {
 
     func set(_ key: String, _ entry: Entry?) {
         entries[key] = entry
-        if let data = try? JSONEncoder().encode(entries) { try? data.write(to: url, options: .atomic) }
+        do {
+            try file.save(entries)
+            failure = nil
+        } catch {
+            // Gardée en mémoire : elle part avec la prochaine écriture réussie.
+            Diagnostics.failure("traductions_def_ecriture", zone: .traduction, error: error, documentId: nil)
+            failure = String(localized: "Tes dernières traductions ne sont pas enregistrées : \(error.localizedDescription)")
+        }
     }
 }
 
 /// Bloc « Français » posé dans la fiche du premier mot (sous son en-tête), dans la fenêtre du dictionnaire.
 /// Les boutons renvoient `{type:'fr', action}` (translate / like / dislike / edit) à `LookupPopup`.
 enum DefinitionTranslationHTML {
-    static func block(entry: DefinitionTranslations.Entry?, hasKey: Bool, busy: Bool, error: String?) -> String {
+    @MainActor static func block(entry: DefinitionTranslations.Entry?, hasKey: Bool, busy: Bool, error: String?) -> String {
         func esc(_ s: String) -> String {
             s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
                 .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
@@ -106,7 +112,7 @@ enum DefinitionTranslationHTML {
         } else {
             h += "<span class=\"fr-text dim\">\(String(localized: "Ajoute ta clé DeepL (Réglages → IA et texte des pages → Traduction en ligne) pour la traduction française."))</span>"
         }
-        if let error { h += "<div class=\"fr-text dim\">\(esc(error))</div>" }
+        for error in [error, DefinitionTranslations.shared.failure].compactMap({ $0 }) { h += "<div class=\"fr-text dim\">\(esc(error))</div>" }
         return h + "</div>"
     }
 
