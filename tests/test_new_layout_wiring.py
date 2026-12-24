@@ -164,7 +164,7 @@ class NewLayoutWiringTests(unittest.TestCase):
                            ("EstampeHome", "struct EstampeBackdrop: View"), ("HerbierHome", "struct HerbierBackdrop: View")):
             self.assertIn(".allowsHitTesting(false)", source(f"Library/{name}.swift").split(part, 1)[1])
         # Rang des cartes à la racine et dans un dossier (relecture Codex de 19dfd5a).
-        self.assertEqual(home.count("rankedCard(item.document, index: item.index, home: home, columns: columns)"), 2)
+        self.assertEqual(home.count("rankedCard(item.document, index: item.index, home: home, columns: columns"), 2)
         # Dock fixé en bas (« Azur », « Blason ») : caché pendant le défilement, comme celui de Koï.
         self.assertIn("if let home, home.hasDock, showsHomeCards { homeDock(home, width: width).modifier(HidesOnScroll(scroll: homeScroll)) }", home)
         # Recette 1.8.0 : le défilement ne redessine ni la page ni les cartes du bas (saccades), il les fait glisser.

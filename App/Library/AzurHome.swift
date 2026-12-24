@@ -87,7 +87,7 @@ struct AzurHeader: View {
     }
 
     @ViewBuilder private var folders: some View {
-        if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
+        if !content.folders.isEmpty {
             HomeFolders(content: content, skin: skin)
         }
     }

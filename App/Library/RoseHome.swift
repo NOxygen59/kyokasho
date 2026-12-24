@@ -64,7 +64,7 @@ struct RoseHeader: View {
             .padding(.top, wide ? 0 : 6)
             if !wide { review.padding(.top, 16) }
             toolbar.padding(.top, 14)
-            if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
+            if !content.folders.isEmpty {
                 HomeFolders(content: content, skin: skin).padding(.top, 8)
             }
         }

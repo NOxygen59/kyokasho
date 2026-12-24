@@ -232,7 +232,7 @@ struct HomeContent {
     let resume: [LibraryDocument]
     let folders: [LibraryFolderLayout.Tile]
     let monitor: Bool
-    /// Accueil complet : ni dossier ouvert ni recherche, qui montrent leurs résultats sans défiler.
+    /// Accueil complet : pas de recherche, qui montre ses résultats sans défiler.
     let full: Bool
     let dashboardIcon: String
 

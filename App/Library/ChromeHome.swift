@@ -56,7 +56,7 @@ struct ChromeHeader: View {
                 if content.full { ChromeBlocks(content: content, wide: false).padding(.top, 14) }
             }
             toolbar.padding(.top, wide ? 10 : 22)
-            if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
+            if !content.folders.isEmpty {
                 HomeFolders(content: content, skin: skin).padding(.top, 8)
             }
         }

@@ -253,7 +253,7 @@ struct TokyoHeader: View {
                     .foregroundStyle(Tokyo.snow).lineLimit(1).fixedSize().padding(.trailing, 6)
             }
             LocalAIEnergyCard(skin: skin).padding(.top, 8)
-            if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
+            if !content.folders.isEmpty {
                 HomeFolders(content: content, skin: skin).padding(.top, 10)
             }
         }

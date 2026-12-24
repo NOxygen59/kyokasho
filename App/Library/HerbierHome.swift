@@ -120,7 +120,7 @@ struct HerbierHeader: View {
             .padding(.top, max(24, top) + 18)
             energy.padding(.top, 10)
             HomeToolbar(content: content, skin: skin, searching: $searching) { caption }.padding(.top, 10)
-            if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
+            if !content.folders.isEmpty {
                 HomeFolders(content: content, skin: skin).padding(.top, 8)
             }
         }

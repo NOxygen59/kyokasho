@@ -133,7 +133,7 @@ struct EstampeHeader: View {
             .padding(.top, max(24, top) + 6)
             HomeToolbar(content: content, skin: skin, searching: $searching) { caption }.padding(.top, wide ? 0 : 24)
             LocalAIEnergyCard(plain: true).padding(.top, wide ? 4 : 8)
-            if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
+            if !content.folders.isEmpty {
                 HomeFolders(content: content, skin: skin).padding(.top, 10)
             }
             // La tringle où pendent les estampes.

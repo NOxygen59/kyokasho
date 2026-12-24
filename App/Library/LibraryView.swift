@@ -79,11 +79,8 @@ struct LibraryView: View {
     private static let pagePosition = "page"
     @State private var convertingComics: [LibraryDocument] = []
     @State private var showConvertConfirmation = false
-    /// Dossier ouvert sur l'accueil (PLAN-T5-001, E2) ; `nil` : accueil complet. Remis à `nil` au changement d'espace.
+    /// Dossier ouvert dans son panneau, par-dessus l'accueil ; `nil` : aucun. Remis à `nil` au changement d'espace.
     @State private var openFolderId: String?
-    /// Transition d'entrée et de sortie d'un dossier (recette 1.5.8) : 0 au changement, puis 1 en ressort.
-    @State private var folderProgress: CGFloat = 1
-    @State private var folderEntering = true
     /// Fenêtre « nom du dossier » : création (avec documents à ranger) ou renommage.
     @State private var folderNaming: FolderNaming?
     @State private var folderName = ""
@@ -107,7 +104,7 @@ struct LibraryView: View {
         LibraryFolderLayout.layout(documents: filtered, folders: model.folders, space: space, filtering: isFiltering)
     }
 
-    /// Dossier ouvert, s'il existe encore dans l'espace affiché (supprimé ailleurs : retour à l'accueil complet).
+    /// Dossier ouvert, s'il existe encore dans l'espace affiché (supprimé ailleurs : le panneau se ferme).
     private var currentFolder: LibraryFolder? {
         guard let openFolderId else { return nil }
         return model.folders.folders(in: space.rawValue).first { $0.id == openFolderId }
@@ -118,6 +115,9 @@ struct LibraryView: View {
         guard let currentFolder else { return [] }
         return folderLayout.tiles.first { $0.folder.id == currentFolder.id }?.documents ?? []
     }
+
+    /// Sélection en cours sur l'accueil. Dossier ouvert, elle appartient au panneau : l'accueil dessous ne change pas.
+    private var selectingHome: Bool { selecting && currentFolder == nil }
 
     /// Sections habituelles, pour les seuls documents hors dossier.
     private var sections: [LibrarySections.Section] {
@@ -288,6 +288,7 @@ struct LibraryView: View {
                 #endif
                 HomeBar(content: sessionContent, skin: homeLook(width: geo.size.width)?.skin ?? .current, reviews: review.counts.total)
                     .padding(.top, max(4, HomeBar.top - geo.safeAreaInsets.top)).frame(maxHeight: .infinity, alignment: .top)
+                folderLayer(home: homeLook(width: geo.size.width), width: geo.size.width, top: top - geo.safeAreaInsets.top)
             }
         }
         #if os(iOS) && !targetEnvironment(macCatalyst)
@@ -519,8 +520,8 @@ struct LibraryView: View {
     private static func rowSpacing(_ home: HomeLook?) -> CGFloat { home == nil ? 26 : home?.isList == true ? 0 : home?.hasDock == true ? 40 : 14 }
 
     /// Carte avec son rang dans la section, et son décalage sur la ligne (« Azur »).
-    private func rankedCard(_ document: LibraryDocument, index: Int, home: HomeLook?, columns: Int) -> some View {
-        documentCard(document).environment(\.homeCardIndex, index).offset(y: home?.wave(index, columns: columns) ?? 0)
+    private func rankedCard(_ document: LibraryDocument, index: Int, home: HomeLook?, columns: Int, folderId: String? = nil) -> some View {
+        documentCard(document, folderId: folderId).environment(\.homeCardIndex, index).offset(y: home?.wave(index, columns: columns) ?? 0)
     }
 
     /// Place sous le dernier livre : les cartes fixées en bas (Koï, « Azur ») ne le cachent pas.
@@ -716,24 +717,17 @@ struct LibraryView: View {
         }
     }
 
-    /// Entre dans un dossier (ou en sort avec `nil`) avec la transition (recette 1.5.8). Revue D-07 (n°11, n°12) : le
-    /// départ est posé dans le même changement que le nouveau contenu (aucune image du contenu à 100 % avant
-    /// l'animation), et seuls l'entrée et le retour « Accueil » s'animent, pas un changement d'espace ni une suppression.
+    /// Ouvre un dossier dans son panneau, ou le ferme avec `nil`. La sélection repart de zéro : jamais de document choisi
+    /// hors de vue. Fermer quitte aussi le mode « Sélectionner », qui passerait sinon à l'accueil.
     private func showFolder(_ id: String?) {
-        var instant = Transaction()
-        instant.disablesAnimations = true
-        withTransaction(instant) {
-            batch = BatchDeletion()
-            folderEntering = id != nil
-            folderProgress = 0
-            openFolderId = id
+        batch = BatchDeletion()
+        if id == nil {
+            selecting = false
+        } else {
+            // Le clavier de la recherche resterait ouvert sous le voile.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         }
-        // Au tour suivant : sinon SwiftUI fusionne les deux changements et rien ne s'anime.
-        DispatchQueue.main.async {
-            withAnimation(reduceMotion ? .easeOut(duration: 0.18) : .spring(response: 0.38, dampingFraction: 0.88)) {
-                folderProgress = 1
-            }
-        }
+        openFolderId = id
     }
 
     /// Temps de lecture active, à la place de « Progression XX/XX pages » (RET-037, #52).
@@ -852,7 +846,7 @@ struct LibraryView: View {
     private var newHeader: some View {
         VStack(alignment: .leading, spacing: 16) {
             libraryTools
-            if currentFolder == nil && filter == .all && search.isEmpty {
+            if filter == .all && search.isEmpty {
                 if !usesSession { ResumeRow(space: space) }
             }
             HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -893,15 +887,14 @@ struct LibraryView: View {
         }
         .newLayoutBar(radius: 26)
         if !model.documents.isEmpty {
-            let title = selecting ? String(localized: "Terminé") : String(localized: "Sélectionner")
-            let icon = selecting ? "checkmark" : "checklist"
-            let toggle = { selecting.toggle(); if !selecting { batch = BatchDeletion() } }
+            let title = selectingHome ? String(localized: "Terminé") : String(localized: "Sélectionner")
+            let icon = selectingHome ? "checkmark" : "checklist"
             // Texte agrandi d'iOS (P-2) : sans place pour le titre entier, l'icône seule plutôt que « Sélection… ».
             ViewThatFits(in: .horizontal) {
-                NewLayoutPillButton(icon: icon, title: title, active: selecting, action: toggle)
+                NewLayoutPillButton(icon: icon, title: title, active: selectingHome, action: toggleSelecting)
                     .fixedSize()
                     .newLayoutBar(radius: 24)
-                NewLayoutIconButton(icon: icon, label: title, active: selecting, size: 52, action: toggle)
+                NewLayoutIconButton(icon: icon, label: title, active: selectingHome, size: 52, action: toggleSelecting)
                     .newLayoutBar(radius: 26)
             }
         }
@@ -948,21 +941,26 @@ struct LibraryView: View {
         let study = model.documents.filter { !$0.isInMangaSpace }.count
         return HomeContent(
             space: space, count: filtered.count, studyCount: study, mangaCount: model.documents.count - study,
-            filter: $filter, search: $search, selecting: selecting,
+            filter: $filter, search: $search, selecting: selectingHome,
             reviewCount: space == .manga || hideSession ? nil : review.counts.total, trashCount: model.trashedDocuments.count,
             notesCount: model.notesToReview, notesMark: AnyView(dueMark(model.noteDueBadge)),
-            resume: hideSession ? [] : resumeItems, folders: currentFolder == nil ? folderLayout.tiles : [], monitor: monitorVisible,
-            full: currentFolder == nil && search.isEmpty, dashboardIcon: dashboardIcon,
+            resume: hideSession ? [] : resumeItems, folders: folderLayout.tiles, monitor: monitorVisible,
+            full: search.isEmpty, dashboardIcon: dashboardIcon,
             review: { showReview = true }, dictionary: { showDictionary = true },
             lexicon: space == .study ? { showLexicon = true } : nil, notes: { ChatWindow.shared.notes = true },
             conversations: ownerUnlocked ? { ChatWindow.shared.listing = true } : nil,
             dashboard: { statsTapped() }, dashboardGone: { cancelStatsBurst() },
             trash: { showTrash = true }, settings: { showSettings = true }, show: { showSpace($0) },
             newFolder: { folderName = ""; folderNaming = .create(moving: []) },
-            toggleSelecting: model.documents.isEmpty ? nil : { selecting.toggle(); if !selecting { batch = BatchDeletion() } },
+            toggleSelecting: model.documents.isEmpty ? nil : toggleSelecting,
             importFiles: { showImportOptions = true }, importDrive: { showDrive = true }, merge: { showMerge = true },
             imagesToPDF: space == .manga ? nil : { showImagesToPDF = true },
             openFolder: { showFolder($0.id) }, folderMenu: { AnyView(folderMenu($0)) })
+    }
+
+    private func toggleSelecting() {
+        selecting.toggle()
+        if !selecting { batch = BatchDeletion() }
     }
 
     private var resumeItems: [LibraryDocument] {
@@ -971,14 +969,12 @@ struct LibraryView: View {
 
     /// Cartes du bas : accueil complet seulement, comme la rangée « Reprendre ».
     private var showsHomeCards: Bool {
-        currentFolder == nil && filter == .all && search.isEmpty && !selecting && (space != .manga || !resumeItems.isEmpty)
+        filter == .all && search.isEmpty && !selectingHome && (space != .manga || !resumeItems.isEmpty)
     }
 
     private func showSpace(_ value: LibrarySpace) {
         guard space != value else { return }
-        selecting = false
-        openFolderId = nil
-        batch = BatchDeletion()
+        showFolder(nil)
         captureAppearance()
         space = value
         themes.showLibrarySpace(value)
@@ -1023,7 +1019,7 @@ struct LibraryView: View {
             }
             ZStack(alignment: .topTrailing) {
                 VStack(alignment: .leading, spacing: Atelier.gap) {
-                    let empty = filtered.isEmpty && folderLayout.tiles.isEmpty && currentFolder == nil
+                    let empty = filtered.isEmpty && folderLayout.tiles.isEmpty
                     if empty && !ownHeader {
                         emptyState
                     } else {
@@ -1040,30 +1036,18 @@ struct LibraryView: View {
                                 // À gauche, sous les titres : centrée (défaut), la grille s'en décalait dès que les colonnes
                                 // atteignaient 220 pt (portrait ; NOxygen59, 13/12/2026).
                                 LazyVGrid(columns: [Self.gridItem(home)], alignment: .leading, spacing: Self.rowSpacing(home)) {
-                                    if let folder = currentFolder {
-                                        // Dossier ouvert (PLAN-T5-001, E2) : ses documents seulement, en une section.
-                                        Section {
-                                            // Rang et vague comme à la racine (relecture Codex de 19dfd5a).
-                                            ForEach(currentFolderDocuments.ranked) { item in
-                                                rankedCard(item.document, index: item.index, home: home, columns: columns)
-                                            }
-                                        } header: {
-                                            openFolderHeader(folder)
-                                        }
-                                    } else {
                                     if home == nil, !folderLayout.tiles.isEmpty {
                                         // Dossiers en tête de l'espace (DEC-T5-08 : ordre alphabétique de la base).
                                         Section {
                                             ForEach(folderLayout.tiles) { tile in
                                                 Button {
-                                                    // Revue DeepSeek n°2 et n°13 : on entre aussi en mode sélection, et
-                                                    // la sélection repart de zéro (jamais de document choisi hors de vue).
+                                                    // Revue DeepSeek n°2 et n°13 : on entre aussi en mode sélection.
                                                     showFolder(tile.folder.id)
                                                 } label: {
                                                     FolderCard(name: tile.folder.name, documents: tile.documents)
                                                 }
                                                 .buttonStyle(PressScale())
-                                                .contextMenu { if !selecting { folderMenu(tile.folder) } }
+                                                .contextMenu { if !selectingHome { folderMenu(tile.folder) } }
                                                 // Revue DeepSeek n°14 : gérer le dossier sans appui long (VoiceOver).
                                                 .accessibilityAction(named: Text("Renommer")) { askRename(tile.folder) }
                                                 .accessibilityAction(named: Text("Supprimer le dossier")) { deletingFolder = tile.folder }
@@ -1095,7 +1079,6 @@ struct LibraryView: View {
                                             }
                                         }
                                     }
-                                    }
                                 }
                                 .environment(\.homeLook, home)
                                 .modifier(HomeGridRoom(home: home))
@@ -1122,8 +1105,8 @@ struct LibraryView: View {
                                     proxy.scrollTo(LibraryCardRenderIdentity(
                                         documentId: anchor,
                                         category: filtered.first(where: { $0.id == anchor })?.category,
-                                        selecting: selecting, manga: displayedSpace == .manga,
-                                        folderId: openFolderId, selected: selecting && batch.selected.contains(anchor)), anchor: .top)
+                                        selecting: selectingHome, manga: displayedSpace == .manga,
+                                        selected: selectingHome && batch.selected.contains(anchor)), anchor: .top)
                                 }
                             }
                             .onPreferenceChange(LibraryCardPositions.self) { frames in
@@ -1145,7 +1128,7 @@ struct LibraryView: View {
                                 }
                             }
                         }
-                        if selecting { selectionBar.padding(.bottom, ownHeader ? 24 : 0) }
+                        if selectingHome { selectionBar.atelierPanel(radius: 18).padding(.bottom, ownHeader ? 24 : 0) }
                     }
                 }
                 // Moniteur déroulé : les documents s'arrêtent avant lui.
@@ -1153,11 +1136,6 @@ struct LibraryView: View {
                 // La liste prend sa nouvelle largeur d'un coup : animée, toute la grille se recalculait à chaque image
                 // et le défilement saccadait pendant l'animation (recette 1.3.2 (65), point 6). Seul le moniteur s'anime.
                 .transaction { $0.animation = nil }
-                // Hors du `.transaction` ci-dessus, qui couperait l'animation : le contenu du dossier arrive en zoom
-                // léger et en fondu ; en sortant, l'accueil revient du sens inverse. Fondu seul avec « Réduire les
-                // animations ».
-                .opacity(0.25 + 0.75 * folderProgress)
-                .scaleEffect(reduceMotion ? 1 : 1 + (folderEntering ? -0.05 : 0.05) * (1 - folderProgress), anchor: .top)
                 .overlay(alignment: .bottom) {
                     if !usesSession {
                         if let home, home.hasDock, showsHomeCards { homeDock(home, width: width).modifier(HidesOnScroll(scroll: homeScroll)) }
@@ -1205,10 +1183,7 @@ struct LibraryView: View {
                                                               set: { if !$0 { deletingFolder = nil } })) {
             Button("Annuler", role: .cancel) { deletingFolder = nil }
             Button("Supprimer le dossier", role: .destructive) {
-                if let deletingFolder {
-                    if openFolderId == deletingFolder.id { openFolderId = nil }
-                    model.deleteFolder(deletingFolder)
-                }
+                if let deletingFolder { model.deleteFolder(deletingFolder) }
                 deletingFolder = nil
             }
         } message: {
@@ -1216,9 +1191,11 @@ struct LibraryView: View {
         }
     }
 
-    /// Carte d'un document dans la grille (sections habituelles et dossier ouvert).
+    /// Carte d'un document, sur l'accueil (`folderId` : `nil`) ou dans le panneau d'un dossier : la sélection n'agit que là
+    /// où elle est ouverte.
     @ViewBuilder
-    private func documentCard(_ document: LibraryDocument) -> some View {
+    private func documentCard(_ document: LibraryDocument, folderId: String? = nil) -> some View {
+        let selecting = self.selecting && currentFolder?.id == folderId
         Button {
             if selecting { batch.toggle(document.id) } else { model.openDocumentId = document.id }
         } label: {
@@ -1229,7 +1206,7 @@ struct LibraryView: View {
                                       category: document.category,
                                       selecting: selecting,
                                       manga: document.isInMangaSpace,
-                                      folderId: openFolderId,
+                                      folderId: folderId,
                                       selected: selecting && batch.selected.contains(document.id)))
         // La catégorie appartient à l'état courant de la bibliothèque. En la
         // dessinant au-dessus du bouton, elle n'est plus retenue dans l'ancien
@@ -1257,7 +1234,8 @@ struct LibraryView: View {
             if !selecting { resumeMark(document).modifier(HomeMarkInset(leading: false)).allowsHitTesting(false) }
         }
         .background {
-            if PersonalPadLibrary.isAvailable {
+            // Le panneau n'a pas de place à retrouver.
+            if PersonalPadLibrary.isAvailable, folderId == nil {
                 GeometryReader { card in
                     Color.clear.preference(key: LibraryCardPositions.self,
                         value: [document.id: card.frame(in: .named("library-grid"))])
@@ -1284,28 +1262,109 @@ struct LibraryView: View {
         }
     }
 
-    /// En-tête du dossier ouvert : retour à l'accueil, nom, nombre, gestion du dossier.
-    private func openFolderHeader(_ folder: LibraryFolder) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Button {
-                    showFolder(nil)
-                } label: { Label("Accueil", systemImage: "chevron.left") }
-                    .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
-                Image(systemName: "folder.fill").foregroundStyle(Atelier.Tint.read)
-                Text(folder.name).font(Atelier.font(20, weight: .semibold)).foregroundStyle(Atelier.textPrimary).lineLimit(1)
-                Text("\(currentFolderDocuments.count)").font(Atelier.mono).foregroundStyle(Atelier.textTertiary)
-                Spacer()
-                Menu { folderMenu(folder) } label: { Image(systemName: "ellipsis.circle").font(Atelier.font(22)) }
-                    .accessibilityLabel(String(localized: "Gérer le dossier"))
-            }
-            if currentFolderDocuments.isEmpty {
-                Text(isFiltering ? String(localized: "Aucun document de ce dossier ne correspond au filtre.")
-                     : String(localized: "Dossier vide. Pour y ranger un document : appui long sur sa carte → « Déplacer vers… », ou « Sélectionner » puis « Déplacer »."))
-                    .font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary)
+    // MARK: Dossier ouvert
+
+    /// Panneau du dossier ouvert, posé sur l'accueil comme le tableau de bord : l'accueil dessous garde sa place et son
+    /// défilement. Hors de `main`, dont la liste coupe toute animation.
+    private func folderLayer(home: HomeLook?, width: CGFloat, top: CGFloat) -> some View {
+        ZStack {
+            if let folder = currentFolder {
+                Atelier.scrim.opacity(0.35).ignoresSafeArea()
+                    .onTapGesture { showFolder(nil) }
+                    .accessibilityLabel(Text("Fermer le dossier"))
+                    .accessibilityAddTraits(.isButton)
+                    .transition(.opacity)
+                folderPanel(folder, home: home, width: min(1040, width - 72))
+                    // Sous la barre commune, que le voile couvre.
+                    .padding(.horizontal, 36).padding(.top, top + 10).padding(.bottom, 28)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
             }
         }
-        .padding(.top, 8)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.9), value: currentFolder?.id)
+        // Dossier supprimé ou parti pendant qu'il est ouvert : la sélection part avec lui, et il ne se rouvre pas seul.
+        .onChange(of: currentFolder?.id) { if $0 == nil, openFolderId != nil { showFolder(nil) } }
+    }
+
+    private func folderPanel(_ folder: LibraryFolder, home: HomeLook?, width: CGFloat) -> some View {
+        let documents = currentFolderDocuments
+        let shape = RoundedRectangle(cornerRadius: Self.dashboardRadius, style: .continuous)
+        return VStack(spacing: 0) {
+            folderHeader(folder, count: documents.count)
+            Divider()
+            FittedScroll {
+                if documents.isEmpty {
+                    emptyFolder
+                } else {
+                    folderGrid(documents, folderId: folder.id, home: home, width: width)
+                }
+            }
+            if selecting {
+                Divider()
+                selectionBar.padding(.horizontal, 8).background(Atelier.surface)
+            }
+        }
+        .frame(maxWidth: 1040)
+        .background(Atelier.canvas)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1)).allowsHitTesting(false))
+        .atelierShapeShadow(shape, opacity: 0.35, radius: 30, y: 12)
+        .accessibilityAddTraits(.isModal)
+    }
+
+    /// Nom, nombre, sélection, gestion du dossier et fermeture.
+    private func folderHeader(_ folder: LibraryFolder, count: Int) -> some View {
+        HStack(spacing: 10) {
+            Text(verbatim: folder.name).font(Atelier.display(24)).foregroundStyle(Atelier.textPrimary).lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            Text(count == 1 ? String(localized: "1 document") : String(localized: "\(count) documents"))
+                .font(Atelier.mono).foregroundStyle(Atelier.textTertiary).fixedSize()
+            Spacer(minLength: 8)
+            // Dossier vidé pendant la sélection : « Terminé » reste, sinon on n'en sortirait plus.
+            if count > 0 || selecting {
+                Button(selecting ? String(localized: "Terminé") : String(localized: "Sélectionner"), action: toggleSelecting)
+                    .buttonStyle(.bordered).font(Atelier.font(15, weight: .semibold)).fixedSize()
+            }
+            Menu { folderMenu(folder) } label: {
+                Image(systemName: "ellipsis").font(Atelier.font(18, weight: .semibold))
+                    .frame(width: 44, height: 44).foregroundStyle(Atelier.textPrimary)
+                    .background(Atelier.surfaceHigh, in: Circle())
+            }
+            .accessibilityLabel(String(localized: "Gérer le dossier"))
+            NewLayoutIconButton(icon: "xmark", label: String(localized: "Fermer"), filled: true, size: 44) { showFolder(nil) }
+        }
+        .padding(.leading, 20).padding(.trailing, 12).padding(.vertical, 10)
+        .background(Atelier.surface)
+    }
+
+    /// Mêmes cartes ou lignes que l'accueil du thème, sans ses décors de marge (timbres de « Corbeau », arbre d'« Aquarelle »).
+    private func folderGrid(_ documents: [LibraryDocument], folderId: String, home: HomeLook?, width: CGFloat) -> some View {
+        // `columns` compte la largeur d'une page, marges comprises ; ici elles font 24 pt.
+        let columns = Self.columns(home, width: width - 48 + 2 * HomeLook.margin)
+        // Quatre cartes par ligne dans les deux orientations (maquette).
+        let column = home == nil ? GridItem(.adaptive(minimum: 200, maximum: 240), spacing: 22) : Self.gridItem(home)
+        return LazyVGrid(columns: [column], alignment: .leading, spacing: Self.rowSpacing(home)) {
+            // Rang et vague comme à la racine (relecture Codex de 19dfd5a).
+            ForEach(documents.ranked) { item in
+                rankedCard(item.document, index: item.index, home: home, columns: columns, folderId: folderId)
+            }
+        }
+        .environment(\.homeLook, home)
+        .modifier(HomeGridRoom(home: home == .tokyo || home == .sceau ? home : nil))
+        .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 26)
+    }
+
+    private var emptyFolder: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "folder").font(Atelier.font(50)).foregroundStyle(Atelier.textTertiary).padding(.bottom, 6)
+            Text(isFiltering ? String(localized: "Aucun document de ce dossier ne correspond au filtre.") : String(localized: "Dossier vide"))
+                .font(Atelier.font(18, weight: .bold)).foregroundStyle(Atelier.textPrimary)
+            if !isFiltering {
+                Text("Pour y ranger un document : appui long sur sa carte, puis « Déplacer vers… ». Ou « Sélectionner », puis « Déplacer ».")
+                    .font(Atelier.font(16)).foregroundStyle(Atelier.textSecondary)
+            }
+        }
+        .multilineTextAlignment(.center).frame(maxWidth: 430)
+        .padding(30).frame(maxWidth: .infinity, minHeight: 260)
     }
 
     /// Renommer ou supprimer un dossier (la suppression demande confirmation ; les documents restent).
@@ -1393,7 +1452,6 @@ struct LibraryView: View {
             }
         }
         .padding(12)
-        .atelierPanel(radius: 18)
         // Revue Codex après 1.5.6 (P2 n°1) : la sélection suit ce qui est affiché (déplacement, dossier ouvert).
         .onChange(of: visibleDocuments.map(\.id)) { ids in batch.keepOnly(Set(ids)) }
     }
@@ -1411,6 +1469,14 @@ struct LibraryView: View {
                 showConvertConfirmation = true
             }
             .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
+        }
+        if currentFolder != nil {
+            Button {
+                model.move(model.documents.filter { batch.selected.contains($0.id) }, to: nil)
+                toggleSelecting()
+            } label: { Label("Sortir du dossier", systemImage: "arrow.up.forward.square") }
+                .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
+                .disabled(batch.selected.isEmpty)
         }
         Menu {
             moveMenuItems(model.documents.filter { batch.selected.contains($0.id) })
@@ -1588,6 +1654,22 @@ struct LibraryView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Défilement haut comme son contenu, au plus la place offerte : un dossier de trois livres n'ouvre pas un grand panneau vide.
+private struct FittedScroll<Content: View>: View {
+    @State private var height = CGFloat.infinity
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            content().background(GeometryReader { inside in
+                Color.clear.onAppear { height = inside.size.height }
+                    .onChange(of: inside.size.height) { height = $0 }
+            })
+        }
+        .frame(maxHeight: height)
     }
 }
 
