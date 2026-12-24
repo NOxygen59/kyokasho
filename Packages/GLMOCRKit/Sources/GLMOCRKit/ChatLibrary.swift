@@ -48,7 +48,7 @@ public struct ChatFolder: Codable, Identifiable, Equatable, Sendable {
 ///
 /// Fichiers : `book-<id>.json` et `general.json` (listes de conversations, d'un livre ou sans livre), `folders.json`
 /// (dossiers des chats généraux) ; `qwen-<id>.json` et `qwen.json`, les anciens fils uniques, lus s'il n'existe rien
-/// d'autre et jamais réécrits.
+/// d'autre et jamais réécrits ; ils partent à la première suppression, qui sans cela garderait les messages effacés.
 ///
 /// Invariants : lire ne crée ni ne modifie aucun fichier ; un fichier présent mais illisible n'est jamais réécrit.
 /// Tout passe par le fil principal, donc les écritures d'un livre se suivent toujours dans l'ordre.
@@ -205,7 +205,15 @@ public final class ChatLibrary: ObservableObject {
         try write(rest, in: key)
         conversations[key] = rest
         unsaved.remove(key)
+        removeOldThread(key)
         return removed
+    }
+
+    /// Ancien fichier à fil unique : le nouveau vient d'être écrit, il ne sera plus jamais lu.
+    private func removeOldThread(_ key: Key) {
+        let file = folder.appendingPathComponent(key.documentId.map { "qwen-\($0).json" } ?? "qwen.json")
+        guard FileManager.default.fileExists(atPath: file.path) else { return }
+        do { try FileManager.default.removeItem(at: file) } catch { onFailure(.write, error, key) }
     }
 
     /// Réessaie une écriture ratée, avec la copie d'ici : un écran peut en montrer une plus ancienne (revue Codex E1, A).

@@ -66326,6 +66326,402 @@
           }
         }
       }
+    },
+    "Chats généraux": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chats généraux"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General chats"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通用聊天"
+          }
+        }
+      }
+    },
+    "Sans dossier": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans dossier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No folder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未归入文件夹"
+          }
+        }
+      }
+    },
+    "Nouveau sous-dossier": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveau sous-dossier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New subfolder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建子文件夹"
+          }
+        }
+      }
+    },
+    "Nouveau chat ici": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveau chat ici"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New chat here"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此新建聊天"
+          }
+        }
+      }
+    },
+    "Ses chats sont gardés et passent dans « Sans dossier ».": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses chats sont gardés et passent dans « Sans dossier »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its chats are kept and move to “No folder”."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其中的聊天会保留，并移到“未归入文件夹”。"
+          }
+        }
+      }
+    },
+    "Dossier pas enregistré : %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dossier pas enregistré : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder not saved: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件夹未保存：%@"
+          }
+        }
+      }
+    },
+    "Rangement pas encore enregistré sur l'iPad. Recommence pour réessayer.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rangement pas encore enregistré sur l'iPad. Recommence pour réessayer."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move not saved on the iPad yet. Do it again to retry."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移动尚未保存到 iPad。请再操作一次以重试。"
+          }
+        }
+      }
+    },
+    "Tes dossiers de chats sont illisibles. Ils n'ont pas été modifiés, et tes chats sont tous affichés.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes dossiers de chats sont illisibles. Ils n'ont pas été modifiés, et tes chats sont tous affichés."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your chat folders can't be read. They were not changed, and all your chats are shown."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取聊天文件夹。它们未被修改，你的聊天都已显示。"
+          }
+        }
+      }
+    },
+    "Choisis un chat à gauche, ou commence-en un nouveau.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisis un chat à gauche, ou commence-en un nouveau."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a chat on the left, or start a new one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在左侧选择一个聊天，或新建一个。"
+          }
+        }
+      }
+    },
+    "Pose n'importe quelle question. Pas besoin de livre, et tout reste sur l'iPad.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pose n'importe quelle question. Pas besoin de livre, et tout reste sur l'iPad."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask any question. No book needed, and everything stays on the iPad."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以问任何问题。不需要打开书，所有内容都留在 iPad 上。"
+          }
+        }
+      }
+    },
+    "Aide-moi à écrire un message": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aide-moi à écrire un message"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help me write a message"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帮我写一条消息"
+          }
+        }
+      }
+    },
+    "Aide-moi à écrire un message pour ": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aide-moi à écrire un message pour "
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help me write a message to "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帮我写一条消息给"
+          }
+        }
+      }
+    },
+    "Explique-moi simplement…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explique-moi simplement…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explain simply…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "简单解释一下…"
+          }
+        }
+      }
+    },
+    "Explique-moi simplement ": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explique-moi simplement "
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explain simply "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请简单解释一下"
+          }
+        }
+      }
+    },
+    "Donne-moi des idées pour…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Donne-moi des idées pour…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give me ideas for…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给我一些点子…"
+          }
+        }
+      }
+    },
+    "Donne-moi des idées pour ": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Donne-moi des idées pour "
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give me ideas for "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给我一些点子，关于"
+          }
+        }
+      }
+    },
+    "Chat général : ne lit aucun livre": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat général : ne lit aucun livre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General chat: reads no book"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通用聊天：不读取任何书"
+          }
+        }
+      }
+    },
+    "Réponses simples sur tous les sujets, sans invention.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réponses simples sur tous les sujets, sans invention."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simple answers on any topic, nothing made up."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "就任何话题简单作答，不编造内容。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

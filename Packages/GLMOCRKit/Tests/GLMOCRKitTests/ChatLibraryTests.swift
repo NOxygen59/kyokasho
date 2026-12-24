@@ -278,7 +278,7 @@ final class ChatLibraryTests: XCTestCase {
         XCTAssertTrue(library.beginAnswer(id, in: book))
     }
 
-    /// v140 : plusieurs chats généraux ; l'ancien fil unique est repris, et son fichier reste tel quel.
+    /// v140 : plusieurs chats généraux ; l'ancien fil unique est repris, et son fichier reste tel quel jusqu'à une suppression.
     func testGeneralChatsReplaceTheOldSingleThread() throws {
         try put(#"[{"role":"user","text":"bonjour"}]"#, "qwen.json")
         let old = try bytes("qwen.json"), library = library()
@@ -293,13 +293,13 @@ final class ChatLibraryTests: XCTestCase {
         XCTAssertEqual(reread.conversations[.free], library.conversations[.free])
         XCTAssertEqual(reread.conversations[.free]?.map(\.title), ["Soir", "bonjour"])
         XCTAssertEqual(reread.conversations[.free]?.map(\.modelID), ["importé", "m"])
-        // Tout supprimé : l'ancien fil ne revient pas.
+        XCTAssertEqual(try bytes("qwen.json"), old)
+        // Tout supprimé : l'ancien fil ne revient pas, et ses messages ne restent pas sur l'iPad.
         _ = try reread.delete(Set(reread.conversations[.free]!.map(\.id)), in: .free, modelID: "m")
         let last = self.library()
         XCTAssertTrue(last.open(.free, modelID: "m"))
         XCTAssertEqual(last.conversations[.free]?.map(\.isBlank), [true])
-        XCTAssertEqual(try bytes("qwen.json"), old)
-        XCTAssertEqual(files(), ["general.json", "qwen.json"])
+        XCTAssertEqual(files(), ["general.json"])
     }
 
     func testUnreadableGeneralChatsHideTheOldThreadAndStayIntact() throws {
