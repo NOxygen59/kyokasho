@@ -11,6 +11,12 @@ public enum PanelScroll {
         top + css * zoom - viewport
     }
 
+    /// Agrandissement du texte sans furigana pendant un pincement : 1× à 3×, par pas de 5 % (le texte est remis en page à
+    /// chaque pas).
+    public static func textScale(start: CGFloat, pinch: CGFloat) -> CGFloat {
+        min(max((start * pinch * 20).rounded() / 20, 1), 3)
+    }
+
     /// Défilement borné au contenu ; `top` et `bottom` : marges du panneau.
     public static func clamped(_ y: CGFloat, content: CGFloat, viewport: CGFloat, top: CGFloat, bottom: CGFloat) -> CGFloat {
         min(max(y, -top), max(-top, content - viewport + bottom))

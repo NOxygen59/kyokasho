@@ -25,6 +25,7 @@ struct ConversationList: View {
     @ObservedObject private var library = ChatLibrary.shared
     @State private var allBooks = false
     @State private var collapsed: Set<String> = []
+    @State private var query = ""
     @State private var editMode: EditMode = .inactive
     @State private var picked: Set<UUID> = []
     @State private var pending: Set<UUID> = []
@@ -39,6 +40,8 @@ struct ConversationList: View {
     private struct Item: Identifiable {
         let key: ChatLibrary.Key
         let conversation: ChatConversation
+        /// Passage trouvé par la recherche ; vide sans recherche, ou si le titre suffit.
+        var excerpt = ""
         var id: UUID { conversation.id }
     }
 
@@ -68,9 +71,22 @@ struct ConversationList: View {
 
     private var generalItems: [Item] {
         guard showsGeneral else { return [] }
-        return (library.conversations[.free] ?? []).filter { !$0.isBlank || (general && $0.id == library.shown[.free]) }
-            .map { Item(key: .free, conversation: $0) }
+        return found((library.conversations[.free] ?? []).filter { !$0.isBlank || (general && $0.id == library.shown[.free]) }, in: .free)
     }
+
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// Conversations gardées par la recherche ; toutes sans recherche.
+    private func found(_ list: [ChatConversation], in key: ChatLibrary.Key) -> [Item] {
+        guard searching else { return list.map { Item(key: key, conversation: $0) } }
+        return list.compactMap { chat in
+            ChatSearch.excerpt(of: query, title: chat.shownTitle, messages: chat.messages.map(\.text))
+                .map { Item(key: key, conversation: chat, excerpt: $0) }
+        }
+    }
+
+    /// Une recherche montre ce qu'elle trouve, même dans un livre ou un dossier replié.
+    private func isCollapsed(_ id: String) -> Bool { !searching && collapsed.contains(id) }
 
     /// Clé de `collapsed` pour la section des chats généraux ; un livre ou un dossier y met son identifiant.
     private static let generalSection = "general"
@@ -84,8 +100,7 @@ struct ConversationList: View {
         for (key, list) in library.conversations {
             guard let id = key.documentId, showsAll || id == document?.id, !trashed.contains(id) else { continue }
             // Une conversation vide et sans titre donné n'apparaît que si elle est à l'écran.
-            let items = list.filter { !$0.isBlank || (id == document?.id && $0.id == library.shown[key]) }
-                .map { Item(key: key, conversation: $0) }
+            let items = found(list.filter { !$0.isBlank || (id == document?.id && $0.id == library.shown[key]) }, in: key)
             if let book = model.documents.first(where: { $0.id == id }) {
                 if book.capabilities.chat, !items.isEmpty { shown.append(Book(id: id, title: book.title, document: book, items: items)) }
             } else { deleted += items }
@@ -102,7 +117,8 @@ struct ConversationList: View {
     var body: some View {
         let books = books, chats = generalItems
         VStack(spacing: 0) {
-            bar(empty: books.isEmpty && chats.isEmpty)
+            bar(empty: books.isEmpty && chats.isEmpty && !searching)
+            PageSearchField(query: $query, prompt: "Chercher dans les conversations").padding(.horizontal, 16).padding(.bottom, 6)
             List(selection: $picked) {
                 if startsWithThisBook {
                     Picker("Conversations", selection: $allBooks) {
@@ -122,13 +138,13 @@ struct ConversationList: View {
                             .font(.footnote).foregroundStyle(.red)
                     }
                     Section {
-                        if !collapsed.contains(Self.generalSection) { generalRows(chats) }
+                        if !isCollapsed(Self.generalSection) { generalRows(chats) }
                     } header: { generalHeader(chats) }
                 }
-                if books.isEmpty, chats.isEmpty { Text("Aucune conversation.").foregroundStyle(.secondary) }
+                if books.isEmpty, chats.isEmpty { Text(searching ? "Aucun résultat." : "Aucune conversation.").foregroundStyle(.secondary) }
                 ForEach(books) { book in
                     Section {
-                        if !collapsed.contains(book.id) { ForEach(book.items) { item in
+                        if !isCollapsed(book.id) { ForEach(book.items) { item in
                             row(item, shown: book.id == document?.id && item.id == library.shown[item.key], canOpen: book.document != nil) {
                                 if let chosen = book.document { open(chosen, item.id) }
                             }
@@ -160,6 +176,7 @@ struct ConversationList: View {
                 if let deletingFolder { failure = library.editFolders { try library.deleteFolder(deletingFolder.id) } }
             }
         .onChange(of: allBooks) { _ in picked = [] }
+        .onChange(of: query) { _ in picked = [] }
         .task(id: showsAll) { if showsAll { unreadable = !library.openAll(modelID: ChatLibrary.defaultModelID) } }
     }
 
@@ -210,7 +227,7 @@ struct ConversationList: View {
                 Image(systemName: "bubble.left.and.bubble.right").frame(width: 27, height: 36).accessibilityHidden(true)
                 Text("Chats généraux").lineLimit(1)
                 Spacer()
-                Image(systemName: collapsed.contains(Self.generalSection) ? "chevron.right" : "chevron.down").font(.caption)
+                Image(systemName: isCollapsed(Self.generalSection) ? "chevron.right" : "chevron.down").font(.caption)
             }
             .contentShape(Rectangle())
         }
@@ -222,13 +239,16 @@ struct ConversationList: View {
     private func generalRows(_ chats: [Item]) -> some View {
         let byFolder = Dictionary(grouping: chats) { library.folder(of: $0.conversation)?.id }
         ForEach(library.folders(in: nil)) { folder in
-            let subfolders = library.folders(in: folder.id), own = byFolder[folder.id] ?? []
-            folderRow(folder, chats: own + subfolders.flatMap { byFolder[$0.id] ?? [] }, level: 0)
-            if !collapsed.contains(folder.id) {
+            // Pendant une recherche, un dossier sans résultat ne s'affiche pas.
+            let subfolders = library.folders(in: folder.id).filter { !searching || byFolder[$0.id] != nil }, own = byFolder[folder.id] ?? []
+            if !searching || !own.isEmpty || !subfolders.isEmpty {
+                folderRow(folder, chats: own + subfolders.flatMap { byFolder[$0.id] ?? [] }, level: 0)
+            }
+            if !isCollapsed(folder.id) {
                 ForEach(subfolders) { sub in
                     let inside = byFolder[sub.id] ?? []
                     folderRow(sub, chats: inside, level: 1)
-                    if !collapsed.contains(sub.id) { ForEach(inside) { generalRow($0, level: 2) } }
+                    if !isCollapsed(sub.id) { ForEach(inside) { generalRow($0, level: 2) } }
                 }
                 ForEach(own) { generalRow($0, level: 1) }
             }
@@ -258,7 +278,7 @@ struct ConversationList: View {
         HStack {
             Button { toggle(folder.id, hiding: chats) } label: {
                 HStack {
-                    Image(systemName: collapsed.contains(folder.id) ? "chevron.right" : "chevron.down").font(.caption).foregroundStyle(.secondary)
+                    Image(systemName: isCollapsed(folder.id) ? "chevron.right" : "chevron.down").font(.caption).foregroundStyle(.secondary)
                     Image(systemName: "folder").foregroundStyle(Atelier.Tint.ai)
                     Text(folder.name).lineLimit(1)
                     Spacer()
@@ -287,6 +307,7 @@ struct ConversationList: View {
 
     /// Replié : ce qu'on ne voit plus n'est plus sélectionné.
     private func toggle(_ id: String, hiding items: [Item]) {
+        guard !searching else { return }
         withAnimation { if collapsed.remove(id) == nil { collapsed.insert(id) } }
         picked.subtract(items.map(\.id))
     }
@@ -301,6 +322,7 @@ struct ConversationList: View {
             return
         }
         collapsed.subtract([Self.generalSection, folder?.id, folder?.parentId].compactMap { $0 })
+        query = ""
         onOpen(nil, id)
     }
 
@@ -310,6 +332,8 @@ struct ConversationList: View {
     }
 
     private func saveFolder(_ edit: FolderEdit?) {
+        // Un dossier neuf est vide : la recherche le cacherait.
+        if case .create = edit { query = "" }
         let name = String(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
         guard !name.isEmpty, let edit else { return }
         failure = library.editFolders {
@@ -335,7 +359,7 @@ struct ConversationList: View {
                 }
                 Text(book.title).lineLimit(1)
                 Spacer()
-                Image(systemName: collapsed.contains(book.id) ? "chevron.right" : "chevron.down").font(.caption)
+                Image(systemName: isCollapsed(book.id) ? "chevron.right" : "chevron.down").font(.caption)
             }
             .contentShape(Rectangle())
         }
@@ -354,6 +378,7 @@ struct ConversationList: View {
                     if let date = item.conversation.updatedAt { Text(date, format: .dateTime.day().month().year()) }
                 }
                 .font(.caption).foregroundStyle(.secondary)
+                if !item.excerpt.isEmpty { Text(verbatim: item.excerpt).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
             }
             Spacer()
             if shown { Image(systemName: "checkmark").foregroundStyle(Atelier.Tint.ai) }

@@ -466,7 +466,7 @@ struct RubyWebView: UIViewRepresentable {
         }
 
         /// Défilement du panneau à `y`, borné à son contenu.
-        private static func scroll(_ outer: UIScrollView, to y: CGFloat) {
+        static func scroll(_ outer: UIScrollView, to y: CGFloat) {
             let y = PanelScroll.clamped(y, content: outer.contentSize.height, viewport: outer.bounds.height,
                                         top: outer.adjustedContentInset.top, bottom: outer.adjustedContentInset.bottom)
             outer.setContentOffset(CGPoint(x: outer.contentOffset.x, y: y), animated: false)
@@ -548,8 +548,8 @@ struct RubyWebView: UIViewRepresentable {
         }
 
         /// Défilement du panneau qui contient la vue web (premier `UIScrollView` parent).
-        static func enclosingScrollView(of web: WKWebView) -> UIScrollView? {
-            var view = web.superview
+        static func enclosingScrollView(of inner: UIView) -> UIScrollView? {
+            var view = inner.superview
             while let current = view {
                 if let scroll = current as? UIScrollView { return scroll }
                 view = current.superview

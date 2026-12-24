@@ -66957,6 +66957,28 @@
           }
         }
       }
+    },
+    "Chercher dans les conversations": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chercher dans les conversations"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search conversations"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在对话中搜索"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

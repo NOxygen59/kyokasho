@@ -235,6 +235,8 @@ struct HomeContent {
     /// Accueil complet : pas de recherche, qui montre ses résultats sans défiler.
     let full: Bool
     let dashboardIcon: String
+    /// Temps lu aujourd'hui dans cet espace, écrit sous l'icône du tableau de bord.
+    let readToday: String
 
     let review: () -> Void
     let dictionary: () -> Void
@@ -312,11 +314,16 @@ struct HomeIcon: View {
     let label: String
     var framed = false
     var selected = false
+    /// Petit texte sous l'icône, dans la même place : la barre ne s'élargit pas.
+    var caption: String?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon).font(Atelier.font(16, weight: .semibold))
+            VStack(spacing: 2) {
+                Image(systemName: icon).font(Atelier.font(caption == nil ? 16 : 14, weight: .semibold))
+                if let caption { Text(verbatim: caption).font(Atelier.font(11, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6) }
+            }
                 .frame(width: 44, height: 44)
                 .foregroundStyle(selected ? skin.selectedInk : skin.ink)
                 .background { if selected { RoundedRectangle(cornerRadius: skin.radius, style: .continuous).fill(skin.selectedFill) } }
@@ -429,7 +436,8 @@ private struct HomeSystem: View {
             if let conversations = content.conversations {
                 HomeIcon(skin: skin, icon: "bubble.left.and.bubble.right", label: String(localized: "Conversations"), action: conversations)
             }
-            HomeIcon(skin: skin, icon: content.dashboardIcon, label: String(localized: "Tableau de bord"), action: content.dashboard)
+            HomeIcon(skin: skin, icon: content.dashboardIcon, label: String(localized: "Tableau de bord") + ", " + content.readToday,
+                     caption: content.readToday, action: content.dashboard)
                 .onDisappear(perform: content.dashboardGone)
             HomeIcon(skin: skin, icon: "trash", label: content.trashCount == 0
                      ? String(localized: "Corbeille") : String(localized: "Corbeille") + ", \(content.trashCount)", action: content.trash)

@@ -84,7 +84,8 @@ enum Atelier {
     static var label: Font { font(11, weight: .semibold).width(.expanded) }
     static var mono: Font { font(13, weight: .medium, design: .monospaced) }
     /// `Font.custom(_:size:)` suit déjà la taille de texte d'iOS (relative à `.body`) : rien à ajouter.
-    static let jp = Font.custom("HiraginoSans-W3", size: 17)
+    static let jp = jpFont()
+    static func jpFont(scale: CGFloat = 1) -> Font { Font.custom("HiraginoSans-W3", size: 17 * scale) }
 }
 
 // MARK: - Révision de l'apparence

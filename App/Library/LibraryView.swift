@@ -767,13 +767,18 @@ struct LibraryView: View {
     /// Icône du tableau de bord, ou cadenas pendant le retour de la bascule.
     private var dashboardIcon: String { ownerFlash.map { $0 ? "lock.open.fill" : "lock.fill" } ?? "chart.bar.fill" }
 
+    private var readingFilter: ReadingStats.Filter { space == .manga ? .manga : .study }
+
+    private func readToday(at now: Date) -> TimeInterval {
+        ReadingStats.time(on: now, sessions: readingTime.log.sessions, filter: readingFilter, now: now)
+    }
+
     /// Nouvelle présentation (maquette E3) : carte « Aujourd'hui » — minutes lues aujourd'hui, série en cours (mêmes
     /// calculs que le tableau de bord, `ReadingStats` sur 7 jours, espace affiché), puis le total d'avant.
     private var statsCardContent: some View {
         let now = Date()
-        let shown: ReadingStats.Filter = space == .manga ? .manga : .study
-        let stats = ReadingStats(sessions: readingTime.log.sessions, period: .week, filter: shown)
-        let today = ReadingStats.time(on: now, sessions: readingTime.log.sessions, filter: shown, now: now)
+        let stats = ReadingStats(sessions: readingTime.log.sessions, period: .week, filter: readingFilter)
+        let today = readToday(at: now)
         let time = readingTime.breakdown(documents: model.documents + model.trashedDocuments, at: now)
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -939,7 +944,7 @@ struct LibraryView: View {
             reviewCount: space == .manga || hideSession ? nil : review.counts.total, trashCount: model.trashedDocuments.count,
             notesCount: model.notesToReview, notesMark: AnyView(dueMark(model.noteDueBadge)),
             resume: hideSession ? [] : resumeItems, folders: folderLayout.tiles, monitor: monitorVisible,
-            full: search.isEmpty, dashboardIcon: dashboardIcon,
+            full: search.isEmpty, dashboardIcon: dashboardIcon, readToday: ReadingClock.format(readToday(at: Date())),
             review: { showReview = true }, dictionary: { showDictionary = true },
             lexicon: space == .study ? { showLexicon = true } : nil, notes: { ChatWindow.shared.notes = true },
             conversations: ownerUnlocked ? { ChatWindow.shared.listing = true } : nil,

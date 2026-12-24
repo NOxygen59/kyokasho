@@ -210,6 +210,8 @@ struct StudyTextTab: View {
     /// En-tête (E2, maquette E0) : une ligne Mis en forme / Brut / ✦, ⌕ et ⋯ ; champ de recherche dans la page
     /// affiché à la demande. Les corrections de l'IA sont dans le menu du moteur (bandeau retiré, recette 1.8.0).
     @State private var searchShown = false
+    /// Agrandissement du texte sans furigana, gardé d'une page à l'autre tant que le panneau reste ouvert.
+    @State private var textScale: CGFloat = 1
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -245,7 +247,8 @@ struct StudyTextTab: View {
                             FuriganaTextView(page: page, formatted: formatted, regions: regions, hoverReset: hoverReset) { handleLookup($0) }
                                 .id(formatted)
                         } else if formatted {
-                            FormattedOCRText(page: page, regions: regions)
+                            FormattedOCRText(page: page, regions: regions, scale: textScale)
+                                .background(TextPinch(scale: $textScale))
                         } else {
                             // Brut : une ligne par ligne lue, caractères douteux soulignés, appui long → corriger.
                             // C1.8 (audit du 09/11/2026) : `LazyVStack`, les lignes hors écran ne sont plus créées d'un
@@ -253,10 +256,11 @@ struct StudyTextTab: View {
                             LazyVStack(alignment: .leading, spacing: 7) {
                                 ForEach(Array(page.lines.enumerated()), id: \.offset) { index, line in
                                     Text(Self.marked(line))
-                                        .font(Atelier.jp)
+                                        .font(Atelier.jpFont(scale: textScale))
                                         .foregroundStyle(Atelier.textPrimary)
                                         .textSelection(.enabled)
                                         .frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(TextPinch.Block())
                                         .contextMenu {
                                             Button {
                                                 lineDraft = line.text
@@ -267,6 +271,7 @@ struct StudyTextTab: View {
                                         }
                                 }
                             }
+                            .background(TextPinch(scale: $textScale))
                         }
                         translationBlock(for: page.text)
                     default:
@@ -894,23 +899,25 @@ struct LayoutEnginePicker: View {
 struct FormattedOCRText: View {
     let page: OCRPage
     var regions: [OCRLayout.Region] = []
+    var scale: CGFloat = 1
     @State private var blocks: [OCRLayout.Block] = []
 
     var body: some View {
+        let jp = Atelier.jpFont(scale: scale)
         VStack(alignment: .leading, spacing: 12) {
             ForEach(blocks.indices, id: \.self) { i in
-                switch blocks[i] {
+                Group { switch blocks[i] {
                 case .heading(let level, let text):
-                    Text(text).font(Atelier.font(level == 1 ? 22 : 18, weight: .bold))
+                    Text(text).font(Atelier.font((level == 1 ? 22 : 18) * scale, weight: .bold))
                         .foregroundStyle(Atelier.textPrimary).padding(.top, i == 0 ? 0 : 6)
                 case .paragraph(let text):
-                    Text(text).font(Atelier.jp).lineSpacing(7).foregroundStyle(Atelier.textPrimary)
+                    Text(text).font(jp).lineSpacing(7 * scale).foregroundStyle(Atelier.textPrimary)
                 case .table(let rows):
                     Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
                         ForEach(rows.indices, id: \.self) { r in
                             GridRow {
                                 ForEach(rows[r].indices, id: \.self) { c in
-                                    Text(rows[r][c]).font(r == 0 ? Atelier.jp.bold() : Atelier.jp)
+                                    Text(rows[r][c]).font(r == 0 ? jp.bold() : jp)
                                         .padding(.horizontal, 8).padding(.vertical, 5)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                         .overlay(Rectangle().strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1)))
@@ -919,7 +926,8 @@ struct FormattedOCRText: View {
                         }
                     }
                     .foregroundStyle(Atelier.textPrimary)
-                }
+                } }
+                .background(TextPinch.Block())
             }
         }
         .textSelection(.enabled)
