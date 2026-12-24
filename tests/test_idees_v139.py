@@ -40,6 +40,8 @@ class IdeasTests(unittest.TestCase):
         popup = read("Dictionary/LookupPopup.swift")
         self.assertIn("} primaryAction: { session.back() }", popup)
         self.assertIn("session.back(to: index)", popup)
+        self.assertIn("!bubble.session.held, !bubble.session.canGoBack { closeBubble() }", read("Study/StudyPanel.swift"),
+                      "aller vers la liste ne ferme pas la bulle")
         self.assertIn("guard depth > 0, depth < stack.count else { return }", popup)
 
 

@@ -449,7 +449,8 @@ struct StudyTextTab: View {
                 .frame(width: frame.width, height: frame.height)
                 .onHover { inside in
                     bubble.session.isPointerOnWord = { inside }
-                    if inside { pointerInBubble = true } else if pointerInBubble, !bubble.session.held { closeBubble() }
+                    // Plusieurs mots ouverts : la liste de Retour dépasse de la bulle, y aller ne la ferme pas.
+                    if inside { pointerInBubble = true } else if pointerInBubble, !bubble.session.held, !bubble.session.canGoBack { closeBubble() }
                 }
                 .offset(x: frame.minX, y: frame.minY)
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.85, anchor: anchor).combined(with: .opacity))
