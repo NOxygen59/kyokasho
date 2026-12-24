@@ -132,7 +132,7 @@ class NewLayoutWiringTests(unittest.TestCase):
         review = source("Review/ReviewScreen.swift")
         self.assertIn("header(full: true)\n            header(full: false)", review)
         self.assertIn("kUpperCaseNumbersSelector", source("Design/Styles.swift"))
-        # Accueil Soul Eater : logos empilés en portrait, le logo officiel y tombait à moins de 80 points.
+        # Accueil Soul Eater : logos empilés en portrait, le logo officiel y tombait à 110 points de large.
         sceau = source("Library/SceauHome.swift")
         self.assertIn("SceauMasthead(stacked: !hasSide)", sceau)
         self.assertIn("stacked ? AnyLayout(VStackLayout(", sceau)

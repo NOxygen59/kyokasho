@@ -373,7 +373,7 @@ private struct SceauGallery: View {
 }
 
 private struct SceauMasthead: View {
-    /// Portrait : côte à côte, le logo officiel tombait à moins de 80 points de large.
+    /// Portrait : côte à côte, le logo officiel tombait à 110 points de large.
     let stacked: Bool
 
     var body: some View {
