@@ -12,6 +12,8 @@ import SwiftUI
 final class DefinitionTranslations: ObservableObject {
     static let shared = DefinitionTranslations()
     static let autoKey = "dictionary.autoTranslateFR"
+    /// Réglage « DeepL dans la fiche », actif par défaut.
+    static let shownKey = "dictionary.deeplInCard"
 
     /// Avis sur la traduction : 👍 validée, 👎 à revoir, ✏️ corrigée à la main (la correction remplace la traduction,
     /// pour toujours). Défini dans `DictionaryKit` (`TranslationReview`) : la règle de conservation d'un avis lors d'une
@@ -35,7 +37,7 @@ final class DefinitionTranslations: ObservableObject {
     }
 
     @Published private(set) var entries: [String: Entry] = [:]
-    /// Dernière écriture ratée, montrée dans le bloc « Français » de la fiche ; effacée dès qu'une écriture réussit.
+    /// Dernière écriture ratée, montrée sur la ligne DeepL du menu « Traduire » ; effacée dès qu'une écriture réussit.
     @Published private(set) var failure: String?
     private let file = KeptJSONFile<[String: Entry]>(url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("definition-translations.json"))
@@ -90,53 +92,64 @@ final class DefinitionTranslations: ObservableObject {
     }
 }
 
-/// Bloc « Français » posé dans la fiche du premier mot (sous son en-tête), dans la fenêtre du dictionnaire.
-/// Les boutons renvoient `{type:'fr', action}` (translate / like / dislike / edit) à `LookupPopup`.
-enum DefinitionTranslationHTML {
-    @MainActor static func block(entry: DefinitionTranslations.Entry?, hasKey: Bool, busy: Bool, error: String?) -> String {
-        func esc(_ s: String) -> String {
-            s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-                .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
+/// DeepL dans le menu « Traduire » : les définitions anglaises du premier mot, avec ton avis une fois traduites.
+struct DefinitionTranslationLine: View {
+    let term: TermResult
+    let busy: Bool
+    let error: String?
+    @Binding var correcting: Bool
+    let translate: () -> Void
+    @ObservedObject private var translations = DefinitionTranslations.shared
+    @ObservedObject private var deepl = DeepLService.shared
+
+    var body: some View {
+        let key = DefinitionTranslations.key(term), entry = translations.entry(for: term)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text(verbatim: "DeepL").font(Atelier.font(12, weight: .bold)).foregroundStyle(Atelier.Tint.ai)
+                if let entry {
+                    Text(verbatim: entry.text).font(Atelier.font(14)).foregroundStyle(Atelier.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 0) {
+                        icon("hand.thumbsup", "Bonne traduction", on: entry.status == .liked || entry.status == .edited) {
+                            translations.set(key, .init(text: entry.text, status: entry.status == .liked ? .machine : .liked, source: entry.source))
+                        }
+                        icon("hand.thumbsdown", "Mauvaise : corriger", on: entry.status == .disliked) {
+                            translations.set(key, .init(text: entry.text, status: .disliked, source: entry.source))
+                            correcting = true
+                        }
+                        icon("pencil", "Modifier") { correcting.toggle() }
+                    }
+                } else if busy {
+                    ProgressView().controlSize(.small)
+                    Text("Traduction…").font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
+                } else {
+                    Button(action: translate) { MenuPill { Text("Traduire les définitions").font(Atelier.font(13, weight: .semibold)) } }
+                        .disabled(!deepl.online).opacity(deepl.online ? 1 : 0.6)
+                    if !deepl.online { Text("Hors ligne").font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary) }
+                }
+            }
+            .frame(minHeight: 44)
+            if correcting, let entry {
+                TranslationField(text: entry.text) { text in
+                    correcting = false
+                    if !text.isEmpty { translations.set(key, .init(text: text, status: .edited)) }
+                }
+            }
+            ForEach([error, translations.failure].compactMap { $0 }, id: \.self) { Text(verbatim: $0).menuNote() }
         }
-        var h = "<div class=\"fr-tr\"><span class=\"fr-tag\">DeepL</span>"
-        if let entry {
-            let liked = entry.status == .liked || entry.status == .edited
-            h += "<span class=\"fr-text\">\(esc(entry.text))</span><span class=\"fr-act\">"
-            h += "<button data-fr=\"like\" class=\"\(liked ? "on" : "")\" title=\"\(String(localized: "Bonne traduction"))\">👍</button>"
-            h += "<button data-fr=\"dislike\" class=\"\(entry.status == .disliked ? "on" : "")\" title=\"\(String(localized: "Mauvaise : corriger"))\">👎</button>"
-            h += "<button data-fr=\"edit\" title=\"\(String(localized: "Modifier"))\">✏️</button></span>"
-        } else if busy {
-            h += "<span class=\"fr-text dim\">\(String(localized: "Traduction…"))</span>"
-        } else if hasKey {
-            h += "<button data-fr=\"translate\" class=\"fr-go\">\(String(localized: "Traduire en français"))</button>"
-        } else {
-            h += "<span class=\"fr-text dim\">\(String(localized: "Ajoute ta clé DeepL (Réglages → IA et texte des pages → Traduction en ligne) pour la traduction française."))</span>"
-        }
-        for error in [error, DefinitionTranslations.shared.failure].compactMap({ $0 }) { h += "<div class=\"fr-text dim\">\(esc(error))</div>" }
-        return h + "</div>"
+        .buttonStyle(PressScale())
     }
 
-    static let style = """
-    <style>
-    .fr-tr{margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:rgba(160,120,255,.12);display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;font-size:15px}
-    .fr-tag{font:700 11px -apple-system,sans-serif;color:#b79bff}
-    .fr-text{flex:1 1 200px} .fr-text.dim{opacity:.6;font-size:13px}
-    .fr-act button,.fr-go{border:none;border-radius:8px;background:rgba(255,255,255,.08);padding:3px 7px;font-size:14px;color:inherit}
-    .fr-act button.on{background:rgba(160,120,255,.45)} .fr-go{color:#b79bff;font-weight:600}
-    </style>
-    <script>
-    document.addEventListener('click',function(e){var b=e.target.closest('[data-fr]');if(!b)return;
-      e.stopPropagation();window.webkit.messageHandlers.kyokasho.postMessage({type:'fr',action:b.dataset.fr})},true);
-    </script>
-    """
-
-    /// Insère le bloc après le premier en-tête de mot (`</header>` du premier `<article class="term">`).
-    static func inject(_ block: String, into html: String) -> String {
-        guard let article = html.range(of: "<article class=\"term\""),
-              let header = html.range(of: "</header>", range: article.upperBound..<html.endIndex) else { return html }
-        var out = html
-        out.insert(contentsOf: block, at: header.upperBound)
-        if let body = out.range(of: "</body>") { out.insert(contentsOf: style, at: body.lowerBound) } else { out += style }
-        return out
+    private func icon(_ name: String, _ label: LocalizedStringKey, on: Bool = false, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Image(systemName: name).symbolVariant(on ? .fill : .none).font(Atelier.font(16))
+                .foregroundStyle(on ? Atelier.Tint.ai : Atelier.textSecondary)
+                .frame(width: 40, height: 44)
+                .background(on ? Atelier.Tint.ai.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: Atelier.corner(10)))
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

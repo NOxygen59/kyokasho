@@ -12,20 +12,16 @@ enum LookupMessage {
     case kanji(String)
     case audio(term: String, reading: String)
     case card(index: Int)
-    /// Bloc de traduction française : translate / like / dislike / edit.
-    case french(String)
-    /// Ligne « FR » d'un sens (`FrenchRow.script`) : go / stop / pick / open / pen / unpen / write / book.
-    case word(row: String, action: String, text: String)
+    /// Mot français gardé, touché sous son sens (`FrenchRow.script`) : ouvre le menu « Traduire ».
+    case translate
 }
 
 /// Vue web des définitions. Pas de JavaScript venant des dictionnaires (seulement notre script),
 /// pas de chargement réseau sauf les liens que tu touches (ouverts dans Safari).
 struct LookupWebView: UIViewRepresentable {
-    /// Page sans le bloc DeepL : tant qu'elle ne change pas, rien n'est rechargé (position et saisie en cours restent).
+    /// Tant qu'elle ne change pas, rien n'est rechargé : la position reste.
     let html: String
-    /// Bloc DeepL (`DefinitionTranslationHTML.block`), remplacé sur place quand sa traduction arrive.
-    var block: String?
-    /// Lignes « FR » (identifiant → contenu), posées sans recharger la page.
+    /// Mots français gardés (identifiant → contenu), posés sans recharger la page.
     var rows: [String: String] = [:]
     /// Rangs des résultats qui ont déjà une carte.
     var carded: [Int] = []
@@ -60,14 +56,12 @@ struct LookupWebView: UIViewRepresentable {
         let coordinator = context.coordinator
         // Avant le chargement : la vue montre encore la page quittée.
         let returning = coordinator.scroll.show(page, leavingAt: view.scrollView.contentOffset.y + view.scrollView.adjustedContentInset.top)
-        // Bloc apparu ou disparu : sa place n'existe pas (ou plus) dans la page.
         // Retour depuis le même mot, touché dans son propre exemple : même HTML, mais une position à rendre.
-        if returning || coordinator.lastHTML != html || (coordinator.block == nil) != (block == nil) {
+        if returning || coordinator.lastHTML != html {
             load(in: view, coordinator)
-        } else if coordinator.rows != rows || coordinator.block != block || coordinator.carded != carded {
+        } else if coordinator.rows != rows || coordinator.carded != carded {
             coordinator.rows = rows
             coordinator.carded = carded
-            coordinator.block = block
             coordinator.showRows(in: view)
         }
     }
@@ -76,7 +70,6 @@ struct LookupWebView: UIViewRepresentable {
         coordinator.lastHTML = html
         coordinator.rows = rows
         coordinator.carded = carded
-        coordinator.block = block
         coordinator.reloads = 0
         coordinator.load(in: view)
     }
@@ -91,7 +84,6 @@ struct LookupWebView: UIViewRepresentable {
         var lastHTML = ""
         var rows: [String: String] = [:]
         var carded: [Int] = []
-        var block: String?
         var reloads = 0
         var scroll = PageScroll()
         /// Dernier chargement demandé : la fin d'un chargement remplacé ne consomme pas la position attendue.
@@ -113,11 +105,7 @@ struct LookupWebView: UIViewRepresentable {
             case "kanji": if let c = body["character"] as? String { onMessage(.kanji(c)) }
             case "audio": onMessage(.audio(term: body["term"] as? String ?? "", reading: body["reading"] as? String ?? ""))
             case "card": if let i = body["index"] as? Int { onMessage(.card(index: i)) }
-            case "fr": if let a = body["action"] as? String { onMessage(.french(a)) }
-            case "word":
-                if let row = body["row"] as? String, let action = body["action"] as? String {
-                    onMessage(.word(row: row, action: action, text: body["text"] as? String ?? ""))
-                }
+            case "translate": onMessage(.translate)
             default: break
             }
         }
@@ -125,12 +113,12 @@ struct LookupWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             Diagnostics.log("Navigation terminée", "lookup-web")
             showRows(in: webView)
-            // Après `showRows` : les lignes « FR » changent la hauteur de la page.
+            // Après `showRows` : les mots gardés changent la hauteur de la page.
             if navigation === self.navigation, let y = scroll.loaded() { webView.evaluateJavaScript("window.scrollTo(0,\(y))") }
         }
 
         func load(in view: WKWebView) {
-            navigation = view.loadHTMLString(block.map { DefinitionTranslationHTML.inject($0, into: lastHTML) } ?? lastHTML, baseURL: nil)
+            navigation = view.loadHTMLString(lastHTML, baseURL: nil)
         }
 
         /// À la fin de chaque chargement, puis à chaque changement.
@@ -139,7 +127,7 @@ struct LookupWebView: UIViewRepresentable {
             func js<Value: Encodable>(_ value: Value) -> String {
                 (try? JSONEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? "null"
             }
-            view.evaluateJavaScript("window.kyoFR&&kyoFR(\(js(rows)),\(js(block)),\(js(carded)))")
+            view.evaluateJavaScript("window.kyoFR&&kyoFR(\(js(rows)),\(js(carded)))")
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

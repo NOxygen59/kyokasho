@@ -43,7 +43,7 @@ class FrenchLookupWiringTests(unittest.TestCase):
         self.assertIn("var hasLookupDictionaries: Bool", model)
         popup = (ROOT / "App/Dictionary/LookupPopup.swift").read_text(encoding="utf-8")
         self.assertNotIn("hasTermDictionaries", popup)
-        self.assertEqual(popup.count("dictionaryModel.hasLookupDictionaries"), 2)
+        self.assertEqual(popup.count("dictionaryModel.hasLookupDictionaries"), 1)
         self.assertIn("find: { try $0.findFrenchTerms($1, options: $2) }", model)
 
 

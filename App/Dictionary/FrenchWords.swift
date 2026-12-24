@@ -50,72 +50,140 @@ final class FrenchWords: ObservableObject {
     }
 }
 
-/// Ligne « FR » hors de la page web : mot sans dictionnaire, sans résultat ou sans sens anglais, et kanji.
+/// Un sens dans le menu « Traduire » : demander, choisir une des propositions ou écrire la sienne.
 struct FrenchWordLine: View {
+    let title: String
+    /// Le sens anglais ; vide pour le mot lui-même.
+    var gloss = ""
     let row: FrenchRow
-    /// Mêmes gestes que dans la page (`FrenchRow.script`).
+    let kept: String?
+    /// `false` : aucun traducteur installé, seul le crayon reste.
+    let canAsk: Bool
+    /// `go`, `stop`, `pick`, `pen`, `unpen`, `write` (`LookupSession.act`) et `book`, à la fiche.
     let act: (_ action: String, _ text: String) -> Void
     @State private var writing = false
-    @State private var draft = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Text(verbatim: "FR").font(Atelier.font(11, weight: .bold)).foregroundStyle(Atelier.Tint.ai)
-                    .padding(.horizontal, 7).padding(.vertical, 3)
-                    .background(Atelier.Tint.ai.opacity(0.16), in: RoundedRectangle(cornerRadius: Atelier.corner(6)))
-                if writing {
-                    TextField("Ta traduction", text: $draft).textFieldStyle(.roundedBorder)
-                        .textInputAutocapitalization(.never).onSubmit(write)
-                    Button("OK", action: write)
-                } else {
-                    ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { choices } }
+                (Text(verbatim: title).bold().foregroundColor(Atelier.textPrimary) + Text(verbatim: gloss.isEmpty ? "" : " · \(gloss)"))
+                    .font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if row == .busy {
+                    ProgressView().controlSize(.small)
+                    Text("Traduction…").font(Atelier.font(13)).foregroundStyle(Atelier.Tint.ai)
+                    Button { act("stop", "") } label: { MenuPill { Image(systemName: "xmark") } }.accessibilityLabel("Annuler")
+                } else if choices.isEmpty {
+                    if canAsk {
+                        Button { act("go", "") } label: { MenuPill { note == nil ? Text("Traduire") : Text("Réessayer") } }
+                    }
+                    tools
                 }
             }
-            if case .choices(_, _, let note?) = row { Text(verbatim: note).font(.footnote).foregroundStyle(Atelier.textSecondary) }
+            .frame(minHeight: 44)
+            if !choices.isEmpty || !old.isEmpty {
+                FlowLayout(spacing: 8) {
+                    ForEach(old, id: \.self) { pill($0, String(localized: "déjà choisi")) }
+                    ForEach(choices, id: \.self) { pill($0.text, FrenchRow.source($0)) }
+                    if !choices.isEmpty { tools }
+                }
+                .padding(.bottom, 6)
+            }
+            if let note { Text(verbatim: note).menuNote() }
+            if let kept, !choices.contains(where: { $0.text == kept }) {
+                (Text("Ta traduction :") + Text(verbatim: " \(kept)").bold().foregroundColor(Atelier.textPrimary)).menuNote()
+            }
+            if writing {
+                TranslationField(text: kept ?? "") { text in
+                    writing = false
+                    act(text.isEmpty ? "unpen" : "write", text)
+                }
+            }
         }
-        .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Atelier.Tint.ai)
-        .padding(.horizontal, 14).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(PressScale())
         .onChange(of: row) { _ in writing = false }
     }
 
-    @ViewBuilder
-    private var choices: some View {
-        switch row {
-        case .ask(let old):
-            ForEach(old, id: \.self) { chip($0, "✓") }
-            ask
-        case .busy:
-            ProgressView().controlSize(.small)
-            Text("Traduction…").foregroundStyle(Atelier.textSecondary)
-            Button { act("stop", "") } label: { Image(systemName: "xmark") }.accessibilityLabel("Annuler")
-        case .choices(let list, let selected, _):
-            if let selected, !list.contains(where: { $0.text == selected }) { chip(selected, "✎", selected: true) }
-            ForEach(list, id: \.self) { chip($0.text, FrenchRow.source($0), selected: $0.text == selected) }
-            if list.isEmpty { ask }
-            Button { draft = ""; writing = true; act("pen", "") } label: { Image(systemName: "pencil") }.accessibilityLabel("Écrire ma traduction")
-        case .kept(let text, let lookup):
-            Button { act("open", "") } label: { Label(text, systemImage: "checkmark").font(.headline) }
-            if lookup {
-                Button { act("book", "") } label: { Image(systemName: "book.closed") }
+    private var choices: [KeptWord.Choice] { if case .choices(let list, _) = row { return list } else { return [] } }
+    private var note: String? { if case .choices(_, let note) = row { return note } else { return nil } }
+    private var old: [String] { if case .ask(let old) = row { return old } else { return [] } }
+
+    private var tools: some View {
+        HStack(spacing: 8) {
+            Button {
+                writing.toggle()
+                act(writing ? "pen" : "unpen", "")
+            } label: { MenuPill { Image(systemName: "pencil") } }
+                .accessibilityLabel("Écrire ma traduction")
+            if let kept, FrenchRow.isSingleWord(kept) {
+                Button { act("book", "") } label: { MenuPill { Image(systemName: "book.closed") } }
                     .accessibilityLabel("Consulter le dictionnaire français")
             }
         }
     }
 
-    private var ask: some View { Button("Traduire") { act("go", "") } }
-
-    @ViewBuilder
-    private func chip(_ text: String, _ source: String, selected: Bool = false) -> some View {
-        let label = HStack(spacing: 5) { Text(verbatim: text); Text(verbatim: source).font(.caption2).foregroundStyle(Atelier.textSecondary) }
-        if selected { Button { act("pick", text) } label: { label }.buttonStyle(.borderedProminent) } else { Button { act("pick", text) } label: { label } }
-    }
-
-    private func write() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        writing = false
-        act(text.isEmpty ? "unpen" : "write", text)
+    /// Proposition et, dessous, la question qui l'a donnée.
+    private func pill(_ text: String, _ source: String) -> some View {
+        let selected = text == kept
+        return Button { act("pick", text) } label: {
+            VStack(spacing: 3) {
+                HStack(spacing: 5) {
+                    Text(verbatim: text).fontWeight(selected ? .semibold : .regular)
+                    if selected { Image(systemName: "checkmark").font(Atelier.font(13, weight: .bold)) }
+                }
+                // La bulle laisse 332 points au menu : une longue expression se coupe au lieu d'en sortir.
+                .font(Atelier.font(15)).foregroundStyle(Atelier.textPrimary).lineLimit(1).frame(maxWidth: 290)
+                .padding(.horizontal, 14).padding(.vertical, 4).frame(minHeight: 34)
+                .background(selected ? Atelier.Tint.ai.opacity(0.28) : Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(17)))
+                .overlay(RoundedRectangle(cornerRadius: Atelier.corner(17)).strokeBorder(Atelier.Tint.ai.opacity(selected ? 1 : 0.45), lineWidth: Atelier.border(1)))
+                Text(verbatim: source).font(Atelier.font(11)).foregroundStyle(Atelier.textSecondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 #endif
+
+/// Petit bouton du menu « Traduire » : 34 points dessinés, 44 à toucher.
+struct MenuPill<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content.font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.Tint.ai)
+            .padding(.horizontal, 14).frame(minHeight: 34)
+            .background(Atelier.Tint.ai.opacity(0.15), in: Capsule())
+            .frame(minHeight: 44).contentShape(Rectangle())
+    }
+}
+
+/// Saisie d'une traduction, clavier ouvert tout de suite.
+struct TranslationField: View {
+    @State var text: String
+    let done: (String) -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            TextField("Ta traduction", text: $text)
+                .textInputAutocapitalization(.never).focused($focused).onSubmit(finish)
+                .font(Atelier.font(16)).foregroundStyle(Atelier.textPrimary)
+                .padding(.horizontal, 10).frame(minHeight: 44)
+                .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(10)))
+                .overlay(RoundedRectangle(cornerRadius: Atelier.corner(10)).strokeBorder(Atelier.Tint.ai, lineWidth: Atelier.border(1.5)))
+            Button(action: finish) { MenuPill { Text("OK") } }
+        }
+        .padding(.bottom, 4)
+        .onAppear { focused = true }
+    }
+
+    private func finish() { done(text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+}
+
+extension Text {
+    /// Phrase du menu « Traduire » : raison, rappel ou erreur.
+    func menuNote() -> some View {
+        font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
+            .fixedSize(horizontal: false, vertical: true).padding(.vertical, 4)
+    }
+}

@@ -329,7 +329,7 @@ struct StudyTextTab: View {
         .onChange(of: reader.focusSource) { _ in closeBubble(pageChanged: true) }
         .sheet(item: $presentedLookup, onDismiss: { lookup?.clear() }) { lookup in
             // Fenêtre compacte du dictionnaire (mot touché dans le texte à furigana).
-            LookupPopup(session: lookup, added: review.keys, showsWordCard: true, onAddCard: { term in
+            LookupPopup(session: lookup, added: review.keys, onAddCard: { term in
                 model.review.add(term, sentence: reader.ocrPage?.lines.first { $0.text.contains(term.matchedText) }?.text,
                                  source: "\(reader.document.title) · p. \(reader.document.pageLabel(reader.focusSource))",
                                  image: nil, documentId: reader.document.id, page: reader.focusSource,
@@ -429,25 +429,18 @@ struct StudyTextTab: View {
                 // La bulle « sort » du mot : ancre de l'animation sur le mot, en haut ou en bas selon le placement.
                 let anchor = UnitPoint(x: frame.width > 0 ? min(max((word.midX - frame.minX) / frame.width, 0), 1) : 0.5,
                                        y: frame.minY >= word.maxY ? 0 : 1)
-                LookupPopup(session: bubble.session, added: review.keys, showsWordCard: true, onAddCard: { term in
+                LookupPopup(session: bubble.session, added: review.keys, onAddCard: { term in
                     model.review.add(term, sentence: reader.ocrPage?.lines.first { $0.text.contains(term.matchedText) }?.text,
                                      source: "\(reader.document.title) · p. \(reader.document.pageLabel(reader.focusSource))",
                                      image: nil, documentId: reader.document.id, page: reader.focusSource,
                                      dictionary: model.dictionary)
-                }, compact: true, library: model, close: { closeBubble() })
+                }, compact: true, library: model, expand: {
+                    let session = bubble.session
+                    closeBubble(keepSession: true)
+                    session.isPointerOnWord = { true }
+                    presentedLookup = session
+                }, close: { closeBubble() })
                 .environmentObject(model.dictionary)
-                .overlay(alignment: .bottomTrailing) {
-                    Button {
-                        let session = bubble.session
-                        closeBubble(keepSession: true)
-                        session.isPointerOnWord = { true }
-                        presentedLookup = session
-                    } label: {
-                        Label("Agrandir", systemImage: "arrow.up.left.and.arrow.down.right").font(.caption.weight(.semibold))
-                    }
-                    .buttonStyle(.borderedProminent).tint(Atelier.Tint.japanese).controlSize(.small)
-                    .padding(8)
-                }
                 .frame(width: frame.width, height: frame.height)
                 .onHover { inside in
                     bubble.session.isPointerOnWord = { inside }

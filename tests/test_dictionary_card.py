@@ -35,6 +35,26 @@ class DictionaryCardTests(unittest.TestCase):
         translate = popup.split("func translateFrench(", 1)[1]
         self.assertLess(translate.index("guard !Task.isCancelled"), translate.index("translateErrors[key] = error"))
 
+    def test_opening_the_menu_starts_nothing(self):
+        popup = read("App/Dictionary/LookupPopup.swift")
+        opened = popup.split("@Published var menuOpen = false {", 1)[1].split("\n    }\n", 1)[0]
+        row = popup.split("private var translateRow", 1)[1].split("\n    }\n", 1)[0]
+        for part in (opened, row):
+            self.assertNotRegex(part, r"\bask\(|\bact\(|translateFrench\(")
+        # Un autre mot le referme ; replié, il ne retient ni le survol ni Maj.
+        stack = popup.split("var stack: [Page]", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("if pageID != page { menuOpen = false }", stack)
+        self.assertIn("return menuOpen && (", popup.split("var held: Bool", 1)[1].split("\n    }\n", 1)[0])
+
+    def test_deepl_waits_for_the_network_and_its_setting(self):
+        popup = read("App/Dictionary/LookupPopup.swift")
+        self.assertIn("guard showsDeepL, let term", popup.split("var deepLTerm: TermResult?", 1)[1].split("\n    }\n", 1)[0])
+        self.assertIn("guard autoTranslate, deepl.hasKey, deepl.online, let term = deepLTerm", popup)
+        line = read("App/Dictionary/DefinitionTranslation.swift").split("struct DefinitionTranslationLine", 1)[1]
+        # Hors ligne, seule la demande est grisée : une traduction gardée se lit avant ce test.
+        self.assertLess(line.index("if let entry {"), line.index(".disabled(!deepl.online)"))
+        self.assertIn("@AppStorage(DefinitionTranslations.shownKey)", read("App/Dictionary/DictionaryViews.swift"))
+
     def test_missing_audio_is_said(self):
         popup = read("App/Dictionary/LookupPopup.swift")
         # Les deux boutons Écouter passent par `handle`, qui répond et ne retient pas la fiche.

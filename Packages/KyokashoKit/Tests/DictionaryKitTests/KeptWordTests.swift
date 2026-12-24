@@ -4,7 +4,7 @@
 import XCTest
 @testable import DictionaryKit
 
-/// Ligne « FR » (AV-UX-C-17) : un sens, une ligne ; rien si le français existe ; rien d'appliqué sans un toucher.
+/// Traduction mot à mot (AV-UX-C-17) : un sens, une ligne ; rien d'appliqué sans un toucher.
 final class KeptWordTests: XCTestCase {
     /// Même forme que Jitendex : un nœud `glossary` par sens, puis des exemples et des renvois qui n'en sont pas.
     private let jitendex = #"""
@@ -38,12 +38,6 @@ final class KeptWordTests: XCTestCase {
         XCTAssertNotEqual(place("five")?.sense, place("six")?.sense)
     }
 
-    func testNameOnlyWordHasNothingToTranslate() {
-        XCTAssertTrue(EnglishSenses.isOnlyName(term([("JMnedict [2026-11-03]", #"["Tanaka"]"#)])))
-        XCTAssertFalse(EnglishSenses.isOnlyName(term([("JMnedict [x]", #"["Tanaka"]"#), ("Autre", #"["paddy"]"#)])))
-        XCTAssertFalse(EnglishSenses.isOnlyName(term([])))
-    }
-
     /// Glose de deux lettres : gardée pour un dictionnaire connu comme anglais, jamais devinée ailleurs.
     func testShortGlossOfAnEnglishDictionary() {
         XCTAssertEqual(EnglishSenses.places(in: [term([("Jitendex.org [x]", #"["up"]"#)])]).map(\.question), ["up"])
@@ -51,14 +45,37 @@ final class KeptWordTests: XCTestCase {
         XCTAssertEqual(EnglishSenses.places(in: [term([("Jitendex.org [x]", #"["上"]"#)])]), [])
     }
 
-    func testNoLineWhenFrenchExistsNorForNamesOrJapanese() {
+    /// Un dictionnaire français répond : les sens anglais restent à traduire, le français n'est pas pris pour de l'anglais.
+    func testFrenchDictionaryKeepsTheEnglishSenses() {
         for title in ["JMdict (French) [2026-11-03]", "Lexique du design d'intérieur (Wikipédia, Wiktionnaire)", "wty-ja-fr", "Dictionnaire français"] {
-            XCTAssertEqual(EnglishSenses.places(in: [term([("Jitendex.org [x]", jitendex), (title, #"["ennui"]"#)])]), [], title)
+            let terms = [term([(title, #"["ennui profond"]"#), ("Jitendex.org [x]", jitendex)])]
+            XCTAssertEqual(EnglishSenses.places(in: terms).map(\.sense.text), ["trouble; bother", "care"], title)
+            XCTAssertEqual(EnglishSenses.french(in: terms), "ennui profond", title)
         }
+        XCTAssertNil(EnglishSenses.french(in: [term([("Jitendex.org [x]", jitendex)])]))
+    }
+
+    func testNoSenseForNamesNorJapanese() {
         XCTAssertFalse(EnglishSenses.isFrench(title: "Jitendex.org [2026-10-03]"))
         XCTAssertEqual(EnglishSenses.places(in: [term([("JMnedict [x]", #"["Mendou (surname)"]"#)])]), [])
         XCTAssertEqual(EnglishSenses.places(in: [term([("大辞林", #"["手間がかかること"]"#)])]), [])
         XCTAssertEqual(EnglishSenses.places(in: []), [])
+    }
+
+    /// Un kanji a sa question anglaise, et son mot gardé garde la même clé qu'avant.
+    func testKanjiIsAskedFromItsEnglishMeanings() {
+        func kanji(_ entries: [(title: String, meanings: [String])]) -> KanjiResult {
+            KanjiResult(character: "天", entries: entries.map {
+                .init(dictionaryTitle: $0.title, onyomi: [], kunyomi: [], meanings: $0.meanings, stats: [:], tags: [])
+            }, frequencies: [])
+        }
+        let both = kanji([("KANJIDIC (French)", ["cieux", "ciel"]), ("KANJIDIC (English)", ["heavens", "sky"])])
+        let places = EnglishSenses.places(in: both)
+        XCTAssertEqual(places.map(\.question), ["heavens, sky"])
+        XCTAssertEqual(places.first?.sense, KeptWord.Sense(expression: "天"))
+        XCTAssertEqual(EnglishSenses.french(in: both), "cieux, ciel")
+        XCTAssertTrue(GlossaryRenderer().page(kanji: both).contains("data-def=\"0-1\""), "place du mot gardé (\(places.first?.id ?? ""))")
+        XCTAssertEqual(EnglishSenses.places(in: kanji([("KANJIDIC (French)", ["cieux"])])), [])
     }
 
     /// 人気 (にんき, ひとけ) : deux lectures, deux sens distincts ; un autre mot plus court n'a pas de ligne.
@@ -74,7 +91,7 @@ final class KeptWordTests: XCTestCase {
     func testChoicesPutEnglishFirstAndMergeEqualAnswers() {
         XCTAssertEqual(KeptWord.choices(english: "linteau", japanese: "duck").map(\.text), ["linteau", "duck"])
         XCTAssertEqual(KeptWord.choices(english: "plafond", japanese: "plafond"), [.init(text: "plafond", english: true, japanese: true)])
-        XCTAssertEqual(KeptWord.choices(english: nil, japanese: "plafond").map(FrenchRow.source), ["日"])
+        XCTAssertEqual(KeptWord.choices(english: nil, japanese: "plafond").map(FrenchRow.source), ["d’après le japonais"])
         XCTAssertEqual(KeptWord.choices(english: nil, japanese: nil), [])
     }
 
@@ -88,13 +105,11 @@ final class KeptWordTests: XCTestCase {
         XCTAssertEqual(KeptWord.orphans(of: new, shown: [new, old], in: words), [])
     }
 
-    func testRowEscapesTextAndMarksTheKeptWord() {
-        let row = FrenchRow.choices([.init(text: "<b>\"x\"</b>", english: true, japanese: false)], selected: "à moi", note: "<i>")
-        XCTAssertFalse(row.html.contains("<b>\"x"))
-        XCTAssertFalse(row.html.contains("<em><i>"))
-        XCTAssertTrue(row.html.contains("class=\"on\" data-v=\"à moi\""), "un mot écrit à la main reste visible parmi les choix")
-        XCTAssertTrue(FrenchRow.kept("linteau", lookup: true).html.contains("data-w=\"book\""))
-        XCTAssertFalse(FrenchRow.kept("date de livraison", lookup: FrenchRow.isSingleWord("date de livraison")).html.contains("data-w=\"book\""))
+    func testKeptWordIsEscapedInThePage() {
+        XCTAssertTrue(FrenchRow.kept("<b>\"x\"</b>").contains("&lt;b&gt;"))
+        XCTAssertFalse(FrenchRow.kept("<b>\"x\"</b>").contains("<b>\"x"))
+        XCTAssertTrue(FrenchRow.isSingleWord("linteau"))
+        XCTAssertFalse(FrenchRow.isSingleWord("date de livraison"))
     }
 
     func testKeptWordsComeFirstOnTheCard() {

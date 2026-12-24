@@ -59,11 +59,11 @@ public struct GlossaryRenderer: Sendable {
         if !kanji.frequencies.isEmpty {
             html += "<div class=\"freqs\">" + kanji.frequencies.map { "<span class=\"freq\"><b>\(escape($0.dictionaryTitle))</b> \(escape($0.display))</span>" }.joined() + "</div>"
         }
-        for e in kanji.entries {
+        for (rank, e) in kanji.entries.enumerated() {
             html += "<section class=\"dict\"><div class=\"dict-title\">\(escape(e.dictionaryTitle))</div>"
             if !e.onyomi.isEmpty { html += "<div class=\"readings\"><span class=\"label\">音</span>\(e.onyomi.map { "<span class=\"on\">\(escape($0))</span>" }.joined())</div>" }
             if !e.kunyomi.isEmpty { html += "<div class=\"readings\"><span class=\"label\">訓</span>\(e.kunyomi.map { "<span class=\"kun\">\(escape($0))</span>" }.joined())</div>" }
-            if !e.meanings.isEmpty { html += "<ol class=\"gloss\">" + e.meanings.map { "<li>\(escape($0))</li>" }.joined() + "</ol>" }
+            if !e.meanings.isEmpty { html += "<div data-def=\"0-\(rank)\"><ol class=\"gloss\">" + e.meanings.map { "<li>\(escape($0))</li>" }.joined() + "</ol></div>" }
             if !e.stats.isEmpty {
                 html += "<table class=\"stats\">" + e.stats.sorted { $0.key < $1.key }.map { "<tr><th>\(escape($0.key))</th><td>\(escape($0.value))</td></tr>" }.joined() + "</table>"
             }
@@ -345,15 +345,14 @@ public struct GlossaryRenderer: Sendable {
 
     /// Affichage compact de la bulle de la fenêtre OCR (RET-047, #71) : mot plus petit, et ni accents, ni fréquences,
     /// ni IPA, ni noms de dictionnaires, ni étiquettes, pour voir les définitions sans faire défiler. `html` en tête
-    /// de sélecteur : ces règles passent aussi devant le style du bloc de traduction, ajouté plus loin dans la page.
+    /// de sélecteur : ces règles passent devant celles d'origine.
     public static let compactCSS = """
         html body{padding:8px 12px 48px}
         html article.term{padding:6px 0 10px}
         html .headword{font-size:1.3em;line-height:1.35}
-        html .btn{width:28px;height:28px;font-size:13px}
+        html .btn{width:28px;height:28px;font-size:13px} html .btn::after{inset:-8px -5px}
         html .freqs,html .pitches,html .ipa,html .dict-title,html .tags{display:none}
         html section.dict{margin-top:4px}
-        html .fr-tr{margin:4px 0;padding:5px 8px;font-size:14px}
         """
 
     /// Ajoute `compactCSS` à une page déjà rendue (fin du `<head>`).
@@ -367,8 +366,17 @@ public struct GlossaryRenderer: Sendable {
     /// Préfixe chaque sélecteur du CSS d'un dictionnaire pour qu'il ne touche que ses définitions.
     static func scopeCSS(_ css: String, dictionary: String) -> String {
         let prefix = "[data-dictionary=\"\(dictionary.replacingOccurrences(of: "\"", with: "\\\""))\"]"
+        // Une règle va jusqu'à son accolade fermante : Jitendex en imbrique (`li{… & ul{…}}`), et couper à la première
+        // laissait la règle ouverte, qui avalait toutes les suivantes.
+        var blocks: [Substring] = [], start = css.startIndex, depth = 0
+        for i in css.indices {
+            if css[i] == "{" { depth += 1 } else if css[i] == "}" {
+                depth = max(depth - 1, 0)
+                if depth == 0 { blocks.append(css[start..<i]); start = css.index(after: i) }
+            }
+        }
         var out = ""
-        for block in css.components(separatedBy: "}") {
+        for block in blocks {
             guard let brace = block.firstIndex(of: "{") else { continue }
             let selectors = block[..<brace].trimmingCharacters(in: .whitespacesAndNewlines)
             let rules = block[block.index(after: brace)...]
@@ -439,6 +447,8 @@ public struct GlossaryRenderer: Sendable {
         return 299 * color.r + 587 * color.g + 114 * color.b > 128_000
     }
 
+    /// Écouter et Carte du premier mot sont dans l'en-tête de la fiche (`LookupPopup`) : masqués ici. Les autres
+    /// résultats gardent les leurs, avec une zone de toucher de 44 points plus large que le dessin.
     static let baseCSS = """
         :root{color-scheme:dark;--fg:rgba(255,255,255,.94);--fg2:rgba(255,255,255,.58);--fg3:rgba(255,255,255,.36);
         --bg:#1b1d22;--bg2:#262931;--line:rgba(255,255,255,.08);--jp:#ff6154;--read:#4fd1c4;--ann:#f7ba3b;--ai:#9e8fff}
@@ -451,8 +461,9 @@ public struct GlossaryRenderer: Sendable {
         .headword rt{font-size:.42em;color:var(--fg2);font-family:"Hiragino Sans",sans-serif}
         .headword .reading{font-size:.6em;color:var(--fg2);margin-left:10px}
         a.k{color:inherit;text-decoration:none;border-bottom:1px dotted var(--fg3)}
-        .actions{display:flex;gap:6px;padding-top:6px}
-        .btn{border:none;border-radius:9px;background:var(--bg2);color:var(--fg);width:34px;height:34px;font-size:15px}
+        .actions{display:flex;gap:10px;padding-top:6px} article.term[data-index="0"] .actions{display:none}
+        .btn::after{content:"";position:absolute;inset:-5px}
+        .btn{position:relative;border:none;border-radius:9px;background:var(--bg2);color:var(--fg);width:34px;height:34px;font-size:15px}
         .btn.card{background:var(--ann);color:#111;font-weight:700}
         .btn.playing{background:var(--read);color:#111}
         .inflection{font-size:.8em;color:var(--fg2);margin:2px 0 6px}
