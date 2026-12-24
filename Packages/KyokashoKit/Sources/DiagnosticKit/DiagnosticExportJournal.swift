@@ -19,7 +19,7 @@ struct DiagnosticExportJournal {
         "dictionnaire_catalogue", "dictionnaire_import", "dictionnaire_fourni", "catalogue_index",
         "catalogue_telechargement", "catalogue_import",
         // E4 L7–L9 : lancement, notes, rappels, lecteur.
-        "lancement", "lancement_base", "lancement_restauration_bloquee", "note_creation", "note_enregistrement",
+        "lancement", "lancement_base", "lancement_restauration_bloquee", "film_lancement", "note_creation", "note_enregistrement",
         "note_enregistrement_echec", "note_suppression", "rappels_lecture_base", "rappels_programmation",
         "rappels_autorisation", "rappels_ajouts", "lecteur_ouverture", "lecteur_construction", "egalisation_cache",
         "egalisation_aucune", "egalisation_repli", "egalisation_regeneree", "egalisation_preparee",
