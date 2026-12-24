@@ -104,6 +104,19 @@ final class GlossaryTouchTests: XCTestCase {
         XCTAssertEqual(shown, "none,flex")
     }
 
+    /// Style de Jitendex : une règle qui en contient une autre n'avale pas les suivantes, et reste limitée à son dictionnaire.
+    func testNestedDictionaryRulesDoNotSwallowTheNext() async throws {
+        let css = GlossaryRenderer.scopeCSS("ul{color:red;& li{margin:1px}}@media print{p{color:red}}p{margin-left:7px}", dictionary: "D")
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 400))
+        view.loadHTMLString("<html><head><style>\(css)</style></head><body><p>a</p><div data-dictionary='D'><p>b</p></div></body></html>", baseURL: nil)
+        let end = Date().addingTimeInterval(20)
+        while Date() < end, (try? await view.evaluateJavaScript("document.readyState==='complete'&&document.querySelectorAll('p').length===2")) as? Bool != true {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        let margins = try await view.evaluateJavaScript("[...document.querySelectorAll('p')].map(e=>getComputedStyle(e).marginLeft).join()") as? String
+        XCTAssertEqual(margins, "0px,7px")
+    }
+
     /// Un composé écrit en plusieurs morceaux dans le même bloc reste entier.
     func testCompoundsStayWhole() async throws {
         for (html, touched, expected) in [

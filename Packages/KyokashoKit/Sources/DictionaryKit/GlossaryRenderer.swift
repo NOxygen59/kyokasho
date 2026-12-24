@@ -366,8 +366,17 @@ public struct GlossaryRenderer: Sendable {
     /// Préfixe chaque sélecteur du CSS d'un dictionnaire pour qu'il ne touche que ses définitions.
     static func scopeCSS(_ css: String, dictionary: String) -> String {
         let prefix = "[data-dictionary=\"\(dictionary.replacingOccurrences(of: "\"", with: "\\\""))\"]"
+        // Une règle va jusqu'à son accolade fermante : Jitendex en imbrique (`li{… & ul{…}}`), et couper à la première
+        // laissait la règle ouverte, qui avalait toutes les suivantes.
+        var blocks: [Substring] = [], start = css.startIndex, depth = 0
+        for i in css.indices {
+            if css[i] == "{" { depth += 1 } else if css[i] == "}" {
+                depth = max(depth - 1, 0)
+                if depth == 0 { blocks.append(css[start..<i]); start = css.index(after: i) }
+            }
+        }
         var out = ""
-        for block in css.components(separatedBy: "}") {
+        for block in blocks {
             guard let brace = block.firstIndex(of: "{") else { continue }
             let selectors = block[..<brace].trimmingCharacters(in: .whitespacesAndNewlines)
             let rules = block[block.index(after: brace)...]
