@@ -355,12 +355,14 @@ private struct AISettingsPreview: View {
                     Text(verbatim: tr("Rapide utilise OvisOCR3. Complet l’inclut et ajoute PaddleOCR-VL pour les tableaux, les furigana et les colonnes verticales.", "Fast uses OvisOCR3. Full includes it and adds PaddleOCR-VL for tables, furigana and vertical columns."))
                 }
                 ReadingKitSection()
-                SettingsRouteLink(route: .ocr)
+                Section("Réglages liés") { SettingsRouteLink(route: .ocr) }
             } translation: {
                 OCRModelsSection(group: .translate)
-                SettingsRouteLink(route: .translation)
-                if ownerUnlocked {
-                    NavigationLink { AIChatSettingsView() } label: { Label("Consignes et paramètres du chat", systemImage: "slider.horizontal.3") }
+                Section("Réglages liés") {
+                    SettingsRouteLink(route: .translation)
+                    if ownerUnlocked {
+                        NavigationLink { AIChatSettingsView() } label: { Label("Consignes et paramètres du chat", systemImage: "slider.horizontal.3") }
+                    }
                 }
             }
             .listRowBackground(Atelier.surface)
@@ -394,7 +396,7 @@ private struct AISettingsPreview: View {
                         SettingsRouteLink(route: .translation)
                     }
                 }
-            }
+            } header: { Label("Aller plus loin", systemImage: "ellipsis.circle") }
         }
         .scrollContentBackground(.hidden).background(Atelier.canvas)
         .navigationTitle(SettingsArea.aiText.title)

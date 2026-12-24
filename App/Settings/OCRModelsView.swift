@@ -135,11 +135,11 @@ struct OCRModelsSection: View {
 
     private var header: String {
         switch group {
-        case .ocr: return String(localized: "1 · Kit de base : lire le japonais")
-        case .ai: return String(localized: "5 · Relire et vérifier avec l'IA")
-        case .translate: return String(localized: "4 · Traduire les pages")
-        case .layout: return String(localized: "6 · Mise en forme du texte extrait")
-        case .voice: return String(localized: "7 · Lire les réponses du chat à voix haute")
+        case .ocr: return String(localized: "Kit de base : lire le japonais")
+        case .ai: return String(localized: "Relire et vérifier avec l'IA")
+        case .translate: return String(localized: "Traduire les pages")
+        case .layout: return String(localized: "Mise en forme du texte extrait")
+        case .voice: return String(localized: "Lire les réponses du chat à voix haute")
         }
     }
 

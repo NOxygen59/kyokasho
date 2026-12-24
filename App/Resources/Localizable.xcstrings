@@ -1541,90 +1541,90 @@
         }
       }
     },
-    "5 · Relire et vérifier avec l'IA": {
+    "Relire et vérifier avec l'IA": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "5 · Proofread and check with AI"
+            "value": "Proofread and check with AI"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "5 · Relire et vérifier avec l'IA"
+            "value": "Relire et vérifier avec l'IA"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "5 · 用 AI 校对和检查"
+            "value": "用 AI 校对和检查"
           }
         }
       }
     },
-    "6 · Mise en forme du texte extrait": {
+    "Mise en forme du texte extrait": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "6 · Layout of extracted text"
+            "value": "Layout of extracted text"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "6 · Mise en forme du texte extrait"
+            "value": "Mise en forme du texte extrait"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "6 · 提取文本的版面"
+            "value": "提取文本的版面"
           }
         }
       }
     },
-    "3 · Lire les pages avec l'IA (kit)": {
+    "Lire les pages avec l'IA (kit)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "3 · Read pages with the AI (kit)"
+            "value": "Read pages with the AI (kit)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "3 · Lire les pages avec l'IA (kit)"
+            "value": "Lire les pages avec l'IA (kit)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "3 · 用 AI 读取页面（套件）"
+            "value": "用 AI 读取页面（套件）"
           }
         }
       }
     },
-    "4 · Traduire les pages": {
+    "Traduire les pages": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "4 · Translate the pages"
+            "value": "Translate the pages"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "4 · Traduire les pages"
+            "value": "Traduire les pages"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "4 · 翻译页面"
+            "value": "翻译页面"
           }
         }
       }
@@ -15390,24 +15390,24 @@
         }
       }
     },
-    "2 · Furigana et découpage des mots": {
+    "Furigana et découpage des mots": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "2 · Furigana and word splitting"
+            "value": "Furigana and word splitting"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "2 · Furigana et découpage des mots"
+            "value": "Furigana et découpage des mots"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "2 · 振假名与分词"
+            "value": "振假名与分词"
           }
         }
       }
@@ -63423,24 +63423,24 @@
         }
       }
     },
-    "7 · Lire les réponses du chat à voix haute": {
+    "Lire les réponses du chat à voix haute": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "7 · Lire les réponses du chat à voix haute"
+            "value": "Lire les réponses du chat à voix haute"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "7 · Read the chat answers aloud"
+            "value": "Read the chat answers aloud"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "7 · 朗读聊天回答"
+            "value": "朗读聊天回答"
           }
         }
       }
@@ -64193,24 +64193,24 @@
         }
       }
     },
-    "1 · Kit de base : lire le japonais": {
+    "Kit de base : lire le japonais": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 · Kit de base : lire le japonais"
+            "value": "Kit de base : lire le japonais"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 · Base kit: read Japanese"
+            "value": "Base kit: read Japanese"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 · 基础套件：读取日语"
+            "value": "基础套件：读取日语"
           }
         }
       }
@@ -65267,6 +65267,116 @@
           "stringUnit": {
             "state": "translated",
             "value": "此时段没有记录。"
+          }
+        }
+      }
+    },
+    "Réglages liés": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages liés"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Related settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相关设置"
+          }
+        }
+      }
+    },
+    "Aller plus loin": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aller plus loin"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go further"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多"
+          }
+        }
+      }
+    },
+    "Espace": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espace"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空间"
+          }
+        }
+      }
+    },
+    "Pour commencer": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour commencer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getting started"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入门"
+          }
+        }
+      }
+    },
+    "Complet contient Rapide : inutile d'installer les deux.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complet contient Rapide : inutile d'installer les deux."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full includes Fast: no need to install both."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“完整”已包含“快速”：无需同时安装。"
           }
         }
       }

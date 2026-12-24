@@ -415,18 +415,25 @@ struct QwenChatView: View {
         VStack(alignment: .leading, spacing: 5) {
         HStack(spacing: 8) {
             Button { fieldFocused = false; showConversations = true } label: {
-                Label(conversations.first(where: { $0.id == selectedConversation })?.shownTitle ?? String(localized: "Conversation"), systemImage: "bubble.left")
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Label(conversations.first(where: { $0.id == selectedConversation })?.shownTitle ?? String(localized: "Conversation"), systemImage: "bubble.left")
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                }
             }
+            .buttonStyle(.bordered)
             .disabled(listBeside || answering != nil || loading || storageError)
             Spacer(minLength: 0)
             Menu {
                 modelOption(.qwen35chat4b, title: String(localized: "Qwen3.5 4B"))
                 ForEach(LocalModels.specs(), id: \.id) { spec in modelOption(spec, title: spec.title) }
             } label: {
-                Label(AIChatSettingsStore.name(selectedSpec.id), systemImage: "cpu")
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Label(AIChatSettingsStore.name(selectedSpec.id), systemImage: "cpu").lineLimit(1)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                }
             }
+            .buttonStyle(.bordered)
             .disabled(answering != nil || loading || storageError)
             if let progress = downloads.progress[ModelSpec.qwen35chat4b.id] {
                 ProgressView(value: progress).frame(width: 30)

@@ -21,22 +21,26 @@ final class LaunchFilm: UIView {
     private var clock: CADisplayLink?
     private var shown = 0.0
 
-    /// Une seule fois par lancement, sur la première fenêtre. « Réduire les animations » : aucun film.
+    /// Film encore à l'écran : une fenêtre d'accueil (« Nouveautés ») attend qu'il soit parti.
+    static var isShowing: Bool { current != nil }
+
+    /// Une seule fois par lancement, sur la première fenêtre. « Réduire les animations » ou « Motifs de fond » éteints :
+    /// aucun film.
     static func play(on window: UIWindow, theme: String) {
         guard !played, window.windowScene != nil, window.bounds.width > 0 else { return }
         played = true
         let orientation = window.bounds.height > window.bounds.width ? "portrait" : "paysage"
-        guard !UIAccessibility.isReduceMotionEnabled, let url = ThemeArt.url("\(theme)-\(orientation).mp4") else { return }
+        guard !UIAccessibility.isReduceMotionEnabled, ThemeScene.patternsOn, let url = ThemeArt.url("\(theme)-\(orientation).mp4") else { return }
         let film = LaunchFilm(url: url, frame: window.bounds)
         window.addSubview(film)
         current = film
         film.start()
     }
 
-    /// Ouverture directe (PDF, rappel, livre) : pas de film, ou le film posé s'en va tout de suite.
+    /// Ouverture directe (PDF, rappel, livre) : pas de film, ou le film posé s'en va aussitôt, en fondu court.
     static func cancel() {
         played = true
-        current?.close()
+        current?.leave(after: 0.12)
     }
 
     private init(url: URL, frame: CGRect) {
@@ -56,7 +60,6 @@ final class LaunchFilm: UIView {
         let layer = layer as? AVPlayerLayer
         layer?.player = player
         layer?.videoGravity = .resizeAspectFill
-        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(leave)))
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) non pris en charge") }
@@ -84,10 +87,13 @@ final class LaunchFilm: UIView {
 
     /// Temps compté en images affichées, pas à l'horloge : pendant que le fil principal prépare l'accueil, rien n'est
     /// utilisable dessous, et des minuteries échues d'un coup supprimaient tout le film (simulateur, 14/12/2026).
-    /// Film absent ou illisible : 0,8 s. Échéance commune, départ tardif ou film bloqué compris : 1,7 s, plus le fondu.
+    /// Film illisible : 0,8 s. Échéance commune, départ tardif ou film bloqué compris : 1,7 s, plus le fondu.
     @objc private func tick(_ link: CADisplayLink) {
         shown += min(link.targetTimestamp - link.timestamp, 0.05)
-        if shown > 1.7 || (!started && shown > 0.8) { leave() }
+        if !started, shown > 0.8, !leaving {
+            Diagnostics.log("Film de lancement : première image jamais prête, film passé")
+            leave()
+        } else if shown > 1.7 { leave() }
     }
 
     private func begin() {
@@ -96,12 +102,15 @@ final class LaunchFilm: UIView {
         player.play()
     }
 
-    /// Fondu vers l'accueil, puis tout est rendu. Un toucher pendant le film le passe.
-    @objc private func leave() {
+    /// Tout contact passe le film, un glissement compris. Il ne va pas plus loin : l'accueil n'est pas encore visible.
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { leave(after: 0.12) }
+
+    /// Fondu vers l'accueil, puis tout est rendu.
+    private func leave(after duration: TimeInterval = 0.3) {
         guard !leaving else { return }
         leaving = true
         isUserInteractionEnabled = false
-        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut]) { self.alpha = 0 } completion: { _ in self.close() }
+        UIView.animate(withDuration: duration, delay: 0, options: [.curveEaseInOut]) { self.alpha = 0 } completion: { _ in self.close() }
     }
 
     private func close() {

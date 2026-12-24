@@ -72,7 +72,7 @@ struct ReadingKitSection: View {
             }
             ForEach(ModelSpec.duoModels.compactMap { downloads.errors[$0.id] }, id: \.self) { Text($0).font(.caption).foregroundStyle(.red) }
         } header: {
-            Text("3 · Lire les pages avec l'IA (kit)")
+            Text("Lire les pages avec l'IA (kit)")
         } footer: {
             Text("Complet : une IA lit la page, une deuxième relit les tableaux, les furigana et le texte vertical. Rapide : la première seulement, deux fois moins lourd. Licences : Apache-2.0.")
         }

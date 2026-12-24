@@ -47,8 +47,10 @@ struct AIChatSettingsView: View {
     var body: some View {
         ThemedForm {
             if !fixedModel {
-                Picker("Modèle", selection: $modelID) {
-                    ForEach(AIChatSettingsStore.models, id: \.id) { Text(AIChatSettingsStore.name($0.id)).tag($0.id) }
+                Section {
+                    Picker("Modèle", selection: $modelID) {
+                        ForEach(AIChatSettingsStore.models, id: \.id) { Text(AIChatSettingsStore.name($0.id)).tag($0.id) }
+                    }
                 }
             }
             Section {
@@ -73,7 +75,8 @@ struct AIChatSettingsView: View {
                     .font(Atelier.font(14))
                     .onChange(of: draft) { settings.instructions = $0 }
                 if settings.instructions == nil {
-                    Text("Consigne de l'app (vide ci-dessus) :\n\(QwenChat.instructions)")
+                    // Celle du chat d'un livre, le seul de tous les jours (`BookChatPrompt`), pas celle du chat libre.
+                    Text("Consigne de l'app (vide ci-dessus) :\n\(BookChatPrompt.instructions)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             } header: {

@@ -31,7 +31,7 @@ struct AIKitsSections<Reading: View, Translation: View>: View {
             LabeledContent("Place prise par l'IA") { size(used) }
                 .task(id: StorageKey(installed: downloads.installed, active: Set(downloads.progress.keys))) { await measure() }
             LabeledContent("Place libre sur l'iPad") { size(free) }
-        }
+        } header: { Label("Espace", systemImage: "internaldrive") }
         Section {
             AIKitRow(title: String(localized: "Kit de base"), detail: "Lit le japonais et rend chaque mot touchable.", models: ModelSpec.baseKit,
                      own: ModelSpec.baseKit) { OCRModelsSection(group: .ocr) }
@@ -52,7 +52,9 @@ struct AIKitsSections<Reading: View, Translation: View>: View {
                          inUse: kit == .ovis2, use: { kitChoice = ReadingKit.ovis2.rawValue }) { OCRModelsSection(group: .ai) }
             }
             if kit != nil { Toggle("Lire tout le livre dès l'import", isOn: $autoScan) }
-        } header: { Label("Kit IA : relire et proposer des corrections", systemImage: "sparkles") }
+        } header: { Label("Kit IA : relire et proposer des corrections", systemImage: "sparkles") } footer: {
+            Text("Complet contient Rapide : inutile d'installer les deux.")
+        }
         Section {
             AIKitRow(title: "Qwen3.5-4B", detail: "Pages et mots. Sert aussi à discuter.", models: [.qwen35chat4b], own: [.qwen35chat4b],
                      inUse: translator == ModelSpec.qwen35chat4b.id, use: { translatorChoice = ModelSpec.qwen35chat4b.id }) { translation }
@@ -126,8 +128,10 @@ private struct AIKitRow<Detail: View>: View {
                         Button("Annuler", role: .destructive) { own.forEach(downloads.cancel) }.font(.caption).buttonStyle(.borderless)
                     }
                 }
-                ForEach(own.compactMap { downloads.errors[$0.id] }, id: \.self) { Text("Échec : \($0)").font(.caption).foregroundStyle(.red) }
+                // Une fois chaque message : sans internet, deux modèles échouent avec le même.
+                ForEach(Array(Set(own.compactMap { downloads.errors[$0.id] })).sorted(), id: \.self) { Text("Échec : \($0)").font(.caption).foregroundStyle(.red) }
             }
+            .padding(.vertical, 4)
         }
     }
 

@@ -158,8 +158,10 @@ public final class ChatLibrary: ObservableObject {
 
     /// Nouvelle conversation en tête de liste ; `nil` si le livre n'est pas chargé.
     public func add(modelID: String, in key: Key) -> UUID? {
-        guard let list = conversations[key] else { return nil }
-        let conversation = ChatConversation(modelID: modelID)
+        guard var list = conversations[key] else { return nil }
+        // Une conversation encore vide sert à nouveau : « Nouveau » touché dix fois n'en empile pas dix.
+        var conversation = list.firstIndex(where: \.isBlank).map { list.remove(at: $0) } ?? ChatConversation(modelID: modelID)
+        conversation.modelID = modelID
         store([conversation] + list, in: key)
         return conversation.id
     }

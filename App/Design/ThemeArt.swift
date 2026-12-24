@@ -91,12 +91,14 @@ struct ThemeScene: Equatable {
     static func sideWidth(_ width: CGFloat) -> CGFloat { width >= 1200 ? 230 : width >= 1000 ? 190 : 0 }
     static let patternsKey = "appearance.themePatterns"
     static let readerKey = "appearance.readerDecor"
+    /// Réglage « Motifs de fond », allumé d'origine.
+    static var patternsOn: Bool { UserDefaults.standard.object(forKey: patternsKey) as? Bool ?? true }
 
     /// Décor autour des pages : thème illustré, motifs et option actifs. Une couleur de fond choisie pour la lecture passe
     /// avant : le décor ne remplace que celle d'origine.
     static func readerActive(_ settings: ReaderSettings) -> Bool {
-        func on(_ key: String) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
-        return Theme.current.scene != nil && settings.background == ReaderSettings().background && on(patternsKey) && on(readerKey)
+        return Theme.current.scene != nil && settings.background == ReaderSettings().background && patternsOn
+            && UserDefaults.standard.object(forKey: readerKey) as? Bool ?? true
     }
 
     static let koi = ThemeScene(

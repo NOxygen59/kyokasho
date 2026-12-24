@@ -112,7 +112,11 @@ class NewLayoutWiringTests(unittest.TestCase):
         # Film : une seule échéance, en images affichées (un lancement lent ne le supprime pas).
         film = source("Design/LaunchFilm.swift")
         self.assertNotIn("asyncAfter", film)
-        self.assertIn("if shown > 1.7 || (!started && shown > 0.8) { leave() }", film)
+        self.assertIn("} else if shown > 1.7 { leave() }", film)
+        # Motifs éteints : pas de film ; tout contact le passe, un glissement compris ; « Nouveautés » attend sa fin.
+        self.assertIn("ThemeScene.patternsOn, let url", film)
+        self.assertIn("override func touchesBegan", film)
+        self.assertIn("while LaunchFilm.isShowing", source("Settings/IntroViews.swift"))
         self.assertIn("clock?.invalidate()", film.split("private func close()", 1)[1])
         bar = home.split("private var compactBar: some View {", 1)[1].split("private var compactTitle", 1)[0]
         self.assertIn("ViewThatFits(in: .horizontal) { oneRow; twoRows }", source("Reader/ResourceMonitor.swift"))

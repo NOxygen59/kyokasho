@@ -341,12 +341,10 @@ struct OCRSettingsView: View {
                 NavigationLink { ModelsView() } label: {
                     Label("Ajouter des outils de lecture hors ligne", systemImage: "arrow.down.circle")
                 }
-            }
-            Section {
                 NavigationLink { OCRAdvancedSettingsView() } label: {
                     Label("Options OCR avancées", systemImage: "slider.horizontal.3")
                 }
-            } footer: {
+            } header: { Text("Aller plus loin") } footer: {
                 Text("Vérification des caractères, mise en page et textes enregistrés. Tu peux garder les valeurs actuelles pour commencer.")
             }
         }.navigationTitle("Reconnaître le texte des pages")
@@ -558,12 +556,12 @@ struct ModelsView: View {
             Section {
                 Text("Rien n'est obligatoire : l'app marche sans aucun modèle. Pour un livre japonais scanné, le duo conseillé est **NDLOCR-Lite** (lire le texte) + **MeCab** (furigana justes). Le reste ajoute des options.")
                     .font(.footnote)
-            } footer: {
+            } header: { Text("Pour commencer") } footer: {
                 Text("Tout reste sur l'iPad (Application Support), hors de l'app. Le téléchargement reprend s'il est coupé ; chaque fichier est vérifié (empreinte SHA-256). Supprimer un modèle ne perd pas les pages déjà lues.")
             }
             Section {
                 Toggle("Afficher l'activité des IA", isOn: $showAIBadges)
-            } footer: {
+            } header: { Text("Affichage") } footer: {
                 Text("De petites pastilles indiquent ce que fait chaque IA. Elles deviennent plus discrètes quand un modèle reste simplement chargé en mémoire.")
             }
             Section {
@@ -582,7 +580,7 @@ struct ModelsView: View {
                     NavigationLink { AIChatSettingsView() } label: {
                         Label("Consignes et paramètres du chat", systemImage: "slider.horizontal.3")
                     }
-                } footer: {
+                } header: { Text("Chat") } footer: {
                     Text("Pour chaque modèle de chat : consigne générale, préréglages (résumer, expliquer les formules, professeur de japonais, traduction mot à mot), température, longueur…")
                 }
             }

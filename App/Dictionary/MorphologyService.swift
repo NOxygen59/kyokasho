@@ -171,7 +171,7 @@ struct MorphologySection: View {
             }
             .padding(.vertical, 4)
         } header: {
-            Text("2 · Furigana et découpage des mots")
+            Text("Furigana et découpage des mots")
         } footer: {
             Text("Conseillé. Sert partout où il y a des furigana (page, panneau Texte) et à la relecture de l'OCR. Téléchargé depuis PyPI (unidic-lite 1.0.8), empreinte SHA-256 vérifiée ; lu à la demande, peu de mémoire vive malgré sa taille.")
         }

@@ -157,12 +157,23 @@ final class ChatLibraryTests: XCTestCase {
         XCTAssertTrue(library.open(book, modelID: "m"))
         let first = try XCTUnwrap(library.conversations[book]?.first?.id)
         XCTAssertTrue(library.open(book, modelID: "m"), "second écran : même copie")
-        let second = try XCTUnwrap(library.add(modelID: "m", in: book))
         put([.init(role: .user, text: "écran A")], of: first, in: book, library)
+        let second = try XCTUnwrap(library.add(modelID: "m", in: book))
         put([.init(role: .user, text: "écran B")], of: second, in: book, library)
         let reread = self.library()
         XCTAssertTrue(reread.open(book, modelID: "m"))
         XCTAssertEqual(reread.conversations[book]?.map { $0.messages.first?.text }, ["écran B", "écran A"])
+    }
+
+    func testNewChatReusesABlankConversation() throws {
+        let library = library()
+        XCTAssertTrue(library.open(book, modelID: "m"))
+        let blank = try XCTUnwrap(library.conversations[book]?.first?.id)
+        XCTAssertEqual(library.add(modelID: "autre", in: book), blank)
+        XCTAssertEqual(library.conversations[book]?.map(\.modelID), ["autre"])
+        library.rename(blank, in: book, to: "Grammaire")
+        XCTAssertNotEqual(library.add(modelID: "m", in: book), blank, "vide mais nommée : gardée")
+        XCTAssertEqual(library.conversations[book]?.count, 2)
     }
 
     func testDeletedConversationDoesNotComeBackWithALateAnswer() throws {

@@ -371,6 +371,9 @@ struct IntroPresenter: ViewModifier {
                 // Laisser la bibliothèque se charger : un utilisateur existant voit les nouveautés, pas la visite.
                 try? await Task.sleep(nanoseconds: 900_000_000)
                 #if !targetEnvironment(macCatalyst)
+                while LaunchFilm.isShowing { try? await Task.sleep(nanoseconds: 100_000_000) }
+                #endif
+                #if !targetEnvironment(macCatalyst)
                 if previewIntro { showing = .tour; return }
                 #endif
                 let defaults = UserDefaults.standard
