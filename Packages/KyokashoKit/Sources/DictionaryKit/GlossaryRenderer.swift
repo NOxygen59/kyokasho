@@ -32,6 +32,8 @@ public struct GlossaryRenderer: Sendable {
     /// Couleurs du thème de l'app (variables CSS sans `--` : `fg`, `bg`, `bg2`, `jp`, `read`, `ann`, `ai`) ; vide =
     /// couleurs d'origine. Pas dans `Options` (enregistrées) : changer de thème ne touche pas aux réglages.
     public var palette: [String: String] = [:]
+    /// Lectures d'une phrase (zones UTF-16), pour les exemples livrés sans furigana. `nil` : exemples laissés tels quels.
+    public var rubies: (@Sendable (String) -> [(range: NSRange, reading: String)])?
     let inflectionName: @Sendable (String) -> String
 
     public init(options: Options = Options(), inflectionName: @escaping @Sendable (String) -> String = { $0 }) {
@@ -262,10 +264,55 @@ public struct GlossaryRenderer: Sendable {
                 }
             }
             if tag == "details", obj["open"] as? Bool == true { attrs += " open" }
-            return "<\(tag)\(attrs)>\(structured(obj["content"] as Any, dictionaryId: dictionaryId))</\(tag)>"
+            var content = obj["content"] as Any
+            // Nom donné par Jitendex à la phrase japonaise d'un exemple (« -b » : sa traduction).
+            if options.showFurigana, let rubies, (obj["data"] as? [String: Any])?["content"] as? String == "example-sentence-a" {
+                content = Self.addingReadings(to: content, from: rubies)
+            }
+            return "<\(tag)\(attrs)>\(structured(content, dictionaryId: dictionaryId))</\(tag)>"
         default:
             return ""
         }
+    }
+
+    /// Pose des `ruby` sur une phrase qui n'en a aucun. Un seul `ruby` fourni suffit à la laisser telle quelle : les
+    /// lectures du dictionnaire sont plus sûres. La phrase est lue entière, pour le contexte, puis rendue morceau par
+    /// morceau (le mot en couleur la coupe) ; une lecture à cheval sur deux morceaux n'est pas posée.
+    static func addingReadings(to content: Any, from rubies: (String) -> [(range: NSRange, reading: String)]) -> Any {
+        var text = "", hasRuby = false
+        func collect(_ node: Any) {
+            if let string = node as? String { text += string }
+            if let list = node as? [Any] { list.forEach(collect) }
+            if let object = node as? [String: Any] {
+                if object["tag"] as? String == "ruby" { hasRuby = true }
+                if let inner = object["content"] { collect(inner) }
+            }
+        }
+        collect(content)
+        guard !hasRuby else { return content }
+        let readings = rubies(text)
+        var start = 0   // début du morceau dans la phrase
+        func place(_ node: Any) -> Any {
+            if let string = node as? String {
+                let piece = string as NSString
+                var out: [Any] = [], done = 0
+                for (range, reading) in readings where range.location >= start + done && NSMaxRange(range) <= start + piece.length {
+                    let from = range.location - start
+                    out.append(piece.substring(with: NSRange(location: done, length: from - done)))
+                    out.append(["tag": "ruby", "content": [piece.substring(with: NSRange(location: from, length: range.length)),
+                                                           ["tag": "rt", "content": reading]] as [Any]] as [String: Any])
+                    done = from + range.length
+                }
+                out.append(piece.substring(from: done))
+                start += piece.length
+                return out
+            }
+            if let list = node as? [Any] { return list.map(place) }
+            guard var object = node as? [String: Any], let inner = object["content"] else { return node }
+            object["content"] = place(inner)
+            return object
+        }
+        return place(content)
     }
 
     func image(_ obj: [String: Any], dictionaryId: Int64) -> String {
@@ -464,20 +511,30 @@ public struct GlossaryRenderer: Sendable {
         document.addEventListener('click',function(e){
           const t=e.target;
           const audio=t.closest('.audio');if(audio){post({type:'audio',term:audio.dataset.term,reading:audio.dataset.reading});audio.classList.add('playing');setTimeout(()=>audio.classList.remove('playing'),900);return}
-          const card=t.closest('.btn.card,.btn.done');if(card){post({type:'card',index:parseInt(card.dataset.index)});card.textContent='✓';return}
+          const card=t.closest('.btn.card,.btn.done');if(card){post({type:'card',index:parseInt(card.dataset.index)});
+            // ✓ vient de `kyoFR`, une fois la carte créée. D'ici là, un second toucher serait compté comme doublon.
+            card.classList.add('playing');card.disabled=true;setTimeout(()=>{card.classList.remove('playing');card.disabled=false},1500);return}
           const k=t.closest('[data-kanji]');if(k){post({type:'kanji',character:k.dataset.kanji});return}
           const q=t.closest('[data-query]');if(q){e.preventDefault();post({type:'lookup',text:q.dataset.query,x:e.clientX,y:e.clientY});return}
           if(t.closest('a[href^=http]'))return;
           const r=document.caretRangeFromPoint(e.clientX,e.clientY);
           if(!r||r.startContainer.nodeType!==3)return;
-          let p=r.startContainer.parentElement;while(p){if(p.tagName==='RT')return;p=p.parentElement}
+          let c=r.startContainer,o=r.startOffset;
+          let rt=c.parentElement;while(rt&&rt.tagName!=='RT')rt=rt.parentElement;
+          if(rt){
+            // Furigana touché : le mot commence au texte qu'il surmonte. Celui du titre surmonte le mot déjà ouvert.
+            const ruby=rt.closest('ruby');if(!ruby||rt.closest('.headword'))return;
+            const w=document.createTreeWalker(ruby,NodeFilter.SHOW_TEXT);let base=null,n;
+            while(n=w.nextNode()){const a=n.parentElement.closest('rt,rp');if(a===rt)break;if(!a)base=base||n;else if(a.tagName==='RT')base=null}
+            if(!base)return;
+            c=base;o=0;
+          }
           // WebKit peut placer le curseur après la lettre touchée. Vérifier le glyphe
           // avant de choisir le mot, en particulier de part et d’autre d’un séparateur.
-          const tx=r.startContainer.textContent;
-          let o=r.startOffset;
+          const tx=c.textContent;
           if(o>0){
             const prev=document.createRange();
-            prev.setStart(r.startContainer,o-1);prev.setEnd(r.startContainer,o);
+            prev.setStart(c,o-1);prev.setEnd(c,o);
             const box=prev.getBoundingClientRect();
             if(e.clientX>=box.left && e.clientX<box.right && e.clientY>=box.top && e.clientY<box.bottom)o--;
           }
@@ -490,7 +547,7 @@ public struct GlossaryRenderer: Sendable {
             if(o<m.index+m[0].length){
               o=m.index;z=o+m[0].length;
               // Un préfixe latin peut aussi commencer un composé comme USB端子, A4判 ou Tシャツ.
-              const context=textAfter(r.startContainer,o,Math.max(20,z-o+2));
+              const context=textAfter(c,o,Math.max(20,z-o+2));
               text=/^['’-]*[\\p{L}\\p{N}]/u.test(context.slice(z-o))
                 ? context : m[0].normalize('NFC');
               break;
@@ -498,11 +555,11 @@ public struct GlossaryRenderer: Sendable {
           }
           if(text===undefined){
             if(o>=tx.length || /[\\s,;:!?./，、；]/u.test(tx[o]))return;
-            text=textAfter(r.startContainer,o,20);
+            text=textAfter(c,o,20);
           }
           if(!text.trim())return;
           document.querySelectorAll('.tapped').forEach(n=>{n.replaceWith(document.createTextNode(n.textContent))});
-          try{const rr=document.createRange();rr.setStart(r.startContainer,o);rr.setEnd(r.startContainer,Math.min(z,r.startContainer.length));const s=document.createElement('span');s.className='tapped';rr.surroundContents(s)}catch(_){}
+          try{const rr=document.createRange();rr.setStart(c,o);rr.setEnd(c,Math.min(z,c.length));const s=document.createElement('span');s.className='tapped';rr.surroundContents(s)}catch(_){}
           post({type:'lookup',text:text,x:e.clientX,y:e.clientY});
         });
         })();

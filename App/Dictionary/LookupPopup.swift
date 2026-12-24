@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import DictionaryKit
+import ReaderCore
 import ReviewKit
 import SwiftUI
 #if os(iOS) && !targetEnvironment(macCatalyst)
@@ -31,6 +32,7 @@ final class LookupSession: ObservableObject {
     @Published private(set) var stack: [Page] = [] {
         didSet {
             stackRevision &+= 1
+            trail.follow(depth: stack.count)
             #if os(iOS) && !targetEnvironment(macCatalyst)
             placesCache = nil
             if !writing.isEmpty { writing = [] }
@@ -39,6 +41,9 @@ final class LookupSession: ObservableObject {
             #endif
         }
     }
+    private var trail = PageTrail()
+    /// Page affichée, la même de « chargement » à ses résultats, retrouvée au retour : la vue web y attache sa position.
+    var pageID: Int { trail.current }
     private var requestID = UUID()
     /// Change à chaque modification de la pile : sert de clé au HTML déjà construit.
     private var stackRevision = 0
@@ -339,7 +344,8 @@ final class LookupSession: ObservableObject {
         let key = HTMLKey(revision: stackRevision, canAddCards: canAddCards,
                           options: dictionary.profile.display, dictionaries: dictionary.dictionaries)
         if let htmlCache, htmlCache.key == key { return htmlCache.html }
-        let renderer = dictionary.renderer(canAddCards: canAddCards)
+        var renderer = dictionary.renderer(canAddCards: canAddCards)
+        renderer.rubies = { Furigana.rubies(for: $0).map { ($0.utf16, $0.reading) } }
         let html: String
         switch current {
         case .terms(let q, let r)?: html = renderer.page(terms: r, dictionaries: dictionary.dictionaries, query: q)
@@ -388,8 +394,9 @@ struct LookupPopup: View {
     @ObservedObject private var translations = DefinitionTranslations.shared
     @ObservedObject private var deepl = DeepLService.shared
     @AppStorage(DefinitionTranslations.autoKey) private var autoTranslate = false
-    @State private var translating = false
-    @State private var translateError: String?
+    /// Par mot (`DefinitionTranslations.key`) : l'attente ou l'erreur de l'un ne s'affiche pas sur un autre.
+    @State private var translating: Set<String> = []
+    @State private var translateErrors: [String: String] = [:]
     @State private var editingFrench = false
     @State private var frenchDraft = ""
     /// Ajout de carte en cours depuis la fiche : un second toucher n'est pas compté comme doublon (revue R2 Codex).
@@ -437,7 +444,9 @@ struct LookupPopup: View {
 
     private var deeplBlock: String? {
         englishTerm.map {
-            DefinitionTranslationHTML.block(entry: translations.entry(for: $0), hasKey: deepl.hasKey, busy: translating, error: translateError)
+            let key = DefinitionTranslations.key($0)
+            return DefinitionTranslationHTML.block(entry: translations.entry(for: $0), hasKey: deepl.hasKey,
+                                                   busy: translating.contains(key), error: translateErrors[key])
         }
     }
 
@@ -500,7 +509,7 @@ struct LookupPopup: View {
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
                 #endif
             } else {
-                LookupWebView(html: pageHTML, block: deeplBlock, rows: frenchRows, carded: carded,
+                LookupWebView(html: pageHTML, block: deeplBlock, rows: frenchRows, carded: carded, page: session.pageID,
                               mediaRoot: dictionaryModel.database?.mediaRoot) { message in
                     handle(message)
                 }
@@ -558,7 +567,6 @@ struct LookupPopup: View {
         .animation(.easeOut(duration: 0.2), value: toast)
         // Traduction automatique (option) du premier mot anglais pas encore traduit.
         .task(id: englishTerm.map(DefinitionTranslations.key)) {
-            translateError = nil
             guard autoTranslate, deepl.hasKey, let term = englishTerm,
                   translations.entry(for: term) == nil else { return }
             guard await session.dwelled() else { return }
@@ -630,10 +638,7 @@ struct LookupPopup: View {
                     .disabled(addingCard)
                 }
                 NewLayoutIconButton(icon: "speaker.wave.2", label: String(localized: "Écouter"), filled: true, size: 48) {
-                    // Ne capture que le modèle et les chaînes : jamais le popup ni, par lui, le lecteur.
-                    Task { [dictionaryModel, expression = term.expression, reading = term.reading] in
-                        await dictionaryModel.playAudio(term: expression, reading: reading)
-                    }
+                    handle(.audio(term: term.expression, reading: term.reading))
                 }
             }
         }
@@ -691,8 +696,13 @@ struct LookupPopup: View {
         switch message {
         case .lookup(let text): session.push(text)
         case .kanji(let c): session.pushKanji(c)
-        // Ne capture que le modèle : une lecture audio lente ne garde ni le popup ni le lecteur (revue R2 Codex).
-        case .audio(let term, let reading): Task { [dictionaryModel] in await dictionaryModel.playAudio(term: term, reading: reading) }
+        // Ne capture que le modèle et le message : une lecture audio lente ne garde ni le popup ni le lecteur (revue R2 Codex).
+        case .audio(let term, let reading):
+            Task { [dictionaryModel, toast = $toast] in
+                guard await dictionaryModel.playAudio(term: term, reading: reading) == .notFound else { return }
+                // Le mot est nommé : la réponse peut arriver sur la fiche suivante.
+                await Self.show(String(localized: "Pas d’audio pour « \(term) »."), in: toast)
+            }
         case .french(let action):
             guard let term = englishTerm else { return }
             let key = DefinitionTranslations.key(term)
@@ -723,18 +733,27 @@ struct LookupPopup: View {
             let term = terms[index]
             #endif
             guard let message = onAddCard?(term) else { return }
-            toast = message
-            Task {
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
-                if toast == message { toast = nil }
-            }
+            Task { [toast = $toast] in await Self.show(message, in: toast) }
         }
     }
 
+    @MainActor private static func show(_ message: String, in toast: Binding<String?>) async {
+        toast.wrappedValue = message
+        try? await Task.sleep(nanoseconds: 2_000_000_000)
+        if toast.wrappedValue == message { toast.wrappedValue = nil }
+    }
+
     private func translateFrench(_ term: TermResult) async {
-        translating = true
-        translateError = nil
-        defer { translating = false }
-        do { try await translations.translate(term) } catch { translateError = error.localizedDescription }
+        let key = DefinitionTranslations.key(term)
+        // Déjà demandée, puis mot quitté et retrouvé : pas de seconde demande au quota.
+        guard translating.insert(key).inserted else { return }
+        translateErrors[key] = nil
+        defer { translating.remove(key) }
+        do { try await translations.translate(term) } catch {
+            // Demande automatique coupée en changeant de mot : pas une erreur à retrouver au retour.
+            guard !Task.isCancelled else { return }
+            Diagnostics.failure("traduction_definition", zone: .traduction, error: error, documentId: nil)
+            translateErrors[key] = error.localizedDescription
+        }
     }
 }

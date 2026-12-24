@@ -29,6 +29,8 @@ struct LookupWebView: UIViewRepresentable {
     var rows: [String: String] = [:]
     /// Rangs des résultats qui ont déjà une carte.
     var carded: [Int] = []
+    /// Page de la pile (`LookupSession.pageID`) : revenir à une page la rouvre à l'endroit quitté.
+    var page = 0
     let mediaRoot: URL?
     var onMessage: (LookupMessage) -> Void
 
@@ -48,6 +50,7 @@ struct LookupWebView: UIViewRepresentable {
         view.backgroundColor = .clear
         view.scrollView.backgroundColor = .clear
         view.navigationDelegate = context.coordinator
+        context.coordinator.scroll.show(page, leavingAt: 0)
         load(in: view, context.coordinator)
         return view
     }
@@ -55,8 +58,11 @@ struct LookupWebView: UIViewRepresentable {
     func updateUIView(_ view: WKWebView, context: Context) {
         context.coordinator.onMessage = onMessage
         let coordinator = context.coordinator
+        // Avant le chargement : la vue montre encore la page quittée.
+        let returning = coordinator.scroll.show(page, leavingAt: view.scrollView.contentOffset.y + view.scrollView.adjustedContentInset.top)
         // Bloc apparu ou disparu : sa place n'existe pas (ou plus) dans la page.
-        if coordinator.lastHTML != html || (coordinator.block == nil) != (block == nil) {
+        // Retour depuis le même mot, touché dans son propre exemple : même HTML, mais une position à rendre.
+        if returning || coordinator.lastHTML != html || (coordinator.block == nil) != (block == nil) {
             load(in: view, coordinator)
         } else if coordinator.rows != rows || coordinator.block != block || coordinator.carded != carded {
             coordinator.rows = rows
@@ -87,6 +93,9 @@ struct LookupWebView: UIViewRepresentable {
         var carded: [Int] = []
         var block: String?
         var reloads = 0
+        var scroll = PageScroll()
+        /// Dernier chargement demandé : la fin d'un chargement remplacé ne consomme pas la position attendue.
+        private var navigation: WKNavigation?
         private var lastMessageDiagnostic = Date.distantPast
 
         init(onMessage: @escaping (LookupMessage) -> Void) {
@@ -116,10 +125,12 @@ struct LookupWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             Diagnostics.log("Navigation terminée", "lookup-web")
             showRows(in: webView)
+            // Après `showRows` : les lignes « FR » changent la hauteur de la page.
+            if navigation === self.navigation, let y = scroll.loaded() { webView.evaluateJavaScript("window.scrollTo(0,\(y))") }
         }
 
         func load(in view: WKWebView) {
-            view.loadHTMLString(block.map { DefinitionTranslationHTML.inject($0, into: lastHTML) } ?? lastHTML, baseURL: nil)
+            navigation = view.loadHTMLString(block.map { DefinitionTranslationHTML.inject($0, into: lastHTML) } ?? lastHTML, baseURL: nil)
         }
 
         /// À la fin de chaque chargement, puis à chaque changement.

@@ -107,7 +107,7 @@ struct DiagnosticExportJournal {
         "sauvegarde_temporaire_non_efface_echec", "stockage_detail", "stockage_detail_lecture",
         "cache_nettoyage", "cache_nettoyage_lecture", "cache_nettoyage_retrait", "lecteur_cache_lecture",
         "stockage_pdf_non_efface", "suppression_brouillons_non_effaces", "suppression_echec_relecture",
-        "taille_fichier_lecture", "traduction_effacement", "traduction_page", "voix_app", "voix_app_audio",
+        "taille_fichier_lecture", "traduction_definition", "traduction_effacement", "traduction_page", "voix_app", "voix_app_audio",
         "voix_app_chargement", "voix_app_ia_chargee", "voix_app_ia_occupee", "voix_app_memoire",
         "voix_app_reservation", "voix_app_session_fin", "voix_app_synthese",
     ]

@@ -343,6 +343,15 @@ final class FuriganaTests: XCTestCase {
         XCTAssertEqual(pairs("ひらがなだけ"), [])
     }
 
+    /// 私 seul se lit わたし ; dans un mot composé, il garde la lecture du mot.
+    func testWatashiIsCorrectedOnlyAlone() {
+        XCTAssertEqual(pairs("私は学生です"), ["私=わたし", "学生=がくせい"])
+        XCTAssertEqual(pairs("私達"), ["私=わたし", "達=たち"])
+        for (word, reading) in [("私立", "しりつ"), ("私有", "しゆう"), ("私物", "しぶつ"), ("私鉄", "してつ"), ("公私", "こうし")] {
+            XCTAssertEqual(pairs(word), ["\(word)=\(reading)"])
+        }
+    }
+
     func testUTF16RangesMatchText() {
         let text = "新しい漢字"
         let ns = text as NSString
