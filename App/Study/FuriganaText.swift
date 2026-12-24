@@ -286,6 +286,7 @@ struct RubyWebView: UIViewRepresentable {
         context.coordinator.lastHTML = html
         context.coordinator.reloads = 0
         context.coordinator.switchGeneration.advance()
+        context.coordinator.zoomAnchor = nil
         context.coordinator.loaded = false
         context.coordinator.shownLanguage = nil
         Diagnostics.log("Chargement HTML OCR : \(html.utf8.count) octets", "ocr-scroll")
@@ -370,6 +371,8 @@ struct RubyWebView: UIViewRepresentable {
         private var overflowCheck: DispatchWorkItem?
         var diagnosticsEnabled = false
         private var lastNativeScroll = Date.distantPast
+        /// Point du texte à garder sous les doigts pendant un pincement : ordonnée CSS, et place dans la partie visible du panneau.
+        var zoomAnchor: (css: CGFloat, viewport: CGFloat, placedAt: CGFloat?)?
 
         func setDiagnostics(_ view: WKWebView, enabled: Bool) {
             guard diagnosticsEnabled != enabled else { return }
@@ -414,14 +417,59 @@ struct RubyWebView: UIViewRepresentable {
             contentSizeObservation = nil
         }
 
-        /// Fin de pincement : la hauteur suit le nouveau zoom. Seconde mesure après le rebond éventuel vers 1×.
+        /// Pincement : retient le point sous les doigts. À la fin, la hauteur suit le nouveau zoom, puis le panneau est
+        /// défilé pour remettre ce point à sa place. Seconde mesure après le rebond éventuel vers 1×.
         @objc func pinchChanged(_ gesture: UIPinchGestureRecognizer) {
-            guard gesture.state == .ended || gesture.state == .cancelled,
-                  let web = gesture.view?.superview as? WKWebView else { return } // vue du geste : le scrollView de la vue web
-            fitHeight(web)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self, weak web] in
-                if let web { self?.fitHeight(web) }
+            guard let web = gesture.view?.superview as? WKWebView else { return } // vue du geste : le scrollView de la vue web
+            switch gesture.state {
+            case .began, .changed:
+                // Un doigt levé avant l'autre : le centre saute sur le doigt restant, on garde le dernier à deux doigts.
+                guard gesture.numberOfTouches >= 2, let outer = Self.enclosingScrollView(of: web) else { return }
+                if gesture.state == .began {
+                    zoomAnchor = (gesture.location(in: web.scrollView).y / max(web.scrollView.zoomScale, 0.01), 0, nil)
+                }
+                zoomAnchor?.viewport = gesture.location(in: outer).y - outer.contentOffset.y
+            case .ended, .cancelled:
+                fitHeight(web)
+                restoreZoomAnchor(web)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self, weak web] in
+                    // Nouveau pincement déjà commencé : sa propre fin remesurera.
+                    guard let self, let web, !web.scrollView.isZooming else { return }
+                    self.fitHeight(web)
+                    // WebKit a pu revenir à 1× en recevant le nouveau cadre : même point, nouveau zoom.
+                    if self.zoomAnchor?.placedAt == web.scrollView.zoomScale { self.zoomAnchor = nil } else { self.restoreZoomAnchor(web, last: true) }
+                }
+            default: break
             }
+        }
+
+        /// Attend la fin du rebond et la pose du nouveau cadre par SwiftUI (`tries` images au plus), puis défile le panneau.
+        /// Le décalage propre de la vue web, perdu quand son cadre grandit, passe ainsi au panneau.
+        private func restoreZoomAnchor(_ web: WKWebView, tries: Int = 40, last: Bool = false) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + (tries == 40 ? 0 : 0.016)) { [weak self, weak web] in
+                guard let self, let web, let anchor = self.zoomAnchor, !web.scrollView.isZooming else { return }
+                guard tries > 0, let outer = Self.enclosingScrollView(of: web) else {
+                    self.zoomAnchor = nil
+                    return self.applyScrollPolicy(web.scrollView)
+                }
+                let scroll = web.scrollView
+                if !scroll.isZoomBouncing { self.fitHeight(web); outer.superview?.layoutIfNeeded() }
+                guard !scroll.isZoomBouncing, !outer.isDragging,
+                      abs(web.bounds.height - (self.cssHeight * scroll.zoomScale).rounded(.up)) <= 1 else {
+                    return self.restoreZoomAnchor(web, tries: tries - 1, last: last)
+                }
+                if last { self.zoomAnchor = nil } else { self.zoomAnchor?.placedAt = scroll.zoomScale }
+                scroll.contentOffset.y = 0
+                let top = outer.convert(CGPoint.zero, from: web).y
+                Self.scroll(outer, to: PanelScroll.anchored(top: top, css: anchor.css, zoom: scroll.zoomScale, viewport: anchor.viewport))
+            }
+        }
+
+        /// Défilement du panneau à `y`, borné à son contenu.
+        private static func scroll(_ outer: UIScrollView, to y: CGFloat) {
+            let y = PanelScroll.clamped(y, content: outer.contentSize.height, viewport: outer.bounds.height,
+                                        top: outer.adjustedContentInset.top, bottom: outer.adjustedContentInset.bottom)
+            outer.setContentOffset(CGPoint(x: outer.contentOffset.x, y: y), animated: false)
         }
 
         /// Hauteur du cadre = hauteur CSS × zoom : le contenu ne dépasse jamais verticalement, donc la vue web
@@ -463,7 +511,7 @@ struct RubyWebView: UIViewRepresentable {
         func applyScrollPolicy(_ scroll: UIScrollView) {
             let horizontal = scroll.zoomScale > 1.01 || scroll.contentSize.width > scroll.bounds.width + 1
             if scroll.isScrollEnabled != horizontal { scroll.isScrollEnabled = horizontal }
-            if scroll.contentOffset.y != 0, scroll.contentSize.height <= scroll.bounds.height + 1 {
+            if zoomAnchor == nil, scroll.contentOffset.y != 0, scroll.contentSize.height <= scroll.bounds.height + 1 {
                 scroll.contentOffset.y = 0
             }
         }
@@ -494,10 +542,7 @@ struct RubyWebView: UIViewRepresentable {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self, weak outer] in
                     guard let self, self.switchGeneration.isCurrent(token), let outer else { return }
                     outer.superview?.layoutIfNeeded()
-                    let inset = outer.adjustedContentInset
-                    let maxY = max(-inset.top, outer.contentSize.height - outer.bounds.height + inset.bottom)
-                    let y = min(max(outer.contentOffset.y + delta, -inset.top), maxY)
-                    outer.setContentOffset(CGPoint(x: outer.contentOffset.x, y: y), animated: false)
+                    Self.scroll(outer, to: outer.contentOffset.y + delta)
                 }
             }
         }

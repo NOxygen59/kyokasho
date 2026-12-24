@@ -37,6 +37,9 @@ struct AILayoutView: View {
     @State private var confirmingRedo = false
     /// Page dont `html` est le texte. Reconstruire la même page garde la vue web (et son processus) au lieu de la recréer.
     @State private var shownKey = ""
+    /// Langue du HTML de cette page à son ouverture. Écrire la langue du moment changeait le HTML après une bascule : la fin de
+    /// n'importe quelle tâche IA rechargeait alors la page et perdait le zoom. `RubyWebView` montre la bonne au chargement.
+    @State private var opensFrench = false
     /// Numéro du dernier chargement : une correction en lance un à part, que rien n'annule.
     @State private var loads = LatestGeneration()
 
@@ -99,6 +102,7 @@ struct AILayoutView: View {
         frenchMarkdown = DocumentAITextStore.read(documentId: reader.document.id, reader: language, page: source)
         let key = "\(reader.document.id)|\(source)"
         if markdown == nil || key != shownKey { html = "" }
+        if key != shownKey { opensFrench = french }
         shownKey = key
         guard let markdown else { return }
         let vertical = reader.ocrPage.map(FuriganaTextView.isVertical) == true
@@ -110,7 +114,7 @@ struct AILayoutView: View {
             let japanese = await Self.body(markdown, furigana: furigana, dictionary: dictionary, url: reader.fileURL, page: source)
             let translated = await Self.body(frenchMarkdown, furigana: false, french: true, dictionary: dictionary,
                                              url: reader.fileURL, page: source)
-            built = FuriganaTextView.page("<div id=\"langs\" class=\"\(french ? "fr" : "ja")\"><div id=\"ja\">\(japanese)</div>"
+            built = FuriganaTextView.page("<div id=\"langs\" class=\"\(opensFrench ? "fr" : "ja")\"><div id=\"ja\">\(japanese)</div>"
                                           + "<div id=\"fr\">\(translated)</div></div><script>\(Self.languageSwitchScript)</script>")
             bothLanguages = true
         } else {
