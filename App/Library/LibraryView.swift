@@ -219,6 +219,7 @@ struct LibraryView: View {
             })
             .modifier(ChatWindowLayer())
             .modifier(HomeLaunch())
+            .modifier(CacheCleaning())
             .overlay(alignment: .top) { noticeBanner }
     }
 

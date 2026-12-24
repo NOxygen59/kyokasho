@@ -78,6 +78,7 @@ extension BackupRoundTripTests {
         "App/Settings/Diagnostics.swift": ("diagnostic : Documents/Diagnostics/journal.txt, journal.1.txt (DEC-06), *-avant-diagnostics* (DEC-07)",
                                            ["Diagnostics", "journal.txt", "journal.1.txt"]),
         "App/Settings/StorageUsage.swift": ("lecture seule (calcul de l'espace)", ["Analysis", "Dictionaries", "Documents", "Kyokasho", "unidic"]),
+        "App/Library/CacheCleaner.swift": ("nettoyage du cache : n'écrit rien ; lit et efface dans Caches/ et tmp/ selon la liste fermée de CacheCleanup", []),
         "App/Settings/GitHubUpdate.swift": ("cache : Caches/Update", ["Update"]),
         "App/Reader/ScanSharpening.swift": ("cache : Caches/Sharpened", ["Sharpened"]),
         "App/Reader/ReaderController.swift": ("cache : Caches/Equalized", ["Equalized", "\\(documentId)-\\(stamp)"]),

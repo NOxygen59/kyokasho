@@ -104,6 +104,7 @@ struct DiagnosticExportJournal {
         "sauvegarde_temporaire_date_illisible", "sauvegarde_temporaire_date_non_rafraichie",
         "sauvegarde_temporaire_liste_illisible", "sauvegarde_temporaire_non_efface",
         "sauvegarde_temporaire_non_efface_echec", "stockage_detail", "stockage_detail_lecture",
+        "cache_nettoyage", "cache_nettoyage_lecture", "cache_nettoyage_retrait", "lecteur_cache_lecture",
         "stockage_pdf_non_efface", "suppression_brouillons_non_effaces", "suppression_echec_relecture",
         "taille_fichier_lecture", "traduction_effacement", "traduction_page", "voix_app", "voix_app_audio",
         "voix_app_chargement", "voix_app_ia_chargee", "voix_app_ia_occupee", "voix_app_memoire",
@@ -120,7 +121,7 @@ struct DiagnosticExportJournal {
         "lots", "sorties_pp_limite_memoire", "sorties_pp_chien_de_garde", "sorties_fond_limite_memoire",
         "sorties_fond_chien_de_garde", "plantages", "gels", "ios_majeur", "ios_mineur", "mo",
         "conversations", "corrigees", "coupee", "doutes", "en_boucle", "extraits", "fil_pages", "illisibles", "lues",
-        "messages", "morceaux", "pages_demandees", "reflexion", "suspectes", "textes", "traductions",
+        "messages", "morceaux", "pages_demandees", "reflexion", "suspectes", "textes", "traductions", "livres", "temporaires", "recharge",
     ]
 
     private static let causes: Set<String> = ["aucune", "inconnue", "lecture", "ecriture", "introuvable", "permission",

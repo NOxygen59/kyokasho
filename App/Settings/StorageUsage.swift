@@ -80,9 +80,11 @@ enum StorageUsage {
     /// « Effacer le cache » : seulement ce que l'app sait refaire (vignettes, pages nettoyées, téléchargements de
     /// mise à jour, fichiers temporaires). Jamais : PDF, base (OCR, notes, cartes), analyses IA, modèles, UniDic,
     /// dictionnaires, réglages. Les dossiers restent (les caches les attendent), seul leur contenu part ; ce qui
-    /// a bougé depuis moins de 5 min (export ou téléchargement en cours) est laissé. Rend la place libérée
+    /// a bougé ou a été ajouté depuis moins de 5 min (export ou téléchargement en cours) est laissé, comme les pages
+    /// préparées d'un livre ouvert ou sans hauteur de référence (`CacheCleanup.manualKeeps`). `nil` : un livre se prépare,
+    /// rien n'est effacé. Rend la place libérée
     /// et la date à laquelle le dernier élément gardé pour cette raison devient effaçable, s'il y en a un.
-    static func clearCaches() -> (bytes: Int64, recentUntil: Date?) {
+    static func clearCaches(books: [String: CacheCleanup.Book]?) -> (bytes: Int64, recentUntil: Date?)? {
         let fm = FileManager.default
         let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let roots = [caches, fm.temporaryDirectory]
@@ -91,13 +93,14 @@ enum StorageUsage {
         let recent = Date().addingTimeInterval(-retention)
         var latestKept: Date?
         func empty(_ folder: URL, depth: Int) {
-            let keys: [URLResourceKey] = [.isDirectoryKey, .contentModificationDateKey]
+            let keys: [URLResourceKey] = [.isDirectoryKey, .contentModificationDateKey, .addedToDirectoryDateKey]
             for item in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? [] {
                 let values = try? item.resourceValues(forKeys: Set(keys))
                 if values?.isDirectory == true, depth == 0 {
                     empty(item, depth: 1)
-                } else {
-                    let modified = values?.contentModificationDate ?? .distantPast
+                } else if !CacheCleanup.manualKeeps(item.lastPathComponent, folder: folder.lastPathComponent, books: books) {
+                    // Une copie garde son ancienne date de modification : la date d'ajout la dit récente.
+                    let modified = max(values?.contentModificationDate ?? .distantPast, values?.addedToDirectoryDate ?? .distantPast)
                     if modified < recent {
                         try? fm.removeItem(at: item)
                     } else {
@@ -106,7 +109,7 @@ enum StorageUsage {
                 }
             }
         }
-        roots.forEach { empty($0, depth: 0) }
+        guard ReaderController.ifNoPreparation({ roots.forEach { empty($0, depth: 0) } }) != nil else { return nil }
         let after = roots.reduce(Int64(0)) { $0 + size(of: $1) }
         return (max(0, before - after), latestKept.map { $0.addingTimeInterval(retention) })
     }
@@ -141,6 +144,11 @@ struct StorageUsageView: View {
     @State private var confirmClear = false
     @State private var clearing = false
     @State private var cleared: (bytes: Int64, recentUntil: Date?)?
+    /// « Effacer le cache » refusé : un travail en cours s'en sert.
+    @State private var busy = false
+    @AppStorage(CacheCleaner.enabledKey) private var cleansAlone = true
+    @AppStorage(CacheCleaner.lastDateKey) private var lastClean = 0.0
+    @AppStorage(CacheCleaner.lastBytesKey) private var lastCleanBytes = 0.0
 
     private var total: Int64 { items?.reduce(0) { $0 + $1.bytes } ?? 0 }
 
@@ -169,7 +177,10 @@ struct StorageUsageView: View {
                     .padding(.vertical, 6)
                 }
                 Section {
-                    Button(role: .destructive) { confirmClear = true } label: {
+                    Button(role: .destructive) {
+                        busy = CacheCleaner.isBusy(model)
+                        confirmClear = !busy
+                    } label: {
                         HStack {
                             Label("Effacer le cache", systemImage: "trash")
                             Spacer()
@@ -182,12 +193,26 @@ struct StorageUsageView: View {
                         if let recentUntil = cleared?.recentUntil {
                             recentCacheNotice(until: recentUntil)
                         }
-                        if let cleared {
+                        if busy {
+                            Text("Un import, une sauvegarde ou une autre tâche est en cours : réessaie après.")
+                        } else if let cleared {
                             Text("\(StorageUsage.format(cleared.bytes)) libérés.")
                         } else {
                             Text("Vignettes, pages nettoyées, fichiers temporaires et cache web : l'app les refait au besoin. Tes PDF, notes, textes lus, analyses et modèles restent.")
                         }
                     }
+                }
+                Section {
+                    Toggle("Nettoyer le cache tout seul", isOn: $cleansAlone)
+                    if lastClean > 0 {
+                        let day = Date(timeIntervalSince1970: lastClean).formatted(date: .abbreviated, time: .shortened)
+                        LabeledContent("Dernier nettoyage", value: day)
+                        LabeledContent("Place libérée", value: StorageUsage.format(Int64(lastCleanBytes)))
+                    } else {
+                        LabeledContent("Dernier nettoyage", value: String(localized: "Pas encore fait"))
+                    }
+                } footer: {
+                    Text("Une fois par jour au plus, jamais pendant une lecture ou une tâche. Retire ce qui sert aux livres pas ouverts depuis 30 jours, ou plus tôt au-delà de 2 Go. Tes PDF, notes, textes lus, corrections et modèles restent.")
                 }
                 Section("Détail") {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
@@ -249,6 +274,9 @@ struct StorageUsageView: View {
     }
 
     private func clear() async {
+        // Un travail a pu commencer pendant la question.
+        busy = CacheCleaner.isBusy(model)
+        guard !busy else { return }
         clearing = true
         defer { clearing = false }
         // Mémoire : caches des pages et modèles inactifs (une lecture en cours garde le sien).
@@ -263,7 +291,17 @@ struct StorageUsageView: View {
         let web: Set<String> = [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache,
                                 WKWebsiteDataTypeOfflineWebApplicationCache, WKWebsiteDataTypeFetchCache]
         await WKWebsiteDataStore.default().removeData(ofTypes: web, modifiedSince: .distantPast)
-        cleared = await Task.detached(priority: .userInitiated) { StorageUsage.clearCaches() }.value
+        let database = model.database, persistent = model.persistentStorageAvailable
+        let open = Set(model.tabs.ids + [model.openDocumentId].compactMap { $0 })
+        busy = CacheCleaner.isBusy(model)
+        guard !busy else { return }
+        cleared = await Task.detached(priority: .userInitiated) {
+            var books: [String: CacheCleanup.Book]?
+            do { books = try CacheCleaner.books(database, persistent: persistent, open: open) }
+            catch { Diagnostics.failure("cache_nettoyage_lecture", zone: .app, error: error, documentId: nil) }
+            return StorageUsage.clearCaches(books: books)
+        }.value
+        busy = cleared == nil
         await refresh()
     }
 

@@ -385,6 +385,7 @@ final class ReaderController: NSObject, ObservableObject {
         // Écran « Notes » (PLAN-T4-001 E2) : ouvert pour une note, le livre part de sa page, puis l'ancre clignote.
         // La demande est consommée dans tous les cas (revue DeepSeek F2) : une note supprimée entre-temps ne laisse pas
         // une demande pendante qu'un prochain ouvrage du livre suivrait sans raison.
+        readPreparation()
         acceptNoteJump()
         rebuild(keepingSource: document.lastPageIndex)
         markOpened()
@@ -592,6 +593,30 @@ final class ReaderController: NSObject, ObservableObject {
         })
     }
 
+    /// Exécute `work` si aucune préparation de pages n'est en cours, `nil` sinon : sans attendre, donc permis sur le fil
+    /// principal. Pour les nettoyages, qui ne doivent pas retirer un fichier qu'une préparation lit ou écrit.
+    nonisolated static func ifNoPreparation<T>(_ work: () -> T) -> T? {
+        guard equalizationLock.try() else { return nil }
+        defer { equalizationLock.unlock() }
+        return work()
+    }
+
+    /// Ce que le message d'attente annonce à la première construction de ce lecteur.
+    private(set) var preparation = ReaderPreparation.usual
+
+    private func readPreparation() {
+        do {
+            let reference = try model.database.equalizationReference(documentId: document.id)
+            let folder = CacheCleaner.folder(.equalized).path
+            // iOS peut retirer le dossier entier : aucun fichier préparé.
+            let files = FileManager.default.fileExists(atPath: folder) ? try FileManager.default.contentsOfDirectory(atPath: folder) : []
+            preparation = ReaderPreparation(hasReference: reference != nil,
+                                            hasPreparedFile: files.contains { $0.hasPrefix(document.id + "-") })
+        } catch {
+            Diagnostics.failure("lecteur_cache_lecture", zone: .lecteur, error: error, documentId: document.id)
+        }
+    }
+
     /// Numéro de la dernière construction demandée : un résultat plus ancien est ignoré.
     var rebuildGeneration = 0
     /// Vrai pendant la construction du document (ouverture, réglages, page coupée).
@@ -742,6 +767,8 @@ final class ReaderController: NSObject, ObservableObject {
             NotificationCenter.default.post(name: .readerContentReady, object: nil)  // Le message d'erreur doit se voir.
             return
         }
+        var equalization = equalization
+        if self.pdf == nil, preparation == .reloaded { equalization.record(.cacheCleared) }
         if ticket == nil { Diagnostics.log("PDF prêt : \(built.presented.count) pages", "lecteur") }
         originalBoxes = built.boxes
         originalRotations = built.rotations

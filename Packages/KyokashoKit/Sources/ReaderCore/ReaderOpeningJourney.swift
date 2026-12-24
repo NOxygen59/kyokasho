@@ -13,6 +13,8 @@ public enum ReaderEqualizationFact: Sendable, Equatable {
     case cacheAccepted
     /// Paire non vide valide rejetée explicitement (PDF compagnon absent, illisible ou au mauvais nombre de pages).
     case cacheRejected
+    /// Hauteur de référence connue mais aucun fichier préparé : cache vidé depuis la dernière ouverture.
+    case cacheCleared
     /// Une page à facteur demandé dont la mise à l'échelle a échoué.
     case scalingFailed
     /// Aucune page effectivement redessinée (marqueur vide tenté), original repris.
@@ -27,6 +29,7 @@ public enum ReaderEqualizationFact: Sendable, Equatable {
 /// recalcul ni émission ; classé seulement à l'adoption, sur le `MainActor`.
 public struct ReaderEqualizationSummary: Sendable, Equatable {
     public private(set) var rejected = false
+    public private(set) var cleared = false
     public private(set) var scalingFailures = 0
     public private(set) var final: ReaderEqualizationFact?
 
@@ -35,6 +38,7 @@ public struct ReaderEqualizationSummary: Sendable, Equatable {
     public mutating func record(_ fact: ReaderEqualizationFact) {
         switch fact {
         case .cacheRejected: rejected = true
+        case .cacheCleared: cleared = true
         case .scalingFailed: scalingFailures += 1
         default: final = fact
         }
@@ -43,16 +47,17 @@ public struct ReaderEqualizationSummary: Sendable, Equatable {
     /// Jalon de la table du contrat (§ 4) ; `nil` si aucune sortie de l'assistant n'a été relevée (câblage manquant).
     public var milestone: (step: StaticString, counts: [DiagnosticCount])? {
         let rejectedCount = rejected ? [DiagnosticCount("cache_rejete", 1)] : []
+        let reloaded = cleared ? [DiagnosticCount("recharge", 1)] : []
         let partial = scalingFailures > 0 ? [DiagnosticCount("pages_non_egalisees", scalingFailures)] : []
         switch final {
         case .cacheAccepted?: return ("egalisation_cache", [])
         case .emptyMarker?: return ("egalisation_aucune", rejectedCount)
         case .noPageScaled?:
             // Facteur demandé mais toutes les mises à l'échelle ont échoué : repli, pas « aucune ».
-            return (scalingFailures > 0 ? "egalisation_repli" : "egalisation_aucune", rejectedCount)
-        case .preparedAccepted?: return (rejected ? "egalisation_regeneree" : "egalisation_preparee", partial)
-        case .preparationFailed?: return ("egalisation_repli", rejectedCount)
-        case .cacheRejected?, .scalingFailed?, nil: return nil
+            return (scalingFailures > 0 ? "egalisation_repli" : "egalisation_aucune", rejectedCount + reloaded)
+        case .preparedAccepted?: return (rejected ? "egalisation_regeneree" : "egalisation_preparee", partial + reloaded)
+        case .preparationFailed?: return ("egalisation_repli", rejectedCount + reloaded)
+        case .cacheRejected?, .cacheCleared?, .scalingFailed?, nil: return nil
         }
     }
 }
