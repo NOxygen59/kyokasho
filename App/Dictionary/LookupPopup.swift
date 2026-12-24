@@ -350,8 +350,12 @@ final class LookupSession: ObservableObject {
         }
     }
 
-    func back() {
-        if stack.count > 1 { requestID = UUID(); stack.removeLast() }
+    /// Au mot d'avant, ou directement à celui de rang `index` parmi les mots ouverts.
+    func back(to index: Int? = nil) {
+        let depth = index.map { $0 + 1 } ?? stack.count - 1
+        guard depth > 0, depth < stack.count else { return }
+        requestID = UUID()
+        stack.removeLast(stack.count - depth)
     }
 
     func clear() {
@@ -603,13 +607,20 @@ struct LookupPopup: View {
     private var header: some View {
         HStack(spacing: 0) {
             if session.canGoBack {
-                Button { session.back() } label: {
+                // Un toucher : le mot d'avant. Un appui long : la liste des mots ouverts, le plus récent en haut.
+                // Titres copiés : iOS construit le menu à l'appui, la pile a pu changer entre-temps.
+                let words = session.stack.dropLast().map(\.title)
+                Menu {
+                    ForEach(words.indices.reversed(), id: \.self) { index in
+                        Button { session.back(to: index) } label: { Text(verbatim: words[index]) }
+                    }
+                } label: {
                     HStack(spacing: 3) {
-                        Image(systemName: "chevron.left")
+                        Image(systemName: "chevron.left").foregroundStyle(Atelier.textSecondary)
                         Text("\(session.stack.count)").font(Atelier.mono).foregroundStyle(Atelier.textTertiary)
                     }
                     .frame(width: 44, height: 52).contentShape(Rectangle())
-                }
+                } primaryAction: { session.back() }
                 .accessibilityLabel("Retour")
             }
             HStack(spacing: 8) {

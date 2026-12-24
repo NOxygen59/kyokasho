@@ -36,6 +36,12 @@ class IdeasTests(unittest.TestCase):
         formatted = re.search(r"struct FormattedOCRText: View \{.*?\n\}\n", panel, re.S).group(0)
         self.assertNotIn("Atelier.jp)", formatted)
 
+    def test_long_press_on_back_lists_open_words(self):
+        popup = read("Dictionary/LookupPopup.swift")
+        self.assertIn("} primaryAction: { session.back() }", popup)
+        self.assertIn("session.back(to: index)", popup)
+        self.assertIn("guard depth > 0, depth < stack.count else { return }", popup)
+
 
 if __name__ == "__main__":
     unittest.main()

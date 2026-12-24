@@ -18,6 +18,9 @@ final class PageTrailTests: XCTestCase {
         XCTAssertEqual(trail.current, first)
         trail.follow(depth: 2)
         XCTAssertNotEqual(trail.current, second, "autre mot, même profondeur")
+        trail.follow(depth: 4)
+        trail.follow(depth: 1)   // retour direct au premier mot
+        XCTAssertEqual(trail.current, first)
         trail.follow(depth: 0)   // mot suivant survolé : la pile est vidée puis remplie
         trail.follow(depth: 1)
         XCTAssertFalse([first, second].contains(trail.current))
