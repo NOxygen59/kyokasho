@@ -175,7 +175,7 @@ struct StorageUsageView: View {
                         .clipShape(RoundedRectangle(cornerRadius: Atelier.corner(6)))
                     }
                     .padding(.vertical, 6)
-                }
+                } header: { Text("Place prise") }
                 Section {
                     Button(role: .destructive) {
                         busy = CacheCleaner.isBusy(model)
@@ -188,7 +188,7 @@ struct StorageUsageView: View {
                         }
                     }
                     .disabled(clearing)
-                } footer: {
+                } header: { Text("Vider le cache") } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         if let recentUntil = cleared?.recentUntil {
                             recentCacheNotice(until: recentUntil)
@@ -211,7 +211,7 @@ struct StorageUsageView: View {
                     } else {
                         LabeledContent("Dernier nettoyage", value: String(localized: "Pas encore fait"))
                     }
-                } footer: {
+                } header: { Text("Nettoyage automatique") } footer: {
                     Text("Une fois par jour au plus, jamais pendant une lecture ou une tâche. Retire ce qui sert aux livres pas ouverts depuis 30 jours, ou plus tôt au-delà de 2 Go. Tes PDF, notes, textes lus, corrections et modèles restent.")
                 }
                 Section("Détail") {

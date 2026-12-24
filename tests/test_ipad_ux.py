@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 NOxygen59
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import unittest
@@ -235,6 +236,13 @@ class IPadUXTests(unittest.TestCase):
         controls = (ROOT / "App/Library/HomeControls.swift").read_text()
         self.assertIn(".background(Atelier.canvas, in: RoundedRectangle(cornerRadius: radius", controls)
         self.assertNotIn("homePanel(", controls.split("struct SessionPreview: View {", 1)[1])
+
+    def test_settings_links_live_in_a_section(self):
+        # Une ligne hors `Section` forme son propre groupe : écarts irréguliers (recette 1.8.5 (138)).
+        page = (ROOT / "App/Settings/SettingsNavigation.swift").read_text().split("AIKitsSections {", 1)[1].split(".listRowBackground", 1)[0]
+        self.assertIsNone(re.search(r"^ {16}(SettingsRouteLink|NavigationLink)", page, re.M))
+        for path in (ROOT / "App").rglob("*.swift"):
+            self.assertIsNone(re.search(r'(header: String|localized: |Text\()"[1-7] · (?!Colle)', path.read_text()), path.name)
 
     def test_settings_pages_use_the_theme(self):
         """Fond et lignes du thème : une liste ou un formulaire passe par `ThemedForm` ou `ThemedList`."""

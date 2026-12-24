@@ -65468,6 +65468,292 @@
           }
         }
       }
+    },
+    "Ce livre se recharge…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce livre se recharge…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reloading this book…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在重新加载这本书…"
+          }
+        }
+      }
+    },
+    "Première préparation de ce livre…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Première préparation de ce livre…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing this book for the first time…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首次准备这本书…"
+          }
+        }
+      }
+    },
+    "Son cache a été vidé. Tes notes et tes textes lus sont intacts.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son cache a été vidé. Tes notes et tes textes lus sont intacts."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its cache was cleared. Your notes and recognized text are intact."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它的缓存已清除。你的笔记和已识别的文字都完好无损。"
+          }
+        }
+      }
+    },
+    "Un import, une sauvegarde ou une autre tâche est en cours : réessaie après.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un import, une sauvegarde ou une autre tâche est en cours : réessaie après."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An import, a backup or another task is running: try again afterwards."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在导入、备份或执行其他任务：请稍后再试。"
+          }
+        }
+      }
+    },
+    "Nettoyer le cache tout seul": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nettoyer le cache tout seul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear the cache automatically"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动清理缓存"
+          }
+        }
+      }
+    },
+    "Dernier nettoyage": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernier nettoyage"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last cleanup"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次清理"
+          }
+        }
+      }
+    },
+    "Place libérée": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place libérée"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space freed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已释放空间"
+          }
+        }
+      }
+    },
+    "Pas encore fait": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas encore fait"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not done yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未进行"
+          }
+        }
+      }
+    },
+    "Une fois par jour au plus, jamais pendant une lecture ou une tâche. Retire ce qui sert aux livres pas ouverts depuis 30 jours, ou plus tôt au-delà de 2 Go. Tes PDF, notes, textes lus, corrections et modèles restent.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une fois par jour au plus, jamais pendant une lecture ou une tâche. Retire ce qui sert aux livres pas ouverts depuis 30 jours, ou plus tôt au-delà de 2 Go. Tes PDF, notes, textes lus, corrections et modèles restent."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At most once a day, never while you read or a task is running. Removes what is only needed by books not opened for 30 days, or sooner above 2 GB. Your PDFs, notes, recognized text, corrections and models stay."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每天最多一次，阅读或任务进行时不会执行。会移除 30 天未打开的书所用的缓存，超过 2 GB 时会更早移除。你的 PDF、笔记、已识别的文字、更正和模型都会保留。"
+          }
+        }
+      }
+    },
+    "Pas d’audio pour « %@ ».": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas d’audio pour « %@ »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No audio for “%@”."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有“%@”的音频。"
+          }
+        }
+      }
+    },
+    "Place prise": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place prise"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space used"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用空间"
+          }
+        }
+      }
+    },
+    "Vider le cache": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vider le cache"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear the cache"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清空缓存"
+          }
+        }
+      }
+    },
+    "Nettoyage automatique": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nettoyage automatique"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic cleanup"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动清理"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
