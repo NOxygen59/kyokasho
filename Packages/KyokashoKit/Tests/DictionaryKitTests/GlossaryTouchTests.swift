@@ -17,24 +17,25 @@ final class GlossaryTouchTests: XCTestCase {
         }
     }
 
-    private func touch(_ touched: String, in html: String) async throws -> [String: Any] {
+    private func touch(_ touched: String, then second: String? = nil, in html: String) async throws -> [String: Any] {
         let receiver = Receiver(), configuration = WKWebViewConfiguration()
         configuration.userContentController.add(receiver, name: "kyokasho")
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 400), configuration: configuration)
         view.loadHTMLString("<html><head><style>\(GlossaryRenderer.baseCSS)</style></head><body>\(html)<script>\(GlossaryRenderer.script)</script></body></html>",
                             baseURL: nil)
-        let click = """
+        func click(_ touched: String) -> String { """
         (()=>{if(document.readyState!=='complete')return false;
         const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
         while(n=w.nextNode()){const i=n.textContent.indexOf('\(touched)');if(i<0||n.parentElement.tagName==='SCRIPT')continue;
         const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+1);const b=r.getBoundingClientRect(),x=b.left+b.width*.4,y=b.top+b.height/2;
         document.elementFromPoint(x,y).dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:x,clientY:y}));return true}return false})()
-        """
+        """ }
         let end = Date().addingTimeInterval(20)
         while Date() < end {
-            if (try? await view.evaluateJavaScript(click)) as? Bool == true { break }
+            if (try? await view.evaluateJavaScript(click(touched))) as? Bool == true { break }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
+        if let second { _ = try await view.evaluateJavaScript(click(second)) }
         while receiver.messages.isEmpty, Date() < end { try await Task.sleep(nanoseconds: 20_000_000) }
         return try XCTUnwrap(receiver.messages.first, "aucun message pour \(touched)")
     }
@@ -78,6 +79,32 @@ final class GlossaryTouchTests: XCTestCase {
             let text = try await touch(touched, in: html)["text"] as? String
             XCTAssertEqual(text, expected, html)
         }
+    }
+
+    /// Un furigana touché vaut le mot qu'il surmonte ; celui du titre, dont la fiche est déjà ouverte, ne fait rien.
+    func testReadingOpensTheWordUnderIt() async throws {
+        for (html, touched, expected) in [
+            ("<p>この<ruby>天井<rt>てんじょう</rt></ruby>の高さ</p>", "じ", "天井の高さ"),
+            ("<p><ruby>天<rt>てん</rt></ruby><ruby>井<rt>じょう</rt></ruby>の高さ</p>", "て", "天井の高さ"),
+            ("<p><ruby>高<rp>(</rp><rt>たか</rt><rp>)</rp>台<rp>(</rp><rt>だい</rt><rp>)</rp></ruby>に</p>", "だ", "台に"),
+            ("<div class='headword'><ruby>天井<rt>てん</rt></ruby></div><p>屋根</p>", "て", nil),
+        ] as [(String, String, String?)] {
+            // Second toucher, sur un texte ordinaire : il prouve que le premier n'a rien envoyé.
+            let text = try await touch(touched, then: expected == nil ? "屋" : nil, in: html)["text"] as? String
+            XCTAssertEqual(text, expected ?? "屋根", html)
+        }
+    }
+
+    /// ✓ attend la vraie carte : au toucher, le bouton garde son ＋ et ne prend pas un second toucher.
+    func testCardButtonDoesNotClaimTheCardExists() async throws {
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 400))
+        view.loadHTMLString("<html><body><button class='btn card' data-index='0'>＋</button><script>\(GlossaryRenderer.script)</script></body></html>", baseURL: nil)
+        let end = Date().addingTimeInterval(20)
+        while Date() < end, (try? await view.evaluateJavaScript("document.readyState==='complete'&&!!document.querySelector('.btn')")) as? Bool != true {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        let shown = try await view.evaluateJavaScript("(b=>{b.click();return b.textContent+b.disabled})(document.querySelector('.btn'))") as? String
+        XCTAssertEqual(shown, "＋true")
     }
 
     func testKanjiLinkOpensTheKanji() async throws {

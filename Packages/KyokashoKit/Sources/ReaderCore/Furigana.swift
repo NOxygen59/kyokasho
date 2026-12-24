@@ -15,8 +15,9 @@ public enum Furigana {
         public var reading: String
     }
 
-    /// Lectures fausses connues de l'analyseur (mot entier → lecture).
-    static let corrections: [String: String] = ["日本": "にほん", "日本語": "にほんご", "日本人": "にほんじん"]
+    /// Lectures fausses connues de l'analyseur (mot entier → lecture). 私 : seulement le mot seul, que les deux analyseurs
+    /// lisent toujours « わたくし » ; 私立, 私有, 私物… sont pour eux d'autres mots et gardent « し ».
+    static let corrections: [String: String] = ["日本": "にほん", "日本語": "にほんご", "日本人": "にほんじん", "私": "わたし"]
 
     /// Analyseur morphologique installé (MeCab + UniDic) : mots (zone UTF-16) et lecture en hiragana selon le
     /// contexte. `nil` : analyseur du système (`CFStringTokenizer`), moins juste.

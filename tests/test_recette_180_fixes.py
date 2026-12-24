@@ -40,7 +40,7 @@ class Recette180Tests(unittest.TestCase):
     def test_touched_word_stops_before_its_written_reading(self):
         renderer = read("Packages/KyokashoKit/Sources/DictionaryKit/GlossaryRenderer.swift")
         self.assertIn("closest('.reading')&&!node.parentElement.closest('.reading'))break", renderer)
-        self.assertIn("rr.setEnd(r.startContainer,Math.min(z,", renderer)
+        self.assertIn("rr.setEnd(c,Math.min(z,", renderer)
 
     def test_new_texts_are_translated(self):
         strings = json.loads(read("App/Resources/Localizable.xcstrings"))["strings"]
