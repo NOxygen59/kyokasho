@@ -128,11 +128,13 @@ struct AIModelDetailView: View {
     }
 }
 
-/// Conversation avec Qwen3.5-4B ou un modèle importé. Pour un livre, seules ses pages déjà lues par Ovis sont consultées.
+/// Conversation avec Qwen3.5-4B ou un modèle importé. Pour un livre, seules ses pages déjà lues par Ovis sont consultées ;
+/// sans livre (`document` absent), c'est un chat général, qui n'en lit aucun.
 struct QwenChatView: View {
     var document: LibraryDocument? = nil
     var focusPage: String? = nil
-    var preferredModel: ModelSpec = .qwen35chat4b
+    /// Fiche d'un modèle dans les Réglages : discuter avec lui, quel que soit celui de la conversation.
+    var preferredModel: ModelSpec? = nil
     var openPage: ((Int) -> Void)? = nil
     /// Toucher une page citée quitte ce chat (fenêtre de l'accueil) : il s'arrête avant l'appel d'`openPage`.
     var leavesOnPage = false
@@ -171,8 +173,6 @@ struct QwenChatView: View {
     /// bulles (lent sur une longue réflexion, 14/12/2026).
     @State private var scroll = ScrollPlace()
     @State private var answering: Task<Void, Never>?
-    /// « Nouvelle conversation » du chat libre attend la fin d'une réponse : aucun envoi ni effacement entre-temps.
-    @State private var clearing = false
     /// P-24 : le modèle chargé réfléchit avant de répondre (Qwen3.5 + réglage « Réflexion avant de répondre »).
     @State private var thinkingOn = false
     @State private var modelSwitch: Task<Void, Never>?
@@ -193,6 +193,8 @@ struct QwenChatView: View {
     /// Lecture à voix haute observée : le bouton devient un carré « Arrêter » pendant la lecture (recette 1.8.1).
     @ObservedObject private var speech = ChatSpeech.shared
 
+    /// Chat sans livre.
+    private var general: Bool { document == nil }
     private var key: ChatLibrary.Key { document.map { .book($0.id) } ?? .free }
     private var conversations: [ChatConversation] { library.conversations[key] ?? [] }
     /// Messages de la conversation affichée dans la copie commune ; `nil` : supprimée, ou rien de chargé.
@@ -205,13 +207,13 @@ struct QwenChatView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if document != nil { conversationBar }
+            conversationBar
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         if messages.isEmpty, !loading {
-                            Text(document == nil
-                                 ? String(localized: "Pose une question sur un mot japonais, une phrase ou un sujet qui t'intéresse. Tout reste sur l'iPad.")
+                            Text(general
+                                 ? String(localized: "Pose n'importe quelle question. Pas besoin de livre, et tout reste sur l'iPad.")
                                  : String(localized: "Pose une question sur ce livre ou sur un mot. Je chercherai les passages lus par l'IA et citerai leurs pages ; sinon, je répondrai avec mes connaissances générales en le signalant."))
                                 .font(.footnote).foregroundStyle(.secondary)
                             if canAsk { suggestions }
@@ -265,7 +267,7 @@ struct QwenChatView: View {
                 // Corbeille à côté du champ (recette 62) : efface la conversation affichée, après une confirmation.
                 Button { deleteTarget = selectedConversation } label: { Image(systemName: "trash").font(.body) }
                     .tint(.red) // et non `foregroundStyle`, qui la laissait rouge même désactivée
-                    .disabled(answering != nil || loading || storageError || (messages.isEmpty && (document == nil || conversations.count < 2)))
+                    .disabled(answering != nil || loading || storageError || (messages.isEmpty && conversations.count < 2))
                     .accessibilityLabel("Supprimer cette conversation")
                 // AV-CHAT-01 : toute la conversation affichée, en fichier Markdown, par la feuille de partage d'iOS.
                 Button { exportConversation() } label: { Image(systemName: "square.and.arrow.up").font(.body) }
@@ -297,30 +299,7 @@ struct QwenChatView: View {
             }
             .padding()
         }
-        .navigationTitle(document == nil ? String(localized: "Chat IA") : "")
-        .toolbar {
-            if document == nil {
-                ToolbarItem(placement: .secondaryAction) { HStack { tasksMenu; settingsButton } }
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        // Revue Codex B4 : la réponse en cours écrit encore dans `messages[index]` ; on attend sa fin
-                        // (rapide après l'annulation) avant de vider la conversation.
-                        // `clearing` dès le geste : une question envoyée pendant l'attente serait vidée avec le reste.
-                        let old = answering
-                        old?.cancel()
-                        clearing = true
-                        Task {
-                            await old?.value
-                            messages = []
-                            save()
-                            await chat.reset()
-                            clearing = false
-                        }
-                    } label: { Label("Nouvelle conversation", systemImage: "square.and.pencil") }
-                    .disabled(loading || clearing)
-                }
-            }
-        }
+        .navigationTitle(general ? String(localized: "Chat IA") : "")
         .task {
             loadConversations()
             showStoredThinking()
@@ -337,7 +316,7 @@ struct QwenChatView: View {
         // Choisie dans la liste. Pendant une réponse ou un chargement, celle d'ici reste.
         .onChange(of: library.shown[key]) { id in
             guard let id, let selectedConversation, id != selectedConversation else { return }
-            guard answering == nil, !loading, !clearing else {
+            guard answering == nil, !loading else {
                 library.shown[key] = selectedConversation
                 show(ChatLibrary.waitForAnswer)
                 return
@@ -379,7 +358,7 @@ struct QwenChatView: View {
                     }
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     Divider()
-                    AIChatSettingsView(modelID: selectedModelID, fixedModel: true)
+                    AIChatSettingsView(modelID: selectedModelID, fixedModel: true, general: general)
                 }
                 .background(Atelier.surface)
                 .accessibilityAddTraits(.isModal)
@@ -399,12 +378,16 @@ struct QwenChatView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             Divider()
-            ConversationList(document: document, startsWithThisBook: startsWithThisBook) { book, id in
-                library.shown[.book(book.id)] = id
-                if book.id != document?.id { nextBook = book }
+            ConversationList(document: document, general: general, startsWithThisBook: startsWithThisBook, generalOnly: openBook == nil) { book, id in
+                if let book {
+                    library.shown[.book(book.id)] = id
+                    if book.id != document?.id { nextBook = book }
+                } else { library.shown[.free] = id }
                 showConversations = false
                 if let nextBook { stop(); openBook?(nextBook) }
                 nextBook = nil
+                // Depuis le chat d'un livre : seule la fenêtre de l'accueil propose alors les chats généraux.
+                if book == nil, !general { stop(); ChatWindow.shared.general = true }
             }
         }
         .background(Atelier.surface)
@@ -438,7 +421,13 @@ struct QwenChatView: View {
             if let progress = downloads.progress[ModelSpec.qwen35chat4b.id] {
                 ProgressView(value: progress).frame(width: 30)
             }
-            tasksMenu
+            if general {
+                Menu { ChatMoveButtons(conversation: conversations.first { $0.id == selectedConversation }) } label: { Image(systemName: "folder") }
+                    .disabled(library.folders.isEmpty || answering != nil || loading || storageError)
+                    .accessibilityLabel("Déplacer vers…")
+            } else {
+                tasksMenu
+            }
             settingsButton
             Button { newConversation() } label: {
                 Image(systemName: "square.and.pencil")
@@ -487,7 +476,7 @@ struct QwenChatView: View {
 
     private var settingsButton: some View {
         Button {
-            settingsAtOpen = AIChatSettingsStore.load(selectedModelID)
+            settingsAtOpen = AIChatSettingsStore.load(selectedModelID, general: general)
             // Les réglages couvrent le champ : sans cela, le clavier restait ouvert et écrivait dans la question cachée.
             fieldFocused = false
             showSettings = true
@@ -499,20 +488,18 @@ struct QwenChatView: View {
     /// Réglages changés : le modèle redémarre la conversation avec eux (historique gardé).
     private func applySettingsIfChanged() {
         showStoredThinking()
-        guard !storageError, AIChatSettingsStore.load(selectedModelID) != settingsAtOpen, downloads.installed.contains(selectedModelID) else { return }
+        guard !storageError, AIChatSettingsStore.load(selectedModelID, general: general) != settingsAtOpen, downloads.installed.contains(selectedModelID) else { return }
         restartModel()
     }
 
     private func loadConversations() {
-        let initialModel = document == nil ? preferredModel.id : ChatLibrary.defaultModelID
-        guard library.open(key, modelID: initialModel),
+        guard library.open(key, modelID: preferredModel?.id ?? ChatLibrary.defaultModelID),
               let first = conversations.first(where: { $0.id == library.shown[key] }) ?? conversations.first else {
             error = String(localized: "Impossible de lire les conversations enregistrées. Elles n'ont pas été modifiées.")
             storageError = true
             return
         }
-        // Le fichier du chat libre ne retient pas son modèle : celui de l'écran d'où l'on vient.
-        selectedModelID = document == nil ? preferredModel.id : RetiredModel.current(first.modelID)
+        selectedModelID = preferredModel?.id ?? RetiredModel.current(first.modelID)
         show(first)
         if draft.isEmpty { draft = library.drafts[key] ?? "" }
     }
@@ -613,32 +600,28 @@ struct QwenChatView: View {
             return
         }
         let selectedChat = QwenChat(model: spec)
-        selectedChat.glossary = DomainLexicon.shared.glossary
-        selectedChat.readings = DomainLexicon.shared.readings
+        // Chat général : ni lexique ni lectures des manuels (« sens dans ce manuel » n'y a pas d'objet).
+        selectedChat.glossary = general ? [] : DomainLexicon.shared.glossary
+        selectedChat.readings = general ? [:] : DomainLexicon.shared.readings
         chat = selectedChat
         // Une seule lecture des réglages, pour la session et pour l'affichage (revue Codex P-24, passage 2).
-        let loaded = AIChatSettingsStore.load(spec.id)
+        let loaded = AIChatSettingsStore.load(spec.id, general: general)
         // Seul le Qwen3.5 intégré : son gabarit ouvre bien `<think>`. Un modèle importé n'a pas ce contrat vérifié, sa
         // sortie reste affichée telle quelle (relecture finale Codex, B2).
         thinkingOn = ModelSpec.isQwen35Family(spec.id) && !LocalModels.isLocal(spec.id) && loaded.thinking
         do {
             try await Diagnostics.measure("chargement de \(AITaskCenter.diagnosticModelName(spec.id)) (chat)", "chat") {
-                // Revue Codex B3 : chat d'un livre → consigne de base propre au livre (sauf consigne écrite par
-                // l'utilisateur, qui reste prioritaire) ; `QwenChat.instructions` (figée) reste celle du chat libre.
+                // Revue Codex B3 : consigne de base propre au livre ou aux chats généraux, sauf consigne écrite par
+                // l'utilisateur, qui reste prioritaire ; `QwenChat.instructions` (figée) n'est plus qu'un repli.
                 var settings = loaded
                 if document != nil, settings.instructions == nil { settings.instructions = BookChatPrompt.instructions }
+                if general, settings.instructions == nil { settings.instructions = GeneralChatPrompt.instructions }
                 // P-25 : une réponse sur un livre (pages citées, réflexion) a besoin de place ; réglage enregistré intact.
                 if document != nil { settings.maxTokens = max(settings.maxTokens, 2048) }
-                // P-24 (revue Codex 4) : l'historique rendu au modèle ne contient que les réponses, sans réflexion.
-                let history = messages.map { m -> QwenChat.Message in
-                    var m = m
-                    if m.role == .assistant { m.text = answerPart(m.text) }
-                    return m
-                }
-                try await selectedChat.start(history: document == nil ? history : [], grounded: document != nil,
-                                             settings: settings)
+                // Sans historique : chaque question apporte le sien (`send`), jamais celui gardé par la session.
+                try await selectedChat.start(history: [], grounded: !general, settings: settings)
                 // Touché pendant le chargement : l'interrupteur l'emporte.
-                if canThink { thinkingOn = AIChatSettingsStore.load(spec.id).thinking }
+                if canThink { thinkingOn = AIChatSettingsStore.load(spec.id, general: general).thinking }
             }
             if Task.isCancelled {
                 await selectedChat.stop()
@@ -659,7 +642,7 @@ struct QwenChatView: View {
     private func selectModel(_ spec: ModelSpec) {
         guard selectedModelID != spec.id, downloads.installed.contains(spec.id), !loading, answering == nil else { return }
         selectedModelID = spec.id
-        if document != nil, let selectedConversation { library.setModel(spec.id, of: selectedConversation, in: key) }
+        if let selectedConversation { library.setModel(spec.id, of: selectedConversation, in: key) }
         restartModel()
     }
 
@@ -667,7 +650,7 @@ struct QwenChatView: View {
         guard id != selectedConversation, let selected = conversations.first(where: { $0.id == id }) else { return }
         save()
         let previousModelID = selectedModelID
-        if document != nil { selectedModelID = RetiredModel.current(selected.modelID) }
+        selectedModelID = RetiredModel.current(selected.modelID)
         show(selected)
         error = nil
         if previousModelID == selectedModelID { Task { await chat.reset() } }
@@ -681,10 +664,6 @@ struct QwenChatView: View {
         error = nil
         Task { await chat.reset() }
     }
-
-    /// Chat du livre (maquette E0) : bulles plus nettes, actions et puces à toucher au doigt. L'écran des réglages
-    /// garde la forme compacte.
-    private var inBook: Bool { document != nil }
 
     private func bubble(_ m: QwenChat.Message, index: Int) -> some View {
         let mine = m.role == .user
@@ -721,10 +700,10 @@ struct QwenChatView: View {
                 }
                 if !mine, !streaming, !m.text.isEmpty { answerActions(m, index: index) }
             }
-                .padding(.horizontal, inBook ? 14 : 12).padding(.vertical, inBook ? 10 : 8)
-                .modifier(NewLayoutOnAccentText(on: inBook && mine))
-                .background(mine ? (inBook ? NewLayoutInk.accent : Atelier.Tint.ai.opacity(0.25)) : Atelier.surfaceHigh,
-                            in: RoundedRectangle(cornerRadius: Atelier.corner(inBook ? 16 : 14), style: .continuous))
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .modifier(NewLayoutOnAccentText(on: mine))
+                .background(mine ? NewLayoutInk.accent : Atelier.surfaceHigh,
+                            in: RoundedRectangle(cornerRadius: Atelier.corner(16), style: .continuous))
                 .contextMenu {
                     if mine || hasAnswer(m.text) {
                         Button { copy(mine ? m.text : answerPart(m.text)) } label: { Label("Copier", systemImage: "doc.on.doc") }
@@ -761,13 +740,13 @@ struct QwenChatView: View {
     /// même réglage que dans les paramètres du modèle.
     private var thinkingSwitch: some View {
         Button {
-            var settings = AIChatSettingsStore.load(selectedModelID)
+            var settings = AIChatSettingsStore.load(selectedModelID, general: general)
             settings.thinking = !thinkingOn
-            AIChatSettingsStore.save(settings, for: selectedModelID)
+            AIChatSettingsStore.save(settings, for: selectedModelID, general: general)
             thinkingOn = settings.thinking
         } label: {
-            Label("Réflexion", systemImage: "brain").font(inBook ? Atelier.font(13, weight: .semibold) : .caption2.weight(.semibold))
-                .padding(.horizontal, inBook ? 12 : 9).padding(.vertical, inBook ? 8 : 5)
+            Label("Réflexion", systemImage: "brain").font(Atelier.font(13, weight: .semibold))
+                .padding(.horizontal, 12).padding(.vertical, 8)
                 .foregroundStyle(thinkingOn ? Atelier.onAccentInk : Atelier.textPrimary)
                 .background(thinkingOn ? Atelier.Tint.ai : Atelier.surfaceHigh, in: Capsule())
         }
@@ -778,7 +757,7 @@ struct QwenChatView: View {
     }
 
     /// Réglage enregistré du modèle affiché, avant même son chargement.
-    private func showStoredThinking() { thinkingOn = canThink && AIChatSettingsStore.load(selectedModelID).thinking }
+    private func showStoredThinking() { thinkingOn = canThink && AIChatSettingsStore.load(selectedModelID, general: general).thinking }
 
     /// Sortie du modèle écrite dans le message. Avec la réflexion, l'app ouvre `<think>` (le gabarit l'a ouvert dans
     /// l'invite) et le ferme si le modèle s'arrête avant : arrêt, longueur maximale ou erreur (revue Codex 2).
@@ -815,7 +794,7 @@ struct QwenChatView: View {
     /// Actions sous une réponse (#chat de la fenêtre OCR) : copier, relancer, note, lire, partager.
     private func answerActions(_ m: QwenChat.Message, index: Int) -> some View {
         let hasAnswer = hasAnswer(m.text)
-        return HStack(spacing: inBook ? 24 : 14) {
+        return HStack(spacing: 24) {
             if hasAnswer {
                 Button { copy(answerPart(m.text)) } label: { Image(systemName: "doc.on.doc") }
                     .accessibilityLabel("Copier la réponse")
@@ -839,19 +818,36 @@ struct QwenChatView: View {
                     .accessibilityLabel("Partager la réponse")
             }
         }
-        .font(inBook ? Atelier.font(15, weight: .semibold) : .caption)
+        .font(Atelier.font(15, weight: .semibold))
         .buttonStyle(.plain)
         .foregroundStyle(Atelier.textSecondary)
         // Nouvelle présentation : icônes plus grandes et plus espacées ; hors refonte, échelle héritée comme avant.
-        .modifier(NewLayoutLargeIcons(on: inBook))
+        .modifier(NewLayoutLargeIcons(on: true))
     }
 
-    /// Questions types quand la conversation est vide (#37) : un toucher les envoie.
+    /// Questions types quand la conversation est vide (#37) : un toucher les envoie. Chat général : débuts de phrase, à
+    /// compléter dans le champ.
+    @ViewBuilder
     private var suggestions: some View {
+        if general {
+            VStack(alignment: .leading, spacing: 6) {
+                starter(String(localized: "Aide-moi à écrire un message"), String(localized: "Aide-moi à écrire un message pour "))
+                starter(String(localized: "Explique-moi simplement…"), String(localized: "Explique-moi simplement "))
+                starter(String(localized: "Donne-moi des idées pour…"), String(localized: "Donne-moi des idées pour "))
+            }
+        } else {
+            bookSuggestions
+        }
+    }
+
+    private func starter(_ title: String, _ text: String) -> some View {
+        Button { draft = text; fieldFocused = true } label: { Label(title, systemImage: "sparkles").font(.caption) }
+            .buttonStyle(.bordered)
+    }
+
+    private var bookSuggestions: some View {
         let page = focusPage.map { String(localized: "la page \($0)") } ?? String(localized: "ce passage")
-        let list = document == nil
-            ? [String(localized: "Explique la différence entre は et が"), String(localized: "Comment lire 天井 ?"), String(localized: "Donne 5 mots du bâtiment en japonais")]
-            : [String(localized: "Résume \(page)"), String(localized: "Explique les formules de \(page)"), String(localized: "Quels mots techniques apprendre dans \(page) ?")]
+        let list = [String(localized: "Résume \(page)"), String(localized: "Explique les formules de \(page)"), String(localized: "Quels mots techniques apprendre dans \(page) ?")]
         return VStack(alignment: .leading, spacing: 6) {
             ForEach(list, id: \.self) { text in
                 Button { draft = text; send() } label: {
@@ -873,9 +869,11 @@ struct QwenChatView: View {
                         if !draft.contains(page) { draft = draft.isEmpty ? page + " : " : page + " : " + draft }
                     }
                 }
-                chip(String(localized: "Résumer"), "text.alignleft") { draft = String(localized: "Résume \(page ?? String(localized: "ce passage")) : de quoi parle-t-elle, puis les points clés.") }
-                chip(String(localized: "Formules"), "function") { draft = String(localized: "Explique pas à pas chaque formule de \(page ?? String(localized: "ce passage")), avec un exemple chiffré.") }
-                chip(String(localized: "Vocabulaire"), "character.book.closed.ja") { draft = String(localized: "Liste les mots techniques japonais de \(page ?? String(localized: "ce passage")) avec lecture et sens.") }
+                if !general {
+                    chip(String(localized: "Résumer"), "text.alignleft") { draft = String(localized: "Résume \(page ?? String(localized: "ce passage")) : de quoi parle-t-elle, puis les points clés.") }
+                    chip(String(localized: "Formules"), "function") { draft = String(localized: "Explique pas à pas chaque formule de \(page ?? String(localized: "ce passage")), avec un exemple chiffré.") }
+                    chip(String(localized: "Vocabulaire"), "character.book.closed.ja") { draft = String(localized: "Liste les mots techniques japonais de \(page ?? String(localized: "ce passage")) avec lecture et sens.") }
+                }
                 chip(String(localized: "Plus simple"), "tortoise") { draft = String(localized: "Réexplique ta dernière réponse plus simplement, avec un exemple.") }
                 chip(String(localized: "Plus court"), "scissors") { draft = String(localized: "Résume ta dernière réponse en trois lignes.") }
             }
@@ -885,8 +883,8 @@ struct QwenChatView: View {
 
     private func chip(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon).font(inBook ? Atelier.font(13, weight: .semibold) : .caption2.weight(.semibold))
-                .padding(.horizontal, inBook ? 12 : 9).padding(.vertical, inBook ? 8 : 5)
+            Label(title, systemImage: icon).font(Atelier.font(13, weight: .semibold))
+                .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(Atelier.surfaceHigh, in: Capsule())
         }
         .buttonStyle(.plain)
@@ -896,9 +894,10 @@ struct QwenChatView: View {
     /// État du modèle et durée de la dernière réponse.
     private var statusLine: some View {
         let name = AIChatSettingsStore.name(selectedSpec.id)
-        let settings = AIChatSettingsStore.load(selectedModelID)
+        let settings = AIChatSettingsStore.load(selectedModelID, general: general)
         var parts = [loading ? String(localized: "Chargement de \(name)…") : ready ? String(localized: "\(name) prêt")
             : canAsk && error == nil ? String(localized: "\(name) se charge quand tu touches le champ") : String(localized: "\(name) indisponible")]
+        if general { parts.insert(String(localized: "Chat général : ne lit aucun livre"), at: 0) }
         if settings.instructions != nil { parts.append(String(localized: "consigne perso")) }
         if answering != nil { parts.append(String(localized: "réponse en cours…")) }
         else if let lastDuration { parts.append(String(localized: "dernière réponse en \(Int(lastDuration.rounded())) s")) }
@@ -934,7 +933,7 @@ struct QwenChatView: View {
 
     /// Relance la dernière question (réponse précédente remplacée).
     private func regenerate() {
-        guard answering == nil, !clearing, messages.count >= 2, messages[messages.count - 2].role == .user else { return }
+        guard answering == nil, messages.count >= 2, messages[messages.count - 2].role == .user else { return }
         guard ready else { waitingRegenerate = messages; prepareModel(); return }
         guard stored == synced else { adopt(); return }
         let question = messages[messages.count - 2].text, typed = draft
@@ -950,13 +949,7 @@ struct QwenChatView: View {
 
     /// Supprime la conversation visée (après confirmation) ; une autre prend sa place, sinon une vide.
     private func delete(_ target: UUID?) {
-        guard let target, target == selectedConversation, answering == nil, !clearing else { return }
-        guard document != nil else {
-            messages = []
-            save()
-            Task { await chat.reset() }
-            return
-        }
+        guard let target, target == selectedConversation, answering == nil else { return }
         error = deleteConversations([target])
     }
 
@@ -1005,7 +998,7 @@ struct QwenChatView: View {
 
     private func send() {
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty, canAsk, answering == nil, !clearing, let conversation = selectedConversation else { return }
+        guard !prompt.isEmpty, canAsk, answering == nil, let conversation = selectedConversation else { return }
         // IA pas encore chargée : la question part dès qu'elle est prête.
         guard ready else { waitingRegenerate = nil; waitingQuestion = draft; prepareModel(); return }
         // Changée ou supprimée sur un autre écran : on la montre d'abord, la question reste dans le champ et ne part
@@ -1013,7 +1006,7 @@ struct QwenChatView: View {
         guard stored == synced else { adopt(); return }
         // Un autre écran finit d'y écrire : la question reste dans le champ, sa réponse n'écrase rien.
         guard library.beginAnswer(conversation, in: key) else { return }
-        if document != nil { library.setModel(selectedModelID, of: conversation, in: key) }
+        library.setModel(selectedModelID, of: conversation, in: key)
         draft = ""
         library.drafts[key] = nil   // tout de suite : la vue peut disparaître avant son `onChange`
         error = nil
@@ -1157,7 +1150,12 @@ struct QwenChatView: View {
                     }
                     if !notices.isEmpty { messages[index].text += "\n\n" + notices.joined(separator: "\n") }
                 } else {
-                    cut = try await receive(chat.stream(prompt), into: index)
+                    // L'IA repart des messages affichés avant celui-ci : changer de conversation, « Relancer » ou
+                    // « Arrêter » ne faussent plus ce qu'elle sait, et sa mémoire ne grandit pas sans limite.
+                    await chat.reset()
+                    try Task.checkCancellation()
+                    let earlier = messages.dropLast(2).map { (fromUser: $0.role == .user, text: $0.text) }
+                    cut = try await receive(chat.stream(prompt, context: GeneralChatPrompt.context(earlier)), into: index)
                     answered = !answerPart(messages[index].text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 }
                 if ChatThinking.split(messages[index].text).thinking != nil {
@@ -1194,14 +1192,14 @@ struct QwenChatView: View {
         }
     }
 
-    /// AV-CHAT-01 : toute la conversation affichée (chat du livre ou chat libre, « exporter un chat donné ») en
+    /// AV-CHAT-01 : toute la conversation affichée (chat du livre ou chat général, « exporter un chat donné ») en
     /// Markdown, dans un fichier temporaire de l'app (jamais la bibliothèque), par la feuille de partage d'iOS.
     /// Avis d'un export raté ; effacé au réessai, sans toucher une autre erreur du chat (revue Codex B6, passage 4).
     private static var exportFailed: String { String(localized: "La feuille de partage n'a pas pu s'ouvrir. Réessaie.") }
 
     private func exportConversation() {
         if error == Self.exportFailed { error = nil }
-        let title = document == nil ? "Chat" : conversations.first { $0.id == selectedConversation }?.title ?? "Chat"
+        let title = conversations.first { $0.id == selectedConversation }?.title ?? "Chat"
         let text = ChatExport.markdown(title: title, document: document?.title, date: Date(),
                                        turns: messages.map { m in
                                            // Sans réponse (même après une erreur pendant la réflexion), l'avis affiché est exporté.

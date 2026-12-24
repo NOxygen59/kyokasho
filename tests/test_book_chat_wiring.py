@@ -78,7 +78,6 @@ class BookChatWiringTests(unittest.TestCase):
         self.assertIn("settings.instructions = BookChatPrompt.instructions", VIEW)
         self.assertIn("chat.stream(lookup, context: thread)", send)
         self.assertGreaterEqual(send.count("try Task.checkCancellation()"), 5)
-        self.assertIn("await old?.value\n                            messages = []", VIEW)
 
 
 if __name__ == "__main__":

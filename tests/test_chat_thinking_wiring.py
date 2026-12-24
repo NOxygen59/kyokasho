@@ -24,7 +24,8 @@ class ChatThinkingWiring(unittest.TestCase):
         self.assertIn("let thinks = thinkingOn\n        if thinks { messages[index].text += ChatThinking.start }", VIEW)
         self.assertIn("messages[index].text = ChatThinking.closed(messages[index].text)", VIEW)
         self.assertEqual(VIEW.count("for try await chunk in chat.stream(prompt"), 0)
-        self.assertIn("if m.role == .assistant { m.text = answerPart(m.text) }", VIEW)
+        # L'historique d'un chat général passe par `GeneralChatPrompt.context`, qui ôte la réflexion (testé en Swift).
+        self.assertIn("GeneralChatPrompt.context(earlier)", VIEW)
         self.assertIn("citedPages(in: answerPart(m.text), document: document)", VIEW)
 
     def test_user_questions_never_split(self):

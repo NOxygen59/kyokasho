@@ -55,15 +55,22 @@ class ChatLibraryWiringTests(unittest.TestCase):
         self.assertIn("else if answering == nil { messages = stored ?? messages; synced = messages }", function("save"))
         self.assertLess(function("send").rindex("answering = nil"), function("send").rindex("save()"))
 
-    def test_nothing_is_sent_while_the_free_chat_is_being_cleared(self):
-        self.assertLess(VIEW.index("clearing = true"), VIEW.index("await old?.value"))
-        self.assertIn("await chat.reset()\n                            clearing = false", VIEW)
-        for name in ("send", "regenerate", "delete"):
-            self.assertIn("!clearing", function(name))
+    def test_general_chat_starts_again_from_the_shown_messages(self):
+        # v140 : la mémoire gardée par la session (autre conversation, réponse relancée ou arrêtée) ne sert jamais.
+        self.assertIn("selectedChat.start(history: [],", VIEW)
+        general = function("send")
+        general = general[general.index("// L'IA repart des messages affichés"):]
+        steps = ["await chat.reset()", "messages.dropLast(2)", "chat.stream(prompt, context: GeneralChatPrompt.context(earlier))"]
+        self.assertEqual(sorted(steps, key=general.index), steps)
+        self.assertIn("selectedChat.glossary = general ? [] : DomainLexicon.shared.glossary", VIEW)
+
+    def test_general_chat_has_its_own_settings(self):
+        self.assertNotRegex(VIEW, r"AIChatSettingsStore\.(load|save)\((?![^\n]*general: general\))")
+        self.assertIn("fixedModel: true, general: general)", VIEW)
 
     def test_delete_and_rename_keep_the_conversation_asked_for(self):
         self.assertIn("deleteTarget = selectedConversation", VIEW)
-        self.assertIn("guard let target, target == selectedConversation, answering == nil, !clearing else { return }", function("delete"))
+        self.assertIn("guard let target, target == selectedConversation, answering == nil else { return }", function("delete"))
         self.assertIn("{ [deleteTarget] in delete(deleteTarget) }", VIEW)
         names = (APP / "Library/ConversationList.swift").read_text(encoding="utf-8")
         self.assertIn("{ [renameTarget] in rename(renameTarget) }", names)

@@ -68,9 +68,9 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertIn("window.listing && ownerUnlocked && model.openDocumentId == nil", LAYER)
         self.assertIn("conversations: ownerUnlocked ? { ChatWindow.shared.listing = true } : nil", LIBRARY)  # barre commune
         # Pendant une réponse : ni changement de conversation, ni suppression de celle qui s'écrit.
-        self.assertIn("guard answering == nil, !loading, !clearing else {\n                library.shown[key] = selectedConversation", CHAT)
+        self.assertIn("guard answering == nil, !loading else {\n                library.shown[key] = selectedConversation", CHAT)
         self.assertIn("guard !pending.contains(where: library.isAnswering) else", source)
-        self.assertIn("current != item.id, library.isAnswering(current)", source)
+        self.assertIn("return current != id && library.isAnswering(current)", source)
         # Un chargement à la fois, même si la conversation affichée disparaît pendant le sien.
         self.assertIn("await oldSwitch?.value\n            await oldChat.stop()", CHAT)
         self.assertNotIn(".toolbar", source)
@@ -79,6 +79,13 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertLess(delete.index("guard pending.isSubset(of: listed) else {"), delete.index("library.erase("))
         # Un chargement annulé ne touche plus ni l'erreur ni la question du suivant.
         self.assertIn("ready = true\n        } catch {\n            if Task.isCancelled { return }", CHAT)
+
+    def test_general_chats_follow_the_owner_lock_and_never_open_from_the_reader(self):
+        source = (APP / "Library/ConversationList.swift").read_text(encoding="utf-8")
+        self.assertIn("window.general && ownerUnlocked && model.openDocumentId == nil", LAYER)
+        self.assertEqual(LAYER.count("window.documentId == nil, !window.general, !window.listing else"), 2)
+        self.assertIn("private var showsGeneral: Bool { !startsWithThisBook }", source)
+        self.assertIn("(books.flatMap(\\.items) + generalItems)", source)
 
     def test_waiting_retry_targets_the_answer_that_was_touched(self):
         # Revue Codex B4 : un échange arrivé d'un autre écran pendant le chargement n'est pas remplacé à sa place.

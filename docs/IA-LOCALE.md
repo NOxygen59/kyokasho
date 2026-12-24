@@ -204,6 +204,11 @@ l'image, sans IA) voit des furigana. Aucun autre moteur ne le guide.
   préférences `ai.chat.<modèle>`, écran « Consignes et paramètres du chat ») : température (automatique : 0 sur un livre,
   0,3 sinon), top-p, top-k, longueur (128 à 4 096 jetons), pénalité de répétition, réflexion de Qwen3.5. Valeurs bornées
   au décodage. Préréglages `AIChatPreset` ; tâches rapides dans le chat (résumer, formules, vocabulaire, traduction).
+- **Chats généraux** (sans livre, fenêtre « Conversations » de l'accueil) : consigne `GeneralChatPrompt`, réglages à part
+  (`ai.chat.general.<modèle>`), ni lexique ni extraits. À chaque question, la session est vidée (`QwenChat.reset`) puis
+  reçoit les derniers échanges **affichés**, 14 000 caractères au plus, dans le contexte (`GeneralChatPrompt.context`) :
+  l'historique gardé par `ChatSession` ne sert jamais. `QwenChat.swift` n'a pas changé (son contenu est tenu par
+  `tests/test_diagnostic_e4_l11_wiring.py`).
 
 ## 4 bis. Voix de l'app : Supertonic 3 (ONNX, PLAN-VOIX-001 option B, 19/12/2026)
 

@@ -7,7 +7,7 @@ import GLMOCRKit
 import SwiftUI
 import UIKit
 
-/// Fenêtres ouvertes sur l'accueil : chat d'un livre, conversations, notes, pages en boucle. Hors des vues : la fermeture des Réglages reconstruit tout l'accueil
+/// Fenêtres ouvertes sur l'accueil : chat d'un livre ou général, conversations, notes, pages en boucle. Hors des vues : la fermeture des Réglages reconstruit tout l'accueil
 /// (`RootView.id`), et les fenêtres doivent y survivre.
 @MainActor
 final class ChatWindow: ObservableObject {
@@ -24,7 +24,9 @@ final class ChatWindow: ObservableObject {
             .assign(to: &$retryID)
     }
 
-    @Published var documentId: String? { didSet { if documentId != nil { front = .chat } } }
+    @Published var documentId: String? { didSet { if documentId != nil { general = false; front = .chat } } }
+    /// Chat sans livre affiché ; un livre choisi prend sa place, et inversement.
+    @Published var general = false { didSet { if general { documentId = nil; front = .chat } } }
     /// Ouverte par « Conversations » : reste là sans livre choisi.
     @Published var listing = false { didSet { if listing { front = .chat } } }
     @Published var notes = false { didSet { if notes { front = .notes } } }
@@ -34,7 +36,7 @@ final class ChatWindow: ObservableObject {
     /// Fenêtres ouvertes ensemble : la dernière ouverte ou touchée par son en-tête est devant.
     @Published var front = Kind.chat
 
-    func close() { documentId = nil; listing = false }
+    func close() { documentId = nil; general = false; listing = false }
 }
 
 /// Fenêtres du chat et des notes posées sur l'accueil (PLAN-FENETRES-APP-001, E2 et E4). Elles remplacent des écrans iOS, qui pouvait empêcher
@@ -52,7 +54,8 @@ struct ChatWindowLayer: ViewModifier {
     }
 
     private var isOpen: Bool {
-        document != nil || (window.listing && ownerUnlocked && model.openDocumentId == nil)
+        document != nil || window.general && ownerUnlocked && model.openDocumentId == nil
+            || (window.listing && ownerUnlocked && model.openDocumentId == nil)
     }
 
     /// Dernière note touchée : elle seule ouvre son livre.
@@ -118,8 +121,8 @@ struct ChatWindowLayer: ViewModifier {
         GeometryReader { geo in
             let wide = geo.size.width >= 720
             HStack(spacing: 0) {
-                if wide || document == nil {
-                    ConversationList(document: document, onOpen: show)
+                if wide || document == nil && !window.general {
+                    ConversationList(document: document, general: window.general, onOpen: show)
                         .frame(maxWidth: wide ? 318 : .infinity)
                     if wide { Divider().overlay(Atelier.hairline) }
                 }
@@ -127,15 +130,23 @@ struct ChatWindowLayer: ViewModifier {
                     QwenChatView(document: document, openPage: { open(document, at: $0) }, leavesOnPage: true,
                                  openBook: { window.documentId = $0.id }, listBeside: wide, database: model.database)
                         .id(document.id)
+                } else if window.general {
+                    QwenChatView(openBook: { window.documentId = $0.id }, listBeside: wide)
                 } else if wide {
-                    Text("Choisis une conversation.").foregroundStyle(.secondary)
+                    Text("Choisis un chat à gauche, ou commence-en un nouveau.").foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center).padding()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
     }
 
-    private func show(_ document: LibraryDocument, _ conversation: UUID) {
+    private func show(_ document: LibraryDocument?, _ conversation: UUID) {
+        guard let document else {
+            ChatLibrary.shared.shown[.free] = conversation
+            window.general = true
+            return
+        }
         ChatLibrary.shared.shown[.book(document.id)] = conversation
         window.documentId = document.id
     }
@@ -149,7 +160,7 @@ struct ChatWindowLayer: ViewModifier {
         Task {
             await QwenChatView.stopped()
             guard model.openRequestSerial == serial, noteToOpen == note.id, window.notes,
-                  window.retryID == nil, window.documentId == nil, !window.listing else { return }
+                  window.retryID == nil, window.documentId == nil, !window.general, !window.listing else { return }
             model.open(note)
         }
     }
@@ -161,7 +172,7 @@ struct ChatWindowLayer: ViewModifier {
         let serial = model.openRequestSerial
         Task {
             await QwenChatView.stopped()
-            guard model.openRequestSerial == serial, window.retryID == nil, window.documentId == nil, !window.listing else { return }
+            guard model.openRequestSerial == serial, window.retryID == nil, window.documentId == nil, !window.general, !window.listing else { return }
             model.latestReadingPage[document.id] = page
             model.openDocumentId = document.id
         }
