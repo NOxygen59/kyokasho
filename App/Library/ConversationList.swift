@@ -5,15 +5,21 @@ import GLMOCRKit
 import ReaderCore
 import SwiftUI
 
-/// Conversations groupées par livre : colonne de l'accueil ou panneau superposé au chat.
+/// Conversations groupées par livre : colonne de l'accueil ou panneau superposé au chat. À l'accueil, les chats généraux
+/// viennent d'abord, rangés dans des dossiers.
 ///
 /// Regarder la liste n'écrit rien. Livre à la corbeille ou rangé en Manga : conversations gardées, pas affichées.
 struct ConversationList: View {
     /// Livre du chat affiché.
     let document: LibraryDocument?
+    /// Un chat général est affiché.
+    var general = false
     /// Lecteur : « Ce livre » d'abord, « Tous les livres » au choix. Ailleurs, toujours tous les livres.
     var startsWithThisBook = false
-    let onOpen: (LibraryDocument, UUID) -> Void
+    /// Réglages : aucun livre ne peut s'y ouvrir.
+    var generalOnly = false
+    /// Sans livre : un chat général.
+    let onOpen: (LibraryDocument?, UUID) -> Void
 
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var library = ChatLibrary.shared
@@ -25,6 +31,8 @@ struct ConversationList: View {
     @State private var confirm = false
     @State private var renameTarget: Item?
     @State private var newTitle = ""
+    @State private var folderEdit: FolderEdit?
+    @State private var deletingFolder: ChatFolder?
     @State private var unreadable = false
     @State private var failure: String?
 
@@ -43,10 +51,35 @@ struct ConversationList: View {
         var last: Date { items.compactMap(\.conversation.updatedAt).max() ?? .distantPast }
     }
 
+    private enum FolderEdit {
+        case create(in: String?), rename(ChatFolder)
+
+        var title: String {
+            switch self {
+            case .create(nil): return String(localized: "Nouveau dossier")
+            case .create: return String(localized: "Nouveau sous-dossier")
+            case .rename: return String(localized: "Renommer le dossier")
+            }
+        }
+    }
+
+    /// Les chats généraux ne s'ouvrent pas depuis le lecteur, qui attend un livre.
+    private var showsGeneral: Bool { !startsWithThisBook }
+
+    private var generalItems: [Item] {
+        guard showsGeneral else { return [] }
+        return (library.conversations[.free] ?? []).filter { !$0.isBlank || (general && $0.id == library.shown[.free]) }
+            .map { Item(key: .free, conversation: $0) }
+    }
+
+    /// Clé de `collapsed` pour la section des chats généraux ; un livre ou un dossier y met son identifiant.
+    private static let generalSection = "general"
+
     private var showsAll: Bool { !startsWithThisBook || allBooks }
 
     private var books: [Book] {
         var shown: [Book] = [], deleted: [Item] = []
+        guard !generalOnly else { return [] }
         let trashed = model.trashedDocumentIds
         for (key, list) in library.conversations {
             guard let id = key.documentId, showsAll || id == document?.id, !trashed.contains(id) else { continue }
@@ -67,9 +100,9 @@ struct ConversationList: View {
     }
 
     var body: some View {
-        let books = books
+        let books = books, chats = generalItems
         VStack(spacing: 0) {
-            bar(empty: books.isEmpty)
+            bar(empty: books.isEmpty && chats.isEmpty)
             List(selection: $picked) {
                 if startsWithThisBook {
                     Picker("Conversations", selection: $allBooks) {
@@ -83,10 +116,23 @@ struct ConversationList: View {
                 if unreadable, showsAll {
                     Text("Certaines conversations sont illisibles. Elles n'ont pas été modifiées.").font(.footnote).foregroundStyle(.red)
                 }
-                if books.isEmpty { Text("Aucune conversation.").foregroundStyle(.secondary) }
+                if showsGeneral {
+                    if library.foldersUnreadable {
+                        Text("Tes dossiers de chats sont illisibles. Ils n'ont pas été modifiés, et tes chats sont tous affichés.")
+                            .font(.footnote).foregroundStyle(.red)
+                    }
+                    Section {
+                        if !collapsed.contains(Self.generalSection) { generalRows(chats) }
+                    } header: { generalHeader(chats) }
+                }
+                if books.isEmpty, chats.isEmpty { Text("Aucune conversation.").foregroundStyle(.secondary) }
                 ForEach(books) { book in
                     Section {
-                        if !collapsed.contains(book.id) { ForEach(book.items) { row($0, in: book) } }
+                        if !collapsed.contains(book.id) { ForEach(book.items) { item in
+                            row(item, shown: book.id == document?.id && item.id == library.shown[item.key], canOpen: book.document != nil) {
+                                if let chosen = book.document { open(chosen, item.id) }
+                            }
+                        } }
                     } header: { header(book) } footer: {
                         if book.document == nil { Text("Ces livres n'existent plus : leurs conversations peuvent seulement être effacées.") }
                     }
@@ -107,6 +153,12 @@ struct ConversationList: View {
                 Button("Annuler", role: .cancel) {}
                 Button("Renommer") { [renameTarget] in rename(renameTarget) }
             }
+            .centeredConfirmation(isPresented: Binding(get: { deletingFolder != nil }, set: { if !$0 { deletingFolder = nil } }),
+                                  title: String(localized: "Supprimer « \(deletingFolder?.name ?? "") » ?"),
+                                  message: String(localized: "Ses chats sont gardés et passent dans « Sans dossier »."),
+                                  confirm: String(localized: "Supprimer")) { [deletingFolder] in
+                if let deletingFolder { failure = library.editFolders { try library.deleteFolder(deletingFolder.id) } }
+            }
         .onChange(of: allBooks) { _ in picked = [] }
         .task(id: showsAll) { if showsAll { unreadable = !library.openAll(modelID: ChatLibrary.defaultModelID) } }
     }
@@ -114,26 +166,165 @@ struct ConversationList: View {
     /// Dans le contenu : une barre de navigation d'iOS perd ses boutons dans la fenêtre de l'app.
     private func bar(empty: Bool) -> some View {
         HStack {
-            Button(editMode == .active ? String(localized: "Terminé") : String(localized: "Sélectionner")) {
-                withAnimation { editMode = editMode == .active ? .inactive : .active }
-                picked = []
+            if showsGeneral, editMode == .inactive {
+                Button { newChat() } label: { Label("Nouveau chat", systemImage: "square.and.pencil") }
+                Spacer(minLength: 0)
+                Button { edit(.create(in: nil)) } label: { Label("Dossier", systemImage: "folder.badge.plus") }
+                    .disabled(library.foldersUnreadable)
+                    .accessibilityLabel("Nouveau dossier")
+                Button { toggleSelection() } label: { Image(systemName: "checklist") }
+                    .disabled(empty)
+                    .accessibilityLabel("Sélectionner")
+            } else {
+                Button(editMode == .active ? String(localized: "Terminé") : String(localized: "Sélectionner")) { toggleSelection() }
+                    .disabled(empty)
+                Spacer()
             }
-            .disabled(empty)
-            Spacer()
             if editMode == .active {
                 Button("Supprimer (\(picked.count))", role: .destructive) { pending = picked; confirm = true }
                     .disabled(picked.isEmpty)
             }
         }
         .buttonStyle(.bordered)
+        // Trois boutons dans une colonne de 318 points.
+        .font(showsGeneral ? .footnote.weight(.semibold) : nil)
+        .lineLimit(1).minimumScaleFactor(0.8)
         .padding(.horizontal, 16).padding(.vertical, 10)
+        .alert(folderEdit?.title ?? "", isPresented: Binding(get: { folderEdit != nil }, set: { if !$0 { folderEdit = nil } })) {
+            TextField("Nom du dossier", text: $newTitle)
+            Button("Annuler", role: .cancel) {}
+            Button("OK") { [folderEdit] in saveFolder(folderEdit) }
+        }
+    }
+
+    private func toggleSelection() {
+        withAnimation { editMode = editMode == .active ? .inactive : .active }
+        picked = []
+    }
+
+    // MARK: Chats généraux et leurs dossiers
+
+    private func generalHeader(_ chats: [Item]) -> some View {
+        Button { toggle(Self.generalSection, hiding: chats) } label: {
+            HStack {
+                Image(systemName: "bubble.left.and.bubble.right").frame(width: 27, height: 36).accessibilityHidden(true)
+                Text("Chats généraux").lineLimit(1)
+                Spacer()
+                Image(systemName: collapsed.contains(Self.generalSection) ? "chevron.right" : "chevron.down").font(.caption)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .textCase(nil)
+    }
+
+    @ViewBuilder
+    private func generalRows(_ chats: [Item]) -> some View {
+        let byFolder = Dictionary(grouping: chats) { library.folder(of: $0.conversation)?.id }
+        ForEach(library.folders(in: nil)) { folder in
+            let subfolders = library.folders(in: folder.id), own = byFolder[folder.id] ?? []
+            folderRow(folder, chats: own + subfolders.flatMap { byFolder[$0.id] ?? [] }, level: 0)
+            if !collapsed.contains(folder.id) {
+                ForEach(subfolders) { sub in
+                    let inside = byFolder[sub.id] ?? []
+                    folderRow(sub, chats: inside, level: 1)
+                    if !collapsed.contains(sub.id) { ForEach(inside) { generalRow($0, level: 2) } }
+                }
+                ForEach(own) { generalRow($0, level: 1) }
+            }
+        }
+        if let loose = byFolder[nil] {
+            if !library.folders.isEmpty { Text("Sans dossier").font(.caption).foregroundStyle(.secondary) }
+            ForEach(loose) { generalRow($0, level: 0) }
+        }
+    }
+
+    private func generalRow(_ item: Item, level: CGFloat) -> some View {
+        row(item, shown: general && item.id == library.shown[.free], canOpen: true, level: level, menu: true) { open(nil, item.id) }
+            .tag(item.id)
+    }
+
+    private func menu(_ item: Item) -> some View {
+        Menu {
+            Menu { ChatMoveButtons(conversation: item.conversation) { failure = $0 } } label: { Label("Déplacer vers…", systemImage: "folder") }
+                .disabled(library.folders.isEmpty)
+            Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") }
+            Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }
+        } label: { more }
+    }
+
+    /// `chats` : ceux du dossier et de ses sous-dossiers.
+    private func folderRow(_ folder: ChatFolder, chats: [Item], level: CGFloat) -> some View {
+        HStack {
+            Button { toggle(folder.id, hiding: chats) } label: {
+                HStack {
+                    Image(systemName: collapsed.contains(folder.id) ? "chevron.right" : "chevron.down").font(.caption).foregroundStyle(.secondary)
+                    Image(systemName: "folder").foregroundStyle(Atelier.Tint.ai)
+                    Text(folder.name).lineLimit(1)
+                    Spacer()
+                    Text("\(chats.count)").font(.caption).foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if editMode == .inactive {
+                Menu {
+                    Button { newChat(in: folder) } label: { Label("Nouveau chat ici", systemImage: "square.and.pencil") }
+                    if folder.parentId == nil {
+                        Button { edit(.create(in: folder.id)) } label: { Label("Nouveau sous-dossier", systemImage: "folder.badge.plus") }
+                    }
+                    Button { edit(.rename(folder)) } label: { Label("Renommer", systemImage: "pencil") }
+                    Button(role: .destructive) { deletingFolder = folder } label: { Label("Supprimer le dossier", systemImage: "trash") }
+                } label: { more }
+            }
+        }
+        .padding(.leading, level * 18)
+    }
+
+    private var more: some View {
+        Image(systemName: "ellipsis").frame(width: 32, height: 32).contentShape(Rectangle()).accessibilityLabel("Plus")
+    }
+
+    /// Replié : ce qu'on ne voit plus n'est plus sélectionné.
+    private func toggle(_ id: String, hiding items: [Item]) {
+        withAnimation { if collapsed.remove(id) == nil { collapsed.insert(id) } }
+        picked.subtract(items.map(\.id))
+    }
+
+    /// Une conversation encore vide sert à nouveau, avec le modèle du dernier chat général.
+    private func newChat(in folder: ChatFolder? = nil) {
+        failure = nil
+        guard !answersNow() else { failure = ChatLibrary.waitForAnswer; return }
+        guard library.open(.free, modelID: ChatLibrary.defaultModelID),
+              let id = library.add(modelID: library.conversations[.free]?.first?.modelID ?? ChatLibrary.defaultModelID, in: .free, folder: folder?.id) else {
+            failure = String(localized: "Impossible de lire les conversations enregistrées. Elles n'ont pas été modifiées.")
+            return
+        }
+        collapsed.subtract([Self.generalSection, folder?.id, folder?.parentId].compactMap { $0 })
+        onOpen(nil, id)
+    }
+
+    private func edit(_ edit: FolderEdit) {
+        if case .rename(let folder) = edit { newTitle = folder.name } else { newTitle = "" }
+        folderEdit = edit
+    }
+
+    private func saveFolder(_ edit: FolderEdit?) {
+        let name = String(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
+        guard !name.isEmpty, let edit else { return }
+        failure = library.editFolders {
+            switch edit {
+            case .create(let parent):
+                try library.addFolder(named: name, in: parent)
+                collapsed.subtract([Self.generalSection, parent].compactMap { $0 })
+            case .rename(let folder): try library.renameFolder(folder.id, to: name)
+            }
+        }
     }
 
     private func header(_ book: Book) -> some View {
         Button {
-            withAnimation { if collapsed.remove(book.id) == nil { collapsed.insert(book.id) } }
-            // Replié : ce qu'on ne voit plus n'est plus sélectionné.
-            picked.subtract(book.items.map(\.id))
+            toggle(book.id, hiding: book.items)
         } label: {
             HStack {
                 if let document = book.document {
@@ -152,7 +343,8 @@ struct ConversationList: View {
         .textCase(nil)
     }
 
-    private func row(_ item: Item, in book: Book) -> some View {
+    private func row(_ item: Item, shown: Bool, canOpen: Bool, level: CGFloat = 0, menu: Bool = false,
+                     onTap: @escaping () -> Void) -> some View {
         let count = item.conversation.messages.count / 2
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
@@ -164,28 +356,34 @@ struct ConversationList: View {
                 .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            if book.id == document?.id, item.id == library.shown[item.key] { Image(systemName: "checkmark").foregroundStyle(Atelier.Tint.ai) }
+            if shown { Image(systemName: "checkmark").foregroundStyle(Atelier.Tint.ai) }
+            if menu, editMode == .inactive { self.menu(item) }
         }
+        .padding(.leading, level * 18)
         .contentShape(Rectangle())
-        .onTapGesture { if editMode == .inactive, let chosen = book.document { open(chosen, item) } }
+        .onTapGesture { if editMode == .inactive { onTap() } }
         .swipeActions {
             Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }.tint(.red)
-            if book.document != nil { Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") } }
+            if canOpen { Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") } }
         }
         .contextMenu {
-            if book.document != nil { Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") } }
+            if canOpen { Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") } }
             Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }
         }
     }
 
     /// Changer de livre fermerait le chat affiché : pas pendant qu'il répond.
-    private func open(_ book: LibraryDocument, _ item: Item) {
+    private func open(_ book: LibraryDocument?, _ id: UUID) {
         failure = nil
-        if let document, let current = library.shown[.book(document.id)], current != item.id, library.isAnswering(current) {
-            failure = ChatLibrary.waitForAnswer
-            return
-        }
-        onOpen(book, item.id)
+        guard !answersNow(except: id) else { failure = ChatLibrary.waitForAnswer; return }
+        onOpen(book, id)
+    }
+
+    /// Le chat affiché écrit une réponse, et ce n'est pas `id`.
+    private func answersNow(except id: UUID? = nil) -> Bool {
+        guard let key = document.map({ ChatLibrary.Key.book($0.id) }) ?? (general ? .free : nil),
+              let current = library.shown[key] else { return false }
+        return current != id && library.isAnswering(current)
     }
 
     private func startRenaming(_ item: Item) {
@@ -204,7 +402,7 @@ struct ConversationList: View {
     private func delete() {
         failure = nil
         // L'accueil reste utilisable derrière la confirmation : un livre mis à la corbeille entre-temps garde tout.
-        let listed = Set(books.flatMap(\.items).map(\.id))
+        let listed = Set((books.flatMap(\.items) + generalItems).map(\.id))
         guard pending.isSubset(of: listed) else {
             pending = []
             picked.formIntersection(listed)
@@ -218,5 +416,32 @@ struct ConversationList: View {
         }
         pending = []
         if failure == nil { editMode = .inactive }
+    }
+}
+
+/// Destinations d'un chat général : « Sans dossier », puis chaque dossier et ses sous-dossiers.
+struct ChatMoveButtons: View {
+    let conversation: ChatConversation?
+    var onFailure: (String?) -> Void = { _ in }
+    @ObservedObject private var library = ChatLibrary.shared
+
+    var body: some View {
+        if let conversation {
+            let current = library.folder(of: conversation)?.id
+            destination(String(localized: "Sans dossier"), nil, current, conversation)
+            ForEach(library.folders(in: nil)) { folder in
+                destination(folder.name, folder.id, current, conversation)
+                ForEach(library.folders(in: folder.id)) { destination("\(folder.name) › \($0.name)", $0.id, current, conversation) }
+            }
+        }
+    }
+
+    private func destination(_ name: String, _ folder: String?, _ current: String?, _ conversation: ChatConversation) -> some View {
+        Button {
+            library.move(conversation.id, toFolder: folder)
+            onFailure(library.unsaved.contains(.free) ? String(localized: "Rangement pas encore enregistré sur l'iPad. Recommence pour réessayer.") : nil)
+        } label: {
+            if folder == current { Label(name, systemImage: "checkmark") } else { Text(verbatim: name) }
+        }
     }
 }

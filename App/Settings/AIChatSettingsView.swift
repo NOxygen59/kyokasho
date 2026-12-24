@@ -6,24 +6,25 @@ import OCRKit
 import ReaderCore
 import SwiftUI
 
-/// Réglages du chat gardés par modèle dans les préférences (`ai.chat.<modèle>`, donc dans la sauvegarde).
+/// Réglages du chat gardés par modèle dans les préférences (`ai.chat.<modèle>`, donc dans la sauvegarde). Les chats
+/// généraux ont les leurs (`ai.chat.general.<modèle>`) : une consigne faite pour les livres ne s'y applique pas.
 enum AIChatSettingsStore {
     /// Modèles officiels puis modèles importés (PLAN-MODLOC-001, E3).
     static var models: [ModelSpec] { [.qwen35chat4b] + LocalModels.specs() }
 
-    private static func key(_ modelID: String) -> String { "ai.chat.\(modelID)" }
+    private static func key(_ modelID: String, _ general: Bool) -> String { "ai.chat.\(general ? "general." : "")\(modelID)" }
 
-    static func load(_ modelID: String) -> AIChatSettings {
-        guard let data = UserDefaults.standard.data(forKey: key(modelID)),
+    static func load(_ modelID: String, general: Bool = false) -> AIChatSettings {
+        guard let data = UserDefaults.standard.data(forKey: key(modelID, general)),
               let settings = try? JSONDecoder().decode(AIChatSettings.self, from: data) else { return AIChatSettings() }
         return settings
     }
 
-    static func save(_ settings: AIChatSettings, for modelID: String) {
+    static func save(_ settings: AIChatSettings, for modelID: String, general: Bool = false) {
         if settings == AIChatSettings() {
-            UserDefaults.standard.removeObject(forKey: key(modelID))
+            UserDefaults.standard.removeObject(forKey: key(modelID, general))
         } else if let data = try? JSONEncoder().encode(settings) {
-            UserDefaults.standard.set(data, forKey: key(modelID))
+            UserDefaults.standard.set(data, forKey: key(modelID, general))
         }
     }
 
@@ -38,6 +39,8 @@ struct AIChatSettingsView: View {
     @State var modelID: String = ModelSpec.qwen35chat4b.id
     /// Modèle imposé (ouvert depuis un chat) : pas de sélecteur.
     var fixedModel = false
+    /// Réglages des chats généraux, sans livre.
+    var general = false
     @State private var settings = AIChatSettings()
     @State private var draft = ""
     /// Voix de lecture à voix haute, commune à tous les modèles (PLAN-VOIX-001) ; vide : la meilleure installée.
@@ -55,14 +58,14 @@ struct AIChatSettingsView: View {
             }
             Section {
                 Menu {
-                    ForEach(AIChatPreset.allCases) { preset in
+                    ForEach(presets) { preset in
                         Button { settings = preset.applied(to: settings); draft = settings.instructions ?? "" } label: {
                             Text(preset.title)
                         }
                     }
                 } label: { Label("Choisir un préréglage", systemImage: "wand.and.stars") }
-                ForEach(AIChatPreset.allCases) { preset in
-                    Text("**\(preset.title)** : \(preset.summary)").font(.caption).foregroundStyle(.secondary)
+                ForEach(presets) { preset in
+                    Text("**\(preset.title)** : \(summary(preset))").font(.caption).foregroundStyle(.secondary)
                 }
             } header: {
                 Text("Préréglages")
@@ -75,8 +78,7 @@ struct AIChatSettingsView: View {
                     .font(Atelier.font(14))
                     .onChange(of: draft) { settings.instructions = $0 }
                 if settings.instructions == nil {
-                    // Celle du chat d'un livre, le seul de tous les jours (`BookChatPrompt`), pas celle du chat libre.
-                    Text("Consigne de l'app (vide ci-dessus) :\n\(BookChatPrompt.instructions)")
+                    Text("Consigne de l'app (vide ci-dessus) :\n\(general ? GeneralChatPrompt.instructions : BookChatPrompt.instructions)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             } header: {
@@ -138,7 +140,14 @@ struct AIChatSettingsView: View {
         .navigationTitle("Chat \(AIChatSettingsStore.name(modelID))")
         .onAppear(perform: load)
         .onChange(of: modelID) { _ in load() }
-        .onChange(of: settings) { AIChatSettingsStore.save($0, for: modelID) }
+        .onChange(of: settings) { AIChatSettingsStore.save($0, for: modelID, general: general) }
+    }
+
+    /// Sans livre, les préréglages qui citent des pages n'ont pas d'objet.
+    private var presets: [AIChatPreset] { general ? [.standard, .teacher, .translation] : AIChatPreset.allCases }
+
+    private func summary(_ preset: AIChatPreset) -> String {
+        general && preset == .standard ? String(localized: "Réponses simples sur tous les sujets, sans invention.") : preset.summary
     }
 
     /// Voix de lecture : la meilleure voix française installée par défaut, et où en télécharger une plus naturelle.
@@ -188,7 +197,7 @@ struct AIChatSettingsView: View {
     }
 
     private func load() {
-        settings = AIChatSettingsStore.load(modelID)
+        settings = AIChatSettingsStore.load(modelID, general: general)
         draft = settings.instructions ?? ""
     }
 

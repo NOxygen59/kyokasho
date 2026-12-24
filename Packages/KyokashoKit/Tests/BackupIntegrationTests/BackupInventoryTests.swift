@@ -38,7 +38,7 @@ extension BackupRoundTripTests {
         "App/Dictionary/DefinitionTranslation.swift": ("persistant : Application Support/definition-translations.json",
                                                        ["definition-translations.json"]),
         "App/Library/DocumentAITextStore.swift": ("persistant : Application Support/Analysis/", ["Analysis", "\\(reader)-\\(page).md"]),
-        "App/Settings/ChatLibraryShared.swift": ("persistant : Kyokasho/Chats/ (qwen.json, qwen-<id>.json, book-<id>.json ; noms dans ChatLibrary, GLMOCRKit)", ["Kyokasho/Chats"]),
+        "App/Settings/ChatLibraryShared.swift": ("persistant : Kyokasho/Chats/ (general.json, folders.json, book-<id>.json ; anciens qwen.json, qwen-<id>.json ; noms dans ChatLibrary, GLMOCRKit)", ["Kyokasho/Chats"]),
         "App/Settings/AIModelViews.swift": ("temporaire : tmp/ChatExport-<UUID>/ (export d'une conversation, retiré à la fermeture de la feuille de partage)",
                                             ["ChatExport-\\(UUID().uuidString)"]),
         "Packages/KyokashoKit/Sources/ReaderCore/NoteDraftStore.swift": ("persistant : Kyokasho/NoteDrafts/", ["Kyokasho", "NoteDrafts"]),
