@@ -760,7 +760,9 @@ struct LookupPopup: View {
                 Text("Installe Qwen3.5-4B dans Réglages → IA et texte des pages → Traduire.").menuNote()
                 Text("Tu peux quand même écrire ta traduction.").menuNote()
             }
-            ForEach(Array(session.places.enumerated()), id: \.element.sense) { index, place in
+            // Deux définitions au texte identique partagent leur mot gardé : une seule ligne.
+            let places = session.places
+            ForEach(places.enumerated().filter { index, place in places.firstIndex { $0.sense == place.sense } == index }, id: \.element.sense) { index, place in
                 if index > 0 { Divider().overlay(Atelier.hairline) }
                 line(place.sense, title: isKanji ? String(localized: "Sens") : String(localized: "Sens \(index + 1)"), gloss: place.question, canAsk: canAsk)
             }

@@ -3355,13 +3355,6 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "已删除的书籍" } }
       }
     },
-    "Choisis une conversation.": {
-      "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Choose a conversation." } },
-        "fr": { "stringUnit": { "state": "translated", "value": "Choisis une conversation." } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "请选择一个对话。" } }
-      }
-    },
     "Attend la fin de Rapide": {
       "localizations": {
         "en": {
@@ -4958,28 +4951,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "部分旧诊断文件未能隔离：请勿分享。要尝试删除这些文件，请在设置中清除日志或电池记录。"
-          }
-        }
-      }
-    },
-    "Ajouter aux cartes": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter aux cartes"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add to cards"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加入卡片"
           }
         }
       }
@@ -10836,28 +10807,6 @@
         }
       }
     },
-    "Dossier vide. Pour y ranger un document : appui long sur sa carte → « Déplacer vers… », ou « Sélectionner » puis « Déplacer ».": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Empty folder. To add a document: long-press its card → “Move to…”, or “Select” then “Move”."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dossier vide. Pour y ranger un document : appui long sur sa carte → « Déplacer vers… », ou « Sélectionner » puis « Déplacer »."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文件夹为空。要放入文档：长按文档卡片 →“移动到…”，或“选择”后点“移动”。"
-          }
-        }
-      }
-    },
     "Nouveau dossier…": {
       "localizations": {
         "en": {
@@ -16336,28 +16285,6 @@
         }
       }
     },
-    "Ajoute ta clé DeepL (Réglages → IA et texte des pages → Traduction en ligne) pour la traduction française.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add your DeepL key (Settings → AI and page text → Online translation) for French translation."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajoute ta clé DeepL (Réglages → IA et texte des pages → Traduction en ligne) pour la traduction française."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "添加你的 DeepL 密钥（设置 → AI 与页面文本 → 在线翻译）即可翻译成法语。"
-          }
-        }
-      }
-    },
     "Ajoute ta clé DeepL dans Réglages → IA et texte des pages → Traduction en ligne.": {
       "localizations": {
         "en": {
@@ -16816,28 +16743,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已添加到本页笔记"
-          }
-        }
-      }
-    },
-    "Ajoutée depuis %@, p. %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Added from %1$@, p. %2$@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajoutée depuis %1$@, p. %2$@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "添加自 %1$@，第 %2$@ 页"
           }
         }
       }
@@ -23317,28 +23222,6 @@
         }
       }
     },
-    "Comment lire 天井 ?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "How do you read 天井?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comment lire 天井 ?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "天井怎么读？"
-          }
-        }
-      }
-    },
     "Compacte": {
       "localizations": {
         "en": {
@@ -26661,28 +26544,6 @@
         }
       }
     },
-    "Donne 5 mots du bâtiment en japonais": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Give 5 construction words in Japanese"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Donne 5 mots du bâtiment en japonais"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "给出 5 个日语建筑词汇"
-          }
-        }
-      }
-    },
     "Données": {
       "localizations": {
         "en": {
@@ -28593,28 +28454,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "示例 · 第 1 页"
-          }
-        }
-      }
-    },
-    "Explique la différence entre は et が": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Explain the difference between は and が"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Explique la différence entre は et が"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "解释は和が的区别"
           }
         }
       }
@@ -33939,28 +33778,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "星期分布"
-          }
-        }
-      }
-    },
-    "Jours lus": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Days read"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jours lus"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "阅读天数"
           }
         }
       }
@@ -44965,28 +44782,6 @@
         }
       }
     },
-    "Pose une question sur un mot japonais, une phrase ou un sujet qui t'intéresse. Tout reste sur l'iPad.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask about a Japanese word, a sentence or a subject that interests you. Everything stays on the iPad."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pose une question sur un mot japonais, une phrase ou un sujet qui t'intéresse. Tout reste sur l'iPad."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可询问日语单词、句子或你感兴趣的话题。所有内容都保留在 iPad 上。"
-          }
-        }
-      }
-    },
     "Position": {
       "localizations": {
         "en": {
@@ -45005,28 +44800,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "位置"
-          }
-        }
-      }
-    },
-    "Position de reprise, documents ouverts": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resume position, opened documents"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Position de reprise, documents ouverts"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "继续阅读位置（已打开文档）"
           }
         }
       }
@@ -55987,28 +55760,6 @@
         }
       }
     },
-    "Voir la carte": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View card"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voir la carte"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看卡片"
-          }
-        }
-      }
-    },
     "Voir la p. %@": {
       "localizations": {
         "en": {
@@ -66719,6 +66470,490 @@
           "stringUnit": {
             "state": "translated",
             "value": "就任何话题简单作答，不编造内容。"
+          }
+        }
+      }
+    },
+    "Voir": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看"
+          }
+        }
+      }
+    },
+    "Ajoutée": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutée"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加"
+          }
+        }
+      }
+    },
+    "Mes mots": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mes mots"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My words"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的单词"
+          }
+        }
+      }
+    },
+    "Mes kanji": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mes kanji"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My kanji"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的汉字"
+          }
+        }
+      }
+    },
+    "Ajouté à %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouté à %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added to %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加到“%@”"
+          }
+        }
+      }
+    },
+    "Retiré de %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retiré de %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed from %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已从“%@”中移除"
+          }
+        }
+      }
+    },
+    "Dans tes cartes · %@ · %@, p. %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans tes cartes · %@ · %@, p. %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In your cards · %1$@ · %2$@, p. %3$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在卡片中 · %1$@ · %2$@，第 %3$@ 页"
+          }
+        }
+      }
+    },
+    "Aucun résultat": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun résultat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No results"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有结果"
+          }
+        }
+      }
+    },
+    "Mot sans japonais": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mot sans japonais"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Japanese in this word"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个词不含日语"
+          }
+        }
+      }
+    },
+    "Ton dictionnaire français dit :": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ton dictionnaire français dit :"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your French dictionary says:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的法语词典释义："
+          }
+        }
+      }
+    },
+    "Tu peux quand même écrire ta traduction.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu peux quand même écrire ta traduction."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can still write your own translation."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你仍然可以自己填写译文。"
+          }
+        }
+      }
+    },
+    "Sens": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sens"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meaning"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词义"
+          }
+        }
+      }
+    },
+    "Sens %lld": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sens %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meaning %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词义 %lld"
+          }
+        }
+      }
+    },
+    "Pas de sens anglais pour ce mot.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas de sens anglais pour ce mot."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No English meaning for this word."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个词没有英语释义。"
+          }
+        }
+      }
+    },
+    "d’après l’anglais": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "d’après l’anglais"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "from the English"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根据英语"
+          }
+        }
+      }
+    },
+    "d’après le japonais": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "d’après le japonais"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "from the Japanese"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根据日语"
+          }
+        }
+      }
+    },
+    "d’après les deux": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "d’après les deux"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "from both"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两者一致"
+          }
+        }
+      }
+    },
+    "déjà choisi": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "déjà choisi"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "chosen before"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以前选过"
+          }
+        }
+      }
+    },
+    "Ta traduction :": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta traduction :"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your translation:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的翻译："
+          }
+        }
+      }
+    },
+    "Traduire les définitions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduire les définitions"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate the definitions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "翻译释义"
+          }
+        }
+      }
+    },
+    "Hors ligne": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hors ligne"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离线"
+          }
+        }
+      }
+    },
+    "DeepL dans la fiche": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DeepL dans la fiche"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DeepL in the word card"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在词条中显示 DeepL"
           }
         }
       }
