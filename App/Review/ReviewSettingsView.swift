@@ -82,7 +82,12 @@ struct ReviewSettingsView: View {
 
             Section {
                 Button("Nettoyer les médias inutilisés") {
-                    let n = (try? review.store.removeUnusedMedia()) ?? 0
+                    let n: Int
+                    do { n = try review.store.removeUnusedMedia() } catch {
+                        Diagnostics.failure("cartes_medias_nettoyage", zone: .cartes, error: error, documentId: nil)
+                        message = String(localized: "Nettoyage impossible : \(error.localizedDescription)")
+                        return
+                    }
                     message = n == 0 ? String(localized: "Aucun fichier inutile.") : String(localized: "\(n) fichier\(n > 1 ? "s" : "") supprimé\(n > 1 ? "s" : "").")
                 }
             } footer: {
@@ -96,11 +101,17 @@ struct ReviewSettingsView: View {
             Button("Créer") {
                 let name = newDeckName.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !name.isEmpty else { return }
-                if let deck = try? review.store.addDeck(named: name) {
-                    review.settings.defaultDeckId = deck.id
+                do {
+                    // Demandé à la base : la liste affichée peut dater.
+                    guard try !review.store.decks().contains(where: { $0.name == name }) else {
+                        message = String(localized: "Un paquet porte déjà ce nom.")
+                        return
+                    }
+                    review.settings.defaultDeckId = try review.store.addDeck(named: name).id
                     review.refresh()
-                } else {
-                    message = String(localized: "Un paquet porte déjà ce nom.")
+                } catch {
+                    Diagnostics.failure("cartes_paquet_creation", zone: .cartes, error: error, documentId: nil)
+                    message = String(localized: "Paquet non créé : \(error.localizedDescription)")
                 }
             }
         }
@@ -112,7 +123,12 @@ struct ReviewSettingsView: View {
     private func export(apkg: Bool) {
         guard let template = review.defaultTemplate, let templateId = template.id else { return }
         let deckName = review.decks.first { $0.id == review.defaultDeckId }?.name ?? "Kyōkasho"
-        let cards = ((try? review.store.cards(limit: 1_000_000)) ?? []).filter { $0.templateId == templateId }
+        let cards: [StudyCard]
+        do { cards = try review.store.cards(limit: 1_000_000).filter { $0.templateId == templateId } } catch {
+            Diagnostics.failure("cartes_export_lecture", zone: .cartes, error: error, documentId: nil)
+            message = String(localized: "Cartes illisibles pour le moment : \(error.localizedDescription)")
+            return
+        }
         guard !cards.isEmpty else { message = String(localized: "Aucune carte à exporter."); return }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Export", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

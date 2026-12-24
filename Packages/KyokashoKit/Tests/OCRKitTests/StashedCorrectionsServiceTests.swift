@@ -131,6 +131,18 @@ final class StashedCorrectionsServiceTests: XCTestCase {
         XCTAssertEqual(service.search("床材", documentId: id, engines: [OCREngineID.ndlocr, OCREngineID.vision]).count, 1)
     }
 
+    /// Constat 6 (vague 139) : une correction faite sur le texte du PDF se trouve ; le texte d'origine reste à PDFKit.
+    func testSearchFindsACorrectionOfThePDFTextOnly() async throws {
+        let (service, id, _) = try fixture()
+        let engines = [OCREngineID.vision, OCREngineID.pdfText]
+        var page = Self.page(OCREngineID.pdfText, ["床", "照明"])
+        try await service.store(page, documentId: id, pageIndex: 0)
+        XCTAssertEqual(service.search("照明", documentId: id, engines: engines).count, 0)
+        page.lines[0] = page.lines[0].acceptingCorrection("床材")
+        try await service.store(page, documentId: id, pageIndex: 0)
+        XCTAssertEqual(service.search("床材", documentId: id, engines: engines).map(\.page), [0])
+    }
+
     /// Kit simulé, présent seulement pendant son essai.
     private struct Kit: OCREngine {
         nonisolated(unsafe) static var texts: [String]?

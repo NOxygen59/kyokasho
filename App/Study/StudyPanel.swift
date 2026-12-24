@@ -151,6 +151,7 @@ struct StudyTextTab: View {
     var openDocumentSettings: (() -> Void)? = nil
     /// `reader.rereading` vient d'ici.
     @ObservedObject private var deepl = DeepLService.shared
+    @ObservedObject private var readFailures = DocumentReadFailures.shared
     @State private var translation: String?
     /// Texte qui a servi à `translation` : une correction du texte de la page (C3.1) rend la traduction périmée, elle
     /// n'est plus affichée (revue DeepSeek #10).
@@ -841,6 +842,9 @@ struct StudyTextTab: View {
                 .foregroundStyle(Atelier.Tint.japanese)
                 Text("Rend les pages photo (scans) cherchables. Une seule fois : le résultat est gardé.")
                     .font(.caption).foregroundStyle(Atelier.textTertiary)
+                if let failed = readFailures.pages[reader.document.id] {
+                    Text("\(failed) page(s) n'ont pas pu être lues. Relance pour réessayer.").font(.caption).foregroundStyle(.red)
+                }
             }
         }
     }

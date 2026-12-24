@@ -50,13 +50,22 @@ enum DocumentScan {
         let center = AITaskCenter.shared
         let cpuID = center.jobs.first { $0.id == job }?.diagnosticID
         center.log(job, "\(pages.count) page(s) à lire sur \(document.pageCount)")
-        // Une lecture de document à la fois (import de plusieurs PDF) : un seul modèle, pas de va-et-vient.
+        // Une lecture de document à la fois (import de plusieurs PDF, analyse d'un autre livre) : un seul modèle, pas de
+        // va-et-vient. Jamais sans fin : l'analyse n'attend personne et rend toujours `progress` à sa fin (réussite, erreur,
+        // arrêt) ; app en arrière-plan, les deux dorment et repartent ensemble. L'attente s'annule avec la tâche.
         let mine = center.jobs.first { $0.id == job }?.started ?? .distantPast
-        var waiting = false
         ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(total: document.pageCount, stage: .waiting))
-        while center.jobs.contains(where: { $0.key.hasPrefix("scan|") && $0.id != job && $0.started < mine }) {
-            if !waiting { center.log(job, "En attente de la lecture d'un autre document…"); waiting = true }
-            try await Task.sleep(nanoseconds: 3_000_000_000)
+        func earlierScan() -> Bool { center.jobs.contains { $0.key.hasPrefix("scan|") && $0.id != job && $0.started < mine } }
+        func awaitTurn() async throws {
+            var waiting = false
+            while AITurn.scanWaits(documentId: id, analyzing: DocumentAnalysisService.shared.progress?.documentId, earlierScan: earlierScan()) {
+                if !waiting {
+                    center.log(job, earlierScan() ? "En attente de la lecture d'un autre document…" : "En attente de l'analyse d'un autre document…")
+                    waiting = true
+                    ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(total: document.pageCount, stage: .waiting))
+                }
+                try await Task.sleep(nanoseconds: 3_000_000_000)
+            }
         }
         var failures = 0
         func input(_ page: Int) async -> OCRInput {
@@ -87,10 +96,12 @@ enum DocumentScan {
             }
         }
         // L'analyse du document entier a démarré : elle lit ces pages elle-même (mêmes fichiers, même mémoire). Regardé avant
-        // chaque lecture, au milieu d'un lot aussi ; une page laissée ainsi n'est pas en erreur.
+        // chaque lecture, au milieu d'un lot aussi ; une page laissée ainsi n'est pas en erreur. L'analyse d'un autre livre,
+        // lancée en route, passe d'abord.
         struct LeftToAnalysis: Error {}
         var left = false
-        func checkAnalysis() throws {
+        func checkAnalysis() async throws {
+            try await awaitTurn()
             guard DocumentAnalysisService.shared.progress?.documentId == id else { return }
             left = true
             throw LeftToAnalysis()
@@ -100,15 +111,15 @@ enum DocumentScan {
         for start in stride(from: 0, to: pages.count, by: lot) {
             center.setProgress(job, done: start, total: pages.count)
             try Task.checkCancellation()
-            do { try checkAnalysis() } catch { break }
+            do { try await checkAnalysis() } catch { break }
             // Lue entre-temps (mise en page IA, vérification) : rien à refaire.
             let todo = pages[start..<min(start + lot, pages.count)].filter { !FileManager.default.fileExists(atPath: file(id, $0).path) }
             if kit == .auto {
                 let reader = DuoReader()
                 // Rien n'est enregistré à mi-chemin : arrêté, le lot en cours est relu à la prochaine ouverture.
                 await DeepChain.run(pages: todo, batch: lot, effects: .init(
-                    first: { page in try checkAnalysis(); return try await reading(page) { try await reader.first(await input(page)) } },
-                    second: { page, exchange in try checkAnalysis(); return try await reading(page) { try await reader.second(await input(page), exchange) } },
+                    first: { page in try await checkAnalysis(); return try await reading(page) { try await reader.first(await input(page)) } },
+                    second: { page, exchange in try await checkAnalysis(); return try await reading(page) { try await reader.second(await input(page), exchange) } },
                     release: { await reader.release($0) }, load: { _ in nil }, save: { exchange, _ in exchange },
                     finish: { result, page in try keep(result.markdown, page) },
                     failed: { page, error in if !(error is LeftToAnalysis) { failed(page, error) } },

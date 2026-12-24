@@ -70,7 +70,7 @@ struct ReadingKitSection: View {
                 let size = ModelSpec.duoModels.reduce(Int64(0)) { $0 + downloads.store.installedSize($1) }
                 Button("Supprimer (\(Self.size(size)))", role: .destructive) { confirmingDelete = true }
             }
-            ForEach(ModelSpec.duoModels.compactMap { downloads.errors[$0.id] }, id: \.self) { Text($0).font(.caption).foregroundStyle(.red) }
+            ForEach(Set(ModelSpec.duoModels.compactMap { downloads.errors[$0.id] }).sorted(), id: \.self) { Text($0).font(.caption).foregroundStyle(.red) }
         } header: {
             Text("3 · Lire les pages avec l'IA (kit)")
         } footer: {

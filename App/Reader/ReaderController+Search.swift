@@ -9,6 +9,13 @@ import PencilKit
 import ReaderCore
 import UIKit
 
+/// Pages que « Lire tout le document » n'a pas pu lire, par livre, jusqu'à la prochaine relance.
+@MainActor
+final class DocumentReadFailures: ObservableObject {
+    static let shared = DocumentReadFailures()
+    @Published var pages: [String: Int] = [:]
+}
+
 /// `ReaderController` : recherche, image de la page pour l'IA.
 extension ReaderController {
     // MARK: Recherche
@@ -45,7 +52,8 @@ extension ReaderController {
     }
 
     /// Moteurs fouillés par la recherche, dans son ordre de préférence (repris par le surlignage bref).
-    static let searchEngines = [OCREngineID.glmocr, OCREngineID.ndlocr, OCREngineID.ppocr5, OCREngineID.vision]
+    /// Le texte du PDF n'y compte que corrigé à la main (`OCRService.search`) : sinon, PDFKit le trouve déjà.
+    static let searchEngines = [OCREngineID.glmocr, OCREngineID.ndlocr, OCREngineID.ppocr5, OCREngineID.vision, OCREngineID.pdfText]
 
     func search(_ query: String) {
         guard document.capabilities.textAnalysis, let pdf else { return }
@@ -128,14 +136,23 @@ extension ReaderController {
         let usesPDFText = settings.usesPDFText
         let service = model.ocr
         documentOCRProgress = (0, count)
+        DocumentReadFailures.shared.pages[documentId] = nil
         documentOCRTask = Task { [weak self] in
+            var failures = ReadFailureCount()
             for page in 0..<count {
                 if Task.isCancelled { break }
                 // Page corrigée ou déjà lue : gardée. Une lecture brute à côté passerait devant elle à l'export et en recherche.
-                _ = try? await service.startingPage(documentId: documentId, url: url, pageIndex: page, usesPDFText: usesPDFText)
+                do {
+                    _ = try await service.startingPage(documentId: documentId, url: url, pageIndex: page, usesPDFText: usesPDFText)
+                } catch {
+                    // Déjà au journal, une ligne par page (`OCRPageJourney`).
+                    failures.add(error, stopped: Task.isCancelled)
+                }
                 await MainActor.run { self?.documentOCRProgress = (page + 1, count) }
             }
+            let failed = failures.pages
             await MainActor.run {
+                if !Task.isCancelled, failed > 0 { DocumentReadFailures.shared.pages[documentId] = failed }
                 self?.documentOCRProgress = nil
                 self?.documentOCRTask = nil
                 // G2 : lecteur fermé ou lecture annulée, rien à relancer.
@@ -186,7 +203,7 @@ extension ReaderController {
                 guard !Task.isCancelled else { return }
                 guard let page = await service.cached(documentId: documentId, pageIndex: source, engine: engine), !page.lines.isEmpty else { continue }
                 if OCRSelectionPolicy.isCorrected(page) { chosen = page; break }
-                if chosen == nil { chosen = page }
+                if chosen == nil, engine != OCREngineID.pdfText { chosen = page }
             }
             let groups = chosen?.matchBoxes(of: query) ?? []
             guard !Task.isCancelled, !groups.isEmpty, let self, let frame = self.pageFrame(ofSource: source),
