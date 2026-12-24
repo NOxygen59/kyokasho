@@ -194,7 +194,7 @@ struct StorageUsageView: View {
                             recentCacheNotice(until: recentUntil)
                         }
                         if busy {
-                            Text("Un import, une sauvegarde ou une autre tâche est en cours : réessaie après.")
+                            Text("Un import, une sauvegarde ou une autre tâche est en cours : réessaie après. Restauration prête ? Relance d'abord l'app.")
                         } else if let cleared {
                             Text("\(StorageUsage.format(cleared.bytes)) libérés.")
                         } else {

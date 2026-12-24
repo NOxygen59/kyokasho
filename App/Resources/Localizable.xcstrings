@@ -65513,46 +65513,46 @@
         }
       }
     },
-    "Son cache a été vidé. Tes notes et tes textes lus sont intacts.": {
+    "Ses pages sont préparées à nouveau. Tes notes et tes textes lus sont intacts.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Son cache a été vidé. Tes notes et tes textes lus sont intacts."
+            "value": "Ses pages sont préparées à nouveau. Tes notes et tes textes lus sont intacts."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Its cache was cleared. Your notes and recognized text are intact."
+            "value": "Its pages are being prepared again. Your notes and recognized text are intact."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它的缓存已清除。你的笔记和已识别的文字都完好无损。"
+            "value": "正在重新准备页面。你的笔记和已识别的文字都完好无损。"
           }
         }
       }
     },
-    "Un import, une sauvegarde ou une autre tâche est en cours : réessaie après.": {
+    "Un import, une sauvegarde ou une autre tâche est en cours : réessaie après. Restauration prête ? Relance d'abord l'app.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un import, une sauvegarde ou une autre tâche est en cours : réessaie après."
+            "value": "Un import, une sauvegarde ou une autre tâche est en cours : réessaie après. Restauration prête ? Relance d'abord l'app."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An import, a backup or another task is running: try again afterwards."
+            "value": "An import, a backup or another task is running: try again afterwards. Restore ready? Restart the app first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在导入、备份或执行其他任务：请稍后再试。"
+            "value": "正在导入、备份或执行其他任务：请稍后再试。恢复已就绪？请先重新启动 App。"
           }
         }
       }

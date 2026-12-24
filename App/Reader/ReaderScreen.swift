@@ -233,7 +233,7 @@ struct ReaderScreen: View {
                                 case .first: Text("Première préparation de ce livre…")
                                 case .reloaded:
                                     Text("Ce livre se recharge…")
-                                    Text("Son cache a été vidé. Tes notes et tes textes lus sont intacts.").font(Atelier.font(12))
+                                    Text("Ses pages sont préparées à nouveau. Tes notes et tes textes lus sont intacts.").font(Atelier.font(12))
                                 }
                             }
                             .font(Atelier.font(14, weight: .medium))

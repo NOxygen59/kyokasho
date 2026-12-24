@@ -72,7 +72,7 @@ enum CacheCleaner {
                 return CacheCleanup.removals(try survey(), books: books)
             }.value
         } catch {
-            finished(bytes: 0)
+            // Pas noté comme fait : les réglages diraient « 0 libéré ». Nouvel essai au prochain retour sur la bibliothèque.
             journey.fail("cache_nettoyage_lecture", error)
             return
         }
