@@ -89,6 +89,8 @@ final class ReaderOpeningJourneyTests: XCTestCase {
             ([.scalingFailed, .preparedAccepted], "egalisation_preparee etape pages_non_egalisees=1"),   // 09
             ([.cacheRejected, .scalingFailed, .scalingFailed, .preparedAccepted],
              "egalisation_regeneree etape pages_non_egalisees=2"),
+            ([.preparedAccepted, .cacheCleared], "egalisation_preparee etape recharge=1"),          // cache vidé
+            ([.noPageScaled, .cacheCleared], "egalisation_aucune etape recharge=1"),
             ([.scalingFailed, .preparationFailed], "egalisation_repli etape"),                      // échec après partielle
         ]
         for (facts, milestone) in cases {

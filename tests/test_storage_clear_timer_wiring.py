@@ -18,13 +18,16 @@ class StorageClearTimerWiringTests(unittest.TestCase):
         cls.source = (ROOT / "App/Settings/StorageUsage.swift").read_text(encoding="utf-8")
 
     def test_clear_keeps_the_same_cutoff_and_returns_the_latest_deadline(self):
-        clear = self.source.split("static func clearCaches()", 1)[1].split("static func size(", 1)[0]
-        self.assertIn("(bytes: Int64, recentUntil: Date?)", clear)
+        clear = self.source.split("static func clearCaches(", 1)[1].split("static func size(", 1)[0]
+        self.assertIn("(bytes: Int64, recentUntil: Date?)?", clear)
         self.assertIn("let retention: TimeInterval = 300", clear)
         self.assertIn("let recent = Date().addingTimeInterval(-retention)", clear)
         self.assertRegex(clear, re.compile(
             r"if values\?\.isDirectory == true, depth == 0 \{\s*empty\(item, depth: 1\)"
-            r"\s*\} else \{\s*let modified = values\?\.contentModificationDate \?\? \.distantPast"
+            # Vague 139 : pages préparées sans hauteur de référence gardées, et date d'ajout (une copie garde l'ancienne).
+            r"\s*\} else if !CacheCleanup\.manualKeeps\(item\.lastPathComponent, folder: folder\.lastPathComponent, books: books\) \{"
+            r"[^\n]*\n\s*//[^\n]*\n\s*let modified = max\(values\?\.contentModificationDate \?\? \.distantPast, "
+            r"values\?\.addedToDirectoryDate \?\? \.distantPast\)"
             r"\s*if modified < recent \{\s*try\? fm\.removeItem\(at: item\)"
             r"\s*\} else \{\s*latestKept = max\(latestKept \?\? modified, modified\)",
         ))
@@ -33,8 +36,8 @@ class StorageClearTimerWiringTests(unittest.TestCase):
         self.assertIn("return (max(0, before - after), latestKept.map { $0.addingTimeInterval(retention) })", clear)
 
     def test_notice_only_uses_an_actual_deadline_returned_by_clear(self):
-        self.assertIn("cleared = await Task.detached(priority: .userInitiated) { StorageUsage.clearCaches() }.value",
-                      self.source)
+        self.assertRegex(self.source, r"(?s)cleared = await Task\.detached\(priority: \.userInitiated\) \{.*?"
+                                      r"return StorageUsage\.clearCaches\(books: books\)\s*\}\.value")
         self.assertRegex(self.source, r"if let recentUntil = cleared\?\.recentUntil \{"
                                       r"\s*recentCacheNotice\(until: recentUntil\)\s*\}")
         self.assertEqual(self.source.count("recentCacheNotice("), 2)

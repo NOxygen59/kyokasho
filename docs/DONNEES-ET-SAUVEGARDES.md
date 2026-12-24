@@ -50,7 +50,7 @@ Les chemins précis de chaque sous-système restent définis par le code. Depuis
 
 ## Effacement et relecture
 
-« Effacer le cache » concerne des données recalculables. « Effacer le cache OCR » touche des résultats pouvant contenir des retouches manuelles et invalide les votes associés. Supprimer un modèle ne supprime pas un PDF, mais empêche sa prochaine lecture IA tant qu'il n'est pas réinstallé.
+« Effacer le cache » concerne des données recalculables. Le nettoyage automatique (`CacheCleanup`, une fois par jour au plus) suit une liste fermée de dossiers et de préfixes. Dans les deux cas, les pages préparées d'un livre sans hauteur de référence en base restent : elles seules portent l'échelle des annotations déjà posées. « Effacer le cache OCR » touche des résultats pouvant contenir des retouches manuelles et invalide les votes associés. Supprimer un modèle ne supprime pas un PDF, mais empêche sa prochaine lecture IA tant qu'il n'est pas réinstallé.
 
 `DocumentAITextStore.write` enregistre la sortie brute, et retire l'ancienne traduction française quand Ovis relit la page. La normalisation japonaise se fait à la lecture sans réécrire le brut. Conserver cette séparation pour expliquer ce qui provenait du modèle et ce qui a été transformé.
 

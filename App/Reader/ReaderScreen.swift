@@ -226,8 +226,18 @@ struct ReaderScreen: View {
                     if reader.isBuilding {
                         HStack(spacing: 10) {
                             ProgressView().tint(Atelier.Tint.read)
-                            Text("Préparation des pages…").font(Atelier.font(14, weight: .medium))
-                                .foregroundStyle(Atelier.textSecondary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                // Réglage changé, page coupée : le livre est déjà affiché, message habituel.
+                                switch reader.pdf == nil ? reader.preparation : .usual {
+                                case .usual: Text("Préparation des pages…")
+                                case .first: Text("Première préparation de ce livre…")
+                                case .reloaded:
+                                    Text("Ce livre se recharge…")
+                                    Text("Son cache a été vidé. Tes notes et tes textes lus sont intacts.").font(Atelier.font(12))
+                                }
+                            }
+                            .font(Atelier.font(14, weight: .medium))
+                            .foregroundStyle(Atelier.textSecondary)
                         }
                         .padding(.horizontal, 18).padding(.vertical, 12)
                         .atelierPanel(radius: 22)
