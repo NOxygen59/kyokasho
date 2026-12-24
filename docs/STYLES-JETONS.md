@@ -19,7 +19,7 @@ Les sections datées d'avant le 14/12/2026 ci-dessous restent comme historique.
 | `TrashReminder` | nombre sur la corbeille, « 10+ » au-delà de dix, rappel une fois par lancement |
 | `ThemedHome.swift` | briques de l'accueil illustré ; affiché à partir de 760 pt et avec les motifs actifs, sinon l'accueil habituel |
 | `appearance.readerDecor` | « Décor autour des pages » : images sous les pages du lecteur, jamais devant une commande ; une couleur de fond choisie pour la lecture passe avant |
-| `LaunchFilm` | film de lancement du thème (une seconde environ), une fois par lancement, passé d'un toucher ; absent avec « Réduire les animations » ou si le fichier manque |
+| `LaunchFilm` | film de lancement du thème (0,9 s, fondu vers l'accueil compris), une fois par lancement, passé d'un toucher ou d'un glissement ; absent avec « Réduire les animations », avec « Motifs de fond » éteints ou si le fichier manque ; illisible, il est passé et signalé au diagnostic |
 | `AppStyle.titleFace` | police du titre : système, système élargie, ou police nommée d'iOS (repli système si elle manque) |
 
 Images et films vivent dans `App/Themes/`, **ignoré par Git** : œuvres de tiers, dépôt public. Sans ce dossier, l'app se

@@ -112,7 +112,14 @@ class NewLayoutWiringTests(unittest.TestCase):
         # Film : une seule échéance, en images affichées (un lancement lent ne le supprime pas).
         film = source("Design/LaunchFilm.swift")
         self.assertNotIn("asyncAfter", film)
-        self.assertIn("} else if shown > 1.7 { leave() }", film)
+        # Le fondu (0,2 s) part à 0,7 s de film : 0,9 s en tout, et une échéance pour un film bloqué.
+        self.assertIn("player.currentTime().seconds >= 0.7 || shown > 1.5 { leave() }", film)
+        self.assertIn("leave(after duration: TimeInterval = 0.2)", film)
+        # Film illisible ou jamais prêt : signalé, puis retiré ; aucun chemin ne laisse la vue posée.
+        self.assertIn("status == .failed || (!started && shown > 0.8) {\n            fail()", film)
+        failed = film.split("private func fail() {", 1)[1].split("\n    }", 1)[0]
+        self.assertIn('Diagnostics.failure("film_lancement"', failed)
+        self.assertTrue(failed.rstrip().endswith("leave()"))
         # Motifs éteints : pas de film ; tout contact le passe, un glissement compris ; « Nouveautés » attend sa fin.
         self.assertIn("ThemeScene.patternsOn, let url", film)
         self.assertIn("override func touchesBegan", film)
@@ -125,6 +132,10 @@ class NewLayoutWiringTests(unittest.TestCase):
         review = source("Review/ReviewScreen.swift")
         self.assertIn("header(full: true)\n            header(full: false)", review)
         self.assertIn("kUpperCaseNumbersSelector", source("Design/Styles.swift"))
+        # Accueil Soul Eater : logos empilés en portrait, le logo officiel y tombait à 110 points de large.
+        sceau = source("Library/SceauHome.swift")
+        self.assertIn("SceauMasthead(stacked: !hasSide)", sceau)
+        self.assertIn("stacked ? AnyLayout(VStackLayout(", sceau)
         # Ouverture directe : pas de film.
         self.assertIn(".modifier(HomeLaunch())", home)
         self.assertIn("LaunchFilm.cancel()", themed)

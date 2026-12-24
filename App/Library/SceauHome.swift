@@ -373,11 +373,16 @@ private struct SceauGallery: View {
 }
 
 private struct SceauMasthead: View {
+    /// Portrait : côte à côte, le logo officiel tombait à 110 points de large.
+    let stacked: Bool
+
     var body: some View {
-        HStack(spacing: 30) {
+        // `AnyLayout` : la rotation change la disposition sans refaire les logos.
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 18)) : AnyLayout(HStackLayout(spacing: 30))
+        layout {
             // Lettres claires : le logo d'origine, noir, demandait un fond blanc (retour de la recette 1.8.5 (138)).
             if let mark = ThemeArt.image("sceau-officiel-nuit.png", width: 310) {
-                Image(uiImage: mark).resizable().scaledToFit().frame(maxWidth: 275)
+                Image(uiImage: mark).resizable().scaledToFit().frame(maxWidth: stacked ? 250 : 275)
                     .accessibilityLabel("Soul Eater")
             }
             SceauLogo(width: 206)
@@ -448,7 +453,7 @@ struct SceauHeader: View {
                         ResourceMonitorPanel(fillsWidth: true, embedded: true, showsActivities: model.openDocumentId == nil, onArt: true, activitiesHeight: 64)
                             .homePanel(skin, radius: 0).frame(width: 352).transition(.opacity)
                     }
-                    SceauMasthead().frame(maxWidth: hasSide ? nil : 346)
+                    SceauMasthead(stacked: !hasSide)
                 }
                 #else
                 VStack(alignment: .leading, spacing: 2) {

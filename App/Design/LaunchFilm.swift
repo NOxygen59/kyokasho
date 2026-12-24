@@ -4,9 +4,10 @@
 import AVFoundation
 import UIKit
 
-/// Film de lancement du thème (une seconde), puis fondu vers l'accueil. Posé sur la fenêtre, au-dessus de SwiftUI : il ne
-/// rejoue pas quand l'interface est reconstruite, et l'accueil se charge dessous sans l'attendre. iOS décode et
-/// affiche le film hors de l'app : il reste fluide même quand le fil principal prépare la bibliothèque.
+/// Film de lancement du thème : 0,9 s, dont 0,2 s de fondu vers l'accueil pendant ses dernières images. Posé sur la
+/// fenêtre, au-dessus de SwiftUI : il ne rejoue pas quand l'interface est reconstruite, et l'accueil se charge dessous
+/// sans l'attendre. iOS décode et affiche le film hors de l'app : il reste fluide même quand le fil principal prépare la
+/// bibliothèque.
 @MainActor
 final class LaunchFilm: UIView {
     private static var played = false
@@ -65,11 +66,9 @@ final class LaunchFilm: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) non pris en charge") }
 
     private func start() {
-        for name in [AVPlayerItem.didPlayToEndTimeNotification, AVPlayerItem.failedToPlayToEndTimeNotification] {
-            observers.append(NotificationCenter.default.addObserver(forName: name, object: player.currentItem, queue: .main) { [weak self] _ in
-                Task { @MainActor in self?.leave() }
-            })
-        }
+        observers.append(NotificationCenter.default.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: player.currentItem, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.fail() }
+        })
         // Départ à la première image affichable, pas avant : pendant que l'app se prépare, rien n'est dessiné et le début
         // du film serait perdu (constaté au simulateur, 14/12/2026).
         ready = (layer as? AVPlayerLayer)?.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
@@ -87,13 +86,20 @@ final class LaunchFilm: UIView {
 
     /// Temps compté en images affichées, pas à l'horloge : pendant que le fil principal prépare l'accueil, rien n'est
     /// utilisable dessous, et des minuteries échues d'un coup supprimaient tout le film (simulateur, 14/12/2026).
-    /// Film illisible : 0,8 s. Échéance commune, départ tardif ou film bloqué compris : 1,7 s, plus le fondu.
+    /// Le fondu part à 0,7 s de film, les derniers gestes finissent dessous. Film qui ne démarre pas : 0,8 s. Échéance
+    /// commune, départ tardif ou film bloqué compris : 1,5 s, plus le fondu.
     @objc private func tick(_ link: CADisplayLink) {
         shown += min(link.targetTimestamp - link.timestamp, 0.05)
-        if !started, shown > 0.8, !leaving {
-            Diagnostics.log("Film de lancement : première image jamais prête, film passé")
-            leave()
-        } else if shown > 1.7 { leave() }
+        if player.currentItem?.status == .failed || (!started && shown > 0.8) {
+            fail()
+        } else if player.currentTime().seconds >= 0.7 || shown > 1.5 { leave() }
+    }
+
+    /// Film illisible, ou première image jamais prête (délai dépassé) : signalé une fois, et l'accueil arrive aussitôt.
+    private func fail() {
+        guard !leaving else { return }
+        Diagnostics.failure("film_lancement", zone: .app, error: player.currentItem?.error ?? POSIXError(.ETIMEDOUT), documentId: nil)
+        leave()
     }
 
     private func begin() {
@@ -106,7 +112,7 @@ final class LaunchFilm: UIView {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { leave(after: 0.12) }
 
     /// Fondu vers l'accueil, puis tout est rendu.
-    private func leave(after duration: TimeInterval = 0.3) {
+    private func leave(after duration: TimeInterval = 0.2) {
         guard !leaving else { return }
         leaving = true
         isUserInteractionEnabled = false
