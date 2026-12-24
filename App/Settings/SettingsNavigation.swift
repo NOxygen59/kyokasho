@@ -59,7 +59,7 @@ enum SettingsArea: String, Identifiable {
         case .aiText: return [.models, .ocr, .translation]
         case .japaneseReview: return [.dictionaries, .lexicon, .cards]
         case .data: return [.backup, .storage, .drive, .online]
-        case .help: return [.diagnostics, .about]
+        case .help: return [.diagnostics, .contributors, .about]
         }
     }
 }
@@ -74,7 +74,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         #endif
     }
 
-    case theme, appIcon, intro, reading, panel, pencil, models, ocr, translation, dictionaries, lexicon, cards, backup, storage, drive, online, diagnostics, about
+    case theme, appIcon, intro, reading, panel, pencil, models, ocr, translation, dictionaries, lexicon, cards, backup, storage, drive, online, diagnostics, contributors, about
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -95,6 +95,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .drive: return String(localized: "Google Drive")
         case .online: return String(localized: "Ce qui part en ligne")
         case .diagnostics: return String(localized: "Aide au diagnostic")
+        case .contributors: return String(localized: "Contributeurs")
         case .about: return String(localized: "À propos et mises à jour")
         }
     }
@@ -117,6 +118,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .drive: return String(localized: "Connecter ton compte pour retrouver tes fichiers")
         case .online: return String(localized: "Ce qui reste sur l'iPad et ce qui utilise Internet")
         case .diagnostics: return String(localized: "Journal d'erreurs et suivi de la mémoire")
+        case .contributors: return String(localized: "Qui a aidé à faire l'app, et à quoi")
         case .about: return String(localized: "Version de l'app, GitHub et crédits")
         }
     }
@@ -139,6 +141,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .drive: return String(localized: "Google Drive compte connexion import")
         case .online: return String(localized: "internet réseau vie privée confidentialité hors ligne")
         case .diagnostics: return String(localized: "diagnostic bugs journal erreurs moniteur CPU RAM FPS performance banc essai OCR")
+        case .contributors: return String(localized: "personnes artistes merci remerciements crédits auteurs IA")
         case .about: return String(localized: "GitHub compte connexion version mise à jour installation crédits licences")
         }
     }
@@ -168,6 +171,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .drive: return "externaldrive.badge.icloud"
         case .online: return "network"
         case .diagnostics: return "stethoscope"
+        case .contributors: return "person.2"
         case .about: return "info.circle"
         }
     }
@@ -177,7 +181,7 @@ enum SettingsRoute: String, Identifiable, CaseIterable {
         case .reading, .panel, .diagnostics: return Atelier.Tint.read
         case .dictionaries, .lexicon, .ocr, .cards: return Atelier.Tint.japanese
         case .translation, .models: return Atelier.Tint.ai
-        case .storage, .backup, .drive, .online, .about: return Atelier.Tint.cloud
+        case .storage, .backup, .drive, .online, .contributors, .about: return Atelier.Tint.cloud
         }
     }
 }
@@ -257,6 +261,7 @@ struct SettingsRouteLink: View {
         case .drive: DriveAccountView()
         case .online: OnlineUsageView()
         case .diagnostics: ReaderHelpSettingsView()
+        case .contributors: ContributorsView()
         case .about: AboutView()
         }
     }

@@ -70,7 +70,7 @@ class RangementE4Tests(unittest.TestCase):
         for route, path in {"theme": "Design/Themes.swift", "intro": "Settings/IntroViews.swift",
                             "reading": "Settings/SettingsView.swift", "pencil": "Settings/SettingsView.swift",
                             "ocr": "Settings/SettingsView.swift", "models": "Settings/SettingsView.swift",
-                            "about": "Settings/SettingsView.swift", "lexicon": "Dictionary/DomainLexicon.swift",
+                            "about": "Settings/SettingsView.swift", "contributors": "Settings/ContributorsView.swift", "lexicon": "Dictionary/DomainLexicon.swift",
                             "cards": "Review/ReviewSettingsView.swift", "storage": "Settings/StorageUsage.swift"}.items():
             self.assertIn(f'.navigationTitle("{names[route]}")', source(path), route)
 
