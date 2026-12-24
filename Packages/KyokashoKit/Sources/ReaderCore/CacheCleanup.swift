@@ -146,8 +146,8 @@ public enum CacheCleanup {
 public enum ReaderPreparation: Sendable, Equatable {
     case usual, first, reloaded
 
-    /// Hauteur de référence connue mais plus aucun fichier préparé : le cache a été vidé (ou la bibliothèque restaurée
-    /// d'une sauvegarde, qui ne contient pas le cache). Un ancien fichier encore là : le PDF a changé, message habituel.
+    /// Hauteur de référence connue mais plus aucun fichier préparé : le cache a été vidé, la bibliothèque restaurée d'une
+    /// sauvegarde (sans cache), ou des pages ajoutées ou retirées (nouvel identifiant, référence copiée). Un ancien fichier encore là : le PDF a changé, message habituel.
     public init(hasReference: Bool, hasPreparedFile: Bool) {
         self = hasPreparedFile ? .usual : hasReference ? .reloaded : .first
     }
