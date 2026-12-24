@@ -96,7 +96,7 @@ struct FrenchWordLine: View {
             if writing {
                 TranslationField(text: kept ?? "") { text in
                     writing = false
-                    act(text.isEmpty ? "unpen" : "write", text)
+                    act("write", text)
                 }
             }
         }

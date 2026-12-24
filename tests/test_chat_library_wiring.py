@@ -81,6 +81,11 @@ class ChatLibraryWiringTests(unittest.TestCase):
         for name in ("loadConversations", "startSelectedModel"):
             self.assertNotRegex(function(name), r"library\.(set|add|rename|delete|retry)")
 
+    def test_new_chat_stays_in_the_folder_of_the_open_one(self):
+        body = function("newConversation")
+        self.assertIn("first { $0.id == selectedConversation }?.folderId", body)
+        self.assertIn("in: key, folder: folder)", body)
+
 
 if __name__ == "__main__":
     unittest.main()

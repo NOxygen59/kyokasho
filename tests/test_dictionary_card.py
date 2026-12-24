@@ -55,6 +55,15 @@ class DictionaryCardTests(unittest.TestCase):
         self.assertLess(line.index("if let entry {"), line.index(".disabled(!deepl.online)"))
         self.assertIn("@AppStorage(DefinitionTranslations.shownKey)", read("App/Dictionary/DictionaryViews.swift"))
 
+    def test_deepl_starts_again_when_the_network_returns(self):
+        self.assertIn('.task(id: deepLTerm.map { "\\(DefinitionTranslations.key($0))|\\(deepl.online)" })', read("App/Dictionary/LookupPopup.swift"))
+
+    def test_emptied_field_removes_the_kept_word(self):
+        popup = read("App/Dictionary/LookupPopup.swift")
+        self.assertIn('"write" where text.isEmpty: keep(nil,', popup)
+        self.assertLess(popup.index('case "write" where text.isEmpty && kept == nil: break'), popup.index('"write" where text.isEmpty: keep(nil,'))
+        self.assertIn('act("write", text)', read("App/Dictionary/FrenchWords.swift"))
+
     def test_missing_audio_is_said(self):
         popup = read("App/Dictionary/LookupPopup.swift")
         # Les deux boutons Écouter passent par `handle`, qui répond et ne retient pas la fiche.

@@ -178,7 +178,9 @@ final class LookupSession: ObservableObject {
         case "go": ask(sense)
         case "stop": stopFrench()
         // Le mot gardé, touché une seconde fois : il ne l'est plus, ses propositions restent.
-        case "pick" where text == kept?.text: keep(nil, for: sense, choices: kept?.choices ?? [])
+        // Champ vidé puis validé : pareil. Sans mot gardé, rien à retirer.
+        case "write" where text.isEmpty && kept == nil: break
+        case "pick" where text == kept?.text, "write" where text.isEmpty: keep(nil, for: sense, choices: kept?.choices ?? [])
         case "pick", "write":
             if asked == sense { stopFrench() }
             var choices = kept?.choices ?? []
@@ -582,8 +584,8 @@ struct LookupPopup: View {
         .onDisappear { session.presenting = false; session.stopFrench() }
         #endif
         .animation(.easeOut(duration: 0.2), value: toast)
-        // Traduction automatique (option) du premier mot anglais pas encore traduit.
-        .task(id: deepLTerm.map(DefinitionTranslations.key)) {
+        // Traduction automatique (option) du premier mot anglais pas encore traduit ; reprise au retour du réseau.
+        .task(id: deepLTerm.map { "\(DefinitionTranslations.key($0))|\(deepl.online)" }) {
             guard autoTranslate, deepl.hasKey, deepl.online, let term = deepLTerm,
                   translations.entry(for: term) == nil else { return }
             guard await session.dwelled() else { return }

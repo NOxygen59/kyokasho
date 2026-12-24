@@ -659,7 +659,9 @@ struct QwenChatView: View {
 
     private func newConversation() {
         save()
-        guard library.add(modelID: selectedModelID, in: key) != nil, let first = conversations.first else { return }
+        // Même dossier que le chat affiché : un chat vide réutilisé n'en sort pas.
+        let folder = conversations.first { $0.id == selectedConversation }?.folderId
+        guard library.add(modelID: selectedModelID, in: key, folder: folder) != nil, let first = conversations.first else { return }
         show(first)
         error = nil
         Task { await chat.reset() }
