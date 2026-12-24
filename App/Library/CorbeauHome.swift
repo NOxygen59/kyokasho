@@ -155,7 +155,7 @@ struct CorbeauHeader: View {
             HomeToolbar(content: content, skin: skin, searching: $searching) { caption }.padding(.vertical, 6)
             LocalAIEnergyCard(plain: true).padding(.horizontal, 10).background(Color(hex: 0xDAD5CC)).frame(maxWidth: 666, alignment: .leading)
                 .padding(.top, 2)
-            if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
+            if !content.folders.isEmpty {
                 HomeFolders(content: content, skin: skin).padding(.top, 10)
             }
         }

@@ -150,7 +150,7 @@ struct OverdriveHeader: View {
             LocalAIEnergyCard(plain: true).padding(.leading, 6)
                 .overlay(alignment: .leading) { Rectangle().fill(Overdrive.violet).frame(width: 4).allowsHitTesting(false) }
                 .frame(maxWidth: 760, alignment: .leading).padding(.top, 8)
-            if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
+            if !content.folders.isEmpty {
                 HomeFolders(content: content, skin: skin).padding(.top, 10)
             }
         }

@@ -478,7 +478,7 @@ struct SceauHeader: View {
                     .foregroundStyle(Sceau.bone).lineLimit(1).fixedSize().padding(.trailing, 8)
             }
             .padding(.top, 14)
-            if !content.folders.isEmpty, content.full || !content.search.wrappedValue.isEmpty {
+            if !content.folders.isEmpty {
                 HomeFolders(content: content, skin: skin).padding(.top, 8)
             }
         }
