@@ -39,7 +39,7 @@ struct MissingDictionaryView: View {
                     }
                     if let state = model.importState {
                         ProgressView(value: state.fraction) { Text(state.fileName).font(.caption).lineLimit(1) }
-                        Button("Annuler", role: .destructive) { cancelled = model.lastError == nil; model.cancelImport() }.font(.caption)
+                        Button("Annuler", role: .destructive) { cancelled = model.lastError == nil; model.cancelImport() }.font(.caption).buttonStyle(.bordered)
                     }
                     if let error = model.lastError {
                         Text("Échec : \(error)").font(.caption).foregroundStyle(.red)
@@ -84,7 +84,7 @@ struct MissingDictionaryView: View {
             case .download(let fraction): ProgressView(value: fraction); Text("Téléchargement").font(.caption)
             case .importing(let fraction): ProgressView(value: fraction); Text("Import").font(.caption)
             }
-            Button("Annuler", role: .destructive) { service.cancel() }.font(.caption)
+            Button("Annuler", role: .destructive) { service.cancel() }.font(.caption).buttonStyle(.bordered)
         }
     }
 

@@ -60,7 +60,7 @@ struct DocumentAnalysisSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 if running == nil {
                     languageSection
                     engineSection
@@ -410,7 +410,7 @@ struct DocumentAnalysisSheet: View {
 
     private var relaunchForm: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 kitSection
                     .onChange(of: kit) { _ in relaunchReaders = Set(DocumentAnalysisService.readers) }
                 if DocumentAnalysisService.readers.count > 1 {

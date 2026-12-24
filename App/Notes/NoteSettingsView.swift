@@ -17,7 +17,7 @@ struct NotePane<Content: View>: View {
             HStack {
                 Text(title).font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
                 Spacer()
-                Button(button, action: close).frame(minWidth: 44, minHeight: 44)
+                Button(button, action: close).buttonStyle(.bordered).frame(minWidth: 44, minHeight: 44)
             }
             .padding(.horizontal, 16)
             Divider().overlay(Atelier.hairline)

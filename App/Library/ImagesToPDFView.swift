@@ -37,7 +37,7 @@ struct ImagesToPDFView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 Section {
                     if items.isEmpty {
                         Text("Ajoute des images PNG, JPEG ou HEIC. Range-les en les faisant glisser : une page par image, de haut en bas.")

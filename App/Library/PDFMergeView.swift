@@ -34,7 +34,7 @@ struct PDFMergeView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 Section {
                     if items.isEmpty {
                         Text("Ajoute au moins deux PDF. Range-les en les faisant glisser : ils seront fusionnés de haut en bas.")

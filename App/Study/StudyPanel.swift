@@ -756,7 +756,7 @@ struct StudyTextTab: View {
                 if GLMOCREngine().isAvailable {
                     Button("Relire avec l'IA") { reader.rereadDoubtful(force: true) }
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(Atelier.Tint.ai)
+                        .buttonStyle(.bordered).tint(Atelier.Tint.ai)
                 }
             }
             .foregroundStyle(Atelier.textSecondary)
@@ -1088,6 +1088,7 @@ struct StudyNotesTab: View {
                             .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.annotate))
                             .keyboardShortcut(.return, modifiers: .command)
                         Button("Annuler") { editingID = nil }
+                            .buttonStyle(.bordered)
                             .font(Atelier.font(13, weight: .semibold))
                             .keyboardShortcut(.cancelAction)
                     }
@@ -1270,7 +1271,7 @@ struct OCRLineEditor: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 if outdated {
                     Label("Le texte de cette page a changé pendant ta correction : rien n'a été enregistré. Ferme cet écran et recommence.",
                           systemImage: "exclamationmark.triangle.fill")

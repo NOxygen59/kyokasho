@@ -375,11 +375,9 @@ private struct SceauGallery: View {
 private struct SceauMasthead: View {
     var body: some View {
         HStack(spacing: 30) {
-            if let mark = ThemeArt.image("sceau-officiel.png", width: 310) {
+            // Lettres claires : le logo d'origine, noir, demandait un fond blanc (retour de la recette 1.8.5 (138)).
+            if let mark = ThemeArt.image("sceau-officiel-nuit.png", width: 310) {
                 Image(uiImage: mark).resizable().scaledToFit().frame(maxWidth: 275)
-                    .padding(.horizontal, 19).padding(.vertical, 12)
-                    .background(Color(hex: 0xFFF3DD))
-                    .background { Sceau.line.offset(x: 6, y: 6) }
                     .accessibilityLabel("Soul Eater")
             }
             SceauLogo(width: 206)

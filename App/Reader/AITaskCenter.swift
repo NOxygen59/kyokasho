@@ -370,6 +370,7 @@ struct AITaskPill: View {
             Text("Activité des IA").font(.headline)
             if Diagnostics.filesReady {   // bloqué (DEC-07) : pas de feuille de journal vide
                 Button("Voir le journal de diagnostic") { showJournal = true }
+                    .buttonStyle(.bordered)
                     .font(.subheadline)
             }
             Text(Diagnostics.filesReady
@@ -395,6 +396,7 @@ struct AITaskPill: View {
                             // Popover fermé avant l'alerte (sinon iOS 16 n'affiche rien, recette 1.4.2, essai 4.4).
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { confirmAnalysisStop = true }
                         }
+                        .buttonStyle(.bordered)
                     }
                     Text("\(p.phase) · page \(p.done) sur \(p.total) · étape commencée il y a \(AIActivityText.duration(Date().timeIntervalSince(p.phaseStarted)))\(p.cancelling ? String(localized: " · arrêt demandé") : "")")
                         .font(.caption).foregroundStyle(.secondary)
@@ -412,7 +414,7 @@ struct AITaskPill: View {
                             Text(detail(job)).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("Arrêter", role: .destructive) { ask(job) }
+                        Button("Arrêter", role: .destructive) { ask(job) }.buttonStyle(.bordered)
                     }
                     if let p = job.progress, p.total > 0 {
                         ProgressView(value: Double(p.done), total: Double(p.total)) {
@@ -440,7 +442,7 @@ struct AITaskPill: View {
                 }
             }
             if center.jobs.count > 1 {
-                Button("Tout arrêter", role: .destructive) { ask(nil) }.font(.subheadline.weight(.semibold))
+                Button("Tout arrêter", role: .destructive) { ask(nil) }.buttonStyle(.bordered).font(.subheadline.weight(.semibold))
             }
             if !center.recent.isEmpty {
                 Divider()

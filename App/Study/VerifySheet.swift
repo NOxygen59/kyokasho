@@ -16,7 +16,7 @@ struct VerifySheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 switch reader.verifyState {
                 case .running(let done, let total):
                     Section {

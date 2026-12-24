@@ -82,7 +82,7 @@ struct OvisLoopsView: View {
                 if running.cancelling {
                     Text("Arrêt après la page en cours…").font(.footnote)
                 } else {
-                    Button("Arrêter", role: .destructive) { service.cancel() }.frame(minHeight: 44)
+                    Button("Arrêter", role: .destructive) { service.cancel() }.buttonStyle(.bordered).frame(minHeight: 44)
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
@@ -104,7 +104,7 @@ struct OvisLoopsView: View {
 
     private var list: some View {
         let loops = report?.loops ?? [], rejected = report?.rejectedLoops ?? []
-        return List {
+        return ThemedList {
             Section {
                 if let error = service.lastError, service.errorDocumentId == document.id { Text(error).foregroundStyle(.red) }
                 history

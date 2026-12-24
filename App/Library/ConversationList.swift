@@ -125,6 +125,7 @@ struct ConversationList: View {
                     .disabled(picked.isEmpty)
             }
         }
+        .buttonStyle(.bordered)
         .padding(.horizontal, 16).padding(.vertical, 10)
     }
 

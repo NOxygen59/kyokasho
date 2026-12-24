@@ -42,7 +42,7 @@ struct DocumentCardsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 Section {
                     LabeledContent(String(localized: "Cartes"), value: "\(cards.count)")
                     // Revue DeepSeek (n°5) : « maintenant », pas « aujourd'hui » (la pastille de révision compte autrement).

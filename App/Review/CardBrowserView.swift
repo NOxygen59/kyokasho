@@ -16,7 +16,7 @@ struct CardBrowserView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 if let stats {
                     Section {
                         HStack(spacing: 0) {
@@ -126,7 +126,7 @@ struct CardEditor: View {
     }
 
     var body: some View {
-        Form {
+        ThemedForm {
             #if os(iOS) && !targetEnvironment(macCatalyst)
             draftNotice
             #endif

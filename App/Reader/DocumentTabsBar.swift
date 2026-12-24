@@ -120,6 +120,7 @@ private struct MemoryNotice: View {
                 .font(Atelier.font(13)).foregroundStyle(Atelier.textPrimary)
             if !(monitorEnabled && monitorShown) {
                 Button("Moniteur") { monitorEnabled = true; monitorShown = true }
+                    .buttonStyle(.bordered)
                     .font(Atelier.font(13, weight: .semibold))
             }
         }

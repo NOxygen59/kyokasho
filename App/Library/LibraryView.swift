@@ -737,7 +737,7 @@ struct LibraryView: View {
 
     /// Temps de lecture active, à la place de « Progression XX/XX pages » (RET-037, #52).
     private var statsCard: some View {
-        Button { statsTapped() } label: { statsCardBody }
+        Button { statsTapped() } label: { statsCardContent }
             .buttonStyle(PressScale())
             // Revue D-07 (n°5) : une décision en attente ne survit pas à l'écran.
             .onDisappear { cancelStatsBurst() }
@@ -774,9 +774,7 @@ struct LibraryView: View {
 
     /// Nouvelle présentation (maquette E3) : carte « Aujourd'hui » — minutes lues aujourd'hui, série en cours (mêmes
     /// calculs que le tableau de bord, `ReadingStats` sur 7 jours, espace affiché), puis le total d'avant.
-    private var statsCardBody: some View { newStatsCardContent }
-
-    private var newStatsCardContent: some View {
+    private var statsCardContent: some View {
         let now = Date()
         let stats = ReadingStats(sessions: readingTime.log.sessions, period: .week, filter: space == .manga ? .manga : .study)
         // Part de chaque séance tombée aujourd'hui (une séance commencée hier soir compte pour sa partie d'aujourd'hui).
@@ -1812,7 +1810,7 @@ struct ImportBanner: View {
                      : String(localized: "Import \(progress.done + 1) / \(progress.total)")).font(.subheadline.bold())
                 Text(progress.currentName).font(.caption).foregroundStyle(Atelier.textSecondary).lineLimit(1)
             }
-            if progress.isConversion { Button("Annuler", action: cancel).font(.subheadline.weight(.semibold)) }
+            if progress.isConversion { Button("Annuler", action: cancel).font(.subheadline.weight(.semibold)).buttonStyle(.bordered) }
         }
         .foregroundStyle(Atelier.textPrimary)
         .padding(.horizontal, 18).padding(.vertical, 12)
@@ -1843,7 +1841,7 @@ struct FolderNameSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 TextField("Nom du dossier", text: $name)
                     .focused($focused)
                     .submitLabel(.done)

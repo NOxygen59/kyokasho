@@ -14,7 +14,7 @@ struct TrashView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 if model.trashedDocuments.isEmpty {
                     Text("La corbeille est vide.").foregroundStyle(.secondary)
                 }

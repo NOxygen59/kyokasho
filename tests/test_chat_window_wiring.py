@@ -91,7 +91,7 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertIn("fieldFocused = false; showConversations = true", CHAT)
         self.assertIn(".overlay { if showConversations { conversationPicker } }", CHAT)
         picker = CHAT[CHAT.index("private var conversationPicker:"):CHAT.index("private var conversationBar:")]
-        self.assertIn('Button("Fermer") { showConversations = false }.keyboardShortcut(.cancelAction)', picker)
+        self.assertIn('Button("Fermer") { showConversations = false }.buttonStyle(.bordered).keyboardShortcut(.cancelAction)', picker)
         choice = picker[picker.index("ConversationList("):]
         steps = ["library.shown[.book(book.id)] = id", "if book.id != document?.id { nextBook = book }",
                  "showConversations = false", "if let nextBook { stop(); openBook?(nextBook) }", "nextBook = nil"]

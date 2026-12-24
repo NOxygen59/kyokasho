@@ -124,6 +124,7 @@ private struct SearchCard: View {
                 .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.smallRadius))
 
                 Button("Fermer") { close() }
+                    .buttonStyle(.bordered)
                     .font(.subheadline.weight(.semibold))
                     .frame(minHeight: 44)
                     .keyboardShortcut(.escape, modifiers: [])

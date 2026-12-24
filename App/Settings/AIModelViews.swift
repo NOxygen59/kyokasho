@@ -375,7 +375,7 @@ struct QwenChatView: View {
                     HStack {
                         Text("Consigne et paramètres du chat").font(.headline)
                         Spacer()
-                        Button("OK") { showSettings = false; applySettingsIfChanged() }.keyboardShortcut(.cancelAction)
+                        Button("OK") { showSettings = false; applySettingsIfChanged() }.buttonStyle(.bordered).keyboardShortcut(.cancelAction)
                     }
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     Divider()
@@ -395,7 +395,7 @@ struct QwenChatView: View {
             HStack {
                 Text("Conversations").font(.headline)
                 Spacer()
-                Button("Fermer") { showConversations = false }.keyboardShortcut(.cancelAction)
+                Button("Fermer") { showConversations = false }.buttonStyle(.bordered).keyboardShortcut(.cancelAction)
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             Divider()

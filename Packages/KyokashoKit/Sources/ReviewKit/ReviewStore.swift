@@ -469,6 +469,10 @@ public final class ReviewStore: @unchecked Sendable {
                     if (row["grade"] as Int) > 1 { passed += 1 }
                 }
             }
+            // Jours sans révision à zéro : sinon la courbe relie deux jours éloignés comme si on avait révisé entre les deux.
+            for back in 0..<days {
+                perDay[settings.dayStart(for: Calendar.current.date(byAdding: .day, value: -back, to: now) ?? now), default: 0] += 0
+            }
             let total = try StudyCard.fetchCount(db)
             let mature = try StudyCard.filter(Column("scheduledDays") >= 21).fetchCount(db)
             return Stats(reviewsPerDay: perDay, retention: reviewed > 0 ? Double(passed) / Double(reviewed) : nil,

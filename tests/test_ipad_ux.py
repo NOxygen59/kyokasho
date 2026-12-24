@@ -237,12 +237,13 @@ class IPadUXTests(unittest.TestCase):
         self.assertNotIn("homePanel(", controls.split("struct SessionPreview: View {", 1)[1])
 
     def test_settings_pages_use_the_theme(self):
-        """Fond et lignes du thème : une page de réglages passe par `ThemedForm` ou `ThemedList`."""
-        pages = list((ROOT / "App/Settings").glob("*.swift")) + [ROOT / "App" / name for name in (
-            "Dictionary/DictionaryViews.swift", "Dictionary/DomainLexicon.swift", "Notes/NoteSettingsView.swift",
-            "Notes/NoteNotifications.swift", "Review/ReviewSettingsView.swift", "Drive/DriveViews.swift")]
-        for page in pages:
-            self.assertNotRegex(page.read_text(), r"(?<![\w.])(Form|List) \{", page.name)
+        """Fond et lignes du thème : une liste ou un formulaire passe par `ThemedForm` ou `ThemedList`."""
+        # Fichiers figés, en attente de l'accord de NOxygen59.
+        frozen = {"DictionaryCatalogService.swift", "DocumentExport.swift", "LibraryBackupService.swift", "ThemedForm.swift",
+                  "AddPagesView.swift", "RemovePagesView.swift"}  # empreinte tenue par PLAN-DIAG-001 (E4 L10)
+        for page in (ROOT / "App").rglob("*.swift"):
+            if page.name not in frozen:
+                self.assertNotRegex(page.read_text(), r"(?<![\w.])(Form|List) \{", page.name)
 
     def test_reading_kit_choice_is_visible_when_both_are_installed(self):
         kits = (ROOT / "App/Settings/AIKitsSections.swift").read_text()

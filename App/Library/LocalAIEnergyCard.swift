@@ -99,9 +99,8 @@ struct LocalAIEnergyCard: View {
 
     private var dismiss: some View {
         Button { withAnimation(.easeOut(duration: 0.2)) { acknowledged = true } } label: {
-            Text("Compris").font(Atelier.font(13, weight: .bold)).foregroundStyle(Atelier.Tint.read)
-                .padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
+            Text("Compris").font(Atelier.font(13, weight: .bold))
         }
-        .buttonStyle(PressScale())
+        .buttonStyle(.bordered).tint(Atelier.Tint.read).frame(minHeight: 44)
     }
 }

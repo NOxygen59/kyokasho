@@ -23,7 +23,7 @@ struct OvisReadingExportSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     if countFailed {
                         Text("Les lectures de ce livre n'ont pas pu être comptées. Partage le journal de diagnostic.")

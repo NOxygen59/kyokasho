@@ -57,6 +57,21 @@ final class ReviewStoreTests: XCTestCase {
         XCTAssertNil(try store.card(id: XCTUnwrap(other.id))?.sourcePage)
     }
 
+    /// Tableau de bord : un jour sans révision vaut zéro, la courbe ne relie pas deux jours éloignés.
+    func testStatsCountDaysWithoutReview() throws {
+        let settings = ReviewSettings(), card = try add("猫")
+        let old = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: -9, to: now))
+        for date in [old, now] {
+            var entry = try ReviewEntry(cardId: XCTUnwrap(card.id), grade: .good, state: .review, reviewedAt: date, elapsedDays: 1, scheduledDays: 3, stability: 1, difficulty: 5, duration: 2)
+            try store.writer.write { try entry.insert($0) }
+        }
+        let stats = try store.stats(settings: settings, now: now)
+        XCTAssertEqual(stats.reviewsPerDay.count, 30)
+        XCTAssertEqual(stats.reviewsPerDay.values.filter { $0 == 0 }.count, 28)
+        XCTAssertEqual(stats.reviewsPerDay[settings.dayStart(for: old)], 1)
+        XCTAssertEqual(stats.reviewsPerDay.values.reduce(0, +), 2)
+    }
+
     func testSeed() throws {
         XCTAssertEqual(try store.decks().map(\.name), ["Kyōkasho"])
         XCTAssertEqual(try store.templates().map(\.name), [NoteTemplate.japaneseWord.name])

@@ -34,6 +34,7 @@ struct DashboardView: View {
     @State private var period = ReadingStats.Period.week
     @State private var filter = ReadingStats.Filter.everything
     @State private var reviewStats: ReviewStore.Stats?
+    @State private var reviewError: String?
     /// Fenêtre posée sur l'accueil : c'est elle qui se ferme (seule présentation depuis P-28 E2 ; l'ancienne variante en
     /// feuille n'avait plus d'appelant).
     let onClose: () -> Void
@@ -55,7 +56,7 @@ struct DashboardView: View {
                     .accessibilityAddTraits(.isHeader) // Rôle que donnait la barre système (relecture 1.5.3, L1).
                 HStack {
                     Spacer()
-                    Button("OK", action: onClose).font(Atelier.font(17, weight: .semibold))
+                    Button("OK", action: onClose).buttonStyle(.bordered).font(Atelier.font(17, weight: .semibold))
                 }
             }
             .padding(.horizontal, 20).padding(.vertical, 12)
@@ -64,7 +65,16 @@ struct DashboardView: View {
             content
         }
         .background(Atelier.canvas)
-        .task { reviewStats = try? review.store.stats(settings: review.settings) }
+        .task {
+            let store = review.store, settings = review.settings
+            let result = await Task.detached(priority: .userInitiated) { Result { try store.stats(settings: settings) } }.value
+            switch result {
+            case .success(let stats): reviewStats = stats
+            case .failure(let error):
+                Diagnostics.failure("tableau_revision_lecture", zone: .cartes, error: error, documentId: nil)
+                reviewError = String(localized: "Cartes illisibles pour le moment : \(error.localizedDescription)")
+            }
+        }
     }
 
     private var content: some View {
@@ -110,7 +120,7 @@ struct DashboardView: View {
                     .font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
             }
             if stats.sessionCount == 0 {
-                emptyNote(String(localized: "Rien sur cette période. Le compteur est reparti de zéro : seules les lectures faites depuis comptent."))
+                emptyNote(String(localized: "Rien sur cette période."))
             } else {
                 heroRow(wide: wide,
                         hero: BentoTile(icon: "clock.fill", title: String(localized: "Temps de lecture"),
@@ -137,7 +147,7 @@ struct DashboardView: View {
                         BentoTile(icon: "calendar.day.timeline.left", title: String(localized: "Jours de la semaine"), tint: Atelier.Tint.cloud) {
                             weekdayChart(stats)
                         })
-                smallRow(wide: wide, [
+                smallRow([
                     BentoTile(icon: "doc.text.fill", title: String(localized: "Pages vues"), value: "\(stats.pages)", tint: Atelier.Tint.read),
                     BentoTile(icon: "character.book.closed.ja", title: String(localized: "Mots cherchés"), value: "\(stats.lookups)",
                               tint: Atelier.Tint.japanese),
@@ -295,8 +305,10 @@ struct DashboardView: View {
                             if stats.totalCards > 0 { ring(Double(stats.matureCards) / Double(stats.totalCards), tint: Atelier.Tint.japanese) }
                         }),
                     ])
+        } else if let reviewError {
+            emptyNote(reviewError)
         } else {
-            emptyNote(String(localized: "Pas encore de révision à montrer."))
+            ProgressView().frame(maxWidth: .infinity)
         }
     }
 
@@ -328,7 +340,7 @@ struct DashboardView: View {
                         BentoTile(icon: "doc.on.doc.fill", title: String(localized: "Pages"), value: "\(pages)", tint: Atelier.Tint.cloud),
                         BentoTile(icon: "sparkles", title: String(localized: "Jamais ouverts"), value: "\(documents.count - opened.count)",
                                   tint: Atelier.Tint.ai),
-                        BentoTile(icon: "internaldrive.fill", title: String(localized: "Place occupée"),
+                        BentoTile(icon: "internaldrive.fill", title: String(localized: "Taille des documents"),
                                   value: ByteCountFormatter.string(fromByteCount: size, countStyle: .file), tint: Atelier.Tint.japanese,
                                   caption: String(localized: "À la corbeille") + " · \(model.trashedDocuments.count)"),
                     ])
@@ -508,7 +520,7 @@ struct DashboardView: View {
     }
 
     /// Rangée de petites tuiles chiffrées, sur toute la largeur.
-    private func smallRow(wide: Bool, _ tiles: [BentoTile<AnyView>]) -> some View {
+    private func smallRow(_ tiles: [BentoTile<AnyView>]) -> some View {
         HStack(spacing: Self.gap) {
             ForEach(tiles.indices, id: \.self) { tiles[$0].frame(height: Self.smallHeight) }
         }

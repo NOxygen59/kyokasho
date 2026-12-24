@@ -62,7 +62,7 @@ struct PageCardsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     Text("\(document.title) · p. \(document.pageLabel(page))")
                     Text("Vérifie les lectures et les sens avant l'ajout. Les doublons sont ignorés. Les cartes restent liées à ce livre et à cette page ; tu peux les exporter en Anki depuis la bibliothèque.")

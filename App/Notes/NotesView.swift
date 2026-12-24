@@ -30,7 +30,7 @@ struct NotesView: View {
     @State private var selecting = false
     @State private var selection = Set<String>()
     /// Volet ouvert dans la fenêtre : à droite de la liste, ou par-dessus si la place manque.
-    private enum Pane: Equatable { case settings(noteId: String), due, reminders, groups }
+    private enum Pane: Equatable { case settings(noteId: String), due, reminders, groups, filters }
     @State private var pane: Pane?
     /// Lecture la plus récente : l'accueil change derrière la fenêtre, une lecture plus ancienne ne l'emporte jamais.
     @State private var reloadSerial = 0
@@ -51,6 +51,8 @@ struct NotesView: View {
 
     /// Volet et sélection ne gardent que des notes encore là.
     private func dropMissing() {
+        // Livre parti ou sans note : son filtre cacherait toutes les notes, avec « ? » pour titre.
+        if loadError == nil, loaded, let id = filter.documentId, !documentsWithNotes.contains(where: { $0.id == id }) { filter.documentId = nil }
         selection.formIntersection(visibleIds)
         if case .settings(let noteId) = pane, !activeNotes.contains(where: { $0.id == noteId }) { pane = nil }
     }
@@ -67,53 +69,58 @@ struct NotesView: View {
             ZStack(alignment: .trailing) {
                 VStack(spacing: 0) {
                     bar
+                    // `ThemedList` n'a pas de sélection : même règle, posée ici.
                     List(selection: $selection) {
-                        Section {
-                            Picker("", selection: $filter.archived) {
-                                Text("À faire").tag(false)
-                                Text("Archivées").tag(true)
-                            }
-                            .pickerStyle(.segmented)
-                            // Recette 1.5.7 (4.1) : ce qu'on regarde se lit d'un coup d'œil (combien, quels filtres).
-                            if loaded, loadError == nil {
-                                Text(summary).font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
-                            }
-                            if !activeFilters.isEmpty {
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 6) {
-                                        ForEach(activeFilters, id: \.id) { chip in
-                                            Button { chip.clear() } label: {
-                                                Label(chip.label, systemImage: "xmark.circle.fill").font(Atelier.font(12, weight: .medium))
-                                                    .padding(.horizontal, 10).padding(.vertical, 5)
-                                                    .background(Atelier.Tint.read.opacity(0.15), in: Capsule())
+                        Group {
+                            Section {
+                                Picker("", selection: $filter.archived) {
+                                    Text("À faire").tag(false)
+                                    Text("Archivées").tag(true)
+                                }
+                                .pickerStyle(.segmented)
+                                // Recette 1.5.7 (4.1) : ce qu'on regarde se lit d'un coup d'œil (combien, quels filtres).
+                                if loaded, loadError == nil {
+                                    Text(summary).font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
+                                }
+                                if !activeFilters.isEmpty {
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        HStack(spacing: 6) {
+                                            ForEach(activeFilters, id: \.id) { chip in
+                                                Button { chip.clear() } label: {
+                                                    Label(chip.label, systemImage: "xmark.circle.fill").font(Atelier.font(12, weight: .medium))
+                                                        .padding(.horizontal, 10).padding(.vertical, 5)
+                                                        .background(Atelier.Tint.read.opacity(0.15), in: Capsule())
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityLabel(String(localized: "Retirer le filtre \(chip.label)"))
                                             }
-                                            .buttonStyle(.plain)
-                                            .accessibilityLabel(String(localized: "Retirer le filtre \(chip.label)"))
                                         }
                                     }
                                 }
                             }
-                        }
-                        if let loadError {
-                            // Revue DeepSeek F7 : une lecture en échec n'est jamais présentée comme « aucune note ».
-                            Text(String(localized: "Notes illisibles : \(loadError)")).foregroundStyle(.red)
-                            Button("Réessayer") { Task { await reload() } }
-                        } else if loaded && sections.isEmpty {
-                            Text(emptyText).foregroundStyle(Atelier.textSecondary)
-                        }
-                        if let actionError {
-                            Text(actionError).foregroundStyle(.red)
-                        }
-                        ForEach(sections, id: \.group) { section in
-                            Section {
-                                ForEach(section.notes) { item in
-                                    noteRow(item)
+                            if let loadError {
+                                // Revue DeepSeek F7 : une lecture en échec n'est jamais présentée comme « aucune note ».
+                                Text(String(localized: "Notes illisibles : \(loadError)")).foregroundStyle(.red)
+                                Button("Réessayer") { Task { await reload() } }
+                            } else if loaded && sections.isEmpty {
+                                Text(emptyText).foregroundStyle(Atelier.textSecondary)
+                            }
+                            if let actionError {
+                                Text(actionError).foregroundStyle(.red)
+                            }
+                            ForEach(sections, id: \.group) { section in
+                                Section {
+                                    ForEach(section.notes) { item in
+                                        noteRow(item)
+                                    }
+                                } header: {
+                                    sectionHeader(section)
                                 }
-                            } header: {
-                                sectionHeader(section)
                             }
                         }
+                        .listRowBackground(Atelier.surface)
                     }
+                    .scrollContentBackground(.hidden).background(Atelier.canvas)
                     .environment(\.editMode, .constant(selecting ? .active : .inactive))
                     // Revue DeepSeek D-07 F1 : jamais de note choisie qui n'est plus affichée (filtre, onglet, recherche).
                     .onChange(of: filter) { _ in selection.formIntersection(visibleIds) }
@@ -157,6 +164,8 @@ struct NotesView: View {
             NotePane(title: String(localized: "Échéance"), button: String(localized: "Annuler"), close: close) { duePane }
         case .reminders:
             NotePane(title: String(localized: "Rappels"), close: close) { NoteReminderSettingsView() }
+        case .filters:
+            NotePane(title: String(localized: "Filtres"), close: close) { filterForm }
         case .groups:
             NotePane(title: String(localized: "Classeurs et étiquettes"), close: close) {
                 NoteGroupsView(database: model.database, folders: folders, tags: tags) { await reload() }
@@ -178,7 +187,11 @@ struct NotesView: View {
             }
             .padding(.horizontal, 12).frame(height: 38)
             .background(Atelier.surfaceHigh, in: Capsule())
-            filterMenu.labelStyle(.iconOnly).frame(width: 44, height: 44)
+            Button { pane = pane == .filters ? nil : .filters } label: {
+                Image(systemName: filter.isFiltered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Filtrer")
             // PLAN-NOTIF-001 E4 : heure et rappel par défaut, autorisation des notifications.
             Button { pane = .reminders } label: { Image(systemName: "bell").frame(width: 44, height: 44).contentShape(Rectangle()) }
                 .accessibilityLabel("Rappels")
@@ -188,6 +201,7 @@ struct NotesView: View {
                 // « Ranger » garderait des réglages dépassés après une action sur plusieurs notes.
                 pane = nil
             }
+            .buttonStyle(.bordered)
             .frame(minHeight: 44)
             .disabled(!selecting && notes.isEmpty)
         }
@@ -200,28 +214,35 @@ struct NotesView: View {
             : String(localized: "Aucune note pour l'instant. Dans un livre : menu « … » → « Nouvelle note flottante ».")
     }
 
-    private var filterMenu: some View {
-        Menu {
-            Picker(String(localized: "Classeur"), selection: $filter.folderId) {
+    /// Volet « Filtres », aux couleurs du thème comme les autres (retour de la recette 1.8.5 (138)). La liste se filtre à côté.
+    private var filterForm: some View {
+        ThemedForm {
+            filterPicker(String(localized: "Classeur"), selection: $filter.folderId) {
                 Text("Tous les classeurs").tag(String?.none)
                 ForEach(folders) { Text($0.name).tag(String?.some($0.id)) }
             }
-            Picker(String(localized: "Étiquette"), selection: $filter.tagId) {
+            filterPicker(String(localized: "Étiquette"), selection: $filter.tagId) {
                 Text("Toutes les étiquettes").tag(String?.none)
                 ForEach(tags) { Text($0.name).tag(String?.some($0.id)) }
             }
-            Picker(String(localized: "Priorité"), selection: $filter.priority) {
+            filterPicker(String(localized: "Priorité"), selection: $filter.priority) {
                 Text("Toutes les priorités").tag(NotePriority?.none)
                 ForEach(NotePriority.allCases.reversed(), id: \.self) { Text(Self.title($0)).tag(NotePriority?.some($0)) }
             }
-            Picker(String(localized: "Livre"), selection: $filter.documentId) {
+            filterPicker(String(localized: "Livre"), selection: $filter.documentId) {
                 Text("Tous les livres").tag(String?.none)
                 ForEach(documentsWithNotes) { Text($0.title).tag(String?.some($0.id)) }
             }
-            Divider()
-            Button { pane = .groups } label: { Label("Modifier les classeurs et étiquettes…", systemImage: "pencil") }
-        } label: {
-            Label("Filtrer", systemImage: filter.isFiltered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+            Section {
+                Button { pane = .groups } label: { Label("Modifier les classeurs et étiquettes…", systemImage: "pencil") }
+            }
+        }
+    }
+
+    private func filterPicker<Value: Hashable, Options: View>(_ title: String, selection: Binding<Value>,
+                                                              @ViewBuilder options: () -> Options) -> some View {
+        Section(title) {
+            Picker(title, selection: selection, content: options).pickerStyle(.inline).labelsHidden()
         }
     }
 

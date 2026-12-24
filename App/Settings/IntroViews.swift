@@ -41,7 +41,7 @@ struct IntroTourView: View {
         VStack(spacing: 18) {
             HStack {
                 #if !targetEnvironment(macCatalyst)
-                Button("Retour à l’accueil de la visite", action: onSkip)
+                Button("Retour à l’accueil de la visite", action: onSkip).buttonStyle(.bordered)
                 Spacer()
                 Menu {
                     ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
@@ -220,11 +220,11 @@ private struct FirstReading: View {
                     VStack(spacing: 24) {
                         content
                         if stage == .kits {
-                            Button("Plus tard") { confirmingNoKit = true }
+                            Button("Plus tard") { confirmingNoKit = true }.buttonStyle(.bordered)
                         } else if stage == .welcome {
-                            Button(replay ? "Retour aux réglages" : "Aller à la bibliothèque") { leave(importing: false) }
+                            Button(replay ? "Retour aux réglages" : "Aller à la bibliothèque") { leave(importing: false) }.buttonStyle(.bordered)
                         } else {
-                            Button("Retour à l’accueil de la visite") { stage = .welcome }
+                            Button("Retour à l’accueil de la visite") { stage = .welcome }.buttonStyle(.bordered)
                         }
                     }
                     .multilineTextAlignment(.center)
@@ -306,9 +306,9 @@ private struct FirstReading: View {
             } else {
                 Text("Commence avec ton manuel ou essaie le dictionnaire sur une phrase.")
                 primary("Importer mon premier livre") { leave(importing: true) }
-                Button("Essayer sans fichier") { stage = .sentence }.font(.headline)
+                Button("Essayer sans fichier") { stage = .sentence }.font(.headline).buttonStyle(.bordered)
             }
-            Button("Visite guidée") { stage = .tour }
+            Button("Visite guidée") { stage = .tour }.buttonStyle(.bordered)
         case .sentence:
             Text("Sélectionne le mot en jaune").font(Atelier.display(30))
             HStack(spacing: 3) {
@@ -336,7 +336,7 @@ private struct FirstReading: View {
                 .background(Atelier.textPrimary.opacity(0.1), in: RoundedRectangle(cornerRadius: Atelier.corner(20)))
             Text("Cet exemple ne sera pas enregistré. Retrouve tes propres cartes dans Révisions.")
             primary("Continuer avec la visite guidée") { stage = .tour }
-            Button(replay ? "Retour aux réglages" : "Aller à la bibliothèque") { leave(importing: false) }
+            Button(replay ? "Retour aux réglages" : "Aller à la bibliothèque") { leave(importing: false) }.buttonStyle(.bordered)
         case .kits: kits
         case .tour: EmptyView()
         }

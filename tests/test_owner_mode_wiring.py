@@ -17,8 +17,7 @@ class OwnerModeWiringTests(unittest.TestCase):
 
     def test_stats_card_counts_taps_then_decides(self):
         library = self.read("Library/LibraryView.swift")
-        self.assertIn("Button { statsTapped() } label: { statsCardBody }", library)  # carte « Aujourd'hui » (refonte)
-        self.assertIn("private var statsCardBody: some View { newStatsCardContent }", library)
+        self.assertIn("Button { statsTapped() } label: { statsCardContent }", library)  # carte « Aujourd'hui » (refonte)
         self.assertIn("case .single: showDashboard = true", library)
         self.assertIn("case .toggleOwnerMode:\n                OwnerMode.toggle()", library)
         # Revue D-07 : portrait (bouton « Tableau de bord ») et retour visuel sans vibreur.

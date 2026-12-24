@@ -17,7 +17,7 @@ struct ImportOptionsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     Picker("Langue du document", selection: $language) {
                         ForEach(OCRTargetLanguage.allCases, id: \.self) { choice in

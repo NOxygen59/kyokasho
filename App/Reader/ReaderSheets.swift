@@ -30,7 +30,7 @@ struct AIPageSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 if reader.shownSources.count > 1 {
                     Section("Double page : quelle page ?") {
                         Picker("Pages", selection: $chosen) {
@@ -150,7 +150,7 @@ struct PromptEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 TextField("Titre", text: $prompt.title)
                 TextEditor(text: $prompt.body).frame(minHeight: 160)
             }

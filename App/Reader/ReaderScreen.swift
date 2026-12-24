@@ -824,6 +824,7 @@ struct ReaderScreen: View {
                         HStack(spacing: 10) {
                             Text("Touche le mot de la page où ancrer la note").font(Atelier.font(14, weight: .semibold))
                             Button("Annuler") { reader.placingAnchorFor = nil }.fontWeight(.bold)
+                                .buttonStyle(.bordered).tint(Atelier.onAccentInk)
                         }
                         .foregroundStyle(Atelier.onAccentInk.opacity(0.85))
                         .padding(.horizontal, 14).padding(.vertical, 8)
@@ -1649,6 +1650,7 @@ struct OCRHighlightControls: View {
                 .disabled(reader.highlightUndo.isEmpty)
                 .accessibilityLabel("Annuler (⌘ Z)")
             Button("Terminé") { reader.setOCRHighlightMode(false) }
+                .buttonStyle(.bordered)
                 .fontWeight(.semibold)
                 .keyboardShortcut(handlesEscape ? KeyboardShortcut(.escape, modifiers: []) : nil)
         }
@@ -1798,7 +1800,7 @@ private struct ReadingToolbarEditor: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 Section {
                     row("Icônes seules", icon: "square.grid.2x2", selected: iconsOnly) { iconsOnly.toggle() }
                 }
