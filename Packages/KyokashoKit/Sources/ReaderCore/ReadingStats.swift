@@ -6,7 +6,7 @@ import Foundation
 /// Chiffres du tableau de bord de lecture, calculés d'après le journal des séances. Sans SwiftUI pour être testés sur Mac.
 ///
 /// Une séance compte entièrement dans le jour et l'heure de son début, même si elle passe minuit : le journal ne garde
-/// que le début et la durée.
+/// que le début et la durée. Seul `time(on:)`, le temps d'une journée, coupe la séance à minuit.
 public struct ReadingStats: Equatable, Sendable {
     public enum Period: String, CaseIterable, Sendable { case week, month, year, all }
     public enum Filter: String, CaseIterable, Sendable { case everything, study, manga }
@@ -28,6 +28,8 @@ public struct ReadingStats: Equatable, Sendable {
     public private(set) var total: TimeInterval = 0
     public private(set) var sessionCount = 0
     public private(set) var activeDays = 0
+    /// Jours de la période, aujourd'hui compris.
+    public private(set) var periodDays = 0
     public private(set) var longestSession: TimeInterval = 0
     public private(set) var pages = 0
     public private(set) var lookups = 0
@@ -63,6 +65,7 @@ public struct ReadingStats: Equatable, Sendable {
             let oldest = kept.map(\.start).min() ?? today
             firstDay = calendar.dateInterval(of: .month, for: oldest)?.start ?? oldest
         }
+        periodDays = (calendar.dateComponents([.day], from: firstDay, to: today).day ?? 0) + 1
         bucketsAreMonths = period == .year || period == .all
         let unit: Calendar.Component = bucketsAreMonths ? .month : .day
         var index: [Date: Int] = [:]
@@ -95,6 +98,18 @@ public struct ReadingStats: Equatable, Sendable {
         activeDays = days.count
         documents = perDocument.map { DocumentTime(documentId: $0.key, seconds: $0.value) }
             .sorted { ($0.seconds, $1.documentId) > ($1.seconds, $0.documentId) }
+    }
+
+    /// Temps lu pendant la journée de `day`, le même sur l'accueil et au tableau de bord : une séance commencée la veille au
+    /// soir compte pour sa part d'après minuit.
+    public static func time(on day: Date, sessions: [ReadingSession], filter: Filter = .everything,
+                            now: Date = Date(), calendar: Calendar = .current) -> TimeInterval {
+        guard let bounds = calendar.dateInterval(of: .day, for: day) else { return 0 }
+        return sessions.reduce(0) { total, session in
+            guard matches(session, filter) else { return total }
+            let end = min(session.start.addingTimeInterval(TimeInterval(session.seconds)), bounds.end, now)
+            return total + max(0, end.timeIntervalSince(max(session.start, bounds.start)))
+        }
     }
 
     private static func matches(_ session: ReadingSession, _ filter: Filter) -> Bool {

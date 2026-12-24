@@ -394,7 +394,7 @@ struct LibraryView: View {
                         .onTapGesture { showDashboard = false }
                         .accessibilityLabel(Text("Fermer le tableau de bord"))
                         .accessibilityAddTraits(.isButton)
-                    DashboardView(onClose: { showDashboard = false })
+                    DashboardView(onClose: { showDashboard = false }, onReview: { showDashboard = false; showReview = true })
                         .environmentObject(model).environmentObject(model.review)
                         .frame(maxWidth: 1040, maxHeight: 860)
                         // Coins toujours arrondis, même avec un style à angles droits (demande de NOxygen59, 07/11/2026).
@@ -771,15 +771,9 @@ struct LibraryView: View {
     /// calculs que le tableau de bord, `ReadingStats` sur 7 jours, espace affiché), puis le total d'avant.
     private var statsCardContent: some View {
         let now = Date()
-        let stats = ReadingStats(sessions: readingTime.log.sessions, period: .week, filter: space == .manga ? .manga : .study)
-        // Part de chaque séance tombée aujourd'hui (une séance commencée hier soir compte pour sa partie d'aujourd'hui).
-        let dayStart = Calendar.current.startOfDay(for: now)
-        let manga = space == .manga
-        let today = readingTime.log.sessions.reduce(0.0) { total, session in
-            guard (session.scope == .manga) == manga else { return total }
-            let end = session.start.addingTimeInterval(TimeInterval(session.seconds))
-            return total + max(0, min(end, now).timeIntervalSince(max(session.start, dayStart)))
-        }
+        let shown: ReadingStats.Filter = space == .manga ? .manga : .study
+        let stats = ReadingStats(sessions: readingTime.log.sessions, period: .week, filter: shown)
+        let today = ReadingStats.time(on: now, sessions: readingTime.log.sessions, filter: shown, now: now)
         let time = readingTime.breakdown(documents: model.documents + model.trashedDocuments, at: now)
         return VStack(alignment: .leading, spacing: 8) {
             HStack {

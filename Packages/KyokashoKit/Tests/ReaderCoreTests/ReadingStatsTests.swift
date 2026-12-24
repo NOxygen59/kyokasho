@@ -50,6 +50,28 @@ final class ReadingStatsTests: XCTestCase {
         XCTAssertEqual(result.hours[8], 300)
     }
 
+    /// Accueil et tableau de bord partagent ce calcul : une séance qui passe minuit se partage entre les deux jours.
+    func testTimeOfADayIsCutAtMidnight() {
+        let late = session(date(9, 23).addingTimeInterval(50 * 60), 40 * 60), manga = session(date(10, 8), 300, "m", scope: .manga)
+        func time(_ day: Int, _ filter: ReadingStats.Filter = .everything, now: Date? = nil) -> TimeInterval {
+            ReadingStats.time(on: date(day), sessions: [late, manga], filter: filter, now: now ?? date(10, 20), calendar: calendar)
+        }
+        XCTAssertEqual(time(9), 10 * 60)
+        XCTAssertEqual(time(10), 30 * 60 + 300)
+        XCTAssertEqual(time(10, .study), 30 * 60)
+        XCTAssertEqual(time(10, .manga), 300)
+        XCTAssertEqual(time(8), 0)
+        // Séance en cours à 0 h 10 : seulement ce qui est déjà lu.
+        XCTAssertEqual(time(10, .study, now: date(10, 0).addingTimeInterval(600)), 600)
+    }
+
+    func testPeriodDaysCountToday() {
+        XCTAssertEqual(stats([], .week).periodDays, 7)
+        XCTAssertEqual(stats([], .month).periodDays, 30)
+        // Du 1er décembre 2025 au 10 novembre 2026.
+        XCTAssertEqual(stats([], .year).periodDays, 345)
+    }
+
     func testPeriodExcludesOlderSessions() {
         let old = session(date(1), 1000), recent = session(date(10), 100)
         XCTAssertEqual(stats([old, recent], .week).total, 100)
