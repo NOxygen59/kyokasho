@@ -134,8 +134,8 @@ struct FrenchWordLine: View {
                 // La bulle laisse 332 points au menu : une longue expression se coupe au lieu d'en sortir.
                 .font(Atelier.font(15)).foregroundStyle(Atelier.textPrimary).lineLimit(1).frame(maxWidth: 290)
                 .padding(.horizontal, 14).padding(.vertical, 4).frame(minHeight: 34)
-                .background(selected ? Atelier.Tint.ai.opacity(0.28) : Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: 17))
-                .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(Atelier.Tint.ai.opacity(selected ? 1 : 0.45)))
+                .background(selected ? Atelier.Tint.ai.opacity(0.28) : Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(17)))
+                .overlay(RoundedRectangle(cornerRadius: Atelier.corner(17)).strokeBorder(Atelier.Tint.ai.opacity(selected ? 1 : 0.45), lineWidth: Atelier.border(1)))
                 Text(verbatim: source).font(Atelier.font(11)).foregroundStyle(Atelier.textSecondary)
             }
             .contentShape(Rectangle())
@@ -169,8 +169,8 @@ struct TranslationField: View {
                 .textInputAutocapitalization(.never).focused($focused).onSubmit(finish)
                 .font(Atelier.font(16)).foregroundStyle(Atelier.textPrimary)
                 .padding(.horizontal, 10).frame(minHeight: 44)
-                .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Atelier.Tint.ai, lineWidth: 1.5))
+                .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(10)))
+                .overlay(RoundedRectangle(cornerRadius: Atelier.corner(10)).strokeBorder(Atelier.Tint.ai, lineWidth: Atelier.border(1.5)))
             Button(action: finish) { MenuPill { Text("OK") } }
         }
         .padding(.bottom, 4)

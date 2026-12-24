@@ -146,7 +146,7 @@ struct DefinitionTranslationLine: View {
             Image(systemName: name).symbolVariant(on ? .fill : .none).font(Atelier.font(16))
                 .foregroundStyle(on ? Atelier.Tint.ai : Atelier.textSecondary)
                 .frame(width: 40, height: 44)
-                .background(on ? Atelier.Tint.ai.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 10))
+                .background(on ? Atelier.Tint.ai.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: Atelier.corner(10)))
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
