@@ -82,9 +82,9 @@ enum StorageUsage {
     /// dictionnaires, réglages. Les dossiers restent (les caches les attendent), seul leur contenu part ; ce qui
     /// a bougé ou a été ajouté depuis moins de 5 min (export ou téléchargement en cours) est laissé, comme les pages
     /// préparées d'un livre ouvert ou sans hauteur de référence (`CacheCleanup.manualKeeps`). `nil` : un livre se prépare,
-    /// rien n'est effacé. Rend la place libérée
-    /// et la date à laquelle le dernier élément gardé pour cette raison devient effaçable, s'il y en a un.
-    static func clearCaches(books: [String: CacheCleanup.Book]?) -> (bytes: Int64, recentUntil: Date?)? {
+    /// rien n'est effacé. `update` : fichier de la mise à jour prête à partager, gardé (l'app ne le retéléchargerait qu'après
+    /// un redémarrage). Rend la place libérée et la date à laquelle le dernier élément gardé pour cette raison devient effaçable, s'il y en a un.
+    static func clearCaches(books: [String: CacheCleanup.Book]?, update: String? = nil) -> (bytes: Int64, recentUntil: Date?)? {
         let fm = FileManager.default
         let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let roots = [caches, fm.temporaryDirectory]
@@ -92,9 +92,6 @@ enum StorageUsage {
         let retention: TimeInterval = 300
         let recent = Date().addingTimeInterval(-retention)
         var latestKept: Date?
-        // Mise à jour téléchargée, prête à partager : effacée, elle ne se retéléchargerait qu'après un redémarrage de l'app.
-        var update: String?
-        if case .ready(let file) = UpdateInstaller.shared.state { update = file.lastPathComponent }
         func empty(_ folder: URL, depth: Int) {
             let keys: [URLResourceKey] = [.isDirectoryKey, .contentModificationDateKey, .addedToDirectoryDateKey]
             for item in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? [] {
@@ -298,11 +295,13 @@ struct StorageUsageView: View {
         let open = Set(model.tabs.ids + [model.openDocumentId].compactMap { $0 })
         busy = CacheCleaner.isBusy(model)
         guard !busy else { return }
-        cleared = await Task.detached(priority: .userInitiated) {
+        var update: String?
+        if case .ready(let file) = UpdateInstaller.shared.state { update = file.lastPathComponent }
+        cleared = await Task.detached(priority: .userInitiated) { [update] in
             var books: [String: CacheCleanup.Book]?
             do { books = try CacheCleaner.books(database, persistent: persistent, open: open) }
             catch { Diagnostics.failure("cache_nettoyage_lecture", zone: .app, error: error, documentId: nil) }
-            return StorageUsage.clearCaches(books: books)
+            return StorageUsage.clearCaches(books: books, update: update)
         }.value
         busy = cleared == nil
         await refresh()

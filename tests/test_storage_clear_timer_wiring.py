@@ -37,7 +37,7 @@ class StorageClearTimerWiringTests(unittest.TestCase):
 
     def test_notice_only_uses_an_actual_deadline_returned_by_clear(self):
         self.assertRegex(self.source, r"(?s)cleared = await Task\.detached\(priority: \.userInitiated\) \{.*?"
-                                      r"return StorageUsage\.clearCaches\(books: books\)\s*\}\.value")
+                                      r"return StorageUsage\.clearCaches\(books: books, update: update\)\s*\}\.value")
         self.assertRegex(self.source, r"if let recentUntil = cleared\?\.recentUntil \{"
                                       r"\s*recentCacheNotice\(until: recentUntil\)\s*\}")
         self.assertEqual(self.source.count("recentCacheNotice("), 2)
