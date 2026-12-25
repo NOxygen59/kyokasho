@@ -465,7 +465,7 @@ struct DictionaryCatalogView: View {
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline) {
                 Text(entry.name).font(.body.weight(.semibold))
-                Text(entry.language == .french ? "FR" : "EN").font(.caption2.weight(.bold))
+                Text(entry.language.rawValue.uppercased()).font(.caption2.weight(.bold))
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .background(Atelier.surfaceHigh, in: Capsule())
                 if entry.recommended { Text("conseillé").font(.caption2.weight(.semibold)).foregroundStyle(.green) }

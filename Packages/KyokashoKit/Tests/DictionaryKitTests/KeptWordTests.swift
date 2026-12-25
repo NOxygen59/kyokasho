@@ -34,10 +34,10 @@ final class KeptWordTests: XCTestCase {
                                                      ("Autre", #"["nuisance"]"#)])])
         XCTAssertEqual(places.count, 4)
         let lines = EnglishSenses.distinct(places) { _ in false }
-        XCTAssertEqual(lines.map(\.place.question), ["trouble; bother", "care", "nuisance"])
-        XCTAssertEqual(lines.map(\.index), [0, 1, 3])
+        XCTAssertEqual(lines.map(\.question), ["trouble; bother", "care", "nuisance"])
         // Le mot gardé sur le second dictionnaire reste visible, à la place du premier.
-        XCTAssertEqual(EnglishSenses.distinct(places) { $0.dictionary == "JMdict" }.map(\.place.sense.dictionary), ["JMdict", "Jitendex.org", "Autre"])
+        XCTAssertEqual(EnglishSenses.distinct(places) { $0.dictionary == "JMdict" }.map(\.sense.dictionary), ["JMdict", "Jitendex.org", "Autre"])
+        XCTAssertEqual(EnglishSenses.distinct(places) { ["JMdict", "Jitendex.org"].contains($0.dictionary) }.count, 4, "deux mots gardés : deux lignes")
     }
 
     /// Dictionnaire simple : toute la définition identifie le sens, l'IA ne reçoit que les premières gloses courtes.

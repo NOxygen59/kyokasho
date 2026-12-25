@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import XCTest
+@testable import DictionaryKit
+
+/// Fenêtre à onglets (retours de la recette 1.8.6 (140)) : exemples à part, un dictionnaire à la fois, explication japonaise.
+final class WordExamplesTests: XCTestCase {
+    /// Forme de Jitendex.
+    private let jitendex = #"[{"type":"structured-content","content":[{"tag":"ul","data":{"content":"glossary"},"content":{"tag":"li","content":"ceiling"}},{"tag":"div","data":{"content":"extra-info"},"content":{"tag":"div","content":{"tag":"div","data":{"content":"example-sentence"},"content":[{"tag":"div","data":{"content":"example-sentence-a"},"content":{"tag":"span","lang":"ja","content":["ハエは",{"tag":"ruby","content":["天井",{"tag":"rt","content":"てんじょう"}]},"を歩く。"]}},{"tag":"div","data":{"content":"example-sentence-b"},"content":"A fly walks."}]}}}]}]"#
+    /// Forme du Wiktionnaire (« wty »).
+    private let wiktionary = #"[{"type":"structured-content","content":[{"tag":"div","data":{"content":"preamble"},"content":"語源の説明"},{"tag":"ol","data":{"content":"glosses"},"content":[{"tag":"li","content":[{"tag":"div","content":["部屋の上部を仕切る面。",{"tag":"details","data":{"content":"details-entry-examples"},"content":[{"tag":"summary","content":"1 例"},{"tag":"div","data":{"content":"example-sentence"},"content":[{"tag":"div","data":{"content":"example-sentence-a"},"content":"天井が高い。"}]}]}]}]},{"tag":"li","content":"物の内部のいちばん高いところ。"}]},{"tag":"div","data":{"content":"backlink"},"content":"Wiktionary"}]}]"#
+
+    private func term(_ definitions: [(String, String)], reading: String = "てんじょう") -> TermResult {
+        TermResult(expression: "天井", reading: reading, matchedText: "天井", inflectionRules: [], definitions: definitions.map {
+            .init(dictionaryId: 1, dictionaryTitle: $0.0, tags: [], termTags: [], rules: [], glossaryJSON: $0.1, score: 0, sequence: 0)
+        }, frequencies: [], pitches: [], ipa: [])
+    }
+
+    func testExamplesOfEveryDictionaryOnceWithTheirSource() {
+        let word = term([("Jitendex.org [2026-10-03]", jitendex), ("wty-ja-ja", wiktionary), ("Copie", jitendex)])
+        let examples = WordExamples.examples(in: word)
+        XCTAssertEqual(examples.map(\.text), ["ハエは天井を歩く。", "天井が高い。"])
+        XCTAssertEqual(examples.map(\.source), ["Jitendex", "Japonais"])
+        var renderer = GlossaryRenderer()
+        renderer.rubies = { [((($0 as NSString).range(of: "高")), "たか")] }
+        let html = renderer.page(examples: examples + [.book("天井が高い部屋。", source: "Ton livre · p. 3")], dictionaries: [])
+        XCTAssertTrue(html.contains("てんじょう") && html.contains("A fly walks.") && html.contains("Ton livre · p. 3") && html.contains("data-def=\"e-2\""))
+        XCTAssertEqual(html.components(separatedBy: ">たか<").count, 3, "la phrase du Wiktionnaire et celle du livre reçoivent leurs lectures")
+        XCTAssertTrue(GlossaryRenderer().page(examples: [], dictionaries: []).contains("class=\"empty\""))
+    }
+
+    func testOneDictionaryAtATimeWithoutItsExamples() {
+        let html = GlossaryRenderer().page(word: [term([("A", #"["plafond"]"#), ("Jitendex.org [x]", jitendex)]), term([("A", #"["autre"]"#)], reading: "あまい")],
+                                           source: "Jitendex.org [x]", dictionaries: [])
+        XCTAssertTrue(html.contains("ceiling") && html.contains("data-def=\"0-1\""), "le rang reste celui du mot : le mot gardé s'y pose")
+        XCTAssertFalse(html.contains("plafond") || html.contains("A fly walks.") || html.contains("ハエ"))
+        XCTAssertTrue(html.contains("data-term=\"天井\" data-reading=\"あまい\"") && html.contains("<span>autre</span>"))
+    }
+
+    func testJapaneseExplanationKeepsOnlyTheSenses() {
+        let found = JapaneseExplanation.all(in: term([("Jitendex.org [x]", jitendex), ("wty-ja-ja", wiktionary), ("JMnedict [x]", #"["あまい","てんじょう"]"#),
+                                                      ("wty-ja-zh", #"["天花板，房间的上面"]"#), ("Lectures", #"["てんじょう"]"#), ("JMdict (French) [x]", #"["plafond"]"#)]))
+        XCTAssertEqual(found.map(\.text), ["部屋の上部を仕切る面。\n物の内部のいちばん高いところ。"])
+        XCTAssertEqual(found.first?.dictionary, "Japonais")
+        XCTAssertEqual(JapaneseExplanation.senses(jitendex), ["ceiling"], "résumé d'un autre mot trouvé")
+    }
+
+    func testBookSentences() {
+        let page = "# 天井の種類\n\n天井が高い部屋は\n広く見える。壁は別。\n\n<table><tr><td>天井が低い。</td></tr></table>\n- **天井**を塗る。\n\n図 天井"
+        XCTAssertEqual(WordExamples.sentences(in: page, with: "天井"), ["天井が高い部屋は広く見える。", "天井を塗る。"])
+        XCTAssertEqual(WordExamples.sentences(in: page, with: ""), [])
+    }
+
+    func testShortNames() {
+        XCTAssertEqual(DictionaryCatalog.shortName("JMdict (French) [2026-11-03]"), "JMdict français")
+        XCTAssertEqual(DictionaryCatalog.shortName("Jitendex.org [2026-10-03]"), "Jitendex")
+        XCTAssertEqual(DictionaryCatalog.shortName("Lexique du design d'intérieur (Wikipédia, Wiktionnaire)"), "Lexique du design d'intérieur")
+        XCTAssertEqual(DictionaryCatalog.shortName("(x)"), "(x)")
+    }
+}

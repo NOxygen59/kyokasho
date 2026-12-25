@@ -13,7 +13,7 @@ import ZIPFoundation
 /// attendue et la lecture complète du zip par l'importeur.
 public struct CatalogEntry: Equatable, Sendable, Identifiable {
     public enum Role: String, Sendable { case general, names, kanji }
-    public enum Language: String, Sendable { case english = "en", french = "fr" }
+    public enum Language: String, Sendable { case english = "en", french = "fr", japanese = "ja" }
 
     public let id: String
     public let name: String
@@ -51,6 +51,13 @@ public enum DictionaryCatalog {
                      indexURL: URL(string: "https://huggingface.co/datasets/daxida/wty-release/resolve/main/latest/index/wty-fr-fr-index.json")!,
                      approxBytes: 77_000_000, license: String(localized: "CC BY-SA (contributeurs du Wiktionnaire, via kaikki.org)", bundle: .main),
                      titlePrefix: "wty-fr-fr", recommended: false),
+        // Fenêtre Yomitan à onglets (NOxygen59, 25/12/2026) : l'explication du mot en japonais, que l'IA peut traduire.
+        CatalogEntry(id: "wiktionnaire-ja", name: String(localized: "Wiktionnaire (japonais → japonais)", bundle: .main),
+                     summary: String(localized: "Explications des mots en japonais. La fiche d'un mot propose de les traduire avec l'IA de l'iPad.", bundle: .main),
+                     role: .general, language: .japanese,
+                     indexURL: URL(string: "https://huggingface.co/datasets/daxida/wty-release/resolve/main/latest/index/wty-ja-ja-index.json")!,
+                     approxBytes: 14_500_000, license: String(localized: "CC BY-SA (contributeurs du Wiktionnaire, via kaikki.org)", bundle: .main),
+                     titlePrefix: "wty-ja-ja", recommended: false),
         CatalogEntry(id: "kanjidic-fr", name: String(localized: "KANJIDIC (français)", bundle: .main), summary: String(localized: "Fiche de chaque kanji : lectures on et kun, sens en français, traits.", bundle: .main),
                      role: .kanji, language: .french,
                      indexURL: URL(string: "https://github.com/yomidevs/jmdict-yomitan/releases/latest/download/KANJIDIC_french.json")!,
@@ -65,6 +72,15 @@ public enum DictionaryCatalog {
     public static func baseTitle(_ title: String) -> String {
         guard title.hasSuffix("]"), let open = title.lastIndex(of: "[") else { return title.trimmingCharacters(in: .whitespaces) }
         return String(title[..<open]).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Nom court d'un dictionnaire installé, pour sa pastille : « JMdict français », « Jitendex », « Japonais ».
+    public static func shortName(_ title: String) -> String {
+        if let entry = entry(forInstalledTitle: title) {
+            return entry.language == .japanese ? String(localized: "Japonais", bundle: .main) : entry.name.filter { !"()".contains($0) }
+        }
+        let name = baseTitle(title).replacingOccurrences(of: #"\s*[(（].*$"#, with: "", options: .regularExpression)
+        return name.isEmpty ? title : name
     }
 
     /// Ordre de priorité quand NOxygen59 choisit la langue qui passe en premier (#50, D2) : parmi les places occupées

@@ -57,18 +57,6 @@ final class GlossaryTouchTests: XCTestCase {
         }
     }
 
-    /// L'infobulle du bouton suit la carte : ajoutée, reposée sans changement, puis retirée.
-    func testCardButtonTitleFollowsTheCard() async throws {
-        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 400))
-        view.loadHTMLString("<html><body><button class='btn card' data-index='0' title='Créer' data-other='Déjà'>＋</button><script>\(FrenchRow.script)</script></body></html>", baseURL: nil)
-        let end = Date().addingTimeInterval(20)
-        while Date() < end, (try? await view.evaluateJavaScript("typeof kyoFR")) as? String != "function" { try await Task.sleep(nanoseconds: 20_000_000) }
-        for (carded, expected) in [("[0]", "Déjà✓"), ("[0]", "Déjà✓"), ("[]", "Créer＋"), ("[]", "Créer＋")] {
-            let shown = try await view.evaluateJavaScript("kyoFR({},\(carded));(b=>b.title+b.textContent)(document.querySelector('.btn'))") as? String
-            XCTAssertEqual(shown, expected)
-        }
-    }
-
     /// Mot gardé : posé sous son sens, retiré quand il ne l'est plus ; le toucher ouvre le menu sans chercher le mot.
     func testKeptWordComesAndGoesUnderItsSense() async throws {
         let receiver = Receiver(), configuration = WKWebViewConfiguration()
@@ -80,13 +68,38 @@ final class GlossaryTouchTests: XCTestCase {
         while Date() < end, (try? await view.evaluateJavaScript("typeof kyoFR")) as? String != "function" { try await Task.sleep(nanoseconds: 20_000_000) }
         let rows = String(decoding: try JSONEncoder().encode(["3.0-0-0": FrenchRow.kept("plafond")]), as: UTF8.self)
         let place = "(e=>e?e.previousElementSibling.tagName+e.textContent:'rien')(document.querySelector('.w-fr'))"
-        let shown = try await view.evaluateJavaScript("kyoFR(\(rows),[]);\(place)") as? String
+        let shown = try await view.evaluateJavaScript("kyoFR(\(rows));\(place)") as? String
         XCTAssertEqual(shown, "ULFRplafond✓")
         _ = try await view.evaluateJavaScript("document.querySelector('.w-fr button').click()")
         while receiver.messages.isEmpty, Date() < end { try await Task.sleep(nanoseconds: 20_000_000) }
         XCTAssertEqual(receiver.messages.map { $0["type"] as? String }, ["translate"])
-        let after = try await view.evaluateJavaScript("kyoFR({},[]);\(place)") as? String
+        XCTAssertEqual(receiver.messages.first?["row"] as? String, "3.0-0-0")
+        let after = try await view.evaluateJavaScript("kyoFR({});\(place)") as? String
         XCTAssertEqual(after, "rien")
+    }
+
+    /// Onglet « Exemples » : chaque phrase a son bouton, qui dit laquelle traduire ; la traduction remplace « Pas de traduction ».
+    func testAnExampleAsksForItsOwnTranslation() async throws {
+        let receiver = Receiver(), configuration = WKWebViewConfiguration()
+        configuration.userContentController.add(receiver, name: "kyokasho")
+        configuration.userContentController.addUserScript(WKUserScript(source: FrenchRow.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 400), configuration: configuration)
+        view.loadHTMLString(GlossaryRenderer().page(examples: [.book("壁を塗る。", source: "p. 1"), .book("床を張る。", source: "p. 2")], dictionaries: []), baseURL: nil)
+        let end = Date().addingTimeInterval(20)
+        while Date() < end, (try? await view.evaluateJavaScript("typeof kyoFR")) as? String != "function" { try await Task.sleep(nanoseconds: 20_000_000) }
+        func show(_ state: FrenchText?) async throws -> String? {
+            let rows = String(decoding: try JSONEncoder().encode(["7.e-0-0": FrenchRow.example(nil), "7.e-1-0": FrenchRow.example(state)]), as: UTF8.self)
+            return try await view.evaluateJavaScript("kyoFR(\(rows));[...document.querySelectorAll('.none')].map(e=>getComputedStyle(e).display).join()") as? String
+        }
+        let before = try await show(nil)
+        XCTAssertEqual(before, "inline,inline")
+        _ = try await view.evaluateJavaScript("document.querySelectorAll('.w-fr button')[1].click()")
+        while receiver.messages.isEmpty, Date() < end { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertEqual(receiver.messages.last?["row"] as? String, "7.e-1-0")
+        let after = try await show(.done("On pose le <sol>."))
+        XCTAssertEqual(after, "inline,none")
+        let text = try await view.evaluateJavaScript("document.querySelector('.w-fr p').textContent") as? String
+        XCTAssertEqual(text, "On pose le <sol>.")
     }
 
     /// Rubrique dépliée, page quittée puis rouverte : elle l'est encore, et les autres restent comme elles étaient.

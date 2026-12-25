@@ -65,13 +65,10 @@ struct FrenchWordLine: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                (Text(verbatim: title).bold().foregroundColor(Atelier.textPrimary) + Text(verbatim: gloss.isEmpty ? "" : " · \(gloss)"))
-                    .font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .top, spacing: 8) {
+                SourceLabel(title: title, text: gloss)
                 if row == .busy {
-                    ProgressView().controlSize(.small)
-                    Text("Traduction…").font(Atelier.font(13)).foregroundStyle(Atelier.Tint.ai)
+                    WaitingLabel()
                     Button { act("stop", "") } label: { MenuPill { Image(systemName: "xmark") } }.accessibilityLabel("Annuler")
                 } else if choices.isEmpty {
                     if canAsk {
@@ -115,6 +112,9 @@ struct FrenchWordLine: View {
                 act(writing ? "pen" : "unpen", "")
             } label: { MenuPill { Image(systemName: "pencil") } }
                 .accessibilityLabel("Écrire ma traduction")
+            if canAsk, !choices.isEmpty {
+                Button { act("go", "") } label: { MenuPill { Image(systemName: "arrow.clockwise") } }.accessibilityLabel("Refaire")
+            }
             if let kept, FrenchRow.isSingleWord(kept) {
                 Button { act("book", "") } label: { MenuPill { Image(systemName: "book.closed") } }
                     .accessibilityLabel("Consulter le dictionnaire français")
@@ -144,6 +144,79 @@ struct FrenchWordLine: View {
     }
 }
 #endif
+
+/// Explication japonaise dans le menu « Traduire » : le texte, puis sa traduction dessous.
+struct FrenchTextLine: View {
+    let title: String
+    let text: String
+    let state: FrenchText?
+    let canAsk: Bool
+    /// Demande la traduction, ou l'arrête.
+    let translate: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 8) {
+                SourceLabel(title: title, text: text)
+                if state == .busy {
+                    WaitingLabel()
+                    Button(action: translate) { MenuPill { Image(systemName: "xmark") } }.accessibilityLabel("Annuler")
+                } else if canAsk {
+                    Button(action: translate) {
+                        MenuPill {
+                            switch state {
+                            case .done: Image(systemName: "arrow.clockwise").accessibilityLabel("Refaire")
+                            case .failed: Text("Réessayer")
+                            default: Text("Traduire")
+                            }
+                        }
+                    }
+                }
+            }
+            if case .done(let french) = state {
+                Text(verbatim: french).font(Atelier.font(15)).foregroundStyle(Atelier.textPrimary).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
+            }
+            if case .failed(let note) = state { Text(verbatim: note).menuNote() }
+        }
+        .buttonStyle(PressScale())
+    }
+}
+
+/// Ce qui sera traduit, sur une ligne ; la flèche déroule le texte entier.
+private struct SourceLabel: View {
+    let title: String
+    let text: String
+    @State private var open = false
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                (Text(verbatim: title).bold().foregroundColor(Atelier.textPrimary)
+                    + Text(verbatim: text.isEmpty ? "" : " · \(open ? text : text.replacingOccurrences(of: "\n", with: " "))"))
+                    .font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).multilineTextAlignment(.leading)
+                    .lineLimit(open ? nil : 1).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !text.isEmpty {
+                    Image(systemName: "chevron.down").font(Atelier.font(11, weight: .semibold)).foregroundStyle(Atelier.textSecondary)
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                }
+            }
+            .padding(.vertical, 12).contentShape(Rectangle())
+        }
+        .allowsHitTesting(!text.isEmpty)
+    }
+}
+
+private struct WaitingLabel: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text("Traduction…").font(Atelier.font(13)).foregroundStyle(Atelier.Tint.ai)
+        }
+        .frame(minHeight: 44)
+    }
+}
 
 /// Petit bouton du menu « Traduire » : 34 points dessinés, 44 à toucher.
 struct MenuPill<Content: View>: View {

@@ -18,6 +18,17 @@ public enum FrenchRow: Equatable, Sendable {
         return "<button aria-label=\"\(renderer.attr(String(localized: "\(text), changer", bundle: .main)))\"><b>FR</b>\(renderer.escape(text))<u>✓</u></button>"
     }
 
+    /// Traduction d'une phrase d'exemple, ou de quoi la demander. Le texte de l'IA est échappé.
+    public static func example(_ state: FrenchText?) -> String {
+        func button(_ title: String) -> String { "<button class=\"go\">\(title)</button>" }
+        switch state {
+        case nil: return button(String(localized: "Traduire", bundle: .main))
+        case .busy: return "<i>\(String(localized: "Traduction…", bundle: .main))</i>" + button(String(localized: "Annuler", bundle: .main))
+        case .done(let text): return "<p>\(GlossaryRenderer().escape(text))</p>" + button(String(localized: "Refaire", bundle: .main))
+        case .failed(let note): return "<i>\(GlossaryRenderer().escape(note))</i>" + button(String(localized: "Réessayer", bundle: .main))
+        }
+    }
+
     /// La question qui a donné cette proposition.
     public static func source(_ choice: KeptWord.Choice) -> String {
         if choice.english, choice.japanese { return String(localized: "d’après les deux", bundle: .main) }
@@ -30,7 +41,7 @@ public enum FrenchRow: Equatable, Sendable {
         return words.count == 1 && String(text[words[0]]) == text
     }
 
-    /// Pose les mots gardés (`kyoFR({"version.mot-définition-rang": html}, rangsAvecCarte)`) et retire ceux qui ne le sont
+    /// Pose les mots gardés (`kyoFR({"version.mot-définition-rang": html})`) et retire ceux qui ne le sont
     /// plus, sans recharger la page : la position reste.
     /// Le toucher est pris avant celui de la page, qui chercherait sinon le mot touché.
     public static let script = """
@@ -40,14 +51,11 @@ public enum FrenchRow: Equatable, Sendable {
         .w-fr{list-style:none}
         .w-fr button{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-4px 0;padding:0;border:none;background:none;color:inherit;font:600 17px -apple-system,sans-serif;text-align:left}
         .w-fr b{font:700 11px -apple-system,sans-serif;color:var(--ai);background:color-mix(in srgb,var(--ai) 16%,transparent);border-radius:6px;padding:3px 7px}
+        .w-fr button.go{font-size:13px;color:var(--ai)} .w-fr i{font-style:normal;font-size:13px;color:var(--fg2);margin-right:12px} .w-fr p{margin:2px 0}
+        .example:has(.w-fr p) .none{display:none}
         .w-fr u{text-decoration:none;color:var(--read)}`;
         document.head.appendChild(style);
-        window.kyoFR=function(rows,carded){
-          if(carded)document.querySelectorAll('.btn.card,.btn.done').forEach(function(b){
-            const done=carded.includes(+b.dataset.index);
-            if(done!==b.classList.contains('done')&&b.dataset.other){const t=b.title;b.title=b.dataset.other;b.dataset.other=t}
-            b.classList.toggle('done',done);b.classList.toggle('card',!done);b.textContent=done?'✓':'＋';
-          });
+        window.kyoFR=function(rows){
           for(const id in rows){
             const at=id.split('.')[1].split('-'), def=document.querySelector('[data-def="'+at[0]+'-'+at[1]+'"]');
             if(!def)continue;
@@ -63,10 +71,19 @@ public enum FrenchRow: Equatable, Sendable {
           document.querySelectorAll('.w-fr').forEach(function(el){if(!(el.dataset.row in rows))el.remove()});
         };
         document.addEventListener('click',function(e){
-          if(!e.target.closest('.w-fr'))return;
+          const row=e.target.closest('.w-fr');
+          if(!row)return;
           e.stopPropagation();
-          if(e.target.closest('button'))window.webkit.messageHandlers.kyokasho.postMessage({type:'translate'});
+          if(e.target.closest('button'))window.webkit.messageHandlers.kyokasho.postMessage({type:'translate',row:row.dataset.row});
         },true);
         })();
         """
+}
+
+/// Traduction par l'IA d'un texte japonais de la fiche : explication d'un dictionnaire ou phrase d'exemple.
+public enum FrenchText: Equatable, Sendable {
+    case busy
+    case done(String)
+    /// Pourquoi il n'y a pas de traduction.
+    case failed(String)
 }

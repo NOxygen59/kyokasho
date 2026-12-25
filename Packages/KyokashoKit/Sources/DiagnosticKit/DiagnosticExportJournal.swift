@@ -53,6 +53,7 @@ struct DiagnosticExportJournal {
         "carte_page_gardee", "carte_du_mot_lecture", "carte_relecture", "carte_notes_lecture", "carte_brouillon_lecture",
         "carte_brouillon_ecriture", "revision_reponse", "revision_retour", "revision_carte_suivante", "revision_annulables", "revision_reprise",
         "revision_reprise_carte", "mot_fr", "mot_fr_garde", "mot_fr_lecture", "mot_fr_modele", "mot_fr_non_unique", "mot_fr_obsolete", "mot_fr_simulateur",
+        "texte_fr", "texte_fr_modele", "texte_fr_obsolete", "texte_fr_simulateur", "texte_fr_vide",
         "modele_telechargement", "modele_suppression",
         // Le reste des étapes émises (analyse du 22/12/2026) ; `test_diagnostics_privacy` refuse un oubli.
         "analyse_rapport_ecriture", "analyse_rapport_lecture", "app_dossier_bench", "bibliotheque_dossiers_lecture",

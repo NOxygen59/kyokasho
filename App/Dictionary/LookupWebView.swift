@@ -12,8 +12,10 @@ enum LookupMessage {
     case kanji(String)
     case audio(term: String, reading: String)
     case card(index: Int)
-    /// Mot français gardé, touché sous son sens (`FrenchRow.script`) : ouvre le menu « Traduire ».
-    case translate
+    /// Autre mot trouvé, touché sous la définition.
+    case open(term: String, reading: String)
+    /// Bouton d'une ligne posée par `FrenchRow.script` : mot gardé sous son sens, ou phrase d'exemple.
+    case translate(row: String?)
 }
 
 /// Vue web des définitions. Pas de JavaScript venant des dictionnaires (seulement notre script),
@@ -21,10 +23,8 @@ enum LookupMessage {
 struct LookupWebView: UIViewRepresentable {
     /// Tant qu'elle ne change pas, rien n'est rechargé : la position reste.
     let html: String
-    /// Mots français gardés (identifiant → contenu), posés sans recharger la page.
+    /// Mots français gardés et traductions d'exemples (identifiant → contenu), posés sans recharger la page.
     var rows: [String: String] = [:]
-    /// Rangs des résultats qui ont déjà une carte.
-    var carded: [Int] = []
     /// Page de la pile (`LookupSession.pageID`) : revenir à une page la rouvre à l'endroit quitté.
     var page = 0
     let mediaRoot: URL?
@@ -60,9 +60,8 @@ struct LookupWebView: UIViewRepresentable {
         // Retour depuis le même mot, touché dans son propre exemple : même HTML, mais une position à rendre.
         if returning || coordinator.lastHTML != html {
             load(in: view, coordinator)
-        } else if coordinator.rows != rows || coordinator.carded != carded {
+        } else if coordinator.rows != rows {
             coordinator.rows = rows
-            coordinator.carded = carded
             coordinator.showRows(in: view)
         }
     }
@@ -70,7 +69,6 @@ struct LookupWebView: UIViewRepresentable {
     private func load(in view: WKWebView, _ coordinator: Coordinator) {
         coordinator.lastHTML = html
         coordinator.rows = rows
-        coordinator.carded = carded
         coordinator.reloads = 0
         coordinator.load(in: view)
     }
@@ -84,7 +82,6 @@ struct LookupWebView: UIViewRepresentable {
         var onMessage: (LookupMessage) -> Void
         var lastHTML = ""
         var rows: [String: String] = [:]
-        var carded: [Int] = []
         var reloads = 0
         var scroll = PageScroll()
         /// Dernier chargement demandé : la fin d'un chargement remplacé ne consomme pas la position attendue.
@@ -106,7 +103,8 @@ struct LookupWebView: UIViewRepresentable {
             case "kanji": if let c = body["character"] as? String { onMessage(.kanji(c)) }
             case "audio": onMessage(.audio(term: body["term"] as? String ?? "", reading: body["reading"] as? String ?? ""))
             case "card": if let i = body["index"] as? Int { onMessage(.card(index: i)) }
-            case "translate": onMessage(.translate)
+            case "open": onMessage(.open(term: body["term"] as? String ?? "", reading: body["reading"] as? String ?? ""))
+            case "translate": onMessage(.translate(row: body["row"] as? String))
             case "opened": scroll.note(opened: body["ranks"] as? [Int] ?? [])
             default: break
             }
@@ -126,10 +124,8 @@ struct LookupWebView: UIViewRepresentable {
         /// À la fin de chaque chargement, puis à chaque changement.
         /// Page pas encore prête : `kyoFR` manque, et la fin du chargement s'en charge.
         func showRows(in view: WKWebView) {
-            func js<Value: Encodable>(_ value: Value) -> String {
-                (try? JSONEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? "null"
-            }
-            view.evaluateJavaScript("window.kyoFR&&kyoFR(\(js(rows)),\(js(carded)))")
+            guard let json = try? JSONEncoder().encode(rows) else { return }
+            view.evaluateJavaScript("window.kyoFR&&kyoFR(\(String(decoding: json, as: UTF8.self)))")
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

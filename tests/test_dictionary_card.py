@@ -26,6 +26,20 @@ class DictionaryCardTests(unittest.TestCase):
         self.assertIn("trail.follow(depth: stack.count)", popup.split("var stack: [Page]", 1)[1].split("\n    }\n", 1)[0])
         self.assertIn("page: session.pageID", popup)
 
+    def test_the_word_stays_when_the_tab_changes(self):
+        """Fenêtre à onglets (25/12/2026) : carte, son et niveau suivent le mot, pas le kanji affiché ; une page par onglet."""
+        popup = read("App/Dictionary/LookupPopup.swift")
+        self.assertIn("= stack.last", popup.split("var currentTerms: [TermResult] {", 1)[1].split("\n    }\n", 1)[0])
+        self.assertIn("trail.current * 100", popup.split("var pageID: Int {", 1)[1].split("\n", 1)[0])
+        # Changer d'onglet ou de dictionnaire ne lance rien à l'IA.
+        self.assertNotRegex(popup.split("func select(_ tab: Tab)", 1)[1].split("\n    }\n", 1)[0], r"\btranslate\(|\bask\(")
+
+    def test_book_examples_are_read_off_the_main_thread_and_only_in_their_tab(self):
+        load = read("App/Dictionary/LookupPopup.swift").split("private func loadBookExamples()", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("guard session.tab == .examples", load)
+        self.assertLess(load.index("Task.detached"), load.index("DocumentAITextStore.read("))
+        self.assertIn("work.cancel()", load)
+
     def test_examples_get_readings(self):
         self.assertIn("renderer.rubies = { Furigana.rubies(for: $0)", read("App/Dictionary/LookupPopup.swift"))
 
@@ -37,14 +51,15 @@ class DictionaryCardTests(unittest.TestCase):
 
     def test_opening_the_menu_starts_nothing(self):
         popup = read("App/Dictionary/LookupPopup.swift")
-        opened = popup.split("@Published var menuOpen = false {", 1)[1].split("\n    }\n", 1)[0]
-        row = popup.split("private var translateRow", 1)[1].split("\n    }\n", 1)[0]
-        for part in (opened, row):
-            self.assertNotRegex(part, r"\bask\(|\bact\(|translateFrench\(")
-        # Un autre mot le referme ; replié, il ne retient ni le survol ni Maj.
+        opened = popup.split("@Published var menuOpen = true {", 1)[1].split("\n", 1)[0]
+        row = popup.split("private var translateRow", 1)[1].split("private var translateMenu", 1)[0]
+        writing = popup.split("private func stopWriting()", 1)[1].split("\n    }\n", 1)[0]
+        for part in (opened, row, writing):
+            self.assertNotRegex(part, r"\bask\(|\bact\(|translateFrench\(|session\.translate\(")
+        # Un autre mot ferme ses saisies ; replié, il ne retient ni le survol ni Maj.
         stack = popup.split("var stack: [Page]", 1)[1].split("\n    }\n", 1)[0]
-        self.assertIn("if pageID != page { menuOpen = false }", stack)
-        self.assertIn("return menuOpen && (", popup.split("var held: Bool", 1)[1].split("\n    }\n", 1)[0])
+        self.assertIn("if trail.current != page { stopWriting() }", stack)
+        self.assertIn("return textAsked || menuOpen && (", popup.split("var held: Bool", 1)[1].split("\n    }\n", 1)[0])
 
     def test_deepl_waits_for_the_network_and_its_setting(self):
         popup = read("App/Dictionary/LookupPopup.swift")

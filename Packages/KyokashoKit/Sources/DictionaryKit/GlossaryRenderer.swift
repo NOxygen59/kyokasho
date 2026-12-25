@@ -54,6 +54,42 @@ public struct GlossaryRenderer: Sendable {
         return document(body: body, dictionaries: dictionaries)
     }
 
+    /// Fiche d'un mot (maquette du 25/12/2026) : ce que dit **un** dictionnaire du premier résultat, choisi par sa pastille.
+    /// Le mot, sa lecture et ses boutons sont dans l'en-tête de l'app. Les autres mots trouvés tiennent en une ligne : la
+    /// toucher ouvre leur fiche.
+    public func page(word terms: [TermResult], source: String?, dictionaries: [DictionaryInfo], query: String? = nil) -> String {
+        guard let first = terms.first else { return page(terms: terms, dictionaries: dictionaries, query: query) }
+        var body = "<article class=\"term\">" + inflection(first) + definitions(first, index: 0, source: source)
+        let marks = details(first)
+        if !marks.isEmpty { body += "<div class=\"marks\">\(marks)</div>" }
+        body += "</article>"
+        if terms.count > 1 {
+            body += "<div class=\"others\"><div class=\"dict-title\">\(String(localized: "Autres mots trouvés", bundle: .main))</div>"
+            for term in terms.dropFirst() {
+                let gloss = term.definitions.first.map { JapaneseExplanation.senses($0.glossaryJSON).joined(separator: "; ") } ?? ""
+                body += "<button class=\"other\" data-term=\"\(attr(term.expression))\" data-reading=\"\(attr(term.reading))\"><b lang=\"ja\">\(escape(term.expression))</b>"
+                    + (term.reading == term.expression ? "" : "<i lang=\"ja\">\(escape(term.reading))</i>") + "<span>\(escape(String(gloss.prefix(80))))</span></button>"
+            }
+            body += "</div>"
+        }
+        return document(body: body, dictionaries: dictionaries)
+    }
+
+    /// Onglet « Exemples ». Chaque phrase a sa place `data-def="e-rang"` : l'app y pose sa traduction par l'IA (`kyoFR`).
+    public func page(examples: [ExampleSentence], dictionaries: [DictionaryInfo]) -> String {
+        guard !examples.isEmpty else {
+            return document(body: "<div class=\"empty\">\(String(localized: "Aucun exemple pour ce mot.", bundle: .main))</div>", dictionaries: [])
+        }
+        func html(_ json: String, _ id: Int64) -> String {
+            (try? JSONSerialization.jsonObject(with: Data(json.utf8), options: [.fragmentsAllowed])).map { structured($0, dictionaryId: id) } ?? ""
+        }
+        let body = examples.enumerated().map { rank, example in
+            "<div class=\"example\" data-dictionary=\"\(attr(example.dictionary))\" data-def=\"e-\(rank)\"><div class=\"ja\" lang=\"ja\">\(html(example.sentence, example.dictionaryId))</div>"
+                + "<div class=\"under\"><span>\(example.translation.map { html($0, example.dictionaryId) } ?? "<i class=\"none\">\(String(localized: "Pas de traduction", bundle: .main))</i>")</span><small>\(escape(example.source))</small></div></div>"
+        }.joined()
+        return document(body: body + "<div class=\"hint\">\(String(localized: "Touche un mot : sa fiche s'ouvre, Retour te ramène ici.", bundle: .main))</div>", dictionaries: dictionaries)
+    }
+
     public func page(kanji: KanjiResult) -> String {
         var html = "<article class=\"kanji\"><div class=\"kanji-glyph\">\(escape(kanji.character))</div>"
         if !kanji.frequencies.isEmpty {
@@ -87,10 +123,18 @@ public struct GlossaryRenderer: Sendable {
                 : "<button class=\"btn card\" data-index=\"\(index)\" title=\"\(create)\" data-other=\"\(done)\">＋</button>"
         }
         h += "</div></header>"
-        if !t.inflectionRules.isEmpty {
-            h += "<div class=\"inflection\"><span class=\"from\">\(escape(t.matchedText))</span> ← "
+        return h + inflection(t) + details(t) + definitions(t, index: index, source: nil) + "</article>"
+    }
+
+    private func inflection(_ t: TermResult) -> String {
+        guard !t.inflectionRules.isEmpty else { return "" }
+        return "<div class=\"inflection\"><span class=\"from\">\(escape(t.matchedText))</span> ← "
                 + t.inflectionRules.map { "<span class=\"rule\">\(escape(inflectionName($0)))</span>" }.joined(separator: " ← ") + "</div>"
-        }
+    }
+
+    /// Accents, fréquences et prononciation.
+    private func details(_ t: TermResult) -> String {
+        var h = ""
         if options.showPitch, !t.pitches.isEmpty {
             h += "<div class=\"pitches\">" + uniquePitches(t.pitches).map { pitchHTML($0, reading: t.reading) }.joined() + "</div>"
         }
@@ -100,11 +144,17 @@ public struct GlossaryRenderer: Sendable {
         if !t.ipa.isEmpty {
             h += "<div class=\"ipa\">" + Array(Set(t.ipa.map(\.transcription))).sorted().map { "<span>/\(escape($0))/</span>" }.joined(separator: " ") + "</div>"
         }
-        var lastDictionary = ""
-        for (rank, d) in t.definitions.enumerated() {
+        return h
+    }
+
+    /// `source` : seulement ce dictionnaire, sans son nom ni ses exemples ; les rangs restent ceux du mot (`data-def`).
+    private func definitions(_ t: TermResult, index: Int, source: String?) -> String {
+        var h = "", lastDictionary = ""
+        for (rank, d) in t.definitions.enumerated() where source == nil || d.dictionaryTitle == source {
             if d.dictionaryTitle != lastDictionary {
                 if !lastDictionary.isEmpty { h += "</section>" }
-                h += "<section class=\"dict\" data-dictionary=\"\(attr(d.dictionaryTitle))\"><div class=\"dict-title\">\(escape(d.dictionaryTitle))</div>"
+                h += "<section class=\"dict\" data-dictionary=\"\(attr(d.dictionaryTitle))\">"
+                if source == nil { h += "<div class=\"dict-title\">\(escape(d.dictionaryTitle))</div>" }
                 lastDictionary = d.dictionaryTitle
             }
             h += "<div class=\"definition\" data-def=\"\(index)-\(rank)\">"
@@ -114,11 +164,11 @@ public struct GlossaryRenderer: Sendable {
                     h += "<div class=\"tags\">" + tags.map { "<span class=\"tag cat-\(attr($0.category))\" title=\"\(attr($0.notes))\">\(escape($0.name))</span>" }.joined() + "</div>"
                 }
             }
-            h += glossaryHTML(d.glossaryJSON, dictionaryId: d.dictionaryId)
+            h += glossaryHTML(source == nil ? d.glossaryJSON : WordExamples.removing(from: d.glossaryJSON), dictionaryId: d.dictionaryId)
             h += "</div>"
         }
         if !lastDictionary.isEmpty { h += "</section>" }
-        return h + "</article>"
+        return h
     }
 
     func headword(_ t: TermResult) -> String {
@@ -343,26 +393,6 @@ public struct GlossaryRenderer: Sendable {
             """
     }
 
-    /// Affichage compact de la bulle de la fenêtre OCR (RET-047, #71) : mot plus petit, et ni accents, ni fréquences,
-    /// ni IPA, ni noms de dictionnaires, ni étiquettes, pour voir les définitions sans faire défiler. `html` en tête
-    /// de sélecteur : ces règles passent devant celles d'origine.
-    public static let compactCSS = """
-        html body{padding:8px 12px 48px}
-        html article.term{padding:6px 0 10px}
-        html .headword{font-size:1.3em;line-height:1.35}
-        html .btn{width:28px;height:28px;font-size:13px} html .btn::after{inset:-8px -5px}
-        html .freqs,html .pitches,html .ipa,html .dict-title,html .tags{display:none}
-        html section.dict{margin-top:4px}
-        """
-
-    /// Ajoute `compactCSS` à une page déjà rendue (fin du `<head>`).
-    public static func compact(_ html: String) -> String {
-        guard let head = html.range(of: "</head>") else { return html }
-        var out = html
-        out.insert(contentsOf: "<style>\(compactCSS)</style>", at: head.lowerBound)
-        return out
-    }
-
     /// Préfixe chaque sélecteur du CSS d'un dictionnaire pour qu'il ne touche que ses définitions.
     static func scopeCSS(_ css: String, dictionary: String) -> String {
         let prefix = "[data-dictionary=\"\(dictionary.replacingOccurrences(of: "\"", with: "\\\""))\"]"
@@ -495,6 +525,13 @@ public struct GlossaryRenderer: Sendable {
         .kanji-glyph{font:5.5em/1.1 "Hiragino Mincho ProN",serif;text-align:center;margin:6px 0 10px}
         .readings{margin:4px 0} .readings .label{display:inline-block;width:1.6em;color:var(--jp);font-weight:700}
         .readings .on,.readings .kun{margin-right:10px} table.stats{font-size:.8em;color:var(--fg2);margin-top:6px} table.stats th{text-align:left;padding-right:12px}
+        .marks{margin-top:14px;padding-top:8px;border-top:1px solid var(--line)}
+        .others{margin-top:4px} .other{display:flex;align-items:baseline;gap:8px;width:100%;min-height:44px;padding:10px 0;border:none;border-top:1px solid var(--line);background:none;color:var(--fg);font:inherit;text-align:left}
+        .other b{font-weight:600;white-space:nowrap} .other i{font-style:normal;font-size:.8em;color:var(--fg2);white-space:nowrap}
+        .other span{flex:1;min-width:0;font-size:.85em;color:var(--fg2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .example{padding:10px 0;border-bottom:1px solid var(--line)} .example .ja{font-size:1.1em;line-height:2} .example .ja rt{font-size:.5em;color:var(--fg2)}
+        .example .ja ruby{border-bottom:1px dotted var(--fg3)} .example [data-sc-content="example-keyword"],.example [data-sc-content="bold-text"]{color:var(--jp)}
+        .example .under{display:flex;align-items:baseline;gap:12px} .example .under span{flex:1} .example small{font-size:11px;color:var(--fg2)} .example .none{font-style:normal;font-size:.85em;color:var(--fg3)}
         .hint{font-size:.72em;color:var(--fg3);margin-top:14px}
         .empty{color:var(--fg2);padding:20px 0;text-align:center}
         .tapped{background:rgba(255,97,84,.35);border-radius:3px}
@@ -522,6 +559,7 @@ public struct GlossaryRenderer: Sendable {
         document.addEventListener('click',function(e){
           const t=e.target;
           const audio=t.closest('.audio');if(audio){post({type:'audio',term:audio.dataset.term,reading:audio.dataset.reading});audio.classList.add('playing');setTimeout(()=>audio.classList.remove('playing'),900);return}
+          const other=t.closest('.other');if(other){post({type:'open',term:other.dataset.term,reading:other.dataset.reading});return}
           const card=t.closest('.btn.card,.btn.done');if(card){post({type:'card',index:parseInt(card.dataset.index)});
             // ✓ vient de `kyoFR`, une fois la carte créée. D'ici là, un second toucher serait compté comme doublon.
             card.classList.add('playing');card.disabled=true;setTimeout(()=>{card.classList.remove('playing');card.disabled=false},1500);return}

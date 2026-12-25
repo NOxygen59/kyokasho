@@ -28,7 +28,7 @@ public enum LexiconLanguage: String, Sendable, CaseIterable {
         switch DictionaryCatalog.entry(forInstalledTitle: title)?.language {
         case .french: return .french
         case .english: return .english
-        case nil: return .unknown
+        case .japanese, nil: return .unknown
         }
     }
 }

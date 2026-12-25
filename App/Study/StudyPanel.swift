@@ -439,7 +439,7 @@ struct StudyTextTab: View {
                                      source: "\(reader.document.title) · p. \(reader.document.pageLabel(reader.focusSource))",
                                      image: nil, documentId: reader.document.id, page: reader.focusSource,
                                      dictionary: model.dictionary)
-                }, compact: true, library: model, expand: {
+                }, library: model, expand: {
                     let session = bubble.session
                     closeBubble(keepSession: true)
                     session.isPointerOnWord = { true }

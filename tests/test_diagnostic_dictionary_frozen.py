@@ -17,9 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 # `E4-L6-CONTRAT.md` ; réouverture accordée par NOxygen59, chat, 04/12/2026 : « Oui, installations »). Avant : `R2-CODEX-E3T5-passage4`.
 # `DictionaryModel.swift` rouvert pour PLAN-DICO-FR-001 (amendement accordé par NOxygen59, chat, 10/12/2026 : « je valide ») :
 # recherche française et exclusion du dictionnaire français → français ; revue `REVUES/DICO-FR/R2-CODEX-DICOFR-*.md`.
+# `DictionaryCatalogService.swift` rouvert pour l'étiquette du dictionnaire japonais → japonais (« JA »), accord de NOxygen59,
+# chat, 25/12/2026 : « oui code la, elle est juste par-faite ».
 FROZEN = {
     "App/Dictionary/DictionaryModel.swift": "74cbc7e70f72a2c639ecaa5a853bd41561e19f01dd9aaf4d9a3402317db844f5",
-    "App/Dictionary/DictionaryCatalogService.swift": "636d79f04a7043f0a97c516de4e9625eb6e99bf738ba4d9e401e98a27d93b2f0",
+    "App/Dictionary/DictionaryCatalogService.swift": "a6bbaa65972b9fef8d8bd1f7e459596f718a9693a6971e9d29e34c89e7c17fff",
 }
 
 

@@ -7,6 +7,7 @@ import ReviewKit
 import SwiftUI
 #if os(iOS) && !targetEnvironment(macCatalyst)
 import GLMOCRKit
+import OCRKit
 import DiagnosticKit
 #endif
 
@@ -28,30 +29,45 @@ final class LookupSession: ObservableObject {
         }
     }
 
+    /// Partie de la fiche d'un mot : ce qu'il veut dire, chacun de ses kanji, ses exemples.
+    enum Tab: Hashable {
+        case word, kanji(String), examples
+    }
+
+    /// Ce que montre chaque mot ouvert. La pile dit quels mots ; ceci, quelle partie de chacun.
+    private struct Shown {
+        /// Par page de la pile : Retour rend l'onglet quitté.
+        var tabs: [Int: Tab] = [:]
+        /// Dictionnaire dont la pastille est choisie, par `pageID`.
+        var sources: [Int: String] = [:]
+        var kanji: [String: Page] = [:]
+        /// Phrases du livre ouvert, par mot ; absent : pas encore cherchées.
+        var book: [String: [ExampleSentence]] = [:]
+    }
+
     let dictionary: DictionaryModel
     @Published private(set) var stack: [Page] = [] {
         didSet {
-            stackRevision &+= 1
-            let page = pageID
+            let page = trail.current
             trail.follow(depth: stack.count)
-            if pageID != page { menuOpen = false }
+            changed()
+            if trail.current != page { stopWriting() }
             #if os(iOS) && !targetEnvironment(macCatalyst)
-            placesCache = nil
-            if !writing.isEmpty { writing = [] }
             // Une réponse ne vaut que pour le mot affiché ; un dictionnaire ajouté à la fiche ne la coupe pas.
-            if let asked, headword?.expression != asked.expression { stopFrench() }
+            if trail.current != page { stopFrench() } else if let asked, tab == .word, word?.expression != asked.expression { stopFrench() }
             #endif
         }
     }
+    @Published private var shown = Shown() { didSet { changed() } }
     private var trail = PageTrail()
     /// Page affichée, la même de « chargement » à ses résultats, retrouvée au retour : la vue web y attache sa position.
-    var pageID: Int { trail.current }
+    /// Chaque onglet a la sienne.
+    var pageID: Int { trail.current * 100 + (availableTabs.firstIndex(of: tab) ?? 0) }
     private var requestID = UUID()
-    /// Change à chaque modification de la pile : sert de clé au HTML déjà construit.
+    /// Change à chaque modification de ce qui est affiché : sert de clé au HTML déjà construit.
     private var stackRevision = 0
     private struct HTMLKey: Equatable {
         var revision: Int
-        var canAddCards: Bool
         var options: GlossaryRenderer.Options
         var dictionaries: [DictionaryInfo]
     }
@@ -83,23 +99,24 @@ final class LookupSession: ObservableObject {
     /// Catalogue ou sélecteur de fichiers ouvert depuis la fiche : ni le survol ni Maj ne la ferment ou ne changent son
     /// mot. Posé dès le bouton, avant l'ouverture. Seul un changement de page la ferme.
     @Published var presenting = false
-    /// Menu « Traduire » ouvert ; refermé à chaque nouveau mot. L'ouvrir ne lance rien.
-    @Published var menuOpen = false {
-        didSet {
-            guard !menuOpen else { return }
-            if correcting { correcting = false }
-            #if os(iOS) && !targetEnvironment(macCatalyst)
-            if !writing.isEmpty { writing = [] }
-            #endif
-        }
+    /// Menu « Traduire » ouvert au départ (maquette du 25/12/2026), puis comme NOxygen59 le laisse. L'ouvrir ne lance rien.
+    @Published var menuOpen = true { didSet { if !menuOpen { stopWriting() } } }
+
+    /// Un autre mot, un autre onglet ou le menu replié : les saisies en cours se ferment.
+    private func stopWriting() {
+        if correcting { correcting = false }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        if !writing.isEmpty { writing = [] }
+        #endif
     }
+
     /// La traduction DeepL est en cours de correction.
     @Published var correcting = false
-    /// Le menu ouvert attend un choix ou une saisie : relâcher Maj, survoler un autre mot ou sortir de la fiche ne la ferme
-    /// ni ne la change. Un toucher ailleurs, si. Menu replié, rien ne le montrerait : la fiche redevient libre.
+    /// Le menu ouvert attend un choix ou une saisie, ou un texte vient d'être traduit : relâcher Maj, survoler un autre mot
+    /// ou sortir de la fiche ne la ferme ni ne la change. Un toucher ailleurs, si.
     var held: Bool {
         #if os(iOS) && !targetEnvironment(macCatalyst)
-        return menuOpen && (correcting || senses.contains { french[$0] != nil || writing.contains($0) })
+        return textAsked || menuOpen && (correcting || senses.contains { french[$0] != nil || writing.contains($0) })
         #else
         return false
         #endif
@@ -109,8 +126,88 @@ final class LookupSession: ObservableObject {
         self.dictionary = dictionary
     }
 
-    var current: Page? { stack.last }
+    /// Ce que montre l'onglet : le mot, ou un de ses kanji.
+    var current: Page? {
+        guard case .kanji(let character) = tab else { return stack.last }
+        return shown.kanji[character] ?? .loading(character)
+    }
     var canGoBack: Bool { stack.count > 1 }
+    /// Kanji ouvert pour lui-même, pas l'onglet d'un mot.
+    var isKanjiAlone: Bool { if case .kanji? = stack.last { return true } else { return false } }
+
+    // MARK: Onglets, dictionnaires et exemples
+
+    var tab: Tab { shown.tabs[trail.current] ?? .word }
+
+    /// Aucun pour un kanji ouvert seul, un mot français ou une recherche sans résultat.
+    var availableTabs: [Tab] {
+        guard let word = currentTerms.first?.expression, JapaneseHeadword(word) != nil else { return [] }
+        var kanji: [String] = []
+        for character in word where Furigana.isKanji(character) && !kanji.contains(String(character)) { kanji.append(String(character)) }
+        return [.word] + kanji.map(Tab.kanji) + [.examples]
+    }
+
+    func select(_ tab: Tab) {
+        guard tab != self.tab else { return }
+        stopWriting()
+        shown.tabs[trail.current] = tab
+        if case .kanji(let character) = tab { loadKanji(character) }
+    }
+
+    private func loadKanji(_ character: String) {
+        guard shown.kanji[character] == nil else { return }
+        shown.kanji[character] = .loading(character)
+        Task {
+            if let kanji = await dictionary.kanji(character) {
+                shown.kanji[character] = .kanji(kanji)
+                dictionary.remember(.init(kind: .kanji, expression: character, reading: ""))
+            } else {
+                // Pas de dictionnaire de kanji : ce que les autres disent de ce caractère.
+                shown.kanji[character] = .terms(query: character, results: await dictionary.lookup(character))
+            }
+        }
+    }
+
+    /// Mots de l'onglet affiché : ceux du kanji quand aucun dictionnaire de kanji ne le connaît.
+    private var shownTerms: [TermResult] {
+        if case .terms(_, let results)? = current { return results }
+        return []
+    }
+
+    /// Dictionnaires qui connaissent le mot affiché, un par pastille.
+    var sources: [String] {
+        guard tab != .examples else { return [] }
+        return (shownTerms.first?.definitions ?? []).reduce(into: []) { if !$0.contains($1.dictionaryTitle) { $0.append($1.dictionaryTitle) } }
+    }
+
+    var source: String? {
+        get { shown.sources[pageID].flatMap { sources.contains($0) ? $0 : nil } ?? sources.first }
+        set { shown.sources[pageID] = newValue }
+    }
+
+    private var examplesCache: [ExampleSentence]?
+
+    /// Exemples des dictionnaires, puis ceux du livre.
+    var examples: [ExampleSentence] {
+        if let examplesCache { return examplesCache }
+        let term = currentTerms.first
+        var examples = WordExamples.examples(in: term)
+        for sentence in term.flatMap({ shown.book[$0.expression] }) ?? [] where !examples.contains(where: { $0.text == sentence.text }) { examples.append(sentence) }
+        examplesCache = examples
+        return examples
+    }
+
+    func knowsBook(_ word: String) -> Bool { shown.book[word] != nil }
+    func add(book sentences: [ExampleSentence], for word: String) { shown.book[word] = sentences }
+
+    private func changed() {
+        stackRevision &+= 1
+        examplesCache = nil
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        placesCache = nil
+        explanationsCache = nil
+        #endif
+    }
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
     var explicitQuery: String?
@@ -124,15 +221,24 @@ final class LookupSession: ObservableObject {
     @Published private var writing: Set<KeptWord.Sense> = []
     /// Sens demandé à l'IA : un seul à la fois, comme le modèle.
     private var asked: KeptWord.Sense?
+    /// Propositions d'avant la demande en cours : l'arrêter les rend.
+    private var askedChoices: [KeptWord.Choice] = []
     private var askTask: Task<Void, Never>?
     private var placesCache: [EnglishSenses.Place]?
+    private var explanationsCache: [JapaneseExplanation]?
+    /// Traductions d'explications et de phrases d'exemple, par texte japonais, tant que la fenêtre vit.
+    @Published private(set) var texts: [String: FrenchText] = [:]
+    /// Texte demandé à l'IA, et sa traduction d'avant.
+    private var askedText: (text: String, before: FrenchText?)?
+    /// Une traduction de texte a été demandée depuis cette fiche : elle reste ouverte pour la lire.
+    private var textAsked = false
 
     /// Sens anglais de la page affichée, chacun avec sa ligne dans le menu.
     var places: [EnglishSenses.Place] {
         if let placesCache { return placesCache }
         var places: [EnglishSenses.Place] = []
         if case .kanji(let kanji)? = current { places = EnglishSenses.places(in: kanji) }
-        else if headword != nil { places = EnglishSenses.places(in: currentTerms) }
+        else if headword != nil { places = EnglishSenses.places(in: shownTerms) }
         placesCache = places
         return places
     }
@@ -140,22 +246,30 @@ final class LookupSession: ObservableObject {
     /// Le mot lui-même, quand la fiche n'a aucun sens anglais.
     var wholeWord: KeptWord.Sense? {
         guard let headword, places.isEmpty else { return nil }
-        return KeptWord.Sense(expression: headword.expression, reading: currentTerms.first?.reading ?? "")
+        return KeptWord.Sense(expression: headword.expression, reading: shownTerms.first?.reading ?? "")
+    }
+
+    /// Ce que les dictionnaires japonais → japonais disent du mot affiché.
+    var explanations: [JapaneseExplanation] {
+        if let explanationsCache { return explanationsCache }
+        let found = JapaneseExplanation.all(in: shownTerms.first)
+        explanationsCache = found
+        return found
     }
 
     /// Tout ce que le menu peut traduire.
     var senses: [KeptWord.Sense] { places.map(\.sense) + [wholeWord].compactMap { $0 } }
 
-    var asking: Bool { asked != nil }
+    var asking: Bool { asked != nil || askedText != nil }
 
     /// Ce que dit déjà un dictionnaire français.
     var frenchDefinition: String? {
         if case .kanji(let kanji)? = current { return EnglishSenses.french(in: kanji) }
-        return headword == nil ? nil : EnglishSenses.french(in: currentTerms)
+        return headword == nil ? nil : EnglishSenses.french(in: shownTerms)
     }
 
     /// Version de la page : un geste venu d'une page déjà remplacée est ignoré.
-    func rowID(_ place: EnglishSenses.Place) -> String { "\(stackRevision).\(place.id)" }
+    func rowID(_ place: String) -> String { "\(stackRevision).\(place)" }
 
     func row(for sense: KeptWord.Sense) -> FrenchRow {
         let words = FrenchWords.shared.words
@@ -203,15 +317,61 @@ final class LookupSession: ObservableObject {
     func stopFrench() {
         askTask?.cancel()
         askTask = nil
-        if let asked, french[asked] == .busy { french[asked] = nil }
+        if let asked, french[asked] == .busy { french[asked] = askedChoices.isEmpty ? nil : .choices(askedChoices, note: nil) }
         asked = nil
+        if let askedText { texts[askedText.text] = askedText.before }
+        askedText = nil
+    }
+
+    /// Explication japonaise ou phrase d'exemple en français. Le même texte touché une seconde fois : demande arrêtée.
+    func translate(_ text: String) {
+        let running = askedText?.text == text
+        stopFrench()
+        guard !running else { return }
+        textAsked = true
+        let journey = DiagnosticJourney(.traduction, "texte_fr")
+        #if targetEnvironment(simulator)
+        _ = journey.refuse("texte_fr_simulateur")
+        texts[text] = .failed(String(localized: "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible."))
+        #else
+        guard let translator = PageTranslator.forWord else {
+            _ = journey.refuse("texte_fr_modele", cause: .introuvable)
+            texts[text] = .failed(String(localized: "Installe Qwen3.5-4B dans Réglages → IA et texte des pages → Traduire."))
+            return
+        }
+        askedText = (text, texts[text])
+        texts[text] = .busy
+        askTask = Task { [weak self] in
+            do {
+                let answer = try await translator.french(of: text)
+                try Task.checkCancellation()
+                guard let self, self.askedText?.text == text else { _ = journey.cancel("texte_fr_obsolete"); return }
+                self.askedText = nil
+                if let answer {
+                    self.texts[text] = .done(answer)
+                    _ = journey.succeed("texte_fr")
+                } else {
+                    self.texts[text] = .failed(String(localized: "L’IA n’a pas su traduire ce texte."))
+                    _ = journey.refuse("texte_fr_vide", cause: .donneesInvalides)
+                }
+            } catch {
+                let cause = DiagnosticCause.from(error)
+                guard let self, !Task.isCancelled, !cause.isCancellation, self.askedText?.text == text else { _ = journey.cancel("texte_fr"); return }
+                self.askedText = nil
+                self.texts[text] = .failed((error as? LocalAINotReady)?.errorDescription ?? String(localized: "Traduction locale indisponible. Réessaie dans un instant."))
+                _ = journey.fail("texte_fr", cause: cause)
+            }
+        }
+        #endif
     }
 
     private func ask(_ sense: KeptWord.Sense) {
         stopFrench()
         guard let word = JapaneseHeadword(sense.expression) else { return }
+        if case .choices(let choices, _) = row(for: sense) { askedChoices = choices } else { askedChoices = [] }
+        let old = askedChoices
         let journey = DiagnosticJourney(.traduction, "mot_fr")
-        func fail(_ note: String) { french[sense] = .choices([], note: note) }
+        func fail(_ note: String) { french[sense] = .choices(old, note: note) }
         #if targetEnvironment(simulator)
         _ = journey.refuse("mot_fr_simulateur")
         fail(String(localized: "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible."))
@@ -251,8 +411,15 @@ final class LookupSession: ObservableObject {
 
     var headword: JapaneseHeadword? {
         if case .kanji(let entry)? = current { return JapaneseHeadword(entry.character) }
+        if case .kanji = tab { return shownTerms.first.flatMap { JapaneseHeadword($0.expression) } }
+        return word
+    }
+
+    /// Mot du haut de la pile, quel que soit l'onglet.
+    private var word: JapaneseHeadword? {
+        if case .kanji(let entry)? = stack.last { return JapaneseHeadword(entry.character) }
         guard let term = currentTerms.first else {
-            guard case .terms(let q, _)? = current, stack.count == 1, q == explicitQuery else { return nil }
+            guard case .terms(let q, _)? = stack.last, stack.count == 1, q == explicitQuery else { return nil }
             return JapaneseHeadword(q)
         }
         return JapaneseHeadword(term.expression)
@@ -260,8 +427,10 @@ final class LookupSession: ObservableObject {
 
     /// Dictionnaire ajouté depuis la fiche vide : même mot, même lecture, traduction gardée.
     func refreshAfterInstall() {
+        shown.kanji = [:]
+        if case .kanji(let character) = tab { loadKanji(character) }
         guard !canGoBack else { return }
-        switch current {
+        switch stack.last {
         case .terms(let query, let results)? where results.isEmpty:
             push(query, preferredReading: startReading, refreshing: true)
         // Recherche partie avec les anciens dictionnaires : sa réponse serait vide. Un kanji en cours n'est pas un mot.
@@ -299,8 +468,10 @@ final class LookupSession: ObservableObject {
         startQuery = text.trimmingCharacters(in: .whitespacesAndNewlines)
         stopFrench()
         french = [:]
+        textAsked = false
         #endif
         stack = []
+        shown = Shown()
         push(text, preferredReading: preferredReading)
     }
 
@@ -366,22 +537,24 @@ final class LookupSession: ObservableObject {
         startQuery = nil
         stopFrench()
         french = [:]
+        textAsked = false
         #endif
         stack = []
+        shown = Shown()
         match = nil
     }
 
     /// HTML de la page affichée. Gardé tant que rien ne change : le popup se redessine souvent
     /// (toast, sélection…) et reconstruire tout le HTML à chaque fois coûtait pour rien.
-    func html(canAddCards: Bool) -> String {
-        let key = HTMLKey(revision: stackRevision, canAddCards: canAddCards,
-                          options: dictionary.profile.display, dictionaries: dictionary.dictionaries)
+    var html: String {
+        let key = HTMLKey(revision: stackRevision, options: dictionary.profile.display, dictionaries: dictionary.dictionaries)
         if let htmlCache, htmlCache.key == key { return htmlCache.html }
-        var renderer = dictionary.renderer(canAddCards: canAddCards)
+        var renderer = dictionary.renderer()
         renderer.rubies = { Furigana.rubies(for: $0).map { ($0.utf16, $0.reading) } }
         let html: String
         switch current {
-        case .terms(let q, let r)?: html = renderer.page(terms: r, dictionaries: dictionary.dictionaries, query: q)
+        case .terms where tab == .examples: html = renderer.page(examples: examples, dictionaries: dictionary.dictionaries)
+        case .terms(let q, let r)?: html = renderer.page(word: r, source: source, dictionaries: dictionary.dictionaries, query: q)
         case .kanji(let k)?: html = renderer.page(kanji: k)
         default: html = renderer.page(terms: [], dictionaries: [], query: nil).replacingOccurrences(of: "Aucun résultat.", with: "…")
         }
@@ -389,8 +562,9 @@ final class LookupSession: ObservableObject {
         return html
     }
 
+    /// Résultats du mot ouvert, quel que soit l'onglet : ceux de la carte, du son et de DeepL.
     var currentTerms: [TermResult] {
-        if case .terms(_, let r)? = current { return r }
+        if case .terms(_, let r)? = stack.last { return r }
         return []
     }
 }
@@ -403,11 +577,9 @@ struct LookupPopup: View {
     var added: Set<String> = []
     /// Ajoute une carte ; renvoie un petit message à afficher (doublon, erreur…), ou `nil`.
     var onAddCard: ((TermResult) -> String?)? = nil
-    /// Bulle de la fenêtre OCR : mot et définitions seulement (`GlossaryRenderer.compactCSS`).
-    var compact = false
     /// Lecteur : cartes et livres, pour montrer la carte déjà faite d'un mot (iPad). Absent de Dictionnaire et du Lexique.
     var library: AppModel? = nil
-    /// Bulle : ouvre la même fiche en grand.
+    /// Bulle de la fenêtre OCR : ouvre la même fiche en grand.
     var expand: (() -> Void)? = nil
     var close: () -> Void
     @State private var toast: String?
@@ -420,6 +592,7 @@ struct LookupPopup: View {
     /// Page demandée depuis la feuille : ouverte une fois celle-ci fermée.
     @State private var cardPage: (documentId: String, page: Int)?
     @ObservedObject private var frenchWords = FrenchWords.shared
+    @AppStorage(PageTranslator.wordKey) private var wordTranslator = ModelSpec.qwen35chat4b.id
     /// Dictionnaire français absent : la liste des dictionnaires, pour l'ajouter.
     @State private var manage = false
     #endif
@@ -446,16 +619,20 @@ struct LookupPopup: View {
         return term
     }
 
-    /// Résultats qui ont déjà une carte (✓) : posés sur la page sans la recharger, une saisie en cours reste.
-    private var carded: [Int] {
-        onAddCard == nil ? [] : session.currentTerms.indices.filter { added.contains(session.currentTerms[$0].id) }
-    }
-
-    /// Mots gardés, sous leur sens dans la page. Demander et choisir se fait dans le menu.
-    private var keptRows: [String: String] {
+    /// Posé dans la page sans la recharger : les mots gardés, sous leur sens (demander et choisir se fait dans le menu) ;
+    /// dans les exemples, la traduction de l'IA ou de quoi la demander.
+    private var rows: [String: String] {
         #if os(iOS) && !targetEnvironment(macCatalyst)
-        Dictionary(uniqueKeysWithValues: session.places.compactMap { place in
-            frenchWords.words[place.sense].map { (session.rowID(place), FrenchRow.kept($0.text)) }
+        if session.tab == .examples {
+            let canAsk = PageTranslator.forWord != nil
+            return Dictionary(uniqueKeysWithValues: session.examples.enumerated().compactMap { rank, example in
+                let text = session.texts[example.text]
+                guard example.needsFrench, canAsk || text != nil else { return nil }
+                return (session.rowID("e-\(rank)-0"), FrenchRow.example(text))
+            })
+        }
+        return Dictionary(uniqueKeysWithValues: session.places.compactMap { place in
+            frenchWords.words[place.sense].map { (session.rowID(place.id), FrenchRow.kept($0.text)) }
         })
         #else
         [:]
@@ -469,11 +646,6 @@ struct LookupPopup: View {
         if dictionaryModel.frenchLookupOptions == nil { session.presenting = true; manage = true } else { session.pushFrench(kept) }
     }
     #endif
-
-    private var pageHTML: String {
-        let rendered = session.html(canAddCards: onAddCard != nil)
-        return compact ? GlossaryRenderer.compact(rendered) : rendered
-    }
 
     private var savedEntry: DictionaryModel.SavedEntry? {
         switch session.current {
@@ -494,16 +666,12 @@ struct LookupPopup: View {
                 cardStatus(card)
                 Divider().overlay(Atelier.hairline)
             }
-            translateRow
-            Divider().overlay(Atelier.hairline)
-            if session.menuOpen {
-                // La hauteur de son contenu, 45 % de la fiche au plus : les définitions restent visibles dessous.
-                ScrollView { translateMenu.background(measure($menuHeight)) }
-                    .frame(height: min(max(menuHeight, 44), height * 0.45))
-                    .background(Atelier.Tint.ai.opacity(0.05))
+            #endif
+            if !session.availableTabs.isEmpty {
+                tabBar
                 Divider().overlay(Atelier.hairline)
             }
-            #endif
+            if session.sources.count > 1 { sourceBar }
             // Un kanji trouvé s'affiche, même sans dictionnaire de mots.
             if !dictionaryModel.hasLookupDictionaries, !isKanji {
                 #if os(iOS) && !targetEnvironment(macCatalyst)
@@ -519,23 +687,37 @@ struct LookupPopup: View {
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
                 #endif
             } else {
-                LookupWebView(html: pageHTML, rows: keptRows, carded: carded, page: session.pageID,
+                LookupWebView(html: session.html, rows: rows, page: session.pageID,
                               mediaRoot: dictionaryModel.database?.mediaRoot) { message in
                     handle(message)
                 }
+                // Au-dessus du menu : il ne couvre pas ses lignes.
+                .overlay(alignment: .bottomTrailing) {
+                    if let expand {
+                        Button(action: expand) {
+                            Label("Agrandir", systemImage: "arrow.up.left.and.arrow.down.right").font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.borderedProminent).tint(Atelier.Tint.japanese).controlSize(.small)
+                        .padding(8)
+                    }
+                }
             }
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            // Dans les exemples, chaque phrase a son bouton.
+            if session.tab != .examples {
+                Divider().overlay(Atelier.hairline)
+                translateRow
+                if session.menuOpen, canTranslate {
+                    // La hauteur de son contenu, la moitié de ce que laissent l'en-tête et les barres au plus : les
+                    // définitions restent visibles au-dessus.
+                    ScrollView { translateMenu.background(measure($menuHeight)) }
+                        .frame(height: min(max(menuHeight, 44), max(44, (height - 200) / 2)))
+                        .background(Atelier.Tint.ai.opacity(0.05))
+                }
+            }
+            #endif
         }
         .background(measure($height))
-        // Pas par-dessus le menu : il couvrirait sa dernière ligne.
-        .overlay(alignment: .bottomTrailing) {
-            if let expand, !session.menuOpen {
-                Button(action: expand) {
-                    Label("Agrandir", systemImage: "arrow.up.left.and.arrow.down.right").font(.caption.weight(.semibold))
-                }
-                .buttonStyle(.borderedProminent).tint(Atelier.Tint.japanese).controlSize(.small)
-                .padding(8)
-            }
-        }
         .overlay(alignment: .bottom) {
             if let toast {
                 Text(toast).font(Atelier.font(14, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
@@ -581,6 +763,7 @@ struct LookupPopup: View {
             if let term = session.currentTerms.first { loadCard(term) }
         }
         .onChange(of: catalog || importer || manage) { session.presenting = $0 }
+        .task(id: session.tab == .examples ? session.currentTerms.first?.expression : nil) { await loadBookExamples() }
         .sheet(isPresented: $manage) {
             NavigationStack {
                 DictionaryManagerView()
@@ -603,8 +786,8 @@ struct LookupPopup: View {
         .atelierShapeShadow(RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous), opacity: 0.55, radius: 24, y: 10)
     }
 
-    /// En-tête (maquette VAGUE-139) : le mot, son niveau, puis les actions, petites et nommées. Le grand titre avec ses
-    /// furigana est celui de la page. Dans la bulle, le mot se coupe avant les actions.
+    /// En-tête : le mot en grand sous sa lecture, son niveau, puis les actions, petites et nommées. Il reste le même d'un
+    /// onglet à l'autre. Dans la bulle, le mot se coupe avant les actions.
     private var header: some View {
         HStack(spacing: 0) {
             if session.canGoBack {
@@ -625,11 +808,18 @@ struct LookupPopup: View {
                 .accessibilityLabel("Retour")
             }
             HStack(spacing: 8) {
-                Text(session.current?.title ?? "").font(.custom("HiraginoSans-W6", size: 16)).lineLimit(1)
-                    .foregroundStyle(Atelier.textPrimary)
+                let term = session.currentTerms.first
+                VStack(alignment: .leading, spacing: 1) {
+                    if let term, !term.reading.isEmpty, term.reading != term.expression {
+                        Text(verbatim: term.reading).font(.custom("HiraginoSans-W3", size: 11)).foregroundStyle(Atelier.textSecondary)
+                    }
+                    Text(verbatim: term?.expression ?? session.stack.last?.title ?? "").font(.custom("HiraginoSans-W6", size: 22))
+                        .foregroundStyle(Atelier.textPrimary)
+                }
+                .lineLimit(1).minimumScaleFactor(0.6)
                 if case .loading? = session.current { ProgressView().controlSize(.small).tint(Atelier.Tint.japanese) }
                 // Même préférence que les étiquettes des définitions (Réglages du dictionnaire → Étiquettes).
-                if !(compact && session.canGoBack), dictionaryModel.profile.display.showTags,
+                if !(expand != nil && session.canGoBack), dictionaryModel.profile.display.showTags,
                    let level = session.currentTerms.first?.jlptLevel {
                     Text(verbatim: level).font(Atelier.font(12, weight: .bold)).fixedSize()
                         .padding(.horizontal, 9).padding(.vertical, 3)
@@ -640,8 +830,8 @@ struct LookupPopup: View {
             }
             .padding(.leading, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Un kanji n'a ni carte ni enregistrement à lui.
-            if !isKanji {
+            // Un kanji ouvert seul n'a ni carte ni enregistrement à lui.
+            if !session.isKanjiAlone {
                 if onAddCard != nil { cardAction }
                 action("speaker.wave.2", String(localized: "Écouter"), tint: Atelier.Tint.read) {
                     if let term = session.currentTerms.first { handle(.audio(term: term.expression, reading: term.reading)) }
@@ -655,7 +845,62 @@ struct LookupPopup: View {
         .buttonStyle(PressScale())
         .font(Atelier.font(15, weight: .semibold))
         .foregroundStyle(Atelier.textSecondary)
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 8).padding(.top, 4)
+    }
+
+    /// Le mot, chacun de ses kanji, ses exemples.
+    private var tabBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                ForEach(session.availableTabs, id: \.self) { tab in
+                    let selected = tab == session.tab
+                    Button { session.select(tab) } label: {
+                        tabTitle(tab)
+                            .foregroundStyle(selected ? Atelier.Tint.japanese : Atelier.textSecondary)
+                            .padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44)
+                            .overlay(alignment: .bottom) { if selected { Rectangle().fill(Atelier.Tint.japanese).frame(height: 2) } }
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 8)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func tabTitle(_ tab: LookupSession.Tab) -> some View {
+        Group {
+            switch tab {
+            case .word: Text("Mot")
+            case .kanji(let character): Text(verbatim: character).font(.custom("HiraginoSans-W6", size: 18))
+            case .examples:
+                let count = session.examples.count
+                if count == 0 { Text("Exemples") } else { Text("Exemples \(count)") }
+            }
+        }
+        .font(Atelier.font(15, weight: .semibold)).lineLimit(1)
+    }
+
+    /// Une pastille par dictionnaire qui connaît le mot : la toucher montre ce qu'il en dit.
+    private var sourceBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(session.sources, id: \.self) { title in
+                    let selected = title == session.source
+                    Button { session.source = title } label: {
+                        Text(verbatim: DictionaryCatalog.shortName(title)).font(Atelier.font(13, weight: .semibold)).lineLimit(1)
+                            .foregroundStyle(selected ? Atelier.Tint.japanese : Atelier.textSecondary)
+                            .padding(.horizontal, 12).frame(minHeight: 28)
+                            .background(selected ? Atelier.Tint.japanese.opacity(0.18) : Atelier.surfaceHigh, in: Capsule())
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 14)
+        }
+        .buttonStyle(.plain)
     }
 
     private var isKanji: Bool { if case .kanji? = session.current { return true } else { return false } }
@@ -728,22 +973,42 @@ struct LookupPopup: View {
     #if os(iOS) && !targetEnvironment(macCatalyst)
     /// Pourquoi rien n'est à traduire ; la ligne reste, grisée.
     private var untranslatable: String? {
-        guard session.senses.isEmpty, deepLTerm == nil, case .terms(_, let results)? = session.current else { return nil }
+        guard !canTranslate, case .terms(_, let results)? = session.current else { return nil }
         return results.isEmpty ? String(localized: "Aucun résultat") : String(localized: "Mot sans japonais")
     }
+
+    private var canTranslate: Bool { !session.senses.isEmpty || !session.explanations.isEmpty || shownDeepLTerm != nil }
+
+    /// DeepL traduit le mot, pas ses kanji.
+    private var shownDeepLTerm: TermResult? { session.tab == .word ? deepLTerm : nil }
 
     /// Menu replié : le mot gardé, sinon la traduction DeepL déjà reçue.
     private var translation: (text: String, kept: Bool)? {
         // Sans lecture : un kanji, ou un mot gardé avant qu'un dictionnaire donne la sienne.
-        let reading = session.currentTerms.first?.reading ?? ""
+        let reading = session.tab == .word ? session.currentTerms.first?.reading ?? "" : ""
         if let word = session.senses.lazy.filter({ $0.reading.isEmpty || $0.reading == reading })
             .compactMap({ frenchWords.words[$0]?.text }).first { return (word, true) }
-        return deepLTerm.flatMap(translations.entry(for:)).map { ($0.text, $0.status == .liked || $0.status == .edited) }
+        return shownDeepLTerm.flatMap(translations.entry(for:)).map { ($0.text, $0.status == .liked || $0.status == .edited) }
     }
 
     private var deepLBusy: Bool { deepLTerm.map { translating.contains(DefinitionTranslations.key($0)) } ?? false }
 
     private var translateRow: some View {
+        HStack(spacing: 0) {
+            translateToggle
+            // Lequel traduit : seulement si les deux sont installés.
+            if canTranslate, PageTranslator.models.allSatisfy(ModelStore.shared.isInstalled) {
+                Picker("Traducteur", selection: $wordTranslator) {
+                    Text(verbatim: "Qwen").tag(ModelSpec.qwen35chat4b.id)
+                    Text(verbatim: "Hy-MT3").tag(ModelSpec.hymt3.id)
+                }
+                .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
+                .padding(.trailing, 14)
+            }
+        }
+    }
+
+    private var translateToggle: some View {
         Button { session.menuOpen.toggle() } label: {
             HStack(spacing: 8) {
                 Image(systemName: "character.bubble")
@@ -756,15 +1021,17 @@ struct LookupPopup: View {
                 }
                 Spacer(minLength: 0)
                 if !session.menuOpen, session.asking || deepLBusy { ProgressView().controlSize(.small) }
-                Image(systemName: "chevron.down").font(Atelier.font(13, weight: .semibold))
-                    .rotationEffect(.degrees(session.menuOpen ? 180 : 0))
+                if canTranslate {
+                    Image(systemName: "chevron.down").font(Atelier.font(13, weight: .semibold))
+                        .rotationEffect(.degrees(session.menuOpen ? 0 : 180))
+                }
             }
             .font(Atelier.font(15, weight: .semibold)).lineLimit(1)
             .foregroundStyle(Atelier.Tint.ai)
             .padding(.horizontal, 14).frame(height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(session.senses.isEmpty && deepLTerm == nil)
+        .disabled(!canTranslate)
     }
 
     private var translateMenu: some View {
@@ -774,21 +1041,26 @@ struct LookupPopup: View {
             }
             // Lu à l'ouverture : le modèle ne s'installe pas pendant que le menu est ouvert.
             let canAsk = PageTranslator.forWord != nil
-            if !canAsk, !session.senses.isEmpty {
+            if !canAsk, !session.senses.isEmpty || !session.explanations.isEmpty {
                 Text("Installe Qwen3.5-4B dans Réglages → IA et texte des pages → Traduire.").menuNote()
-                Text("Tu peux quand même écrire ta traduction.").menuNote()
+                if !session.senses.isEmpty { Text("Tu peux quand même écrire ta traduction.").menuNote() }
             }
             // Deux dictionnaires qui disent la même chose : une seule ligne (recette 1.8.6 (140)).
             let places = EnglishSenses.distinct(session.places) { frenchWords.words[$0] != nil }
-            ForEach(Array(places.enumerated()), id: \.element.place.sense) { index, item in
-                let place = item.place
+            ForEach(Array(places.enumerated()), id: \.element.sense) { index, place in
                 if index > 0 { Divider().overlay(Atelier.hairline) }
                 // Même graphie, autre lecture (人気 : にんき, ひとけ) : elle est dite.
                 let other = place.sense.reading == session.currentTerms.first?.reading ?? "" ? "" : " \(place.sense.reading)"
-                line(place.sense, title: isKanji ? String(localized: "Sens") : String(localized: "Sens \(index + 1)") + other, gloss: place.question, canAsk: canAsk)
+                line(place.sense, title: isKanji ? String(localized: "Sens (anglais)") : String(localized: "Sens \(index + 1) (anglais)") + other, gloss: place.question, canAsk: canAsk)
             }
             if let word = session.wholeWord { line(word, title: word.expression, canAsk: canAsk) }
-            if let term = deepLTerm {
+            ForEach(session.explanations, id: \.self) { explanation in
+                if !session.senses.isEmpty || explanation != session.explanations.first { Divider().overlay(Atelier.hairline) }
+                let several = session.explanations.count > 1 ? " (\(explanation.dictionary))" : ""
+                FrenchTextLine(title: String(localized: "Explication japonaise") + several, text: explanation.text,
+                               state: session.texts[explanation.text], canAsk: canAsk) { session.translate(explanation.text) }
+            }
+            if let term = shownDeepLTerm {
                 let key = DefinitionTranslations.key(term)
                 Divider().overlay(Atelier.hairline)
                 DefinitionTranslationLine(term: term, busy: translating.contains(key), error: translateErrors[key],
@@ -802,6 +1074,24 @@ struct LookupPopup: View {
     private func line(_ sense: KeptWord.Sense, title: String, gloss: String = "", canAsk: Bool) -> some View {
         FrenchWordLine(title: title, gloss: gloss, row: session.row(for: sense), kept: frenchWords.words[sense]?.text,
                        canAsk: canAsk) { act($0, $1, on: sense) }
+    }
+
+    /// Phrases du livre ouvert qui contiennent le mot, trois au plus, lues seulement quand l'onglet « Exemples » s'ouvre.
+    private func loadBookExamples() async {
+        guard session.tab == .examples, let word = session.currentTerms.first?.expression, !session.knowsBook(word), let library,
+              let document = library.documents.first(where: { $0.id == library.openDocumentId }) else { return }
+        let id = document.id, pages = document.pageCount
+        let work = Task.detached(priority: .userInitiated) {
+            var found: [(text: String, page: Int)] = []
+            for page in 0..<pages where found.count < 3 && !Task.isCancelled {
+                for text in WordExamples.sentences(in: DocumentAITextStore.read(documentId: id, reader: ModelSpec.ovisocr2.id, page: page) ?? "", with: word)
+                where found.count < 3 && !found.contains(where: { $0.text == text }) { found.append((text, page)) }
+            }
+            return found
+        }
+        let found = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+        guard !Task.isCancelled else { return }
+        session.add(book: found.map { .book($0.text, source: String(localized: "Ton manuel · p. \(document.pageLabel($0.page))")) }, for: word)
     }
 
     private func cardKey(_ term: TermResult) -> String { StudyCard.key(expression: term.expression, reading: term.reading) }
@@ -869,6 +1159,7 @@ struct LookupPopup: View {
         switch message {
         case .lookup(let text): session.push(text)
         case .kanji(let c): session.pushKanji(c)
+        case .open(let term, let reading): session.push(term, preferredReading: reading)
         // Ne capture que le modèle et le message : une lecture audio lente ne garde ni le popup ni le lecteur (revue R2 Codex).
         case .audio(let term, let reading):
             Task { [dictionaryModel, toast = $toast] in
@@ -876,8 +1167,15 @@ struct LookupPopup: View {
                 // Le mot est nommé : la réponse peut arriver sur la fiche suivante.
                 await Self.show(String(localized: "Pas d’audio pour « \(term) »."), in: toast)
             }
-        // Mot gardé touché dans la page.
-        case .translate: session.menuOpen = true
+        // Bouton d'une phrase d'exemple, sinon mot gardé touché sous son sens.
+        case .translate(let row):
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            if session.tab == .examples {
+                if let rank = row.flatMap({ row in session.examples.indices.first { session.rowID("e-\($0)-0") == row } }) { session.translate(session.examples[rank].text) }
+                return
+            }
+            #endif
+            session.menuOpen = true
         case .card(let index):
             let terms = session.currentTerms
             guard terms.indices.contains(index) else { return }

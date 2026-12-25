@@ -45,7 +45,7 @@ class IPadUXTests(unittest.TestCase):
         self.assertIn("PageTranslator.forWord", popup)
         self.assertNotIn("PageTranslator.current", popup)
         self.assertIn("(error as? LocalAINotReady)?.errorDescription ??", popup)
-        self.assertIn("pick(ModelSpec.qwen35chat4b.id)", translator)
+        self.assertIn("forKey: wordKey) ?? ModelSpec.qwen35chat4b.id)", translator)
         self.assertIn("acquireIfFree(directory: directory)", translator)
 
     def test_installing_a_dictionary_keeps_reading_and_translation(self):

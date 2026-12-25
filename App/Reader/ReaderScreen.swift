@@ -1615,7 +1615,7 @@ enum PopupPlacement {
         let below = size.height - margin - (word.maxY + gap)
         let above = word.minY - gap - margin
         let useBelow = below >= min(320, above) || below >= 420
-        let h = max(200, min(520, useBelow ? below : above))
+        let h = max(200, min(600, useBelow ? below : above))
         let x = min(max(margin, word.minX - 30), size.width - w - margin)
         let y = useBelow ? word.maxY + gap : max(margin, word.minY - gap - h)
         return CGRect(x: x, y: y, width: w, height: h)

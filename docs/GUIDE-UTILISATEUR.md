@@ -63,6 +63,8 @@ Pour une erreur de chiffre, d'unité, de kanji ou de formule, garder le PDF comm
 
 L'espace Dictionnaire est accessible depuis la bibliothèque et le lecteur. Chercher un mot ou sa lecture, consulter les fiches, gérer les dictionnaires et retrouver les éléments enregistrés. Sur la page, toucher/survoler un mot reconnu ouvre sa recherche ; si le mauvais composé est choisi, comparer le texte OCR à la page.
 
+La fiche d'un mot a des onglets : « Mot », un par kanji du mot, et « Exemples ». Dans « Mot », une pastille par dictionnaire montre ce que ce dictionnaire en dit. Dessous, « Traduire » propose de traduire chaque sens anglais et, si un dictionnaire japonais → japonais est installé (catalogue : « Wiktionnaire (japonais → japonais) »), l'explication japonaise ; la flèche d'une ligne déroule le texte entier avant de le traduire. Si Qwen et Hy-MT3 sont installés tous les deux, un petit choix dit lequel traduit. Dans « Exemples », toucher un mot ouvre sa fiche et Retour ramène à la phrase ; les phrases du livre ouvert viennent des pages lues par l'IA (trois au plus).
+
 Le lexique personnel ajoute des termes du domaine et aide plusieurs traitements. Il ne remplace pas un dictionnaire général et n'améliore pas rétroactivement toutes les pages déjà traitées.
 
 Les cartes de révision utilisent FSRS. Créer une carte depuis un mot ou les termes trouvés sur la page, vérifier lecture et sens, puis réviser depuis l'espace Cartes. L'export `.apkg` permet un transfert vers Anki ; tester l'import de quelques cartes avant un transfert complet. L'export n'est pas une synchronisation bidirectionnelle.
