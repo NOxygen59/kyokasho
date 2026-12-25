@@ -161,6 +161,10 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
             String(localized: "Réglages : espaces réguliers entre les lignes.", bundle: .main),
             String(localized: "Soul Eater : le logo n'a plus de fond blanc.", bundle: .main),
             String(localized: "IA locale : une lecture attend son tour au lieu d'échouer quand une autre est en cours.", bundle: .main),
+            String(localized: "Cartes : toucher « Carte » deux fois de suite ne fait plus perdre la carte.", bundle: .main),
+            String(localized: "Sauvegarde : elle dit s'il manque les dictionnaires ou des messages de chat, et garde alors tes anciennes sauvegardes.", bundle: .main),
+            String(localized: "Ajout ou retrait de pages raté : plus de copies du PDF laissées, et le livre reste utilisable sans redémarrer l'app.", bundle: .main),
+            String(localized: "Chat : relancer une question garde l'ancienne réponse tant que la nouvelle n'a rien écrit.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

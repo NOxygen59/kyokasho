@@ -25,12 +25,13 @@ class FrozenFilesFixesTests(unittest.TestCase):
     def test_backup_retries_unsaved_chats_and_says_what_is_missing(self):
         source = text("Library/LibraryBackupService.swift")
         body = source.split("private static func performBackup(", 1)[1].split("\n    }\n", 1)[0]
-        steps = ["await model.drainWrites()", "ChatLibrary.shared.retry(key)", "if beforeRestore, chatsMissing {",
-                 "model.dictionary.database == nil", "LibraryBackup.write(source"]
+        steps = ["await model.drainWrites()", "ChatLibrary.shared.retry(key)", "if beforeRestore, chatsMissing {", "try checkChats()",
+                 "model.dictionary.database == nil", "LibraryBackup.write(source", "try checkChats() //", "missingText("]
         places = [body.index(s) for s in steps]
         self.assertEqual(places, sorted(places))
         self.assertEqual(body.count("missing: missing)"), 2)
         self.assertIn("missing == nil ? LibraryBackupHousekeeping.rotate(in: folder, keep: keep) : 0", body)
+        self.assertIn("dictionaries: model.dictionary.database != nil", source)
         self.assertIn("beforeRestore: parent != nil", source)
         self.assertIn("if let missing = result.missing {", source)
         self.assertIn("safety.missing]", source)

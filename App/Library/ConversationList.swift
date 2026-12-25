@@ -29,8 +29,8 @@ struct ConversationList: View {
     @State private var typed = ""
     @State private var query = ""
     @State private var editMode: EditMode = .inactive
-    @State private var picked: Set<UUID> = []
-    @State private var pending: Set<UUID> = []
+    @State private var picked: Set<Row> = []
+    @State private var pending: Set<Row> = []
     @State private var confirm = false
     @State private var renameTarget: Item?
     @State private var newTitle = ""
@@ -39,12 +39,16 @@ struct ConversationList: View {
     @State private var unreadable = false
     @State private var failure: String?
 
+    /// Une ligne : le même chat peut exister dans deux fichiers, après un livre remplacé dont l'ancien n'a pas pu partir.
+    private struct Row: Hashable { let key: ChatLibrary.Key; let conversation: UUID }
+
     private struct Item: Identifiable {
         let key: ChatLibrary.Key
         let conversation: ChatConversation
         /// Passage trouvé par la recherche ; vide sans recherche, ou si le titre suffit.
         var excerpt = ""
         var id: UUID { conversation.id }
+        var row: Row { Row(key: key, conversation: conversation.id) }
     }
 
     private struct Book: Identifiable {
@@ -150,6 +154,7 @@ struct ConversationList: View {
                             row(item, shown: book.id == document?.id && item.id == library.shown[item.key], canOpen: book.document != nil) {
                                 if let chosen = book.document { open(chosen, item.id) }
                             }
+                            .tag(item.row)
                         } }
                     } header: { header(book) } footer: {
                         if book.document == nil { Text("Ces livres n'existent plus : leurs conversations peuvent seulement être effacées.") }
@@ -267,7 +272,7 @@ struct ConversationList: View {
 
     private func generalRow(_ item: Item, level: CGFloat) -> some View {
         row(item, shown: general && item.id == library.shown[.free], canOpen: true, level: level, menu: true) { open(nil, item.id) }
-            .tag(item.id)
+            .tag(item.row)
     }
 
     /// Chat général dont la section, le dossier et le dossier parent sont dépliés.
@@ -281,7 +286,7 @@ struct ConversationList: View {
             Menu { ChatMoveButtons(conversation: item.conversation) { failure = $0 } } label: { Label("Déplacer vers…", systemImage: "folder") }
                 .disabled(library.folders.isEmpty)
             Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") }
-            Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }
+            Button(role: .destructive) { pending = [item.row]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }
         } label: { more }
     }
 
@@ -321,7 +326,7 @@ struct ConversationList: View {
     private func toggle(_ id: String, hiding items: [Item]) {
         guard !searching else { return }
         withAnimation { if collapsed.remove(id) == nil { collapsed.insert(id) } }
-        picked.subtract(items.map(\.id))
+        picked.subtract(items.map(\.row))
     }
 
     /// Une conversation encore vide sert à nouveau, avec le modèle du dernier chat général.
@@ -400,12 +405,12 @@ struct ConversationList: View {
         .contentShape(Rectangle())
         .onTapGesture { if editMode == .inactive { onTap() } }
         .swipeActions {
-            Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }.tint(.red)
+            Button(role: .destructive) { pending = [item.row]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }.tint(.red)
             if canOpen { Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") } }
         }
         .contextMenu {
             if canOpen { Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") } }
-            Button(role: .destructive) { pending = [item.id]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }
+            Button(role: .destructive) { pending = [item.row]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }
         }
     }
 
@@ -441,17 +446,17 @@ struct ConversationList: View {
         // L'accueil et le chat restent utilisables derrière la confirmation : un livre mis à la corbeille ou un chat rangé
         // dans un dossier replié entre-temps garde tout.
         let visible = books.filter { !isCollapsed($0.id) }.flatMap(\.items) + generalItems.filter(isVisible)
-        let listed = Set(visible.map(\.id))
+        let listed = Set(visible.map(\.row))
         guard pending.isSubset(of: listed) else {
             pending = []
             picked.formIntersection(listed)
             return
         }
-        guard !pending.contains(where: library.isAnswering) else { failure = ChatLibrary.waitForAnswer; return }
-        // Fichier par fichier, seulement ceux des lignes montrées : une copie du même chat ailleurs n'est pas touchée.
-        for (key, items) in Dictionary(grouping: visible.filter { pending.contains($0.id) }, by: \.key) {
-            let ids = Set(items.map(\.id))
-            if let reason = library.erase(ids, in: key, modelID: ChatLibrary.defaultModelID) { failure = reason } else { picked.subtract(ids) }
+        guard !pending.contains(where: { library.isAnswering($0.conversation) }) else { failure = ChatLibrary.waitForAnswer; return }
+        // Fichier par fichier, seulement les lignes choisies : une copie du même chat ailleurs n'est pas touchée.
+        for (key, items) in Dictionary(grouping: pending, by: \.key) {
+            let ids = Set(items.map(\.conversation))
+            if let reason = library.erase(ids, in: key, modelID: ChatLibrary.defaultModelID) { failure = reason } else { picked.subtract(items) }
         }
         pending = []
         if failure == nil { editMode = .inactive }

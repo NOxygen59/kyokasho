@@ -38,15 +38,28 @@ final class FragileDataTests: XCTestCase {
             try Data([7]).write(to: root.appendingPathComponent(name))
         }
         for library in [true, false] {
-            XCTAssertThrowsError(try BackupDatabaseGuard.protect(library: library, reviews: !library, restoring: false, root: root, safety: safety))
+            XCTAssertThrowsError(try BackupDatabaseGuard.protect(library: library, reviews: !library, dictionaries: true, restoring: false, root: root, safety: safety))
         }
-        try BackupDatabaseGuard.protect(library: false, reviews: false, restoring: true, root: root, safety: safety)
+        try BackupDatabaseGuard.protect(library: false, reviews: false, dictionaries: true, restoring: true, root: root, safety: safety)
         let folder = try XCTUnwrap(fm.contentsOfDirectory(at: safety, includingPropertiesForKeys: nil).first)
         for name in ["kyokasho.sqlite", "review.sqlite", "review.sqlite-wal"] {
             XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent(name)), Data([7]))
         }
-        XCTAssertThrowsError(try BackupDatabaseGuard.protect(library: true, reviews: false, restoring: true, root: root,
+        XCTAssertThrowsError(try BackupDatabaseGuard.protect(library: true, reviews: false, dictionaries: true, restoring: true, root: root,
                                                               safety: root.appendingPathComponent("kyokasho.sqlite")))
+    }
+
+    /// Restaurer efface tout le dossier : une base de dictionnaires qui ne s'ouvre pas est copiée avant, journaux compris.
+    func testUnreadableDictionariesAreCopiedBeforeRestoreOnly() throws {
+        let safety = root.appendingPathComponent("safety"), folder = root.appendingPathComponent("Dictionaries")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        let names = ["dictionaries.sqlite", "dictionaries.sqlite-wal"]
+        for name in names { try Data([9]).write(to: folder.appendingPathComponent(name)) }
+        try BackupDatabaseGuard.protect(library: true, reviews: true, dictionaries: false, restoring: false, root: root, safety: safety)
+        XCTAssertFalse(fm.fileExists(atPath: safety.path), "une sauvegarde ordinaire continue, sans copie")
+        try BackupDatabaseGuard.protect(library: true, reviews: true, dictionaries: false, restoring: true, root: root, safety: safety)
+        let copy = try XCTUnwrap(fm.contentsOfDirectory(at: safety, includingPropertiesForKeys: nil).first)
+        for name in names { XCTAssertEqual(try Data(contentsOf: copy.appendingPathComponent(name)), Data([9])) }
     }
 
     func testDraftReadFailureIsNotAnEmptyDocument() throws {

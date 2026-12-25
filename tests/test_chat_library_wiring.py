@@ -49,7 +49,7 @@ class ChatLibraryWiringTests(unittest.TestCase):
         self.assertEqual(delete.count('journey.fail("chat_suppression_ecriture", error)'), 1)
         self.assertIn("if library.unsaved.contains(key) {", VIEW)
         # Échec : la sélection reste pour réessayer.
-        self.assertIn("{ failure = reason } else { picked.subtract(ids) }", (APP / "Library/ConversationList.swift").read_text(encoding="utf-8"))
+        self.assertIn("{ failure = reason } else { picked.subtract(items) }", (APP / "Library/ConversationList.swift").read_text(encoding="utf-8"))
 
     def test_refused_save_never_shortens_messages_during_an_answer(self):
         self.assertIn("else if answering == nil { messages = stored ?? messages; synced = messages }", function("save"))

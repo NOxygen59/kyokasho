@@ -35,8 +35,9 @@ RESTORE = ROOT / "Packages/KyokashoKit/Sources/ReaderCore/LibraryRestore.swift"
 # Fiche données fragiles 17/12, point 5 : refuser les bases de repli et protéger leurs fichiers avant restauration.
 # AV-UX-C-14 (accord de NOxygen59, 22/12) : la date « Dernière sauvegarde » attend la copie dans le dossier choisi.
 # AV-UX-C-15 (maquette E6 acceptée) : liste de ce qu'une sauvegarde remet, affichage seulement.
-# Accord de NOxygen59 du 25/12/2026 (« Oui, les quatre ») : dictionnaires et chats manquants dits à l'écran, sans rotation.
-APP_SHA256 = "198fcbcf0b497166a95e2fd792e0d546c9b0ff3bd778611ba32767a5b4404537"
+# Accord de NOxygen59 du 25/12/2026 (« Oui, les quatre ») : dictionnaires et chats manquants dits à l'écran, sans rotation ;
+# base des dictionnaires copiée avant une restauration. Relecture `REVUES/FIGES-140-R2-18bae58f.md` (B1, M1, M2 corrigés).
+APP_SHA256 = "b3a11b6987d0c83176e2eb72d7f3d03e6c65a2bd43c4996f08a4e519679744d1"
 HOUSEKEEPING_SHA256 = "b472e9e0ec7c99bdd682f49ee2fa888e944caa1a75c55c52125e547c9248603b"
 
 
@@ -91,7 +92,8 @@ class BackupTemporaryPurgeWiringTests(unittest.TestCase):
         self.assertLess(second.index("do {"), second.index("try DocumentImporter.sha256(of: zip)"))
         self.assertLess(second.index("try fm.copyItem(at: zip, to: target)"), second.index(cleanup))
         tries = [line.strip() for line in after.splitlines() if "try " in line and "removeTemporary" not in line]
-        self.assertEqual(len(tries), 5, tries)  # source, tâche détachée et écriture, empreinte, copie
+        self.assertEqual(len(tries), 6, tries)  # source, tâche détachée et écriture, chats, empreinte, copie
+        self.assertLess(after.index("try checkChats()"), after.index(cleanup))
 
 
 if __name__ == "__main__":

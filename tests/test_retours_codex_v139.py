@@ -52,12 +52,26 @@ class RetoursCodexV139Tests(unittest.TestCase):
     def test_clearing_the_cache_keeps_the_update_ready_to_share(self):
         self.assertIn("item.lastPathComponent != update, !CacheCleanup.manualKeeps(", text("Settings/StorageUsage.swift"))
 
+    def test_two_copies_of_a_chat_are_two_rows(self):
+        source = text("Library/ConversationList.swift")
+        self.assertIn("private struct Row: Hashable { let key: ChatLibrary.Key; let conversation: UUID }", source)
+        self.assertEqual(source.count(".tag(item.row)"), 2)
+        self.assertNotIn("pending = [item.id]", source)
+
+    def test_refused_or_interrupted_retry_keeps_the_answer(self):
+        chat = text("Settings/AIModelViews.swift")
+        self.assertIn("if !previous.isEmpty, refused || !hasAnswer(messages[index].text) {", chat)
+        save = chat.split("    private func save() {", 1)[1]
+        self.assertLess(save.index('if relaunching, !hasAnswer(messages.last?.text ?? "") { return }'), save.index("library.setMessages("))
+        end = chat[chat.index("            relaunching = false\n"):]
+        self.assertLess(end.index("answering = nil"), end.index("save()"))
+
     def test_deleting_only_touches_the_rows_on_screen(self):
         chats = text("Library/ConversationList.swift")
         delete = chats[chats.index("private func delete()"):]
         self.assertIn("books.filter { !isCollapsed($0.id) }", delete)
         self.assertIn("generalItems.filter(isVisible)", delete)
-        self.assertIn("Dictionary(grouping: visible.filter { pending.contains($0.id) }, by: \\.key)", delete)
+        self.assertIn("Dictionary(grouping: pending, by: \\.key)", delete)
 
 
 if __name__ == "__main__":

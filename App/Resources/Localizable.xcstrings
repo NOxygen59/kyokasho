@@ -1,6 +1,138 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Une copie de cette base est gardée dans « Paquets de sécurité ».": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une copie de cette base est gardée dans « Paquets de sécurité »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A copy of this database is kept in “Paquets de sécurité”."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该数据库的副本保存在“Paquets de sécurité”中。"
+          }
+        }
+      }
+    },
+    "Tes anciennes sauvegardes sont toutes gardées.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tes anciennes sauvegardes sont toutes gardées."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All your older backups are kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你之前的备份全部保留。"
+          }
+        }
+      }
+    },
+    "Cartes : toucher « Carte » deux fois de suite ne fait plus perdre la carte.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartes : toucher « Carte » deux fois de suite ne fait plus perdre la carte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards: tapping “Card” twice in a row no longer loses the card."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡片：连续点按两次“卡片”不再丢失卡片。"
+          }
+        }
+      }
+    },
+    "Sauvegarde : elle dit s'il manque les dictionnaires ou des messages de chat, et garde alors tes anciennes sauvegardes.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauvegarde : elle dit s'il manque les dictionnaires ou des messages de chat, et garde alors tes anciennes sauvegardes."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup: it says when dictionaries or chat messages are missing, and then keeps your older backups."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份：若缺少词典或聊天消息会提示，并保留你之前的备份。"
+          }
+        }
+      }
+    },
+    "Ajout ou retrait de pages raté : plus de copies du PDF laissées, et le livre reste utilisable sans redémarrer l'app.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajout ou retrait de pages raté : plus de copies du PDF laissées, et le livre reste utilisable sans redémarrer l'app."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed page addition or removal: no PDF copies are left behind, and the book stays usable without restarting the app."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加或移除页面失败时：不再残留 PDF 副本，无需重启应用即可继续使用该书。"
+          }
+        }
+      }
+    },
+    "Chat : relancer une question garde l'ancienne réponse tant que la nouvelle n'a rien écrit.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat : relancer une question garde l'ancienne réponse tant que la nouvelle n'a rien écrit."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat: asking again keeps the previous answer until the new one starts."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聊天：重新提问时，在新回答出现之前会保留原来的回答。"
+          }
+        }
+      }
+    },
     "Carte en cours d'ajout…": {
       "localizations": {
         "fr": {
@@ -45,12 +177,12 @@
         }
       }
     },
-    "Attention : sans les dictionnaires, leur base ne s'ouvre pas.": {
+    "Attention, dictionnaires non inclus : leur base ne s'ouvre pas.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attention : sans les dictionnaires, leur base ne s'ouvre pas."
+            "value": "Attention, dictionnaires non inclus : leur base ne s'ouvre pas."
           }
         },
         "en": {
@@ -67,12 +199,12 @@
         }
       }
     },
-    "Attention : sans les derniers messages de chat, l'iPad n'a pas pu les enregistrer. Libère de la place, puis recommence.": {
+    "Attention, derniers messages de chat non inclus : l'iPad n'a pas pu les enregistrer. Libère de la place, puis recommence.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attention : sans les derniers messages de chat, l'iPad n'a pas pu les enregistrer. Libère de la place, puis recommence."
+            "value": "Attention, derniers messages de chat non inclus : l'iPad n'a pas pu les enregistrer. Libère de la place, puis recommence."
           }
         },
         "en": {

@@ -3,6 +3,8 @@
 
 # Plan directeur — professionnalisation de Kyōkasho
 
+**25/12/2026 · Candidate 1.8.6 (140).** Demandée par NOxygen59 (« je veux une candidate avec tout les correctifs »). Elle remplace la 139 : mêmes nouveautés, plus les quatre défauts des fichiers figés et trois remarques de relecture (deux copies d'un même chat, relance refusée ou interrompue). Restent notés, sans perte de donnée : une lecture automatique arrêtée pendant son attente peut décharger l'IA d'un autre livre ; une ancienne correction DeepL déjà masquée le reste. Non publiée, recette physique à faire.
+
 **25/12/2026 · Fichiers figés (`claude/fichiers-figes-140`).** Accord de NOxygen59 (« Oui, les quatre ») pour la prochaine candidate, après la 139. `ReviewModel` : second toucher sur « Carte » pendant l'ajout, la carte est créée. `LibraryBackupService` : chats non enregistrés réessayés ; dictionnaires ou chats manquants dits à l'écran, sans effacer d'ancienne sauvegarde ; restauration refusée si des chats seraient perdus. `PageShift` : « Mettre de côté » rouvre le livre ; copies retirées après une préparation ratée. Rien n'est essayé sur l'iPad.
 
 **25/12/2026 · Vague 139.** Candidate privée iPad 1.8.6 (139), demandée par NOxygen59 (« oui du coup tu peux préparer la candidate »). Elle suit la 1.8.5 (138), installée et essayée. Non publiée, recette physique à faire.

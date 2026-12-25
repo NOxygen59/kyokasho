@@ -96,6 +96,7 @@ enum LibraryBackupService {
         do {
             try BackupDatabaseGuard.protect(library: model.persistentStorageAvailable,
                                             reviews: model.review.persistentStorageAvailable,
+                                            dictionaries: model.dictionary.database != nil,
                                             restoring: parent != nil, root: kyokasho,
                                             safety: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                                                 .appendingPathComponent("Paquets de sécurité", isDirectory: true))
@@ -144,16 +145,16 @@ enum LibraryBackupService {
         await model.drainWrites()
         // Chats dont la dernière écriture a échoué : l'archive ne lit que les fichiers, réessayer d'abord.
         for key in ChatLibrary.shared.unsaved { ChatLibrary.shared.retry(key) }
-        let chatsMissing = !ChatLibrary.shared.unsaved.isEmpty
-        // Restaurer relance l'app : ces messages, seulement en mémoire, seraient perdus.
-        if beforeRestore, chatsMissing {
-            throw fail(String(localized: "Des messages de chat ne sont pas encore enregistrés : libère de la place sur l'iPad, puis recommence."))
+        var chatsMissing = false
+        /// Restaurer relance l'app : des messages seulement en mémoire seraient perdus.
+        func checkChats() throws {
+            chatsMissing = chatsMissing || !ChatLibrary.shared.unsaved.isEmpty
+            if beforeRestore, chatsMissing {
+                throw fail(String(localized: "Des messages de chat ne sont pas encore enregistrés : libère de la place sur l'iPad, puis recommence."))
+            }
         }
+        try checkChats()
         let dictionariesMissing = model.dictionary.database == nil
-        let missing = missingText(dictionaries: dictionariesMissing, chats: chatsMissing)
-        if missing != nil {
-            Diagnostics.error("sauvegarde incomplète : dictionnaires=\(dictionariesMissing ? 1 : 0) chats=\(chatsMissing ? 1 : 0)", "sauvegarde")
-        }
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent("BackupApp-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
@@ -173,9 +174,14 @@ enum LibraryBackupService {
                 }
             }.value
             journey.step("archive") // E4 L3 : archive écrite et relue en entier
+            try checkChats() // une réponse finie pendant la copie a pu rater son écriture
         } catch {
             LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface_echec") // E3 site 5
             throw error
+        }
+        let missing = missingText(dictionaries: dictionariesMissing, chats: chatsMissing, beforeRestore: beforeRestore)
+        if missing != nil {
+            Diagnostics.error("sauvegarde incomplète : dictionnaires=\(dictionariesMissing ? 1 : 0) chats=\(chatsMissing ? 1 : 0)", "sauvegarde")
         }
         guard let folder else {
             Diagnostics.log("sauvegarde : prête à partager", "sauvegarde") // AV4-04 : sans nom de fichier
@@ -205,11 +211,13 @@ enum LibraryBackupService {
 
     /// Les dictionnaires se réimportent et les chats restent à l'écran : la sauvegarde des livres, notes et cartes se fait
     /// quand même, en disant ce qui manque.
-    private static func missingText(dictionaries: Bool, chats: Bool) -> String? {
-        let parts = [dictionaries ? String(localized: "Attention : sans les dictionnaires, leur base ne s'ouvre pas.") : nil,
-                     chats ? String(localized: "Attention : sans les derniers messages de chat, l'iPad n'a pas pu les enregistrer. Libère de la place, puis recommence.") : nil]
-            .compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    private static func missingText(dictionaries: Bool, chats: Bool, beforeRestore: Bool) -> String? {
+        guard dictionaries || chats else { return nil }
+        return [dictionaries ? String(localized: "Attention, dictionnaires non inclus : leur base ne s'ouvre pas.") : nil,
+                chats ? String(localized: "Attention, derniers messages de chat non inclus : l'iPad n'a pas pu les enregistrer. Libère de la place, puis recommence.") : nil,
+                beforeRestore ? String(localized: "Une copie de cette base est gardée dans « Paquets de sécurité ».")
+                    : String(localized: "Tes anciennes sauvegardes sont toutes gardées.")]
+            .compactMap { $0 }.joined(separator: " ")
     }
 
     // MARK: Restaurer

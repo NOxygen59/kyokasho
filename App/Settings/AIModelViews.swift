@@ -183,6 +183,8 @@ struct QwenChatView: View {
     @State private var settingsAtOpen = AIChatSettings()
     /// Durée de la dernière réponse, affichée sous la barre (« réponse en 12 s »).
     @State private var lastDuration: TimeInterval?
+    /// Relance en cours : l'échange d'avant reste sur le disque tant que la nouvelle réponse n'a pas un mot.
+    @State private var relaunching = false
     /// Conversation visée au moment de la demande : un autre écran peut changer celle affichée avant la confirmation.
     @State private var newTitle = ""
     @State private var deleteTarget: UUID?
@@ -1012,8 +1014,8 @@ struct QwenChatView: View {
         guard !prompt.isEmpty, canAsk, answering == nil, let conversation = selectedConversation else { return }
         // IA pas encore chargée : la question part dès qu'elle est prête.
         guard ready else { waitingRegenerate = nil; waitingQuestion = draft; prepareModel(); return }
-        // Changée ou supprimée sur un autre écran : on la montre d'abord, la question reste dans le champ et ne part
-        // jamais dans une autre conversation (revue Codex E1, B).
+        // Changée ou supprimée sur un autre écran : on la montre d'abord, la question ne part jamais dans une autre
+        // conversation (revue Codex E1, B). Supprimée : sa question commencée part avec elle.
         guard stored == synced else { adopt(); return }
         // Un autre écran finit d'y écrire : la question reste dans le champ, sa réponse n'écrase rien.
         guard library.beginAnswer(conversation, in: key) else { return }
@@ -1023,6 +1025,7 @@ struct QwenChatView: View {
         error = nil
         messages.append(.init(role: .user, text: prompt))
         messages.append(.init(role: .assistant, text: ""))
+        relaunching = !previous.isEmpty
         if previous.isEmpty { save() }
         let index = messages.count - 1
         // Règle diagnostic (02/12/2026) : un parcours par question, une seule issue ; jamais la question ni la réponse.
@@ -1196,11 +1199,14 @@ struct QwenChatView: View {
                 self.error = error.localizedDescription
                 Diagnostics.remember("chat", String(localized: "✗ réponse : \(Diagnostics.describe(error))"))
             }
-            // Relance arrêtée ou ratée avant le premier mot : la réponse d'avant revient (relecture Codex).
-            if !previous.isEmpty, !refused, !hasAnswer(messages[index].text) {
+            // Relance refusée, arrêtée ou ratée avant le premier mot : la réponse d'avant revient (relecture Codex).
+            if !previous.isEmpty, refused || !hasAnswer(messages[index].text) {
+                let notice = (refused ? messages[index].text : Self.noAnswer).replacingOccurrences(of: ChatThinking.appMark, with: "")
                 messages.replaceSubrange((index - 1)...index, with: previous)
-                show(Self.noAnswer.replacingOccurrences(of: ChatThinking.appMark, with: ""))
+                // Un refus dit quoi faire : il reste affiché.
+                if refused { self.error = notice } else { show(notice) }
             }
+            relaunching = false
             if messages[index].text.isEmpty { messages[index].text = Self.noAnswer }
             answering = nil
             save()
@@ -1272,6 +1278,8 @@ struct QwenChatView: View {
 
     /// Enregistre les messages affichés s'ils ont changé ici : un écran resté ouvert sans rien écrire ne réécrit rien.
     private func save() {
+        // Chat quitté ou app en arrière-plan pendant une relance : la fin de la réponse enregistre.
+        if relaunching, !hasAnswer(messages.last?.text ?? "") { return }
         guard messages != synced, let selectedConversation else { library.retry(key); return }
         if library.setMessages(messages, replacing: synced, of: selectedConversation, in: key) { synced = messages }
         // Changée ailleurs : sa version l'emporte (supprimée : `adopt()` en montrera une autre). Pas pendant une réponse,

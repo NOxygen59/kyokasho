@@ -69,7 +69,7 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertIn("conversations: ownerUnlocked ? { ChatWindow.shared.listing = true } : nil", LIBRARY)  # barre commune
         # Pendant une réponse : ni changement de conversation, ni suppression de celle qui s'écrit.
         self.assertIn("guard answering == nil, !loading else {\n                library.shown[key] = selectedConversation", CHAT)
-        self.assertIn("guard !pending.contains(where: library.isAnswering) else", source)
+        self.assertIn("guard !pending.contains(where: { library.isAnswering($0.conversation) }) else", source)
         self.assertIn("return current != id && library.isAnswering(current)", source)
         # Un chargement à la fois, même si la conversation affichée disparaît pendant le sien.
         self.assertIn("await oldSwitch?.value\n            await oldChat.stop()", CHAT)
