@@ -1,6 +1,94 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Carte en cours d'ajout…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carte en cours d'ajout…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding the card…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在添加卡片…"
+          }
+        }
+      }
+    },
+    "Des messages de chat ne sont pas encore enregistrés : libère de la place sur l'iPad, puis recommence.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des messages de chat ne sont pas encore enregistrés : libère de la place sur l'iPad, puis recommence."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some chat messages are not saved yet: free up space on the iPad, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分聊天消息尚未保存：请先在 iPad 上释放空间，然后重试。"
+          }
+        }
+      }
+    },
+    "Attention : sans les dictionnaires, leur base ne s'ouvre pas.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attention : sans les dictionnaires, leur base ne s'ouvre pas."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warning: dictionaries are not included, their database cannot be opened."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "注意：未包含词典，词典数据库无法打开。"
+          }
+        }
+      }
+    },
+    "Attention : sans les derniers messages de chat, l'iPad n'a pas pu les enregistrer. Libère de la place, puis recommence.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attention : sans les derniers messages de chat, l'iPad n'a pas pu les enregistrer. Libère de la place, puis recommence."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warning: the latest chat messages are not included, the iPad could not save them. Free up space, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "注意：未包含最近的聊天消息，iPad 无法保存它们。请释放空间后重试。"
+          }
+        }
+      }
+    },
     "Lecture et dictionnaire sur iPad": {
       "localizations": {
         "fr": {

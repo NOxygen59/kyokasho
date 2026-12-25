@@ -18,7 +18,7 @@ def source(path):
 
 
 STEPS = [
-    "remplacement_lecture_base", "remplacement_journal_non_retire", "pdf_temporaire_non_efface", "brouillons_lecture",
+    "remplacement_lecture_base", "remplacement_journal_non_retire", "pdf_temporaire_non_efface", "preparation_non_effacee", "brouillons_lecture",
     "brouillons_illisibles", "corrections_resultat_illisible", "remplacement_empreinte_lecture",
     "reprise_journal_non_retire", "relance_ia_lecture_base", "rapport_source_non_effacee", "copies_liste",
     "copie_fiche_lecture", "copie_fiche_illisible", "copie_date_lecture", "copie_document_supprime_non_effacee",

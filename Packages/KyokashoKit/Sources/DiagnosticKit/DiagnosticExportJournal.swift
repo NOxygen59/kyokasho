@@ -96,6 +96,7 @@ struct DiagnosticExportJournal {
         "modele_tokenizer_illisible", "modele_tokenizer_retour_remise", "modele_tokenizer_retour_retrait",
         "modeles_liste_lecture", "modeles_nettoyage_liste", "moteur_livre_non_enregistre", "ocr_corrections_ecriture",
         "pages_numeros_imprimes_lecture", "paquet_echange", "paquet_installation", "pdf_temporaire_non_efface",
+        "preparation_non_effacee",
         "rapport_source_non_effacee", "reglages_app_illisibles", "reglages_lecteur_illisibles",
         "reglages_livre_non_enregistres", "relance_ia_lecture_base", "remplacement_empreinte_lecture",
         "remplacement_journal_non_retire", "remplacement_lecture_base", "remplacement_taille_lecture",

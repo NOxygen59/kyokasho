@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import DiagnosticKit
+import GLMOCRKit
 import GRDB
 import ReaderCore
 import SwiftUI
@@ -75,7 +76,8 @@ enum LibraryBackupService {
 
     /// `verifiedSHA256` (R-3) : empreinte de l'archive **déjà vérifiée en entier** (`LibraryBackup.write`), relevée avant la
     /// copie quand l'appelant la demande (`fingerprint`) ; sert à reconnaître la copie relue dans le dossier choisi.
-    struct Result { let url: URL; let inChosenFolder: Bool; let removed: Int; var verifiedSHA256: String? = nil }
+    /// `missing` : ce qui n'a pas pu entrer dans l'archive, à dire à l'écran. `nil` : elle est complète.
+    struct Result { let url: URL; let inChosenFolder: Bool; let removed: Int; var verifiedSHA256: String? = nil; var missing: String? = nil }
 
     /// Sauvegarde en cours : refuse de lancer une IA, une analyse, une modification de pages ou l'import d'un paquet
     /// pendant la copie (revue Codex de e777c68 : un seul contrôle avant la copie ne suffisait pas).
@@ -97,7 +99,7 @@ enum LibraryBackupService {
                                             restoring: parent != nil, root: kyokasho,
                                             safety: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                                                 .appendingPathComponent("Paquets de sécurité", isDirectory: true))
-            let result = try await performBackup(model, fingerprint: fingerprint, journey: journey, step: step)
+            let result = try await performBackup(model, fingerprint: fingerprint, beforeRestore: parent != nil, journey: journey, step: step)
             BackupJourney.backedUp(journey, inChosenFolder: result.inChosenFolder, removed: result.removed)
             return result
         } catch {
@@ -107,7 +109,7 @@ enum LibraryBackupService {
     }
 
     @MainActor
-    private static func performBackup(_ model: AppModel, fingerprint: Bool, journey: DiagnosticJourney,
+    private static func performBackup(_ model: AppModel, fingerprint: Bool, beforeRestore: Bool, journey: DiagnosticJourney,
                                       step: @escaping @MainActor (Double?, String) -> Void) async throws -> Result {
         guard !inProgress else { throw fail(String(localized: "Une sauvegarde est déjà en cours.")) }
         // R-3 : une restauration est programmée. Une nouvelle sauvegarde pourrait retirer, par la rotation, la copie de
@@ -140,6 +142,18 @@ enum LibraryBackupService {
         // jamais un fichier coupé.
         step(nil, String(localized: "Préparation de la sauvegarde…"))
         await model.drainWrites()
+        // Chats dont la dernière écriture a échoué : l'archive ne lit que les fichiers, réessayer d'abord.
+        for key in ChatLibrary.shared.unsaved { ChatLibrary.shared.retry(key) }
+        let chatsMissing = !ChatLibrary.shared.unsaved.isEmpty
+        // Restaurer relance l'app : ces messages, seulement en mémoire, seraient perdus.
+        if beforeRestore, chatsMissing {
+            throw fail(String(localized: "Des messages de chat ne sont pas encore enregistrés : libère de la place sur l'iPad, puis recommence."))
+        }
+        let dictionariesMissing = model.dictionary.database == nil
+        let missing = missingText(dictionaries: dictionariesMissing, chats: chatsMissing)
+        if missing != nil {
+            Diagnostics.error("sauvegarde incomplète : dictionnaires=\(dictionariesMissing ? 1 : 0) chats=\(chatsMissing ? 1 : 0)", "sauvegarde")
+        }
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent("BackupApp-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
@@ -165,7 +179,7 @@ enum LibraryBackupService {
         }
         guard let folder else {
             Diagnostics.log("sauvegarde : prête à partager", "sauvegarde") // AV4-04 : sans nom de fichier
-            return Result(url: zip, inChosenFolder: false, removed: 0)
+            return Result(url: zip, inChosenFolder: false, removed: 0, missing: missing)
         }
         let access = folder.startAccessingSecurityScopedResource()
         defer { if access { folder.stopAccessingSecurityScopedResource() } }
@@ -183,9 +197,19 @@ enum LibraryBackupService {
         UserDefaults.standard.set(Date(), forKey: lastBackupKey)
         journey.step("copie") // E4 L3 : copiée dans le dossier choisi (avant la rotation)
         LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface") // E3 site 6
-        let removed = LibraryBackupHousekeeping.rotate(in: folder, keep: keep) // E3 site 7
+        // Incomplète : elle ne pousse dehors aucune ancienne sauvegarde, peut-être la dernière complète.
+        let removed = missing == nil ? LibraryBackupHousekeeping.rotate(in: folder, keep: keep) : 0 // E3 site 7
         Diagnostics.log("sauvegarde : écrite, \(removed) ancienne(s) effacée(s)", "sauvegarde") // AV4-04 : sans nom
-        return Result(url: target, inChosenFolder: true, removed: removed, verifiedSHA256: verified)
+        return Result(url: target, inChosenFolder: true, removed: removed, verifiedSHA256: verified, missing: missing)
+    }
+
+    /// Les dictionnaires se réimportent et les chats restent à l'écran : la sauvegarde des livres, notes et cartes se fait
+    /// quand même, en disant ce qui manque.
+    private static func missingText(dictionaries: Bool, chats: Bool) -> String? {
+        let parts = [dictionaries ? String(localized: "Attention : sans les dictionnaires, leur base ne s'ouvre pas.") : nil,
+                     chats ? String(localized: "Attention : sans les derniers messages de chat, l'iPad n'a pas pu les enregistrer. Libère de la place, puis recommence.") : nil]
+            .compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
     // MARK: Restaurer
@@ -467,6 +491,7 @@ struct BackupSettingsView: View {
                 message = String(localized: "Sauvegarde prête : choisis où l'enregistrer.")
                 shareURL = result.url
             }
+            if let missing = result.missing { message = [message, missing].compactMap { $0 }.joined(separator: "\n") }
         } catch {
             message = String(localized: "Sauvegarde impossible : \(error.localizedDescription)")
         }
@@ -486,7 +511,8 @@ struct BackupSettingsView: View {
         working = true
         do {
             let safety = try await LibraryBackupService.confirmRestore(model, p)
-            message = String(localized: "Sauvegarde de sécurité écrite : \(safety.url.lastPathComponent).")
+            message = [String(localized: "Sauvegarde de sécurité écrite : \(safety.url.lastPathComponent)."), safety.missing]
+                .compactMap { $0 }.joined(separator: "\n")
             restoreReady = true
         } catch {
             message = String(localized: "Restauration annulée : \(error.localizedDescription)")

@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REVIEW_MODEL = ROOT / "App/Review/ReviewModel.swift"
 
 # Empreinte SHA-256 du contenu relu (revue `REVUES/DIAG/R2-CODEX-E3T4-*.md`).
-REVIEW_MODEL_SHA256 = "2881e95ba3d0dcba7cbf5ac4e7827901afed121fc78808945acfc842e4892a95"
+# Accord de NOxygen59 du 25/12/2026 (« Oui, les quatre ») : second toucher pendant l'ajout, carte jamais créée.
+REVIEW_MODEL_SHA256 = "fc2cdfd40e44328034895c54588b4b480e1bd65c7ecaab1433821c6352b93f1c"
 
 
 class DiagnosticReviewFrozenTests(unittest.TestCase):

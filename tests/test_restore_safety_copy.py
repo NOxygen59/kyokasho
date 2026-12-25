@@ -36,7 +36,7 @@ class RestoreSafetyCopyWiringTests(unittest.TestCase):
         copy = backup.index("try fm.copyItem(at: zip, to: target)")
         self.assertLess(write, verified)
         self.assertLess(verified, copy)
-        self.assertIn("verifiedSHA256: verified)", backup)
+        self.assertIn("verifiedSHA256: verified, missing: missing)", backup)
 
     def test_no_new_backup_while_a_restore_is_scheduled(self):
         app = (ROOT / "App/Library/LibraryBackupService.swift").read_text(encoding="utf-8")

@@ -633,6 +633,7 @@ enum PageShift {
         let work = try workspace(p)
         let archive = plan.map { support.appendingPathComponent("PageShift/\($0.archiveId)", isDirectory: true) }
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        var journaled = false
         do {
             try fm.copyItem(at: current, to: work.appendingPathComponent("original.pdf"))
             try fm.copyItem(at: merged, to: work.appendingPathComponent("merged.pdf"))
@@ -701,13 +702,21 @@ enum PageShift {
             p.sealedArchive = true
             try save(p, context: context) // Dernière étape avant toute mutation des données actives.
             context.markWrites(.journal)
+            journaled = true
             try complete(p, model: model)
             model.storageRecoveryError = nil
             return []
         } catch {
             collectJournal(context) // E4 L10 : J figé ici, premier point de collecte.
-            if fm.fileExists(atPath: marker.path) { block(model, error, context: context) }
-            // Sans journal, seules des copies privées préparatoires existent ; les originaux restent intacts.
+            if fm.fileExists(atPath: marker.path) {
+                block(model, error, context: context)
+            } else if !journaled {
+                // Jamais de journal : rien n'a changé, `work` ne contient que des copies faites ici. Les garder prendrait la
+                // place de deux PDF à chaque essai. Journal écrit puis retiré : `work` est la copie de secours, gardée.
+                do { try fm.removeItem(at: work) } catch let removeError {
+                    Diagnostics.failure("preparation_non_effacee", error: removeError, documentId: document.id)
+                }
+            }
             throw error
         }
     }
@@ -1488,12 +1497,16 @@ enum PageShift {
             Diagnostics.error("journal de modification déjà commencé : mise de côté refusée", "pages")
             return
         }
+        let documentId = pendingDocumentId
         do {
             let folder = support.appendingPathComponent("Conflits-remplacement", isDirectory: true)
                 .appendingPathComponent("journaux-refusés", isDirectory: true)
             try fm.createDirectory(at: folder, withIntermediateDirectories: true)
             try fm.moveItem(at: marker, to: folder.appendingPathComponent("page-shift-" + UUID().uuidString + ".json"))
             model.storageRecoveryError = nil
+            // `shift` garde le livre fermé tant que son journal existe : le rouvrir, comme « Réessayer la reprise », sinon sa
+            // lecture et ses corrections sont refusées jusqu'au redémarrage. Sans effet si rien n'est fermé.
+            if let documentId { Task { await model.ocr.endPageMutation(documentId: documentId) } }
             Diagnostics.error(String(localized: "Journal de reprise mis de côté dans « Conflits-remplacement/journaux-refusés » : l'app redémarre sans le rejouer, rien n'est effacé."), "pages")
         } catch {
             Diagnostics.error("pages : journal refusé non déplacé — \(Diagnostics.describe(error))", "pages")

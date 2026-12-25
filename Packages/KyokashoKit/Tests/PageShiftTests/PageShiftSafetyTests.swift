@@ -559,14 +559,50 @@ extension PageShiftRecoveryTests {
         }
     }
 
-    /// R6 — copie de travail orpheline (interruption avant le journal) : l'ajout suivant réussit avec une
+    /// Échec sans arrêt de l'app, avant le journal (stockage plein) : les copies des deux PDF ne restent pas.
+    func testFailedPreparationLeavesNoCopy() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            try await interruptedApply(model, doc, root, at: "journal.before")
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("PageShift").path), [])
+            XCTAssertNil(model.storageRecoveryError)
+            try assertUnshifted(model, doc, card)
+        }
+    }
+
+    /// Le livre fermé par une opération en échec se rouvre quand son journal est mis de côté, sans redémarrer l'app.
+    func testSettingTheJournalAsideReopensTheDocument() async throws {
+        try await withFixture { model, fixture, root in
+            let card = try seed(model, fixture)
+            // Taille réelle, comme dans l'app : la mise de côté la compare à celle du fichier.
+            var doc = fixture
+            doc.fileSize = try XCTUnwrap(PageShift.storedSize(FileManager.default.attributesOfItem(atPath: model.storage.url(for: doc.id).path)))
+            try model.database.save(doc)
+            try await interruptedApply(model, doc, root, at: "database.before")
+            let page = OCRPage(engine: OCREngineID.vision, lines: [], durationMs: 1)
+            await assertThrowsAsync({ try await model.ocr.store(page, documentId: doc.id, pageIndex: 0) }, "fermé tant que le journal existe")
+            PageShift.setAsideRejectedJournal(model)
+            XCTAssertNil(model.storageRecoveryError)
+            var reopened = false
+            for _ in 0..<200 where !reopened {
+                do { try await model.ocr.store(page, documentId: doc.id, pageIndex: 0); reopened = true }
+                catch { try await Task.sleep(nanoseconds: 5_000_000) }
+            }
+            XCTAssertTrue(reopened, "lecture et corrections acceptées")
+            try assertUnshifted(model, doc, card)
+        }
+    }
+
+    /// R6 — copie de travail orpheline (app tuée avant le journal, donc sans nettoyage) : l'ajout suivant réussit avec une
     /// nouvelle transaction ; l'orpheline reste en place, jamais réutilisée.
     func testR6OrphanWorkspaceBeforeJournalIsNeitherReusedNorBlocking() async throws {
         try await withFixture { model, doc, root in
             let card = try seed(model, doc)
-            try await interruptedApply(model, doc, root, at: "journal.before")
-            XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(journalName).path))
             let workspaces = root.appendingPathComponent("PageShift")
+            let orphan = workspaces.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: orphan, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: model.storage.url(for: doc.id), to: orphan.appendingPathComponent("original.pdf"))
+            try writePDF(root.appendingPathComponent("input.pdf"), pages: 4)
             let orphans = try FileManager.default.contentsOfDirectory(atPath: workspaces.path)
             XCTAssertEqual(orphans.count, 1)
             let orphanContent = try inventory(workspaces.appendingPathComponent(orphans[0]))

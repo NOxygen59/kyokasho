@@ -35,7 +35,8 @@ RESTORE = ROOT / "Packages/KyokashoKit/Sources/ReaderCore/LibraryRestore.swift"
 # Fiche données fragiles 17/12, point 5 : refuser les bases de repli et protéger leurs fichiers avant restauration.
 # AV-UX-C-14 (accord de NOxygen59, 22/12) : la date « Dernière sauvegarde » attend la copie dans le dossier choisi.
 # AV-UX-C-15 (maquette E6 acceptée) : liste de ce qu'une sauvegarde remet, affichage seulement.
-APP_SHA256 = "5531c284290362f06e19b1864b973ede43b9578e441ac5fd2a8b300fcb5ec4c9"
+# Accord de NOxygen59 du 25/12/2026 (« Oui, les quatre ») : dictionnaires et chats manquants dits à l'écran, sans rotation.
+APP_SHA256 = "198fcbcf0b497166a95e2fd792e0d546c9b0ff3bd778611ba32767a5b4404537"
 HOUSEKEEPING_SHA256 = "b472e9e0ec7c99bdd682f49ee2fa888e944caa1a75c55c52125e547c9248603b"
 
 

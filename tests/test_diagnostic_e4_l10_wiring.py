@@ -61,7 +61,8 @@ REGIONS = {
         "    private static func completeReplacement(": "a6b0c2f92d6235840f6b7975a84236d65904742e48fef0b765176f07d678006d",
         "    static func reconcile(": "887082029e5073ccfc9c26241de400499cce2a8f707b6d279103011aa75e3bac",
         # Amendement R-8 (recette 1.7.0, 14/12/2026) : les pages en boucle suivent leur page, pages restaurées comprises, et leurs numéros sont vérifiés avant. Le texte des illustrations suit aussi. Revue Codex du lot.
-        "    private static func prepareAndComplete(": "b0daf8ac0e5e42962044d6635cbc5563e995dbf6b83c1a214f3e7acbe46f817a",
+        # Accord de NOxygen59 du 25/12/2026 (« Oui, les quatre ») : copies retirées si aucun journal n'a été écrit.
+        "    private static func prepareAndComplete(": "b752f669af7b3a22ca0a1117d2584ca9193937a6ac85ccf2277dec0fa85b8ae1",
         "    private static func save(": "40f841219e3e7fa243297246fbb541439df35df2aa4787d261a153510d6a3ca8",
         "    private static func shift(": "29f6c1c538c048d9895c4f1d6b3f6670fe33fee6ac7611a2c25d76a3530c2986",
         "    private static func run(": "e07547d56943a4caacd6f7831d625e6a66bd14c478eeca76f3b36a4b86b5afdd",
@@ -79,7 +80,7 @@ BASE_DELTAS = {
     "    private static func installFiles(": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "    private static func completeReplacement(": "09908535d9a35d6670bddee9b63fa3822b885ef3be3cb89df1a999041d612702",
     "    static func reconcile(": "338b8f44b6301d760a0592e076ce6ca56a9e070187ad4c6ac438200f85d2ed44",
-    "    private static func prepareAndComplete(": "dd7d6bda6f92db83a94c12868c2751cb5cfdc205674c1e5045c9d7c2094f9808",
+    "    private static func prepareAndComplete(": "b0401635412cddf5792ef62fb2d0ccda5c7d264c3b89f7eea01648d704ecb713",
     "    private static func save(": "09c829efd530069596bf4b185005ae49d37d2d89ab1fd8c37aa47e8f129adbbd",
     "    private static func shift(": "7021afad8c451291280fc56266a7445bf8522f1baa13d123f6c6f6dd912f249e",
 }
