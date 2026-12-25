@@ -92,13 +92,16 @@ enum StorageUsage {
         let retention: TimeInterval = 300
         let recent = Date().addingTimeInterval(-retention)
         var latestKept: Date?
+        // Mise à jour téléchargée, prête à partager : effacée, elle ne se retéléchargerait qu'après un redémarrage de l'app.
+        var update: String?
+        if case .ready(let file) = UpdateInstaller.shared.state { update = file.lastPathComponent }
         func empty(_ folder: URL, depth: Int) {
             let keys: [URLResourceKey] = [.isDirectoryKey, .contentModificationDateKey, .addedToDirectoryDateKey]
             for item in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? [] {
                 let values = try? item.resourceValues(forKeys: Set(keys))
                 if values?.isDirectory == true, depth == 0 {
                     empty(item, depth: 1)
-                } else if !CacheCleanup.manualKeeps(item.lastPathComponent, folder: folder.lastPathComponent, books: books) {
+                } else if item.lastPathComponent != update, !CacheCleanup.manualKeeps(item.lastPathComponent, folder: folder.lastPathComponent, books: books) {
                     // Une copie garde son ancienne date de modification : la date d'ajout la dit récente.
                     let modified = max(values?.contentModificationDate ?? .distantPast, values?.addedToDirectoryDate ?? .distantPast)
                     if modified < recent {

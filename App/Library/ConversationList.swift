@@ -270,6 +270,12 @@ struct ConversationList: View {
             .tag(item.id)
     }
 
+    /// Chat général dont la section, le dossier et le dossier parent sont dépliés.
+    private func isVisible(_ item: Item) -> Bool {
+        let folder = library.folder(of: item.conversation)
+        return ![Self.generalSection, folder?.id, folder?.parentId].compactMap { $0 }.contains(where: isCollapsed)
+    }
+
     private func menu(_ item: Item) -> some View {
         Menu {
             Menu { ChatMoveButtons(conversation: item.conversation) { failure = $0 } } label: { Label("Déplacer vers…", systemImage: "folder") }
@@ -432,17 +438,19 @@ struct ConversationList: View {
     /// Un fichier par livre : un échec laisse les conversations de ce livre, toujours sélectionnées pour réessayer.
     private func delete() {
         failure = nil
-        // L'accueil reste utilisable derrière la confirmation : un livre mis à la corbeille entre-temps garde tout.
-        let listed = Set((books.flatMap(\.items) + generalItems).map(\.id))
+        // L'accueil et le chat restent utilisables derrière la confirmation : un livre mis à la corbeille ou un chat rangé
+        // dans un dossier replié entre-temps garde tout.
+        let visible = books.filter { !isCollapsed($0.id) }.flatMap(\.items) + generalItems.filter(isVisible)
+        let listed = Set(visible.map(\.id))
         guard pending.isSubset(of: listed) else {
             pending = []
             picked.formIntersection(listed)
             return
         }
         guard !pending.contains(where: library.isAnswering) else { failure = ChatLibrary.waitForAnswer; return }
-        for (key, list) in library.conversations {
-            let ids = pending.intersection(list.map(\.id))
-            guard !ids.isEmpty else { continue }
+        // Fichier par fichier, seulement ceux des lignes montrées : une copie du même chat ailleurs n'est pas touchée.
+        for (key, items) in Dictionary(grouping: visible.filter { pending.contains($0.id) }, by: \.key) {
+            let ids = Set(items.map(\.id))
             if let reason = library.erase(ids, in: key, modelID: ChatLibrary.defaultModelID) { failure = reason } else { picked.subtract(ids) }
         }
         pending = []

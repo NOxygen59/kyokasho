@@ -85,7 +85,7 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertIn("window.general && ownerUnlocked && model.openDocumentId == nil", LAYER)
         self.assertEqual(LAYER.count("window.documentId == nil, !window.general, !window.listing else"), 2)
         self.assertIn("private var showsGeneral: Bool { !startsWithThisBook }", source)
-        self.assertIn("(books.flatMap(\\.items) + generalItems)", source)
+        self.assertIn("books.filter { !isCollapsed($0.id) }.flatMap(\\.items) + generalItems.filter(isVisible)", source)
 
     def test_waiting_retry_targets_the_answer_that_was_touched(self):
         # Revue Codex B4 : un échange arrivé d'un autre écran pendant le chargement n'est pas remplacé à sa place.
@@ -124,9 +124,9 @@ class ChatWindowWiringTests(unittest.TestCase):
             self.assertNotIn(writer, body)
 
     def test_draft_survives_a_rebuilt_view(self):
-        self.assertIn("library.drafts[key] = $0.isEmpty ? nil : $0", CHAT)
-        self.assertIn('draft = ""\n        library.drafts[key] = nil', CHAT)
-        self.assertIn('if draft.isEmpty { draft = library.drafts[key] ?? "" }', CHAT)
+        self.assertIn("library.drafts[selectedConversation] = $0.isEmpty ? nil : $0", CHAT)
+        self.assertIn('draft = ""\n        library.drafts[conversation] = nil', CHAT)
+        self.assertIn('draft = library.drafts[conversation.id] ?? ""', CHAT)
 
     def test_ai_loads_only_when_needed(self):
         opening = re.search(r"        \.task \{\n.*?\n        \}\n", CHAT, re.S).group(0)

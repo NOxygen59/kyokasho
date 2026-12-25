@@ -7,10 +7,11 @@ import XCTest
 /// Constats 1 et 5 de la vérification générale (vague 139).
 final class AITurnTests: XCTestCase {
     func testAutomaticReadingWaitsForTheAnalysisOfAnotherBookOnly() {
-        XCTAssertTrue(AITurn.scanWaits(documentId: "b", analyzing: "a", earlierScan: false))
-        XCTAssertFalse(AITurn.scanWaits(documentId: "b", analyzing: "b", earlierScan: false))
-        XCTAssertFalse(AITurn.scanWaits(documentId: "b", analyzing: nil, earlierScan: false), "analyse finie : l'attente aussi")
-        XCTAssertTrue(AITurn.scanWaits(documentId: "b", analyzing: nil, earlierScan: true))
+        XCTAssertTrue(AITurn.scanWaits(documentId: "b", analyzing: "a", readsBook: false, earlierScan: false))
+        XCTAssertFalse(AITurn.scanWaits(documentId: "b", analyzing: "b", readsBook: true, earlierScan: false))
+        XCTAssertTrue(AITurn.scanWaits(documentId: "b", analyzing: "b", readsBook: false, earlierScan: false), "traduction du même livre : la lecture reprend après")
+        XCTAssertFalse(AITurn.scanWaits(documentId: "b", analyzing: nil, readsBook: false, earlierScan: false), "analyse finie : l'attente aussi")
+        XCTAssertTrue(AITurn.scanWaits(documentId: "b", analyzing: nil, readsBook: false, earlierScan: true))
     }
 
     func testAutomaticRereadNeverReplacesAModelAtWork() {

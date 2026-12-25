@@ -39,7 +39,20 @@ final class PageTrailTests: XCTestCase {
         XCTAssertNil(scroll.loaded())
         XCTAssertTrue(scroll.show(1, leavingAt: 0), "page déjà vue")
         XCTAssertFalse(scroll.show(1, leavingAt: 0))
-        XCTAssertEqual(scroll.loaded(), 300)
+        XCTAssertEqual(scroll.loaded(), "window.scrollTo(0,300.0)")
         XCTAssertNil(scroll.loaded(), "un rechargement de la même page ne la déplace plus")
+    }
+
+    func testOpenedSectionsComeBackBeforeThePosition() {
+        var scroll = PageScroll()
+        scroll.show(1, leavingAt: 0)
+        scroll.note(opened: [0, 2])
+        scroll.show(2, leavingAt: 300)
+        scroll.note(opened: [])
+        scroll.show(1, leavingAt: 0)
+        scroll.note(opened: [])   // la page rechargée annonce son état de départ
+        let restore = scroll.loaded() ?? ""
+        XCTAssertTrue(restore.contains("d.open=[0, 2].includes(i)"), restore)
+        XCTAssertTrue(restore.hasSuffix("window.scrollTo(0,300.0)"), restore)
     }
 }

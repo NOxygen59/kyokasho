@@ -75,7 +75,7 @@ public final class ChatLibrary: ObservableObject {
     /// La changer fait passer l'écran de ce livre à cette conversation.
     @Published public var shown: [Key: UUID] = [:]
     /// Question pas encore envoyée de chaque chat, pour la même raison. En mémoire seulement, jamais dans les fichiers.
-    public var drafts: [Key: String] = [:]
+    public var drafts: [UUID: String] = [:]
     private var answering: Set<UUID> = []
     private let folder: URL
     private let onFailure: (Operation, Error, Key) -> Void

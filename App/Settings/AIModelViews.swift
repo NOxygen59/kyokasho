@@ -284,7 +284,7 @@ struct QwenChatView: View {
                     .onChange(of: fieldFocused) { if $0 { prepareModel() } }
                     .onSubmit(send)
                     .onChange(of: draft) {
-                        library.drafts[key] = $0.isEmpty ? nil : $0
+                        if let selectedConversation { library.drafts[selectedConversation] = $0.isEmpty ? nil : $0 }
                         if $0 != waitingQuestion { waitingQuestion = nil }
                     }
                 if answering != nil {
@@ -501,7 +501,6 @@ struct QwenChatView: View {
         }
         selectedModelID = preferredModel?.id ?? RetiredModel.current(first.modelID)
         show(first)
-        if draft.isEmpty { draft = library.drafts[key] ?? "" }
     }
 
     private func show(_ conversation: ChatConversation) {
@@ -511,6 +510,9 @@ struct QwenChatView: View {
         library.shown[key] = conversation.id
         messages = conversation.messages
         synced = conversation.messages
+        // Rien du chat quitté ne reste : ni sa question commencée, ni sa durée (relecture Codex).
+        draft = library.drafts[conversation.id] ?? ""
+        lastDuration = nil
     }
 
     /// Reprend la copie commune si elle a changé ailleurs ; jamais pendant une réponse, ni par-dessus des messages d'ici.
@@ -650,10 +652,13 @@ struct QwenChatView: View {
         guard id != selectedConversation, let selected = conversations.first(where: { $0.id == id }) else { return }
         save()
         let previousModelID = selectedModelID
+        // Réglages ouverts : ils sont ceux du modèle quitté, et ses changements valent pour le chat qui s'affiche.
+        let changed = showSettings && AIChatSettingsStore.load(previousModelID, general: general) != settingsAtOpen
+        showSettings = false
         selectedModelID = RetiredModel.current(selected.modelID)
         show(selected)
         error = nil
-        if previousModelID == selectedModelID { Task { await chat.reset() } }
+        if previousModelID == selectedModelID, !changed { Task { await chat.reset() } }
         else { restartModel() }
     }
 
@@ -939,14 +944,15 @@ struct QwenChatView: View {
         guard ready else { waitingRegenerate = messages; prepareModel(); return }
         guard stored == synced else { adopt(); return }
         let question = messages[messages.count - 2].text, typed = draft
+        let previous = Array(messages.suffix(2))
         messages.removeLast(2)
         draft = question
-        send()
+        send(replacing: previous)
         // Envoi refusé (une réponse finit ailleurs) : l'échange retiré revient.
         if answering == nil { messages = synced }
         // Une question déjà commencée dans le champ n'est pas perdue.
         draft = typed
-        library.drafts[key] = typed.isEmpty ? nil : typed   // `onChange` ne voit rien si le texte est le même qu'avant
+        if let selectedConversation { library.drafts[selectedConversation] = typed.isEmpty ? nil : typed }   // `onChange` ne voit rien si le texte est le même qu'avant
     }
 
     /// Supprime la conversation visée (après confirmation) ; une autre prend sa place, sinon une vide.
@@ -998,7 +1004,10 @@ struct QwenChatView: View {
         }
     }
 
-    private func send() {
+    private func send() { send(replacing: []) }
+
+    /// `previous` : l'échange relancé. Il reste enregistré tant que le modèle n'a rien écrit de nouveau, et revient sinon.
+    private func send(replacing previous: [QwenChat.Message]) {
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty, canAsk, answering == nil, let conversation = selectedConversation else { return }
         // IA pas encore chargée : la question part dès qu'elle est prête.
@@ -1010,11 +1019,11 @@ struct QwenChatView: View {
         guard library.beginAnswer(conversation, in: key) else { return }
         library.setModel(selectedModelID, of: conversation, in: key)
         draft = ""
-        library.drafts[key] = nil   // tout de suite : la vue peut disparaître avant son `onChange`
+        library.drafts[conversation] = nil   // tout de suite : la vue peut disparaître avant son `onChange`
         error = nil
         messages.append(.init(role: .user, text: prompt))
         messages.append(.init(role: .assistant, text: ""))
-        save()
+        if previous.isEmpty { save() }
         let index = messages.count - 1
         // Règle diagnostic (02/12/2026) : un parcours par question, une seule issue ; jamais la question ni la réponse.
         let journey = document.map { DiagnosticJourney(.chat, "chat_livre", ref: DiagnosticCenter.shared.ref($0.id)) }
@@ -1186,6 +1195,11 @@ struct QwenChatView: View {
                 _ = journey.fail("chat_reponse", error)
                 self.error = error.localizedDescription
                 Diagnostics.remember("chat", String(localized: "✗ réponse : \(Diagnostics.describe(error))"))
+            }
+            // Relance arrêtée ou ratée avant le premier mot : la réponse d'avant revient (relecture Codex).
+            if !previous.isEmpty, !refused, !hasAnswer(messages[index].text) {
+                messages.replaceSubrange((index - 1)...index, with: previous)
+                show(Self.noAnswer.replacingOccurrences(of: ChatThinking.appMark, with: ""))
             }
             if messages[index].text.isEmpty { messages[index].text = Self.noAnswer }
             answering = nil

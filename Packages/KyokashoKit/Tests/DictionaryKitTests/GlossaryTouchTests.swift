@@ -89,6 +89,36 @@ final class GlossaryTouchTests: XCTestCase {
         XCTAssertEqual(after, "rien")
     }
 
+    /// Rubrique dépliée, page quittée puis rouverte : elle l'est encore, et les autres restent comme elles étaient.
+    func testAnOpenedSectionIsOpenAgainOnReturn() async throws {
+        let receiver = Receiver(), configuration = WKWebViewConfiguration()
+        configuration.userContentController.add(receiver, name: "kyokasho")
+        configuration.userContentController.addUserScript(WKUserScript(source: PageScroll.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 400), configuration: configuration)
+        let html = "<html><body><details><summary>A</summary>a</details><details><summary>B</summary>b</details></body></html>"
+        let state = "document.readyState==='complete'?[...document.querySelectorAll('details')].map(d=>d.open).join():''"
+        let end = Date().addingTimeInterval(20)
+        func loaded() async throws {
+            while Date() < end, (try? await view.evaluateJavaScript(state)) as? String != "false,false" { try await Task.sleep(nanoseconds: 20_000_000) }
+        }
+        view.loadHTMLString(html, baseURL: nil)
+        try await loaded()
+        _ = try await view.evaluateJavaScript("document.querySelectorAll('details')[1].open=true;0")
+        while receiver.messages.isEmpty, Date() < end { try await Task.sleep(nanoseconds: 20_000_000) }
+        let ranks = try XCTUnwrap(receiver.messages.last?["ranks"] as? [Int])
+        XCTAssertEqual(ranks, [1])
+        var scroll = PageScroll()
+        scroll.show(1, leavingAt: 0)
+        scroll.note(opened: ranks)
+        scroll.show(2, leavingAt: 0)
+        scroll.show(1, leavingAt: 0)
+        view.loadHTMLString(html, baseURL: nil)
+        try await loaded()
+        _ = try await view.evaluateJavaScript(try XCTUnwrap(scroll.loaded()) + ";0")
+        let shown = try await view.evaluateJavaScript(state) as? String
+        XCTAssertEqual(shown, "false,true")
+    }
+
     /// Écouter et Carte du premier mot sont dans l'en-tête de la fiche ; les autres résultats gardent les leurs.
     func testOnlyTheFirstResultLosesItsButtons() async throws {
         let term = TermResult(expression: "天井", reading: "てんじょう", matchedText: "天井", inflectionRules: [], definitions: [],

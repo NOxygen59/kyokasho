@@ -32,7 +32,7 @@ enum DocumentScan {
     /// du document entier (qui lit les mêmes pages) est en cours.
     static func start(_ document: LibraryDocument, url: URL, ocr: OCRService) {
         guard document.capabilities.study, UserDefaults.standard.object(forKey: autoKey) as? Bool ?? true, let kit = ReadingKit.current,
-              DocumentAnalysisService.shared.progress?.documentId != document.id else { return }
+              !analysisReads(document.id) else { return }
         let id = document.id
         let pages = (0..<document.pageCount).filter { !FileManager.default.fileExists(atPath: file(id, $0).path) }
         guard !pages.isEmpty else { return }
@@ -41,6 +41,11 @@ enum DocumentScan {
                                 modelId: ModelSpec.ovisocr2.id, activity: "lecture", diagnosticKind: .aiReading) { job in
             try await read(kit, pages, of: document, url: url, ocr: ocr, language: language, job: job)
         }
+    }
+
+    /// L'analyse de ce livre est en cours : elle lit elle-même ses pages.
+    private static func analysisReads(_ id: String) -> Bool {
+        DocumentAnalysisService.shared.progress.map { $0.documentId == id && $0.readsBook } ?? false
     }
 
     /// Corps de la tâche. Sur le fil principal, comme `readWithKit` : les effets de `DeepChain` écrivent et préviennent l'app.
@@ -58,9 +63,10 @@ enum DocumentScan {
         func earlierScan() -> Bool { center.jobs.contains { $0.key.hasPrefix("scan|") && $0.id != job && $0.started < mine } }
         func awaitTurn() async throws {
             var waiting = false
-            while AITurn.scanWaits(documentId: id, analyzing: DocumentAnalysisService.shared.progress?.documentId, earlierScan: earlierScan()) {
+            while AITurn.scanWaits(documentId: id, analyzing: DocumentAnalysisService.shared.progress?.documentId,
+                                   readsBook: analysisReads(id), earlierScan: earlierScan()) {
                 if !waiting {
-                    center.log(job, earlierScan() ? "En attente de la lecture d'un autre document…" : "En attente de l'analyse d'un autre document…")
+                    center.log(job, earlierScan() ? "En attente de la lecture d'un autre document…" : "En attente de la fin d'une analyse, d'une traduction ou de corrections…")
                     waiting = true
                     ActivityCenter.shared.updateDiagnostic(cpuID, progress: .init(total: document.pageCount, stage: .waiting))
                 }
@@ -102,7 +108,7 @@ enum DocumentScan {
         var left = false
         func checkAnalysis() async throws {
             try await awaitTurn()
-            guard DocumentAnalysisService.shared.progress?.documentId == id else { return }
+            guard analysisReads(id) else { return }
             left = true
             throw LeftToAnalysis()
         }

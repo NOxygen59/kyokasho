@@ -7,9 +7,10 @@ import Foundation
 /// fin de cette page, à côté du nouveau. Seules les lectures **automatiques** cèdent ; une demande de l'utilisateur, jamais.
 public enum AITurn {
     /// La lecture automatique d'un livre attend celle d'un livre lancé avant, et l'analyse d'un **autre** livre. L'analyse du
-    /// même livre ne la fait pas attendre : elle lit les mêmes pages, la lecture automatique s'arrête.
-    public static func scanWaits(documentId: String, analyzing: String?, earlierScan: Bool) -> Bool {
-        earlierScan || (analyzing != nil && analyzing != documentId)
+    /// même livre ne la fait pas attendre : elle lit les mêmes pages, la lecture automatique s'arrête. `readsBook` faux : ce
+    /// livre est traduit ou corrigé, ses pages manquantes ne sont lues par personne, la lecture automatique reprend ensuite.
+    public static func scanWaits(documentId: String, analyzing: String?, readsBook: Bool, earlierScan: Bool) -> Bool {
+        earlierScan || (analyzing != nil && (analyzing != documentId || !readsBook))
     }
 
     /// La relecture automatique des lignes douteuses est remise à la prochaine visite de la page si un autre modèle sert ou

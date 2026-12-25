@@ -24,6 +24,9 @@ final class DocumentAnalysisService: ObservableObject {
         var total: Int
         var phaseStarted: Date
         var cancelling = false
+        /// L'analyse, qui lit aussi les pages manquantes : la lecture automatique lui laisse le livre. Traduire, corriger ou
+        /// relancer une boucle n'en lit aucune : elle attend, puis reprend.
+        var readsBook = false
     }
 
     @Published private(set) var progress: Progress? {
@@ -200,7 +203,7 @@ final class DocumentAnalysisService: ObservableObject {
             $0.recordRun(.init(date: Date(), engines: readers.map { $0 == ovis ? Self.reader(kit ?? .ovis2) : $0 }, firstPage: range.lowerBound, lastPage: range.upperBound,
                                reread: reread))
         }
-        progress = Progress(documentId: id, phase: String(localized: "Lecture OCR"), done: 0, total: pages.count, phaseStarted: Date())
+        progress = Progress(documentId: id, phase: String(localized: "Lecture OCR"), done: 0, total: pages.count, phaseStarted: Date(), readsBook: true)
         UIApplication.shared.isIdleTimerDisabled = true
         Diagnostics.log("analyse doc \(Diagnostics.ref(document.id)) : pages \(range.lowerBound + 1)–\(range.upperBound + 1), lecteurs \(readers)\(reread ? ", relecture" : "")", "analyse")
 
@@ -693,6 +696,9 @@ final class DocumentAnalysisService: ObservableObject {
                         OCRReferenceDiff.suggestions(snapshot, reference: reference)
                     }
                 }.value
+                // Arrêt demandé, ou page corrigée à la main pendant ce calcul : la copie lue avant ne l'écrase pas.
+                guard !Task.isCancelled else { return }
+                guard await ocr.retained(documentId: id, url: url, pageIndex: source, usesPDFText: usesPDFText) == snapshot else { continue }
                 var changed = 0
                 for suggestion in suggestions where page.lines.indices.contains(suggestion.line) {
                     let line = page.lines[suggestion.line]

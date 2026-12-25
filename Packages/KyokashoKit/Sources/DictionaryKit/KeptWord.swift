@@ -84,7 +84,7 @@ public enum EnglishSenses {
     /// Ce que dit déjà un dictionnaire français du mot consulté, rappelé en tête du menu.
     public static func french(in terms: [TermResult]) -> String? {
         guard let first = terms.first else { return nil }
-        return terms.filter { $0.expression == first.expression }.flatMap(\.definitions).lazy
+        return terms.filter { $0.expression == first.expression && $0.reading == first.reading }.flatMap(\.definitions).lazy
             .filter { isFrench(title: $0.dictionaryTitle) }
             .map { GlossaryText.plain($0.glossaryJSON) }.first { !$0.isEmpty }
     }

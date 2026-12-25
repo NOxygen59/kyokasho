@@ -37,6 +37,7 @@ struct LookupWebView: UIViewRepresentable {
         config.websiteDataStore = .nonPersistent()
         config.userContentController.add(context.coordinator, name: "kyokasho")
         config.userContentController.addUserScript(WKUserScript(source: FrenchRow.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        config.userContentController.addUserScript(WKUserScript(source: PageScroll.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let mediaRoot {
             config.setURLSchemeHandler(MediaSchemeHandler(root: mediaRoot), forURLScheme: GlossaryRenderer.mediaScheme)
         }
@@ -106,6 +107,7 @@ struct LookupWebView: UIViewRepresentable {
             case "audio": onMessage(.audio(term: body["term"] as? String ?? "", reading: body["reading"] as? String ?? ""))
             case "card": if let i = body["index"] as? Int { onMessage(.card(index: i)) }
             case "translate": onMessage(.translate)
+            case "opened": scroll.note(opened: body["ranks"] as? [Int] ?? [])
             default: break
             }
         }
@@ -114,7 +116,7 @@ struct LookupWebView: UIViewRepresentable {
             Diagnostics.log("Navigation terminée", "lookup-web")
             showRows(in: webView)
             // Après `showRows` : les mots gardés changent la hauteur de la page.
-            if navigation === self.navigation, let y = scroll.loaded() { webView.evaluateJavaScript("window.scrollTo(0,\(y))") }
+            if navigation === self.navigation, let restore = scroll.loaded() { webView.evaluateJavaScript(restore) }
         }
 
         func load(in view: WKWebView) {

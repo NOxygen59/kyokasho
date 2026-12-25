@@ -31,9 +31,16 @@ final class DefinitionTranslations: ObservableObject {
     /// Traduction à afficher pour ce mot, ou `nil` si elle ne correspond plus à la définition actuelle
     /// (une correction à la main reste toujours ; règle dans `TranslationFreshness`).
     func entry(for term: TermResult) -> Entry? {
-        guard let entry = entries[Self.key(term)] else { return nil }
+        guard let entry = entries[Self.key(term)] ?? correction(for: term) else { return nil }
         return TranslationFreshness.isCurrent(edited: entry.status == .edited, storedSource: entry.source,
                                               currentSource: Self.source(term)) ? entry : nil
+    }
+
+    /// Correction faite avec une autre édition datée du même dictionnaire : une mise à jour ne la cache pas.
+    private func correction(for term: TermResult) -> Entry? {
+        TranslationFreshness.editedElsewhere(expression: term.expression, reading: term.reading,
+                                             dictionary: term.definitions.first?.dictionaryTitle ?? "",
+                                             in: entries.lazy.filter { $0.value.status == .edited }.map(\.key)).flatMap { entries[$0] }
     }
 
     @Published private(set) var entries: [String: Entry] = [:]
@@ -52,7 +59,7 @@ final class DefinitionTranslations: ObservableObject {
     }
 
     static func key(_ term: TermResult) -> String {
-        "\(term.expression)|\(term.reading)|\(term.definitions.first?.dictionaryTitle ?? "")"
+        TranslationFreshness.key(expression: term.expression, reading: term.reading, dictionary: term.definitions.first?.dictionaryTitle ?? "")
     }
 
     /// Définitions en texte simple (celles du premier dictionnaire du mot).
@@ -74,6 +81,8 @@ final class DefinitionTranslations: ObservableObject {
         // Il passe sur la nouvelle traduction (le texte, lui, est bien remplacé : il ne correspond plus à la définition).
         // Une correction ✏️ n'arrive jamais ici : `entry(for:)` la garde toujours courante, donc aucun écran ne propose
         // de la retraduire.
+        // Corrigée à la main pendant l'attente (la même demande partie de deux fiches) : la correction reste (relecture Codex).
+        guard entry(for: term)?.status != .edited else { return }
         let key = Self.key(term)
         let review = entries[key]?.status.keptWhenRetranslated ?? .machine
         set(key, Entry(text: text, status: review, source: source))

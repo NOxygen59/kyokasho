@@ -55,6 +55,16 @@ final class KeptWordTests: XCTestCase {
         XCTAssertNil(EnglishSenses.french(in: [term([("Jitendex.org [x]", jitendex)])]))
     }
 
+    /// 人気 se lit にんき ou ひとけ : le français de l'un n'est pas celui de l'autre.
+    func testFrenchReminderKeepsToTheReading() {
+        func ninki(_ reading: String, _ title: String, _ gloss: String) -> TermResult {
+            term([(title, "[\"\(gloss)\"]")], expression: "人気", reading: reading)
+        }
+        let terms = [ninki("ひとけ", "Jitendex.org [x]", "sign of life"), ninki("にんき", "JMdict (French)", "popularité")]
+        XCTAssertNil(EnglishSenses.french(in: terms))
+        XCTAssertEqual(EnglishSenses.french(in: terms.reversed()), "popularité")
+    }
+
     func testNoSenseForNamesNorJapanese() {
         XCTAssertFalse(EnglishSenses.isFrench(title: "Jitendex.org [2026-10-03]"))
         XCTAssertEqual(EnglishSenses.places(in: [term([("JMnedict [x]", #"["Mendou (surname)"]"#)])]), [])

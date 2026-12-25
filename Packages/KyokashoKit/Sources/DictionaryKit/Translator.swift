@@ -580,6 +580,19 @@ public enum TranslationFreshness {
     public static func isCurrent(edited: Bool, storedSource: String?, currentSource: String) -> Bool {
         edited || storedSource == nil || storedSource == currentSource
     }
+
+    /// Clé d'une traduction : mot, lecture et titre du dictionnaire, date comprise.
+    public static func key(expression: String, reading: String, dictionary: String) -> String {
+        "\(expression)|\(reading)|\(dictionary)"
+    }
+
+    /// Même mot, même lecture, autre édition datée du même dictionnaire : la correction la plus récente parmi `edited`.
+    public static func editedElsewhere(expression: String, reading: String, dictionary: String,
+                                       in edited: some Sequence<String>) -> String? {
+        let start = key(expression: expression, reading: reading, dictionary: "")
+        let base = DictionaryCatalog.baseTitle(dictionary)
+        return edited.filter { $0.hasPrefix(start) && DictionaryCatalog.baseTitle(String($0.dropFirst(start.count))) == base }.max()
+    }
 }
 
 /// Avis porté sur une traduction française de définition : donnée de l'utilisateur, gardée sur l'appareil avec le texte.

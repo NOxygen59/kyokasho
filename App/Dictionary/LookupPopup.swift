@@ -186,7 +186,7 @@ final class LookupSession: ObservableObject {
         case "pick" where text == kept?.text, "write" where text.isEmpty: keep(nil, for: sense, choices: choices)
         case "pick", "write":
             if asked == sense { stopFrench() }
-            keep(KeptWord(sense: sense, text: String(text.prefix(80)), choices: choices), for: sense, choices: choices)
+            keep(KeptWord(sense: sense, text: text, choices: choices), for: sense, choices: choices)
         default: break
         }
     }
@@ -437,10 +437,10 @@ struct LookupPopup: View {
 
     /// Premier mot trouvé, si DeepL peut traduire ses définitions ou l'a déjà fait. Une traduction gardée se lit sans clé.
     private var deepLTerm: TermResult? {
-        // Une définition du dictionnaire français → français est déjà en français : pas de traduction DeepL à proposer
-        // (le repérage de l'anglais, par lettres ASCII, la prendrait pour de l'anglais ; PLAN-DICO-FR-001).
+        // La définition d'un dictionnaire qui donne du français n'a rien à traduire (le repérage de l'anglais, par lettres
+        // ASCII, la prendrait pour de l'anglais ; PLAN-DICO-FR-001).
         guard showsDeepL, let term = session.currentTerms.first,
-              !FrenchLookup.isFrenchMonolingual(title: term.definitions.first?.dictionaryTitle ?? ""),
+              !EnglishSenses.isFrench(title: term.definitions.first?.dictionaryTitle ?? ""),
               EnglishSenses.isEnglish(DefinitionTranslations.source(term)),
               deepl.hasKey || translations.entry(for: term) != nil else { return nil }
         return term
@@ -504,7 +504,8 @@ struct LookupPopup: View {
                 Divider().overlay(Atelier.hairline)
             }
             #endif
-            if !dictionaryModel.hasLookupDictionaries {
+            // Un kanji trouvé s'affiche, même sans dictionnaire de mots.
+            if !dictionaryModel.hasLookupDictionaries, !isKanji {
                 #if os(iOS) && !targetEnvironment(macCatalyst)
                 MissingDictionaryView(word: session.current?.title ?? "", openCatalog: { session.presenting = true; catalog = true },
                                       openImporter: { session.presenting = true; importer = true })
@@ -733,7 +734,10 @@ struct LookupPopup: View {
 
     /// Menu replié : le mot gardé, sinon la traduction DeepL déjà reçue.
     private var translation: (text: String, kept: Bool)? {
-        if let word = session.senses.lazy.compactMap({ frenchWords.words[$0]?.text }).first { return (word, true) }
+        // Sans lecture : un kanji, ou un mot gardé avant qu'un dictionnaire donne la sienne.
+        let reading = session.currentTerms.first?.reading ?? ""
+        if let word = session.senses.lazy.filter({ $0.reading.isEmpty || $0.reading == reading })
+            .compactMap({ frenchWords.words[$0]?.text }).first { return (word, true) }
         return deepLTerm.flatMap(translations.entry(for:)).map { ($0.text, $0.status == .liked || $0.status == .edited) }
     }
 
@@ -778,7 +782,9 @@ struct LookupPopup: View {
             let places = session.places
             ForEach(places.enumerated().filter { index, place in places.firstIndex { $0.sense == place.sense } == index }, id: \.element.sense) { index, place in
                 if index > 0 { Divider().overlay(Atelier.hairline) }
-                line(place.sense, title: isKanji ? String(localized: "Sens") : String(localized: "Sens \(index + 1)"), gloss: place.question, canAsk: canAsk)
+                // Même graphie, autre lecture (人気 : にんき, ひとけ) : elle est dite.
+                let other = place.sense.reading == session.currentTerms.first?.reading ?? "" ? "" : " \(place.sense.reading)"
+                line(place.sense, title: isKanji ? String(localized: "Sens") : String(localized: "Sens \(index + 1)") + other, gloss: place.question, canAsk: canAsk)
             }
             if let word = session.wholeWord { line(word, title: word.expression, canAsk: canAsk) }
             if let term = deepLTerm {
@@ -856,6 +862,9 @@ struct LookupPopup: View {
     #endif
 
     private func handle(_ message: LookupMessage) {
+        // Second toucher parti de la page que la recherche en cours remplace : il l'annulerait, et Retour tomberait sur
+        // une page qui se charge sans fin (relecture Codex).
+        if case .loading? = session.current { return }
         switch message {
         case .lookup(let text): session.push(text)
         case .kanji(let c): session.pushKanji(c)

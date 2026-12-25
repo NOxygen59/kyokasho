@@ -21,6 +21,8 @@ public struct PageTrail {
 public struct PageScroll {
     private var page = 0
     private var offsets: [Int: Double] = [:]
+    /// Rubriques dépliées de chaque page, par rang : sans elles, la position rendue tomberait sur un autre passage.
+    private var opened: [Int: [Int]] = [:]
     /// Position à rendre quand la page affichée aura fini de se charger.
     private var pending: Double?
 
@@ -38,9 +40,24 @@ public struct PageScroll {
         return pending != nil
     }
 
-    /// Page chargée : position à rendre, une seule fois.
-    public mutating func loaded() -> Double? {
-        defer { pending = nil }
-        return pending
+    /// Rubriques dépliées de la page affichée. Pendant un retour, la page dit d'abord son état de départ : ignoré.
+    public mutating func note(opened ranks: [Int]) {
+        if pending == nil { opened[page] = ranks }
     }
+
+    /// Page chargée : ce qu'il faut exécuter pour la rendre comme elle était, une seule fois.
+    public mutating func loaded() -> String? {
+        guard let y = pending else { return nil }
+        pending = nil
+        let ranks = opened[page].map { "document.querySelectorAll('details').forEach((d,i)=>{d.open=\($0).includes(i)});" } ?? ""
+        return ranks + "window.scrollTo(0,\(y))"
+    }
+
+    /// Dit à l'app quelles rubriques sont dépliées, à chaque changement.
+    public static let script = """
+        document.addEventListener('toggle',function(){
+          const open=[];document.querySelectorAll('details').forEach((d,i)=>{if(d.open)open.push(i)});
+          window.webkit.messageHandlers.kyokasho.postMessage({type:'opened',ranks:open});
+        },true);
+        """
 }

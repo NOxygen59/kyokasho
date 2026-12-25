@@ -109,6 +109,8 @@ struct DocumentCardsView: View {
             loadError = nil
         } catch {
             Diagnostics.failure("cartes_livre_lecture", zone: .cartes, error: error, documentId: document.id)
+            // Rien à ouvrir : enregistrer une copie d'avant remettrait l'ancien texte à la place d'une correction.
+            cards = []
             loadError = String(localized: "Cartes illisibles pour le moment : \(error.localizedDescription)")
         }
         loaded = true

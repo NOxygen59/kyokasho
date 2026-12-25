@@ -125,7 +125,7 @@ struct FrenchWordLine: View {
     /// Proposition et, dessous, la question qui l'a donnée.
     private func pill(_ text: String, _ source: String) -> some View {
         let selected = text == kept
-        return Button { act("pick", text) } label: {
+        return Button { writing = false; act("pick", text) } label: {
             VStack(spacing: 3) {
                 HStack(spacing: 5) {
                     Text(verbatim: text).fontWeight(selected ? .semibold : .regular)

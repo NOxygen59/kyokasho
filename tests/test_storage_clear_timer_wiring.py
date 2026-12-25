@@ -25,7 +25,7 @@ class StorageClearTimerWiringTests(unittest.TestCase):
         self.assertRegex(clear, re.compile(
             r"if values\?\.isDirectory == true, depth == 0 \{\s*empty\(item, depth: 1\)"
             # Vague 139 : pages préparées sans hauteur de référence gardées, et date d'ajout (une copie garde l'ancienne).
-            r"\s*\} else if !CacheCleanup\.manualKeeps\(item\.lastPathComponent, folder: folder\.lastPathComponent, books: books\) \{"
+            r"\s*\} else if item\.lastPathComponent != update, !CacheCleanup\.manualKeeps\(item\.lastPathComponent, folder: folder\.lastPathComponent, books: books\) \{"
             r"[^\n]*\n\s*//[^\n]*\n\s*let modified = max\(values\?\.contentModificationDate \?\? \.distantPast, "
             r"values\?\.addedToDirectoryDate \?\? \.distantPast\)"
             r"\s*if modified < recent \{\s*try\? fm\.removeItem\(at: item\)"
