@@ -54,9 +54,10 @@ public enum WordExamples {
         // Un retour à la ligne coupe souvent la phrase d'un scan : les lignes d'un paragraphe sont réunies. Un titre, un
         // tableau ou une image les sépare ; une puce ou un numéro en commence un autre.
         let lines = markdown.components(separatedBy: "\n").map { line -> String in
-            let line = line.trimmingCharacters(in: .whitespaces)
+            let line = line.replacingOccurrences(of: "**", with: "").trimmingCharacters(in: .whitespaces)
             if line.isEmpty || line.hasPrefix("#") || line.hasPrefix("|") || line.contains("<") { return "\n" }
-            return line.range(of: #"^([-*•・]|\d+[.)])\s"#, options: .regularExpression) == nil ? line : "\n" + line
+            // « 2.4m » et « -5℃ » sont des mesures, pas un numéro ni une puce.
+            return line.replacingOccurrences(of: #"^([*•・]\s*|-\s+|\d+[.)](?!\d)\s*)"#, with: "\n", options: .regularExpression)
         }
         return lines.joined().components(separatedBy: "\n").flatMap { paragraph -> [String] in
             var sentences: [String] = [], current = ""
@@ -66,7 +67,6 @@ public enum WordExamples {
             }
             return sentences
         }
-        .map { $0.replacingOccurrences(of: #"\*\*|^([-*•・]|\d+[.)])\s*"#, with: "", options: .regularExpression) }
         .filter { $0.contains(word) && (word.count + 3...120).contains($0.count) }
     }
 

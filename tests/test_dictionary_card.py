@@ -19,6 +19,8 @@ class DictionaryCardTests(unittest.TestCase):
         self.assertLess(update.index("scroll.show(page, leavingAt: offset)"), update.index("load(in: view"))
         # Même mot ouvert depuis lui-même : le HTML ne change pas, la page est quand même rechargée.
         self.assertIn("if returning || coordinator.lastHTML != html", update)
+        # Phrases du livre arrivées avant la fin du premier chargement : la position de l'onglet quitté n'est pas reprise.
+        self.assertIn("if keepsPlace, !coordinator.isLoading, coordinator.lastHTML != html {", update)
         finish = web.split("didFinish navigation", 1)[1].split("\n        }\n", 1)[0]
         # Les lignes « FR » changent la hauteur : la position vient après elles.
         self.assertLess(finish.index("showRows(in: webView)"), finish.index("scroll.loaded()"))

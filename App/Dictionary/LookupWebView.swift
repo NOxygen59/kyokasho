@@ -59,7 +59,7 @@ struct LookupWebView: UIViewRepresentable {
         let coordinator = context.coordinator
         // Avant le chargement : la vue montre encore la page quittée.
         let offset = view.scrollView.contentOffset.y + view.scrollView.adjustedContentInset.top
-        if keepsPlace, coordinator.lastHTML != html { coordinator.scroll.reload(page, at: offset) }
+        if keepsPlace, !coordinator.isLoading, coordinator.lastHTML != html { coordinator.scroll.reload(page, at: offset) }
         let returning = coordinator.scroll.show(page, leavingAt: offset)
         // Retour depuis le même mot, touché dans son propre exemple : même HTML, mais une position à rendre.
         if returning || coordinator.lastHTML != html {
@@ -90,6 +90,8 @@ struct LookupWebView: UIViewRepresentable {
         var scroll = PageScroll()
         /// Dernier chargement demandé : la fin d'un chargement remplacé ne consomme pas la position attendue.
         private var navigation: WKNavigation?
+        /// La vue montre encore la page d'avant : sa position n'est pas celle de la page demandée.
+        var isLoading: Bool { navigation != nil }
         private var lastMessageDiagnostic = Date.distantPast
 
         init(onMessage: @escaping (LookupMessage) -> Void) {
@@ -118,7 +120,9 @@ struct LookupWebView: UIViewRepresentable {
             Diagnostics.log("Navigation terminée", "lookup-web")
             showRows(in: webView)
             // Après `showRows` : les mots gardés changent la hauteur de la page.
-            if navigation === self.navigation, let restore = scroll.loaded() { webView.evaluateJavaScript(restore) }
+            guard navigation === self.navigation else { return }
+            self.navigation = nil
+            if let restore = scroll.loaded() { webView.evaluateJavaScript(restore) }
         }
 
         func load(in view: WKWebView) {
