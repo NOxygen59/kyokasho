@@ -50,6 +50,7 @@ final class WordExamplesTests: XCTestCase {
         let page = "# 天井の種類\n\n天井が高い部屋は\n広く見える。壁は別。\n\n<table><tr><td>天井が低い。</td></tr></table>\n- **天井**を塗る。\n\n図 天井"
         XCTAssertEqual(WordExamples.sentences(in: page, with: "天井"), ["天井が高い部屋は広く見える。", "天井を塗る。"])
         XCTAssertEqual(WordExamples.sentences(in: page, with: ""), [])
+        XCTAssertEqual(WordExamples.sentences(in: "- 壁\n- 天井を張る。\n2. 天井を塗る。\n床の\n# 題\n天井は白い。", with: "天井"), ["天井を張る。", "天井を塗る。", "天井は白い。"])
     }
 
     func testShortNames() {

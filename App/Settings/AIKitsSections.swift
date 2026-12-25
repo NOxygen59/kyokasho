@@ -61,7 +61,7 @@ struct AIKitsSections<Reading: View, Translation: View>: View {
             AIKitRow(title: "Hy-MT3 7B", detail: "Se trompe moins sur les pages, mais plus lourd.", models: [.hymt3], own: [.hymt3],
                      inUse: translator == ModelSpec.hymt3.id, use: { translatorChoice = ModelSpec.hymt3.id }) { translation }
         } header: { Label("Traduire", systemImage: "character.bubble") } footer: {
-            Text("« Utilisé » : le modèle qui traduit les pages. Pour un mot, Qwen passe en premier.")
+            Text("« Utilisé » : le modèle qui traduit les pages. Pour un mot, le choix se fait dans sa fiche.")
         }
         if ownerUnlocked {
             Section {

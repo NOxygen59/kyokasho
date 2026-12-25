@@ -1614,7 +1614,8 @@ enum PopupPlacement {
         }
         let below = size.height - margin - (word.maxY + gap)
         let above = word.minY - gap - margin
-        let useBelow = below >= min(320, above) || below >= 420
+        // Le côté où la fenêtre tient entière, sinon le plus grand.
+        let useBelow = below >= min(600, above)
         let h = max(200, min(600, useBelow ? below : above))
         let x = min(max(margin, word.minX - 30), size.width - w - margin)
         let y = useBelow ? word.maxY + gap : max(margin, word.minY - gap - h)

@@ -96,7 +96,7 @@ final class GlossaryTouchTests: XCTestCase {
         _ = try await view.evaluateJavaScript("document.querySelectorAll('.w-fr button')[1].click()")
         while receiver.messages.isEmpty, Date() < end { try await Task.sleep(nanoseconds: 20_000_000) }
         XCTAssertEqual(receiver.messages.last?["row"] as? String, "7.e-1-0")
-        let after = try await show(.done("On pose le <sol>."))
+        let after = try await show(.done("On pose le <sol>.", note: "raison"))
         XCTAssertEqual(after, "inline,none")
         let text = try await view.evaluateJavaScript("document.querySelector('.w-fr p').textContent") as? String
         XCTAssertEqual(text, "On pose le <sol>.")

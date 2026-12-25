@@ -116,7 +116,7 @@ final class LookupSession: ObservableObject {
     /// ou sortir de la fiche ne la ferme ni ne la change. Un toucher ailleurs, si.
     var held: Bool {
         #if os(iOS) && !targetEnvironment(macCatalyst)
-        return textAsked || menuOpen && (correcting || senses.contains { french[$0] != nil || writing.contains($0) })
+        return textsHere.contains { texts[$0] != nil } || menuOpen && (correcting || senses.contains { french[$0] != nil || writing.contains($0) })
         #else
         return false
         #endif
@@ -230,8 +230,8 @@ final class LookupSession: ObservableObject {
     @Published private(set) var texts: [String: FrenchText] = [:]
     /// Texte demandé à l'IA, et sa traduction d'avant.
     private var askedText: (text: String, before: FrenchText?)?
-    /// Une traduction de texte a été demandée depuis cette fiche : elle reste ouverte pour la lire.
-    private var textAsked = false
+    /// Textes demandés depuis cette fiche : traduits ou en cours, elle reste ouverte pour les lire.
+    private var textsHere: Set<String> = []
 
     /// Sens anglais de la page affichée, chacun avec sa ligne dans le menu.
     var places: [EnglishSenses.Place] {
@@ -328,18 +328,23 @@ final class LookupSession: ObservableObject {
         let running = askedText?.text == text
         stopFrench()
         guard !running else { return }
-        textAsked = true
+        textsHere.insert(text)
+        let before = texts[text]
+        /// La traduction d'avant reste, avec la raison de l'échec.
+        func fail(_ note: String) {
+            if case .done(let old, _)? = before { texts[text] = .done(old, note: note) } else { texts[text] = .failed(note) }
+        }
         let journey = DiagnosticJourney(.traduction, "texte_fr")
         #if targetEnvironment(simulator)
         _ = journey.refuse("texte_fr_simulateur")
-        texts[text] = .failed(String(localized: "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible."))
+        fail(String(localized: "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible."))
         #else
         guard let translator = PageTranslator.forWord else {
             _ = journey.refuse("texte_fr_modele", cause: .introuvable)
-            texts[text] = .failed(String(localized: "Installe Qwen3.5-4B dans Réglages → IA et texte des pages → Traduire."))
+            fail(String(localized: "Installe Qwen3.5-4B dans Réglages → IA et texte des pages → Traduire."))
             return
         }
-        askedText = (text, texts[text])
+        askedText = (text, before)
         texts[text] = .busy
         askTask = Task { [weak self] in
             do {
@@ -348,17 +353,17 @@ final class LookupSession: ObservableObject {
                 guard let self, self.askedText?.text == text else { _ = journey.cancel("texte_fr_obsolete"); return }
                 self.askedText = nil
                 if let answer {
-                    self.texts[text] = .done(answer)
+                    self.texts[text] = .done(answer, note: nil)
                     _ = journey.succeed("texte_fr")
                 } else {
-                    self.texts[text] = .failed(String(localized: "L’IA n’a pas su traduire ce texte."))
+                    fail(String(localized: "L’IA n’a pas su traduire ce texte."))
                     _ = journey.refuse("texte_fr_vide", cause: .donneesInvalides)
                 }
             } catch {
                 let cause = DiagnosticCause.from(error)
                 guard let self, !Task.isCancelled, !cause.isCancellation, self.askedText?.text == text else { _ = journey.cancel("texte_fr"); return }
                 self.askedText = nil
-                self.texts[text] = .failed((error as? LocalAINotReady)?.errorDescription ?? String(localized: "Traduction locale indisponible. Réessaie dans un instant."))
+                fail((error as? LocalAINotReady)?.errorDescription ?? String(localized: "Traduction locale indisponible. Réessaie dans un instant."))
                 _ = journey.fail("texte_fr", cause: cause)
             }
         }
@@ -468,7 +473,7 @@ final class LookupSession: ObservableObject {
         startQuery = text.trimmingCharacters(in: .whitespacesAndNewlines)
         stopFrench()
         french = [:]
-        textAsked = false
+        textsHere = []
         #endif
         stack = []
         shown = Shown()
@@ -527,6 +532,8 @@ final class LookupSession: ObservableObject {
         guard depth > 0, depth < stack.count else { return }
         requestID = UUID()
         stack.removeLast(stack.count - depth)
+        // Un dictionnaire ajouté entre-temps a vidé les pages des kanji.
+        if case .kanji(let character) = tab { loadKanji(character) }
     }
 
     func clear() {
@@ -537,7 +544,7 @@ final class LookupSession: ObservableObject {
         startQuery = nil
         stopFrench()
         french = [:]
-        textAsked = false
+        textsHere = []
         #endif
         stack = []
         shown = Shown()
@@ -648,6 +655,8 @@ struct LookupPopup: View {
     #endif
 
     private var savedEntry: DictionaryModel.SavedEntry? {
+        // L'onglet d'un kanji garde ce kanji, même sans dictionnaire de kanji.
+        if case .kanji(let character) = session.tab { return .init(kind: .kanji, expression: character, reading: "") }
         switch session.current {
         case .terms(_, let results)?: return results.first.map {
             .init(kind: .word, expression: $0.expression, reading: $0.reading)
@@ -687,7 +696,7 @@ struct LookupPopup: View {
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
                 #endif
             } else {
-                LookupWebView(html: session.html, rows: rows, page: session.pageID,
+                LookupWebView(html: session.html, rows: rows, page: session.pageID, keepsPlace: session.tab == .examples,
                               mediaRoot: dictionaryModel.database?.mediaRoot) { message in
                     handle(message)
                 }
@@ -711,7 +720,7 @@ struct LookupPopup: View {
                     // La hauteur de son contenu, la moitié de ce que laissent l'en-tête et les barres au plus : les
                     // définitions restent visibles au-dessus.
                     ScrollView { translateMenu.background(measure($menuHeight)) }
-                        .frame(height: min(max(menuHeight, 44), max(44, (height - 200) / 2)))
+                        .frame(height: min(max(menuHeight, 44), max(44, (height - (session.currentTerms.first.flatMap(existingCard) == nil ? 200 : 245)) / 2)))
                         .background(Atelier.Tint.ai.opacity(0.05))
                 }
             }
@@ -953,7 +962,7 @@ struct LookupPopup: View {
     /// Garde le mot ou le kanji dans sa liste. Ne crée pas de carte.
     private var savedAction: some View {
         let entry = savedEntry, saved = entry.map(dictionaryModel.isSaved) ?? false
-        let list = isKanji ? String(localized: "Mes kanji") : String(localized: "Mes mots")
+        let list = entry?.kind == .kanji ? String(localized: "Mes kanji") : String(localized: "Mes mots")
         return action(saved ? "star.fill" : "star", list, tint: Atelier.Tint.japanese) {
             guard let entry else { return }
             dictionaryModel.toggleSaved(entry)
@@ -1091,7 +1100,7 @@ struct LookupPopup: View {
         }
         let found = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
         guard !Task.isCancelled else { return }
-        session.add(book: found.map { .book($0.text, source: String(localized: "Ton manuel · p. \(document.pageLabel($0.page))")) }, for: word)
+        session.add(book: found.map { .book($0.text, source: String(localized: "Ton livre · p. \(document.pageLabel($0.page))")) }, for: word)
     }
 
     private func cardKey(_ term: TermResult) -> String { StudyCard.key(expression: term.expression, reading: term.reading) }

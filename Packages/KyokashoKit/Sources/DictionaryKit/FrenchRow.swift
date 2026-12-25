@@ -24,7 +24,7 @@ public enum FrenchRow: Equatable, Sendable {
         switch state {
         case nil: return button(String(localized: "Traduire", bundle: .main))
         case .busy: return "<i>\(String(localized: "Traduction…", bundle: .main))</i>" + button(String(localized: "Annuler", bundle: .main))
-        case .done(let text): return "<p>\(GlossaryRenderer().escape(text))</p>" + button(String(localized: "Refaire", bundle: .main))
+        case .done(let text, let note): return "<p>\(GlossaryRenderer().escape(text))</p>" + (note.map { "<i>\(GlossaryRenderer().escape($0))</i>" } ?? "") + button(String(localized: "Refaire", bundle: .main))
         case .failed(let note): return "<i>\(GlossaryRenderer().escape(note))</i>" + button(String(localized: "Réessayer", bundle: .main))
         }
     }
@@ -83,7 +83,8 @@ public enum FrenchRow: Equatable, Sendable {
 /// Traduction par l'IA d'un texte japonais de la fiche : explication d'un dictionnaire ou phrase d'exemple.
 public enum FrenchText: Equatable, Sendable {
     case busy
-    case done(String)
+    /// `note` : pourquoi la refaire a échoué.
+    case done(String, note: String?)
     /// Pourquoi il n'y a pas de traduction.
     case failed(String)
 }

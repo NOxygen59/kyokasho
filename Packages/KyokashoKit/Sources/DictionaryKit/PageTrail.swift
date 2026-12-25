@@ -40,6 +40,11 @@ public struct PageScroll {
         return pending != nil
     }
 
+    /// Page affichée sur le point d'être rechargée : sa position sera rendue. Sans effet pour une autre page.
+    public mutating func reload(_ page: Int, at offset: Double) {
+        if page == self.page, pending == nil { pending = offset }
+    }
+
     /// Rubriques dépliées de la page affichée. Pendant un retour, la page dit d'abord son état de départ : ignoré.
     public mutating func note(opened ranks: [Int]) {
         if pending == nil { opened[page] = ranks }

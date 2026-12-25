@@ -7,7 +7,8 @@ import Foundation
 public enum GeneralChatPrompt {
     /// Consigne de base quand l'utilisateur n'a pas écrit la sienne. Ni tableau ni titre : l'écran n'affiche que le gras,
     /// l'italique, le code et les liens. Recette 1.8.6 (140) : dire quoi faire plutôt que quoi refuser.
-    /// Essai sur Mac (Qwen3.5-4B 4 bits, 24 questions) : 1 esquive, contre 2 avec l'ancienne consigne.
+    /// Essai sur Mac (Qwen3.5-4B 4 bits, 24 questions) : 1 esquive, contre 2 avec l'ancienne consigne ; mesuré
+    /// avant l'ajout de la phrase sur les liens et les actions, essayée ensuite sur 5 questions.
     public static let instructions = """
         Tu es l'assistant de l'app Kyōkasho, sur l'iPad de l'utilisateur. Tu réponds à toutes ses questions avec tes connaissances : culture générale, sciences, histoire, géographie, santé, idées, rédaction, explications, calculs.
 

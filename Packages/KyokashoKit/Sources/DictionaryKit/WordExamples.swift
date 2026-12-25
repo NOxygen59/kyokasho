@@ -51,9 +51,14 @@ public enum WordExamples {
     /// Phrases d'un texte lu par l'IA (Markdown) qui contiennent `word` : ni titre, ni case de tableau, ni phrase trop longue.
     public static func sentences(in markdown: String, with word: String) -> [String] {
         guard !word.isEmpty, markdown.contains(word) else { return [] }
-        let lines = markdown.components(separatedBy: "\n").filter { !$0.hasPrefix("#") && !$0.hasPrefix("|") && !$0.contains("<") }
-        // Un retour à la ligne coupe souvent la phrase d'un scan : les lignes d'un paragraphe sont réunies.
-        return lines.map { $0.isEmpty ? "\n" : $0.trimmingCharacters(in: .whitespaces) }.joined().components(separatedBy: "\n").flatMap { paragraph -> [String] in
+        // Un retour à la ligne coupe souvent la phrase d'un scan : les lignes d'un paragraphe sont réunies. Un titre, un
+        // tableau ou une image les sépare ; une puce ou un numéro en commence un autre.
+        let lines = markdown.components(separatedBy: "\n").map { line -> String in
+            let line = line.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") || line.hasPrefix("|") || line.contains("<") { return "\n" }
+            return line.range(of: #"^([-*•・]|\d+[.)])\s"#, options: .regularExpression) == nil ? line : "\n" + line
+        }
+        return lines.joined().components(separatedBy: "\n").flatMap { paragraph -> [String] in
             var sentences: [String] = [], current = ""
             for character in paragraph {
                 current.append(character)
@@ -61,7 +66,7 @@ public enum WordExamples {
             }
             return sentences
         }
-        .map { $0.replacingOccurrences(of: #"\*\*|^\s*[-*•・]\s*"#, with: "", options: .regularExpression) }
+        .map { $0.replacingOccurrences(of: #"\*\*|^([-*•・]|\d+[.)])\s*"#, with: "", options: .regularExpression) }
         .filter { $0.contains(word) && (word.count + 3...120).contains($0.count) }
     }
 

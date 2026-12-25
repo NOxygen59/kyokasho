@@ -27,6 +27,8 @@ struct LookupWebView: UIViewRepresentable {
     var rows: [String: String] = [:]
     /// Page de la pile (`LookupSession.pageID`) : revenir à une page la rouvre à l'endroit quitté.
     var page = 0
+    /// Même page au contenu complété (phrases du livre qui arrivent) : elle ne remonte pas en haut.
+    var keepsPlace = false
     let mediaRoot: URL?
     var onMessage: (LookupMessage) -> Void
 
@@ -56,7 +58,9 @@ struct LookupWebView: UIViewRepresentable {
         context.coordinator.onMessage = onMessage
         let coordinator = context.coordinator
         // Avant le chargement : la vue montre encore la page quittée.
-        let returning = coordinator.scroll.show(page, leavingAt: view.scrollView.contentOffset.y + view.scrollView.adjustedContentInset.top)
+        let offset = view.scrollView.contentOffset.y + view.scrollView.adjustedContentInset.top
+        if keepsPlace, coordinator.lastHTML != html { coordinator.scroll.reload(page, at: offset) }
+        let returning = coordinator.scroll.show(page, leavingAt: offset)
         // Retour depuis le même mot, touché dans son propre exemple : même HTML, mais une position à rendre.
         if returning || coordinator.lastHTML != html {
             load(in: view, coordinator)

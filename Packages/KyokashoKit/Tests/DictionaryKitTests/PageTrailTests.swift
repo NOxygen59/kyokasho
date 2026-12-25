@@ -55,4 +55,15 @@ final class PageTrailTests: XCTestCase {
         XCTAssertTrue(restore.contains("d.open=[0, 2].includes(i)"), restore)
         XCTAssertTrue(restore.hasSuffix("window.scrollTo(0,300.0)"), restore)
     }
+
+    /// Phrases du livre arrivées pendant la lecture des exemples : la page rechargée reste où elle était.
+    func testAReloadedPageKeepsItsPlace() {
+        var scroll = PageScroll()
+        scroll.show(1, leavingAt: 0)
+        scroll.reload(2, at: 90)
+        XCTAssertNil(scroll.loaded(), "une autre page n'est pas concernée")
+        scroll.reload(1, at: 120)
+        XCTAssertEqual(scroll.loaded(), "window.scrollTo(0,120.0)")
+        XCTAssertNil(scroll.loaded())
+    }
 }

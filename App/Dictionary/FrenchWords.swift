@@ -154,6 +154,14 @@ struct FrenchTextLine: View {
     /// Demande la traduction, ou l'arrête.
     let translate: () -> Void
 
+    private var note: String? {
+        switch state {
+        case .failed(let note): return note
+        case .done(_, let note): return note
+        default: return nil
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 8) {
@@ -173,11 +181,11 @@ struct FrenchTextLine: View {
                     }
                 }
             }
-            if case .done(let french) = state {
+            if case .done(let french, _) = state {
                 Text(verbatim: french).font(Atelier.font(15)).foregroundStyle(Atelier.textPrimary).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
             }
-            if case .failed(let note) = state { Text(verbatim: note).menuNote() }
+            if let note { Text(verbatim: note).menuNote() }
         }
         .buttonStyle(PressScale())
     }

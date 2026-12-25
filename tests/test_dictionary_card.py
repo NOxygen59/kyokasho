@@ -16,7 +16,7 @@ class DictionaryCardTests(unittest.TestCase):
     def test_back_returns_to_the_place_left(self):
         web = read("App/Dictionary/LookupWebView.swift")
         update = web.split("func updateUIView(", 1)[1].split("\n    }\n", 1)[0]
-        self.assertLess(update.index("scroll.show(page, leavingAt: view.scrollView.contentOffset.y"), update.index("load(in: view"))
+        self.assertLess(update.index("scroll.show(page, leavingAt: offset)"), update.index("load(in: view"))
         # Même mot ouvert depuis lui-même : le HTML ne change pas, la page est quand même rechargée.
         self.assertIn("if returning || coordinator.lastHTML != html", update)
         finish = web.split("didFinish navigation", 1)[1].split("\n        }\n", 1)[0]
@@ -31,6 +31,8 @@ class DictionaryCardTests(unittest.TestCase):
         popup = read("App/Dictionary/LookupPopup.swift")
         self.assertIn("= stack.last", popup.split("var currentTerms: [TermResult] {", 1)[1].split("\n    }\n", 1)[0])
         self.assertIn("trail.current * 100", popup.split("var pageID: Int {", 1)[1].split("\n", 1)[0])
+        # Relecture du 25/12/2026 : Retour sur l'onglet d'un kanji dont la page a été vidée le recharge.
+        self.assertIn("loadKanji(character)", popup.split("func back(to index", 1)[1].split("\n    }\n", 1)[0])
         # Changer d'onglet ou de dictionnaire ne lance rien à l'IA.
         self.assertNotRegex(popup.split("func select(_ tab: Tab)", 1)[1].split("\n    }\n", 1)[0], r"\btranslate\(|\bask\(")
 
@@ -59,7 +61,7 @@ class DictionaryCardTests(unittest.TestCase):
         # Un autre mot ferme ses saisies ; replié, il ne retient ni le survol ni Maj.
         stack = popup.split("var stack: [Page]", 1)[1].split("\n    }\n", 1)[0]
         self.assertIn("if trail.current != page { stopWriting() }", stack)
-        self.assertIn("return textAsked || menuOpen && (", popup.split("var held: Bool", 1)[1].split("\n    }\n", 1)[0])
+        self.assertIn("|| menuOpen && (", popup.split("var held: Bool", 1)[1].split("\n    }\n", 1)[0])
 
     def test_deepl_waits_for_the_network_and_its_setting(self):
         popup = read("App/Dictionary/LookupPopup.swift")

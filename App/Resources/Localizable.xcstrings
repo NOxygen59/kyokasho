@@ -133,24 +133,24 @@
         }
       }
     },
-    "Ton manuel · p. %@": {
+    "Ton livre · p. %@": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ton manuel · p. %@"
+            "value": "Ton livre · p. %@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your textbook · p. %@"
+            "value": "Your book · p. %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的教材 · 第 %@ 页"
+            "value": "你的书 · 第 %@ 页"
           }
         }
       }
@@ -59368,24 +59368,24 @@
         }
       }
     },
-    "« Utilisé » : le modèle qui traduit les pages. Pour un mot, Qwen passe en premier.": {
+    "« Utilisé » : le modèle qui traduit les pages. Pour un mot, le choix se fait dans sa fiche.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "“In use”: the model that translates pages. For a single word, Qwen goes first."
+            "value": "“In use”: the model that translates pages. For a single word, choose in its entry."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Utilisé » : le modèle qui traduit les pages. Pour un mot, Qwen passe en premier."
+            "value": "« Utilisé » : le modèle qui traduit les pages. Pour un mot, le choix se fait dans sa fiche."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "“使用中”：翻译页面的模型。翻译单词时优先使用 Qwen。"
+            "value": "“使用中”：翻译页面的模型。翻译单词时在词条中选择。"
           }
         }
       }
