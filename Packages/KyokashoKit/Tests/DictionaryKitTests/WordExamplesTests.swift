@@ -60,6 +60,8 @@ final class WordExamplesTests: XCTestCase {
         XCTAssertEqual(found("吊り戸車\nハンガーレール\n天井に吊る。"), ["天井に吊る。"])
         XCTAssertEqual(found("(a) キッチン\nダイニング\n① 天井を張る。\n※天井は別。\n図2 天井の種類\n天井は白い。"), ["天井を張る。", "天井は別。", "天井は白い。"])
         XCTAssertEqual(found("①は天井が高い。\n(a)、(b)とも天井が低い。"), ["①は天井が高い。", "(a)、(b)とも天井が低い。"])
+        XCTAssertEqual(found("この住宅の広い居間\nの天井は高くする。"), ["この住宅の広い居間の天井は高くする。"])
+        for text in ["①から天井を張る。", "①も天井に使う。", "①〜③は天井の図。", "①・②の天井は低い。", "①②とも天井が低い。", "図2に示す天井は白い。"] { XCTAssertEqual(found(text), [text]) }
         XCTAssertEqual(found("一体式は輸送上、\n天井の大きさが\n制限される。"), ["一体式は輸送上、天井の大きさが制限される。"])
     }
 

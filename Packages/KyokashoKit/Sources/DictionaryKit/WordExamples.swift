@@ -49,7 +49,10 @@ public enum WordExamples {
     }
 
     /// Puce, numéro ou début de légende. « 2.4m » et « -5℃ » sont des mesures ; « ①は最も安全 » parle du numéro lui-même.
-    private static let itemStart = #"^([*•・※]\s*|-\s+|\d+[.)](?!\d)\s*|([①-⑳]|[(（][0-9A-Za-zア-ン]{1,2}[)）])\s*(?![はがをのとにで、（(）)])|(?=(図|表|写真)\s*\d))"#
+    private static let itemStart = #"^([*•・※]\s*|-\s+|\d+[.)](?!\d)\s*|([①-⑳]|[(（][0-9A-Za-zア-ン]{1,2}[)）])\s*(?![はがをのとにでも、・〜～①-⑳（(）)]|から)|(?=(図|表|写真)\s*\d))"#
+
+    /// Fin d'une ligne qui ressemble à une étiquette ; un caractère qu'aucun texte lu ne contient.
+    private static let labelEnd = "\u{1}"
 
     /// Une ligne sans point est la suite d'une phrase si elle a une virgule ou finit par un kana (particule, verbe).
     /// Sinon c'est une étiquette de figure (« 吊り戸車 ») : elle ne se colle pas à la phrase d'après.
@@ -84,9 +87,11 @@ public enum WordExamples {
         let lines = markdown.components(separatedBy: "\n").map { line -> String in
             let line = line.replacingOccurrences(of: "**", with: "").trimmingCharacters(in: .whitespaces)
             if line.isEmpty || line.hasPrefix("#") || line.hasPrefix("|") || line.contains("<") { return "\n" }
-            return line.replacingOccurrences(of: itemStart, with: "\n", options: .regularExpression) + (continues(line) ? "" : "\n")
+            return line.replacingOccurrences(of: itemStart, with: "\n", options: .regularExpression) + (continues(line) ? "" : labelEnd)
         }
-        return lines.joined().components(separatedBy: "\n").flatMap { paragraph -> [String] in
+        // « 広い居間⏎の天井 » : une ligne qui commence par un hiragana est toujours une suite.
+        let text = lines.joined().replacingOccurrences(of: labelEnd + "(?=[ぁ-ん])", with: "", options: .regularExpression).replacingOccurrences(of: labelEnd, with: "\n")
+        return text.components(separatedBy: "\n").flatMap { paragraph -> [String] in
             var sentences: [String] = [], current = ""
             for character in paragraph {
                 current.append(character)
