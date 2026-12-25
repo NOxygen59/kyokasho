@@ -47,6 +47,12 @@ class IPadUXTests(unittest.TestCase):
         self.assertIn("(error as? LocalAINotReady)?.errorDescription ??", popup)
         self.assertIn("forKey: wordKey) ?? ModelSpec.qwen35chat4b.id)", translator)
         self.assertIn("acquireIfFree(directory: directory)", translator)
+        # Deuxième demande pendant le chargement du modèle : elle attend, sans fausse alerte de mémoire.
+        self.assertIn("if status.loaded != directory, status.loading != directory {", translator)
+        self.assertEqual(popup.count("askTask = Task"), 0)
+        self.assertEqual(popup.count("run { [weak self] in"), 2)
+        self.assertIn("let task = Task { await previous?.value; await work() }", popup)
+        self.assertIn("guard round == kanjiRound else { return }", popup)
 
     def test_installing_a_dictionary_keeps_reading_and_translation(self):
         popup = (ROOT / "App/Dictionary/LookupPopup.swift").read_text()

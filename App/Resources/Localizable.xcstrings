@@ -1,6 +1,138 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Fenêtre du dictionnaire : des onglets pour le mot, ses kanji et ses exemples, une pastille par dictionnaire, et de petits boutons en haut.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fenêtre du dictionnaire : des onglets pour le mot, ses kanji et ses exemples, une pastille par dictionnaire, et de petits boutons en haut."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionary window: tabs for the word, its kanji and its examples, one pill per dictionary, and small buttons at the top."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词典窗口：单词、汉字和例句分标签页显示，每本词典一个按钮，顶部有小按钮。"
+          }
+        }
+      }
+    },
+    "Exemples : petits furigana, mots à toucher, source en petit, et jusqu'à trois phrases de ton livre, même si le mot y est conjugué.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exemples : petits furigana, mots à toucher, source en petit, et jusqu'à trois phrases de ton livre, même si le mot y est conjugué."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Examples: small furigana, tappable words, the source in small print, and up to three sentences from your book, even when the word is inflected."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例句：带小号假名注音，可点按单词，以小字标明来源，并附上你书中最多三个句子，即使该词有词形变化。"
+          }
+        }
+      }
+    },
+    "Menu « Traduire » : le texte entier est visible avant, avec Qwen, Hy-MT3 ou DeepL. Il traduit aussi l'explication d'un dictionnaire japonais, à télécharger dans le catalogue.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu « Traduire » : le texte entier est visible avant, avec Qwen, Hy-MT3 ou DeepL. Il traduit aussi l'explication d'un dictionnaire japonais, à télécharger dans le catalogue."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Translate” menu: the full text is shown first, with Qwen, Hy-MT3 or DeepL. It also translates the explanation from a Japanese dictionary, available in the catalog."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“翻译”菜单：翻译前可查看全文，可用 Qwen、Hy-MT3 或 DeepL；还能翻译日日词典的释义，该词典可在目录中下载。"
+          }
+        }
+      }
+    },
+    "Texte de la page : le zoom garde l'endroit visé, aux doigts comme au trackpad, avec ou sans furigana.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte de la page : le zoom garde l'endroit visé, aux doigts comme au trackpad, avec ou sans furigana."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page text: zooming keeps your place, with fingers or trackpad, with or without furigana."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面文本：无论用手指还是触控板、有无假名注音，缩放时都保持所指位置。"
+          }
+        }
+      }
+    },
+    "Traduction : les lignes ne sont plus collées, et des termes de charpente et d'escalier rejoignent le lexique de départ.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduction : les lignes ne sont plus collées, et des termes de charpente et d'escalier rejoignent le lexique de départ."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translation: lines no longer run together, and framing and staircase terms join the starting glossary."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "翻译：各行不再粘连，并在初始术语表中加入木结构和楼梯术语。"
+          }
+        }
+      }
+    },
+    "Chat sans livre : l'IA esquive moins les questions.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat sans livre : l'IA esquive moins les questions."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat without a book: the AI dodges questions less often."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无书聊天：AI 更少回避问题。"
+          }
+        }
+      }
+    },
     "Mot": {
       "localizations": {
         "fr": {
@@ -67508,28 +67640,6 @@
         }
       }
     },
-    "Fiche du dictionnaire : petits boutons en haut, étoile nommée, et un menu « Traduire » avec deux propositions de l'IA et DeepL.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fiche du dictionnaire : petits boutons en haut, étoile nommée, et un menu « Traduire » avec deux propositions de l'IA et DeepL."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dictionary card: small buttons at the top, a named star, and a “Translate” menu with two AI suggestions and DeepL."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "词典卡片：顶部小按钮、带名称的星标，以及“翻译”菜单，内含两个 AI 建议和 DeepL。"
-          }
-        }
-      }
-    },
     "Fiche : Retour revient à l'endroit où tu avais touché le mot. Appui long sur Retour : choisis un mot déjà ouvert.": {
       "localizations": {
         "fr": {
@@ -67548,28 +67658,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "卡片：返回会回到你点按该词的位置。长按返回可选择已打开的词。"
-          }
-        }
-      }
-    },
-    "Fiche : petits furigana au-dessus des exemples en japonais.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fiche : petits furigana au-dessus des exemples en japonais."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Card: small furigana above the Japanese examples."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "卡片：日语例句上方显示小号振假名。"
           }
         }
       }
@@ -67640,28 +67728,6 @@
         }
       }
     },
-    "Texte de la page sans furigana : pince pour l'agrandir.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Texte de la page sans furigana : pince pour l'agrandir."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Page text without furigana: pinch to enlarge it."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不带振假名的页面文本：双指张开即可放大。"
-          }
-        }
-      }
-    },
     "Cache nettoyé tout seul, une fois par jour au plus. Un livre à préparer de nouveau le dit à l'ouverture.": {
       "localizations": {
         "fr": {
@@ -67702,28 +67768,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "新的启动动画，以及设置中的贡献者页面。"
-          }
-        }
-      }
-    },
-    "Texte de la page : le zoom reste sous les doigts, la page ne remonte plus.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Texte de la page : le zoom reste sous les doigts, la page ne remonte plus."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Page text: zoom stays under your fingers; the page no longer jumps up."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "页面文本：缩放保持在手指位置，页面不再跳到上方。"
           }
         }
       }

@@ -154,17 +154,20 @@ final class LookupSession: ObservableObject {
         if case .kanji(let character) = tab { loadKanji(character) }
     }
 
+    /// Change quand les pages des kanji sont vidées : une réponse d'avant ne remplace pas la nouvelle.
+    private var kanjiRound = 0
+
     private func loadKanji(_ character: String) {
         guard shown.kanji[character] == nil else { return }
         shown.kanji[character] = .loading(character)
+        let round = kanjiRound
         Task {
-            if let kanji = await dictionary.kanji(character) {
-                shown.kanji[character] = .kanji(kanji)
-                dictionary.remember(.init(kind: .kanji, expression: character, reading: ""))
-            } else {
-                // Pas de dictionnaire de kanji : ce que les autres disent de ce caractère.
-                shown.kanji[character] = .terms(query: character, results: await dictionary.lookup(character))
-            }
+            let kanji = await dictionary.kanji(character)
+            // Pas de dictionnaire de kanji : ce que les autres disent de ce caractère.
+            let results = kanji == nil ? await dictionary.lookup(character) : []
+            guard round == kanjiRound else { return }
+            shown.kanji[character] = kanji.map(Page.kanji) ?? .terms(query: character, results: results)
+            if kanji != nil { dictionary.remember(.init(kind: .kanji, expression: character, reading: "")) }
         }
     }
 
@@ -224,6 +227,8 @@ final class LookupSession: ObservableObject {
     /// Propositions d'avant la demande en cours : l'arrêter les rend.
     private var askedChoices: [KeptWord.Choice] = []
     private var askTask: Task<Void, Never>?
+    /// Dernière demande d'une fiche, même fermée. Annulée pendant le chargement du modèle, elle ne finit qu'avec lui.
+    private static var lastTask: Task<Void, Never>?
     private var placesCache: [EnglishSenses.Place]?
     private var explanationsCache: [JapaneseExplanation]?
     /// Traductions d'explications et de phrases d'exemple, par texte japonais, tant que la fenêtre vit.
@@ -323,6 +328,15 @@ final class LookupSession: ObservableObject {
         askedText = nil
     }
 
+    /// Une demande attend la fin de la précédente : sinon le modèle encore en chargement passait pour un manque de mémoire,
+    /// ou pour une IA occupée si l'autre traducteur venait d'être choisi.
+    private func run(_ work: @escaping @MainActor () async -> Void) {
+        let previous = Self.lastTask
+        let task = Task { await previous?.value; await work() }
+        Self.lastTask = task
+        askTask = task
+    }
+
     /// Explication japonaise ou phrase d'exemple en français. Le même texte touché une seconde fois : demande arrêtée.
     func translate(_ text: String) {
         let running = askedText?.text == text
@@ -346,7 +360,7 @@ final class LookupSession: ObservableObject {
         }
         askedText = (text, before)
         texts[text] = .busy
-        askTask = Task { [weak self] in
+        run { [weak self] in
             do {
                 let answer = try await translator.french(of: text)
                 try Task.checkCancellation()
@@ -389,7 +403,7 @@ final class LookupSession: ObservableObject {
         let english = places.first { $0.sense == sense }?.question
         asked = sense
         french[sense] = .busy
-        askTask = Task { [weak self] in
+        run { [weak self] in
             do {
                 let answer = try await translator.frenchWords(word, english: english)
                 try Task.checkCancellation()
@@ -433,6 +447,7 @@ final class LookupSession: ObservableObject {
     /// Dictionnaire ajouté depuis la fiche vide : même mot, même lecture, traduction gardée.
     func refreshAfterInstall() {
         shown.kanji = [:]
+        kanjiRound += 1
         if case .kanji(let character) = tab { loadKanji(character) }
         guard !canGoBack else { return }
         switch stack.last {
@@ -548,6 +563,7 @@ final class LookupSession: ObservableObject {
         #endif
         stack = []
         shown = Shown()
+        kanjiRound += 1
         match = nil
     }
 

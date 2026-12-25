@@ -48,16 +48,43 @@ public enum WordExamples {
         return found
     }
 
-    /// Phrases d'un texte lu par l'IA (Markdown) qui contiennent `word` : ni titre, ni case de tableau, ni phrase trop longue.
+    /// Puce, numéro ou début de légende. « 2.4m » et « -5℃ » sont des mesures ; « ①は最も安全 » parle du numéro lui-même.
+    private static let itemStart = #"^([*•・※]\s*|-\s+|\d+[.)](?!\d)\s*|([①-⑳]|[(（][0-9A-Za-zア-ン]{1,2}[)）])\s*(?![はがをのとにで、（(）)])|(?=(図|表|写真)\s*\d))"#
+
+    /// Une ligne sans point est la suite d'une phrase si elle a une virgule ou finit par un kana (particule, verbe).
+    /// Sinon c'est une étiquette de figure (« 吊り戸車 ») : elle ne se colle pas à la phrase d'après.
+    private static func continues(_ line: String) -> Bool {
+        line.contains("、") || line.contains("を") || line.last.map { "はがをにでとのもへやて".contains($0) } == true
+    }
+
+    /// `word` est dans la phrase, tel quel ou conjugué : 塗った pour 塗る, 高く pour 高い.
+    static func has(_ word: String, in sentence: String) -> Bool {
+        if sentence.contains(word) { return true }
+        guard let ending = word.last, isKana(ending), word.contains(where: JapaneseText.isKanji) else { return false }
+        let stem = String(word.dropLast())
+        var rest = sentence[...]
+        while let found = rest.range(of: stem) {
+            // Un kana après le radical, pas de kanji avant : ni 塗装 pour 塗る, ni 出来ない pour 来る.
+            let inside = sentence[..<found.lowerBound].last.map(JapaneseText.isKanji) == true
+            let tail = inside ? "" : sentence[found.upperBound...].prefix(8).prefix(while: isKana)
+            for length in stride(from: tail.count, to: 0, by: -1)
+            where LanguageTransformer.japanese.transform(stem + tail.prefix(length)).contains(where: { $0.text == word }) { return true }
+            rest = sentence[found.upperBound...]
+        }
+        return false
+    }
+
+    private static func isKana(_ character: Character) -> Bool { ("\u{3041}"..."\u{309F}").contains(character) }
+
+    /// Phrases d'un texte lu par l'IA (Markdown) qui ont `word` : ni titre, ni case de tableau, ni phrase trop longue.
     public static func sentences(in markdown: String, with word: String) -> [String] {
-        guard !word.isEmpty, markdown.contains(word) else { return [] }
+        guard !word.isEmpty, has(word, in: markdown) else { return [] }
         // Un retour à la ligne coupe souvent la phrase d'un scan : les lignes d'un paragraphe sont réunies. Un titre, un
         // tableau ou une image les sépare ; une puce ou un numéro en commence un autre.
         let lines = markdown.components(separatedBy: "\n").map { line -> String in
             let line = line.replacingOccurrences(of: "**", with: "").trimmingCharacters(in: .whitespaces)
             if line.isEmpty || line.hasPrefix("#") || line.hasPrefix("|") || line.contains("<") { return "\n" }
-            // « 2.4m » et « -5℃ » sont des mesures, pas un numéro ni une puce.
-            return line.replacingOccurrences(of: #"^([*•・]\s*|-\s+|\d+[.)](?!\d)\s*)"#, with: "\n", options: .regularExpression)
+            return line.replacingOccurrences(of: itemStart, with: "\n", options: .regularExpression) + (continues(line) ? "" : "\n")
         }
         return lines.joined().components(separatedBy: "\n").flatMap { paragraph -> [String] in
             var sentences: [String] = [], current = ""
@@ -67,7 +94,7 @@ public enum WordExamples {
             }
             return sentences
         }
-        .filter { $0.contains(word) && (word.count + 3...120).contains($0.count) }
+        .filter { (word.count + 3...120).contains($0.count) && has(word, in: $0) }
     }
 
     /// Définition sans ses exemples.

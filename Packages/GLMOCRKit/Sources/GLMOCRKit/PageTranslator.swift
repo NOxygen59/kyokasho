@@ -104,7 +104,9 @@ public struct PageTranslator: Sendable {
     private func prepareTranslator() async throws -> URL {
         guard isAvailable else { throw OCRError.modelMissing(model.title) }
         let directory = store.directory(model)
-        if await GLMModel.shared.status().loaded != directory {
+        let status = await GLMModel.shared.status()
+        // Déjà en chargement pour une autre demande : la mémoire qu'il prend n'est pas à compter une seconde fois.
+        if status.loaded != directory, status.loading != directory {
             // Un modèle de lecture resté chargé sans travail rend d'abord sa mémoire, sinon elle compterait comme occupée.
             await GLMModel.shared.unloadIfIdle()
             if let free = PageVLMReader.availableMemory(), free < minimumFreeMemory {

@@ -145,17 +145,17 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
     public static let current = ReleaseNotes("1.8.6", "2026-12-25", published: false, String(localized: "Fiche du dictionnaire, chats libres et accueil", bundle: .main), added: [
-            String(localized: "Fiche du dictionnaire : petits boutons en haut, étoile nommée, et un menu « Traduire » avec deux propositions de l'IA et DeepL.", bundle: .main),
+            String(localized: "Fenêtre du dictionnaire : des onglets pour le mot, ses kanji et ses exemples, une pastille par dictionnaire, et de petits boutons en haut.", bundle: .main),
             String(localized: "Fiche : Retour revient à l'endroit où tu avais touché le mot. Appui long sur Retour : choisis un mot déjà ouvert.", bundle: .main),
-            String(localized: "Fiche : petits furigana au-dessus des exemples en japonais.", bundle: .main),
+            String(localized: "Exemples : petits furigana, mots à toucher, source en petit, et jusqu'à trois phrases de ton livre, même si le mot y est conjugué.", bundle: .main),
             String(localized: "Chat sans livre : plusieurs conversations générales, rangées en dossiers et sous-dossiers. Une recherche retrouve un ancien message.", bundle: .main),
             String(localized: "Accueil : un dossier s'ouvre dans un panneau, sans quitter la page. Le temps lu aujourd'hui est sous l'icône du tableau de bord.", bundle: .main),
             String(localized: "Tableau de bord réorganisé en trois onglets. Les mesures de performance sont dans les réglages.", bundle: .main),
-            String(localized: "Texte de la page sans furigana : pince pour l'agrandir.", bundle: .main),
+            String(localized: "Menu « Traduire » : le texte entier est visible avant, avec Qwen, Hy-MT3 ou DeepL. Il traduit aussi l'explication d'un dictionnaire japonais, à télécharger dans le catalogue.", bundle: .main),
             String(localized: "Cache nettoyé tout seul, une fois par jour au plus. Un livre à préparer de nouveau le dit à l'ouverture.", bundle: .main),
             String(localized: "Nouvelles animations de lancement, et une page Contributeurs dans les réglages.", bundle: .main),
         ], fixed: [
-            String(localized: "Texte de la page : le zoom reste sous les doigts, la page ne remonte plus.", bundle: .main),
+            String(localized: "Texte de la page : le zoom garde l'endroit visé, aux doigts comme au trackpad, avec ou sans furigana.", bundle: .main),
             String(localized: "Boutons comme Fermer ou Sélectionner : ils ont un fond et se voient mieux.", bundle: .main),
             String(localized: "Notes : les filtres s'ouvrent dans un volet aux couleurs du thème.", bundle: .main),
             String(localized: "Réglages : espaces réguliers entre les lignes.", bundle: .main),
@@ -165,6 +165,8 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
             String(localized: "Sauvegarde : elle dit s'il manque les dictionnaires ou des messages de chat, et garde alors tes anciennes sauvegardes.", bundle: .main),
             String(localized: "Ajout ou retrait de pages raté : plus de copies du PDF laissées, et le livre reste utilisable sans redémarrer l'app.", bundle: .main),
             String(localized: "Chat : relancer une question garde l'ancienne réponse tant que la nouvelle n'a rien écrit.", bundle: .main),
+            String(localized: "Traduction : les lignes ne sont plus collées, et des termes de charpente et d'escalier rejoignent le lexique de départ.", bundle: .main),
+            String(localized: "Chat sans livre : l'IA esquive moins les questions.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

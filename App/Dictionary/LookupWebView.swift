@@ -138,10 +138,12 @@ struct LookupWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
             Diagnostics.log("Échec navigation code=\((error as NSError).code)", "lookup-web")
+            if navigation === self.navigation { self.navigation = nil }
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             Diagnostics.log("Échec navigation provisoire code=\((error as NSError).code)", "lookup-web")
+            if navigation === self.navigation { self.navigation = nil }
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

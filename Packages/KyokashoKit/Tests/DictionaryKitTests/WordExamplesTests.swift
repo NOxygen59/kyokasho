@@ -55,6 +55,22 @@ final class WordExamplesTests: XCTestCase {
         XCTAssertEqual(WordExamples.sentences(in: "- 壁\n- 天井を張る。\n2. 天井を塗る。\n床の\n# 題\n天井は白い。", with: "天井"), ["天井を張る。", "天井を塗る。", "天井は白い。"])
     }
 
+    func testBookSentencesWithoutFigureLabels() {
+        func found(_ text: String) -> [String] { WordExamples.sentences(in: text, with: "天井") }
+        XCTAssertEqual(found("吊り戸車\nハンガーレール\n天井に吊る。"), ["天井に吊る。"])
+        XCTAssertEqual(found("(a) キッチン\nダイニング\n① 天井を張る。\n※天井は別。\n図2 天井の種類\n天井は白い。"), ["天井を張る。", "天井は別。", "天井は白い。"])
+        XCTAssertEqual(found("①は天井が高い。\n(a)、(b)とも天井が低い。"), ["①は天井が高い。", "(a)、(b)とも天井が低い。"])
+        XCTAssertEqual(found("一体式は輸送上、\n天井の大きさが\n制限される。"), ["一体式は輸送上、天井の大きさが制限される。"])
+    }
+
+    func testBookSentencesFindInflectedForms() {
+        XCTAssertEqual(WordExamples.sentences(in: "壁を塗った後で乾かす。\n塗装は別の工程。\n白く塗られている。", with: "塗る"), ["壁を塗った後で乾かす。", "白く塗られている。"])
+        XCTAssertEqual(WordExamples.sentences(in: "天井を高くする。\n高低差がある。", with: "高い"), ["天井を高くする。"])
+        XCTAssertEqual(WordExamples.sentences(in: "住宅を見学する。\n上から見た図。", with: "見る"), ["上から見た図。"])
+        XCTAssertEqual(WordExamples.sentences(in: "それは出来ない。\n冷温水が来ている。", with: "来る"), ["冷温水が来ている。"])
+        XCTAssertEqual(WordExamples.sentences(in: "これはすぐに終わる。", with: "すぐ"), ["これはすぐに終わる。"])
+    }
+
     func testShortNames() {
         XCTAssertEqual(DictionaryCatalog.shortName("JMdict (French) [2026-11-03]"), "JMdict français")
         XCTAssertEqual(DictionaryCatalog.shortName("Jitendex.org [2026-10-03]"), "Jitendex")
