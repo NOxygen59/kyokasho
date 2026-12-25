@@ -144,22 +144,23 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.8.5", "2026-12-23", published: false, String(localized: "Des kits pour lire, sans moteur à choisir", bundle: .main), added: [
-            String(localized: "Kit de base : lit le japonais et rend chaque mot touchable. Il s'installe et se supprime d'un seul bouton ; il n'y a plus de moteur à choisir.", bundle: .main),
-            String(localized: "Kit IA au choix, Rapide ou Complet : il relit les pages et propose des corrections. Complet remplace le nom Auto.", bundle: .main),
-            String(localized: "Premier lancement : l'app propose les kits avec leur taille, ou de continuer sans.", bundle: .main),
-            String(localized: "Panneau Texte : « Relire avec le kit ». Tes corrections restent, sauf si tu confirmes que tu veux les effacer.", bundle: .main),
-            String(localized: "Réglages d'un livre : « Utiliser le texte du PDF », à désactiver si ce texte est faux.", bundle: .main),
-            String(localized: "Mises à jour de dictionnaires : une barre montre l'avancement de toute la série.", bundle: .main),
-            String(localized: "Accueil compact : « Fermer » retire un livre de la reprise, « Autres livres » ouvre ou ferme la liste.", bundle: .main),
+    public static let current = ReleaseNotes("1.8.6", "2026-12-25", published: false, String(localized: "Fiche du dictionnaire, chats libres et accueil", bundle: .main), added: [
+            String(localized: "Fiche du dictionnaire : petits boutons en haut, étoile nommée, et un menu « Traduire » avec deux propositions de l'IA et DeepL.", bundle: .main),
+            String(localized: "Fiche : Retour revient à l'endroit où tu avais touché le mot. Appui long sur Retour : choisis un mot déjà ouvert.", bundle: .main),
+            String(localized: "Fiche : petits furigana au-dessus des exemples en japonais.", bundle: .main),
+            String(localized: "Chat sans livre : plusieurs conversations générales, rangées en dossiers et sous-dossiers. Une recherche retrouve un ancien message.", bundle: .main),
+            String(localized: "Accueil : un dossier s'ouvre dans un panneau, sans quitter la page. Le temps lu aujourd'hui est sous l'icône du tableau de bord.", bundle: .main),
+            String(localized: "Tableau de bord réorganisé en trois onglets. Les mesures de performance sont dans les réglages.", bundle: .main),
+            String(localized: "Texte de la page sans furigana : pince pour l'agrandir.", bundle: .main),
+            String(localized: "Cache nettoyé tout seul, une fois par jour au plus. Un livre à préparer de nouveau le dit à l'ouverture.", bundle: .main),
+            String(localized: "Nouvelles animations de lancement, et une page Contributeurs dans les réglages.", bundle: .main),
         ], fixed: [
-            String(localized: "Fenêtre de texte de la page : la dernière ligne n'est plus coupée, quel que soit le zoom.", bundle: .main),
-            String(localized: "Sous-pages des réglages : elles suivent la couleur du thème.", bundle: .main),
-            String(localized: "Accueil compact : les livres passent derrière le panneau, sans bande vide en bas.", bundle: .main),
-            String(localized: "Une page corrigée à la main reste la référence pour l'analyse, la vérification par l'IA, la recherche et l'export.", bundle: .main),
-            String(localized: "Kit Complet : le livre est lu par petits groupes de pages, sans recharger les deux IA à chaque page.", bundle: .main),
-        ], removed: [
-            String(localized: "Choix entre cinq moteurs de lecture et comparaison des moteurs. Les pages déjà lues restent.", bundle: .main),
+            String(localized: "Texte de la page : le zoom reste sous les doigts, la page ne remonte plus.", bundle: .main),
+            String(localized: "Boutons comme Fermer ou Sélectionner : ils ont un fond et se voient mieux.", bundle: .main),
+            String(localized: "Notes : les filtres s'ouvrent dans un volet aux couleurs du thème.", bundle: .main),
+            String(localized: "Réglages : espaces réguliers entre les lignes.", bundle: .main),
+            String(localized: "Soul Eater : le logo n'a plus de fond blanc.", bundle: .main),
+            String(localized: "IA locale : une lecture attend son tour au lieu d'échouer quand une autre est en cours.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

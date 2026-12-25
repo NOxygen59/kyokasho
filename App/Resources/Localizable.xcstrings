@@ -66979,6 +66979,358 @@
           }
         }
       }
+    },
+    "Fiche du dictionnaire, chats libres et accueil": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fiche du dictionnaire, chats libres et accueil"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionary card, free chats and home screen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词典卡片、自由聊天与主页"
+          }
+        }
+      }
+    },
+    "Fiche du dictionnaire : petits boutons en haut, étoile nommée, et un menu « Traduire » avec deux propositions de l'IA et DeepL.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fiche du dictionnaire : petits boutons en haut, étoile nommée, et un menu « Traduire » avec deux propositions de l'IA et DeepL."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionary card: small buttons at the top, a named star, and a “Translate” menu with two AI suggestions and DeepL."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词典卡片：顶部小按钮、带名称的星标，以及“翻译”菜单，内含两个 AI 建议和 DeepL。"
+          }
+        }
+      }
+    },
+    "Fiche : Retour revient à l'endroit où tu avais touché le mot. Appui long sur Retour : choisis un mot déjà ouvert.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fiche : Retour revient à l'endroit où tu avais touché le mot. Appui long sur Retour : choisis un mot déjà ouvert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card: Back returns to the place where you tapped the word. Long-press Back to choose a word you already opened."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡片：返回会回到你点按该词的位置。长按返回可选择已打开的词。"
+          }
+        }
+      }
+    },
+    "Fiche : petits furigana au-dessus des exemples en japonais.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fiche : petits furigana au-dessus des exemples en japonais."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card: small furigana above the Japanese examples."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡片：日语例句上方显示小号振假名。"
+          }
+        }
+      }
+    },
+    "Chat sans livre : plusieurs conversations générales, rangées en dossiers et sous-dossiers. Une recherche retrouve un ancien message.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat sans livre : plusieurs conversations générales, rangées en dossiers et sous-dossiers. Une recherche retrouve un ancien message."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat without a book: several general conversations, sorted into folders and subfolders. Search finds an old message."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无需书籍的聊天：可建立多个普通对话，并用文件夹和子文件夹整理。搜索可找到旧消息。"
+          }
+        }
+      }
+    },
+    "Accueil : un dossier s'ouvre dans un panneau, sans quitter la page. Le temps lu aujourd'hui est sous l'icône du tableau de bord.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accueil : un dossier s'ouvre dans un panneau, sans quitter la page. Le temps lu aujourd'hui est sous l'icône du tableau de bord."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home: a folder opens in a panel without leaving the page. Today's reading time is under the dashboard icon."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主页：文件夹在面板中打开，无需离开页面。今日阅读时间显示在仪表盘图标下方。"
+          }
+        }
+      }
+    },
+    "Tableau de bord réorganisé en trois onglets. Les mesures de performance sont dans les réglages.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tableau de bord réorganisé en trois onglets. Les mesures de performance sont dans les réglages."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dashboard reorganized into three tabs. Performance measurements are in Settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仪表盘重新分为三个标签页。性能数据移至设置。"
+          }
+        }
+      }
+    },
+    "Texte de la page sans furigana : pince pour l'agrandir.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte de la page sans furigana : pince pour l'agrandir."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page text without furigana: pinch to enlarge it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不带振假名的页面文本：双指张开即可放大。"
+          }
+        }
+      }
+    },
+    "Cache nettoyé tout seul, une fois par jour au plus. Un livre à préparer de nouveau le dit à l'ouverture.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache nettoyé tout seul, une fois par jour au plus. Un livre à préparer de nouveau le dit à l'ouverture."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache cleaned automatically, at most once a day. A book that must be prepared again says so when it opens."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缓存自动清理，每天最多一次。需要重新准备的书会在打开时提示。"
+          }
+        }
+      }
+    },
+    "Nouvelles animations de lancement, et une page Contributeurs dans les réglages.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelles animations de lancement, et une page Contributeurs dans les réglages."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New launch animations, and a Contributors page in Settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新的启动动画，以及设置中的贡献者页面。"
+          }
+        }
+      }
+    },
+    "Texte de la page : le zoom reste sous les doigts, la page ne remonte plus.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte de la page : le zoom reste sous les doigts, la page ne remonte plus."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page text: zoom stays under your fingers; the page no longer jumps up."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面文本：缩放保持在手指位置，页面不再跳到上方。"
+          }
+        }
+      }
+    },
+    "Boutons comme Fermer ou Sélectionner : ils ont un fond et se voient mieux.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boutons comme Fermer ou Sélectionner : ils ont un fond et se voient mieux."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buttons such as Close or Select have a background and are easier to see."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“关闭”“选择”等按钮带有背景，更加醒目。"
+          }
+        }
+      }
+    },
+    "Notes : les filtres s'ouvrent dans un volet aux couleurs du thème.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes : les filtres s'ouvrent dans un volet aux couleurs du thème."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes: filters open in a pane that uses the theme colors."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "笔记：筛选器在采用主题颜色的面板中打开。"
+          }
+        }
+      }
+    },
+    "Réglages : espaces réguliers entre les lignes.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages : espaces réguliers entre les lignes."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings: even spacing between rows."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置：各行间距一致。"
+          }
+        }
+      }
+    },
+    "Soul Eater : le logo n'a plus de fond blanc.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soul Eater : le logo n'a plus de fond blanc."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soul Eater: the logo no longer has a white background."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soul Eater：标志不再有白色背景。"
+          }
+        }
+      }
+    },
+    "IA locale : une lecture attend son tour au lieu d'échouer quand une autre est en cours.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IA locale : une lecture attend son tour au lieu d'échouer quand une autre est en cours."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local AI: a reading waits its turn instead of failing when another one is running."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地 AI：另一项读取进行时会排队等待，而不再失败。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

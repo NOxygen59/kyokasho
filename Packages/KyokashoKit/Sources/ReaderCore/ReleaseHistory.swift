@@ -9,6 +9,24 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidate 1.8.5 (138), non publiée, recette iPad du 24/12/2026 : 14 points OK.
+        ReleaseNotes("1.8.5", "2026-12-23", published: false, String(localized: "Des kits pour lire, sans moteur à choisir", bundle: .main), added: [
+                String(localized: "Kit de base : lit le japonais et rend chaque mot touchable. Il s'installe et se supprime d'un seul bouton ; il n'y a plus de moteur à choisir.", bundle: .main),
+                String(localized: "Kit IA au choix, Rapide ou Complet : il relit les pages et propose des corrections. Complet remplace le nom Auto.", bundle: .main),
+                String(localized: "Premier lancement : l'app propose les kits avec leur taille, ou de continuer sans.", bundle: .main),
+                String(localized: "Panneau Texte : « Relire avec le kit ». Tes corrections restent, sauf si tu confirmes que tu veux les effacer.", bundle: .main),
+                String(localized: "Réglages d'un livre : « Utiliser le texte du PDF », à désactiver si ce texte est faux.", bundle: .main),
+                String(localized: "Mises à jour de dictionnaires : une barre montre l'avancement de toute la série.", bundle: .main),
+                String(localized: "Accueil compact : « Fermer » retire un livre de la reprise, « Autres livres » ouvre ou ferme la liste.", bundle: .main),
+            ], fixed: [
+                String(localized: "Fenêtre de texte de la page : la dernière ligne n'est plus coupée, quel que soit le zoom.", bundle: .main),
+                String(localized: "Sous-pages des réglages : elles suivent la couleur du thème.", bundle: .main),
+                String(localized: "Accueil compact : les livres passent derrière le panneau, sans bande vide en bas.", bundle: .main),
+                String(localized: "Une page corrigée à la main reste la référence pour l'analyse, la vérification par l'IA, la recherche et l'export.", bundle: .main),
+                String(localized: "Kit Complet : le livre est lu par petits groupes de pages, sans recharger les deux IA à chaque page.", bundle: .main),
+            ], removed: [
+                String(localized: "Choix entre cinq moteurs de lecture et comparaison des moteurs. Les pages déjà lues restent.", bundle: .main),
+            ]),
         // Candidate 1.8.4 (137), non publiée, recette iPad du 23/12/2026 : 12 points OK.
         ReleaseNotes("1.8.4", "2026-12-22", published: false, String(localized: "Lecture et dictionnaire sur iPad", bundle: .main), added: [
                 String(localized: "Retrouve la visite complète et les kits pour lire des pages scannées dans les réglages.", bundle: .main),
