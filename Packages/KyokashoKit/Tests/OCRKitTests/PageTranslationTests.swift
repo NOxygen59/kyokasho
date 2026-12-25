@@ -17,9 +17,18 @@ final class PageTranslationTests: XCTestCase {
         XCTAssertEqual(PageTranslation.mended("(a) スカーフ\nジョイント\n\n(b) フックドスカーフ\nジョイント"), "(a) スカーフジョイント\n\n(b) フックドスカーフジョイント")
         XCTAssertEqual(PageTranslation.mended("50cm以上の\n不燃材の仕上げの\n下がり壁"), "50cm以上の不燃材の仕上げの下がり壁")
         // Étiquettes séparées, liste, tableau, titre suivant : rien ne bouge.
-        for text in ["小屋梁\n軒桁\n垂木", "(a) 床\n(b) 壁", "(a) 床\n壁\n柱", "住宅の\n<table><tr><td>の</td></tr></table>", "壁の\n# 床", "図の\n\n床"] {
+        for text in ["小屋梁\n軒桁\n垂木", "(a) 床\n(b) 壁", "(a) 床\n壁\n柱", "住宅の\n<table><tr><td>の</td></tr></table>", "壁の\n# 床", "図の\n\n床", "(a) 居間\n食堂", "もの\n床",
+                     "床の\n●壁", "床の\n※注意", "壁の\n図6-1 平面図"] {
             XCTAssertEqual(PageTranslation.mended(text), text)
         }
+    }
+
+    /// Aucune ligne traduite : la page reçue revient intacte, l'appelant voit qu'il n'y a pas de traduction à garder.
+    func testNothingTranslatedGivesBackThePage() async throws {
+        let page = "50cm以上の\n下がり壁"
+        let out = try await PageTranslation.translate(page) { _, _ in nil }
+        XCTAssertEqual(out.text, page)
+        XCTAssertGreaterThan(out.untranslated, 0)
     }
 
     func testLayoutNeverReachesTheModel() async throws {

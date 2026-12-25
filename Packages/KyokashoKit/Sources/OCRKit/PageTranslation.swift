@@ -38,6 +38,8 @@ public enum PageTranslation {
                 if let row = rows[k], !row.isEmpty { known[line] = row } else { untranslated += 1 }
             }
         }
+        // Rien de traduit : la page reçue, telle quelle. Réunies, ses lignes passeraient pour une traduction.
+        if known.isEmpty { return Output(text: markdown, untranslated: untranslated) }
         let text = parts.map { part in
             guard !part.isLayout, let translated = known[trimmed(part.text)] else { return part.text }
             return part.text.replacingOccurrences(of: trimmed(part.text), with: translated)
@@ -69,16 +71,16 @@ public enum PageTranslation {
 
     /// Expression coupée par un retour à la ligne : réunie, sinon chaque moitié est traduite seule (« (a) スカーフ / ジョイント »
     /// donnait « Assemblage en chevron / Joint »). Seulement les coupures sûres : ligne finie par « の » ou « ・ », ou
-    /// étiquette « (a) » courte suivie d'une seule ligne.
+    /// étiquette « (a) » en katakana, coupée entre deux katakana et suivie d'une seule ligne.
     static func mended(_ markdown: String) -> String {
         let lines = markdown.components(separatedBy: "\n")
         func matches(_ line: String, _ pattern: String) -> Bool { line.range(of: pattern, options: .regularExpression) != nil }
         var out: [String] = []
         for (i, line) in lines.enumerated() {
             let blankBefore = i < 2 || lines[i - 2].isEmpty, blankAfter = i + 1 == lines.count || lines[i + 1].isEmpty
-            if let last = out.last, isJapanese(line), !matches(line, #"^\s*([-*#<|・•]|[(（]\w[)）]|[①-⑳]|\d+[.)])"#), !matches(last, #"^\s*[<|]"#),
-               matches(last, "[ぁ-ヺ一-鿿々][の・]$")
-                || (blankBefore && blankAfter && last.count <= 20 && line.count <= 20 && matches(last, #"^[(（]\w[)）].*[ぁ-ヺー一-鿿々]$"#) && !matches(line, "[。、]$")) {
+            if let last = out.last, isJapanese(line), !matches(line, #"^\s*([-*#<|・•●○◎■□◆◇▶※＊]|[(（]\w[)）]|[①-⑳]|\d+[.)]|[図表写]\s*\d)"#), !matches(last, #"^\s*[<|]"#),
+               matches(last, "[ぁ-ヺ一-鿿々][の・]$") && !matches(last, "もの$")
+                || (blankBefore && blankAfter && last.count <= 20 && line.count <= 20 && matches(last, #"^[(（]\w[)）].*[ァ-ヺー]$"#) && matches(line, "^[ァ-ヺー]") && !matches(line, "[。、]$")) {
                 out[out.count - 1] = last + line
             } else {
                 out.append(line)

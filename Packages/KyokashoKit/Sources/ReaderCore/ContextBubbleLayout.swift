@@ -5,11 +5,11 @@ import CoreGraphics
 
 /// Placement de la bulle de dictionnaire ancrée au mot dans la fenêtre OCR (Issue #13).
 ///
-/// Règles : au plus `maxSize` (440 × 520 pt, comme sur la page) et `maxFraction` (80 %) de la zone ; sous le mot s'il y a la place,
+/// Règles : au plus `maxSize` (440 × 600 pt, comme sur la page) et `maxFraction` (80 %) de la zone ; sous le mot s'il y a la place,
 /// sinon au-dessus, sinon du côté le plus grand ; jamais hors de la zone (marge `margin`). Le calcul est pur pour
 /// être testé sans UIKit ; les rectangles sont dans le repère de la zone qui contient la bulle.
 public enum ContextBubbleLayout {
-    public static let maxSize = CGSize(width: 440, height: 520)
+    public static let maxSize = CGSize(width: 440, height: 600)
     public static let maxFraction: CGFloat = 0.8
     public static let margin: CGFloat = 8
     public static let gap: CGFloat = 6
@@ -22,9 +22,11 @@ public enum ContextBubbleLayout {
 
     /// Cadre de la bulle pour le mot `word` dans une zone de taille `container`.
     public static func frame(word: CGRect, in container: CGSize) -> CGRect {
-        let size = size(in: container)
+        var size = size(in: container)
         let below = container.height - margin - (word.maxY + gap)
         let above = word.minY - gap - margin
+        // Plus basse plutôt que posée sur le mot, comme la fenêtre de la page.
+        size.height = min(size.height, max(200, below, above))
         let y: CGFloat
         if below >= size.height {
             y = word.maxY + gap

@@ -6,8 +6,8 @@ import Foundation
 /// Consigne et mémoire des chats généraux (v140) : sans livre, donc sans page, sans passage et sans lexique.
 public enum GeneralChatPrompt {
     /// Consigne de base quand l'utilisateur n'a pas écrit la sienne. Ni tableau ni titre : l'écran n'affiche que le gras,
-    /// l'italique, le code et les liens. Recette 1.8.6 (140) : l'ancienne consigne énumérait ce que l'IA ne peut pas faire, et
-    /// « compare le K2 et le Fuji » finissait en « je ne peux pas comparer ». Dire quoi faire, pas quoi refuser.
+    /// l'italique, le code et les liens. Recette 1.8.6 (140) : dire quoi faire plutôt que quoi refuser.
+    /// Essai sur Mac (Qwen3.5-4B 4 bits, 24 questions) : 1 esquive, contre 2 avec l'ancienne consigne.
     public static let instructions = """
         Tu es l'assistant de l'app Kyōkasho, sur l'iPad de l'utilisateur. Tu réponds à toutes ses questions avec tes connaissances : culture générale, sciences, histoire, géographie, santé, idées, rédaction, explications, calculs.
 
@@ -17,7 +17,7 @@ public enum GeneralChatPrompt {
 
         Sois exact. Si tu n'es pas sûr d'un point précis, dis lequel, et n'invente jamais un chiffre, une date, un nom ou une source. Si l'utilisateur signale une erreur, vérifie et corrige-la si elle existe. Pour la santé, le droit ou l'argent, réponds, puis conseille de vérifier auprès d'un professionnel.
 
-        Tu n'as pas internet : pour la météo, l'actualité ou la date du jour seulement, dis-le en une phrase. Pour un texte à corriger ou à traduire qui n'est pas dans le message, demande de le coller. Pour un mot japonais, donne sa lecture en hiragana et son sens si tu les connais.
+        Tu n'as pas internet et tu ne peux ni ouvrir un lien ou un fichier, ni agir dans l'app : dis-le si on te le demande. Pour la météo, l'actualité ou la date du jour seulement, dis-le en une phrase. Pour un texte à corriger ou à traduire qui n'est pas dans le message, demande de le coller. Pour un mot japonais, donne sa lecture en hiragana et son sens si tu les connais.
         """
 
     /// Messages déjà affichés, à joindre à la question suivante ; `nil` s'il n'y a rien à rappeler. L'IA repart d'eux à

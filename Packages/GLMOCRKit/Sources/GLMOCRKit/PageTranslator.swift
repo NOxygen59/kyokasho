@@ -21,10 +21,13 @@ public struct PageTranslator: Sendable {
         pick(UserDefaults.standard.string(forKey: key)) { ModelStore.shared.isInstalled($0) }.map { PageTranslator(model: $0) }
     }
 
-    /// Traduction d'un mot : Qwen3.5 4B, choisi par NOxygen59 (22/12/2026), sinon le traducteur installé.
-    /// Le réglage « Traducteur » ne concerne que les pages.
+    /// Traducteur de la fiche d'un mot, choisi dans la fiche elle-même.
+    public static let wordKey = "ai.wordTranslator"
+
+    /// Traduction d'un mot : celui choisi dans la fiche ; au départ Qwen3.5 4B (NOxygen59, 22/12/2026) ; sinon celui qui est
+    /// installé. Le réglage « Traducteur » ne concerne que les pages.
     public static var forWord: PageTranslator? {
-        pick(ModelSpec.qwen35chat4b.id) { ModelStore.shared.isInstalled($0) }.map { PageTranslator(model: $0) }
+        pick(UserDefaults.standard.string(forKey: wordKey) ?? ModelSpec.qwen35chat4b.id) { ModelStore.shared.isInstalled($0) }.map { PageTranslator(model: $0) }
     }
 
     static func pick(_ choice: String?, installed: (ModelSpec) -> Bool) -> ModelSpec? {
@@ -64,14 +67,14 @@ public struct PageTranslator: Sendable {
         ("畳", "tatami"), ("押入れ", "placard japonais (oshiire)"), ("縁側", "véranda (engawa)"),
         // Recette 1.8.6 (140) : étiquettes des figures (charpente, assemblages, escalier). Sans contexte, Hy-MT3 rendait
         // 小屋梁 par « poutre de la cabane » et スカーフジョイント par « joint à écharpe ».
-        ("小屋梁", "entrait (poutre de toit)"), ("軒桁", "sablière"), ("垂木", "chevron"), ("母屋", "panne"), ("棟木", "panne faîtière"),
-        ("窓台", "appui de fenêtre"), ("胴差し", "lisse intermédiaire (dōzashi)"), ("通し柱", "poteau continu"),
-        ("大引", "lambourde principale (ōbiki)"), ("根太", "solive"), ("土台", "lisse basse"),
+        ("小屋梁", "entrait (poutre de toit)"), ("軒桁", "sablière"), ("垂木", "chevron"), ("母屋桁", "panne"), ("棟木", "panne faîtière"),
+        ("窓台", "appui de fenêtre"), ("胴差し", "sablière d'étage (dōzashi)"), ("通し柱", "poteau continu"),
+        ("大引", "lambourde principale (ōbiki)"), ("大引出し", "grand tiroir"), ("根太", "solive"), ("土台", "lisse basse"),
         ("火打ち土台", "aisselier horizontal de lisse basse"), ("火打土台", "aisselier horizontal de lisse basse"),
         ("火打梁", "aisselier horizontal"), ("筋かい", "contreventement en diagonale"), ("アンカーボルト", "boulon d'ancrage"),
         ("羽子板ボルト", "boulon à platine (hagoita)"), ("コーチボルト", "tire-fond"),
         ("スカーフジョイント", "joint à sifflet"), ("フィンガージョイント", "joint à entures multiples"),
-        ("集成材", "bois lamellé-collé"), ("単板積層材", "lamibois (LVL)"), ("合板", "contreplaqué"),
+        ("集成材", "bois lamellé-collé"), ("単板積層材", "lamibois (LVL)"), ("合板", "contreplaqué"), ("複合板", "panneau composite"), ("接合板", "plaque d'assemblage"),
         ("石膏ボード", "plaque de plâtre"), ("石こうボード", "plaque de plâtre"), ("プラスターボード", "plaque de plâtre"),
         ("デッキプレート", "bac acier"), ("合成スラブ", "dalle mixte"), ("巾木", "plinthe"), ("幅木", "plinthe"),
         ("踏面", "giron"), ("踏み面", "giron"), ("蹴上げ", "hauteur de marche"), ("蹴上", "hauteur de marche"),
@@ -116,6 +119,28 @@ public struct PageTranslator: Sendable {
     /// Un mot français d'après le sens anglais, un autre d'après le mot japonais seul : NOxygen59 choisit (AV-UX-C-17).
     /// Les deux dans le même chargement. `nil` : pas de sens anglais, ou réponse inutilisable.
     public func frenchWords(_ word: JapaneseHeadword, english sense: String?) async throws -> (english: String?, japanese: String?) {
+        try await whileFree { container in
+            let parameters = GenerateParameters(maxTokens: 32, temperature: 0)
+            var english: String?
+            if let sense { english = try await Self.answer(JapaneseHeadword.question(english: sense), parameters: parameters, container: container) }
+            try Task.checkCancellation()
+            let japanese = try await Self.answer(word.question, parameters: parameters, container: container)
+            return (english.flatMap(JapaneseHeadword.phrase), japanese.flatMap(JapaneseHeadword.phrase))
+        }
+    }
+
+    /// Texte court de la fiche (explication japonaise, phrase d'exemple) en français. `nil` : réponse coupée ou vide.
+    public func french(of text: String) async throws -> String? {
+        try await whileFree { container in
+            let question = PageTranslation.prompt(text, numbered: false, into: TranslationLanguage.french.englishName, glossary: [], official: official)
+            let parameters = GenerateParameters(maxTokens: min(1500, text.count * 4 + 128), temperature: 0, repetitionPenalty: official ? 1.05 : nil)
+            let answer = try await Self.answer(question, parameters: parameters, container: container)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return answer?.isEmpty == false ? answer : nil
+        }
+    }
+
+    /// Charge le modèle s'il est libre, puis le rend : une question de la fiche ne coupe jamais une analyse.
+    private func whileFree<Answer>(_ ask: (ModelContainer) async throws -> Answer) async throws -> Answer {
         try Task.checkCancellation()
         // Vérifié avant la mémoire : pendant une analyse, « Ferme les autres apps » serait un mauvais conseil.
         try await GLMModel.shared.requireFree(for: store.directory(model))
@@ -124,13 +149,9 @@ public struct PageTranslator: Sendable {
         let container = try await GLMModel.shared.acquireIfFree(directory: directory)
         do {
             try Task.checkCancellation()
-            let parameters = GenerateParameters(maxTokens: 32, temperature: 0)
-            var english: String?
-            if let sense { english = try await Self.answer(JapaneseHeadword.question(english: sense), parameters: parameters, container: container) }
-            try Task.checkCancellation()
-            let japanese = try await Self.answer(word.question, parameters: parameters, container: container)
+            let answer = try await ask(container)
             await GLMModel.shared.release()
-            return (english.flatMap(JapaneseHeadword.phrase), japanese.flatMap(JapaneseHeadword.phrase))
+            return answer
         } catch {
             await GLMModel.shared.release()
             throw error

@@ -38,11 +38,13 @@ final class AILayoutTests: XCTestCase {
 
     /// Recette 1.8.6 (140), page 28 du manuel : « Assemblage en chevron » et « Joint » s'affichaient « chevronJoint ».
     func testTranslatedLinesAreNeverGlued() {
-        XCTAssertEqual(AILayout.blocks("(a) Assemblage en chevron\nJoint"), [.paragraph("(a) Assemblage en chevron\nJoint")])
-        XCTAssertEqual(AILayout.blocks("Rampe\nNez de marche\nPont"), [.paragraph("Rampe\nNez de marche\nPont")])
-        XCTAssertEqual(AILayout.blocks("on installe\nun palier."), [.paragraph("on installe un palier.")])
+        XCTAssertEqual(AILayout.blocks("(a) Assemblage en chevron\nJoint", latin: true), [.paragraph("(a) Assemblage en chevron\nJoint")])
+        XCTAssertEqual(AILayout.blocks("Rampe\nNez de marche\nPont", latin: true), [.paragraph("Rampe\nNez de marche\nPont")])
+        XCTAssertEqual(AILayout.blocks("on installe\nun palier.", latin: true), [.paragraph("on installe un palier.")])
         XCTAssertEqual(AILayout.blocks("木材を\n接着する。\n次"), [.paragraph("木材を接着する。次")])
-        XCTAssertEqual(AILayout.blocks("墙壁\n地板"), [.paragraph("墙壁地板")])
+        XCTAssertEqual(AILayout.blocks("porte-\nfenêtre à l’\nest", latin: true), [.paragraph("porte-fenêtre à l’est")])
+        // Le japonais ne change pas, même entre chiffres et lettres.
+        XCTAssertEqual(AILayout.blocks("幅は1200\nmm以上、鉄骨造S\nRC造"), [.paragraph("幅は1200mm以上、鉄骨造SRC造")])
     }
 
     /// 16/12/2026, page 138 du manuel : « ○読書<br>○化粧 » s'affichait collé sur une ligne.

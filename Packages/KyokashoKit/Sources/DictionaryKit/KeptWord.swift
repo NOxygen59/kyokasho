@@ -126,16 +126,20 @@ public enum EnglishSenses {
         return places
     }
 
-    /// Sens à montrer dans le menu, avec leur rang : deux dictionnaires qui disent la même chose (JMdict et Jitendex) ne font
-    /// qu'une ligne. Celle qui porte un mot déjà gardé passe devant, pour qu'il reste visible.
-    public static func distinct(_ places: [Place], kept: (KeptWord.Sense) -> Bool) -> [(index: Int, place: Place)] {
+    /// Sens à montrer dans le menu : deux dictionnaires qui disent la même chose (JMdict et Jitendex) ne font qu'une ligne.
+    /// Toutes celles qui portent un mot gardé restent : on doit pouvoir le retirer.
+    public static func distinct(_ places: [Place], kept: (KeptWord.Sense) -> Bool) -> [Place] {
         func glosses(_ place: Place) -> [String] {
             let list = place.question.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
             return [place.sense.reading] + Set(list.prefix(4)).sorted()
         }
         return Dictionary(grouping: places.enumerated(), by: { glosses($0.element) }).values
-            .compactMap { same in (same.first { kept($0.element.sense) } ?? same.first).map { (same[0].offset, $0.element) } }
-            .sorted { $0.0 < $1.0 }.map { (index: $0.0, place: $0.1) }
+            .sorted { $0[0].offset < $1[0].offset }
+            .flatMap { same in
+                var seen: Set<KeptWord.Sense> = []
+                let mine = same.map(\.element).filter { kept($0.sense) && seen.insert($0.sense).inserted }
+                return mine.isEmpty ? [same[0].element] : mine
+            }
     }
 
     /// Sens anglais d'un kanji : un seul, celui du premier dictionnaire anglais. Le mot gardé reste rattaché au kanji

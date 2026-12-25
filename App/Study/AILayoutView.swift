@@ -203,7 +203,7 @@ struct AILayoutView: View {
     /// Chaque élément de premier niveau porte `data-b` (indice du bloc Markdown) : repère commun aux deux langues.
     static func body(_ markdown: String, furigana: Bool, french: Bool = false, dictionary: DictionaryModel,
                      url: URL, page: Int) async -> String {
-        let blocks = AILayout.blocks(markdown)
+        let blocks = AILayout.blocks(markdown, latin: french)
         func text(_ s: String) async -> String {
             // Traduction : pas de dictionnaire japonais au toucher. En français, chaque mot ouvre sa définition dans le
             // dictionnaire français → français (PLAN-DICO-FR-001) ; une autre langue reste du texte simple.

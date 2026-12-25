@@ -24,7 +24,7 @@ public enum AILayout {
         public var header = false
     }
 
-    public static func blocks(_ markdown: String) -> [Block] {
+    public static func blocks(_ markdown: String, latin: Bool = false) -> [Block] {
         var text = markdown.replacingOccurrences(of: "\r\n", with: "\n")
         // 1. Tableaux et figures sortis à part (ils peuvent tenir sur plusieurs lignes), remplacés par des repères.
         var tables: [[[Cell]]] = []
@@ -40,7 +40,7 @@ public enum AILayout {
         var paragraph: [String] = []
         var items: [String] = []
         func flush() {
-            if !paragraph.isEmpty { out.append(.paragraph(joined(paragraph))); paragraph = [] }
+            if !paragraph.isEmpty { out.append(.paragraph(latin ? Self.latin(paragraph) : paragraph.joined())); paragraph = [] }
             if !items.isEmpty { out.append(.list(items)); items = [] }
         }
         for raw in text.components(separatedBy: "\n") {
@@ -63,7 +63,7 @@ public enum AILayout {
                 continue
             }
             if let m = line.range(of: #"^([-*•・]|\d+[.)])\s+"#, options: .regularExpression) {
-                if !paragraph.isEmpty { out.append(.paragraph(joined(paragraph))); paragraph = [] }
+                if !paragraph.isEmpty { out.append(.paragraph(latin ? Self.latin(paragraph) : paragraph.joined())); paragraph = [] }
                 let item = inline(String(line[m.upperBound...]))
                 if !item.isEmpty { items.append(item) }
                 continue
@@ -76,13 +76,12 @@ public enum AILayout {
         return out
     }
 
-    /// Lignes voisines d'un paragraphe. Japonais : rien entre elles. Français ou anglais : une espace ; une ligne courte
-    /// suivie d'une majuscule est une étiquette de figure et reste sur sa ligne (sinon « chevron » + « Joint » se collaient).
-    static func joined(_ lines: [String]) -> String {
-        // Ponctuation, kana, kanji et pleine chasse : le japonais et le chinois s'écrivent sans espace.
-        func spaced(_ c: Character?) -> Bool { c.map { !("\u{3000}"..."\u{9FFF}" ~= $0 || "\u{FF00}"..."\u{FFEF}" ~= $0) } ?? false }
-        return zip(lines, lines.dropFirst()).reduce(lines.first ?? "") { text, pair in
-            guard spaced(pair.0.last), spaced(pair.1.first) else { return text + pair.1 }
+    /// Lignes voisines d'une traduction en lettres latines : une espace, rien après un trait d'union ou une apostrophe ; une
+    /// ligne courte suivie d'une majuscule est une étiquette de figure et reste sur sa ligne (sinon « chevron » + « Joint »
+    /// se collaient).
+    static func latin(_ lines: [String]) -> String {
+        zip(lines, lines.dropFirst()).reduce(lines.first ?? "") { text, pair in
+            if let last = pair.0.last, "-’'".contains(last) { return text + pair.1 }
             let label = pair.0.count < 60 && pair.0.last?.isPunctuation != true && pair.1.first?.isUppercase == true
             return text + (label ? "\n" : " ") + pair.1
         }
