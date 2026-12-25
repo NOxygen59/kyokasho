@@ -78,7 +78,8 @@ struct TextPinch: UIViewRepresentable {
                 hold(gesture.location(in: outer), in: outer)
             case .changed:
                 // Un doigt levé avant l'autre : le centre saute sur le doigt restant, on garde le dernier à deux doigts.
-                guard gesture.numberOfTouches >= 2 else { return }
+                // Trackpad : aucun doigt compté, le centre est le pointeur.
+                guard gesture.numberOfTouches != 1 else { return }
                 viewport = gesture.location(in: outer).y - outer.contentOffset.y
                 let new = PanelScroll.textScale(start: startScale, pinch: gesture.scale)
                 if new != scale { scale = new; onScale(new) }

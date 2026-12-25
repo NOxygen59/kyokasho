@@ -424,7 +424,8 @@ struct RubyWebView: UIViewRepresentable {
             switch gesture.state {
             case .began, .changed:
                 // Un doigt levé avant l'autre : le centre saute sur le doigt restant, on garde le dernier à deux doigts.
-                guard gesture.numberOfTouches >= 2, let outer = Self.enclosingScrollView(of: web) else { return }
+                // Trackpad : aucun doigt compté (`UIApplicationSupportsIndirectInputEvents`), le centre est le pointeur.
+                guard gesture.numberOfTouches != 1, let outer = Self.enclosingScrollView(of: web) else { return }
                 if gesture.state == .began {
                     zoomAnchor = (gesture.location(in: web.scrollView).y / max(web.scrollView.zoomScale, 0.01), 0, nil)
                 }

@@ -19,7 +19,7 @@ public enum PageTranslation {
 
     /// `ask(texte, numéroté)` rend la réponse du modèle, ou `nil` si elle est coupée. Une annulation doit lever une erreur.
     public static func translate(_ markdown: String, ask: (String, Bool) async throws -> String?) async throws -> Output {
-        let parts = split(markdown)
+        let parts = split(mended(markdown))
         var known: [String: String] = [:], untranslated = 0
         for group in groups(unique(parts.filter { !$0.isLayout && isJapanese($0.text) }.map { trimmed($0.text) })) {
             var rows: [String?]
@@ -67,9 +67,29 @@ public enum PageTranslation {
 
     // MARK: - Étapes
 
+    /// Expression coupée par un retour à la ligne : réunie, sinon chaque moitié est traduite seule (« (a) スカーフ / ジョイント »
+    /// donnait « Assemblage en chevron / Joint »). Seulement les coupures sûres : ligne finie par « の » ou « ・ », ou
+    /// étiquette « (a) » courte suivie d'une seule ligne.
+    static func mended(_ markdown: String) -> String {
+        let lines = markdown.components(separatedBy: "\n")
+        func matches(_ line: String, _ pattern: String) -> Bool { line.range(of: pattern, options: .regularExpression) != nil }
+        var out: [String] = []
+        for (i, line) in lines.enumerated() {
+            let blankBefore = i < 2 || lines[i - 2].isEmpty, blankAfter = i + 1 == lines.count || lines[i + 1].isEmpty
+            if let last = out.last, isJapanese(line), !matches(line, #"^\s*([-*#<|・•]|[(（]\w[)）]|[①-⑳]|\d+[.)])"#), !matches(last, #"^\s*[<|]"#),
+               matches(last, "[ぁ-ヺ一-鿿々][の・]$")
+                || (blankBefore && blankAfter && last.count <= 20 && line.count <= 20 && matches(last, #"^[(（]\w[)）].*[ぁ-ヺー一-鿿々]$"#) && !matches(line, "[。、]$")) {
+                out[out.count - 1] = last + line
+            } else {
+                out.append(line)
+            }
+        }
+        return out.joined(separator: "\n")
+    }
+
     struct Part: Equatable { var text: String; var isLayout: Bool }
 
-    /// Découpe sans perte : `parts.map(\.text).joined()` redonne la page.
+    /// Découpe sans perte : `parts.map(\.text).joined()` redonne la page reçue.
     static func split(_ markdown: String) -> [Part] {
         guard let marks = try? NSRegularExpression(pattern: #"<[^>]*>|^#+[ \t]*|^[ \t]*[-*][ \t]+|\n"#, options: .anchorsMatchLines) else { return [Part(text: markdown, isLayout: false)] }
         let source = markdown as NSString

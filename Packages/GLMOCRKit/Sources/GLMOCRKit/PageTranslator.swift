@@ -62,6 +62,20 @@ public struct PageTranslator: Sendable {
         ("框", "cadre (montants et traverses)"), ("腰板", "soubassement"), ("欄間", "imposte ajourée (ranma)"),
         ("鴨居", "linteau rainuré (kamoi)"), ("敷居", "seuil rainuré (shikii)"), ("床の間", "alcôve (tokonoma)"),
         ("畳", "tatami"), ("押入れ", "placard japonais (oshiire)"), ("縁側", "véranda (engawa)"),
+        // Recette 1.8.6 (140) : étiquettes des figures (charpente, assemblages, escalier). Sans contexte, Hy-MT3 rendait
+        // 小屋梁 par « poutre de la cabane » et スカーフジョイント par « joint à écharpe ».
+        ("小屋梁", "entrait (poutre de toit)"), ("軒桁", "sablière"), ("垂木", "chevron"), ("母屋", "panne"), ("棟木", "panne faîtière"),
+        ("窓台", "appui de fenêtre"), ("胴差し", "lisse intermédiaire (dōzashi)"), ("通し柱", "poteau continu"),
+        ("大引", "lambourde principale (ōbiki)"), ("根太", "solive"), ("土台", "lisse basse"),
+        ("火打ち土台", "aisselier horizontal de lisse basse"), ("火打土台", "aisselier horizontal de lisse basse"),
+        ("火打梁", "aisselier horizontal"), ("筋かい", "contreventement en diagonale"), ("アンカーボルト", "boulon d'ancrage"),
+        ("羽子板ボルト", "boulon à platine (hagoita)"), ("コーチボルト", "tire-fond"),
+        ("スカーフジョイント", "joint à sifflet"), ("フィンガージョイント", "joint à entures multiples"),
+        ("集成材", "bois lamellé-collé"), ("単板積層材", "lamibois (LVL)"), ("合板", "contreplaqué"),
+        ("石膏ボード", "plaque de plâtre"), ("石こうボード", "plaque de plâtre"), ("プラスターボード", "plaque de plâtre"),
+        ("デッキプレート", "bac acier"), ("合成スラブ", "dalle mixte"), ("巾木", "plinthe"), ("幅木", "plinthe"),
+        ("踏面", "giron"), ("踏み面", "giron"), ("蹴上げ", "hauteur de marche"), ("蹴上", "hauteur de marche"),
+        ("蹴込み板", "contremarche"), ("段鼻", "nez de marche"), ("踊り場", "palier"),
     ]
 
     /// Structure gardée ; les lignes que l'IA n'a pas su traduire restent en japonais. Annulée, la traduction lève

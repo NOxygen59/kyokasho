@@ -604,7 +604,7 @@ struct LookupPopup: View {
     }
 
     /// En-tête (maquette VAGUE-139) : le mot, son niveau, puis les actions, petites et nommées. Le grand titre avec ses
-    /// furigana est celui de la page. Dans la bulle (360 points), le mot se coupe avant les actions.
+    /// furigana est celui de la page. Dans la bulle, le mot se coupe avant les actions.
     private var header: some View {
         HStack(spacing: 0) {
             if session.canGoBack {
@@ -778,9 +778,10 @@ struct LookupPopup: View {
                 Text("Installe Qwen3.5-4B dans Réglages → IA et texte des pages → Traduire.").menuNote()
                 Text("Tu peux quand même écrire ta traduction.").menuNote()
             }
-            // Deux définitions au texte identique partagent leur mot gardé : une seule ligne.
-            let places = session.places
-            ForEach(places.enumerated().filter { index, place in places.firstIndex { $0.sense == place.sense } == index }, id: \.element.sense) { index, place in
+            // Deux dictionnaires qui disent la même chose : une seule ligne (recette 1.8.6 (140)).
+            let places = EnglishSenses.distinct(session.places) { frenchWords.words[$0] != nil }
+            ForEach(Array(places.enumerated()), id: \.element.place.sense) { index, item in
+                let place = item.place
                 if index > 0 { Divider().overlay(Atelier.hairline) }
                 // Même graphie, autre lecture (人気 : にんき, ひとけ) : elle est dite.
                 let other = place.sense.reading == session.currentTerms.first?.reading ?? "" ? "" : " \(place.sense.reading)"

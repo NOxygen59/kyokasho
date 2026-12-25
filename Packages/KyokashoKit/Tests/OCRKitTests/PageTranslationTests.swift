@@ -12,6 +12,16 @@ final class PageTranslationTests: XCTestCase {
         XCTAssertEqual(PageTranslation.split(page).filter { !$0.isLayout }.map(\.text), ["天井", "600", "窓", "壁"])
     }
 
+    /// Recette 1.8.6 (140), page 28 du manuel : « (a) スカーフ / ジョイント » était traduit en deux morceaux.
+    func testWrappedLabelIsTranslatedWhole() {
+        XCTAssertEqual(PageTranslation.mended("(a) スカーフ\nジョイント\n\n(b) フックドスカーフ\nジョイント"), "(a) スカーフジョイント\n\n(b) フックドスカーフジョイント")
+        XCTAssertEqual(PageTranslation.mended("50cm以上の\n不燃材の仕上げの\n下がり壁"), "50cm以上の不燃材の仕上げの下がり壁")
+        // Étiquettes séparées, liste, tableau, titre suivant : rien ne bouge.
+        for text in ["小屋梁\n軒桁\n垂木", "(a) 床\n(b) 壁", "(a) 床\n壁\n柱", "住宅の\n<table><tr><td>の</td></tr></table>", "壁の\n# 床", "図の\n\n床"] {
+            XCTAssertEqual(PageTranslation.mended(text), text)
+        }
+    }
+
     func testLayoutNeverReachesTheModel() async throws {
         var asked: [String] = []
         let out = try await PageTranslation.translate(page) { text, numbered in

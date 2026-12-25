@@ -266,7 +266,7 @@ struct AILayoutView: View {
         """
         // Français : police sans empattement, interligne normal (pas de place à garder pour des furigana). Limité au
         // bloc `.fr-text` : la page qui contient les deux langues garde le style japonais pour `#ja`.
-        if french { body += "<style>.fr-text{font-family:-apple-system,'Helvetica Neue',sans-serif;line-height:1.65}</style><div class=\"fr-text\">" }
+        if french { body += "<style>.fr-text{font-family:-apple-system,'Helvetica Neue',sans-serif;line-height:1.65}.fr-text p,.fr-text figcaption{white-space:pre-line}</style><div class=\"fr-text\">" }
         body += "<style>#langs.ja #fr,#langs.fr #ja{display:none}</style>"
         var figureIndex = 0
         // Figures qui se suivent (chacune avec sa courte légende) : grille de vignettes, comme dans le livre.

@@ -36,6 +36,15 @@ final class AILayoutTests: XCTestCase {
         XCTAssertEqual(blocks, [.paragraph("alert(1)天井と&壁床")])
     }
 
+    /// Recette 1.8.6 (140), page 28 du manuel : « Assemblage en chevron » et « Joint » s'affichaient « chevronJoint ».
+    func testTranslatedLinesAreNeverGlued() {
+        XCTAssertEqual(AILayout.blocks("(a) Assemblage en chevron\nJoint"), [.paragraph("(a) Assemblage en chevron\nJoint")])
+        XCTAssertEqual(AILayout.blocks("Rampe\nNez de marche\nPont"), [.paragraph("Rampe\nNez de marche\nPont")])
+        XCTAssertEqual(AILayout.blocks("on installe\nun palier."), [.paragraph("on installe un palier.")])
+        XCTAssertEqual(AILayout.blocks("木材を\n接着する。\n次"), [.paragraph("木材を接着する。次")])
+        XCTAssertEqual(AILayout.blocks("墙壁\n地板"), [.paragraph("墙壁地板")])
+    }
+
     /// 16/12/2026, page 138 du manuel : « ○読書<br>○化粧 » s'affichait collé sur une ligne.
     func testCellKeepsItsLines() {
         let blocks = AILayout.blocks("<table><tr><th>照度<br>(lx)</th><td>○読書<br/>○<b>化粧</b><BR></td><td></td></tr></table>")

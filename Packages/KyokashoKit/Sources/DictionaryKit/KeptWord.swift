@@ -47,7 +47,7 @@ public struct KeptWord: Codable, Equatable, Sendable {
 
     /// L'anglais d'abord : plus souvent juste à l'essai (21 mots sur 30, contre 17). Deux réponses égales n'en font qu'une.
     public static func choices(english: String?, japanese: String?) -> [Choice] {
-        if let english, english == japanese { return [Choice(text: english, english: true, japanese: true)] }
+        if let english, let japanese, english.compare(japanese, options: .caseInsensitive) == .orderedSame { return [Choice(text: english, english: true, japanese: true)] }
         return [english.map { Choice(text: $0, english: true, japanese: false) },
                 japanese.map { Choice(text: $0, english: false, japanese: true) }].compactMap { $0 }
     }
@@ -124,6 +124,18 @@ public enum EnglishSenses {
             }
         }
         return places
+    }
+
+    /// Sens à montrer dans le menu, avec leur rang : deux dictionnaires qui disent la même chose (JMdict et Jitendex) ne font
+    /// qu'une ligne. Celle qui porte un mot déjà gardé passe devant, pour qu'il reste visible.
+    public static func distinct(_ places: [Place], kept: (KeptWord.Sense) -> Bool) -> [(index: Int, place: Place)] {
+        func glosses(_ place: Place) -> [String] {
+            let list = place.question.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            return [place.sense.reading] + Set(list.prefix(4)).sorted()
+        }
+        return Dictionary(grouping: places.enumerated(), by: { glosses($0.element) }).values
+            .compactMap { same in (same.first { kept($0.element.sense) } ?? same.first).map { (same[0].offset, $0.element) } }
+            .sorted { $0.0 < $1.0 }.map { (index: $0.0, place: $0.1) }
     }
 
     /// Sens anglais d'un kanji : un seul, celui du premier dictionnaire anglais. Le mot gardé reste rattaché au kanji

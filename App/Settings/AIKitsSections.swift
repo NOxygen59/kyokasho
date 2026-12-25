@@ -73,7 +73,7 @@ struct AIKitsSections<Reading: View, Translation: View>: View {
                         }
                         Spacer(minLength: 8)
                         if downloads.installed.contains(ModelSpec.qwen35chat4b.id) {
-                            Label("Prêt", systemImage: "checkmark").font(.footnote).foregroundStyle(.green)
+                            HStack(spacing: 5) { Image(systemName: "checkmark"); Text("Prêt") }.font(.footnote).foregroundStyle(.green)
                         } else {
                             Text("Pas installé").font(.footnote).foregroundStyle(.secondary)
                         }
@@ -132,6 +132,8 @@ private struct AIKitRow<Detail: View>: View {
                 ForEach(Array(Set(own.compactMap { downloads.errors[$0.id] })).sorted(), id: \.self) { Text("Échec : \($0)").font(.caption).foregroundStyle(.red) }
             }
             .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
     }
 
@@ -151,7 +153,11 @@ private struct AIKitRow<Detail: View>: View {
     @ViewBuilder private var state: some View {
         if missing.isEmpty {
             HStack(spacing: 10) {
-                Label("Installé · \(StorageUsage.format(models.reduce(0) { $0 + downloads.store.installedSize($1) }))", systemImage: "checkmark")
+                // Pas de `Label` : dans une liste, il élargit son icône et fait partir de là le trait sous la ligne.
+                HStack(spacing: 5) {
+                    Image(systemName: "checkmark")
+                    Text("Installé · \(StorageUsage.format(models.reduce(0) { $0 + downloads.store.installedSize($1) }))")
+                }
                     .font(.footnote).foregroundStyle(.green)
                 if !inUse, let use { Button("Utiliser", action: use).buttonStyle(.bordered) }
             }

@@ -16,8 +16,8 @@ final class ContextBubbleLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(frame.maxY, container.height - ContextBubbleLayout.margin + 0.001, file: file, line: line)
     }
 
-    func testCompactSizeNeverExceedsTheLimits() {
-        XCTAssertEqual(ContextBubbleLayout.size(in: panel), CGSize(width: 360, height: 300))
+    func testSizeMatchesThePagePopupAndNeverExceedsTheLimits() {
+        XCTAssertEqual(ContextBubbleLayout.size(in: CGSize(width: 1000, height: 1000)), CGSize(width: 440, height: 520))
         let narrow = ContextBubbleLayout.size(in: CGSize(width: 300, height: 260))
         XCTAssertEqual(narrow.width, 240, accuracy: 0.001, "80 % d'une zone étroite")
         XCTAssertEqual(narrow.height, 208, accuracy: 0.001)

@@ -28,6 +28,18 @@ final class KeptWordTests: XCTestCase {
         XCTAssertEqual(EnglishSenses.places(in: [term([("Autre", #"["lintel","head jamb"]"#)])]).map(\.sense.text), ["lintel; head jamb"])
     }
 
+    /// Recette 1.8.6 (140) : JMdict et Jitendex proposaient deux fois le même sens à traduire.
+    func testSameSenseFromTwoDictionariesIsOneLine() {
+        let places = EnglishSenses.places(in: [term([("Jitendex.org [2026-10-03]", jitendex), ("JMdict [2026-10-20]", #"["Bother","trouble"]"#),
+                                                     ("Autre", #"["nuisance"]"#)])])
+        XCTAssertEqual(places.count, 4)
+        let lines = EnglishSenses.distinct(places) { _ in false }
+        XCTAssertEqual(lines.map(\.place.question), ["trouble; bother", "care", "nuisance"])
+        XCTAssertEqual(lines.map(\.index), [0, 1, 3])
+        // Le mot gardé sur le second dictionnaire reste visible, à la place du premier.
+        XCTAssertEqual(EnglishSenses.distinct(places) { $0.dictionary == "JMdict" }.map(\.place.sense.dictionary), ["JMdict", "Jitendex.org", "Autre"])
+    }
+
     /// Dictionnaire simple : toute la définition identifie le sens, l'IA ne reçoit que les premières gloses courtes.
     func testWholeDefinitionIdentifiesThePlainSense() {
         let long = String(repeating: "explanation ", count: 20)
@@ -101,6 +113,7 @@ final class KeptWordTests: XCTestCase {
     func testChoicesPutEnglishFirstAndMergeEqualAnswers() {
         XCTAssertEqual(KeptWord.choices(english: "linteau", japanese: "duck").map(\.text), ["linteau", "duck"])
         XCTAssertEqual(KeptWord.choices(english: "plafond", japanese: "plafond"), [.init(text: "plafond", english: true, japanese: true)])
+        XCTAssertEqual(KeptWord.choices(english: "Plafond", japanese: "plafond").map(\.text), ["Plafond"], "une majuscule n'en fait pas une autre proposition")
         XCTAssertEqual(KeptWord.choices(english: nil, japanese: "plafond").map(FrenchRow.source), ["d’après le japonais"])
         XCTAssertEqual(KeptWord.choices(english: nil, japanese: nil), [])
     }
