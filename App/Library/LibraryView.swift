@@ -37,6 +37,7 @@ struct LibraryView: View {
     @State private var showDictionary = false
     /// Catégorie « Lexique » (PLAN-LEX-001, E2) : Livres & Manuels seulement, comme le dictionnaire.
     @State private var showLexicon = false
+    @State private var showTranslator = false
     @State private var showDashboard = false
     /// Mode propriétaire (PLAN-MODLOC-001, E1) : rafale de touchers sur « Temps de lecture ».
     @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
@@ -379,6 +380,13 @@ struct LibraryView: View {
                                  dictionary: model.dictionary)
             }
             .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+        }
+        .fullScreenCover(isPresented: $showTranslator) {
+            TranslatorView(dictionary: model.dictionary) { term in
+                model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
+                                 dictionary: model.dictionary)
+            }
+            .environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }
         // Fenêtre posée sur l'accueil, pas une page plein écran (recette iPad 1.5.1, point 5.1) : l'accueil reste visible
         // autour, sous un voile ; toucher le voile ou « OK » referme.
@@ -941,7 +949,8 @@ struct LibraryView: View {
             resume: hideSession ? [] : resumeItems, folders: folderLayout.tiles, monitor: monitorVisible,
             full: search.isEmpty, dashboardIcon: dashboardIcon, readToday: ReadingClock.format(readToday(at: Date())),
             review: { showReview = true }, dictionary: { showDictionary = true },
-            lexicon: space == .study ? { showLexicon = true } : nil, notes: { ChatWindow.shared.notes = true },
+            lexicon: space == .study ? { showLexicon = true } : nil,
+            translator: space == .study ? { showTranslator = true } : nil, notes: { ChatWindow.shared.notes = true },
             conversations: ownerUnlocked ? { ChatWindow.shared.listing = true } : nil,
             dashboard: { statsTapped() }, dashboardGone: { cancelStatsBurst() },
             trash: { showTrash = true }, settings: { showSettings = true }, show: { showSpace($0) },

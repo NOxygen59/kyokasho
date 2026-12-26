@@ -74,6 +74,7 @@ struct FuriganaTextView: View {
     let formatted: Bool
     var regions: [OCRLayout.Region] = []
     var hoverReset = 0
+    var fontSize = 17
     var onLookup: (PanelLookupEvent) -> Void
     @EnvironmentObject private var dictionary: DictionaryModel
     @State private var html = ""
@@ -133,7 +134,7 @@ struct FuriganaTextView: View {
         if openRow != nil { body += "</tr></table>" }
         // Construction remplacée entre-temps (autre page, autre affichage) : on n'écrase pas la nouvelle.
         guard !Task.isCancelled else { return }
-        html = Self.page(body, vertical: Self.isVertical(page))
+        html = Self.page(body, vertical: Self.isVertical(page), fontSize: fontSize)
     }
 
     /// Pour chaque caractère, début du mot du dictionnaire qui le contient (segments de `Translator.segment`) :
@@ -198,13 +199,13 @@ struct FuriganaTextView: View {
         return vertical > horizontal && vertical > 0
     }
 
-    static func page(_ body: String, vertical: Bool = false) -> String {
+    static func page(_ body: String, vertical: Bool = false, fontSize: Int = 17) -> String {
         let text = UIColor(Atelier.textPrimary).hexString, accent = UIColor(Atelier.Tint.japanese).hexString
         let line = UIColor(Atelier.hairline).hexString
         return """
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=5,user-scalable=yes">
         <style>
-        html,body{margin:0;background:transparent;color:\(text);font:17px/2.1 "Hiragino Mincho ProN",serif;-webkit-user-select:none}
+        html,body{margin:0;background:transparent;color:\(text);font:\(fontSize)px/2.1 "Hiragino Mincho ProN",serif;-webkit-user-select:none}
         /* Les marges du premier et du dernier bloc comptent dans la hauteur du corps : sorties de lui, elles manquaient à la
            mesure, et la dernière ligne de la page était coupée (recette 1.8.4 (137)). */
         body{display:flow-root}

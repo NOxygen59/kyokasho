@@ -141,6 +141,18 @@ public struct PageTranslator: Sendable {
         }
     }
 
+    /// Texte tapé dans le traducteur ; `progress` reçoit ce qui est déjà traduit. `nil` : réponse coupée ou vide.
+    public func translate(_ text: String, from source: SpokenLanguage, into target: SpokenLanguage,
+                          progress: (String) async -> Void) async throws -> String? {
+        try await whileFree { container in
+            try await TextTranslation.translate(text, ask: { piece in
+                let question = TextTranslation.prompt(piece, from: source, into: target, official: official)
+                let parameters = GenerateParameters(maxTokens: min(2_500, piece.count * 4 + 128), temperature: 0, repetitionPenalty: official ? 1.05 : nil)
+                return try await Self.answer(question, parameters: parameters, container: container)
+            }, progress: progress)
+        }
+    }
+
     /// Charge le modèle s'il est libre, puis le rend : une question de la fiche ne coupe jamais une analyse.
     private func whileFree<Answer>(_ ask: (ModelContainer) async throws -> Answer) async throws -> Answer {
         try Task.checkCancellation()
