@@ -1,6 +1,72 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Pages papier, dictionnaire en cahier et chats libres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages papier, dictionnaire en cahier et chats libres"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paper pages, notebook dictionary and free chats"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "纸质翻页、笔记本词典与自由聊天"
+          }
+        }
+      }
+    },
+    "Lecteur : les pages se tournent comme du papier et suivent ton doigt. Pour l'ancien effet : Réglages, Lecture, Transition « Glissement ».": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecteur : les pages se tournent comme du papier et suivent ton doigt. Pour l'ancien effet : Réglages, Lecture, Transition « Glissement »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reader: pages turn like paper and follow your finger. For the previous effect: Settings, Reading, “Slide” transition."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阅读器：页面像纸一样翻动，并跟随你的手指。要恢复原来的效果：设置、阅读、过渡“滑动”。"
+          }
+        }
+      }
+    },
+    "Lecteur : les flèches de la barre du bas se touchent plus facilement et ne cachent plus la barre.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecteur : les flèches de la barre du bas se touchent plus facilement et ne cachent plus la barre."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reader: the arrows in the bottom bar are easier to touch and no longer hide the bar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阅读器：底部工具栏的箭头更容易点按，也不再隐藏工具栏。"
+          }
+        }
+      }
+    },
     "Papier": {
       "localizations": {
         "fr": {
@@ -107,28 +173,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "页面文字：缩放保持在你指向的位置并跟随手指，触控板也一样。词条：点在字旁边会选中最近的字。"
-          }
-        }
-      }
-    },
-    "Dictionnaire en cahier, fiches et chats libres": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dictionnaire en cahier, fiches et chats libres"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notebook dictionary, entries and free chats"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "笔记本式词典、词条与自由聊天"
           }
         }
       }

@@ -144,7 +144,8 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.8.6", "2026-12-26", published: false, String(localized: "Dictionnaire en cahier, fiches et chats libres", bundle: .main), added: [
+    public static let current = ReleaseNotes("1.8.6", "2026-12-26", published: false, String(localized: "Pages papier, dictionnaire en cahier et chats libres", bundle: .main), added: [
+            String(localized: "Lecteur : les pages se tournent comme du papier et suivent ton doigt. Pour l'ancien effet : Réglages, Lecture, Transition « Glissement ».", bundle: .main),
             String(localized: "Lexique : un vrai cahier. Deux pages à tourner du doigt, les mots dans l'ordre あいうえお, et la même barre que le lecteur. Choisis Tous, Courants ou Mes mots.", bundle: .main),
             String(localized: "Fenêtre du dictionnaire : le mot en grand, des onglets pour ses kanji, ses formes (affirmatif, négatif, poli) et ses exemples, une pastille par dictionnaire.", bundle: .main),
             String(localized: "Fiche : Retour revient à l'endroit où tu avais touché le mot. Appui long sur Retour : choisis un mot déjà ouvert.", bundle: .main),
@@ -155,6 +156,7 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
             String(localized: "Menu « Traduire » : le texte entier est visible avant, avec Qwen, Hy-MT3 ou DeepL. Il traduit aussi l'explication d'un dictionnaire japonais, à télécharger dans le catalogue.", bundle: .main),
             String(localized: "Cache nettoyé tout seul, une fois par jour au plus. Un livre à préparer de nouveau le dit à l'ouverture.", bundle: .main),
         ], fixed: [
+            String(localized: "Lecteur : les flèches de la barre du bas se touchent plus facilement et ne cachent plus la barre.", bundle: .main),
             String(localized: "Texte de la page : le zoom garde l'endroit visé et suit tes doigts, au trackpad aussi. Fiches : un toucher à côté d'une lettre prend la plus proche.", bundle: .main),
             String(localized: "Boutons comme Fermer ou Sélectionner : ils ont un fond et se voient mieux.", bundle: .main),
             String(localized: "Notes : les filtres s'ouvrent dans un volet aux couleurs du thème.", bundle: .main),
