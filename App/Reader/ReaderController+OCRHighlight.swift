@@ -56,6 +56,8 @@ extension ReaderController {
             ocrHighlightPan = pan
             let tap = UITapGestureRecognizer(target: self, action: #selector(handleEraseTap(_:)))
             tap.cancelsTouchesInView = false
+            // Sans délégué, la gomme effaçait un surlignage situé sous la barre du bas (`bottomBarFrame`).
+            tap.delegate = self
             pdfView.addGestureRecognizer(tap)
             ocrEraseTap = tap
         }

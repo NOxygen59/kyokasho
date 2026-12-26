@@ -1252,7 +1252,7 @@ extension ReaderController: UIGestureRecognizerDelegate {
         MainActor.assumeIsolated {
             // Nouveau contact : on oublie l'appui long précédent.
             if gestureRecognizer === longPressWatcher { pressWasLong = false }
-            // La barre et 10 pt autour lui appartiennent : aucun geste du lecteur n'y commence.
+            // La barre et 10 pt autour lui appartiennent : ni toucher, ni appui long, ni surlignage n'y commence.
             if barsVisible, !isDrawing, bottomBarFrame.insetBy(dx: -10, dy: -10).contains(touch.location(in: nil)) { return false }
             if gestureRecognizer === ocrHighlightPan, gestureRecognizer.numberOfTouches == 0 {
                 ocrHighlightTouchDown = touch.location(in: pdfView)
