@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import DiagnosticKit
+import DictionaryKit
+import MorphologyKit
+import OCRKit
+import ReaderCore
+import SwiftUI
+
+/// Dictionnaire en cahier (maquette validée par NOxygen59 le 26/12/2026) : quels mots, dans quel ordre, à quelle page. Ne lit que
+/// les dictionnaires et les textes déjà lus des livres ; n'écrit que deux préférences (choix du haut, dernière page).
+///
+/// Invariant : `epoch` change dès que le découpage en pages change ; une page lue pour un ancien découpage est jetée.
+@MainActor
+final class NotebookModel: ObservableObject {
+    enum Scope: String, CaseIterable { case all, common, mine }
+
+    @Published private(set) var index: NotebookIndex?
+    @Published private(set) var failure: String?
+    @Published private(set) var scope = Scope(rawValue: UserDefaults.standard.string(forKey: "notebook.scope") ?? "") ?? .common
+    /// Page visible (celle de gauche quand le cahier est ouvert sur deux pages), à partir de 0.
+    @Published private(set) var page = 0
+    @Published private(set) var sheets: [Int: [NotebookWord]] = [:]
+    /// Mots des livres déjà lus par l'app ; `nil` pendant la lecture.
+    @Published private(set) var inBooks: Set<Int32>?
+    @Published private(set) var epoch = 0
+    private(set) var perPage = 5
+    private(set) var double = true
+    /// Rangs des mots du choix en cours ; `nil` : tous.
+    private var list: [Int32]?
+    private var starred: [Int32] = []
+    private var database: DictionaryDatabase?
+
+    /// Mots à montrer, et pages pour les montrer.
+    var count: Int { list?.count ?? index?.count ?? 0 }
+    var pageCount: Int { max(1, (count + perPage - 1) / perPage) }
+    /// Un tour de page : deux pages, ou une seule en largeur étroite.
+    var step: Int { double ? 2 : 1 }
+    var canGoForward: Bool { page + step < pageCount }
+
+    // MARK: Ouverture
+
+    /// Range les mots, puis cherche ceux des livres. Annulée si l'écran se ferme ou si les dictionnaires changent.
+    func open(_ dictionary: DictionaryModel, app: AppModel) async {
+        guard let database = dictionary.database else { return }
+        self.database = database
+        let ids = dictionary.activeTermDictionaryIds
+        let journey = DiagnosticJourney(.dictionnaire, "cahier_ouverture")
+        failure = nil
+        do {
+            let work = Task.detached(priority: .userInitiated) { try database.notebookIndex(dictionaryIds: ids) }
+            let index = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+            try Task.checkCancellation()
+            let kept = self.index == nil ? UserDefaults.standard.string(forKey: "notebook.reading") : sheets[page]?.first?.reading
+            self.index = index
+            inBooks = nil
+            starred = []
+            if scope == .common, index.common.isEmpty { scope = .all }
+            arrange()
+            if let kept { go(to: kept) }
+            journey.succeed("cahier_ouverture")
+        } catch is CancellationError {
+            journey.cancel("cahier_ouverture")
+            return
+        } catch {
+            journey.fail("cahier_ouverture", error)
+            failure = error.localizedDescription
+            return
+        }
+        readStarred(dictionary)
+        await readBooks(app)
+        if scope == .mine { arrange() }
+    }
+
+    private func readStarred(_ dictionary: DictionaryModel) {
+        starred = index?.words(dictionary.notebook.saved.filter { $0.kind == .word }.map { ($0.expression, $0.reading) }) ?? []
+    }
+
+    /// Mots des livres : la lecture IA de chaque page, ou à défaut son OCR, découpés par MeCab (« 塗って » compte pour 塗る).
+    private func readBooks(_ app: AppModel) async {
+        guard let index else { return }
+        guard let mecab = MorphologyService.shared.mecab else { inBooks = []; return }
+        let trashed = app.trashedDocumentIds
+        let documents = app.documents.filter { !trashed.contains($0.id) }.map { (id: $0.id, pages: $0.pageCount) }
+        let database = app.database
+        let work = Task.detached(priority: .utility) { () throws -> [Int32] in
+            var seen: Set<String> = []
+            var words: [(expression: String, reading: String)] = []
+            for document in documents {
+                let scanned = Self.scannedText(document.id, database)
+                for page in 0..<document.pages {
+                    try Task.checkCancellation()
+                    guard let text = DocumentAITextStore.read(documentId: document.id, reader: ModelSpec.ovisocr2.id, page: page) ?? scanned[page] else { continue }
+                    for word in PageWordCandidates.words(mecab.tokens(text)) where seen.insert(word.expression + "\u{1}" + word.readingHint).inserted {
+                        words.append((word.expression, word.readingHint))
+                    }
+                }
+            }
+            return index.words(writtenAs: words)
+        }
+        guard let found = try? await withTaskCancellationHandler(operation: { try await work.value }, onCancel: { work.cancel() }) else { return } // seule erreur : l'annulation
+        guard !Task.isCancelled else { return }
+        inBooks = Set(found)
+    }
+
+    /// Texte OCR des pages d'un livre, au moteur préféré de la recherche.
+    private nonisolated static func scannedText(_ id: String, _ database: AppDatabase) -> [Int: String] {
+        do {
+            let decoder = JSONDecoder()
+            var best: [Int: (rank: Int, text: String)] = [:]
+            for record in try database.ocrResults(documentId: id) {
+                guard let rank = ReaderController.searchEngines.firstIndex(of: record.engine), rank < best[record.pageIndex]?.rank ?? .max else { continue }
+                best[record.pageIndex] = (rank, try decoder.decode(OCRPage.self, from: record.json).lines.map(\.text).joined(separator: "\n"))
+            }
+            return best.mapValues(\.text)
+        } catch {
+            Diagnostics.failure("cahier_livre_lecture", zone: .dictionnaire, error: error, documentId: id, once: true)
+            return [:]
+        }
+    }
+
+    // MARK: Choix et découpage
+
+    func choose(_ scope: Scope, dictionary: DictionaryModel) {
+        guard scope != self.scope else { return }
+        self.scope = scope
+        UserDefaults.standard.set(scope.rawValue, forKey: "notebook.scope")
+        readStarred(dictionary)
+        arrange()
+    }
+
+    /// Place disponible : change le nombre de mots par page sans perdre l'endroit.
+    func fit(perPage: Int, double: Bool) {
+        guard perPage != self.perPage || double != self.double else { return }
+        let anchor = word(at: page * self.perPage)
+        self.perPage = perPage
+        self.double = double
+        restart(at: anchor)
+    }
+
+    /// Refait la liste du choix en cours et reste au même endroit de l'alphabet.
+    private func arrange() {
+        let anchor = word(at: page * perPage)
+        switch scope {
+        case .all: list = nil
+        case .common: list = index?.common ?? []
+        case .mine: list = Array((inBooks ?? []).union(starred)).sorted()
+        }
+        restart(at: anchor)
+    }
+
+    private func restart(at word: Int?) {
+        epoch += 1
+        sheets = [:]
+        page = 0
+        if let word { show(word) }
+    }
+
+    /// Rang dans l'index du mot placé à `position` dans la liste.
+    private func word(at position: Int) -> Int? {
+        guard index != nil, position < count else { return nil }
+        return list.map { Int($0[position]) } ?? position
+    }
+
+    // MARK: Pages
+
+    func go(toPage target: Int) {
+        let last = max(0, pageCount - 1)
+        page = min(max(0, target), last) / step * step
+        remember()
+    }
+
+    /// Ouvre à cette lecture, comme on ouvrirait un dictionnaire papier.
+    func go(to reading: String) {
+        guard let index else { return }
+        go(toPage: min(index.position(of: reading, in: list), max(0, count - 1)) / perPage)
+    }
+
+    /// Ouvre à la page de ce mot, ou là où il serait s'il n'est pas dans le choix en cours.
+    func show(expression: String, reading: String) {
+        if let word = index?.words([(expression, reading)]).first { show(Int(word)) }
+    }
+
+    private func show(_ word: Int) {
+        var position = word
+        if let list {
+            var low = 0, high = list.count
+            while low < high {
+                let middle = (low + high) / 2
+                if Int(list[middle]) < word { low = middle + 1 } else { high = middle }
+            }
+            position = low
+        }
+        go(toPage: min(position, max(0, count - 1)) / perPage)
+    }
+
+    /// Lettre de cette page : intercalaire allumé, et repère pendant qu'on fait glisser la barre.
+    func letter(ofPage page: Int) -> (kana: Character, tab: Int)? {
+        guard let index, let word = word(at: page * perPage) else { return nil }
+        return (index.letter(of: word), index.tab(of: word))
+    }
+
+    /// Lit la page visible et ses voisines : une feuille qui tourne montre déjà ses mots.
+    func loadAround() async {
+        guard let index, let database else { return }
+        let epoch = epoch, center = page
+        for target in [center, center + 1, center + 2, center + 3, center - 1, center - 2] where target >= 0 && target < pageCount && sheets[target] == nil {
+            let words = (target * perPage..<min(count, (target + 1) * perPage)).compactMap(word(at:))
+            let languages = Self.languages
+            do {
+                let work = Task.detached(priority: .userInitiated) { try database.notebookWords(words, in: index, languages: languages) }
+                let found = try await work.value
+                guard epoch == self.epoch, !Task.isCancelled else { return }
+                sheets[target] = found
+            } catch {
+                Diagnostics.failure("cahier_page_lecture", zone: .dictionnaire, error: error, documentId: nil, once: true)
+                guard epoch == self.epoch else { return }
+                failure = error.localizedDescription
+                return
+            }
+        }
+        sheets = sheets.filter { abs($0.key - center) <= 8 }
+        remember()
+    }
+
+    private func remember() {
+        if let reading = sheets[page]?.first?.reading { UserDefaults.standard.set(reading, forKey: "notebook.reading") }
+    }
+
+    /// Langue de l'app d'abord, puis ce que les dictionnaires savent dire.
+    private static var languages: [LexiconLanguage] {
+        switch Bundle.main.preferredLocalizations.first {
+        case "en": return [.english, .french]
+        case "zh-Hans": return [.chinese, .english, .french]
+        default: return [.french, .english]
+        }
+    }
+}

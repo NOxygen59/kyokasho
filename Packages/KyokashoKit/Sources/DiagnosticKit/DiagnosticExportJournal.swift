@@ -77,6 +77,7 @@ struct DiagnosticExportJournal {
         "dictionnaire_audio_lecteur", "dictionnaire_audio_local_lecture", "dictionnaire_audio_telechargement",
         "dictionnaire_base_ouverture", "dictionnaire_carnet_illisible", "dictionnaire_carnet_non_enregistre",
         "dictionnaire_decoupage", "dictionnaire_dossier_audio", "dictionnaire_kanji_lecture",
+        "cahier_ouverture", "cahier_livre_lecture", "cahier_page_lecture",
         "dictionnaire_liste_lecture", "dictionnaire_mots_lecture", "dictionnaire_ordre_langue_non_enregistre",
         "dictionnaire_ordre_non_enregistre", "dictionnaire_profils_illisibles",
         "dictionnaire_profils_non_enregistres", "dictionnaire_recherche", "dictionnaire_reste_non_efface",

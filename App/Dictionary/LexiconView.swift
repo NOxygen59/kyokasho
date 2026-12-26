@@ -6,9 +6,9 @@ import ReviewKit
 import SwiftUI
 import YomitanKit
 
-/// Catégorie « Lexique » de l'accueil (PLAN-LEX-001, étapes E2 et E3) : tous les mots des dictionnaires installés et
-/// actifs, rangés par lecture, avec leur sens en français et en anglais. Toucher un mot ouvre sa fiche (la fenêtre du
-/// dictionnaire, avec ⭐ et « + carte ») ; le champ de recherche garde les mots qui commencent par le texte tapé.
+/// Catégorie « Lexique » de l'accueil : le dictionnaire en cahier (`NotebookView`), et la liste des mots trouvés dès qu'on tape
+/// un début de mot (PLAN-LEX-001, étapes E2 et E3). Toucher un mot ouvre sa fiche (la fenêtre du dictionnaire, avec ⭐ et
+/// « + carte »).
 ///
 /// Cette vue n'a pas de logique propre : l'état de la liste est `LexiconFeed` (testé sur Mac), la lecture est
 /// `DictionaryModel.lexiconPage` (hors du fil principal, annulable). Elle n'écrit rien dans les bases.
@@ -32,9 +32,8 @@ struct LexiconView: View {
     @State private var loadError: String?
     /// Lecture de la page suivante demandée par le défilement ; annulée si l'écran se ferme.
     @State private var moreTask: Task<Void, Never>?
-    /// Filtre « Mes mots » (11/11/2026) : seulement les mots enregistrés d'une étoile, lus d'un coup (liste courte).
-    @State private var savedOnly = false
-    @State private var savedWords: [LexiconWord] = []
+    @EnvironmentObject private var app: AppModel
+    @StateObject private var notebook = NotebookModel()
     /// Cartes créées depuis une ligne pendant cet écran : ✓ tout de suite, la création finit en tâche de fond.
     @State private var addedNow: Set<String> = []
     @State private var toast: String?
@@ -46,13 +45,10 @@ struct LexiconView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Lexique").font(Atelier.display(27)).foregroundStyle(Atelier.textPrimary)
-                Text("Tous les mots de tes dictionnaires actifs, rangés par lecture.")
-                    .font(.subheadline).foregroundStyle(Atelier.textSecondary)
+            HStack(spacing: Atelier.gap) {
+                scopeChips
+                searchField
             }
-            searchField
-            scopeChips
             if updating {
                 // État discret : la liste reste utilisable, elle se relit seule à la fin (voir `reloadKey`).
                 HStack(spacing: 8) {
@@ -61,17 +57,25 @@ struct LexiconView: View {
                         .font(.footnote).foregroundStyle(Atelier.textSecondary)
                 }
             }
-            list
+            // Le cahier reste en place sous la liste des mots trouvés : il rouvre où il était.
+            ZStack {
+                if dictionaryModel.hasTermDictionaries {
+                    NotebookView(model: notebook, dictionary: dictionaryModel, review: review) { open($0.expression, $0.reading) }
+                        .opacity(isSearching ? 0 : 1).allowsHitTesting(!isSearching)
+                        // Le clavier de la recherche ne redécoupe pas les pages ; la liste, elle, reste au-dessus de lui.
+                        .ignoresSafeArea(.keyboard)
+                }
+                if isSearching || !dictionaryModel.hasTermDictionaries { list }
+            }
         }
         .padding(Atelier.gap)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background { GridBackground() }
-        // Première page, puis relecture complète dès que la liste des dictionnaires consultés change (activation,
-        // installation ou mise à jour finie, langue du lexique fourni). La tâche précédente est annulée par SwiftUI.
-        .task(id: reloadKey + "\u{1}" + LexiconFeed.cleanPrefix(query) + (savedOnly ? "\u{1}mes-mots" : "")) {
-            // « Mes mots » affiche `savedWords` : relire le lexique complet à chaque lettre ne servait à rien (revue
-            // DeepSeek D-07, L3). La liste complète repart du début quand le filtre s'éteint (clé de la tâche).
-            guard !savedOnly else { return }
+        // Rangé à l'ouverture, puis dès que la liste des dictionnaires consultés change (activation, installation ou mise à jour
+        // finie, langue du lexique fourni). La tâche précédente est annulée par SwiftUI.
+        .task(id: reloadKey) { await notebook.open(dictionaryModel, app: app) }
+        .task(id: reloadKey + "\u{1}" + LexiconFeed.cleanPrefix(query)) {
+            guard isSearching else { return }
             // Frappe en cours : on attend un court instant avant de relire (la tâche est annulée à la lettre suivante).
             // La liste affichée reste en place pendant l'attente, puis repart du début pour la nouvelle recherche.
             if LexiconFeed.cleanPrefix(query) != feed.prefix {
@@ -83,13 +87,6 @@ struct LexiconView: View {
             await loadNext()
         }
         .onDisappear { moreTask?.cancel() }
-        // « Mes mots » : relu quand le filtre s'allume, quand une étoile change ou quand les dictionnaires changent.
-        .task(id: savedKey) {
-            guard savedOnly else { return }
-            guard let words = try? await dictionaryModel.savedLexiconWords(), !Task.isCancelled else { return }
-            savedWords = words
-            review.loadKeys(words.map(cardKey))
-        }
         .overlay(alignment: .bottom) {
             if let toast {
                 Text(toast).font(Atelier.font(14, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
@@ -136,14 +133,24 @@ struct LexiconView: View {
         .atelierPanel(radius: 16)
     }
 
-    /// « Tous les mots » ou « Mes mots » (ceux enregistrés d'une étoile, ici ou dans le dictionnaire).
+    private var isSearching: Bool { !LexiconFeed.cleanPrefix(query).isEmpty }
+
+    /// Mots du cahier : tous, ceux que les dictionnaires marquent fréquents, ou ceux de tes livres et de tes étoiles.
     private var scopeChips: some View {
-        let count = dictionaryModel.notebook.saved.filter { $0.kind == .word }.count
-        return HStack(spacing: 7) {
-            chip(String(localized: "Tous les mots"), on: !savedOnly) { savedOnly = false }
-            chip(String(localized: "Mes mots · \(count)"), on: savedOnly) { savedOnly = true }
-            Spacer(minLength: 0)
+        HStack(spacing: 7) {
+            chip(String(localized: "Tous"), on: notebook.scope == .all) { choose(.all) }
+            if notebook.index?.common.isEmpty == false {
+                chip(String(localized: "Courants"), on: notebook.scope == .common) { choose(.common) }
+            }
+            chip(String(localized: "Mes mots"), on: notebook.scope == .mine) { choose(.mine) }
         }
+        .fixedSize()
+    }
+
+    private func choose(_ scope: NotebookModel.Scope) {
+        query = ""
+        searching = false
+        notebook.choose(scope, dictionary: dictionaryModel)
     }
 
     private func chip(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
@@ -155,16 +162,6 @@ struct LexiconView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    private var savedKey: String {
-        guard savedOnly else { return "" }
-        return reloadKey + "\u{1}" + dictionaryModel.notebook.saved.filter { $0.kind == .word }.map(\.id).joined(separator: ",")
-    }
-
-    /// Mots à afficher : la liste paginée, ou « Mes mots » filtrés par la recherche (même règle de début de mot).
-    private var shownWords: [LexiconWord] {
-        savedOnly ? savedWords.filter { $0.matches(prefix: query) } : feed.words
     }
 
     private func savedEntry(_ word: LexiconWord) -> DictionaryModel.SavedEntry {
@@ -229,9 +226,9 @@ struct LexiconView: View {
     }
 
     /// Fiche complète du mot : sa lecture passe en premier quand plusieurs mots s'écrivent pareil.
-    private func open(_ word: LexiconWord) {
+    private func open(_ expression: String, _ reading: String) {
         searching = false
-        session.start(word.expression, preferredReading: word.sortReading)
+        session.start(expression, preferredReading: reading)
         showEntry = true
     }
 
@@ -252,32 +249,23 @@ struct LexiconView: View {
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {
-                    ForEach(shownWords) { word in
+                    ForEach(feed.words) { word in
                         HStack(spacing: 2) {
-                            Button { open(word) } label: { LexiconRow(word: word) }
+                            Button {
+                                open(word.expression, word.sortReading)
+                                // Le cahier s'ouvre à ce mot quand on quitte la recherche.
+                                notebook.show(expression: word.expression, reading: word.sortReading)
+                            } label: { LexiconRow(word: word) }
                                 .buttonStyle(.plain)
                             rowActions(word)
                         }
-                        .onAppear { if !savedOnly { wordAppeared(word) } }
+                        .onAppear { wordAppeared(word) }
                     }
-                    if savedOnly { savedFooter } else { footer }
+                    footer
                 }
                 .padding(14)
             }
             .atelierPanel()
-        }
-    }
-
-    /// Bas de la liste « Mes mots » : pourquoi elle est vide, le cas échéant.
-    @ViewBuilder
-    private var savedFooter: some View {
-        if shownWords.isEmpty {
-            let none = dictionaryModel.notebook.saved.allSatisfy { $0.kind != .word }
-            Text(none ? String(localized: "Aucun mot enregistré. Touche l'étoile d'un mot pour le retrouver ici.")
-                 : savedWords.isEmpty ? String(localized: "Tes mots enregistrés ne sont pas dans les dictionnaires actifs.")
-                 : String(localized: "Aucun mot à ce début"))
-                .font(.footnote).foregroundStyle(Atelier.textTertiary)
-                .frame(maxWidth: .infinity).padding(.vertical, 12)
         }
     }
 
@@ -352,13 +340,13 @@ struct LexiconRow: View {
         // Large (paysage) : trois colonnes ; étroit (portrait, Split View) : la forme puis les sens dessous.
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
-                LexiconFurigana(word: word).frame(width: 220, alignment: .leading)
+                FuriganaWord(expression: word.expression, segments: word.furigana).frame(width: 220, alignment: .leading)
                 sense(.french, tag: "FR").frame(maxWidth: .infinity, alignment: .leading)
                 sense(.english, tag: "EN").frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(minWidth: 620)
             VStack(alignment: .leading, spacing: 4) {
-                LexiconFurigana(word: word)
+                FuriganaWord(expression: word.expression, segments: word.furigana)
                 sense(.french, tag: "FR")
                 sense(.english, tag: "EN")
             }
@@ -381,11 +369,12 @@ struct LexiconRow: View {
 }
 
 /// Forme japonaise, lecture répartie au-dessus des kanji (`JapaneseText.distributeFurigana`, comme les fiches).
-private struct LexiconFurigana: View {
-    let word: LexiconWord
+struct FuriganaWord: View {
+    let expression: String
+    let segments: [JapaneseText.FuriganaSegment]
+    var size: CGFloat = 19
 
     var body: some View {
-        let segments = word.furigana
         let hasReading = segments.contains { !$0.reading.isEmpty }
         HStack(alignment: .bottom, spacing: 0) {
             ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
@@ -393,15 +382,15 @@ private struct LexiconFurigana: View {
                     // Ligne de lecture gardée vide sous les kana : toutes les formes restent sur la même ligne de base.
                     if hasReading {
                         Text(verbatim: segment.reading.isEmpty ? " " : segment.reading)
-                            .font(.custom("HiraginoSans-W3", size: 10)).foregroundStyle(Atelier.textTertiary)
+                            .font(.custom("HiraginoSans-W3", fixedSize: size * 0.53)).foregroundStyle(Atelier.textTertiary)
                             .lineLimit(1).fixedSize()
                     }
-                    Text(verbatim: segment.text).font(.custom("HiraginoSans-W6", size: 19))
+                    Text(verbatim: segment.text).font(.custom("HiraginoSans-W6", fixedSize: size))
                         .foregroundStyle(Atelier.textPrimary).lineLimit(1).fixedSize()
                 }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: word.reading.map { "\(word.expression)、\($0)" } ?? word.expression))
+        .accessibilityLabel(Text(verbatim: expression))
     }
 }

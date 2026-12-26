@@ -37,6 +37,25 @@ class Recette141Tests(unittest.TestCase):
         changed = popup.split("private func changed()", 1)[1].split("\n    }\n", 1)[0]
         self.assertIn("conjugationCache = nil", changed)
 
+    def test_the_dictionary_is_a_notebook_until_something_is_typed(self):
+        lexicon = text("Dictionary/LexiconView.swift")
+        self.assertIn(".opacity(isSearching ? 0 : 1).allowsHitTesting(!isSearching)", lexicon)
+        self.assertIn("if isSearching || !dictionaryModel.hasTermDictionaries { list }", lexicon)
+        self.assertIn("notebook.show(expression: word.expression, reading: word.sortReading)", lexicon)
+        view = text("Dictionary/NotebookView.swift")
+        # Un toucher ouvre le mot au lieu de tourner la page ; une feuille tenue par un doigt n'est jamais remplacée.
+        self.assertIn("where recognizer is UITapGestureRecognizer { recognizer.isEnabled = false }", view)
+        self.assertIn("!isTurning(controller) else { return }", view)
+        # Aux couleurs du thème : aucune couleur écrite dans la vue.
+        self.assertNotRegex(view, r"Color\(|\.(red|orange|yellow|green|blue|purple|pink)\b")
+
+    def test_notebook_failures_are_logged_without_content(self):
+        model = text("Dictionary/NotebookModel.swift")
+        journal = (APP.parent / "Packages/KyokashoKit/Sources/DiagnosticKit/DiagnosticExportJournal.swift").read_text(encoding="utf-8")
+        for step in ("cahier_ouverture", "cahier_livre_lecture", "cahier_page_lecture"):
+            self.assertIn(f'"{step}"', model)
+            self.assertIn(f'"{step}"', journal)
+
     def test_scan_cleaning_is_last_in_ai_settings(self):
         settings = text("Settings/SettingsNavigation.swift")
         self.assertGreater(settings.index("Améliorer un scan · ancien"), settings.index('tr("Options avancées"'))
