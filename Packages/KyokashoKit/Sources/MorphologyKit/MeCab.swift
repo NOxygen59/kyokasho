@@ -18,6 +18,8 @@ public final class MeCab: @unchecked Sendable {
         public let lemma: String
         /// Catégorie (nom, verbe, particule…), sous-catégories ensuite.
         public let pos: [String]
+        /// Forme conjuguée (連体形-一般, 未然形-一般…), vide pour un mot qui ne se conjugue pas.
+        public var form = ""
     }
 
     public enum Failure: LocalizedError {
@@ -91,7 +93,7 @@ public final class MeCab: @unchecked Sendable {
                             out.append(Token(surface: word,
                                              range: NSRange(location: utf16At[start], length: utf16At[end] - utf16At[start]),
                                              reading: kana, lemma: field(7),
-                                             pos: (0..<4).map(field).filter { !$0.isEmpty }))
+                                             pos: (0..<4).map(field).filter { !$0.isEmpty }, form: field(5)))
                         }
                     }
                     node = n.next

@@ -10,6 +10,8 @@ public struct ReviewSettings: Codable, Equatable, Sendable {
     public var retention: Double = 0.9
     public var maximumIntervalDays: Double = 36500
     public var newCardsPerDay: Int = 20
+    /// Nouveaux points de grammaire par jour, comptés à part des mots.
+    public var newGrammarPerDay: Int = 3
     public var maximumReviewsPerDay: Int = 200
     /// Petites variations d'intervalle pour ne pas tout revoir le même jour.
     public var fuzz: Bool = true
@@ -35,6 +37,7 @@ public struct ReviewSettings: Codable, Equatable, Sendable {
         retention = min(0.99, max(0.7, (try? c.decode(Double.self, forKey: .retention)) ?? d.retention))
         maximumIntervalDays = max(1, (try? c.decode(Double.self, forKey: .maximumIntervalDays)) ?? d.maximumIntervalDays)
         newCardsPerDay = max(0, (try? c.decode(Int.self, forKey: .newCardsPerDay)) ?? d.newCardsPerDay)
+        newGrammarPerDay = max(0, (try? c.decode(Int.self, forKey: .newGrammarPerDay)) ?? d.newGrammarPerDay)
         maximumReviewsPerDay = max(1, (try? c.decode(Int.self, forKey: .maximumReviewsPerDay)) ?? d.maximumReviewsPerDay)
         fuzz = (try? c.decode(Bool.self, forKey: .fuzz)) ?? d.fuzz
         dayStartHour = min(23, max(0, (try? c.decode(Int.self, forKey: .dayStartHour)) ?? d.dayStartHour))

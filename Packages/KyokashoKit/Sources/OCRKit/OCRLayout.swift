@@ -117,6 +117,16 @@ public enum OCRLayout {
         return items.enumerated().sorted { ($0.element.order, $0.offset) < ($1.element.order, $1.offset) }.map(\.element.block)
     }
 
+    /// Paragraphes et cellules de la page, séparés par une ligne vide : une phrase coupée par les lignes de l'OCR est recollée.
+    public static func plainText(_ page: OCRPage) -> String {
+        blocks(page).flatMap { block -> [String] in
+            switch block {
+            case .heading(_, let text), .paragraph(let text): return [text]
+            case .table(let rows): return rows.flatMap { $0 }
+            }
+        }.joined(separator: "\n\n")
+    }
+
     /// Colonnes d'une page verticale dans l'ordre de lecture, sans dépendre de l'ordre du moteur : les lignes voisines
     /// forment des blocs, les blocs à la même hauteur une bande. Bandes de haut en bas, blocs de droite à gauche.
     public static func verticalReadingOrder(_ page: OCRPage) -> [OCRLine] {
