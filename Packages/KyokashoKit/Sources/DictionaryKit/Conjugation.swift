@@ -37,23 +37,33 @@ public struct Conjugation: Equatable, Sendable {
 
     /// `nil` : ni verbe ni adjectif en い, ou une classe que cette table ne sait pas conjuguer sans erreur.
     public init?(_ term: TermResult) {
-        self.init(expression: term.expression, reading: term.reading, rules: term.definitions.flatMap(\.rules))
+        self.init(expression: term.expression, reading: term.reading, classes: term.definitions.flatMap(Self.classes))
     }
 
-    public init?(expression: String, reading: String, rules: [String]) {
+    /// Classes données par un dictionnaire. `rules` ne dit rien de 固定, 施工 ou いい : Jitendex les range dans le texte de la
+    /// définition (`code`), JMdict dans ses étiquettes (vérifié dans les dictionnaires du catalogue le 26/12/2026).
+    private static func classes(of definition: TermResult.Definition) -> [String] {
+        var found = definition.rules + definition.tags.map(\.name)
+        for code in ["vs", "adj-ix", "v5u-s"] where definition.glossaryJSON.contains("\"code\":\"\(code)\"") { found.append(code) }
+        return found
+    }
+
+    /// Deux classes qui ne donnent pas les mêmes formes (きる : 着る ou 切る) : rien, plutôt que les formes d'un autre mot.
+    public init?(expression: String, reading: String, classes: [String]) {
         let word = Form(expression, reading.isEmpty ? expression : reading)
-        for rule in rules {
-            // Un dictionnaire précise parfois la classe (« v5d », « v1p ») : la famille suffit.
-            let rows: [Row]?
-            if rule.hasPrefix("v5") { rows = Self.godan(word) }
-            else if rule.hasPrefix("v1") { rows = Self.ichidan(word) }
-            else if rule == "vk" { rows = Self.kuru(word) }
-            else if rule == "vs" { rows = Self.suru(word) }
-            else if rule == "adj-i" { rows = Self.adjective(word) }
-            else { rows = nil }
-            if let rows { self.rows = rows; return }
+        let tables: [[Row]] = Set(classes).compactMap { name in
+            switch name {
+            // Un dictionnaire précise parfois la classe (« v5r », « v1-s ») : la famille suffit.
+            case _ where name.hasPrefix("v5"): return Self.godan(word, asks: classes.contains("v5u-s"))
+            case _ where name.hasPrefix("v1"): return Self.ichidan(word)
+            case "vk": return Self.kuru(word)
+            case "vs", "vs-i": return Self.suru(word)
+            case "adj-i", "adj-ix": return Self.adjective(word)
+            default: return nil
+            }
         }
-        return nil
+        guard let first = tables.first, tables.allSatisfy({ $0 == first }) else { return nil }
+        rows = first
     }
 
     // MARK: Verbes
@@ -66,7 +76,8 @@ public struct Conjugation: Equatable, Sendable {
         var volitional: Form, imperative: Form
     }
 
-    private static func godan(_ word: Form) -> [Row]? {
+    /// `asks` : la petite famille de 問う, écrite en kana ou non (問うた, 問うて).
+    private static func godan(_ word: Form, asks: Bool) -> [Row]? {
         let table: [Character: (a: String, i: String, e: String, o: String, te: String, ta: String)] = [
             "う": ("わ", "い", "え", "お", "って", "った"), "く": ("か", "き", "け", "こ", "いて", "いた"),
             "ぐ": ("が", "ぎ", "げ", "ご", "いで", "いだ"), "す": ("さ", "し", "せ", "そ", "して", "した"),
@@ -83,10 +94,12 @@ public struct Conjugation: Equatable, Sendable {
             // 行く lu ゆく garde いって, いった.
             let go = word.reading.hasSuffix("ゆく") ? Form(base.text, String(base.reading.dropLast()) + "い") : base
             stems.te = go + "って"; stems.ta = go + "った"
-        } else if ["問う", "請う", "乞う"].contains(where: word.text.hasSuffix) {
+        } else if asks || ["問う", "請う", "乞う"].contains(where: word.text.hasSuffix) {
             stems.te = word + "て"; stems.ta = word + "た"
-        } else if ["いらっしゃる", "おっしゃる", "くださる", "なさる", "ござる"].contains(where: word.reading.hasSuffix) {
+        } else if ["いらっしゃる", "おっしゃる", "くださる", "なさる"].contains(where: word.reading.hasSuffix) {
             stems.masu = base + "い"; stems.imperative = base + "い"
+        } else if word.reading.hasSuffix("ござる") {
+            return nil // ne s'emploie qu'en ございます : ni « vouloir », ni ordre
         } else if word.reading == "ある" {
             return aru(word, stems)
         }
@@ -95,7 +108,8 @@ public struct Conjugation: Equatable, Sendable {
     }
 
     private static func ichidan(_ word: Form) -> [Row]? {
-        guard word.hasSuffix("る"), word.text.count > 1 else { return nil }
+        // 起こり得る se lit うる ou える, mais son négatif toujours えない : la lecture うる n'a pas de table ici.
+        guard word.hasSuffix("る"), word.text.count > 1, !(word.text.hasSuffix("得る") && word.reading.hasSuffix("うる")) else { return nil }
         let base = word.dropLast()
         return verb(word, Stems(negative: base, masu: base, te: base + "て", ta: base + "た", ba: base + "れば",
                                 potential: word.reading == "できる" ? nil : base + "られ", passive: base + "られ", causative: base + "させ",
@@ -114,10 +128,15 @@ public struct Conjugation: Equatable, Sendable {
     /// する, et les noms qui se font verbe avec lui (固定 → 固定する).
     private static func suru(_ word: Form) -> [Row]? {
         let base: Form
-        if word.hasSuffix("する") { base = word.dropLast(2) }
-        else if !word.reading.hasSuffix("する") { base = word } else { return nil }
-        // 愛する, 達する… : un seul kanji devant する mélange deux conjugaisons (愛さない, 達しない).
-        if word.hasSuffix("する"), base.text.count == 1, base.text.allSatisfy(JapaneseText.isKanji) { return nil }
+        if word.hasSuffix("する") {
+            base = word.dropLast(2)
+            // 愛する, 達する… : un seul kanji devant する mélange deux conjugaisons (愛さない, 達しない).
+            if let last = base.text.last, JapaneseText.isKanji(last), !(base.text.dropLast().last.map(JapaneseText.isKanji) ?? false) { return nil }
+            // 気がする, 音がする : ni « pouvoir », ni « faire faire », ni ordre.
+            if base.text.hasSuffix("が") { return nil }
+        } else if ["す", "する", "ずる"].contains(where: word.reading.hasSuffix) {
+            return nil // 愛す, 為る, 論ずる : déjà des verbes, d'une autre classe
+        } else { base = word }
         return verb(base + "する", Stems(negative: base + "し", masu: base + "し", te: base + "して", ta: base + "した", ba: base + "すれば",
                                        potential: base + "でき", passive: base + "され", causative: base + "させ",
                                        volitional: base + "しよう", imperative: base + "しろ"))

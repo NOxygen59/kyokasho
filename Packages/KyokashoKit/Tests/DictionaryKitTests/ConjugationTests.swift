@@ -11,13 +11,13 @@ final class ConjugationTests: XCTestCase {
     private typealias Kind = Conjugation.Kind
 
     private func forms(_ expression: String, _ reading: String, _ rules: String...) throws -> [Kind: Conjugation.Row] {
-        let found = try XCTUnwrap(Conjugation(expression: expression, reading: reading, rules: rules), expression)
+        let found = try XCTUnwrap(Conjugation(expression: expression, reading: reading, classes: rules), expression)
         return Dictionary(uniqueKeysWithValues: found.rows.map { ($0.kind, $0) })
     }
 
     /// 塗る en entier, comme dans les tables de Takoboto et de Mazii.
     func testAWholeVerb() throws {
-        let rows = try XCTUnwrap(Conjugation(expression: "塗る", reading: "ぬる", rules: ["v5"])).rows
+        let rows = try XCTUnwrap(Conjugation(expression: "塗る", reading: "ぬる", classes: ["v5"])).rows
         XCTAssertEqual(rows.map { [$0.yes?.plain, $0.yes?.polite, $0.no?.plain, $0.no?.polite].map { $0?.text ?? "" }.joined(separator: " ") }, [
             "塗る 塗ります 塗らない 塗りません",
             "塗った 塗りました 塗らなかった 塗りませんでした",
@@ -90,8 +90,10 @@ final class ConjugationTests: XCTestCase {
     /// Un nom, une classe inconnue ou un verbe à deux conjugaisons : pas d'onglet plutôt qu'une forme fausse.
     func testNothingRatherThanAWrongForm() {
         for (expression, reading, rules) in [("天井", "てんじょう", []), ("天井", "てんじょう", ["n"]), ("愛する", "あいする", ["vs"]),
-                                             ("感ずる", "かんずる", ["vz"]), ("為る", "する", ["vs"]), ("静か", "しずか", ["adj-na"]), ("高", "たか", ["v5"])] {
-            XCTAssertNil(Conjugation(expression: expression, reading: reading, rules: rules), expression)
+                                             ("感ずる", "かんずる", ["vz"]), ("為る", "する", ["vs"]),
+                                             ("論ずる", "ろんずる", ["vs"]), ("起こり得る", "おこりうる", ["v1"]), ("きる", "きる", ["v1", "v5r"]), ("気がする", "きがする", ["vs"]), ("ござる", "ござる", ["v5"]),
+                                             ("物に帰する", "ものにきする", ["vs"]), ("静か", "しずか", ["adj-na"]), ("高", "たか", ["v5"])] {
+            XCTAssertNil(Conjugation(expression: expression, reading: reading, classes: rules), expression)
         }
     }
 
@@ -101,7 +103,7 @@ final class ConjugationTests: XCTestCase {
         for (expression, reading, rule) in [("塗る", "ぬる", "v5"), ("書く", "かく", "v5"), ("塞ぐ", "ふさぐ", "v5"), ("外す", "はずす", "v5"), ("組む", "くむ", "v5"),
                                             ("食べる", "たべる", "v1"), ("来る", "くる", "vk"), ("する", "する", "vs"), ("高い", "たかい", "adj-i")] {
             let flags = transformer.conditionFlags(partsOfSpeech: [rule])
-            for row in try XCTUnwrap(Conjugation(expression: expression, reading: reading, rules: [rule])).rows {
+            for row in try XCTUnwrap(Conjugation(expression: expression, reading: reading, classes: [rule])).rows {
                 // 〜てください : deux mots, la recherche s'arrête au premier.
                 for cell in [row.yes, row.no].compactMap({ $0 }) where row.kind != .request {
                     // Les règles de Yomitan ignorent 〜ないで et 〜るな : la recherche raccourcit le texte et trouve 〜ない ou le mot.
@@ -113,10 +115,27 @@ final class ConjugationTests: XCTestCase {
         }
     }
 
+    /// 固定, 施工 et いい n'ont aucune `rules` : leur classe est dans l'étiquette (JMdict) ou dans la définition (Jitendex).
+    func testTheClassMayBeOutsideTheRules() throws {
+        func term(_ expression: String, _ reading: String, rules: [String] = [], tags: [String] = [], glossary: String = "[]") -> TermResult {
+            TermResult(expression: expression, reading: reading, matchedText: expression, inflectionRules: [], definitions: [
+                .init(dictionaryId: 1, dictionaryTitle: "D", tags: tags.map { TagRow(name: $0, category: "", order: 0, notes: "", score: 0) }, termTags: [],
+                      rules: rules, glossaryJSON: glossary, score: 0, sequence: 0)], frequencies: [], pitches: [], ipa: [])
+        }
+        func code(_ name: String) -> String { #"[{"data":{"class":"tag","content":"part-of-speech-info","code":"\#(name)"}}]"# }
+        XCTAssertEqual(Conjugation(term("固定", "こてい", tags: ["n", "vs", "vt"]))?.rows.first?.yes?.plain.text, "固定する")
+        XCTAssertEqual(Conjugation(term("施工", "せこう", glossary: code("vs")))?.rows.first?.no?.plain.text, "施工しない")
+        XCTAssertEqual(Conjugation(term("いい", "いい", glossary: code("adj-ix")))?.rows.first?.no?.plain.text, "よくない")
+        XCTAssertEqual(Conjugation(term("とう", "とう", rules: ["v5"], glossary: code("v5u-s")))?.rows[1].yes?.plain.text, "とうた")
+        // 愛す porte « vs v5 » : seule la seconde classe est la sienne.
+        XCTAssertEqual(Conjugation(term("愛す", "あいす", rules: ["vs", "v5"]))?.rows.first?.no?.plain.text, "愛さない")
+        XCTAssertNil(Conjugation(term("天井", "てんじょう", tags: ["n"], glossary: code("n"))))
+    }
+
     func testTheFormReadInTheBookIsHighlighted() throws {
         func page(_ matched: String, _ expression: String = "塗る", _ reading: String = "ぬる", _ rule: String = "v5") throws -> String {
             let term = TermResult(expression: expression, reading: reading, matchedText: matched, inflectionRules: [], definitions: [], frequencies: [], pitches: [], ipa: [])
-            return GlossaryRenderer().page(forms: try XCTUnwrap(Conjugation(expression: expression, reading: reading, rules: [rule])), of: term)
+            return GlossaryRenderer().page(forms: try XCTUnwrap(Conjugation(expression: expression, reading: reading, classes: [rule])), of: term)
         }
         XCTAssertTrue(try page("塗らない").contains("</em><ruby>塗<rt>ぬ</rt></ruby>らない<small>"), "la case lue, pas sa ligne")
         // « Pouvoir manger » ou « être mangé » : la fiche ne tranche pas.
