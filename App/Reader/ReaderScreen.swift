@@ -765,6 +765,7 @@ struct ReaderScreen: View {
                 reader.setFurigana(furigana)
             }
         case .pageArrow(let left):
+            reader.keepBarsForPageChange()
             (reader.settings.direction == .rightToLeft) == left ? reader.next() : reader.previous()
         case .openSearch: searchCardShown = true
         case .bookmark: reader.toggleBookmark()
@@ -1309,6 +1310,7 @@ struct ReaderScreen: View {
         let typed = pageField.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         pageField = ""
         guard !typed.isEmpty else { return }
+        reader.keepBarsForPageChange()
         let doc = reader.document
         if let index = (0..<doc.pageCount).first(where: { doc.pageLabel($0) == typed }) {
             reader.go(toSource: index)

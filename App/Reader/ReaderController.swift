@@ -38,6 +38,8 @@ final class ReaderController: NSObject, ObservableObject {
     var tapLookupGeneration = 0
     /// Dernier changement des barres : voir `ReaderBarsPolicy.settleDelay`.
     var barsChangedAt: TimeInterval = 0
+    /// Page demandée depuis la barre (flèche, numéro) : elle reste, le doigt est encore dessus (retour de NOxygen59, 26/12/2026).
+    func keepBarsForPageChange() { barsChangedAt = ProcessInfo.processInfo.systemUptime }
     @Published var isDrawing = false
     @Published var hasSelection = false
     @Published var bookmarks: [Bookmark] = []
@@ -804,6 +806,7 @@ final class ReaderController: NSObject, ObservableObject {
 
         rebuilding = true
         self.pdf = pdf
+        paper.forgetImages()
         pdf.delegate = self
         #if DEBUG
         let overlays = !UserDefaults.standard.bool(forKey: "debugNoOverlays")

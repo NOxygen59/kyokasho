@@ -34,6 +34,13 @@ class PaperTurnWiringTests(unittest.TestCase):
         self.assertIn("paper.cancel()", source("ReaderController+Navigation.swift"))
         self.assertIn("paper.remove()", source("ReaderController+OCRHighlight.swift"))
 
+    def test_bar_buttons_do_not_hide_the_bar(self):
+        screen = source("ReaderScreen.swift")
+        arrow = screen.split("case .pageArrow(let left):")[1].split("case .openSearch")[0]
+        self.assertLess(arrow.index("keepBarsForPageChange()"), arrow.index("reader.next()"))
+        typed = screen.split("func goToTypedPage() {")[1].split("\n    }")[0]
+        self.assertLess(typed.index("keepBarsForPageChange()"), typed.index("reader.go("))
+
 
 if __name__ == "__main__":
     unittest.main()

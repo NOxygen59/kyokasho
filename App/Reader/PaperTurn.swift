@@ -51,9 +51,9 @@ final class PaperTurn: NSObject {
     private var paper: CGRect = .zero
     private var first = 0
     private var images: [Int: UIImage] = [:]
-    /// Images demandées, pour ne pas dessiner deux fois la même ; vidé avec elles.
-    private var wanted: Set<Int> = []
-    private var imageGeneration = 0
+    /// Images demandées, pour ne pas dessiner deux fois la même ; annulées avec elles.
+    private var jobs: [Int: (id: Int, work: DispatchWorkItem)] = [:]
+    private var lastJob = 0
     private var isTurning = false
     /// Change à chaque tour et à chaque abandon : la fin d'un ancien tour ne touche plus à rien.
     private var turn = 0
@@ -73,6 +73,9 @@ final class PaperTurn: NSObject {
             },
             NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)
                 .sink { [weak self] _ in MainActor.assumeIsolated { self?.forgetImages() } },
+            // Le papier s'arrête aussitôt : le lecteur reprend ses gestes habituels, sinon le doigt ne tournerait plus rien.
+            NotificationCenter.default.publisher(for: UIAccessibility.reduceMotionStatusDidChangeNotification)
+                .sink { [weak self] _ in MainActor.assumeIsolated { self?.reader?.applyDisplaySettings() } },
         ]
     }
 
@@ -108,35 +111,45 @@ final class PaperTurn: NSObject {
         paper = place
         first = start(of: index)
         book.view.frame = place
-        // La planche affichée se photographie au moment du tour : ses images d'avant ne montreraient ni les notes ni l'encre ajoutées.
-        for i in leaves(first) { images[i] = nil; wanted.remove(i) }
         book.setViewControllers(leaves(first).map { Sheet(index: $0) }, direction: .forward, animated: false)
         book.view.isHidden = true
-        let near = [neighbour(after: true), neighbour(after: false)].compactMap { $0 }.flatMap(leaves)
-        images = images.filter { near.contains($0.key) }
-        wanted.formIntersection(near)
+        // La planche affichée se photographie au moment du tour : ses images d'avant ne montreraient ni les notes ni l'encre ajoutées.
+        prepareNeighbours()
+    }
+
+    /// Dessine les planches voisines et oublie les autres images, sauf celles de `kept`.
+    private func prepareNeighbours(keeping kept: [Int] = []) {
+        let near = [neighbour(after: true), neighbour(after: false)].compactMap { $0 }.flatMap(leaves).filter(exists)
+        images = images.filter { near.contains($0.key) || kept.contains($0.key) }
+        for (index, job) in jobs where !near.contains(index) && !kept.contains(index) {
+            job.work.cancel()
+            jobs[index] = nil
+        }
         near.forEach { draw($0) }
     }
 
-    /// Page changée autrement (réglette, sommaire, recherche) : les feuilles suivent. Pendant un tour, c'est lui qui a changé la page.
+    /// Page changée autrement (réglette, sommaire, recherche) : les feuilles suivent. Le tour pose `first` avant de changer la page :
+    /// une autre planche vient toujours d'ailleurs, et la feuille encore visible la cacherait.
     func pageMoved(to index: Int) {
-        guard book != nil, !isTurning, start(of: index) != first else { return }
+        guard let book, start(of: index) != first else { return }
         refit()
+        guard book.view.isHidden else { return cancel() }
         DispatchQueue.main.async { [weak self] in self?.refresh() }
     }
 
-    /// Pages redessinées : les voisines aussi, sauf pendant un tour (elles sont déjà sur les feuilles).
+    /// Pages redessinées : les voisines aussi. Pendant un tour, seules les feuilles encore sans image sont redemandées.
     func redrawn() {
         guard book != nil else { return }
         forgetImages()
-        if !isTurning { DispatchQueue.main.async { [weak self] in self?.refresh() } }
+        guard isTurning else { return DispatchQueue.main.async { [weak self] in self?.refresh() } }
+        for sheet in pending.allObjects where !sheet.isBack && sheet.picture.image == nil { draw(sheet.index) }
     }
 
-    /// Notes, teinte, furigana ou encre changés : les images préparées ne ressemblent plus aux pages.
+    /// Document, notes, teinte, furigana ou encre changés : les images préparées ne ressemblent plus aux pages.
     func forgetImages() {
-        imageGeneration += 1
         images.removeAll()
-        wanted.removeAll()
+        jobs.values.forEach { $0.work.cancel() }
+        jobs.removeAll()
     }
 
     /// Abandonne le tour en cours, s'il y en a un, et rend la vraie page. Retirer le contrôleur est le seul arrêt sûr : changer ses
@@ -152,8 +165,7 @@ final class PaperTurn: NSObject {
         turn += 1
         isTurning = false
         forgetImages()
-        backdrop.removeFromSuperview()
-        reader?.pdfView.isUnderPaper = false
+        showPage()
         guard let book else { return }
         self.book = nil
         for gesture in book.gestureRecognizers { gesture.view?.removeGestureRecognizer(gesture) }
@@ -229,26 +241,29 @@ final class PaperTurn: NSObject {
 
     // MARK: Images
 
-    /// Dessine la page `index` hors du fil principal, comme PDFKit le fait lui-même pour l'afficher.
+    /// Dessine la page `index` hors du fil principal, comme PDFKit le fait lui-même, sur les mêmes pages, pour les afficher.
     private func draw(_ index: Int) {
-        guard images[index] == nil, !wanted.contains(index), let reader, let pdf = reader.pdf, let page = pdf.page(at: index),
+        guard images[index] == nil, jobs[index] == nil, let reader, let pdf = reader.pdf, let page = pdf.page(at: index),
               reader.presented.indices.contains(index) else { return }
-        wanted.insert(index)
         let size = CGSize(width: bookIsDouble ? paper.width / 2 : paper.width, height: paper.height)
-        let job = PagePicture(page: page, ink: reader.ink.strokes(source: reader.presented[index].source), size: size,
+        let picture = PagePicture(page: page, ink: reader.ink.strokes(source: reader.presented[index].source), size: size,
                               scale: reader.pdfView.traitCollection.displayScale, background: reader.settings.background.uiColor,
                               // Contre la reliure, comme PDFKit, quand la page est plus étroite que sa voisine.
                               alignment: bookIsDouble ? (index == leaves(start(of: index)).first ? 1 : 0) : 0.5)
-        let generation = imageGeneration
-        Self.queue.async { [weak self] in
-            let image = job.render()
+        lastJob += 1
+        let id = lastJob
+        let work = DispatchWorkItem { [weak self] in
+            let image = picture.render()
             DispatchQueue.main.async {
-                guard let self, generation == self.imageGeneration, self.wanted.contains(index) else { return }
+                guard let self, self.jobs[index]?.id == id else { return }
+                self.jobs[index] = nil
                 self.images[index] = image
                 for case let sheet as Sheet in self.book?.viewControllers ?? [] where sheet.index == index { sheet.picture.image = image }
-                self.pending.allObjects.filter { $0.index == index }.forEach { $0.picture.image = image }
+                self.pending.allObjects.filter { $0.index == index && !$0.isBack }.forEach { $0.picture.image = image }
             }
         }
+        jobs[index] = (id, work)
+        Self.queue.async(execute: work)
     }
 
     /// Feuilles données à iOS pendant un tour : une image finie en retard y est encore posée.
@@ -279,10 +294,9 @@ final class PaperTurn: NSObject {
 
     private static func average(_ image: UIImage) -> UIColor? {
         guard let source = image.cgImage else { return nil }
-        var pixel = [UInt8](repeating: 0, count: 4)
-        guard let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return nil }
+        guard let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let pixel = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
         context.interpolationQuality = .medium
         context.draw(source, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         return UIColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
@@ -298,7 +312,6 @@ final class PaperTurn: NSObject {
             cancel()
             return false
         }
-        uncover()
         guard let book, let page = reader.pdf?.page(at: target) else { return false }
         let next = start(of: target)
         guard next == neighbour(after: true) || next == neighbour(after: false) else { return false }
@@ -349,6 +362,9 @@ final class PaperTurn: NSObject {
         backdrop.isUserInteractionEnabled = false
         host.insertSubview(backdrop, belowSubview: book.view)
         reader.pdfView.isUnderPaper = true
+        // Avec un décor de thème, ce fond est transparent : la vraie page se verrait autour des feuilles. Le masque la cache sans
+        // retirer les gestes à la `PDFView`.
+        reader.pdfView.layer.mask = CALayer()
         book.view.backgroundColor = reader.pdfView.backgroundColor
         book.view.isHidden = false
     }
@@ -370,6 +386,7 @@ final class PaperTurn: NSObject {
         isTurning = false
         refit()
         follow()
+        prepareNeighbours(keeping: leaves(first))
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
             guard let self, id == self.turn else { return }
             self.uncover()
@@ -387,10 +404,15 @@ final class PaperTurn: NSObject {
     /// Rend la vraie page après un tour fini, et repose les feuilles si elles étaient encore là.
     private func uncover() {
         guard !isTurning, let book, !book.view.isHidden else { return }
-        backdrop.removeFromSuperview()
-        reader?.pdfView.isUnderPaper = false
+        showPage()
         book.view.isHidden = true
         refresh()
+    }
+
+    private func showPage() {
+        backdrop.removeFromSuperview()
+        reader?.pdfView.layer.mask = nil
+        reader?.pdfView.isUnderPaper = false
     }
 
     /// Les barres se cachent en tournant la page et la font glisser de quelques points : les feuilles posées l'accompagnent.
