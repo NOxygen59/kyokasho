@@ -28,6 +28,14 @@ final class TextTranslationTests: XCTestCase {
         XCTAssertEqual(seen, ["A", "A\n\nB"])
     }
 
+    /// Revue Codex : l'espace après « ! » partait avec le morceau suivant et disparaissait ; après « 。 », il n'y en a pas.
+    func testSentencesStaySeparatedAcrossPieces() async throws {
+        for text in [String(repeating: "Hello there! ", count: 60), String(repeating: "天井板を固定する。", count: 120)] {
+            let out = try await TextTranslation.translate(text, ask: { _ in "Fini." }, progress: { _ in })
+            XCTAssertEqual(out, Array(repeating: "Fini.", count: TextTranslation.pieces(text).count).joined(separator: " "))
+        }
+    }
+
     /// Une réponse coupée ne donne pas une traduction à trous.
     func testOneMissingPieceGivesNothing() async throws {
         let text = String(repeating: "a", count: 450) + "\n" + String(repeating: "b", count: 450)

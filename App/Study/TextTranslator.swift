@@ -131,7 +131,8 @@ final class TextTranslator: ObservableObject {
     }
 
     func translate() {
-        let source = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Le champ coupe déjà le texte ; redit ici, pour que l'étoile garde exactement ce qui a été traduit.
+        let source = String(text.prefix(TextTranslation.maxLength)).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !source.isEmpty else { return }
         clearResult()
         let journey = DiagnosticJourney(.traduction, "texte_libre")

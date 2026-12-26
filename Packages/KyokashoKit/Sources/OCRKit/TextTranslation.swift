@@ -86,7 +86,8 @@ public enum TextTranslation {
                 ?? window.indices.last { window[$0] == "." && window.index(after: $0) < window.endIndex && window[window.index(after: $0)].isWhitespace }
                 ?? window.lastIndex(where: \.isWhitespace)
                 ?? window.index(before: window.endIndex)
-            let end = rest.index(after: cut)
+            // Les blancs qui suivent la coupe partent avec ce morceau, sinon ils ouvriraient le suivant et seraient perdus.
+            let end = rest[rest.index(after: cut)...].firstIndex { !$0.isWhitespace } ?? rest.endIndex
             out.append(split(rest[..<end]))
             rest = rest[end...]
         }
@@ -123,6 +124,8 @@ public enum TextTranslation {
             try Task.checkCancellation()
             if !piece.text.isEmpty {
                 guard let answer = try await ask(piece.text)?.trimmingCharacters(in: .whitespacesAndNewlines), !answer.isEmpty else { return nil }
+                // Coupé après « 。 », sans blanc dans le texte d'origine : une langue à espaces en veut un.
+                if let last = out.last, ".!?".contains(last) { out += " " }
                 out += answer
                 await progress(out)
             }
