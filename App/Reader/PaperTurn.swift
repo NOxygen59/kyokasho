@@ -57,30 +57,31 @@ final class PaperTurn: NSObject {
     private var isTurning = false
     /// Change à chaque tour et à chaque abandon : la fin d'un ancien tour ne touche plus à rien.
     private var turn = 0
-    private var observers: Set<AnyCancellable> = []
+    private var observers: [AnyCancellable] = []
     private static let queue = DispatchQueue(label: "reader.paper", qos: .userInitiated)
 
     init(reader: ReaderController) {
         self.reader = reader
         super.init()
-        // Zoom commencé juste après un tour : la vraie page, tout de suite.
-        NotificationCenter.default.publisher(for: .PDFViewScaleChanged, object: reader.pdfView)
-            .sink { [weak self] _ in
+        observers = [
+            // Zoom commencé juste après un tour : la vraie page, tout de suite.
+            NotificationCenter.default.publisher(for: .PDFViewScaleChanged, object: reader.pdfView).sink { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self, let book = self.book, !book.view.isHidden, self.reader?.pdfView.isAtFit == false else { return }
                     self.cancel()
                 }
-            }
-            .store(in: &observers)
-        NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)
-            .sink { [weak self] _ in MainActor.assumeIsolated { self?.forgetImages() } }
-            .store(in: &observers)
+            },
+            NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)
+                .sink { [weak self] _ in MainActor.assumeIsolated { self?.forgetImages() } },
+        ]
     }
 
-    /// Papier choisi, et le doigt sert à tourner les pages (ni dessin, ni surlignage).
+    /// Papier choisi, et le doigt sert à tourner les pages (pas à surligner ni à dessiner). Pendant le dessin au Pencil, il ne les
+    /// tourne qu'en page seule, comme avec « Glissement ».
     var isActive: Bool {
         guard let reader, reader.pdf != nil else { return false }
-        return reader.settings.turnsLikePaper && !reader.isDrawing && !reader.ocrHighlightMode && !UIAccessibility.isReduceMotionEnabled
+        return reader.settings.turnsLikePaper && !reader.ocrHighlightMode && !UIAccessibility.isReduceMotionEnabled
+            && (!reader.isDrawing || reader.settings.layout == .single && !reader.model.drawWithFinger)
     }
 
     /// Le doigt peut prendre la feuille : page entière à l'écran et aucun texte en cours de sélection.
@@ -98,9 +99,10 @@ final class PaperTurn: NSObject {
         guard book?.view.isHidden != false else { return follow() }
         guard !isTurning, reader.pdfView.isAtFit, let current = reader.pdfView.currentPage else { return }
         let index = pdf.index(for: current)
-        guard index != NSNotFound, let place = paperFrame(index, in: pdf) else { return }
+        guard index != NSNotFound else { return }
         let double = reader.settings.layout == .double, rtl = reader.settings.direction == .rightToLeft
         if book == nil || bookIsDouble != double || bookIsRTL != rtl { install(double: double, rtl: rtl, in: host) }
+        guard let place = paperFrame(index, in: pdf) else { return remove() }
         guard let book else { return }
         if paper.size != place.size { forgetImages() }
         paper = place
@@ -119,6 +121,7 @@ final class PaperTurn: NSObject {
     /// Page changée autrement (réglette, sommaire, recherche) : les feuilles suivent. Pendant un tour, c'est lui qui a changé la page.
     func pageMoved(to index: Int) {
         guard book != nil, !isTurning, start(of: index) != first else { return }
+        refit()
         DispatchQueue.main.async { [weak self] in self?.refresh() }
     }
 
@@ -196,26 +199,29 @@ final class PaperTurn: NSObject {
     // MARK: Planches
 
     private func start(of index: Int) -> Int {
-        guard let reader, reader.settings.layout == .double else { return index }
+        guard let reader, bookIsDouble else { return index }
         return PresentationLayout.spreadStart(of: index, firstPageAlone: reader.settings.firstPageAlone)
     }
 
-    /// Pages de la planche qui commence à `first`, de gauche à droite à l'écran. La couverture seule est à droite d'un vide (−1).
-    private func leaves(_ first: Int) -> [Int] { bookIsDouble ? [first, first + 1] : [first] }
+    /// Pages de la planche qui commence à `first`, de gauche à droite à l'écran ; un vide à côté d'une page seule (couverture, fin).
+    private func leaves(_ first: Int) -> [Int] {
+        bookIsDouble ? PresentationLayout.spreadLeaves(first: first, count: reader?.pdf?.pageCount ?? 0, rightToLeft: bookIsRTL) : [first]
+    }
+
+    private func exists(_ index: Int) -> Bool { index >= 0 && index < reader?.pdf?.pageCount ?? 0 }
 
     /// Début de la planche voisine à droite (`after`) ou à gauche **à l'écran** ; `nil` au bout du livre.
     private func neighbour(after: Bool, of start: Int? = nil) -> Int? {
-        guard let count = reader?.pdf?.pageCount else { return nil }
         let step = leaves(0).count, next = (start ?? first) + (after != bookIsRTL ? step : -step)
-        return leaves(next).contains { $0 >= 0 && $0 < count } ? next : nil
+        return leaves(next).contains(where: exists) ? next : nil
     }
 
     /// Place de la planche dans le lecteur : la page affichée, ou deux fois sa largeur de part et d'autre de la reliure.
     private func paperFrame(_ index: Int, in pdf: PDFDocument) -> CGRect? {
         guard let reader, let page = pdf.page(at: index), let host = reader.pdfView.superview else { return nil }
         var frame = host.convert(reader.pdfView.convert(page.bounds(for: .cropBox), from: page), from: reader.pdfView)
-        if reader.settings.layout == .double {
-            let onLeft = index == start(of: index)
+        if bookIsDouble {
+            let onLeft = index == leaves(start(of: index)).first
             frame = CGRect(x: onLeft ? frame.minX : frame.minX - frame.width, y: frame.minY, width: frame.width * 2, height: frame.height)
         }
         return frame.width > 20 && frame.height > 20 && frame.minX.isFinite && frame.minY.isFinite ? frame : nil
@@ -232,7 +238,7 @@ final class PaperTurn: NSObject {
         let job = PagePicture(page: page, ink: reader.ink.strokes(source: reader.presented[index].source), size: size,
                               scale: reader.pdfView.traitCollection.displayScale, background: reader.settings.background.uiColor,
                               // Contre la reliure, comme PDFKit, quand la page est plus étroite que sa voisine.
-                              alignment: bookIsDouble ? (index == start(of: index) ? 1 : 0) : 0.5)
+                              alignment: bookIsDouble ? (index == leaves(start(of: index)).first ? 1 : 0) : 0.5)
         let generation = imageGeneration
         Self.queue.async { [weak self] in
             let image = job.render()
@@ -251,10 +257,13 @@ final class PaperTurn: NSObject {
     private func sheet(_ index: Int) -> Sheet {
         let sheet = Sheet(index: index)
         sheet.loadViewIfNeeded()
-        if let count = reader?.pdf?.pageCount, index >= 0, index < count {
+        if exists(index) {
             sheet.picture.backgroundColor = .white
             sheet.picture.image = images[index]
             if images[index] == nil { draw(index) }
+        } else {
+            // Le vide cache la page qu'il recouvre en se posant.
+            sheet.picture.backgroundColor = reader?.pdfView.backgroundColor
         }
         pending.add(sheet)
         return sheet
@@ -319,6 +328,8 @@ final class PaperTurn: NSObject {
         isTurning = true
         guard let reader, let book, let host = reader.pdfView.superview else { return }
         if reader.lookupRequest != nil { reader.endLookup() }
+        // Après les photos, prises à la place de départ.
+        defer { openLonePage(in: host) }
         guard book.view.isHidden else { return }
         // Un zoom ou une barre a pu déplacer la page depuis la préparation.
         if let page = reader.pdfView.currentPage, let pdf = reader.pdf, let place = paperFrame(pdf.index(for: page), in: pdf) {
@@ -342,15 +353,35 @@ final class PaperTurn: NSObject {
         book.view.isHidden = false
     }
 
+    /// PDFKit centre une page seule (couverture, fin) : sa planche glisse pour s'ouvrir au milieu, sinon la moitié sort de l'écran.
+    /// `follow` la ramène si le tour est abandonné.
+    private func openLonePage(in host: UIView) {
+        let leaves = leaves(first)
+        guard let book, leaves.count == 2, let alone = leaves.firstIndex(where: exists), !leaves.allSatisfy(exists) else { return }
+        let shift = paper.width / 4 * (alone == 0 ? -1 : 1)
+        guard abs(paper.midX + shift - host.bounds.midX) < paper.width / 8 else { return }
+        paper = paper.offsetBy(dx: shift, dy: 0)
+        UIView.animate(withDuration: 0.3) { book.view.frame = self.paper }
+    }
+
     /// Fin d'un tour : la feuille reste un instant, le temps que PDFKit dessine la vraie page dessous.
     private func land(_ id: Int) {
         guard id == turn else { return }
         isTurning = false
+        refit()
         follow()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
             guard let self, id == self.turn else { return }
             self.uncover()
         }
+    }
+
+    /// Une planche un peu plus large que la précédente dépasse de l'écran : PDFKit la ferait défiler sous le doigt au lieu de laisser
+    /// la feuille se tourner. Le recalage habituel la remet entière, puis rappelle `refresh`.
+    private func refit() {
+        guard let view = reader?.pdfView, view.isAtFit,
+              abs(view.scaleFactorForSizeToFit - view.scaleFactor) > view.scaleFactor * 0.001 else { return }
+        view.finishLayout(preserving: view.captureViewport())
     }
 
     /// Rend la vraie page après un tour fini, et repose les feuilles si elles étaient encore là.
@@ -366,7 +397,7 @@ final class PaperTurn: NSObject {
     private func follow() {
         guard !isTurning, let reader, let book, let pdf = reader.pdf, let page = reader.pdfView.currentPage,
               let place = paperFrame(pdf.index(for: page), in: pdf), place != paper,
-              abs(place.width / place.height - paper.width / paper.height) < 0.01 else { return }
+              abs(place.width / place.height - paper.width / paper.height) < 0.1 else { return }
         if place.size != paper.size { forgetImages() }
         paper = place
         UIView.animate(withDuration: 0.2) { book.view.frame = place }
@@ -407,7 +438,7 @@ extension PaperTurn: UIPageViewControllerDataSource, UIPageViewControllerDelegat
         guard controller === book, isTurning else { return }
         let id = turn
         if completed, let reader, let pdf = reader.pdf, let sheets = controller.viewControllers?.compactMap({ $0 as? Sheet }),
-           let index = sheets.first(where: { !$0.isBack && $0.index >= 0 && $0.index < pdf.pageCount })?.index, let page = pdf.page(at: index) {
+           let index = sheets.first(where: { !$0.isBack && exists($0.index) })?.index, let page = pdf.page(at: index) {
             first = start(of: index)
             reader.pdfView.go(to: page)
         }

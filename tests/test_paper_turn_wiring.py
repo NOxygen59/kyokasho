@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 NOxygen59
+"""Page « papier » du lecteur : ce qui, retiré, rendrait un geste ou une page faux sans casser la compilation."""
+
+import unittest
+from pathlib import Path
+
+READER = Path(__file__).resolve().parents[1] / "App" / "Reader"
+
+
+def source(name: str) -> str:
+    return (READER / name).read_text(encoding="utf-8")
+
+
+class PaperTurnWiringTests(unittest.TestCase):
+    def test_finger_keeps_its_other_jobs(self):
+        paper = source("PaperTurn.swift")
+        active = paper.split("var isActive: Bool {")[1].split("\n    }")[0]
+        for guard in ("turnsLikePaper", "!reader.ocrHighlightMode", "isReduceMotionEnabled", "reader.isDrawing", "drawWithFinger"):
+            self.assertIn(guard, active)
+        grab = paper.split("var canGrab: Bool {")[1].split("\n    }")[0]
+        for guard in ("isAtFit", "selectionAnchor", "currentSelection"):
+            self.assertIn(guard, grab)
+
+    def test_only_one_gesture_turns_the_page(self):
+        self.assertIn("!paper.isActive", source("ReaderController+Display.swift"))
+
+    def test_wider_spread_is_fitted_after_a_turn(self):
+        # Sans ce recalage, PDFKit fait défiler une planche 1 % trop large et la feuille ne se tourne plus.
+        land = source("PaperTurn.swift").split("private func land(")[1].split("\n    }")[0]
+        self.assertLess(land.index("refit()"), land.index("follow()"))
+
+    def test_double_tap_and_highlight_give_back_the_real_page(self):
+        self.assertIn("paper.cancel()", source("ReaderController+Navigation.swift"))
+        self.assertIn("paper.remove()", source("ReaderController+OCRHighlight.swift"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,11 +8,12 @@ import Foundation
 ///
 /// Contenu sans SwiftUI pour être testé sur Mac. **Chaque ligne décrit un geste réellement branché** ; sa référence
 /// dans le code est notée ici. Qui modifie un geste du lecteur met cette liste à jour, sinon l'aide ment :
-/// - tourner la page : `ReaderController.handleSwipe` (glisser, sens selon le sens de lecture), flèches ‹ › de la
+/// - tourner la page : `PaperTurn` (transition « Papier » : la feuille suit le doigt) ou `ReaderController.handleSwipe`
+///   (glisser, sens selon le sens de lecture), flèches ‹ › de la
 ///   barre du bas (`ReaderScreen.newPageArrow`), touches ← → (`ReaderArrowKeys`) ; en défilement continu, PDFKit fait défiler ;
 /// - barres : `ReaderController.handleTap` (dernier cas : `barsVisible.toggle()`), flèche `ReaderScreen.restoreBarsButton` ;
 /// - zoom : `ReaderController.handleDoubleTap` (réglage `doubleTapZoom`), pincement de PDFKit ; page agrandie, le
-///   glisser ne tourne plus la page (`handleSwipe`, garde d'échelle) ;
+///   glisser ne tourne plus la page (`handleSwipe` et `PaperTurn.canGrab`, garde d'échelle) ;
 /// - sélection : `ReaderController.handleLongPress` (mot, puis extension en glissant) ; un toucher l'efface (`handleTap`) ;
 /// - dictionnaire : bouton 辞 de la barre du bas (`lookupMode`) puis toucher (`handleTap`) ; Maj + survol au curseur (`handleHover`) ;
 /// - surligneur : `ReaderController.handleHighlightPan` (Annoter, puis « Surligner le texte » ; appui long : couleur) ;
