@@ -157,3 +157,10 @@ LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
 OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
+
+## 日本語文型データベース (Nihongo Bunkei Database)
+
+- Prashant Pardeshi et Yuriko Sunakawa, NINJAL, version 2026.01 : <https://doi.org/10.15084/0002000610>
+- Licence : [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Usage : contrôle des fiches de grammaire de l'app, dont les remarques ont été reformulées en français. La base elle-même n'est ni dans
+  le dépôt ni dans l'app.

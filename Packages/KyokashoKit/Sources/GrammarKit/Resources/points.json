@@ -65,7 +65,7 @@
   "meaning": "vouloir faire",
   "construction": "verbe en ます, sans ます + たい",
   "explanation": "Dit ce que celui qui parle veut faire. たい se conjugue comme un adjectif en い : たくない, たかった.",
-  "trap": "Pour l'envie d'une autre personne, on ajoute たがる ou そうだ. Dans un texte officiel, 〜されたい veut dire « veuillez ».",
+  "trap": "Pour l'envie d'une autre personne, on remplace たい par たがっている ou on ajoute そうだ à たい. Dans certains textes officiels, 〜されたい signifie « veuillez ».",
   "close": [
    "te-hoshii",
    "tsumori"
@@ -121,8 +121,8 @@
   "level": "N5",
   "meaning": "après avoir fait",
   "construction": "verbe en て + から",
-  "explanation": "La première action est finie, puis vient la deuxième. L'ordre compte. Peut aussi vouloir dire « depuis que ».",
-  "trap": "から après une forme en た ou る veut dire « parce que » : 食べたから n'est pas 食べてから.",
+  "explanation": "La première action est finie, puis vient la deuxième : on insiste sur l'ordre. Peut aussi vouloir dire « depuis que ».",
+  "trap": "Pour enchaîner des actions, on n'utilise 〜てから qu'une fois par phrase. 食べたから signifie « parce que j'ai mangé », pas « après avoir mangé ».",
   "close": [
    "mae-ni",
    "kara",
@@ -201,7 +201,7 @@
   "meaning": "parce que, comme",
   "construction": "phrase + から",
   "explanation": "Donne une raison, souvent personnelle. ですから et だから en début de phrase veulent dire « c'est pourquoi ».",
-  "trap": "Après un nom sans だ, から veut dire « depuis, à partir de » : 朝から, « depuis le matin ».",
+  "trap": "Pour donner une raison, un nom prend だ : 雨だから, « parce qu'il pleut ». Sans だ, から veut dire « depuis, à partir de » : 朝から, « depuis le matin ».",
   "close": [
    "node",
    "tame-cause",
@@ -231,7 +231,7 @@
   "level": "N5",
   "meaning": "faire des choses comme…",
   "construction": "verbe en た + り, répété, + する",
-  "explanation": "Cite un ou plusieurs exemples parmi d'autres. L'ordre des actions ne compte pas.",
+  "explanation": "Cite généralement deux exemples ou plus d'une même catégorie, sans ordre particulier. Un seul たり est possible dans la conversation familière.",
   "trap": "Pour une suite dans l'ordre, on emploie 〜て, pas 〜たり.",
   "close": [
    "te-kara"
@@ -259,7 +259,7 @@
   "level": "N5",
   "meaning": "il vaut mieux",
   "construction": "verbe en た ou en ない + ほうがいい",
-  "explanation": "Conseil assez direct. Pour conseiller une action, le verbe est le plus souvent en た, même si on parle du futur.",
+  "explanation": "Pour conseiller une action, on emploie généralement la forme en た, même pour le futur. Avec un supérieur, adoucis le conseil avec 〜と思います pour éviter de paraître impoli.",
   "trap": "Après un adjectif, c'est une simple préférence : 大きいほうがいい, « le plus grand est mieux ».",
   "close": [
    "to-yoi",
@@ -288,7 +288,7 @@
   "level": "N5",
   "meaning": "on peut, c'est permis",
   "construction": "verbe en て + もいい",
-  "explanation": "Donne ou demande une permission. Dans un texte écrit, on lit plutôt 〜てもよい.",
+  "explanation": "Donne ou demande une permission ; 〜てもよい est plus formel. Évite de donner directement une permission à un supérieur : cela peut sonner comme une consigne.",
   "trap": "La réponse négative n'est pas 〜てもよくない mais 〜てはいけない.",
   "close": [
    "nakute-mo-ii",
@@ -319,7 +319,7 @@
   "level": "N5",
   "meaning": "ce n'est pas la peine de",
   "construction": "verbe en ない, sans い + くてもいい",
-  "explanation": "Dit qu'une action n'est pas obligatoire.",
+  "explanation": "Dit qu'une action n'est pas obligatoire. Évite de le dire directement à un supérieur à propos de ce qu'il doit faire : cela peut sonner comme une consigne.",
   "trap": "Ce n'est pas une interdiction. « Il ne faut pas » se dit 〜てはいけない.",
   "close": [
    "te-mo-ii",
@@ -348,7 +348,7 @@
   "level": "N5",
   "meaning": "il ne faut pas",
   "construction": "verbe en て + はいけない ou はならない",
-  "explanation": "Interdiction. てはならない est plus fort et s'emploie dans les règles et les manuels.",
+  "explanation": "Interdiction, dite par quelqu'un qui a autorité. てはならない est plus fort et s'emploie dans les règles et les manuels.",
   "trap": "〜なくてはいけない, avec なく devant, veut dire l'inverse : « il faut ».",
   "close": [
    "nakereba-naranai",
@@ -438,7 +438,7 @@
   "meaning": "et si on… ? (invitation)",
   "construction": "verbe en ます, sans ます + ませんか",
   "explanation": "Propose de faire quelque chose ensemble, en laissant l'autre libre de refuser.",
-  "trap": "Sans intention d'inviter, c'est une vraie question : 分かりませんか, « tu ne comprends pas ? ».",
+  "trap": "〜ませんか peut aussi suggérer à l'autre de faire quelque chose sans qu'on participe. Selon le contexte, c'est une simple question négative : 分かりませんか, « tu ne comprends pas ? ».",
   "close": [
    "mashou"
   ],
@@ -464,7 +464,7 @@
   "title": "〜ましょう",
   "level": "N5",
   "meaning": "faisons…",
-  "construction": "verbe en ます, sans ます + ましょう",
+  "construction": "verbe exprimant une action volontaire, en ます sans ます + ましょう",
   "explanation": "Proposition plus directe que 〜ませんか. Dans un manuel, c'est une consigne douce.",
   "trap": "ましょうか propose souvent son aide : 持ちましょうか, « je le porte ? ».",
   "close": [
@@ -610,7 +610,7 @@
   "meaning": "vouloir (une chose)",
   "construction": "nom + が + ほしい",
   "explanation": "Dit qu'on veut un objet. Pour une action, on emploie 〜たい.",
-  "trap": "Pour quelqu'un d'autre : ほしがっている.",
+  "trap": "Pour l'envie de quelqu'un d'autre, on dit ほしがっている, avec を : 車をほしがっている.",
   "close": [
    "tai",
    "te-hoshii"
@@ -665,7 +665,7 @@
   "title": "〜くなる・〜になる",
   "level": "N5",
   "meaning": "devenir",
-  "construction": "adjectif en い, い devient く + なる ; nom ou adjectif en な + に + なる",
+  "construction": "adjectif en い : remplacer い par く + なる, sauf いい → よくなる. Nom ou adjectif en な sans な + になる.",
   "explanation": "Décrit le changement d'état, quelle qu'en soit la cause.",
   "trap": "部屋がきれいになった décrit le résultat ; 部屋をきれいにした dit que quelqu'un a nettoyé la pièce.",
   "close": [
@@ -695,8 +695,8 @@
   "title": "〜くする・〜にする",
   "level": "N5",
   "meaning": "rendre",
-  "construction": "adjectif en い, い devient く + する ; nom ou adjectif en な + に + する",
-  "explanation": "Quelqu'un change l'état de quelque chose.",
+  "construction": "adjectif en い : remplacer い par く + する, sauf いい → よくする. Nom ou adjectif en な sans な + にする.",
+  "explanation": "Quelqu'un change volontairement l'état de quelque chose.",
   "trap": "コーヒーにする, avec un nom, veut souvent dire « je choisis le café ».",
   "close": [
    "ku-naru"
@@ -784,7 +784,7 @@
   "level": "N5",
   "meaning": "savoir faire, pouvoir",
   "construction": "nom + ができる",
-  "explanation": "Capacité ou possibilité, avec un nom d'action ou de langue.",
+  "explanation": "Pour une capacité, le nom désigne un savoir-faire, comme la conduite ou une langue. Pour une possibilité, il désigne une action volontaire.",
   "trap": "できる veut aussi dire « être achevé, apparaître » : 家ができた.",
   "close": [
    "koto-ga-dekiru"
@@ -900,8 +900,8 @@
   "title": "〜しか〜ない",
   "level": "N5",
   "meaning": "ne… que",
-  "construction": "nom + しか + verbe négatif",
-  "explanation": "Toujours avec une négation. On trouve que c'est peu.",
+  "construction": "nom + しか + verbe négatif. しか remplace が et を, mais se place après les autres particules : にしか, でしか, からしか.",
+  "explanation": "Toujours avec une négation. On insiste : il n'y a rien d'autre. Souvent, on trouve que c'est peu.",
   "trap": "La phrase est négative en japonais mais affirmative en français.",
   "close": [
    "dake"
@@ -1042,7 +1042,7 @@
   "level": "N5",
   "meaning": "sans doute",
   "construction": "forme simple + でしょう ou だろう ; nom ou adjectif en な : sans だ (雨でしょう)",
-  "explanation": "Supposition assez sûre. だろう est plus direct et s'écrit dans les textes.",
+  "explanation": "Supposition fondée sur des indices, sans certitude ; でしょう est plus poli que だろう. On ne l'emploie pas pour prédire ses propres actions volontaires.",
   "trap": "Avec une voix qui monte, でしょう demande une confirmation : « n'est-ce pas ? ».",
   "close": [
    "kamo-shirenai",
@@ -1127,7 +1127,7 @@
   "title": "〜ことができる",
   "level": "N4",
   "meaning": "pouvoir, être capable de",
-  "construction": "verbe au dictionnaire + ことができる",
+  "construction": "verbe exprimant une action volontaire, à la forme du dictionnaire + ことができる",
   "explanation": "Capacité ou possibilité. Plus écrit que la forme potentielle (使える), d'où sa fréquence dans les manuels.",
   "trap": "Pour une permission, on emploie plutôt 〜てもいい.",
   "close": [
@@ -1186,7 +1186,7 @@
   "meaning": "avoir l'intention de",
   "construction": "verbe au dictionnaire ou en ない + つもりだ",
   "explanation": "Une intention déjà décidée. Avec た, 〜たつもり veut dire « croire avoir fait ».",
-  "trap": "Pour l'intention de quelqu'un d'autre, poser la question avec つもり peut sembler impoli.",
+  "trap": "Pour rapporter l'intention d'un tiers, ajoute par exemple らしい ou と言っている. Demander 〜つもりですか à un supérieur peut sembler accusateur.",
   "close": [
    "tai"
   ],
@@ -1246,7 +1246,7 @@
   "meaning": "quand, dès que",
   "construction": "verbe au dictionnaire ou en ない + と",
   "explanation": "Le second fait suit toujours le premier : lois physiques, machines, habitudes. Très fréquent dans un manuel.",
-  "trap": "Ce qui suit と ne peut pas être un ordre ni une envie : on emploie alors 〜たら.",
+  "trap": "Après と, on n'exprime pas une intention, un souhait, un ordre, une demande ou une invitation. On emploie alors plutôt 〜たら.",
   "close": [
    "ba",
    "tara",
@@ -1277,7 +1277,7 @@
   "meaning": "il est bon de, mieux vaut",
   "construction": "verbe au dictionnaire + とよい",
   "explanation": "Conseil calme, typique des modes d'emploi : « en faisant ainsi, le résultat est bon ».",
-  "trap": "Avec といい après une phrase, ce peut être un souhait : 晴れるといい, « pourvu qu'il fasse beau ».",
+  "trap": "Pour demander conseil, dis どうすればいいですか, pas どうするといいですか. 〜といい peut aussi exprimer un souhait qui ne dépend pas de ta seule volonté.",
   "close": [
    "hou-ga-ii",
    "to"
@@ -1333,7 +1333,7 @@
   "title": "〜ながら",
   "level": "N4",
   "meaning": "en faisant, tout en",
-  "construction": "verbe en ます, sans ます + ながら",
+  "construction": "verbe exprimant généralement une action qui dure, en ます sans ます + ながら",
   "explanation": "Une même personne fait deux choses en même temps. L'action principale vient en dernier.",
   "trap": "〜ながらも, ou ながら après un état, veut dire « bien que ».",
   "close": [
@@ -1393,7 +1393,7 @@
   "level": "N4",
   "meaning": "alors que, bien que",
   "construction": "phrase + のに (nom et adjectif en な : なのに)",
-  "explanation": "Deux faits qui ne vont pas ensemble, avec surprise ou regret.",
+  "explanation": "Deux faits qui ne vont pas ensemble, avec surprise ou regret. La suite n'est ni un souhait, ni une intention, ni un ordre, ni une demande.",
   "trap": "Après un verbe, のに suivi de 使う ou 必要 veut dire « pour » : 切るのに使う, « servir à couper ».",
   "close": [
    "te-mo",
@@ -1422,7 +1422,7 @@
   "level": "N4",
   "meaning": "comme, étant donné que",
   "construction": "phrase + ので (nom et adjectif en な : なので)",
-  "explanation": "Donne une cause de façon neutre et polie. C'est le « parce que » le plus courant dans un livre.",
+  "explanation": "Donne une cause de façon neutre et polie. C'est le « parce que » le plus courant dans un livre. Il va mal avec un ordre direct.",
   "trap": "Plus doux que から, qui insiste sur la raison de celui qui parle.",
   "close": [
    "kara",
@@ -1480,7 +1480,7 @@
   "level": "N4",
   "meaning": "en venir à, se mettre à",
   "construction": "verbe au dictionnaire ou potentiel + ようになる",
-  "explanation": "Un changement progressif : avant, ce n'était pas le cas ; maintenant, oui.",
+  "explanation": "Un changement : avant, ce n'était pas le cas ; maintenant, oui. Ne s'emploie pas avec un verbe qui dit déjà un changement, comme 増える ou 慣れる.",
   "trap": "Avec 〜ようになっている, souvent : « c'est conçu pour ».",
   "close": [
    "you-ni-suru"
@@ -1536,7 +1536,7 @@
   "title": "〜すぎる",
   "level": "N4",
   "meaning": "trop",
-  "construction": "verbe en ます, sans ます, ou adjectif sans い + すぎる",
+  "construction": "verbe sans ます, adjectif en い sans le い final ou adjectif en な sans な + すぎる. Exceptions à retenir : いい → よすぎる ; きれい → きれいすぎる.",
   "explanation": "L'excès : c'est plus qu'il ne faudrait, et c'est gênant.",
   "trap": "〜にすぎない n'a rien à voir : « ce n'est que ».",
   "close": [
@@ -1565,7 +1565,7 @@
   "level": "N4",
   "meaning": "facile à ; avoir tendance à",
   "construction": "verbe en ます, sans ます + やすい",
-  "explanation": "Une action facile (分かりやすい), ou une chose qui arrive souvent (割れやすい, « fragile »).",
+  "explanation": "Une action facile à faire (分かりやすい) ou une propriété qui fait qu'une chose se produit facilement (割れやすい, « fragile »), pas forcément souvent.",
   "trap": "安い, écrit seul, veut dire « bon marché ».",
   "close": [
    "nikui"
@@ -1621,7 +1621,7 @@
   "level": "N4",
   "meaning": "pour, afin de",
   "construction": "verbe au dictionnaire + ために",
-  "explanation": "Un but que l'on poursuit exprès. Celui qui veut et celui qui agit sont la même personne.",
+  "explanation": "Les deux verbes expriment des actions volontaires et ont le même sujet. On fait la seconde pour réaliser la première.",
   "trap": "Avec un verbe en た, ために donne une cause, pas un but.",
   "close": [
    "tame-cause",
@@ -1650,8 +1650,8 @@
   "title": "〜はず",
   "level": "N4",
   "meaning": "ça devrait, normalement",
-  "construction": "phrase + はずだ (nom : のはずだ)",
-  "explanation": "Une conclusion logique : d'après ce que l'on sait, c'est attendu.",
+  "construction": "forme simple + はずだ. Au présent affirmatif, だ devient な après un adjectif en な et の après un nom.",
+  "explanation": "Une conclusion logique fondée sur des éléments concrets. On ne l'emploie pas pour prédire ses propres actions volontaires.",
   "trap": "Ce n'est pas une obligation morale : « tu devrais » se dit 〜べきだ ou 〜ほうがいい. 〜はずがない : « impossible ».",
   "close": [
    "kamo-shirenai",
@@ -1679,9 +1679,9 @@
   "title": "〜ておく",
   "level": "N4",
   "meaning": "faire à l'avance, laisser ainsi",
-  "construction": "verbe en て + おく",
+  "construction": "verbe exprimant une action volontaire, en て + おく",
   "explanation": "On prépare quelque chose pour plus tard, ou on laisse les choses en l'état.",
-  "trap": "À l'oral, ておく devient とく : 書いとく.",
+  "trap": "À l'oral familier, ておく devient とく et でおく devient どく : 書いとく, 読んどく.",
   "close": [
    "te-iru-etat",
    "te-shimau"
@@ -1709,7 +1709,7 @@
   "level": "N4",
   "meaning": "finir par, complètement ; hélas",
   "construction": "verbe en て + しまう",
-  "explanation": "L'action est faite jusqu'au bout, ou elle est arrivée sans qu'on le veuille.",
+  "explanation": "L'action est faite jusqu'au bout, ou on regrette qu'elle soit arrivée.",
   "trap": "À l'oral : 〜ちゃう et 〜じゃう.",
   "close": [
    "te-oku"
@@ -1736,7 +1736,7 @@
   "title": "〜てみる",
   "level": "N4",
   "meaning": "essayer de, faire pour voir",
-  "construction": "verbe en て + みる, en kana",
+  "construction": "verbe exprimant une action volontaire, en て + みる, en kana",
   "explanation": "On fait l'action pour en voir le résultat.",
   "trap": "Pour un effort vers un but difficile, on emploie 〜ようとする.",
   "close": [
@@ -1764,8 +1764,8 @@
   "title": "〜てほしい",
   "level": "N4",
   "meaning": "vouloir que quelqu'un fasse",
-  "construction": "personne + に + verbe en て + ほしい",
-  "explanation": "Le souhait porte sur l'action d'une autre personne.",
+  "construction": "verbe en て + ほしい. Le sujet du verbe, souvent omis, se marque par に ou が.",
+  "explanation": "On souhaite qu'une autre personne fasse quelque chose ou qu'une situation se réalise.",
   "trap": "Pour sa propre action, on emploie 〜たい.",
   "close": [
    "tai",
@@ -1793,7 +1793,7 @@
   "title": "〜かもしれない",
   "level": "N4",
   "meaning": "peut-être que",
-  "construction": "phrase simple + かもしれない",
+  "construction": "forme simple + かもしれない. Après un nom ou un adjectif en な, on retire le だ final.",
   "explanation": "Une possibilité, sans certitude.",
   "trap": "Moins sûr que はずだ, qui s'appuie sur un raisonnement.",
   "close": [
@@ -1824,7 +1824,7 @@
   "level": "N4",
   "meaning": "avoir l'air de, être sur le point de",
   "construction": "verbe en ます, sans ます ; adjectif en い, sans い ; adjectif en な + そうだ",
-  "explanation": "Une impression, d'après ce que l'on voit. いい devient よさそうだ.",
+  "explanation": "On déduit une apparence ou un événement probable à partir d'indices, sans décrire un fait directement évident. いい devient よさそうだ.",
   "trap": "Avec la phrase entière devant (おいしいそうだ), le sens change : « on dit que ».",
   "close": [
    "sou-oui-dire"
@@ -1851,7 +1851,7 @@
   "title": "〜そうだ (ouï-dire)",
   "level": "N4",
   "meaning": "on dit que, il paraît que",
-  "construction": "phrase simple entière + そうだ",
+  "construction": "phrase simple entière + そうだ, qui ne se met ni au passé, ni au négatif",
   "explanation": "On rapporte une information entendue ou lue.",
   "trap": "Si la fin du verbe ou de l'adjectif disparaît (降りそうだ), c'est une impression.",
   "close": [
@@ -1881,7 +1881,7 @@
   "level": "N4",
   "meaning": "sans faire",
   "construction": "verbe en ない, sans ない + ずに (する : せずに)",
-  "explanation": "Forme écrite de 〜ないで : une action se fait sans l'autre.",
+  "explanation": "Équivalent plutôt écrit de 〜ないで : on fait une action sans faire l'autre. Les deux verbes ont le même sujet.",
   "trap": "する est irrégulier : せずに, pas しずに.",
   "close": [
    "koto-naku",
@@ -1910,7 +1910,7 @@
   "level": "N4",
   "meaning": "faire pour quelqu'un",
   "construction": "verbe en て + あげる",
-  "explanation": "Je rends service à quelqu'un, ou quelqu'un à un tiers.",
+  "explanation": "Je rends service à quelqu'un, ou une personne dont je me sens proche rend service à un tiers.",
   "trap": "Dit en face, cela peut sembler condescendant. À un supérieur, on propose autrement.",
   "close": [
    "te-kureru",
@@ -1939,7 +1939,7 @@
   "level": "N4",
   "meaning": "faire pour moi",
   "construction": "verbe en て + くれる",
-  "explanation": "Quelqu'un fait quelque chose en ma faveur. Contient de la gratitude.",
+  "explanation": "Quelqu'un fait quelque chose pour moi ou pour une personne dont je me sens proche. Cela exprime souvent de la reconnaissance.",
   "trap": "Le sujet est celui qui aide. Avec 〜てもらう, le sujet est celui qui reçoit.",
   "close": [
    "te-morau",
@@ -1968,7 +1968,7 @@
   "level": "N4",
   "meaning": "faire faire, se faire aider",
   "construction": "personne + に + verbe en て + もらう",
-  "explanation": "On reçoit le service de quelqu'un, souvent parce qu'on l'a demandé.",
+  "explanation": "Le sujet est celui qui reçoit le service, généralement moi ou une personne dont je me sens proche. Le service a souvent été demandé.",
   "trap": "Celui qui agit est marqué par に, pas par が.",
   "close": [
    "te-kureru",
@@ -1997,7 +1997,7 @@
   "level": "N4",
   "meaning": "être fait, subir",
   "construction": "sans ない : groupe 1 + れる (書かれる), groupe 2 + られる (食べられる) ; する → される, 来る → 来られる",
-  "explanation": "Le sujet subit l'action. Très courant dans les textes techniques, où celui qui agit n'est pas dit.",
+  "explanation": "Le sujet subit l'action. Très courant dans les textes techniques, où celui qui agit n'est pas dit. Peut aussi dire un désagrément, même avec un verbe intransitif : 雨に降られる, « se faire surprendre par la pluie ».",
   "trap": "Pour les verbes comme 食べる, la forme est la même que « pouvoir » : seul le contexte décide.",
   "close": [
    "ni-yotte",
@@ -2047,7 +2047,7 @@
   "level": "N4",
   "meaning": "faire faire, laisser faire",
   "construction": "sans ない : groupe 1 + せる (書かせる), groupe 2 + させる (食べさせる) ; する → させる, 来る → 来させる",
-  "explanation": "Quelqu'un ou quelque chose provoque l'action.",
+  "explanation": "Quelqu'un ou quelque chose provoque l'action. Celui qui agit prend に avec un verbe transitif, を avec un intransitif.",
   "trap": "Selon le contexte, c'est un ordre ou une permission : 行かせる, « envoyer » ou « laisser partir ».",
   "close": [
    "shieki-ukemi",
@@ -2076,7 +2076,7 @@
   "level": "N4",
   "meaning": "être obligé de",
   "construction": "causatif, る final → られる : 待たせられる, 食べさせられる, させられる",
-  "explanation": "On fait quelque chose malgré soi, sous la contrainte.",
+  "explanation": "On fait quelque chose malgré soi, sous la contrainte. La personne qui impose l'action se marque par に et peut être omise.",
   "trap": "Au groupe 1, sauf les verbes en す, la forme courte est courante : 待たせられる → 待たされる. 考えさせられる, « cela donne à réfléchir », n'a rien de négatif.",
   "close": [
    "shieki",
@@ -2106,7 +2106,7 @@
   "meaning": "compter faire",
   "construction": "forme volitive + と思う",
   "explanation": "Intention de celui qui parle. 〜ようと思っている dit qu'on y pense depuis un moment.",
-  "trap": "Pour une autre personne, seule la forme 思っている convient.",
+  "trap": "Pour rapporter l'intention d'un tiers, on ajoute par exemple らしい, そうだ ou と言っている. 思っている n'est pas la seule possibilité.",
   "close": [
    "tsumori",
    "you-to-suru"
@@ -2133,7 +2133,7 @@
   "title": "〜ようとする",
   "level": "N4",
   "meaning": "essayer de, être sur le point de",
-  "construction": "forme volitive + とする",
+  "construction": "forme volitive d'un verbe exprimant une action volontaire + とする",
   "explanation": "On fait l'effort, ou l'action est tout près de commencer.",
   "trap": "〜てみる veut dire « faire pour voir » ; ici, l'action n'aboutit pas forcément.",
   "close": [
@@ -2162,7 +2162,7 @@
   "title": "〜てある",
   "level": "N4",
   "meaning": "avoir été fait (exprès)",
-  "construction": "verbe transitif en て + ある",
+  "construction": "verbe transitif en て + ある ; l'objet prend が, ou を si on insiste sur l'action",
   "explanation": "Quelqu'un a préparé cet état, et il dure.",
   "trap": "窓が開いている constate ; 窓が開けてある dit que quelqu'un l'a voulu.",
   "close": [
@@ -2192,7 +2192,7 @@
   "level": "N4",
   "meaning": "continuer à, de plus en plus",
   "construction": "verbe en て + いく",
-  "explanation": "L'action s'éloigne de celui qui parle, dans l'espace ou vers l'avenir.",
+  "explanation": "On s'éloigne, ou on part après avoir fait quelque chose. Dans le temps, une action ou un changement continue à partir de maintenant.",
   "trap": "〜てくる va dans l'autre sens : vers ici, ou jusqu'à maintenant.",
   "close": [
    "te-kuru"
@@ -2218,9 +2218,9 @@
   "id": "te-kuru",
   "title": "〜てくる",
   "level": "N4",
-  "meaning": "se mettre à, venir de… à",
+  "meaning": "se mettre à ; faire et revenir ; … jusqu'ici",
   "construction": "verbe en て + くる",
-  "explanation": "L'action vient vers celui qui parle, ou un changement commence à se sentir.",
+  "explanation": "L'action vient vers celui qui parle. Dans le temps, une action ou un changement a duré jusqu'à maintenant, ou commence à se sentir.",
   "trap": "買ってくる veut dire « aller acheter et revenir ».",
   "close": [
    "te-iku"
@@ -2248,7 +2248,7 @@
   "level": "N4",
   "meaning": "commencer à",
   "construction": "verbe en ます, sans ます + 始める",
-  "explanation": "Début d'une action qu'on décide ou d'un phénomène.",
+  "explanation": "Début d'une action, d'une habitude ou d'un phénomène qui dure. Un événement instantané convient aussi si plusieurs sujets sont concernés successivement.",
   "trap": "〜だす est plus brusque : 泣きだす, « fondre en larmes ».",
   "close": [
    "dasu",
@@ -2306,8 +2306,8 @@
   "level": "N4",
   "meaning": "continuer à",
   "construction": "verbe en ます, sans ます + 続ける",
-  "explanation": "L'action dure sans s'arrêter.",
-  "trap": "降り続く, avec 続く, est une exception courante pour la pluie et la neige.",
+  "explanation": "Une action, une habitude ou un phénomène se poursuit. Il peut aussi s'agir d'événements ponctuels qui se répètent.",
+  "trap": "Pour la pluie ou la neige, 降り続く et 降り続ける sont tous deux possibles.",
   "close": [
    "hajimeru",
    "owaru"
@@ -2336,7 +2336,7 @@
   "meaning": "finir de",
   "construction": "verbe en ます, sans ます + 終わる",
   "explanation": "L'action est menée jusqu'au bout.",
-  "trap": "S'emploie avec une action qui a une fin naturelle.",
+  "trap": "L'action doit normalement prendre du temps avant de s'achever. Un événement instantané convient aussi si plusieurs sujets sont concernés successivement.",
   "close": [
    "hajimeru",
    "kiru"
@@ -2422,7 +2422,7 @@
   "meaning": "et en plus",
   "construction": "phrase simple + し ; nom ou adjectif en な : だし",
   "explanation": "Ajoute des raisons ou des qualités qui vont dans le même sens.",
-  "trap": "Un seul し laisse entendre qu'il y a d'autres raisons.",
+  "trap": "Quand し donne une raison, il laisse entendre qu'il y en a d'autres. Dans une simple énumération, il peut seulement relier deux faits.",
   "close": [
    "kara"
   ],
@@ -2449,7 +2449,7 @@
   "level": "N4",
   "meaning": "si… ou non",
   "construction": "forme simple + かどうか ; nom ou adjectif en な : sans だ (必要かどうか)",
-  "explanation": "Question indirecte sans mot interrogatif.",
+  "explanation": "Question indirecte sans mot interrogatif. La suite exprime une réflexion, une vérification, une décision ou un degré de certitude.",
   "trap": "Avec un mot interrogatif, か suffit : いつ来るか分からない.",
   "close": [
    "ka-indirect"
@@ -2561,7 +2561,7 @@
   "level": "N4",
   "meaning": "on dirait, comme",
   "construction": "forme simple + みたいだ ; nom ou adjectif en な : sans だ (子供みたいだ)",
-  "explanation": "Impression ou comparaison, à l'oral.",
+  "explanation": "Impression ou comparaison, surtout à l'oral. Pour une supposition, on ne l'emploie pas à propos de ses propres actions volontaires.",
   "trap": "À l'écrit, on emploie 〜ようだ.",
   "close": [
    "you-da",
@@ -2590,7 +2590,7 @@
   "level": "N4",
   "meaning": "il semble que, comme",
   "construction": "verbe ou adjectif en い, forme simple + ようだ ; adjectif en な + なようだ ; nom + のようだ",
-  "explanation": "Jugement fondé sur ce qu'on voit ou sent. Plus réfléchi que みたいだ.",
+  "explanation": "Jugement fondé sur des observations ou une intuition, comme avec みたいだ. Pour une supposition, on ne l'emploie pas à propos de ses propres actions volontaires.",
   "trap": "〜ように a d'autres sens : but, demande, manière.",
   "close": [
    "mitai",
@@ -2620,7 +2620,7 @@
   "level": "N4",
   "meaning": "il paraît que, typique de",
   "construction": "forme simple + らしい ; nom ou adjectif en な : sans だ (元気らしい)",
-  "explanation": "Information entendue ou déduite. Après un nom, peut aussi vouloir dire « digne de ».",
+  "explanation": "Information entendue ou déduite, jamais sur ses propres intentions. Après un nom, peut aussi vouloir dire « typique de, digne de ».",
   "trap": "男らしい, « viril », est une qualité ; 男のようだ, « on dirait un homme », est une impression.",
   "close": [
    "sou-oui-dire",
@@ -2648,7 +2648,7 @@
   "title": "〜がる",
   "level": "N4",
   "meaning": "montrer qu'on… (les autres)",
-  "construction": "adjectif en い, sans い + がる",
+  "construction": "adjectif de sentiment ou de sensation sans い ou な + がる. Pour un désir, 〜たい devient 〜たがる et ほしい devient ほしがる.",
   "explanation": "Décrit le sentiment d'un autre d'après son comportement.",
   "trap": "Pour dire ce qu'on ressent soi-même, on dit 怖い. On peut décrire son propre comportement passé : 子供の頃、私は犬を怖がっていた.",
   "close": [
@@ -2765,7 +2765,7 @@
   "meaning": "et si tu…",
   "construction": "verbe en た + らどうですか",
   "explanation": "Conseil direct, entre proches ou à quelqu'un qu'on aide.",
-  "trap": "Peut sembler un reproche. Plus doux : 〜てみてはどうですか.",
+  "trap": "Peut sembler un reproche et paraître impoli envers un supérieur. Pour adoucir la proposition : 〜たらどうでしょうか.",
   "close": [
    "hou-ga-ii",
    "tara"
@@ -2822,7 +2822,7 @@
   "title": "〜までに",
   "level": "N4",
   "meaning": "au plus tard, d'ici à",
-  "construction": "nom de temps ou verbe au dictionnaire + までに",
+  "construction": "nom indiquant un moment précis ou verbe au dictionnaire exprimant un événement qui sert de repère ponctuel + までに",
   "explanation": "L'action doit être finie à ce moment-là au plus tard.",
   "trap": "まで, sans に, dit que l'action dure jusque-là : 五時まで待つ.",
   "close": [
@@ -2851,7 +2851,7 @@
   "title": "〜間・〜間に",
   "level": "N4",
   "meaning": "pendant que",
-  "construction": "verbe en ている, ou nom + の + 間",
+  "construction": "verbe exprimant une durée, à la forme du dictionnaire, en ている ou en ない + 間 ou 間に. Avec un nom de période : nom + の + 間 ou 間に.",
   "explanation": "間 : pendant toute la durée. 間に : à un moment de cette durée.",
   "trap": "Se lit あいだ. 二階と三階の間, c'est l'espace « entre ».",
   "close": [
@@ -2882,7 +2882,7 @@
   "level": "N4",
   "meaning": "sur le point de, en train de, venir de",
   "construction": "verbe au dictionnaire, en ている ou en た + ところだ",
-  "explanation": "Le verbe donne l'étape : 食べるところ, sur le point de ; 食べているところ, en train ; 食べたところ, vient de.",
+  "explanation": "食べるところ indique un début imminent et certain, 食べているところ une action en cours et 食べたところ une action qui vient de finir. La première forme ne sert pas à prédire un événement incertain.",
   "trap": "〜たばかり peut dater de plusieurs mois ; 〜たところ, de quelques instants.",
   "close": [
    "ta-bakari",
@@ -2912,7 +2912,7 @@
   "title": "〜なら",
   "level": "N4",
   "meaning": "si c'est le cas, pour ce qui est de",
-  "construction": "nom ou phrase simple + なら",
+  "construction": "forme simple + なら. Après un nom ou un adjectif en な, on retire le だ final.",
   "explanation": "Reprend ce que l'autre a dit ou ce qu'on suppose, pour donner un avis.",
   "trap": "Contrairement à 〜たら, la suite peut se passer avant : 京都へ行くなら、地図を買うといい.",
   "close": [
@@ -3086,7 +3086,7 @@
   "level": "N4",
   "meaning": "comme… ne pas",
   "construction": "verbe ou adjectif en ない, い devient くて",
-  "explanation": "Donne la cause d'un sentiment ou d'un empêchement.",
+  "explanation": "Donne la cause d'un sentiment, d'un empêchement ou d'un résultat involontaire. La suite n'est jamais un ordre, une intention ou un souhait.",
   "trap": "Pour « sans faire », on emploie 〜ないで.",
   "close": [
    "nai-de",
@@ -3144,7 +3144,7 @@
   "level": "N4",
   "meaning": "il est décidé que, cela revient à",
   "construction": "verbe au dictionnaire ou en ない + ことになる",
-  "explanation": "Décision qui ne dépend pas de soi, ou résultat inévitable.",
+  "explanation": "On présente une décision comme le résultat d'un accord ou des circonstances, même si on y a participé. L'expression peut aussi indiquer une conséquence logique.",
   "trap": "〜ことになっている annonce une règle établie.",
   "close": [
    "koto-ni-suru",
@@ -3172,7 +3172,7 @@
   "title": "〜ための",
   "level": "N4",
   "meaning": "pour, destiné à",
-  "construction": "verbe au dictionnaire + ための + nom ; nom + の + ための",
+  "construction": "verbe exprimant une action volontaire au dictionnaire + ための + nom. Avec un nom de but ou de bénéficiaire : nom + のための + nom.",
   "explanation": "But rattaché à un nom : 防ぐための工夫.",
   "trap": "Après た, ため donne une cause.",
   "close": [
@@ -3201,7 +3201,7 @@
   "title": "〜ないように",
   "level": "N3",
   "meaning": "pour ne pas que, pour éviter que",
-  "construction": "verbe en ない + ように",
+  "construction": "verbe en ない + ように ; si le sujet est le même, un verbe qui ne dépend pas de la volonté",
   "explanation": "On fait quelque chose pour empêcher un résultat. Dans un manuel, ça annonce souvent une précaution.",
   "trap": "À ne pas confondre avec 〜ないで, « sans faire ».",
   "close": [
@@ -3230,8 +3230,8 @@
   "title": "〜ため (cause)",
   "level": "N3",
   "meaning": "à cause de, comme",
-  "construction": "verbe en た ou état + ため ; nom + の + ため",
-  "explanation": "Cause objective, d'un ton neutre. Typique des textes techniques et des journaux.",
+  "construction": "verbe ou adjectif en い à la forme simple + ため ; adjectif en な + な + ため ; nom + の + ため",
+  "explanation": "Présente une cause de façon logique, dans un registre formel. La suite ne peut pas exprimer une volonté ou un souhait du locuteur.",
   "trap": "Avec une action voulue au dictionnaire, ために donne un but : 防ぐために, « pour éviter ».",
   "close": [
    "node",
@@ -3261,7 +3261,7 @@
   "title": "〜場合は",
   "level": "N3",
   "meaning": "dans le cas où, quand",
-  "construction": "verbe ou adjectif en い + 場合は ; adjectif en な + な ; nom + の",
+  "construction": "verbe ou adjectif en い à la forme simple + 場合は ; adjectif en な + な ; nom + の",
   "explanation": "Pose un cas particulier, puis dit ce qu'il faut faire. 場合には est un peu plus appuyé.",
   "trap": "Pour raconter un moment passé, on emploie 時, pas 場合.",
   "close": [
@@ -3406,7 +3406,7 @@
   "level": "N3",
   "meaning": "chaque fois que",
   "construction": "verbe au dictionnaire + たびに ; nom + の + たびに",
-  "explanation": "À chaque occasion, la même chose se produit.",
+  "explanation": "À chaque occasion, la même action ou le même changement se produit. Aucune des deux propositions ne décrit un simple état.",
   "trap": "この度, « cette fois-ci », est une formule polie sans rapport.",
   "close": [
    "to"
@@ -3433,8 +3433,8 @@
   "title": "〜おかげで",
   "level": "N3",
   "meaning": "grâce à",
-  "construction": "nom + の, ou phrase + おかげで",
-  "explanation": "Une cause qui a donné un bon résultat, avec reconnaissance.",
+  "construction": "verbe ou adjectif en い à la forme simple + おかげで ; adjectif en な + な + おかげで ; nom + の + おかげで",
+  "explanation": "Présente la cause d'un bon résultat, souvent avec reconnaissance. La suite ne peut pas exprimer un souhait, une intention ou une demande.",
   "trap": "Pour un mauvais résultat, on emploie せいで ; おかげで est alors ironique.",
   "close": [
    "sei-de"
@@ -3461,9 +3461,9 @@
   "title": "〜せいで",
   "level": "N3",
   "meaning": "à cause de, par la faute de",
-  "construction": "nom + の, ou phrase + せいで",
-  "explanation": "Une cause qui a donné un mauvais résultat. せいか : « peut-être à cause de ».",
-  "trap": "Il contient un reproche. Dans un texte neutre, on emploie ため.",
+  "construction": "verbe ou adjectif en い à la forme simple + せいで ; adjectif en な + な + せいで ; nom + の + せいで",
+  "explanation": "Présente la cause d'un mauvais résultat, sans faire suivre せいで d'un souhait, d'une intention ou d'une demande. せいか signifie « peut-être à cause de ».",
+  "trap": "Il peut exprimer un reproche, mais ce n'est pas obligatoire. Pour présenter une cause de façon neutre et formelle, on emploie ため.",
   "close": [
    "okage-de",
    "tame-cause"
@@ -3604,8 +3604,8 @@
   "title": "〜まま",
   "level": "N3",
   "meaning": "en laissant tel quel",
-  "construction": "verbe en た + まま ; nom + の + まま",
-  "explanation": "Un état ne change pas pendant que l'on fait autre chose.",
+  "construction": "verbe en た ou en ない + まま ; nom + の + まま",
+  "explanation": "Un état reste inchangé, qu'une autre action ait lieu ou non. Après un verbe en た, la suite normalement attendue ne se produit souvent pas.",
   "trap": "Ne s'emploie pas pour deux actions normales en même temps : c'est 〜ながら.",
   "close": [
    "nagara",
@@ -3663,8 +3663,8 @@
   "title": "〜だけでなく",
   "level": "N3",
   "meaning": "non seulement… mais aussi",
-  "construction": "nom ou phrase + だけでなく, … も",
-  "explanation": "Ajoute un deuxième élément au premier. La suite contient souvent も.",
+  "construction": "nom, verbe ou adjectif en い à la forme simple + だけでなく, … も. Avec un adjectif en な, on met な ou である devant だけでなく.",
+  "explanation": "Ajoute un deuxième élément généralement moins attendu. Si les deux éléments expriment un jugement, ils vont dans le même sens, positif ou négatif.",
   "trap": "〜だけで, sans なく, veut dire « rien qu'avec ».",
   "close": [
    "ni-kagirazu",
@@ -3721,7 +3721,7 @@
   "title": "〜ば〜ほど",
   "level": "N3",
   "meaning": "plus… plus…",
-  "construction": "verbe en ば + même verbe au dictionnaire + ほど ; adjectif : 〜ければ + même adjectif + ほど",
+  "construction": "verbe en ば + même verbe au dictionnaire + ほど ; adjectif en い : 高ければ高いほど. Avec un adjectif en な ou un nom : 〜であれば〜であるほど.",
   "explanation": "Quand la première chose augmente, la seconde change avec elle, en plus ou en moins. Le mot est répété.",
   "trap": "La première moitié peut disparaître : 早いほどいい, « le plus tôt sera le mieux ».",
   "close": [
@@ -3751,7 +3751,7 @@
   "level": "N3",
   "meaning": "il faut ; interdit de",
   "construction": "verbe au dictionnaire ou en ない + こと, en fin de phrase",
-  "explanation": "Règle écrite, dans une liste de consignes ou un règlement. Personne ne parle ainsi.",
+  "explanation": "Consigne ferme, surtout écrite : une liste de consignes ou un règlement. On ne l'adresse pas à un supérieur.",
   "trap": "Au milieu d'une phrase, こと sert seulement à transformer un verbe en nom.",
   "close": [
    "nakereba-naranai",
@@ -3779,7 +3779,7 @@
   "title": "〜する上で",
   "level": "N3",
   "meaning": "pour, quand il s'agit de",
-  "construction": "verbe au dictionnaire + 上で",
+  "construction": "verbe exprimant une action volontaire au dictionnaire + 上で",
   "explanation": "Présente un domaine ou un but, puis ce qui y est important ou utile.",
   "trap": "Avec un verbe en た, 〜た上で veut dire « après avoir ».",
   "close": [
@@ -3837,7 +3837,7 @@
   "title": "〜に対して",
   "level": "N3",
   "meaning": "envers, par rapport à",
-  "construction": "nom + に対して ; phrase + のに対して",
+  "construction": "nom + に対して ; pour opposer deux faits, phrase à la forme simple + のに対して. Devant の, le だ d'un nom ou d'un adjectif en な devient な ou である.",
   "explanation": "La cible d'une action ou d'une attitude, ou l'opposition entre deux faits.",
   "trap": "Pour un simple sujet de discussion, c'est 〜について.",
   "close": [
@@ -3868,8 +3868,8 @@
   "level": "N3",
   "meaning": "par, selon, à cause de",
   "construction": "nom + によって",
-  "explanation": "Quatre emplois : le moyen, la cause, l'auteur d'un passif, ou « cela dépend de ».",
-  "trap": "〜によると, avec と, cite une source.",
+  "explanation": "Quatre emplois : le moyen, la cause, l'auteur d'un passif ou « cela dépend de ». Pour le moyen, on parle d'une méthode ou d'une démarche, pas d'un outil courant.",
+  "trap": "Quand によって indique une cause, la suite exprime un résultat, pas un souhait, une intention ou une demande. 〜によると cite une source.",
   "close": [
    "ni-yoru-to",
    "ukemi"
@@ -3928,8 +3928,8 @@
   "level": "N3",
   "meaning": "alors que (reproche)",
   "construction": "phrase simple + くせに ; nom + の ; adjectif en な + な",
-  "explanation": "Reproche ou moquerie : la personne devrait agir autrement.",
-  "trap": "Bien plus dur que 〜のに. On peut aussi se le reprocher à soi-même : 何も知らないくせに、偉そうなことを言った.",
+  "explanation": "Reproche ou moquerie envers une personne dont le comportement contredit ce qu'on attend d'elle. Les deux propositions ont le même sujet.",
+  "trap": "Plus dur que 〜のに, il ne s'emploie généralement pas pour parler de soi. La suite ne peut pas exprimer une volonté du locuteur ou une demande.",
   "close": [
    "noni"
   ],
@@ -4072,7 +4072,7 @@
   "level": "N3",
   "meaning": "pas besoin de",
   "construction": "verbe au dictionnaire + ことはない",
-  "explanation": "Rassure ou conseille : ce n'est pas nécessaire.",
+  "explanation": "Rassure ou conseille en disant que ce n'est pas nécessaire. On ne l'adresse pas à un supérieur.",
   "trap": "Après た, 〜たことはない veut dire « n'avoir jamais fait ».",
   "close": [
    "nakute-mo-ii",
@@ -4098,7 +4098,7 @@
   "title": "〜っぽい",
   "level": "N3",
   "meaning": "qui fait…, qui a tendance à",
-  "construction": "nom, verbe en ます sans ます, ou certains adjectifs en い sans い + っぽい (子供っぽい, 忘れっぽい, 安っぽい)",
+  "construction": "nom, certains adjectifs en い sans い, ou quelques verbes plutôt négatifs sans ます + っぽい (子供っぽい, 安っぽい, 忘れっぽい)",
   "explanation": "Impression, souvent négative, à l'oral.",
   "trap": "子供っぽい est critique ; 子供らしい est un compliment.",
   "close": [
@@ -4129,7 +4129,7 @@
   "meaning": "avoir tendance à",
   "construction": "nom ou verbe en ます, sans ます + がち",
   "explanation": "Tendance fréquente, le plus souvent fâcheuse.",
-  "trap": "〜やすい parle d'une facilité ; 〜がち, d'une habitude.",
+  "trap": "〜やすい indique qu'une chose se fait ou se produit facilement ; 〜がち indique qu'une action ou un état revient souvent, même involontairement.",
   "close": [
    "yasui",
    "ppoi"
@@ -4156,7 +4156,7 @@
   "title": "〜ついでに",
   "level": "N3",
   "meaning": "en profiter pour",
-  "construction": "verbe, ou nom + の + ついでに",
+  "construction": "verbe au dictionnaire ou en た + ついでに ; nom d'action pouvant se combiner avec する + の + ついでに",
   "explanation": "On ajoute une action à une autre, puisque l'occasion est là.",
   "trap": "L'action principale vient avant ついでに.",
   "close": [
@@ -4326,7 +4326,7 @@
   "level": "N3",
   "meaning": "j'ai failli, j'étais sur le point de",
   "construction": "verbe au dictionnaire + ところだった",
-  "explanation": "Quelque chose de fâcheux a été évité de peu.",
+  "explanation": "Quelque chose a failli se produire, souvent un événement fâcheux évité de peu. Avec のに, on peut aussi regretter une occasion manquée.",
   "trap": "Souvent avec もう少しで ou 危なく.",
   "close": [
    "tokoro"
@@ -4355,7 +4355,7 @@
   "meaning": "en supposant que",
   "construction": "phrase simple + としたら, とすると ou とすれば",
   "explanation": "On pose une hypothèse et on en tire une conséquence.",
-  "trap": "Plus imaginaire que 〜なら.",
+  "trap": "L'hypothèse peut reprendre une information réelle. Pour exprimer une intention ou faire une demande, on préfère としたら à とすると.",
   "close": [
    "nara",
    "to-shite-mo"
@@ -4443,7 +4443,7 @@
   "meaning": "depuis que",
   "construction": "verbe en て + 以来 ; nom + 以来",
   "explanation": "Un état dure depuis cet événement.",
-  "trap": "La suite est un état durable, pas une action unique.",
+  "trap": "Le point de départ ne doit pas être trop récent. La suite décrit un état durable ou une action continue ou répétée.",
   "close": [
    "te-kara"
   ],
@@ -4469,7 +4469,7 @@
   "level": "N3",
   "meaning": "en plein",
   "construction": "verbe en ている, ou nom + の + 最中に",
-  "explanation": "Un imprévu arrive au beau milieu d'une action.",
+  "explanation": "Un événement ponctuel survient au beau milieu d'une action. Il est souvent imprévu et gêne cette action.",
   "trap": "Se lit さいちゅう.",
   "close": [
    "aida",
@@ -4727,7 +4727,7 @@
   "level": "N3",
   "meaning": "avec, en même temps que",
   "construction": "nom ou verbe au dictionnaire + とともに",
-  "explanation": "Écrit. Accompagnement, simultanéité ou évolution parallèle.",
+  "explanation": "À l'écrit, exprime l'accompagnement, la simultanéité de deux événements ponctuels ou deux évolutions parallèles. Dans ce dernier emploi, la suite n'exprime ni souhait, ni intention, ni demande.",
   "trap": "S'écrit aussi と共に.",
   "close": [
    "ni-tsurete",
@@ -4757,7 +4757,7 @@
   "level": "N3",
   "meaning": "en même temps que, dès que",
   "construction": "nom ou verbe au dictionnaire + と同時に",
-  "explanation": "Deux choses arrivent ensemble, ou une chose a deux aspects.",
+  "explanation": "Deux événements se produisent presque en même temps, ou deux faits se complètent ou se comparent. On ne l'emploie pas pour simplement énumérer des qualités.",
   "trap": "同時に seul, en tête de phrase, veut dire « en même temps ».",
   "close": [
    "to-tomo-ni"
@@ -4841,8 +4841,8 @@
   "title": "〜に違いない",
   "level": "N3",
   "meaning": "sûrement",
-  "construction": "nom ou phrase simple + に違いない",
-  "explanation": "Conviction personnelle, forte mais sans preuve.",
+  "construction": "forme simple + に違いない. Avec un nom ou un adjectif en な, supprimer だ ou le remplacer par である.",
+  "explanation": "Conviction forte fondée sur des indices ou des faits.",
   "trap": "〜はずだ s'appuie sur un raisonnement ou un programme.",
   "close": [
    "hazu",
@@ -4870,7 +4870,7 @@
   "title": "〜に決まっている",
   "level": "N3",
   "meaning": "c'est évident que",
-  "construction": "nom ou phrase simple + に決まっている",
+  "construction": "forme simple + に決まっている. Avec un nom ou un adjectif en な, supprimer だ.",
   "explanation": "Certitude subjective, à l'oral.",
   "trap": "決まっている peut aussi vouloir dire « c'est fixé » : 時間は九時に決まっている.",
   "close": [
@@ -4899,7 +4899,7 @@
   "title": "〜にすぎない",
   "level": "N3",
   "meaning": "n'être que",
-  "construction": "nom ou phrase simple + にすぎない",
+  "construction": "forme simple + にすぎない. Remplacer だ par である après un adjectif en な ; après un nom, supprimer だ ou le remplacer par である.",
   "explanation": "Ramène quelque chose à peu d'importance.",
   "trap": "過ぎる seul veut dire « dépasser ».",
   "close": [
@@ -4929,7 +4929,7 @@
   "level": "N3",
   "meaning": "entre… et…",
   "construction": "nom + から + nom + にかけて",
-  "explanation": "Zone ou période aux limites floues.",
+  "explanation": "Zone ou période aux limites floues dans laquelle un phénomène se prolonge ou se répète.",
   "trap": "Pour des limites précises, on emploie から〜まで.",
   "close": [
    "kara-made",
@@ -5077,7 +5077,7 @@
   "meaning": "à mesure que",
   "construction": "nom ou verbe au dictionnaire + につれて",
   "explanation": "Deux changements progressifs avancent ensemble.",
-  "trap": "La suite ne peut pas être une décision ou un ordre.",
+  "trap": "Chaque changement doit progresser dans une seule direction. La suite n'exprime ni souhait, ni intention, ni demande ou ordre.",
   "close": [
    "ni-tomonatte",
    "ni-shitagatte-mesure"
@@ -5134,7 +5134,7 @@
   "level": "N3",
   "meaning": "en vue de, vers",
   "construction": "nom + に向けて",
-  "explanation": "Un objectif, une date ou une direction.",
+  "explanation": "Indique un objectif, une échéance ou une direction. Au sens de « en vue de », la suite doit décrire une action volontaire.",
   "trap": "〜向けの, sans に, veut dire « destiné à ».",
   "close": [
    "muke",
@@ -5280,7 +5280,7 @@
   "meaning": "du fait que",
   "construction": "verbe ou adjectif en い, forme simple + ことから ; adjectif en な + なことから ; nom + であることから",
   "explanation": "La raison d'un nom ou d'une conclusion.",
-  "trap": "Plus écrit que 〜ので.",
+  "trap": "Plus écrit que 〜ので. La suite n'exprime ni souhait, ni intention du locuteur, ni demande ou ordre.",
   "close": [
    "node",
    "kara"
@@ -5308,7 +5308,7 @@
   "level": "N3",
   "meaning": "en faisant, du fait de",
   "construction": "verbe + ことによって ou ことにより",
-  "explanation": "Le moyen ou la cause, exprimés par une action entière.",
+  "explanation": "Une action sert de moyen ou de cause. Quand elle exprime la cause, la suite décrit un résultat, pas un souhait, une intention ou une demande.",
   "trap": "〜ことによると veut dire « il se peut que ».",
   "close": [
    "ni-yotte"
@@ -5450,7 +5450,7 @@
   "title": "〜おきに",
   "level": "N3",
   "meaning": "un… sur deux, tous les",
-  "construction": "quantité + おきに",
+  "construction": "quantité exprimant une durée ou une distance + おきに",
   "explanation": "Laisse un intervalle : 一日おきに, « un jour sur deux ».",
   "trap": "Avec des minutes ou des mètres, おきに et ごとに se confondent souvent.",
   "close": [
@@ -5535,7 +5535,7 @@
   "meaning": "même si je dis",
   "construction": "nom ou phrase simple + といっても",
   "explanation": "On nuance aussitôt ce qui vient d'être dit.",
-  "trap": "La suite réduit l'image qu'on pouvait se faire.",
+  "trap": "La suite corrige ce qu'on pouvait imaginer, sans forcément le minimiser.",
   "close": [
    "to-wa-ie"
   ],
@@ -5617,7 +5617,7 @@
   "level": "N3",
   "meaning": "à peine… que",
   "construction": "verbe en た + とたん (に)",
-  "explanation": "La suite arrive aussitôt et surprend.",
+  "explanation": "Le premier verbe décrit une action ou un événement ponctuel. Un événement inattendu survient aussitôt.",
   "trap": "La suite ne peut pas être une action voulue par soi.",
   "close": [
    "ya-ina-ya",
@@ -5672,7 +5672,7 @@
   "title": "〜際に",
   "level": "N3",
   "meaning": "lors de, au moment de",
-  "construction": "verbe, ou nom + の + 際に",
+  "construction": "verbe au dictionnaire ou en た + 際に ; nom + の + 際に. Employer た si la première action est déjà terminée quand la seconde se produit.",
   "explanation": "Version soignée de とき. Courant dans les notices.",
   "trap": "S'emploie peu pour un fait naturel ou imprévu.",
   "close": [
@@ -5817,7 +5817,7 @@
   "meaning": "selon, en fonction de",
   "construction": "nom + に応じて",
   "explanation": "On s'adapte à une situation, à une quantité ou à un besoin.",
-  "trap": "Avec 相談 ou 要求, 応じる veut dire « répondre à, accepter ».",
+  "trap": "要求に応じて peut signifier « en réponse à une demande » ou « en fonction des exigences », selon le contexte.",
   "close": [
    "ni-motozuite"
   ],
@@ -5875,7 +5875,7 @@
   "meaning": "dans, à, en matière de",
   "construction": "nom + において ; devant un nom : における",
   "explanation": "Version écrite de で : un lieu, une époque ou un domaine.",
-  "trap": "Ne s'emploie pas pour des lieux du quotidien à l'oral.",
+  "trap": "À l'oral, において convient aux annonces et aux discours formels. Dans la conversation courante, on préfère で.",
   "close": [
    "ni-kansuru"
   ],
@@ -5903,7 +5903,7 @@
   "level": "N2",
   "meaning": "concernant, relatif à",
   "construction": "nom + に関する + nom ; ou に関して",
-  "explanation": "Version écrite de について. Devant un nom, on emploie に関する.",
+  "explanation": "に関する introduit un sujet assez large, souvent lié à une étude, à des connaissances ou à un écrit. Pour un renseignement simple et précis, on préfère について.",
   "trap": "について ne peut pas se placer directement devant un nom : il faut についての.",
   "close": [
    "ni-tsuite"
@@ -5932,7 +5932,7 @@
   "level": "N2",
   "meaning": "après avoir, une fois que",
   "construction": "verbe en た + 上で",
-  "explanation": "On finit d'abord une étape nécessaire, puis on décide ou on agit.",
+  "explanation": "Le même sujet accomplit volontairement les deux actions. La première prépare ou conditionne la seconde.",
   "trap": "Plus réfléchi que 〜てから : la première étape prépare la seconde.",
   "close": [
    "te-kara",
@@ -5961,7 +5961,7 @@
   "level": "N2",
   "meaning": "en plus de",
   "construction": "nom + に加えて",
-  "explanation": "Ajoute un élément à un autre, sur un ton écrit.",
+  "explanation": "Ajoute à un élément déjà présent un autre élément de même nature.",
   "trap": "水に塩を加えて, avec を, est le verbe « ajouter » au sens propre.",
   "close": [
    "dake-de-naku"
@@ -5988,9 +5988,9 @@
   "title": "〜ものの",
   "level": "N2",
   "meaning": "bien que, certes… mais",
-  "construction": "phrase + ものの",
+  "construction": "forme neutre + ものの. Au présent affirmatif, adjectif en な + な ou である ; nom + である.",
   "explanation": "On admet un fait, puis on montre que la suite ne va pas dans ce sens.",
-  "trap": "Plus écrit que けれど. Souvent : とはいうものの.",
+  "trap": "Après ものの, on ne formule pas d'ordre, de demande ni d'invitation à l'interlocuteur.",
   "close": [
    "noni"
   ],
@@ -6046,7 +6046,7 @@
   "level": "N2",
   "meaning": "devoir, il convient de",
   "construction": "verbe au dictionnaire + べきだ (する : すべき)",
-  "explanation": "Ce qui est juste ou raisonnable, du point de vue de celui qui parle.",
+  "explanation": "On affirme ce qui paraît juste ou normal. On ne l'emploie pas pour énoncer une obligation imposée par un règlement.",
   "trap": "La négation est 〜べきではない, jamais 〜ないべきだ.",
   "close": [
    "hou-ga-ii",
@@ -6132,7 +6132,7 @@
   "level": "N2",
   "meaning": "sur, pendant, à travers",
   "construction": "durée ou étendue + にわたって",
-  "explanation": "Montre qu'une chose couvre toute une durée, un lieu ou un domaine.",
+  "explanation": "Un état ou une action se prolonge sur une durée assez longue ou s'étend à toute une zone ou catégorie.",
   "trap": "川を渡って, « traverser la rivière », est un autre verbe.",
   "close": [
    "wo-chuushin-ni"
@@ -6160,7 +6160,7 @@
   "title": "〜一方で",
   "level": "N2",
   "meaning": "d'un côté… de l'autre",
-  "construction": "phrase + 一方で ou 一方、",
+  "construction": "forme neutre + 一方で ou 一方、. Au présent affirmatif, adjectif en な + な ou である ; nom + の ou である.",
   "explanation": "Oppose ou met côte à côte deux aspects d'une même situation.",
   "trap": "〜一方だ, en fin de phrase, veut dire « ne faire que » : 増える一方だ, « ça ne cesse d'augmenter ».",
   "close": [
@@ -6275,7 +6275,7 @@
   "meaning": "sans jamais, sans",
   "construction": "verbe au dictionnaire + ことなく",
   "explanation": "Version écrite de 〜ないで et de 〜ずに.",
-  "trap": "S'emploie surtout pour une chose qui aurait pu arriver.",
+  "trap": "L'action qui ne se produit pas est normalement attendue dans cette situation.",
   "close": [
    "zu-ni"
   ],
@@ -6301,7 +6301,7 @@
   "title": "〜以上(は)",
   "level": "N2",
   "meaning": "puisque, du moment que",
-  "construction": "verbe + 以上 (は)",
+  "construction": "forme neutre + 以上（は）. Au présent affirmatif, adjectif en な + な ou である ; nom + である.",
   "explanation": "La situation impose un devoir ou une décision.",
   "trap": "Après un nombre, 以上 veut dire « ou plus » : 十人以上.",
   "close": [
@@ -6330,7 +6330,7 @@
   "level": "N2",
   "meaning": "en plus de",
   "construction": "phrase simple + 上に ; adjectif en な + な ; nom + の",
-  "explanation": "Ajoute un fait du même côté : deux avantages, ou deux ennuis.",
+  "explanation": "On ajoute un fait moins attendu, dans le même sens positif ou négatif. La suite ne peut pas exprimer une intention, un ordre ou une demande.",
   "trap": "机の上に置く est le sens propre : « sur la table ».",
   "close": [
    "shi",
@@ -6387,7 +6387,7 @@
   "title": "〜どころか",
   "level": "N2",
   "meaning": "loin de, bien au contraire",
-  "construction": "nom ou phrase simple + どころか",
+  "construction": "nom, adjectif en な (avec ou sans な), ou phrase simple + どころか",
   "explanation": "La réalité dépasse ou contredit ce qu'on imaginait.",
   "trap": "〜どころではない veut dire « ce n'est pas le moment de ».",
   "close": [
@@ -6472,7 +6472,7 @@
   "meaning": "que… ou non",
   "construction": "forme volitive + と + même verbe + まいと ; ou forme volitive + が + même verbe + まいが",
   "explanation": "Le choix ne change rien au résultat.",
-  "trap": "Avec する : しようとしまいと ou しようとするまいと.",
+  "trap": "Avec する : surtout しようとすまいと, parfois しようとしまいと. Avec 来る : 来ようと来まいと.",
   "close": [
    "mai",
    "te-mo"
@@ -6500,7 +6500,7 @@
   "level": "N2",
   "meaning": "difficile à (écrit)",
   "construction": "verbe en ます, sans ます + がたい",
-  "explanation": "Grande difficulté, souvent morale ou intellectuelle : 信じがたい, « difficile à croire ». 得がたい, « difficile à obtenir », veut dire « rare, précieux ».",
+  "explanation": "Presque impossible, même si on le voudrait. Surtout avec certains verbes : 信じがたい, « difficile à croire ». 得がたい, « difficile à obtenir », veut dire « rare, précieux ».",
   "trap": "Pour une difficulté pratique, c'est 〜にくい.",
   "close": [
    "nikui",
@@ -6531,7 +6531,7 @@
   "meaning": "légèrement, un peu",
   "construction": "nom ou verbe en ます, sans ます + 気味",
   "explanation": "Une légère tendance, souvent désagréable. Se lit ぎみ.",
-  "trap": "〜がち parle de fréquence, 〜気味 d'un état du moment.",
+  "trap": "〜がち indique souvent une tendance répétée. 〜気味 indique un état léger ou une évolution qui commence à se dessiner.",
   "close": [
    "gachi",
    "ppoi"
@@ -6705,7 +6705,7 @@
   "meaning": "rien de tel que, limité à",
   "construction": "nom ou verbe au dictionnaire + に限る",
   "explanation": "Un avis : c'est la meilleure solution. Dans une règle : réservé à.",
-  "trap": "〜とは限らない veut dire « pas forcément ».",
+  "trap": "Au sens de « rien de tel que », に限る ne se met ni au passé, ni au négatif, ni à la forme en て. Le verbe qui précède peut être en ない.",
   "close": [
    "ni-kagitte"
   ],
@@ -6734,7 +6734,7 @@
   "meaning": "au moment de, à l'occasion de",
   "construction": "nom ou verbe au dictionnaire + にあたって ou にあたり",
   "explanation": "Moment important auquel on se prépare. Formel.",
-  "trap": "Se dit moins pour un événement triste.",
+  "trap": "Avant にあたって, on indique une action que l'on entreprend volontairement, pas un événement que l'on subit.",
   "close": [
    "sai-ni",
    "ni-saishite",
@@ -6850,7 +6850,7 @@
   "level": "N2",
   "meaning": "le long de, conformément à",
   "construction": "nom + に沿って",
-  "explanation": "Au sens propre, une ligne ; au figuré, un plan ou une politique.",
+  "explanation": "Au sens propre, on suit une ligne. Au figuré, on mène une série d'actions en suivant un plan, un programme ou une orientation.",
   "trap": "Se lit にそって.",
   "close": [
    "ni-motozuite",
@@ -6991,8 +6991,8 @@
   "title": "〜からには",
   "level": "N2",
   "meaning": "puisque, tant qu'à",
-  "construction": "verbe + からには",
-  "explanation": "La décision est prise, donc on va jusqu'au bout.",
+  "construction": "forme simple + からには. Pour un nom ou un adjectif en な, remplacer だ par である.",
+  "explanation": "On part d'une situation établie, pas d'une simple hypothèse. On en tire une conclusion, une résolution ou un conseil qui paraît s'imposer.",
   "trap": "Même idée que 〜以上は, en plus parlé.",
   "close": [
    "ijou-wa",
@@ -7020,7 +7020,7 @@
   "title": "〜からといって",
   "level": "N2",
   "meaning": "ce n'est pas parce que",
-  "construction": "phrase simple + からといって + négation",
+  "construction": "forme simple + からといって + phrase qui rejette la conclusion attendue, sans forcément employer une forme négative",
   "explanation": "Refuse une conclusion trop rapide.",
   "trap": "La suite est souvent わけではない ou とは限らない.",
   "close": [
@@ -7047,7 +7047,7 @@
   "title": "〜から見ると",
   "level": "N2",
   "meaning": "du point de vue de, d'après",
-  "construction": "nom + から見ると, からすると ou から言うと",
+  "construction": "nom + から見ると ou からすると. Avec から言うと, le nom indique un critère d'évaluation plutôt qu'une personne.",
   "explanation": "On juge depuis une position ou à partir d'un indice.",
   "trap": "窓から見ると, « vu de la fenêtre », est le sens propre.",
   "close": [
@@ -7078,8 +7078,8 @@
   "title": "〜あまり",
   "level": "N2",
   "meaning": "à force de, tellement… que",
-  "construction": "verbe, ou nom + の + あまり",
-  "explanation": "Un sentiment ou une action trop forts ont une mauvaise suite.",
+  "construction": "verbe au dictionnaire ou en た, adjectif en い, adjectif en な avec な ou nom avec の + あまり. Les adjectifs acceptent aussi le passé en かった ou だった.",
+  "explanation": "Un sentiment ou un état excessif entraîne un résultat inattendu, souvent négatif. La suite ne peut pas exprimer un souhait, une intention ou une demande.",
   "trap": "Avec une négation, あまり veut dire « pas tellement ».",
   "close": [
    "sugiru"
@@ -7134,7 +7134,7 @@
   "level": "N2",
   "meaning": "au terme de",
   "construction": "verbe en た, ou nom + の + 末に",
-  "explanation": "Après une longue période, on arrive enfin à un résultat.",
+  "explanation": "On arrive à un résultat après des efforts, des difficultés ou de longues réflexions. Le simple passage du temps ne suffit pas.",
   "trap": "Se lit すえに. 月末 est un mot à part : « fin du mois ».",
   "close": [
    "ageku",
@@ -7162,7 +7162,7 @@
   "title": "〜かのように",
   "level": "N2",
   "meaning": "comme si",
-  "construction": "phrase simple + かのように",
+  "construction": "forme simple + かのように. Après un nom ou un adjectif en な, supprimer だ ou le remplacer par である.",
   "explanation": "Compare à une chose qui n'est pas vraie.",
   "trap": "〜ように seul peut décrire une vraie ressemblance.",
   "close": [
@@ -7221,7 +7221,7 @@
   "level": "N2",
   "meaning": "tout en, bien que",
   "construction": "verbe en ます, sans ます + つつ (も)",
-  "explanation": "Écrit. Deux actions en même temps, ou une contradiction. Dans ce dernier cas, も est facultatif.",
+  "explanation": "Écrit. Deux actions en même temps, ou une contradiction ; も est alors facultatif. Le sujet est le même des deux côtés.",
   "trap": "Dans la conversation, on dit 〜ながら.",
   "close": [
    "nagara",
@@ -7251,7 +7251,7 @@
   "level": "N2",
   "meaning": "bien que",
   "construction": "verbe en ます, sans ます, adjectif en い ou nom + ながらも",
-  "explanation": "Concession, assez littéraire.",
+  "explanation": "Concession assez littéraire : le fait qui suit va contre ce qu'on attendrait. Les deux parties ont le même sujet.",
   "trap": "残念ながら, « malheureusement », est une expression fixe.",
   "close": [
    "nagara",
@@ -7340,7 +7340,7 @@
   "title": "〜反面",
   "level": "N2",
   "meaning": "mais d'un autre côté",
-  "construction": "phrase simple + 反面 ; adjectif en な + な",
+  "construction": "forme simple + 反面. Remplacer だ par な ou である après un adjectif en な, et par である après un nom.",
   "explanation": "Deux faces opposées d'une même chose.",
   "trap": "S'écrit aussi 半面.",
   "close": [
@@ -7369,7 +7369,7 @@
   "level": "N2",
   "meaning": "pour, étant donné",
   "construction": "verbe ou adjectif en い, forme simple + わりに ; adjectif en な + なわりに ; nom + のわりに",
-  "explanation": "Le résultat surprend par rapport à ce qu'on attendrait.",
+  "explanation": "On part d'un élément qui peut varier en degré, comme le prix ou l'effort fourni. Le résultat est disproportionné par rapport à ce qu'on attendrait.",
   "trap": "割に seul, « assez », est un adverbe.",
   "close": [
    "noni",
@@ -7395,9 +7395,9 @@
   "title": "〜にしては",
   "level": "N2",
   "meaning": "pour (un…), compte tenu de",
-  "construction": "nom ou phrase simple + にしては",
+  "construction": "forme simple + にしては. Après un nom ou un adjectif en な, supprimer だ ou le remplacer par である.",
   "explanation": "Un fait précis rend le résultat inattendu.",
-  "trap": "〜わりに accepte une idée vague ; 〜にしては veut un fait précis.",
+  "trap": "〜わりに s'appuie sur un élément qui varie en degré ; 〜にしては prend généralement un repère précis.",
   "close": [
    "wari-ni"
   ],
@@ -7423,8 +7423,8 @@
   "title": "〜だけに・〜だけあって",
   "level": "N2",
   "meaning": "justement parce que",
-  "construction": "nom ou phrase simple + だけに ou だけあって",
-  "explanation": "La qualité ou la situation explique bien le résultat.",
+  "construction": "nom, adjectif en な + な, ou phrase simple + だけに ou だけあって",
+  "explanation": "La situation explique le résultat ou en renforce l'intensité. Après だけに, on n'exprime pas un souhait, une intention ou une demande.",
   "trap": "〜だけあって confirme ce qu'on attendait, souvent avec admiration, mais pas toujours : 人気店だけあって、待ち時間が長い.",
   "close": [
    "dake",
@@ -7453,8 +7453,8 @@
   "title": "〜ばかりか",
   "level": "N2",
   "meaning": "non seulement… mais aussi",
-  "construction": "nom ou phrase simple + ばかりか ou ばかりでなく",
-  "explanation": "Ajoute un fait plus fort encore.",
+  "construction": "nom, adjectif en な + な, ou phrase simple + ばかりか ou ばかりでなく",
+  "explanation": "Ajoute un fait encore plus inattendu. Après ばかりか, on ne formule pas de demande, d'ordre ou d'invitation.",
   "trap": "Même construction que 〜だけでなく, en plus écrit.",
   "close": [
    "dake-de-naku",
@@ -7486,7 +7486,7 @@
   "level": "N2",
   "meaning": "tout ça parce que",
   "construction": "verbe ou adjectif en い, forme simple + ばかりに ; adjectif en な + な ; nom + である",
-  "explanation": "Une petite cause a un mauvais résultat, et on le regrette.",
+  "explanation": "On attribue un résultat fâcheux et inattendu à une seule cause, pas forcément petite. La suite ne peut pas exprimer un acte volontaire du locuteur, un souhait, une intention ou une demande.",
   "trap": "S'emploie toujours avec un résultat fâcheux.",
   "close": [
    "sei-de",
@@ -7514,8 +7514,8 @@
   "title": "〜のみならず",
   "level": "N2",
   "meaning": "non seulement… mais aussi",
-  "construction": "nom ou phrase simple + のみならず",
-  "explanation": "Forme écrite de 〜だけでなく.",
+  "construction": "forme simple + のみならず. Remplacer だ par である après un adjectif en な ; après un nom, supprimer だ ou le remplacer par である.",
+  "explanation": "Forme écrite de 〜だけでなく. On ajoute un fait moins attendu qui va dans le même sens que le premier : tous deux positifs ou tous deux négatifs lorsqu'on les évalue.",
   "trap": "のみ seul veut dire « seulement ».",
   "close": [
    "dake-de-naku",
@@ -7690,7 +7690,7 @@
   "title": "〜ことだ",
   "level": "N2",
   "meaning": "il faut, le mieux est de",
-  "construction": "verbe au dictionnaire ou en ない + ことだ",
+  "construction": "verbe d'action volontaire au dictionnaire ou en ない + ことだ. Dans cet emploi, ことだ ne se met ni au passé, ni à la négation, ni à l'interrogatif.",
   "explanation": "Conseil ou avertissement, sur un ton de supérieur.",
   "trap": "Dans une définition, ことだ veut dire « c'est le fait de ».",
   "close": [
@@ -7746,7 +7746,7 @@
   "level": "N2",
   "meaning": "pouvoir se produire",
   "construction": "verbe en ます, sans ます + 得る ou 得ない",
-  "explanation": "Possibilité objective. Se lit える ou うる ; la négation, えない.",
+  "explanation": "Possibilité objective. À la forme du dictionnaire, 得る se lit うる ou える ; dans toutes les autres formes, seul え est possible : えない, えた, えます.",
   "trap": "Ne dit pas une capacité personnelle : pour cela, 〜ことができる.",
   "close": [
    "kanousei-ga-aru",
@@ -7804,7 +7804,7 @@
   "level": "N2",
   "meaning": "dès que",
   "construction": "verbe en ます, sans ます, ou nom + 次第",
-  "explanation": "On fera la suite aussitôt. Formel, courant au travail.",
+  "explanation": "Dès qu'un événement attendu se réalise, le locuteur prévoit d'agir ou demande à quelqu'un d'agir. La suite n'est pas un événement involontaire.",
   "trap": "Pour une suite prévue déjà faite, on emploie 〜てすぐ : 着いてすぐ連絡した. 〜たとたん introduit plutôt une surprise.",
   "close": [
    "tatan",
@@ -7833,7 +7833,7 @@
   "level": "N2",
   "meaning": "selon, cela dépend de",
   "construction": "nom + 次第で, 次第では ou 次第だ",
-  "explanation": "Le résultat dépend entièrement de cet élément.",
+  "explanation": "Le résultat varie selon l'élément indiqué, qui peut prendre différentes valeurs. Cet élément n'est pas forcément le seul facteur.",
   "trap": "Après un verbe en ます, sans ます, 次第 veut dire « dès que » : 分かり次第.",
   "close": [
    "shidai",
@@ -8012,7 +8012,7 @@
   "level": "N1",
   "meaning": "afin de, en vue de",
   "construction": "verbe au dictionnaire + べく (する : すべく)",
-  "explanation": "Un but, dans un style écrit et soutenu.",
+  "explanation": "Exprime un but dans un style écrit et soutenu. Les deux actions doivent être volontaires et avoir le même sujet.",
   "trap": "Un ordre ou une demande ne peut pas suivre. なるべく, « autant que possible », est un autre mot.",
   "close": [
    "tame-ni-but",
@@ -8042,7 +8042,7 @@
   "meaning": "en accord avec, au plus près de",
   "construction": "nom + に即して",
   "explanation": "On suit fidèlement les faits, la réalité ou un modèle.",
-  "trap": "Pour une loi, on écrit parfois 則して, même lecture.",
+  "trap": "Pour une loi, une norme ou un règlement, on écrit に則して, avec la même prononciation.",
   "close": [
    "ni-motozuite",
    "ni-oujite"
@@ -8127,7 +8127,7 @@
   "meaning": "à peine… que",
   "construction": "verbe au dictionnaire + や否や",
   "explanation": "La deuxième action suit la première dans l'instant. Style littéraire.",
-  "trap": "Ne s'emploie pas pour des projets : on raconte ce qui s'est passé.",
+  "trap": "La première action doit être ponctuelle. On peut décrire un fait passé ou une habitude, mais la suite ne peut exprimer ni souhait, ni intention, ni demande ou ordre.",
   "close": [
    "to",
    "ta-bakari"
@@ -8154,9 +8154,9 @@
   "title": "〜に足る",
   "level": "N1",
   "meaning": "digne de, suffisant pour",
-  "construction": "verbe au dictionnaire ou nom + に足る",
+  "construction": "verbe au dictionnaire ou nom pouvant former un verbe avec する + に足る + nom",
   "explanation": "Une chose a assez de valeur pour mériter une action.",
-  "trap": "La négation courante est 〜に足りない, « qui ne vaut pas la peine ».",
+  "trap": "Pour nier, on met normalement la phrase entière à la forme négative. 取るに足らない, « insignifiant », est une expression figée.",
   "close": [
    "beki"
   ],
@@ -8297,7 +8297,7 @@
   "level": "N1",
   "meaning": "s'il s'agit de, si c'est pour",
   "construction": "nom ou phrase simple + とあれば",
-  "explanation": "Dans ce cas particulier, on est prêt à tout.",
+  "explanation": "Une condition particulière, réelle ou supposée, justifie le jugement, l'intention ou le souhait exprimé ensuite.",
   "trap": "〜ためとあれば est l'emploi typique.",
   "close": [
    "nara"
@@ -8324,7 +8324,7 @@
   "title": "〜なくして(は)",
   "level": "N1",
   "meaning": "sans… (impossible)",
-  "construction": "nom + なくして (は) + négation",
+  "construction": "nom + なくして（は）, généralement suivi d'une négation ou d'une expression de difficulté",
   "explanation": "Sans cet élément, rien n'est possible. Soutenu.",
   "trap": "無くして peut aussi vouloir dire « en perdant » : 財布を無くして.",
   "close": [
@@ -8381,8 +8381,8 @@
   "level": "N1",
   "meaning": "aussitôt que",
   "construction": "verbe au dictionnaire + なり",
-  "explanation": "Juste après une action, quelqu'un fait une chose inattendue.",
-  "trap": "Sujet à la troisième personne. AなりBなり veut dire « A, ou bien B ».",
+  "explanation": "Juste après une action ponctuelle, la même personne fait quelque chose d'inattendu. On raconte généralement un événement passé unique.",
+  "trap": "Les deux actions ont le même sujet, généralement quelqu'un d'autre que le locuteur. AなりBなり signifie « A, ou bien B ».",
   "close": [
    "ga-hayai-ka",
    "ya-ina-ya",
@@ -8410,8 +8410,8 @@
   "title": "〜が早いか",
   "level": "N1",
   "meaning": "à peine… que",
-  "construction": "verbe au dictionnaire + が早いか",
-  "explanation": "Deux actions s'enchaînent presque sans délai. Littéraire.",
+  "construction": "verbe au dictionnaire ou en た + が早いか. La forme en た souligne que la première action est achevée.",
+  "explanation": "Un événement ponctuel est immédiatement suivi d'un fait un peu inattendu. On décrit rarement ses propres actions.",
   "trap": "Décrit un fait constaté, pas un ordre ni un projet.",
   "close": [
    "ya-ina-ya",
@@ -8468,8 +8468,8 @@
   "title": "〜がてら",
   "level": "N1",
   "meaning": "tout en, par la même occasion",
-  "construction": "nom ou verbe en ます, sans ます + がてら",
-  "explanation": "Une seule sortie sert à deux choses.",
+  "construction": "nom pouvant former un verbe avec する ou base verbale sans ます + がてら",
+  "explanation": "On profite d'un déplacement pour faire deux choses. L'activité principale précède がてら, l'activité secondaire suit.",
   "trap": "Souvent avec 散歩 ou 買い物.",
   "close": [
    "tsuide-ni",
@@ -8579,7 +8579,7 @@
   "level": "N1",
   "meaning": "c'est justement parce que",
   "construction": "forme en ば + こそ",
-  "explanation": "Insiste sur la vraie raison, positive. Soutenu.",
+  "explanation": "Insiste sur la raison jugée décisive par le locuteur. Elle est souvent positive, mais pas nécessairement.",
   "trap": "Plus courant : 〜からこそ.",
   "close": [
    "koso",
@@ -8607,7 +8607,7 @@
   "title": "〜なりに",
   "level": "N1",
   "meaning": "à sa façon",
-  "construction": "nom ou adjectif + なりに ou なりの + nom",
+  "construction": "nom, adjectif ou verbe à la forme neutre + なりに ; devant un nom, なりの. Après un nom ou un adjectif en な, on omet だ ou on le remplace par である.",
   "explanation": "Selon ses propres moyens, même limités.",
   "trap": "Pour soi, c'est modeste ; pour un supérieur, c'est impoli.",
   "close": [
@@ -8719,7 +8719,7 @@
   "meaning": "en commençant par",
   "construction": "nom + を皮切りに",
   "explanation": "Premier d'une série d'événements qui s'étend.",
-  "trap": "Souvent pour une tournée ou une série d'ouvertures. L'essentiel : le premier événement ouvre une série.",
+  "trap": "Le premier événement ouvre une série d'événements similaires. Ne s'emploie pas pour des événements négatifs.",
   "close": [
    "wo-hajime",
    "wo-kikkake-ni"
@@ -8831,7 +8831,7 @@
   "level": "N1",
   "meaning": "tel que, comme",
   "construction": "nom + の, ou phrase + (が) + ごとく",
-  "explanation": "Forme ancienne de 〜ように. ごとき précède un nom.",
+  "explanation": "Pour une comparaison, ごとく correspond à ように et ごとき à ような devant un nom. Dans l'emploi dépréciatif, ごとき peut aussi être suivi d'une particule.",
   "trap": "私ごとき, « quelqu'un comme moi », est méprisant ou modeste.",
   "close": [
    "no-you-ni",
@@ -9001,7 +9001,7 @@
   "title": "〜にかたくない",
   "level": "N1",
   "meaning": "il est facile d'imaginer, de comprendre",
-  "construction": "nom ou verbe au dictionnaire + にかたくない",
+  "construction": "verbe au dictionnaire ou nom pouvant former un verbe avec する + にかたくない. Le mot doit exprimer une activité mentale.",
   "explanation": "On comprend sans peine, même sans l'avoir vécu.",
   "trap": "Presque toujours avec 想像 ou 理解.",
   "close": [
@@ -9201,7 +9201,7 @@
   "title": "〜いかんで・〜いかんによらず",
   "level": "N1",
   "meaning": "selon, quel que soit",
-  "construction": "nom + (の) いかんで ; いかんによらず",
+  "construction": "nom + いかんで ; nom + (の) いかんによらず. Le nom désigne un élément susceptible de varier.",
   "explanation": "Avec で : cela en dépend. Avec によらず : cela ne change rien.",
   "trap": "いかん, à l'oral, est aussi une forme de いけない.",
   "close": [
@@ -9231,7 +9231,7 @@
   "title": "〜ものを",
   "level": "N1",
   "meaning": "alors que… (regret)",
-  "construction": "phrase simple + ものを",
+  "construction": "phrase à la forme neutre + ものを. Avec un adjectif en な, on remplace だ par な.",
   "explanation": "Regret ou reproche : cela aurait pu bien se passer.",
   "trap": "物を, « une chose » objet, s'écrit pareil : le contexte décide.",
   "close": [
@@ -9260,7 +9260,7 @@
   "meaning": "encore plus que",
   "construction": "nom + にもまして",
   "explanation": "Compare à un degré déjà élevé.",
-  "trap": "Avec un mot interrogatif : 何にもまして, « plus que tout ».",
+  "trap": "Ne s'emploie pas dans une phrase négative. Avec un mot interrogatif, exprime le superlatif : 何にもまして, « plus que tout ».",
   "close": [
    "yori-hou-ga"
   ],
@@ -9365,8 +9365,8 @@
   "title": "〜にひきかえ",
   "level": "N1",
   "meaning": "à l'inverse de",
-  "construction": "nom + にひきかえ ; phrase + のにひきかえ",
-  "explanation": "Contraste marqué, avec un jugement personnel.",
+  "construction": "nom + にひきかえ ; phrase à la forme neutre + のにひきかえ. Devant の, le だ d'un nom ou d'un adjectif en な devient な ou である.",
+  "explanation": "On oppose deux éléments en portant sur eux des jugements de valeur contraires : l'un positif, l'autre négatif.",
   "trap": "Plus subjectif que 〜に対して.",
   "close": [
    "ni-taishite",

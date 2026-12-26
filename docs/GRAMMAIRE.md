@@ -9,6 +9,9 @@ remplace la proposition du 22/10/2026, qui n'avait jamais été codée.
 
 - **Origine.** Fiches et exemples écrits pour l'app par une IA, relus par une autre IA, jamais par un professeur ni par un
   locuteur. Rien n'est copié d'un livre, d'un site ou d'un dictionnaire. L'app le compense par « Signaler une erreur ».
+- **Contrôle du 26/12/2026.** 261 fiches comparées par une IA à la base officielle 日本語文型データベース (Pardeshi et Sunakawa, NINJAL,
+  version 2026.01, [DOI 10.15084/0002000610](https://doi.org/10.15084/0002000610), CC BY 4.0) : 185 champs corrigés ou précisés. Les
+  liens entre fiche et entrée officielle sont en partie approximatifs ; 66 fiches n'ont pas d'équivalent. La base n'est pas dans le dépôt.
 - **Niveau.** Indicatif : il n'existe plus de liste officielle par niveau depuis 2010.
 - **Identifiant.** Il sert de clé aux cartes (`grammar:<point>:sens`) : ne jamais le changer ni le réutiliser. Un test les fige.
 - **Motifs.** `GrammarPattern` décrit des mots de MeCab, pas des lettres. **Un cas douteux n'est pas montré** : les phrases du
