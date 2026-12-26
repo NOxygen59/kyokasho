@@ -373,6 +373,8 @@ struct RubyWebView: UIViewRepresentable {
         private var lastNativeScroll = Date.distantPast
         /// Point du texte à garder sous les doigts pendant un pincement : ordonnée CSS, et place dans la partie visible du panneau.
         var zoomAnchor: (css: CGFloat, viewport: CGFloat, placedAt: CGFloat?)?
+        /// Numéro du pincement : les rappels différés d'un pincement précédent ne touchent pas le point visé du suivant.
+        private var pinch = 0
 
         func setDiagnostics(_ view: WKWebView, enabled: Bool) {
             guard diagnosticsEnabled != enabled else { return }
@@ -427,6 +429,7 @@ struct RubyWebView: UIViewRepresentable {
                 // Trackpad : aucun doigt compté (`UIApplicationSupportsIndirectInputEvents`), le centre est le pointeur.
                 guard gesture.numberOfTouches != 1, let outer = Self.enclosingScrollView(of: web) else { return }
                 if gesture.state == .began {
+                    pinch += 1
                     zoomAnchor = (gesture.location(in: web.scrollView).y / max(web.scrollView.zoomScale, 0.01), 0, nil)
                 }
                 zoomAnchor?.viewport = gesture.location(in: outer).y - outer.contentOffset.y
@@ -434,9 +437,9 @@ struct RubyWebView: UIViewRepresentable {
             case .ended, .cancelled:
                 fitHeight(web)
                 restoreZoomAnchor(web)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self, weak web] in
-                    // Nouveau pincement déjà commencé : sa propre fin remesurera.
-                    guard let self, let web, !web.scrollView.isZooming else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self, weak web, pinch] in
+                    // Nouveau pincement commencé, même déjà fini : sa propre fin remesurera.
+                    guard let self, let web, self.pinch == pinch, !web.scrollView.isZooming else { return }
                     self.fitHeight(web)
                     // WebKit a pu revenir à 1× en recevant le nouveau cadre : même point, nouveau zoom.
                     if self.zoomAnchor?.placedAt == web.scrollView.zoomScale { self.zoomAnchor = nil } else { self.restoreZoomAnchor(web, last: true) }
@@ -457,8 +460,8 @@ struct RubyWebView: UIViewRepresentable {
         /// Attend la fin du rebond et la pose du nouveau cadre par SwiftUI (`tries` images au plus), puis défile le panneau.
         /// Le décalage propre de la vue web, perdu quand son cadre grandit, passe ainsi au panneau.
         private func restoreZoomAnchor(_ web: WKWebView, tries: Int = 40, last: Bool = false) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + (tries == 40 ? 0 : 0.016)) { [weak self, weak web] in
-                guard let self, let web, let anchor = self.zoomAnchor, !web.scrollView.isZooming else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (tries == 40 ? 0 : 0.016)) { [weak self, weak web, pinch] in
+                guard let self, let web, self.pinch == pinch, let anchor = self.zoomAnchor, !web.scrollView.isZooming else { return }
                 guard tries > 0, let outer = Self.enclosingScrollView(of: web) else {
                     self.zoomAnchor = nil
                     return self.applyScrollPolicy(web.scrollView)

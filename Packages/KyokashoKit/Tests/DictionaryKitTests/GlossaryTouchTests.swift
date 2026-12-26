@@ -91,10 +91,12 @@ final class GlossaryTouchTests: XCTestCase {
     /// un toucher loin de tout texte ne cherche rien.
     func testATouchNextToALetterCounts() async throws {
         let html = "<div class='headword big' style='--n:2'><ruby><a class='k' data-kanji='天'>天</a><rt>てん</rt></ruby><ruby><a class='k' data-kanji='井'>井</a><rt>じょう</rt></ruby></div>"
-            + "<p style='line-height:3;margin:0'>天井<br>屋根</p>"
+            + "<p style='line-height:3;margin:0'>天井<br>屋根</p><div class='far'><ruby>窓<rt>まど</rt></ruby></div>"
         for (dx, dy, selector, expected) in [
             (0.9, -0.35, "p", "井"), (0.9, 1.35, "p", "井"), (1.4, 0.5, "p", "井"), (0.5, 0.5, "p", "井"),
             (9.0, 0.5, "p", nil), (0.5, 0.5, "rt", "天"),
+            // À côté d'un furigana sans le toucher : jamais son mot de loin (relecture Codex du 26/12/2026).
+            (12.0, 0.5, ".far rt", nil), (0.5, 0.5, ".far rt", "窓"),
         ] as [(Double, Double, String, String?)] {
             let receiver = Receiver(), configuration = WKWebViewConfiguration()
             configuration.userContentController.add(receiver, name: "kyokasho")

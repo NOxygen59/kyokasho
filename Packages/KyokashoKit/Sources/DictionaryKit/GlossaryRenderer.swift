@@ -579,6 +579,9 @@ public struct GlossaryRenderer: Sendable {
           if(!r||r.startContainer.nodeType!==3)return;
           let c=r.startContainer,o=r.startOffset;
           let rt=c.parentElement;while(rt&&rt.tagName!=='RT')rt=rt.parentElement;
+          const away=(box)=>Math.hypot(Math.max(box.left-e.clientX,e.clientX-box.right,0),Math.max(box.top-e.clientY,e.clientY-box.bottom,0));
+          // WebKit rend aussi un furigana quand le doigt est à côté : il ne compte que touché, sinon la lettre la plus proche.
+          if(rt&&away(rt.getBoundingClientRect())>0)rt=null;
           if(rt){
             // Furigana touché : le mot commence au texte qu'il surmonte. Celui du titre surmonte le mot déjà ouvert.
             const ruby=rt.closest('ruby');if(!ruby||rt.closest('.headword'))return;
@@ -595,13 +598,12 @@ public struct GlossaryRenderer: Sendable {
             // Entre deux lignes, WebKit prend toujours celle du dessous : on regarde aussi juste au-dessus et juste en dessous.
             for(const y of [0,-14,14]){
               const at=y?document.caretRangeFromPoint(e.clientX,e.clientY+y):r;
-              if(!at||at.startContainer.nodeType!==3||(y&&at.startContainer.parentElement.closest('rt,rp,button')))continue;
+              if(!at||at.startContainer.nodeType!==3||at.startContainer.parentElement?.closest('rt,rp,button'))continue;
               const node=at.startContainer,s=node.textContent,p=at.startOffset;
               for(const i of [p-2,p-1,p,p+1]){
                 if(i<0||i>=s.length||blank.test(s[i]))continue;
                 const one=document.createRange();one.setStart(node,i);one.setEnd(node,i+1);
-                const box=one.getBoundingClientRect();
-                const d=Math.hypot(Math.max(box.left-e.clientX,e.clientX-box.right,0),Math.max(box.top-e.clientY,e.clientY-box.bottom,0));
+                const box=one.getBoundingClientRect(),d=away(box);
                 if(!near||d<near.d||(d===near.d&&node===near.node&&e.clientX>=box.left))near={node,i,d};
               }
               if(near&&near.d===0)break;

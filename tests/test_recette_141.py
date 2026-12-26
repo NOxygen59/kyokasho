@@ -27,6 +27,10 @@ class Recette141Tests(unittest.TestCase):
         follow = coordinator.split("private func followZoomOut", 1)[1].split("\n        }\n", 1)[0]
         self.assertIn("scroll.contentSize.height <= scroll.bounds.height + 1", follow)
 
+    def test_a_previous_pinch_never_uses_the_next_anchor(self):
+        """Relecture Codex du 26/12/2026 : deux pincements en moins de 0,35 s."""
+        self.assertEqual(text("Study/FuriganaText.swift").count("self.pinch == pinch"), 2)
+
     def test_scan_cleaning_is_last_in_ai_settings(self):
         settings = text("Settings/SettingsNavigation.swift")
         self.assertGreater(settings.index("Améliorer un scan · ancien"), settings.index('tr("Options avancées"'))
