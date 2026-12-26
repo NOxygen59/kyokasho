@@ -129,6 +129,22 @@ final class ReviewStoreTests: XCTestCase {
         }
     }
 
+    /// Une carte en apprentissage due juste après le changement de jour : ni comptée ni montrée avant, les deux après.
+    func testLearnAheadStopsAtTheDayChange() throws {
+        let settings = ReviewSettings()
+        let change = settings.dayStart(for: now).addingTimeInterval(86400)
+        var card = try add("一")
+        card.state = .learning
+        card.due = change.addingTimeInterval(300)
+        try store.update(card)
+        for grammarOnly in [false, true] {
+            XCTAssertEqual(try store.next(grammarOnly: grammarOnly, settings: settings, now: change.addingTimeInterval(-300)), .done)
+        }
+        XCTAssertEqual(try store.counts(settings: settings, now: change.addingTimeInterval(-300)).total, 0)
+        XCTAssertEqual(try store.counts(settings: settings, now: change).total, 1)
+        guard case .card = try store.next(settings: settings, now: change) else { return XCTFail("due dans cinq minutes, le même jour") }
+    }
+
     func testCounts() throws {
         let settings = ReviewSettings()
         for w in ["一", "二", "三"] { try add(w) }

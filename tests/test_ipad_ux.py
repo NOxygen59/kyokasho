@@ -322,6 +322,20 @@ class IPadUXTests(unittest.TestCase):
         self.assertEqual(view.count(".addSentence("), 1)
         self.assertIn(".addSentence(", view.split("struct GrammarSentenceSheet", 1)[1])
 
+    def test_a_book_sentence_needs_its_page_on_screen(self):
+        sheet = (ROOT / "App/Grammar/GrammarPointView.swift").read_text().split("struct GrammarSentenceSheet", 1)[1]
+        self.assertIn(".disabled(saving || image == nil ||", sheet)
+        self.assertIn("imageFailed = $0 == nil", sheet)
+
+    def test_grammar_drops_a_removed_book_before_waiting(self):
+        read = (ROOT / "App/Grammar/GrammarModel.swift").read_text().split("func readBooks(", 1)[1]
+        self.assertLess(read.index("guard await publish(run)"), read.index("MorphologyService.shared.mecab"))
+
+    def test_translator_can_stop_without_text_and_checks_its_languages(self):
+        self.assertIn(".disabled(empty && !translator.busy)", (ROOT / "App/Study/TranslatorView.swift").read_text())
+        translate = (ROOT / "App/Study/TextTranslator.swift").read_text().split("func translate()", 1)[1]
+        self.assertLess(translate.index("languages.contains(from), languages.contains(to)"), translate.index("translator.translate("))
+
     def test_new_operations_reach_the_diagnostic(self):
         trip = (ROOT / "App/Review/CardTrip.swift").read_text()
         self.assertIn('DiagnosticJourney(.cartes, "carte_page"', trip)

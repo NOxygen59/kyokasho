@@ -127,10 +127,11 @@ public extension ReviewStore {
     func putBookSentence(_ sentence: GrammarCard.Sentence, source: String, documentId: String, page: Int, key: String) throws -> Bool {
         try writer.write { db in
             guard var card = try StudyCard.filter(Column("key") == key).fetchOne(db) else { return false }
-            var kept = GrammarCard.sentenceFields.map { GrammarCard.Sentence(ja: card.fields[$0.0] ?? "", translation: card.fields[$0.1] ?? "") }
-            if !(card.fields["Source"] ?? "").isEmpty || !kept.contains(where: \.ja.isEmpty) { kept.removeFirst() }
-            kept.removeAll(where: \.ja.isEmpty)
+            // Libre : phrase et traduction vides. Une traduction seule a été écrite à la main.
             let empty = GrammarCard.Sentence(ja: "", translation: "")
+            var kept = GrammarCard.sentenceFields.map { GrammarCard.Sentence(ja: card.fields[$0.0] ?? "", translation: card.fields[$0.1] ?? "") }
+            if !(card.fields["Source"] ?? "").isEmpty || !kept.contains(empty) { kept.removeFirst() }
+            kept.removeAll { $0 == empty }
             for (names, item) in zip(GrammarCard.sentenceFields, [sentence] + kept + [empty, empty]) {
                 card.fields[names.0] = item.ja
                 card.fields[names.1] = item.translation

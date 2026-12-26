@@ -135,6 +135,11 @@ final class TextTranslator: ObservableObject {
         let source = String(text.prefix(TextTranslation.maxLength)).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !source.isEmpty else { return }
         clearResult()
+        // Une étoile rouvre des langues que l'IA choisie depuis ne parle pas.
+        guard languages.contains(from), languages.contains(to) else {
+            note = String(localized: "\(model.title) ne parle pas l'une de ces deux langues. Change de langue ou d'IA.")
+            return
+        }
         let journey = DiagnosticJourney(.traduction, "texte_libre")
         #if targetEnvironment(simulator)
         _ = journey.refuse("texte_libre_simulateur")
@@ -198,7 +203,7 @@ final class TextTranslator: ObservableObject {
         }
     }
 
-    /// Rouvre une traduction gardée. Une langue que le modèle choisi ne parle pas reste affichée : seul un nouvel essai la demande.
+    /// Rouvre une traduction gardée. Une langue que le modèle choisi ne parle pas reste affichée ; `translate` la refuse.
     func show(_ item: SavedTranslation) {
         guard let source = SpokenLanguage.find(item.from), let target = SpokenLanguage.find(item.to) else { return }
         clearResult()

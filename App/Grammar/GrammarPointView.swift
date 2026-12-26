@@ -226,6 +226,7 @@ private struct GrammarSentenceSheet: View {
     @State private var sentence: String
     @State private var translation: String
     @State private var image: UIImage?
+    @State private var imageFailed = false
     @State private var saving = false
     @State private var error: String?
 
@@ -251,6 +252,9 @@ private struct GrammarSentenceSheet: View {
                 Section {
                     if let image {
                         Image(uiImage: image).resizable().scaledToFit()
+                    } else if imageFailed {
+                        Text("La page ne s'affiche pas : la phrase ne peut pas être comparée.").foregroundStyle(.red)
+                        Button("Réessayer") { loadPage() }
                     } else { ProgressView() }
                 }
             }
@@ -258,13 +262,20 @@ private struct GrammarSentenceSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Mettre dans ma carte") { save() }.disabled(saving || sentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Mettre dans ma carte") { save() }.disabled(saving || image == nil || sentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .interactiveDismissDisabled(saving)
         }
-        .onAppear {
-            app.thumbnails.thumbnail(documentId: sighting.documentId, fileURL: app.storage.url(for: sighting.documentId), page: sighting.page, width: 1400) { image = $0 }
+        .onAppear(perform: loadPage)
+    }
+
+    private func loadPage() {
+        imageFailed = document == nil
+        guard document != nil else { return }
+        app.thumbnails.thumbnail(documentId: sighting.documentId, fileURL: app.storage.url(for: sighting.documentId), page: sighting.page, width: 1400) {
+            image = $0
+            imageFailed = $0 == nil
         }
     }
 

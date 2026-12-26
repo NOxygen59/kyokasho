@@ -98,6 +98,13 @@ final class GrammarCardTests: XCTestCase {
             // Le livre n'est cité que sous sa phrase.
             XCTAssertEqual((0..<3).map { reps in var c = after; c.reps = reps; return GrammarCard.shown(c)["Source"] ?? "" }, ["Livre", "", ""])
         }
+        // Une traduction corrigée à la main sans sa phrase n'est pas une place libre.
+        var alone = saved
+        for (name, value) in ["Phrase": "A", "Phrase 2": "", "Traduction 2": "à moi", "Phrase 3": "", "Traduction 3": "", "Source": ""] { alone.fields[name] = value }
+        try store.saveEdited(alone)
+        XCTAssertTrue(try store.putBookSentence(sentence("L"), source: "Livre", documentId: "d", page: 2, key: key))
+        let after = try XCTUnwrap(store.card(key: key))
+        XCTAssertEqual(["Phrase", "Phrase 2", "Traduction 3"].map { after.fields[$0] }, ["L", "A", "à moi"])
         XCTAssertEqual(saved.reps, 1)
         XCTAssertEqual(saved.due.timeIntervalSince1970, reviewed.due.timeIntervalSince1970, accuracy: 1)
     }

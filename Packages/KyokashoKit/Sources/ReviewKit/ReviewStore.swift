@@ -398,7 +398,8 @@ public final class ReviewStore: @unchecked Sendable {
             var b = base(deckId, grammarOnly: grammarOnly)
             if let excluding { b = b.filter(Column("id") != excluding) }
             let learningStates = [MemoryState.learning.rawValue, MemoryState.relearning.rawValue]
-            if let c = try b.filter(learningStates.contains(Column("state")))
+            // Jamais une carte de demain : `counts` ne la compte pas, la séance finirait avec une carte en trop.
+            if let c = try b.filter(learningStates.contains(Column("state"))).filter(Column("due") < tomorrow)
                 .filter(Column("due") <= now.addingTimeInterval(Self.learnAhead)).order(Column("due")).fetchOne(db) {
                 return .card(c)
             }

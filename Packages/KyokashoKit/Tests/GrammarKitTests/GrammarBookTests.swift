@@ -22,10 +22,19 @@ final class GrammarBookTests: XCTestCase {
     }
 
     /// Une carte de révision garde l'identifiant de sa fiche : en retirer ou en renommer un casserait la carte.
-    func testFirstIdentifiersNeverChange() {
-        for id in ["tai", "te-kara", "node", "tame-ni-but", "tame-cause", "te-iru-cours", "te-iru-etat", "ni-shitagatte-regle", "ya-ina-ya"] {
-            XCTAssertNotNil(GrammarBook.shared.point(id), id)
-        }
+    func testPublishedIdentifiersNeverChange() {
+        let published = """
+            te-kudasai naide-kudasai tai mae-ni te-kara te-iru-cours te-iru-etat kara tari hou-ga-ii te-mo-ii nakute-mo-ii
+            te-wa-ikenai nakereba-naranai ta-koto-ga-aru koto-ga-dekiru to-omou tsumori ba to to-yoi tara nagara te-mo noni node
+            you-ni-suru you-ni-naru no-you-ni sugiru yasui nikui tame-ni-but hazu te-oku te-shimau te-miru te-hoshii kamo-shirenai
+            sou-apparence sou-oui-dire zu-ni nai-you-ni tame-cause baai hitsuyou-ga-aru ni-tsuite to-shite ni-yoru-to tabi-ni
+            okage-de sei-de ta-bakari ni-totte wake-dewa-nai uchi-ni mama toori dake-de-naku to-wa ba-hodo koto-consigne
+            suru-ue-de ni-shitagatte-mesure ni-shitagatte-regle wo-mochiite ni-oujite ni-motozuite ni-oite ni-kansuru ta-ue-de
+            ni-kuwaete mono-no zaru-o-enai beki wo-chuushin-ni ni-sakidatte ni-watatte ippou-de kanenai wo-towazu ni-kagirazu
+            koto-naku beku ni-sokushite wo-fumaete yogi-naku ya-ina-ya ni-taru
+            """.split(whereSeparator: \.isWhitespace).map(String.init)
+        XCTAssertEqual(published.count, 89)
+        XCTAssertEqual(Set(published).subtracting(points.map(\.id)), [])
     }
 
     func testPatternsRejectWhatTheyCannotRead() {

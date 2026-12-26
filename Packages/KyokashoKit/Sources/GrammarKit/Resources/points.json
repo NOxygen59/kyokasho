@@ -92,7 +92,7 @@
   "title": "〜前に",
   "level": "N5",
   "meaning": "avant de",
-  "construction": "verbe au dictionnaire, ou nom + の + 前に",
+  "construction": "verbe au dictionnaire + 前に ; nom + の + 前に",
   "explanation": "Ce qui suit 前に se passe en premier. Le verbe reste à la forme du dictionnaire, même dans une phrase au passé.",
   "trap": "Jamais de た devant : on dit 食べる前に, pas 食べた前に.",
   "close": [
@@ -260,7 +260,7 @@
   "meaning": "il vaut mieux",
   "construction": "verbe en た ou en ない + ほうがいい",
   "explanation": "Conseil assez direct. Pour conseiller une action, le verbe est le plus souvent en た, même si on parle du futur.",
-  "trap": "Devant un adjectif, c'est une simple préférence : 大きいほうがいい, « le plus grand est mieux ».",
+  "trap": "Après un adjectif, c'est une simple préférence : 大きいほうがいい, « le plus grand est mieux ».",
   "close": [
    "to-yoi",
    "beki"
@@ -510,9 +510,10 @@
    }
   ],
   "patterns": [
-   "({動詞:連体形|助動詞:連体形|形容詞:連体形}) つもり"
+   "({動詞:連体形}/ない{助動詞:連体形}) つもり"
   ],
   "avoided": [
+   "もう書いたつもりだ。",
    "雪が積もる。"
   ]
  },
@@ -521,7 +522,7 @@
   "title": "〜ば",
   "level": "N4",
   "meaning": "si",
-  "construction": "verbe en え + ば ; adjectif : い devient ければ",
+  "construction": "verbe : le son « u » final devient « e », + ば (行く → 行けば, 食べる → 食べれば, する → すれば) ; adjectif : い devient ければ",
   "explanation": "Condition : si la première partie est vraie, la seconde l'est aussi. Courant dans les règles et les conseils.",
   "trap": "Pour une suite dans le temps (« une fois que »), on emploie 〜たら.",
   "close": [
@@ -1246,7 +1247,7 @@
   "title": "〜ため (cause)",
   "level": "N3",
   "meaning": "à cause de, comme",
-  "construction": "verbe en た, état, ou nom + の + ため",
+  "construction": "verbe en た ou état + ため ; nom + の + ため",
   "explanation": "Cause objective, d'un ton neutre. Typique des textes techniques et des journaux.",
   "trap": "Avec une action voulue au dictionnaire, ために donne un but : 防ぐために, « pour éviter ».",
   "close": [
@@ -1277,7 +1278,7 @@
   "title": "〜場合は",
   "level": "N3",
   "meaning": "dans le cas où, quand",
-  "construction": "verbe, adjectif ou nom + の + 場合は",
+  "construction": "verbe ou adjectif en い + 場合は ; adjectif en な + な ; nom + の",
   "explanation": "Pose un cas particulier, puis dit ce qu'il faut faire. 場合には est un peu plus appuyé.",
   "trap": "Pour raconter un moment passé, on emploie 時, pas 場合.",
   "close": [
@@ -1405,7 +1406,7 @@
    },
    {
     "ja": "調査によれば、利用者は増えている。",
-    "fr": "Selon l'enquête, les utilisateurs augmentent."
+    "fr": "Selon l'enquête, le nombre d'utilisateurs augmente."
    }
   ],
   "patterns": [
@@ -1421,7 +1422,7 @@
   "title": "〜たびに",
   "level": "N3",
   "meaning": "chaque fois que",
-  "construction": "verbe au dictionnaire ou nom + の + たびに",
+  "construction": "verbe au dictionnaire + たびに ; nom + の + たびに",
   "explanation": "À chaque occasion, la même chose se produit.",
   "trap": "この度, « cette fois-ci », est une formule polie sans rapport.",
   "close": [
@@ -1620,7 +1621,7 @@
   "title": "〜まま",
   "level": "N3",
   "meaning": "en laissant tel quel",
-  "construction": "verbe en た, ou nom + の + まま",
+  "construction": "verbe en た + まま ; nom + の + まま",
   "explanation": "Un état ne change pas pendant que l'on fait autre chose.",
   "trap": "Ne s'emploie pas pour deux actions normales en même temps : c'est 〜ながら.",
   "close": [
@@ -1649,7 +1650,7 @@
   "title": "〜とおり",
   "level": "N3",
   "meaning": "comme, conformément à",
-  "construction": "verbe, ou nom + の + とおり",
+  "construction": "verbe + とおり ; nom + の + とおり",
   "explanation": "Exactement de la façon dite, prévue ou montrée. 次のとおり : « comme suit ».",
   "trap": "Collé à un nom, il se lit どおり : 予定どおり, « comme prévu ».",
   "close": [
@@ -1738,7 +1739,7 @@
   "level": "N3",
   "meaning": "plus… plus…",
   "construction": "verbe en ば + même verbe au dictionnaire + ほど ; adjectif : 〜ければ + même adjectif + ほど",
-  "explanation": "Les deux choses augmentent ensemble. Le mot est répété.",
+  "explanation": "Quand la première chose augmente, la seconde change avec elle, en plus ou en moins. Le mot est répété.",
   "trap": "La première moitié peut disparaître : 早いほどいい, « le plus tôt sera le mieux ».",
   "close": [
    "ba",

@@ -116,7 +116,8 @@ struct TranslatorView: View {
                 }
                 .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(empty).opacity(empty ? 0.5 : 1)
+                // Texte effacé pendant le calcul : « Arrêter » répond encore.
+                .disabled(empty && !translator.busy).opacity(empty && !translator.busy ? 0.5 : 1)
             }
         }
         .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).atelierPanel()

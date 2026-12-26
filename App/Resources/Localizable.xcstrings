@@ -1,24 +1,68 @@
 {
   "sourceLanguage": "fr",
   "strings": {
-    "Grammaire : 89 fiches de N5 à N1, retrouvées dans les pages déjà lues de tes livres. « À réviser » en fait une carte, avec une phrase de ton livre si tu veux.": {
+    "La page ne s'affiche pas : la phrase ne peut pas être comparée.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grammaire : 89 fiches de N5 à N1, retrouvées dans les pages déjà lues de tes livres. « À réviser » en fait une carte, avec une phrase de ton livre si tu veux."
+            "value": "La page ne s'affiche pas : la phrase ne peut pas être comparée."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grammar: 89 entries from N5 to N1, found in the pages of your books already read. “To review” turns one into a card, with a sentence from your book if you like."
+            "value": "The page cannot be shown, so the sentence cannot be compared."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "语法：从 N5 到 N1 共 89 条，可在书中已识别的页面里找到。“加入复习”会生成卡片，还可以放入书中的句子。"
+            "value": "无法显示该页，因此无法核对句子。"
+          }
+        }
+      }
+    },
+    "%@ ne parle pas l'une de ces deux langues. Change de langue ou d'IA.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ne parle pas l'une de ces deux langues. Change de langue ou d'IA."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ does not speak one of these two languages. Change the language or the AI."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 不支持其中一种语言。请更换语言或 AI。"
+          }
+        }
+      }
+    },
+    "Grammaire : 89 fiches de N5 à N1. L'app montre où leurs tournures apparaissent dans les pages déjà lues de tes livres. « À réviser » en fait une carte, avec une phrase de ton livre si tu veux.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammaire : 89 fiches de N5 à N1. L'app montre où leurs tournures apparaissent dans les pages déjà lues de tes livres. « À réviser » en fait une carte, avec une phrase de ton livre si tu veux."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammar: 89 entries from N5 to N1. The app shows where they appear in the pages of your books already read. “To review” turns one into a card, with a sentence from your book if you like."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语法：从 N5 到 N1 共 89 条。应用会显示它们在书中已识别页面里的位置。“待复习”会生成卡片，还可以放入书中的句子。"
           }
         }
       }

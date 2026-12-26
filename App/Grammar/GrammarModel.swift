@@ -57,6 +57,18 @@ final class GrammarModel: ObservableObject {
 
     /// Cherche les points dans tous les livres. Annulée si l'écran se ferme ; reprend alors où elle en était.
     func readBooks(_ app: AppModel) async {
+        let run = UUID()
+        reading = run
+        progress = nil
+        let trashed = app.trashedDocumentIds, database = app.database
+        let documents = app.documents.filter { !trashed.contains($0.id) && !$0.isInMangaSpace }
+        // Livre retiré depuis la dernière fois : ses phrases s'en vont avant toute attente.
+        let books = Set(documents.map(\.id))
+        cache = cache.filter { books.contains($0.key.document) }
+        // Comparé à ce qui est montré, pas à `cache` : l'écran a pu se fermer avant la publication.
+        if pagesRead > 0, books.isEmpty || sightings.values.contains(where: { $0.contains { !books.contains($0.documentId) } }) {
+            guard await publish(run) else { return }
+        }
         // Écran ouvert dès le lancement : MeCab se charge encore.
         while MorphologyService.shared.mecab == nil, MorphologyService.shared.state == .absent, UniDic.isInstalled(at: MorphologyService.directory) {
             do { try await Task.sleep(nanoseconds: 200_000_000) } catch { return } // seule erreur : l'annulation
@@ -64,17 +76,10 @@ final class GrammarModel: ObservableObject {
         guard let mecab = MorphologyService.shared.mecab else { analyzerMissing = true; return }
         analyzerMissing = false
         let journey = DiagnosticJourney(.dictionnaire, "grammaire_livres")
-        let run = UUID()
-        reading = run
         progress = 0
         defer { if reading == run { progress = nil } }
-        let trashed = app.trashedDocumentIds, database = app.database
-        let documents = app.documents.filter { !trashed.contains($0.id) && !$0.isInMangaSpace }
         let total = max(1, documents.reduce(0) { $0 + $1.pageCount })
         var done = 0
-        // Livre retiré depuis la dernière fois : ses phrases ne sont plus montrées.
-        let kept = Set(documents.map(\.id))
-        cache = cache.filter { kept.contains($0.key.document) }
         for document in documents {
             let id = document.id, known = cache.filter { $0.key.document == id }
             let scanned = await Task.detached(priority: .utility) { NotebookModel.scannedText(id, database, text: OCRLayout.plainText) }.value
@@ -107,13 +112,18 @@ final class GrammarModel: ObservableObject {
             }
             cache = cache.filter { $0.key.document != id || $0.key.page < document.pageCount }
             // Avec ce que la fois précédente avait trouvé dans les livres suivants : la liste ne se vide pas en se rouvrant.
-            let snapshot = cache
-            let list = await Task.detached(priority: .utility) { Self.group(snapshot) }.value
-            guard !Task.isCancelled, reading == run else { journey.cancel("grammaire_livres"); return }
-            (sightings, pageCounts, pagesRead) = (list.sightings, list.pages, snapshot.count)
+            guard await publish(run) else { journey.cancel("grammaire_livres"); return }
         }
-        if documents.isEmpty { (sightings, pageCounts, pagesRead) = ([:], [:], 0) }
         journey.succeed("grammaire_livres")
+    }
+
+    /// Montre ce que contient `cache`. Faux : écran refermé, ou lecture plus récente.
+    private func publish(_ run: UUID) async -> Bool {
+        let snapshot = cache
+        let list = await Task.detached(priority: .utility) { Self.group(snapshot) }.value
+        guard !Task.isCancelled, reading == run else { return false }
+        (sightings, pageCounts, pagesRead) = (list.sightings, list.pages, snapshot.count)
+        return true
     }
 
     /// Hors du fil principal : une grande bibliothèque donne des dizaines de milliers de phrases à trier.
