@@ -51,6 +51,9 @@ class Recette141Tests(unittest.TestCase):
         self.assertNotIn(".alert(", view)
         self.assertIn(".offset(y: typingPage ? lift : 0)", view)
         self.assertIn("if #available(iOS 16.4, *) { safeAreaRegions = [] }", view)
+        # Recette du 26/12/2026 : au clavier, ← → allaient dans la recherche au lieu de tourner les pages.
+        self.assertIn("if !isSearching, !showEntry {\n                ReaderArrowKeysHost(owner: notebook)", lexicon)
+        self.assertEqual(view.count("size: 56, reach: 16) { model.turn(forward: "), 2)
         # Un toucher ouvre le mot au lieu de tourner la page ; une feuille tenue par un doigt n'est jamais remplacée.
         self.assertIn("where recognizer is UITapGestureRecognizer { recognizer.isEnabled = false }", view)
         self.assertIn("guard !isTurning(controller) else {", view)

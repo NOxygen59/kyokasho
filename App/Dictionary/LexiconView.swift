@@ -72,6 +72,12 @@ struct LexiconView: View {
         .padding(Atelier.gap)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background { GridBackground() }
+        // ← → du clavier tournent les pages ; sans elles, iPadOS allait dans la recherche (vu par NOxygen59 le 26/12/2026).
+        .background {
+            if !isSearching, !showEntry {
+                ReaderArrowKeysHost(owner: notebook) { [weak notebook] left in notebook?.turn(forward: !left) }.frame(width: 0, height: 0)
+            }
+        }
         // Le clavier ne redécoupe pas les pages : leurs numéros changeraient pendant qu'on en tape un (vu à l'iPad simulé). Faire
         // défiler la liste des mots trouvés le ferme.
         .ignoresSafeArea(.keyboard)

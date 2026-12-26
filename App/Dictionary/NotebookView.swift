@@ -105,7 +105,7 @@ struct NotebookView: View {
     private var bar: some View {
         let shown = sliding.map { Int($0) } ?? model.page
         return HStack(spacing: 10) {
-            NewLayoutIconButton(icon: "chevron.left", label: String(localized: "Page précédente"), filled: true, size: 56) { model.go(toPage: model.page - model.step) }
+            NewLayoutIconButton(icon: "chevron.left", label: String(localized: "Page précédente"), filled: true, size: 56, reach: 16) { model.turn(forward: false) }
                 .disabled(model.page == 0)
             Text(verbatim: model.letter(ofPage: shown).map { String($0.kana) } ?? "").font(.custom("HiraginoSans-W6", fixedSize: 20))
                 .foregroundStyle(Atelier.textPrimary).frame(width: 30)
@@ -123,7 +123,7 @@ struct NotebookView: View {
                 .frame(width: 76).padding(.vertical, 8).background(Atelier.surfaceHigh, in: Capsule())
                 .accessibilityLabel("Aller à la page")
             Text(verbatim: "/ \(model.pageCount)").font(Atelier.font(15, weight: .semibold).monospacedDigit()).foregroundStyle(Atelier.textSecondary)
-            NewLayoutIconButton(icon: "chevron.right", label: String(localized: "Page suivante"), filled: true, size: 56) { model.go(toPage: model.page + model.step) }
+            NewLayoutIconButton(icon: "chevron.right", label: String(localized: "Page suivante"), filled: true, size: 56, reach: 16) { model.turn(forward: true) }
                 .disabled(!model.canGoForward)
         }
         .padding(6)

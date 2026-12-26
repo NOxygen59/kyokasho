@@ -184,6 +184,12 @@ final class NotebookModel: ObservableObject {
 
     // MARK: Pages
 
+    /// Flèches de la barre et du clavier.
+    func turn(forward: Bool) {
+        guard forward ? canGoForward : page > 0 else { return }
+        go(toPage: page + (forward ? step : -step))
+    }
+
     func go(toPage target: Int) {
         wanted = nil
         let last = max(0, pageCount - 1)
