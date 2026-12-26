@@ -144,31 +144,11 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.8.6", "2026-12-26", published: false, String(localized: "Pages papier, dictionnaire en cahier et chats libres", bundle: .main), added: [
-            String(localized: "Lecteur : les pages se tournent comme du papier et suivent ton doigt. Pour l'ancien effet : Réglages, Lecture, Transition « Glissement ».", bundle: .main),
-            String(localized: "Lexique : un vrai cahier. Deux pages à tourner du doigt, les mots dans l'ordre あいうえお, et la même barre que le lecteur. Choisis Tous, Courants ou Mes mots.", bundle: .main),
-            String(localized: "Fenêtre du dictionnaire : le mot en grand, des onglets pour ses kanji, ses formes (affirmatif, négatif, poli) et ses exemples, une pastille par dictionnaire.", bundle: .main),
-            String(localized: "Fiche : Retour revient à l'endroit où tu avais touché le mot. Appui long sur Retour : choisis un mot déjà ouvert.", bundle: .main),
-            String(localized: "Exemples : petits furigana, mots à toucher, source en petit, et jusqu'à trois phrases de ton livre, même si le mot y est conjugué.", bundle: .main),
-            String(localized: "Chat sans livre : plusieurs conversations générales, rangées en dossiers et sous-dossiers. Une recherche retrouve un ancien message.", bundle: .main),
-            String(localized: "Accueil : un dossier s'ouvre dans un panneau, sans quitter la page. Le temps lu aujourd'hui est sous l'icône du tableau de bord.", bundle: .main),
-            String(localized: "Tableau de bord en trois onglets, mesures de performance et page Contributeurs dans les réglages, nouvelles animations de lancement.", bundle: .main),
-            String(localized: "Menu « Traduire » : le texte entier est visible avant, avec Qwen, Hy-MT3 ou DeepL. Il traduit aussi l'explication d'un dictionnaire japonais, à télécharger dans le catalogue.", bundle: .main),
-        ], fixed: [
-            String(localized: "Lecteur : les flèches de la barre du bas se touchent plus facilement et ne cachent plus la barre.", bundle: .main),
-            String(localized: "Texte de la page : le zoom garde l'endroit visé et suit tes doigts, au trackpad aussi. Fiches : un toucher à côté d'une lettre prend la plus proche.", bundle: .main),
-            String(localized: "Boutons comme Fermer ou Sélectionner : ils ont un fond et se voient mieux.", bundle: .main),
-            String(localized: "Notes : les filtres s'ouvrent dans un volet aux couleurs du thème.", bundle: .main),
-            String(localized: "Réglages : espaces réguliers entre les lignes.", bundle: .main),
-            String(localized: "Soul Eater : le logo n'a plus de fond blanc.", bundle: .main),
-            String(localized: "IA locale : une lecture attend son tour au lieu d'échouer quand une autre est en cours.", bundle: .main),
-            String(localized: "Cartes : toucher « Carte » deux fois de suite ne fait plus perdre la carte.", bundle: .main),
-            String(localized: "Sauvegarde : elle dit s'il manque les dictionnaires ou des messages de chat, et garde alors tes anciennes sauvegardes.", bundle: .main),
-            String(localized: "Ajout ou retrait de pages raté : plus de copies du PDF laissées, et le livre reste utilisable sans redémarrer l'app.", bundle: .main),
-            String(localized: "Chat : relancer une question garde l'ancienne réponse tant que la nouvelle n'a rien écrit.", bundle: .main),
-            String(localized: "Traduction : les lignes ne sont plus collées, et des termes de charpente et d'escalier rejoignent le lexique de départ.", bundle: .main),
-            String(localized: "Chat sans livre : l'IA esquive moins les questions.", bundle: .main),
-            String(localized: "Cache nettoyé tout seul, une fois par jour au plus. Un livre à préparer de nouveau le dit à l'ouverture.", bundle: .main),
+    public static let current = ReleaseNotes("1.8.7", "2026-12-26", published: false, String(localized: "Grammaire et traducteur", bundle: .main), added: [
+            String(localized: "Grammaire : 89 fiches de N5 à N1, retrouvées dans les pages déjà lues de tes livres. « À réviser » en fait une carte, avec une phrase de ton livre si tu veux.", bundle: .main),
+            String(localized: "Révisions : la grammaire a sa propre limite de nouveautés par jour, et sa propre séance si tu veux.", bundle: .main),
+            String(localized: "Lecteur : « Grammaire de la page » dans le menu, sous « Cette page ».", bundle: .main),
+            String(localized: "Traducteur : écris un texte, l'IA de l'iPad le traduit. Les langues changent selon l'IA choisie ; les mots japonais ont leurs furigana et ouvrent leur fiche.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

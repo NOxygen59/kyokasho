@@ -120,7 +120,8 @@ struct ReviewScreen: View {
                                 onTap: { if !showAnswer { reveal() } })
                         .id(card.id)
                     #if os(iOS) && !targetEnvironment(macCatalyst)
-                    if showAnswer, let source = CardTrip.source(of: card, in: model) {
+                    if showAnswer, !GrammarCard.isGrammar(card) || GrammarCard.shown(card)["Source"] != "",
+                       let source = CardTrip.source(of: card, in: model) {
                         Button { visit(card, source.document.id, source.page) } label: {
                             Label("Voir dans le livre · p. \(source.document.pageLabel(source.page))", systemImage: "book")
                                 .font(Atelier.font(14, weight: .semibold)).frame(minHeight: 44)

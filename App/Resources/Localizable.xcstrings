@@ -1,6 +1,116 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Grammaire : 89 fiches de N5 à N1, retrouvées dans les pages déjà lues de tes livres. « À réviser » en fait une carte, avec une phrase de ton livre si tu veux.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammaire : 89 fiches de N5 à N1, retrouvées dans les pages déjà lues de tes livres. « À réviser » en fait une carte, avec une phrase de ton livre si tu veux."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammar: 89 entries from N5 to N1, found in the pages of your books already read. “To review” turns one into a card, with a sentence from your book if you like."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语法：从 N5 到 N1 共 89 条，可在书中已识别的页面里找到。“加入复习”会生成卡片，还可以放入书中的句子。"
+          }
+        }
+      }
+    },
+    "Révisions : la grammaire a sa propre limite de nouveautés par jour, et sa propre séance si tu veux.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Révisions : la grammaire a sa propre limite de nouveautés par jour, et sa propre séance si tu veux."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviews: grammar has its own daily limit of new cards, and its own session if you like."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复习：语法有单独的每日新卡上限，也可以单独复习。"
+          }
+        }
+      }
+    },
+    "Lecteur : « Grammaire de la page » dans le menu, sous « Cette page ».": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecteur : « Grammaire de la page » dans le menu, sous « Cette page »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reader: “Grammar on this page” in the menu, under “This page”."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阅读器：菜单“此页”中新增“本页语法”。"
+          }
+        }
+      }
+    },
+    "Traducteur : écris un texte, l'IA de l'iPad le traduit. Les langues changent selon l'IA choisie ; les mots japonais ont leurs furigana et ouvrent leur fiche.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traducteur : écris un texte, l'IA de l'iPad le traduit. Les langues changent selon l'IA choisie ; les mots japonais ont leurs furigana et ouvrent leur fiche."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translator: type a text and the AI on the iPad translates it. Languages depend on the chosen AI; Japanese words have furigana and open their entry."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "翻译器：输入文字，由 iPad 上的 AI 翻译。语言随所选 AI 而变；日语单词带有振假名，点按可打开词条。"
+          }
+        }
+      }
+    },
+    "Grammaire et traducteur": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammaire et traducteur"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammar and translator"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语法与翻译器"
+          }
+        }
+      }
+    },
     "Grammaire": {
       "localizations": {
         "fr": {
