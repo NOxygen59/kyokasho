@@ -145,10 +145,10 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
     public static let current = ReleaseNotes("1.8.7", "2026-12-26", published: false, String(localized: "Grammaire et traducteur", bundle: .main), added: [
-            String(localized: "Grammaire : 89 fiches de N5 à N1. L'app montre où leurs tournures apparaissent dans les pages déjà lues de tes livres. « À réviser » en fait une carte, avec une phrase de ton livre si tu veux.", bundle: .main),
+            String(localized: "Grammaire : 327 fiches de N5 à N1, à filtrer par niveau, à apprendre, en révision ou connues. L'app montre où elles apparaissent dans les pages déjà lues de tes livres. « À réviser » en fait une carte.", bundle: .main),
             String(localized: "Révisions : la grammaire a sa propre limite de nouveautés par jour, et sa propre séance si tu veux.", bundle: .main),
             String(localized: "Lecteur : « Grammaire de la page » dans le menu, sous « Cette page ».", bundle: .main),
-            String(localized: "Traducteur : écris un texte, l'IA de l'iPad le traduit. Les langues changent selon l'IA choisie ; les mots japonais ont leurs furigana et ouvrent leur fiche.", bundle: .main),
+            String(localized: "Traducteur : jusqu'à 10 000 caractères, traduits par l'IA de l'iPad. Les langues changent selon l'IA choisie ; les mots japonais ont leurs furigana et ouvrent leur fiche.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

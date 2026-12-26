@@ -176,7 +176,7 @@ struct TranslatorView: View {
     }
 
     private static let speechKey = "translator"
-    private var finished: Bool { !translator.busy && !translator.result.isEmpty }
+    private var finished: Bool { translator.isComplete }
 
     private func japanese(_ text: String) -> some View {
         FuriganaTextView(page: OCRPage(engine: "", lines: text.split(whereSeparator: \.isNewline).map {

@@ -64,10 +64,10 @@ private extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
-/// Traduction d'un texte tapé (le traducteur). Contrairement à `PageTranslation`, rien n'est numéroté ni refait : le texte est
-/// court, et ce que le modèle rend s'affiche tel quel.
+/// Traduction d'un texte tapé (le traducteur). Contrairement à `PageTranslation`, rien n'est numéroté ni refait : ce que
+/// le modèle rend s'affiche tel quel.
 public enum TextTranslation {
-    public static let maxLength = 2_000
+    public static let maxLength = 10_000
     /// Signes par envoi : au-delà, le modèle oublie des phrases (même limite que `PageTranslation.batch`).
     static let batch = 500
 
@@ -117,7 +117,7 @@ public enum TextTranslation {
     }
 
     /// Traduit morceau par morceau ; `progress` reçoit le texte déjà traduit. `ask` rend `nil` pour une réponse coupée ou vide :
-    /// tout s'arrête alors et rend `nil`, une traduction à trous passerait pour entière.
+    /// tout s'arrête alors et rend `nil`, une traduction à trous passerait pour entière. Ce qui précède est déjà passé par `progress`.
     public static func translate(_ text: String, ask: (String) async throws -> String?, progress: (String) async -> Void) async throws -> String? {
         var out = ""
         for piece in pieces(String(text.prefix(maxLength))) {

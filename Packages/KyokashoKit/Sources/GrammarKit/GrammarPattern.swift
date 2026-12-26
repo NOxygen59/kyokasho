@@ -32,6 +32,8 @@ public struct GrammarPattern: Sendable, Equatable {
     }
 
     let elements: [Element]
+    /// Mots écrits ou formes de base sans lesquels rien ne peut correspondre : un tri rapide avant la lecture mot à mot.
+    private let keys: [Element]
 
     /// `nil` : motif mal écrit. Un test refuse une fiche dont un motif ne se lit pas.
     public init?(_ source: String) {
@@ -43,6 +45,16 @@ public struct GrammarPattern: Sendable, Equatable {
         // Au moins un mot obligatoire et surligné, sinon le motif correspondrait partout.
         guard elements.contains(where: { $0.kind == .word && !$0.context }) else { return nil }
         self.elements = elements
+        keys = elements.filter { $0.kind == .word && $0.words.allSatisfy { !$0.surfaces.isEmpty || !$0.lemmas.isEmpty } }
+    }
+
+    /// Faux quand un mot obligatoire manque à la phrase ; vrai ne promet rien.
+    func canMatch(surfaces: Set<String>, lemmas: Set<String>) -> Bool {
+        keys.allSatisfy { key in
+            key.words.contains { word in
+                (word.surfaces.isEmpty || word.surfaces.contains(where: surfaces.contains)) && (word.lemmas.isEmpty || word.lemmas.contains(where: lemmas.contains))
+            }
+        }
     }
 
     private static func element(_ source: String) -> Element? {

@@ -45,6 +45,18 @@ final class TextTranslationTests: XCTestCase {
         XCTAssertNil(empty)
     }
 
+    /// Un long texte passe entier, morceau par morceau ; s'il s'arrête, le début a déjà été rendu.
+    func testLongTextGoesThroughAndKeepsItsBeginning() async throws {
+        let text = String(repeating: String(repeating: "a", count: 99) + "\n", count: 100)
+        XCTAssertEqual(text.count, TextTranslation.maxLength)
+        let whole = try await TextTranslation.translate(text, ask: { $0 }, progress: { _ in })
+        XCTAssertEqual(whole?.filter { $0 == "a" }.count, 9_900)
+        var asked = 0, shown = ""
+        let cut = try await TextTranslation.translate(text, ask: { asked += 1; return asked < 5 ? $0 : nil }, progress: { shown = $0 })
+        XCTAssertNil(cut)
+        XCTAssertEqual(shown.filter { $0 == "a" }.count, 4 * 5 * 99)
+    }
+
     func testLanguagesDependOnTheModel() throws {
         XCTAssertEqual(Set(SpokenLanguage.all.map(\.id)).count, SpokenLanguage.all.count)
         for model in ["hymt3", "qwen35chat4b"] {

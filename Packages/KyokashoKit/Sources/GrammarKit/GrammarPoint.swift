@@ -63,9 +63,10 @@ public struct GrammarBook: Sendable {
         Self.sentences(text).flatMap { sentence -> [Match] in
             let words = tokens(sentence)
             guard !words.isEmpty else { return [] }
+            let surfaces = Set(words.map(\.surface)), lemmas = Set(words.map(\.lemma))
             var seen: Set<String> = []
             return patterns.compactMap { id, pattern in
-                guard !seen.contains(id), let range = pattern.matches(in: words).first else { return nil }
+                guard !seen.contains(id), pattern.canMatch(surfaces: surfaces, lemmas: lemmas), let range = pattern.matches(in: words).first else { return nil }
                 seen.insert(id)
                 let first = words[range.lowerBound].range, last = words[range.upperBound - 1].range
                 return Match(point: id, sentence: sentence, range: NSRange(location: first.location, length: NSMaxRange(last) - first.location))

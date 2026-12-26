@@ -432,6 +432,697 @@
   ]
  },
  {
+  "id": "masen-ka",
+  "title": "〜ませんか",
+  "level": "N5",
+  "meaning": "et si on… ? (invitation)",
+  "construction": "verbe en ます, sans ます + ませんか",
+  "explanation": "Propose de faire quelque chose ensemble, en laissant l'autre libre de refuser.",
+  "trap": "Sans intention d'inviter, c'est une vraie question : 分かりませんか, « tu ne comprends pas ? ».",
+  "close": [
+   "mashou"
+  ],
+  "examples": [
+   {
+    "ja": "一緒に行きませんか。",
+    "fr": "Et si on y allait ensemble ?"
+   },
+   {
+    "ja": "少し休みませんか。",
+    "fr": "Et si on se reposait un peu ?"
+   }
+  ],
+  "patterns": [
+   "!くれ|ください|くださり|下さい|もらえ|いただけ|戴け|頂け|あり|い|おり|分かり|わかり|でき ({動詞:連用形|助動詞:連用形}) ませ ん か"
+  ],
+  "avoided": [
+   "分からない。"
+  ]
+ },
+ {
+  "id": "mashou",
+  "title": "〜ましょう",
+  "level": "N5",
+  "meaning": "faisons…",
+  "construction": "verbe en ます, sans ます + ましょう",
+  "explanation": "Proposition plus directe que 〜ませんか. Dans un manuel, c'est une consigne douce.",
+  "trap": "ましょうか propose souvent son aide : 持ちましょうか, « je le porte ? ».",
+  "close": [
+   "masen-ka"
+  ],
+  "examples": [
+   {
+    "ja": "始めましょう。",
+    "fr": "Commençons."
+   },
+   {
+    "ja": "手袋を使いましょう。",
+    "fr": "Utilisons des gants."
+   }
+  ],
+  "patterns": [
+   "({動詞:連用形|助動詞:連用形}) ましょう"
+  ],
+  "avoided": [
+   "来るでしょう。"
+  ]
+ },
+ {
+  "id": "ta-ato-de",
+  "title": "〜あとで",
+  "level": "N5",
+  "meaning": "après avoir fait",
+  "construction": "verbe en た + あとで ; nom + の + あとで",
+  "explanation": "Situe une action après une autre.",
+  "trap": "Le verbe est toujours en た, même pour le futur.",
+  "close": [
+   "te-kara",
+   "mae-ni"
+  ],
+  "examples": [
+   {
+    "ja": "食べたあとで、薬を飲む。",
+    "fr": "Je prends le médicament après avoir mangé."
+   },
+   {
+    "ja": "仕事の後で会いましょう。",
+    "fr": "Voyons-nous après le travail."
+   }
+  ],
+  "patterns": [
+   "(た|だ<た>/の{助詞}) あと|後 で|に{助詞|助動詞}"
+  ],
+  "avoided": [
+   "あとで電話する。"
+  ]
+ },
+ {
+  "id": "toki",
+  "title": "〜とき",
+  "level": "N5",
+  "meaning": "quand, lorsque",
+  "construction": "verbe ou adjectif en い + とき ; adjectif en な + な ; nom + の",
+  "explanation": "Situe un moment. Le temps du verbe dit si l'action est finie : 行くとき, avant d'y aller ; 行ったとき, une fois là-bas.",
+  "trap": "Pour une condition ou une règle, 場合 est plus net.",
+  "close": [
+   "baai",
+   "tara"
+  ],
+  "examples": [
+   {
+    "ja": "疲れたときは休む。",
+    "fr": "Quand je suis fatigué, je me repose."
+   },
+   {
+    "ja": "子供の時、海の近くに住んでいた。",
+    "fr": "Enfant, j'habitais près de la mer."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形|形容詞:連体形}/の{助詞}/な) とき|時 に|は|の|も|、"
+  ],
+  "avoided": [
+   "時は金なり。"
+  ]
+ },
+ {
+  "id": "yori-hou-ga",
+  "title": "〜より〜のほうが",
+  "level": "N5",
+  "meaning": "plus… que…",
+  "construction": "A より B のほうが + adjectif",
+  "explanation": "Compare deux choses : c'est B qui l'emporte. L'ordre peut s'inverser.",
+  "trap": "La chose suivie de より est celle qui perd.",
+  "close": [
+   "hodo-nai",
+   "ichiban"
+  ],
+  "examples": [
+   {
+    "ja": "電車よりバスのほうが安い。",
+    "fr": "Le bus est moins cher que le train."
+   },
+   {
+    "ja": "木より鉄のほうが強い。",
+    "fr": "Le fer est plus solide que le bois."
+   }
+  ],
+  "patterns": [
+   "より{助詞} {名詞|接尾辞|代名詞|補助記号-括弧閉} の{助詞} ほう|方 が{助詞}",
+   "より{助詞} も{助詞} {名詞|接尾辞|代名詞|補助記号-括弧閉} の{助詞} ほう|方 が{助詞}"
+  ],
+  "avoided": [
+   "思ったより安い。"
+  ]
+ },
+ {
+  "id": "ichiban",
+  "title": "一番〜",
+  "level": "N5",
+  "meaning": "le plus…",
+  "construction": "一番 + adjectif ou adverbe",
+  "explanation": "Superlatif. Le groupe comparé est suivi de で ou の中で.",
+  "trap": "一番 seul veut aussi dire « numéro un ».",
+  "close": [
+   "yori-hou-ga"
+  ],
+  "examples": [
+   {
+    "ja": "この部屋が一番明るい。",
+    "fr": "Cette pièce est la plus claire."
+   },
+   {
+    "ja": "季節の中で春が一番好きだ。",
+    "fr": "De toutes les saisons, c'est le printemps que je préfère."
+   }
+  ],
+  "patterns": [
+   "一番|いちばん {形容詞|形状詞|副詞}"
+  ],
+  "avoided": [
+   "一番目の部屋だ。"
+  ]
+ },
+ {
+  "id": "ga-hoshii",
+  "title": "〜がほしい",
+  "level": "N5",
+  "meaning": "vouloir (une chose)",
+  "construction": "nom + が + ほしい",
+  "explanation": "Dit qu'on veut un objet. Pour une action, on emploie 〜たい.",
+  "trap": "Pour quelqu'un d'autre : ほしがっている.",
+  "close": [
+   "tai",
+   "te-hoshii"
+  ],
+  "examples": [
+   {
+    "ja": "新しい机が欲しい。",
+    "fr": "Je veux un nouveau bureau."
+   },
+   {
+    "ja": "もっと時間がほしい。",
+    "fr": "Je voudrais plus de temps."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}) が{助詞} <欲しい>"
+  ],
+  "avoided": [
+   "手伝ってほしい。"
+  ]
+ },
+ {
+  "id": "ni-iku",
+  "title": "〜に行く",
+  "level": "N5",
+  "meaning": "aller faire",
+  "construction": "verbe en ます, sans ます + に + 行く, 来る ou 帰る",
+  "explanation": "But d'un déplacement. Avec un nom d'action : 買い物に行く.",
+  "trap": "Seulement avec un verbe de déplacement. Ailleurs, on emploie ために.",
+  "close": [
+   "tame-ni-but"
+  ],
+  "examples": [
+   {
+    "ja": "材料を買いに行く。",
+    "fr": "Je vais acheter des matériaux."
+   },
+   {
+    "ja": "友達が遊びに来た。",
+    "fr": "Un ami est venu me voir."
+   }
+  ],
+  "patterns": [
+   "{動詞:連用形} に{助詞|助動詞} <行く|来る|帰る>"
+  ],
+  "avoided": [
+   "学校に行く。"
+  ]
+ },
+ {
+  "id": "ku-naru",
+  "title": "〜くなる・〜になる",
+  "level": "N5",
+  "meaning": "devenir",
+  "construction": "adjectif en い, い devient く + なる ; nom ou adjectif en な + に + なる",
+  "explanation": "Décrit le changement d'état, quelle qu'en soit la cause.",
+  "trap": "部屋がきれいになった décrit le résultat ; 部屋をきれいにした dit que quelqu'un a nettoyé la pièce.",
+  "close": [
+   "ku-suru",
+   "you-ni-naru"
+  ],
+  "examples": [
+   {
+    "ja": "外が暗くなった。",
+    "fr": "Il fait nuit dehors."
+   },
+   {
+    "ja": "音が静かになる。",
+    "fr": "Le bruit s'atténue."
+   }
+  ],
+  "patterns": [
+   "{形容詞:連用形} <成る>",
+   "{形状詞-一般|形状詞-タリ|名詞-普通名詞-形状詞可能} に{助動詞:連用形} <成る>"
+  ],
+  "avoided": [
+   "暗くする。"
+  ]
+ },
+ {
+  "id": "ku-suru",
+  "title": "〜くする・〜にする",
+  "level": "N5",
+  "meaning": "rendre",
+  "construction": "adjectif en い, い devient く + する ; nom ou adjectif en な + に + する",
+  "explanation": "Quelqu'un change l'état de quelque chose.",
+  "trap": "コーヒーにする, avec un nom, veut souvent dire « je choisis le café ».",
+  "close": [
+   "ku-naru"
+  ],
+  "examples": [
+   {
+    "ja": "壁を白くする。",
+    "fr": "On rend le mur blanc."
+   },
+   {
+    "ja": "部屋をきれいにする。",
+    "fr": "Je nettoie la pièce."
+   }
+  ],
+  "patterns": [
+   "{形容詞:連用形} <為る>",
+   "{形状詞-一般|形状詞-タリ|名詞-普通名詞-形状詞可能} に{助動詞:連用形} <為る>"
+  ],
+  "avoided": [
+   "暗くなる。"
+  ]
+ },
+ {
+  "id": "mou-ta",
+  "title": "もう〜た",
+  "level": "N5",
+  "meaning": "déjà",
+  "construction": "もう + verbe en た",
+  "explanation": "L'action est finie.",
+  "trap": "もう avec une négation veut dire « ne… plus » : もうない, « il n'y en a plus ».",
+  "close": [
+   "mada-te-inai"
+  ],
+  "examples": [
+   {
+    "ja": "もう終わった。",
+    "fr": "C'est déjà fini."
+   },
+   {
+    "ja": "もう食べました。",
+    "fr": "J'ai déjà mangé."
+   }
+  ],
+  "patterns": [
+   "もう {動詞:連用形} た|だ<た>",
+   "もう {動詞:連用形} まし た"
+  ],
+  "avoided": [
+   "もう一度見た。"
+  ]
+ },
+ {
+  "id": "mada-te-inai",
+  "title": "まだ〜ていない",
+  "level": "N5",
+  "meaning": "pas encore",
+  "construction": "まだ + verbe en て + いない",
+  "explanation": "Dit que l'action attendue n'est pas encore faite.",
+  "trap": "Le français dit « je n'ai pas encore mangé », mais 食べなかった ne convient pas ici.",
+  "close": [
+   "mou-ta",
+   "te-iru-etat"
+  ],
+  "examples": [
+   {
+    "ja": "塗料はまだ乾いていない。",
+    "fr": "La peinture n'est pas encore sèche."
+   },
+   {
+    "ja": "まだ決めていません。",
+    "fr": "Je n'ai pas encore décidé."
+   }
+  ],
+  "patterns": [
+   "まだ {動詞:連用形} て|で{助詞-接続助詞} い<居る> ない|ませ",
+   "まだ {名詞} し<為る> て|で{助詞-接続助詞} い<居る> ない|ませ"
+  ],
+  "avoided": [
+   "まだ寒い。"
+  ]
+ },
+ {
+  "id": "ga-dekiru",
+  "title": "〜ができる",
+  "level": "N5",
+  "meaning": "savoir faire, pouvoir",
+  "construction": "nom + ができる",
+  "explanation": "Capacité ou possibilité, avec un nom d'action ou de langue.",
+  "trap": "できる veut aussi dire « être achevé, apparaître » : 家ができた.",
+  "close": [
+   "koto-ga-dekiru"
+  ],
+  "examples": [
+   {
+    "ja": "車の運転ができる。",
+    "fr": "Je sais conduire."
+   },
+   {
+    "ja": "ここは駐車ができます。",
+    "fr": "On peut se garer ici."
+   }
+  ],
+  "patterns": [
+   "(運転|料理|調整|変更|利用|使用|確認|移動|駐車|選択|設定) が|も{助詞} <出来る>"
+  ],
+  "avoided": [
+   "泳ぐことができる。"
+  ]
+ },
+ {
+  "id": "kara-made",
+  "title": "〜から〜まで",
+  "level": "N5",
+  "meaning": "de… à…",
+  "construction": "nom + から + nom + まで",
+  "explanation": "Début et fin, dans le temps ou l'espace.",
+  "trap": "までに, avec に, donne une date limite.",
+  "close": [
+   "made-ni",
+   "kara-kakete"
+  ],
+  "examples": [
+   {
+    "ja": "九時から五時まで働く。",
+    "fr": "Je travaille de neuf heures à dix-sept heures."
+   },
+   {
+    "ja": "床から天井までの高さを測る。",
+    "fr": "On mesure la hauteur du sol au plafond."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}) から{助詞-格助詞} {名詞|接尾辞|代名詞|補助記号-括弧閉} まで{助詞-副助詞} !に",
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}) から{助詞-格助詞} {名詞|接尾辞|代名詞|補助記号-括弧閉} {名詞|接尾辞|代名詞|補助記号-括弧閉} まで{助詞-副助詞} !に"
+  ],
+  "avoided": [
+   "明日まで待つ。"
+  ]
+ },
+ {
+  "id": "ya-nado",
+  "title": "〜や〜など",
+  "level": "N5",
+  "meaning": "… et… par exemple",
+  "construction": "nom + や + nom + など",
+  "explanation": "Donne des exemples sans tout citer.",
+  "trap": "と, lui, donne une liste complète.",
+  "close": [
+   "toka"
+  ],
+  "examples": [
+   {
+    "ja": "木や石などを使う。",
+    "fr": "On utilise du bois, de la pierre, etc."
+   },
+   {
+    "ja": "釘やねじなどの金物が要る。",
+    "fr": "Il faut de la quincaillerie : clous, vis…"
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}) や{助詞-副助詞} {名詞|接尾辞|代名詞|補助記号-括弧閉} など|等{助詞-副助詞}",
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}) や{助詞-副助詞} {名詞|接尾辞|代名詞|補助記号-括弧閉} {名詞|接尾辞|代名詞|補助記号-括弧閉} など|等{助詞-副助詞}"
+  ],
+  "avoided": [
+   "木と石を使う。"
+  ]
+ },
+ {
+  "id": "dake",
+  "title": "〜だけ",
+  "level": "N5",
+  "meaning": "seulement",
+  "construction": "nom ou phrase + だけ",
+  "explanation": "Limite, sans jugement : il y a cela, et rien d'autre.",
+  "trap": "しか〜ない insiste sur le manque : 百円しかない, « je n'ai que cent yens ».",
+  "close": [
+   "shika-nai",
+   "dake-de-naku"
+  ],
+  "examples": [
+   {
+    "ja": "水だけで洗う。",
+    "fr": "On lave à l'eau seulement."
+   },
+   {
+    "ja": "見るだけなら無料だ。",
+    "fr": "Si c'est juste pour regarder, c'est gratuit."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉|動詞:連体形}/た) だけ{助詞-副助詞} を|が|の|に|なら|だ !あっ",
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉|動詞:連体形}/た) だけ{助詞-副助詞} で !なく|は|も"
+  ],
+  "avoided": [
+   "値段だけでなく、質も大切だ。"
+  ]
+ },
+ {
+  "id": "shika-nai",
+  "title": "〜しか〜ない",
+  "level": "N5",
+  "meaning": "ne… que",
+  "construction": "nom + しか + verbe négatif",
+  "explanation": "Toujours avec une négation. On trouve que c'est peu.",
+  "trap": "La phrase est négative en japonais mais affirmative en français.",
+  "close": [
+   "dake"
+  ],
+  "examples": [
+   {
+    "ja": "一つしか残っていない。",
+    "fr": "Il n'en reste qu'un."
+   },
+   {
+    "ja": "ここは一人しか入れない。",
+    "fr": "Une seule personne peut entrer ici à la fois."
+   }
+  ],
+  "patterns": [
+   "しか{助詞}"
+  ],
+  "avoided": [
+   "一つだけ残る。"
+  ]
+ },
+ {
+  "id": "no-ga-suki",
+  "title": "〜のが",
+  "level": "N5",
+  "meaning": "le fait de (sujet)",
+  "construction": "verbe + のが + 好き, 上手, 早い…",
+  "explanation": "の transforme un verbe en nom, pour dire ce qu'on aime ou ce qu'on fait bien.",
+  "trap": "Dans une définition (AはBことだ), on emploie こと, pas の.",
+  "close": [
+   "koto-ga-dekiru"
+  ],
+  "examples": [
+   {
+    "ja": "絵を描くのが好きだ。",
+    "fr": "J'aime dessiner."
+   },
+   {
+    "ja": "彼は歩くのが速い。",
+    "fr": "Il marche vite."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形}) の{助詞-準体助詞} が{助詞}"
+  ],
+  "avoided": [
+   "私のが大きい。"
+  ]
+ },
+ {
+  "id": "ga-mais",
+  "title": "〜が、…",
+  "level": "N5",
+  "meaning": "mais",
+  "construction": "phrase + が + phrase",
+  "explanation": "Oppose deux phrases, ou amène simplement la suite. Plus écrit que けど.",
+  "trap": "Après un nom, が marque le sujet et ne veut pas dire « mais ».",
+  "close": [
+   "keredo",
+   "noni"
+  ],
+  "examples": [
+   {
+    "ja": "高いが、丈夫だ。",
+    "fr": "C'est cher, mais solide."
+   },
+   {
+    "ja": "行きたいが、時間がない。",
+    "fr": "J'aimerais y aller, mais je n'ai pas le temps."
+   }
+  ],
+  "patterns": [
+   "({動詞:終止形|形容詞:終止形|助動詞:終止形}) が{助詞-接続助詞}"
+  ],
+  "avoided": [
+   "水が出る。"
+  ]
+ },
+ {
+  "id": "keredo",
+  "title": "〜けど・〜けれど",
+  "level": "N5",
+  "meaning": "mais, bien que",
+  "construction": "phrase + けど ou けれども",
+  "explanation": "Comme が, en plus parlé. En fin de phrase, il adoucit une demande.",
+  "trap": "Après un nom ou un adjectif en な : だけど.",
+  "close": [
+   "ga-mais",
+   "noni"
+  ],
+  "examples": [
+   {
+    "ja": "安いけど、すぐ壊れる。",
+    "fr": "C'est bon marché, mais ça casse vite."
+   },
+   {
+    "ja": "探したけれども、見つからなかった。",
+    "fr": "J'ai cherché, mais je n'ai pas trouvé."
+   }
+  ],
+  "patterns": [
+   "けど|けれど|けども|けれども{助詞-接続助詞}"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "nai-de",
+  "title": "〜ないで",
+  "level": "N5",
+  "meaning": "sans faire",
+  "construction": "verbe en ない + で",
+  "explanation": "On fait la deuxième action sans avoir fait la première, ou à sa place.",
+  "trap": "À l'écrit, 〜ずに dit la même chose. 〜なくて donne une cause.",
+  "close": [
+   "zu-ni",
+   "naide-kudasai"
+  ],
+  "examples": [
+   {
+    "ja": "何も食べないで出かけた。",
+    "fr": "Je suis parti sans rien manger."
+   },
+   {
+    "ja": "確認しないで進めてはいけない。",
+    "fr": "Il ne faut pas avancer sans vérifier."
+   }
+  ],
+  "patterns": [
+   "({動詞:未然形}) ない で{助詞-接続助詞} !ください|下さい|ほしい|欲しい"
+  ],
+  "avoided": [
+   "触らないでください。"
+  ]
+ },
+ {
+  "id": "deshou",
+  "title": "〜でしょう・〜だろう",
+  "level": "N5",
+  "meaning": "sans doute",
+  "construction": "forme simple + でしょう ou だろう ; nom ou adjectif en な : sans だ (雨でしょう)",
+  "explanation": "Supposition assez sûre. だろう est plus direct et s'écrit dans les textes.",
+  "trap": "Avec une voix qui monte, でしょう demande une confirmation : « n'est-ce pas ? ».",
+  "close": [
+   "kamo-shirenai",
+   "hazu"
+  ],
+  "examples": [
+   {
+    "ja": "明日は晴れるでしょう。",
+    "fr": "Il fera sans doute beau demain."
+   },
+   {
+    "ja": "それは難しいだろう。",
+    "fr": "Ce sera sans doute difficile."
+   }
+  ],
+  "patterns": [
+   "でしょう|だろう<です|だ>"
+  ],
+  "avoided": [
+   "晴れるかもしれない。"
+  ]
+ },
+ {
+  "id": "no-da",
+  "title": "〜のだ・〜んです",
+  "level": "N5",
+  "meaning": "c'est que, en fait",
+  "construction": "phrase simple + のだ, のです ou んです ; nom ou adjectif en な : なのだ",
+  "explanation": "Explique une raison ou insiste. L'écrit garde の, l'oral dit ん.",
+  "trap": "En abuser donne un ton insistant.",
+  "close": [
+   "wake-da",
+   "kara"
+  ],
+  "examples": [
+   {
+    "ja": "道が混んでいたんです。",
+    "fr": "C'est qu'il y avait des bouchons."
+   },
+   {
+    "ja": "だから必要なのだ。",
+    "fr": "Voilà pourquoi c'est nécessaire."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形|形容詞:連体形}/な) の|ん{助詞-準体助詞} だ|です|だっ|でしょ|だろう|でし"
+  ],
+  "avoided": [
+   "これは私のです。"
+  ]
+ },
+ {
+  "id": "kata",
+  "title": "〜方",
+  "level": "N5",
+  "meaning": "la façon de",
+  "construction": "verbe en ます, sans ます + 方",
+  "explanation": "Forme un nom : 使い方, « mode d'emploi ». Se lit かた.",
+  "trap": "L'objet prend の : 漢字の読み方, pas 漢字を読み方.",
+  "close": [
+   "ni-yotte"
+  ],
+  "examples": [
+   {
+    "ja": "箸の使い方を習う。",
+    "fr": "J'apprends à me servir de baguettes."
+   },
+   {
+    "ja": "この漢字の読み方が分からない。",
+    "fr": "Je ne sais pas lire ce kanji."
+   }
+  ],
+  "patterns": [
+   "{動詞:連用形} 方{接尾辞}"
+  ],
+  "avoided": [
+   "右の方を見る。"
+  ]
+ },
+ {
   "id": "koto-ga-dekiru",
   "title": "〜ことができる",
   "level": "N4",
@@ -1214,6 +1905,1298 @@
   ]
  },
  {
+  "id": "te-ageru",
+  "title": "〜てあげる",
+  "level": "N4",
+  "meaning": "faire pour quelqu'un",
+  "construction": "verbe en て + あげる",
+  "explanation": "Je rends service à quelqu'un, ou quelqu'un à un tiers.",
+  "trap": "Dit en face, cela peut sembler condescendant. À un supérieur, on propose autrement.",
+  "close": [
+   "te-kureru",
+   "te-morau"
+  ],
+  "examples": [
+   {
+    "ja": "弟に本を読んであげた。",
+    "fr": "J'ai lu un livre à mon petit frère."
+   },
+   {
+    "ja": "道を教えてあげる。",
+    "fr": "Je vais te montrer le chemin."
+   }
+  ],
+  "patterns": [
+   "て|で{助詞-接続助詞} <上げる>"
+  ],
+  "avoided": [
+   "手を上げる。"
+  ]
+ },
+ {
+  "id": "te-kureru",
+  "title": "〜てくれる",
+  "level": "N4",
+  "meaning": "faire pour moi",
+  "construction": "verbe en て + くれる",
+  "explanation": "Quelqu'un fait quelque chose en ma faveur. Contient de la gratitude.",
+  "trap": "Le sujet est celui qui aide. Avec 〜てもらう, le sujet est celui qui reçoit.",
+  "close": [
+   "te-morau",
+   "te-ageru"
+  ],
+  "examples": [
+   {
+    "ja": "友達が手伝ってくれた。",
+    "fr": "Un ami m'a aidé."
+   },
+   {
+    "ja": "母が送ってくれる。",
+    "fr": "Ma mère m'y emmène."
+   }
+  ],
+  "patterns": [
+   "て|で{助詞-接続助詞} くれる|くれ|くれれ|くれよう<呉れる>"
+  ],
+  "avoided": [
+   "本をくれた。"
+  ]
+ },
+ {
+  "id": "te-morau",
+  "title": "〜てもらう",
+  "level": "N4",
+  "meaning": "faire faire, se faire aider",
+  "construction": "personne + に + verbe en て + もらう",
+  "explanation": "On reçoit le service de quelqu'un, souvent parce qu'on l'a demandé.",
+  "trap": "Celui qui agit est marqué par に, pas par が.",
+  "close": [
+   "te-kureru",
+   "shieki"
+  ],
+  "examples": [
+   {
+    "ja": "専門家に見てもらう。",
+    "fr": "Je fais examiner ça par un spécialiste."
+   },
+   {
+    "ja": "友達に写真を撮ってもらった。",
+    "fr": "Je me suis fait photographier par un ami."
+   }
+  ],
+  "patterns": [
+   "て|で{助詞-接続助詞} <貰う>"
+  ],
+  "avoided": [
+   "本をもらった。"
+  ]
+ },
+ {
+  "id": "ukemi",
+  "title": "〜られる (passif)",
+  "level": "N4",
+  "meaning": "être fait, subir",
+  "construction": "sans ない : groupe 1 + れる (書かれる), groupe 2 + られる (食べられる) ; する → される, 来る → 来られる",
+  "explanation": "Le sujet subit l'action. Très courant dans les textes techniques, où celui qui agit n'est pas dit.",
+  "trap": "Pour les verbes comme 食べる, la forme est la même que « pouvoir » : seul le contexte décide.",
+  "close": [
+   "ni-yotte",
+   "shieki"
+  ],
+  "examples": [
+   {
+    "ja": "この橋は百年前に造られた。",
+    "fr": "Ce pont a été construit il y a cent ans."
+   },
+   {
+    "ja": "雨に降られた。",
+    "fr": "J'ai pris la pluie."
+   }
+  ],
+  "patterns": [],
+  "avoided": []
+ },
+ {
+  "id": "kanou",
+  "title": "〜られる・〜える (pouvoir)",
+  "level": "N4",
+  "meaning": "pouvoir, savoir faire",
+  "construction": "verbe comme 食べる : 食べられる ; autres verbes : le son « u » final devient « e », + る (書く → 書ける)",
+  "explanation": "Capacité ou possibilité. L'objet prend souvent が.",
+  "trap": "する devient できる, 来る devient 来られる.",
+  "close": [
+   "koto-ga-dekiru",
+   "ukemi"
+  ],
+  "examples": [
+   {
+    "ja": "漢字が読める。",
+    "fr": "Je sais lire les kanji."
+   },
+   {
+    "ja": "ここからは海が見られる。",
+    "fr": "D'ici, on peut voir la mer."
+   }
+  ],
+  "patterns": [],
+  "avoided": []
+ },
+ {
+  "id": "shieki",
+  "title": "〜させる",
+  "level": "N4",
+  "meaning": "faire faire, laisser faire",
+  "construction": "sans ない : groupe 1 + せる (書かせる), groupe 2 + させる (食べさせる) ; する → させる, 来る → 来させる",
+  "explanation": "Quelqu'un ou quelque chose provoque l'action.",
+  "trap": "Selon le contexte, c'est un ordre ou une permission : 行かせる, « envoyer » ou « laisser partir ».",
+  "close": [
+   "shieki-ukemi",
+   "te-morau"
+  ],
+  "examples": [
+   {
+    "ja": "子供に野菜を食べさせる。",
+    "fr": "Je fais manger des légumes à l'enfant."
+   },
+   {
+    "ja": "空気を循環させる。",
+    "fr": "On fait circuler l'air."
+   }
+  ],
+  "patterns": [
+   "({動詞:未然形}) <せる|させる>{助動詞} !られ|られる"
+  ],
+  "avoided": [
+   "電車に乗せる。"
+  ]
+ },
+ {
+  "id": "shieki-ukemi",
+  "title": "〜させられる",
+  "level": "N4",
+  "meaning": "être obligé de",
+  "construction": "causatif, る final → られる : 待たせられる, 食べさせられる, させられる",
+  "explanation": "On fait quelque chose malgré soi, sous la contrainte.",
+  "trap": "Au groupe 1, sauf les verbes en す, la forme courte est courante : 待たせられる → 待たされる. 考えさせられる, « cela donne à réfléchir », n'a rien de négatif.",
+  "close": [
+   "shieki",
+   "ukemi"
+  ],
+  "examples": [
+   {
+    "ja": "長い間待たせられた。",
+    "fr": "On m'a fait attendre longtemps."
+   },
+   {
+    "ja": "嫌いな物を食べさせられた。",
+    "fr": "On m'a obligé à manger ce que je n'aime pas."
+   }
+  ],
+  "patterns": [
+   "({動詞:未然形|動詞:連用形}) せ|させ<せる|させる> <られる>"
+  ],
+  "avoided": [
+   "食べさせた。"
+  ]
+ },
+ {
+  "id": "you-to-omou",
+  "title": "〜ようと思う",
+  "level": "N4",
+  "meaning": "compter faire",
+  "construction": "forme volitive + と思う",
+  "explanation": "Intention de celui qui parle. 〜ようと思っている dit qu'on y pense depuis un moment.",
+  "trap": "Pour une autre personne, seule la forme 思っている convient.",
+  "close": [
+   "tsumori",
+   "you-to-suru"
+  ],
+  "examples": [
+   {
+    "ja": "来年引っ越そうと思う。",
+    "fr": "Je compte déménager l'an prochain."
+   },
+   {
+    "ja": "日本語を勉強しようと思っている。",
+    "fr": "J'ai l'intention d'étudier le japonais."
+   }
+  ],
+  "patterns": [
+   "{動詞:意志推量形} と{助詞} <思う|考える>"
+  ],
+  "avoided": [
+   "いいと思う。"
+  ]
+ },
+ {
+  "id": "you-to-suru",
+  "title": "〜ようとする",
+  "level": "N4",
+  "meaning": "essayer de, être sur le point de",
+  "construction": "forme volitive + とする",
+  "explanation": "On fait l'effort, ou l'action est tout près de commencer.",
+  "trap": "〜てみる veut dire « faire pour voir » ; ici, l'action n'aboutit pas forcément.",
+  "close": [
+   "te-miru",
+   "you-to-omou"
+  ],
+  "examples": [
+   {
+    "ja": "ドアを開けようとしたが、開かなかった。",
+    "fr": "J'ai essayé d'ouvrir la porte, mais elle ne s'est pas ouverte."
+   },
+   {
+    "ja": "寝ようとした時、電話が鳴った。",
+    "fr": "J'allais dormir quand le téléphone a sonné."
+   }
+  ],
+  "patterns": [
+   "{動詞:意志推量形} と{助詞} <為る>"
+  ],
+  "avoided": [
+   "行こうと思う。"
+  ]
+ },
+ {
+  "id": "te-aru",
+  "title": "〜てある",
+  "level": "N4",
+  "meaning": "avoir été fait (exprès)",
+  "construction": "verbe transitif en て + ある",
+  "explanation": "Quelqu'un a préparé cet état, et il dure.",
+  "trap": "窓が開いている constate ; 窓が開けてある dit que quelqu'un l'a voulu.",
+  "close": [
+   "te-iru-etat",
+   "te-oku"
+  ],
+  "examples": [
+   {
+    "ja": "名前が書いてある。",
+    "fr": "Le nom est écrit dessus."
+   },
+   {
+    "ja": "材料はもう切ってあります。",
+    "fr": "Les matériaux sont déjà coupés."
+   }
+  ],
+  "patterns": [
+   "({動詞:連用形|助動詞:連用形}) て|で{助詞-接続助詞} <有る>"
+  ],
+  "avoided": [
+   "ここにある。"
+  ]
+ },
+ {
+  "id": "te-iku",
+  "title": "〜ていく",
+  "level": "N4",
+  "meaning": "continuer à, de plus en plus",
+  "construction": "verbe en て + いく",
+  "explanation": "L'action s'éloigne de celui qui parle, dans l'espace ou vers l'avenir.",
+  "trap": "〜てくる va dans l'autre sens : vers ici, ou jusqu'à maintenant.",
+  "close": [
+   "te-kuru"
+  ],
+  "examples": [
+   {
+    "ja": "人口は減っていく。",
+    "fr": "La population va continuer à baisser."
+   },
+   {
+    "ja": "傘を持っていく。",
+    "fr": "J'emporte un parapluie."
+   }
+  ],
+  "patterns": [
+   "({動詞:連用形|助動詞:連用形}) て|で{助詞-接続助詞} <行く>{動詞-非自立可能}"
+  ],
+  "avoided": [
+   "歩いてくる。"
+  ]
+ },
+ {
+  "id": "te-kuru",
+  "title": "〜てくる",
+  "level": "N4",
+  "meaning": "se mettre à, venir de… à",
+  "construction": "verbe en て + くる",
+  "explanation": "L'action vient vers celui qui parle, ou un changement commence à se sentir.",
+  "trap": "買ってくる veut dire « aller acheter et revenir ».",
+  "close": [
+   "te-iku"
+  ],
+  "examples": [
+   {
+    "ja": "寒くなってきた。",
+    "fr": "Il commence à faire froid."
+   },
+   {
+    "ja": "飲み物を買ってくる。",
+    "fr": "Je vais chercher à boire."
+   }
+  ],
+  "patterns": [
+   "({動詞:連用形|助動詞:連用形}) て|で{助詞-接続助詞} <来る>{動詞-非自立可能}"
+  ],
+  "avoided": [
+   "友達が来る。"
+  ]
+ },
+ {
+  "id": "hajimeru",
+  "title": "〜始める",
+  "level": "N4",
+  "meaning": "commencer à",
+  "construction": "verbe en ます, sans ます + 始める",
+  "explanation": "Début d'une action qu'on décide ou d'un phénomène.",
+  "trap": "〜だす est plus brusque : 泣きだす, « fondre en larmes ».",
+  "close": [
+   "dasu",
+   "owaru",
+   "tsuzukeru"
+  ],
+  "examples": [
+   {
+    "ja": "雨が降り始めた。",
+    "fr": "Il a commencé à pleuvoir."
+   },
+   {
+    "ja": "本を読み始める。",
+    "fr": "Je commence à lire un livre."
+   }
+  ],
+  "patterns": [
+   "{動詞:連用形} <始める>"
+  ],
+  "avoided": [
+   "仕事を始める。"
+  ]
+ },
+ {
+  "id": "dasu",
+  "title": "〜だす",
+  "level": "N4",
+  "meaning": "se mettre soudain à",
+  "construction": "verbe en ます, sans ます + だす",
+  "explanation": "Début brusque, souvent imprévu.",
+  "trap": "Beaucoup de verbes en 出す veulent dire « sortir » : 取り出す, « extraire ».",
+  "close": [
+   "hajimeru"
+  ],
+  "examples": [
+   {
+    "ja": "赤ん坊が急に泣き出した。",
+    "fr": "Le bébé s'est mis soudain à pleurer."
+   },
+   {
+    "ja": "彼は走りだした。",
+    "fr": "Il s'est mis à courir."
+   }
+  ],
+  "patterns": [
+   "泣き|走り|笑い|降り|動き|歩き|怒り|話し <出す>"
+  ],
+  "avoided": [
+   "袋から取り出す。"
+  ]
+ },
+ {
+  "id": "tsuzukeru",
+  "title": "〜続ける",
+  "level": "N4",
+  "meaning": "continuer à",
+  "construction": "verbe en ます, sans ます + 続ける",
+  "explanation": "L'action dure sans s'arrêter.",
+  "trap": "降り続く, avec 続く, est une exception courante pour la pluie et la neige.",
+  "close": [
+   "hajimeru",
+   "owaru"
+  ],
+  "examples": [
+   {
+    "ja": "三時間歩き続けた。",
+    "fr": "J'ai marché trois heures d'affilée."
+   },
+   {
+    "ja": "同じ姿勢で作業し続けると疲れる。",
+    "fr": "Travailler longtemps dans la même position fatigue."
+   }
+  ],
+  "patterns": [
+   "{動詞:連用形} <続ける>"
+  ],
+  "avoided": [
+   "仕事を続ける。"
+  ]
+ },
+ {
+  "id": "owaru",
+  "title": "〜終わる",
+  "level": "N4",
+  "meaning": "finir de",
+  "construction": "verbe en ます, sans ます + 終わる",
+  "explanation": "L'action est menée jusqu'au bout.",
+  "trap": "S'emploie avec une action qui a une fin naturelle.",
+  "close": [
+   "hajimeru",
+   "kiru"
+  ],
+  "examples": [
+   {
+    "ja": "やっと読み終わった。",
+    "fr": "J'ai enfin fini de le lire."
+   },
+   {
+    "ja": "塗り終わったら、よく乾かす。",
+    "fr": "Une fois la peinture passée, on laisse bien sécher."
+   }
+  ],
+  "patterns": [
+   "{動詞:連用形} <終わる|終える>"
+  ],
+  "avoided": [
+   "授業が終わる。"
+  ]
+ },
+ {
+  "id": "nasai",
+  "title": "〜なさい",
+  "level": "N4",
+  "meaning": "fais… (ordre)",
+  "construction": "verbe en ます, sans ます + なさい",
+  "explanation": "Ordre d'un parent, d'un professeur, ou consigne d'examen.",
+  "trap": "Jamais envers un supérieur ou un client.",
+  "close": [
+   "te-kudasai"
+  ],
+  "examples": [
+   {
+    "ja": "早く起きなさい。",
+    "fr": "Lève-toi vite."
+   },
+   {
+    "ja": "次の問いに答えなさい。",
+    "fr": "Réponds aux questions suivantes."
+   }
+  ],
+  "patterns": [
+   "~お|ご ({動詞:連用形}) なさい<為さる>"
+  ],
+  "avoided": [
+   "お休みなさい。"
+  ]
+ },
+ {
+  "id": "na-interdit",
+  "title": "〜な (interdiction)",
+  "level": "N4",
+  "meaning": "ne fais pas !",
+  "construction": "verbe au dictionnaire + な",
+  "explanation": "Interdiction sèche : panneau, sport, colère.",
+  "trap": "Avec なさい raccourci (食べな), le sens est inverse : « mange ».",
+  "close": [
+   "te-wa-ikenai",
+   "naide-kudasai"
+  ],
+  "examples": [
+   {
+    "ja": "ここに入るな。",
+    "fr": "Défense d'entrer."
+   },
+   {
+    "ja": "絶対に触るな。",
+    "fr": "N'y touche surtout pas."
+   }
+  ],
+  "patterns": [
+   "({動詞:終止形}) な{助詞-終助詞} $"
+  ],
+  "avoided": [
+   "きれいな花だ。"
+  ]
+ },
+ {
+  "id": "shi",
+  "title": "〜し",
+  "level": "N4",
+  "meaning": "et en plus",
+  "construction": "phrase simple + し ; nom ou adjectif en な : だし",
+  "explanation": "Ajoute des raisons ou des qualités qui vont dans le même sens.",
+  "trap": "Un seul し laisse entendre qu'il y a d'autres raisons.",
+  "close": [
+   "kara"
+  ],
+  "examples": [
+   {
+    "ja": "安いし、丈夫だ。",
+    "fr": "C'est bon marché, et solide en plus."
+   },
+   {
+    "ja": "雨も降っているし、今日はやめよう。",
+    "fr": "En plus il pleut, alors laissons tomber pour aujourd'hui."
+   }
+  ],
+  "patterns": [
+   "({動詞:終止形|形容詞:終止形|助動詞:終止形}) し{助詞-接続助詞}"
+  ],
+  "avoided": [
+   "掃除し、片付ける。"
+  ]
+ },
+ {
+  "id": "ka-dou-ka",
+  "title": "〜かどうか",
+  "level": "N4",
+  "meaning": "si… ou non",
+  "construction": "forme simple + かどうか ; nom ou adjectif en な : sans だ (必要かどうか)",
+  "explanation": "Question indirecte sans mot interrogatif.",
+  "trap": "Avec un mot interrogatif, か suffit : いつ来るか分からない.",
+  "close": [
+   "ka-indirect"
+  ],
+  "examples": [
+   {
+    "ja": "合うかどうか試す。",
+    "fr": "J'essaie pour voir si ça va."
+   },
+   {
+    "ja": "必要かどうかを確認する。",
+    "fr": "On vérifie si c'est nécessaire."
+   }
+  ],
+  "patterns": [
+   "か{助詞} どう か{助詞}"
+  ],
+  "avoided": [
+   "どうか助けてください。"
+  ]
+ },
+ {
+  "id": "ka-indirect",
+  "title": "〜か (question indirecte)",
+  "level": "N4",
+  "meaning": "ce que, où, quand…",
+  "construction": "mot interrogatif + phrase simple + か",
+  "explanation": "Glisse une question dans une phrase plus longue.",
+  "trap": "Nom ou adjectif en な : pas de だ devant か. 何か分からない.",
+  "close": [
+   "ka-dou-ka"
+  ],
+  "examples": [
+   {
+    "ja": "どこにあるか分からない。",
+    "fr": "Je ne sais pas où c'est."
+   },
+   {
+    "ja": "何を使うか決める。",
+    "fr": "On décide ce qu'on utilise."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|動詞:終止形|助動詞:連体形|助動詞:終止形|形容詞:連体形|形容詞:終止形}) か{助詞} <分かる|知る|決める|調べる|考える|確認>"
+  ],
+  "avoided": [
+   "何か食べたい。"
+  ]
+ },
+ {
+  "id": "toka",
+  "title": "〜とか〜とか",
+  "level": "N4",
+  "meaning": "des choses comme",
+  "construction": "nom ou verbe + とか",
+  "explanation": "Exemples en vrac, à l'oral.",
+  "trap": "À l'écrit, préférer 〜や〜など ou 〜たり.",
+  "close": [
+   "ya-nado",
+   "tari"
+  ],
+  "examples": [
+   {
+    "ja": "本とか雑誌とかを読む。",
+    "fr": "Je lis des livres, des magazines, des choses comme ça."
+   },
+   {
+    "ja": "掃除するとか、料理するとか、することは多い。",
+    "fr": "Le ménage, la cuisine… il y a beaucoup à faire."
+   }
+  ],
+  "patterns": [
+   "とか{助詞}",
+   "と{助詞} か{助詞-副助詞}"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "to-iu",
+  "title": "〜という",
+  "level": "N4",
+  "meaning": "qui s'appelle, le fait que",
+  "construction": "nom + という + nom ; phrase + という + nom",
+  "explanation": "Donne un nom, ou présente le contenu d'une idée, d'une règle, d'une nouvelle.",
+  "trap": "S'écrit en kana dans ce sens. 言う, en kanji, veut dire « dire ».",
+  "close": [
+   "to-wa"
+  ],
+  "examples": [
+   {
+    "ja": "「桜」という店に行った。",
+    "fr": "Je suis allé dans un magasin appelé « Sakura »."
+   },
+   {
+    "ja": "無駄をなくすという考え方だ。",
+    "fr": "C'est l'idée de supprimer le gaspillage."
+   }
+  ],
+  "patterns": [
+   "と{助詞} いう ({名詞|接尾辞|代名詞|補助記号-括弧閉}/考え)"
+  ],
+  "avoided": [
+   "彼は行くと言った。"
+  ]
+ },
+ {
+  "id": "mitai",
+  "title": "〜みたいだ",
+  "level": "N4",
+  "meaning": "on dirait, comme",
+  "construction": "forme simple + みたいだ ; nom ou adjectif en な : sans だ (子供みたいだ)",
+  "explanation": "Impression ou comparaison, à l'oral.",
+  "trap": "À l'écrit, on emploie 〜ようだ.",
+  "close": [
+   "you-da",
+   "rashii"
+  ],
+  "examples": [
+   {
+    "ja": "雨が降ったみたいだ。",
+    "fr": "On dirait qu'il a plu."
+   },
+   {
+    "ja": "子供みたいに笑う。",
+    "fr": "Il rit comme un enfant."
+   }
+  ],
+  "patterns": [
+   "みたい{形状詞-助動詞語幹}"
+  ],
+  "avoided": [
+   "食べてみたい。"
+  ]
+ },
+ {
+  "id": "you-da",
+  "title": "〜ようだ",
+  "level": "N4",
+  "meaning": "il semble que, comme",
+  "construction": "verbe ou adjectif en い, forme simple + ようだ ; adjectif en な + なようだ ; nom + のようだ",
+  "explanation": "Jugement fondé sur ce qu'on voit ou sent. Plus réfléchi que みたいだ.",
+  "trap": "〜ように a d'autres sens : but, demande, manière.",
+  "close": [
+   "mitai",
+   "rashii",
+   "no-you-ni"
+  ],
+  "examples": [
+   {
+    "ja": "誰もいないようだ。",
+    "fr": "Il semble qu'il n'y ait personne."
+   },
+   {
+    "ja": "夢のような話だ。",
+    "fr": "C'est une histoire de rêve."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形|形容詞:連体形}/の{助詞}/な) よう{形状詞-助動詞語幹} だ|です|な|だっ|でし|で"
+  ],
+  "avoided": [
+   "忘れないように書く。"
+  ]
+ },
+ {
+  "id": "rashii",
+  "title": "〜らしい",
+  "level": "N4",
+  "meaning": "il paraît que, typique de",
+  "construction": "forme simple + らしい ; nom ou adjectif en な : sans だ (元気らしい)",
+  "explanation": "Information entendue ou déduite. Après un nom, peut aussi vouloir dire « digne de ».",
+  "trap": "男らしい, « viril », est une qualité ; 男のようだ, « on dirait un homme », est une impression.",
+  "close": [
+   "sou-oui-dire",
+   "mitai"
+  ],
+  "examples": [
+   {
+    "ja": "あの店は安いらしい。",
+    "fr": "Il paraît que ce magasin n'est pas cher."
+   },
+   {
+    "ja": "今日は春らしい天気だ。",
+    "fr": "C'est un vrai temps de printemps."
+   }
+  ],
+  "patterns": [
+   "らしい|らしく|らしかっ|らしき|らしけれ<らしい>{助動詞|接尾辞}"
+  ],
+  "avoided": [
+   "新しい家だ。"
+  ]
+ },
+ {
+  "id": "garu",
+  "title": "〜がる",
+  "level": "N4",
+  "meaning": "montrer qu'on… (les autres)",
+  "construction": "adjectif en い, sans い + がる",
+  "explanation": "Décrit le sentiment d'un autre d'après son comportement.",
+  "trap": "Pour dire ce qu'on ressent soi-même, on dit 怖い. On peut décrire son propre comportement passé : 子供の頃、私は犬を怖がっていた.",
+  "close": [
+   "tai",
+   "ga-hoshii"
+  ],
+  "examples": [
+   {
+    "ja": "子供が犬を怖がる。",
+    "fr": "L'enfant a peur du chien."
+   },
+   {
+    "ja": "彼は行きたがっている。",
+    "fr": "Il a envie d'y aller."
+   }
+  ],
+  "patterns": [
+   "({形容詞:語幹|形状詞|助動詞:語幹}) がる|がっ|がら|がり|がれ<がる>",
+   "<たがる>"
+  ],
+  "avoided": [
+   "階段を上がる。"
+  ]
+ },
+ {
+  "id": "sa",
+  "title": "〜さ",
+  "level": "N4",
+  "meaning": "le degré de (nom)",
+  "construction": "adjectif en い, sans い + さ ; adjectif en な + さ",
+  "explanation": "Fait un nom mesurable : 厚さ, « épaisseur » ; 重さ, « poids ».",
+  "trap": "〜み donne une impression plutôt qu'une mesure : 重み, « le poids de… ».",
+  "close": [
+   "kata"
+  ],
+  "examples": [
+   {
+    "ja": "板の厚さを測る。",
+    "fr": "On mesure l'épaisseur de la planche."
+   },
+   {
+    "ja": "便利さで選ぶ。",
+    "fr": "On choisit pour le côté pratique."
+   }
+  ],
+  "patterns": [
+   "{形容詞:語幹|形状詞|助動詞:語幹|名詞-普通名詞-形状詞可能} さ{接尾辞}"
+  ],
+  "avoided": [
+   "さあ、行こう。"
+  ]
+ },
+ {
+  "id": "te-yokatta",
+  "title": "〜てよかった",
+  "level": "N4",
+  "meaning": "heureusement que, content de",
+  "construction": "forme en て + よかった",
+  "explanation": "Soulagement ou satisfaction devant ce qui s'est passé.",
+  "trap": "〜ばよかった dit le contraire : un regret.",
+  "close": [
+   "ba-yokatta"
+  ],
+  "examples": [
+   {
+    "ja": "間に合ってよかった。",
+    "fr": "Heureusement, je suis arrivé à temps."
+   },
+   {
+    "ja": "早めに確認して良かった。",
+    "fr": "J'ai bien fait de vérifier en avance."
+   }
+  ],
+  "patterns": [
+   "て|で{助詞-接続助詞} よかっ|良かっ た"
+  ],
+  "avoided": [
+   "天気がよかった。"
+  ]
+ },
+ {
+  "id": "ba-yokatta",
+  "title": "〜ばよかった",
+  "level": "N4",
+  "meaning": "j'aurais dû",
+  "construction": "forme en ば + よかった",
+  "explanation": "Regret de ne pas avoir fait, ou d'avoir fait avec 〜なければよかった.",
+  "trap": "Pour un conseil au présent : 〜ばいい, « il suffit de ».",
+  "close": [
+   "te-yokatta",
+   "ba"
+  ],
+  "examples": [
+   {
+    "ja": "もっと早く来ればよかった。",
+    "fr": "J'aurais dû venir plus tôt."
+   },
+   {
+    "ja": "買わなければよかった。",
+    "fr": "Je n'aurais pas dû l'acheter."
+   }
+  ],
+  "patterns": [
+   "{動詞:仮定形|助動詞:仮定形} ば よかっ|良かっ た"
+  ],
+  "avoided": [
+   "来てよかった。"
+  ]
+ },
+ {
+  "id": "tara-dou",
+  "title": "〜たらどう",
+  "level": "N4",
+  "meaning": "et si tu…",
+  "construction": "verbe en た + らどうですか",
+  "explanation": "Conseil direct, entre proches ou à quelqu'un qu'on aide.",
+  "trap": "Peut sembler un reproche. Plus doux : 〜てみてはどうですか.",
+  "close": [
+   "hou-ga-ii",
+   "tara"
+  ],
+  "examples": [
+   {
+    "ja": "少し休んだらどうですか。",
+    "fr": "Et si tu te reposais un peu ?"
+   },
+   {
+    "ja": "先生に聞いたらどう。",
+    "fr": "Et si tu demandais au professeur ?"
+   }
+  ],
+  "patterns": [
+   "たら|だら<た> どう|いかが"
+  ],
+  "avoided": [
+   "雨が降ったら中止だ。"
+  ]
+ },
+ {
+  "id": "hodo-nai",
+  "title": "〜ほど〜ない",
+  "level": "N4",
+  "meaning": "pas aussi… que",
+  "construction": "nom ou verbe à la forme simple + ほど + adjectif ou verbe négatif",
+  "explanation": "Compare en disant ce qui manque.",
+  "trap": "A は B ほど高くない : c'est B le plus cher.",
+  "close": [
+   "yori-hou-ga",
+   "hodo"
+  ],
+  "examples": [
+   {
+    "ja": "今日は昨日ほど寒くない。",
+    "fr": "Il fait moins froid qu'hier."
+   },
+   {
+    "ja": "思ったほど難しくなかった。",
+    "fr": "C'était moins difficile que je pensais."
+   }
+  ],
+  "patterns": [
+   "~それ|あれ|これ|さ ほど|程{助詞} {形容詞:連用形} ない|なかっ",
+   "~それ|あれ|これ|さ ほど|程{助詞} {形状詞} で は ない|なかっ"
+  ],
+  "avoided": [
+   "死ぬほど疲れた。"
+  ]
+ },
+ {
+  "id": "made-ni",
+  "title": "〜までに",
+  "level": "N4",
+  "meaning": "au plus tard, d'ici à",
+  "construction": "nom de temps ou verbe au dictionnaire + までに",
+  "explanation": "L'action doit être finie à ce moment-là au plus tard.",
+  "trap": "まで, sans に, dit que l'action dure jusque-là : 五時まで待つ.",
+  "close": [
+   "kara-made",
+   "mae-ni"
+  ],
+  "examples": [
+   {
+    "ja": "金曜日までに出してください。",
+    "fr": "Rendez-le au plus tard vendredi."
+   },
+   {
+    "ja": "冬が来るまでに直す。",
+    "fr": "On répare avant l'arrivée de l'hiver."
+   }
+  ],
+  "patterns": [
+   "まで{助詞-副助詞} に{助詞-格助詞}"
+  ],
+  "avoided": [
+   "五時まで待つ。"
+  ]
+ },
+ {
+  "id": "aida",
+  "title": "〜間・〜間に",
+  "level": "N4",
+  "meaning": "pendant que",
+  "construction": "verbe en ている, ou nom + の + 間",
+  "explanation": "間 : pendant toute la durée. 間に : à un moment de cette durée.",
+  "trap": "Se lit あいだ. 二階と三階の間, c'est l'espace « entre ».",
+  "close": [
+   "uchi-ni",
+   "nagara"
+  ],
+  "examples": [
+   {
+    "ja": "留守の間に荷物が届いた。",
+    "fr": "Un colis est arrivé pendant mon absence."
+   },
+   {
+    "ja": "塗料を乾かしている間は、表面に触らない。",
+    "fr": "On ne touche pas la surface pendant qu'on laisse sécher la peinture."
+   }
+  ],
+  "patterns": [
+   "(いる<居る>/ない) 間|あいだ に|は|、",
+   "留守|休み|夏休み|冬 の{助詞} 間|あいだ に|は|、"
+  ],
+  "avoided": [
+   "柱と柱の間を測る。"
+  ]
+ },
+ {
+  "id": "tokoro",
+  "title": "〜ところだ",
+  "level": "N4",
+  "meaning": "sur le point de, en train de, venir de",
+  "construction": "verbe au dictionnaire, en ている ou en た + ところだ",
+  "explanation": "Le verbe donne l'étape : 食べるところ, sur le point de ; 食べているところ, en train ; 食べたところ, vient de.",
+  "trap": "〜たばかり peut dater de plusieurs mois ; 〜たところ, de quelques instants.",
+  "close": [
+   "ta-bakari",
+   "tokoro-datta"
+  ],
+  "examples": [
+   {
+    "ja": "今、出かけるところだ。",
+    "fr": "Je suis sur le point de sortir."
+   },
+   {
+    "ja": "ちょうど食べ終わったところです。",
+    "fr": "Je viens juste de finir de manger."
+   }
+  ],
+  "patterns": [
+   "今|ちょうど ?、 ({動詞:連体形|助動詞:連体形}) ところ|所 だ|です",
+   "いる<居る> ところ|所 だ|です",
+   "({動詞:連用形|助動詞:連用形}) た|だ<た> ところ|所 だ|です"
+  ],
+  "avoided": [
+   "静かなところだ。"
+  ]
+ },
+ {
+  "id": "nara",
+  "title": "〜なら",
+  "level": "N4",
+  "meaning": "si c'est le cas, pour ce qui est de",
+  "construction": "nom ou phrase simple + なら",
+  "explanation": "Reprend ce que l'autre a dit ou ce qu'on suppose, pour donner un avis.",
+  "trap": "Contrairement à 〜たら, la suite peut se passer avant : 京都へ行くなら、地図を買うといい.",
+  "close": [
+   "tara",
+   "ba"
+  ],
+  "examples": [
+   {
+    "ja": "京都へ行くなら、秋がいい。",
+    "fr": "Si tu vas à Kyoto, l'automne est bien."
+   },
+   {
+    "ja": "魚なら食べられる。",
+    "fr": "Du poisson, ça, je peux en manger."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉|動詞:終止形|動詞:連体形|助動詞:終止形|助動詞:連体形|形容詞:終止形|形容詞:連体形}) なら<だ>{助動詞:仮定形}"
+  ],
+  "avoided": [
+   "必ずしもそうならない。"
+  ]
+ },
+ {
+  "id": "you-ni-iu",
+  "title": "〜ように言う",
+  "level": "N4",
+  "meaning": "dire de faire",
+  "construction": "verbe au dictionnaire ou en ない + ように + 言う, 頼む, 注意する",
+  "explanation": "Rapporte un ordre ou une demande.",
+  "trap": "Les mots exacts se citent avec と : 「待て」と言った.",
+  "close": [
+   "you-ni-suru",
+   "to-iu"
+  ],
+  "examples": [
+   {
+    "ja": "医者は休むように言った。",
+    "fr": "Le médecin m'a dit de me reposer."
+   },
+   {
+    "ja": "静かにするように頼んだ。",
+    "fr": "J'ai demandé qu'on fasse moins de bruit."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形}/ない) よう に{助動詞:連用形} ?と <言う|頼む|注意|指示|伝える|命ずる>"
+  ],
+  "avoided": [
+   "鳥のように飛ぶ。"
+  ]
+ },
+ {
+  "id": "no-ni-usage",
+  "title": "〜のに (usage)",
+  "level": "N4",
+  "meaning": "pour, servir à",
+  "construction": "verbe au dictionnaire + のに + 使う, 必要, 便利",
+  "explanation": "Dit à quoi sert un objet ou ce qu'il faut de temps et d'argent.",
+  "trap": "Un autre 〜のに veut dire « alors que ». Le mot qui suit fait la différence.",
+  "close": [
+   "noni",
+   "tame-ni-but"
+  ],
+  "examples": [
+   {
+    "ja": "これは穴を開けるのに使う。",
+    "fr": "Cela sert à percer des trous."
+   },
+   {
+    "ja": "直すのに三日かかった。",
+    "fr": "Il a fallu trois jours pour réparer."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形}) の{助詞-準体助詞} に{助詞} <使う|使用|必要|便利|役立つ|時間|適する>",
+   "({動詞:連体形}) の{助詞-準体助詞} に{助詞} {名詞-数詞}"
+  ],
+  "avoided": [
+   "雨なのに出かける。"
+  ]
+ },
+ {
+  "id": "bakari",
+  "title": "〜ばかり",
+  "level": "N4",
+  "meaning": "ne faire que, rien que",
+  "construction": "nom + ばかり ; verbe en て + ばかりいる",
+  "explanation": "Il y en a trop, ou toujours la même chose. Ton souvent critique.",
+  "trap": "〜たばかり, après た, veut dire « venir juste de ».",
+  "close": [
+   "ta-bakari",
+   "dake"
+  ],
+  "examples": [
+   {
+    "ja": "肉ばかり食べる。",
+    "fr": "Il ne mange que de la viande."
+   },
+   {
+    "ja": "寝てばかりいる。",
+    "fr": "Il ne fait que dormir."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}/て{助詞}) ばかり{助詞-副助詞} !か|で|に"
+  ],
+  "avoided": [
+   "着いたばかりだ。"
+  ]
+ },
+ {
+  "id": "ni-mieru",
+  "title": "〜に見える",
+  "level": "N4",
+  "meaning": "avoir l'air",
+  "construction": "adjectif en い, い devient く + 見える ; nom ou adjectif en な + に + 見える",
+  "explanation": "Impression visuelle, qui peut être fausse.",
+  "trap": "見える seul veut dire « être visible » : 海が見える.",
+  "close": [
+   "sou-apparence",
+   "you-da"
+  ],
+  "examples": [
+   {
+    "ja": "部屋が広く見える。",
+    "fr": "La pièce paraît grande."
+   },
+   {
+    "ja": "この板は木に見える。",
+    "fr": "Cette planche ressemble à du bois."
+   }
+  ],
+  "patterns": [
+   "{形容詞:連用形} <見える>",
+   "!目|眼 ({名詞|接尾辞|代名詞|形状詞}) に{助詞|助動詞} <見える>"
+  ],
+  "avoided": [
+   "海が見える。"
+  ]
+ },
+ {
+  "id": "zutsu",
+  "title": "〜ずつ",
+  "level": "N4",
+  "meaning": "chacun, petit à petit",
+  "construction": "quantité + ずつ",
+  "explanation": "Répartit une quantité égale par personne ou par fois.",
+  "trap": "少しずつ, « peu à peu », est l'expression la plus courante.",
+  "close": [
+   "goto-ni"
+  ],
+  "examples": [
+   {
+    "ja": "一人に二つずつ配る。",
+    "fr": "On en distribue deux par personne."
+   },
+   {
+    "ja": "少しずつ水を加える。",
+    "fr": "On ajoute l'eau petit à petit."
+   }
+  ],
+  "patterns": [
+   "ずつ|づつ"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "nakute-cause",
+  "title": "〜なくて (cause)",
+  "level": "N4",
+  "meaning": "comme… ne pas",
+  "construction": "verbe ou adjectif en ない, い devient くて",
+  "explanation": "Donne la cause d'un sentiment ou d'un empêchement.",
+  "trap": "Pour « sans faire », on emploie 〜ないで.",
+  "close": [
+   "nai-de",
+   "node"
+  ],
+  "examples": [
+   {
+    "ja": "お金が足りなくて買えなかった。",
+    "fr": "Je n'avais pas assez d'argent, je n'ai pas pu l'acheter."
+   },
+   {
+    "ja": "分からなくて困った。",
+    "fr": "Je ne comprenais pas, j'étais bien embêté."
+   }
+  ],
+  "patterns": [
+   "なく<ない>{助動詞} て !も|は|いい|よい|ない|済む|済み|済ん|すむ|すん"
+  ],
+  "avoided": [
+   "行かなくてもいい。"
+  ]
+ },
+ {
+  "id": "koto-ni-suru",
+  "title": "〜ことにする",
+  "level": "N4",
+  "meaning": "décider de",
+  "construction": "verbe au dictionnaire ou en ない + ことにする",
+  "explanation": "Décision personnelle. 〜ことにしている dit une habitude qu'on s'est fixée.",
+  "trap": "Si la décision vient d'ailleurs, c'est 〜ことになる.",
+  "close": [
+   "koto-ni-naru",
+   "you-ni-suru"
+  ],
+  "examples": [
+   {
+    "ja": "毎日走ることにした。",
+    "fr": "J'ai décidé de courir tous les jours."
+   },
+   {
+    "ja": "甘い物は買わないことにしている。",
+    "fr": "J'ai pour règle de ne pas acheter de sucreries."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形}) こと に{助詞|助動詞} <為る>"
+  ],
+  "avoided": [
+   "行くことになった。"
+  ]
+ },
+ {
+  "id": "koto-ni-naru",
+  "title": "〜ことになる",
+  "level": "N4",
+  "meaning": "il est décidé que, cela revient à",
+  "construction": "verbe au dictionnaire ou en ない + ことになる",
+  "explanation": "Décision qui ne dépend pas de soi, ou résultat inévitable.",
+  "trap": "〜ことになっている annonce une règle établie.",
+  "close": [
+   "koto-ni-suru",
+   "you-ni-naru"
+  ],
+  "examples": [
+   {
+    "ja": "来月転勤することになった。",
+    "fr": "Il a été décidé que je serai muté le mois prochain."
+   },
+   {
+    "ja": "ここでは靴を脱ぐことになっている。",
+    "fr": "Ici, la règle est de se déchausser."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形}) こと に{助詞|助動詞} <成る>"
+  ],
+  "avoided": [
+   "行くことにした。"
+  ]
+ },
+ {
+  "id": "tame-no",
+  "title": "〜ための",
+  "level": "N4",
+  "meaning": "pour, destiné à",
+  "construction": "verbe au dictionnaire + ための + nom ; nom + の + ための",
+  "explanation": "But rattaché à un nom : 防ぐための工夫.",
+  "trap": "Après た, ため donne une cause.",
+  "close": [
+   "tame-ni-but",
+   "tame-cause"
+  ],
+  "examples": [
+   {
+    "ja": "安全を守るための規則だ。",
+    "fr": "C'est une règle pour assurer la sécurité."
+   },
+   {
+    "ja": "初心者のための本。",
+    "fr": "Un livre pour débutants."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形}/の{助詞}) ため|為 の{助詞}"
+  ],
+  "avoided": [
+   "雨のため中止だ。"
+  ]
+ },
+ {
   "id": "nai-you-ni",
   "title": "〜ないように",
   "level": "N3",
@@ -1850,6 +3833,1925 @@
   ]
  },
  {
+  "id": "ni-taishite",
+  "title": "〜に対して",
+  "level": "N3",
+  "meaning": "envers, par rapport à",
+  "construction": "nom + に対して ; phrase + のに対して",
+  "explanation": "La cible d'une action ou d'une attitude, ou l'opposition entre deux faits.",
+  "trap": "Pour un simple sujet de discussion, c'est 〜について.",
+  "close": [
+   "ni-tsuite",
+   "ippou-de"
+  ],
+  "examples": [
+   {
+    "ja": "質問に対して丁寧に答える。",
+    "fr": "On répond avec soin aux questions."
+   },
+   {
+    "ja": "東側が明るいのに対して、西側は暗い。",
+    "fr": "Le côté est est clair, alors que le côté ouest est sombre."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 対し て",
+   "に{助詞|助動詞} 対する"
+  ],
+  "avoided": [
+   "反対した。"
+  ]
+ },
+ {
+  "id": "ni-yotte",
+  "title": "〜によって",
+  "level": "N3",
+  "meaning": "par, selon, à cause de",
+  "construction": "nom + によって",
+  "explanation": "Quatre emplois : le moyen, la cause, l'auteur d'un passif, ou « cela dépend de ».",
+  "trap": "〜によると, avec と, cite une source.",
+  "close": [
+   "ni-yoru-to",
+   "ukemi"
+  ],
+  "examples": [
+   {
+    "ja": "材料によって値段が違う。",
+    "fr": "Le prix change selon le matériau."
+   },
+   {
+    "ja": "この寺は有名な大工によって建てられた。",
+    "fr": "Ce temple a été construit par un charpentier célèbre."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} よっ て !い",
+   "に{助詞|助動詞} より (、)"
+  ],
+  "avoided": [
+   "天気予報によると雨だ。"
+  ]
+ },
+ {
+  "id": "ni-kurabete",
+  "title": "〜に比べて",
+  "level": "N3",
+  "meaning": "comparé à",
+  "construction": "nom + に比べて ou に比べると",
+  "explanation": "Pose le point de comparaison.",
+  "trap": "Plus écrit que 〜より.",
+  "close": [
+   "yori-hou-ga",
+   "ni-taishite"
+  ],
+  "examples": [
+   {
+    "ja": "去年に比べて暖かい。",
+    "fr": "Il fait plus doux que l'an dernier."
+   },
+   {
+    "ja": "木に比べると、鉄は重い。",
+    "fr": "Comparé au bois, le fer est lourd."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 比べ|くらべ て",
+   "に{助詞|助動詞} 比べる|くらべる と"
+  ],
+  "avoided": [
+   "二つを比べる。"
+  ]
+ },
+ {
+  "id": "kuse-ni",
+  "title": "〜くせに",
+  "level": "N3",
+  "meaning": "alors que (reproche)",
+  "construction": "phrase simple + くせに ; nom + の ; adjectif en な + な",
+  "explanation": "Reproche ou moquerie : la personne devrait agir autrement.",
+  "trap": "Bien plus dur que 〜のに. On peut aussi se le reprocher à soi-même : 何も知らないくせに、偉そうなことを言った.",
+  "close": [
+   "noni"
+  ],
+  "examples": [
+   {
+    "ja": "知っているくせに、教えてくれない。",
+    "fr": "Il le sait, mais il ne veut pas me le dire."
+   },
+   {
+    "ja": "子供のくせに生意気だ。",
+    "fr": "Quel insolent, pour un enfant !"
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形|形容詞:連体形}/の{助詞}/な) くせ|癖 に{助詞|助動詞}"
+  ],
+  "avoided": [
+   "悪いくせがある。"
+  ]
+ },
+ {
+  "id": "wake-da",
+  "title": "〜わけだ",
+  "level": "N3",
+  "meaning": "c'est pour ça que, autrement dit",
+  "construction": "phrase simple + わけだ ; nom ou adjectif en な : なわけだ",
+  "explanation": "Conclusion logique tirée de ce qui vient d'être dit.",
+  "trap": "わけではない veut dire « ce n'est pas que… ».",
+  "close": [
+   "wake-dewa-nai",
+   "no-da"
+  ],
+  "examples": [
+   {
+    "ja": "窓が開いている。寒いわけだ。",
+    "fr": "La fenêtre est ouverte. Pas étonnant qu'il fasse froid."
+   },
+   {
+    "ja": "十人が二つずつ使うので、二十個要るわけだ。",
+    "fr": "Dix personnes en utilisent deux chacune, il en faut donc vingt."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形|形容詞:連体形}/な|いう) わけ|訳 だ|です|である"
+  ],
+  "avoided": [
+   "行けないわけではない。"
+  ]
+ },
+ {
+  "id": "wake-ga-nai",
+  "title": "〜わけがない",
+  "level": "N3",
+  "meaning": "il est impossible que",
+  "construction": "forme simple + わけがない ; nom ou adjectif en な + なわけがない (暇なわけがない)",
+  "explanation": "Certitude que cela ne peut pas être vrai.",
+  "trap": "〜はずがない est proche, un peu plus raisonné.",
+  "close": [
+   "hazu-ga-nai",
+   "wake-dewa-nai"
+  ],
+  "examples": [
+   {
+    "ja": "そんなに安いわけがない。",
+    "fr": "Impossible que ce soit si bon marché."
+   },
+   {
+    "ja": "一日で終わるわけがない。",
+    "fr": "On ne peut pas finir en un jour."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形|形容詞:連体形}/な) わけ|訳 が{助詞} <無い>"
+  ],
+  "avoided": [
+   "安いわけではない。"
+  ]
+ },
+ {
+  "id": "wake-ni-wa-ikanai",
+  "title": "〜わけにはいかない",
+  "level": "N3",
+  "meaning": "on ne peut pas se permettre de",
+  "construction": "verbe au dictionnaire + わけにはいかない",
+  "explanation": "Empêchement moral ou social, pas physique.",
+  "trap": "Avec ない, le sens devient « être obligé de » : 行かないわけにはいかない.",
+  "close": [
+   "zaru-o-enai",
+   "te-wa-ikenai"
+  ],
+  "examples": [
+   {
+    "ja": "約束したから、休むわけにはいかない。",
+    "fr": "J'ai promis, je ne peux pas me permettre d'être absent."
+   },
+   {
+    "ja": "人の物を使うわけにはいかない。",
+    "fr": "On ne peut pas se servir des affaires d'autrui."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形}) わけ|訳 に{助詞|助動詞} は{助詞} いか|行か"
+  ],
+  "avoided": [
+   "行けるわけがない。"
+  ]
+ },
+ {
+  "id": "hazu-ga-nai",
+  "title": "〜はずがない",
+  "level": "N3",
+  "meaning": "c'est impossible que",
+  "construction": "phrase simple + はずがない ; adjectif en な + な ; nom + の",
+  "explanation": "Raisonnement : d'après ce que je sais, cela ne peut pas être.",
+  "trap": "〜ないはずだ est plus faible : « normalement, non ».",
+  "close": [
+   "hazu",
+   "wake-ga-nai"
+  ],
+  "examples": [
+   {
+    "ja": "彼が忘れるはずがない。",
+    "fr": "Il est impossible qu'il ait oublié."
+   },
+   {
+    "ja": "こんなに重いはずはない。",
+    "fr": "Ça ne devrait pas être si lourd."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形|形容詞:連体形}/な/の{助詞}) はず|筈 が|は{助詞} <無い>"
+  ],
+  "avoided": [
+   "来ないはずだ。"
+  ]
+ },
+ {
+  "id": "koto-wa-nai",
+  "title": "〜ことはない",
+  "level": "N3",
+  "meaning": "pas besoin de",
+  "construction": "verbe au dictionnaire + ことはない",
+  "explanation": "Rassure ou conseille : ce n'est pas nécessaire.",
+  "trap": "Après た, 〜たことはない veut dire « n'avoir jamais fait ».",
+  "close": [
+   "nakute-mo-ii",
+   "ta-koto-ga-aru"
+  ],
+  "examples": [
+   {
+    "ja": "心配することはない。",
+    "fr": "Inutile de t'inquiéter."
+   },
+   {
+    "ja": "わざわざ行くことはないよ。",
+    "fr": "Pas besoin d'y aller exprès."
+   }
+  ],
+  "patterns": [],
+  "avoided": [
+   "行ったことはない。"
+  ]
+ },
+ {
+  "id": "ppoi",
+  "title": "〜っぽい",
+  "level": "N3",
+  "meaning": "qui fait…, qui a tendance à",
+  "construction": "nom, verbe en ます sans ます, ou certains adjectifs en い sans い + っぽい (子供っぽい, 忘れっぽい, 安っぽい)",
+  "explanation": "Impression, souvent négative, à l'oral.",
+  "trap": "子供っぽい est critique ; 子供らしい est un compliment.",
+  "close": [
+   "rashii",
+   "gachi"
+  ],
+  "examples": [
+   {
+    "ja": "あの人は子供っぽい。",
+    "fr": "Cette personne est puérile."
+   },
+   {
+    "ja": "この壁は安っぽく見える。",
+    "fr": "Ce mur fait bon marché."
+   }
+  ],
+  "patterns": [
+   "<っぽい>",
+   "っぽい|っぽく|っぽかっ|っぽ",
+   "<安っぽい|子供っぽい|水っぽい|黒っぽい|白っぽい|大人っぽい|忘れっぽい|飽きっぽい|怒りっぽい|熱っぽい|油っぽい|男っぽい|女っぽい>"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "gachi",
+  "title": "〜がち",
+  "level": "N3",
+  "meaning": "avoir tendance à",
+  "construction": "nom ou verbe en ます, sans ます + がち",
+  "explanation": "Tendance fréquente, le plus souvent fâcheuse.",
+  "trap": "〜やすい parle d'une facilité ; 〜がち, d'une habitude.",
+  "close": [
+   "yasui",
+   "ppoi"
+  ],
+  "examples": [
+   {
+    "ja": "冬は運動不足になりがちだ。",
+    "fr": "L'hiver, on a tendance à manquer d'exercice."
+   },
+   {
+    "ja": "見落としがちな点を確認する。",
+    "fr": "On vérifie les points qu'on oublie souvent."
+   }
+  ],
+  "patterns": [
+   "({動詞:連用形|名詞}) がち|勝ち{接尾辞}"
+  ],
+  "avoided": [
+   "彼は勝ちたい。"
+  ]
+ },
+ {
+  "id": "tsuide-ni",
+  "title": "〜ついでに",
+  "level": "N3",
+  "meaning": "en profiter pour",
+  "construction": "verbe, ou nom + の + ついでに",
+  "explanation": "On ajoute une action à une autre, puisque l'occasion est là.",
+  "trap": "L'action principale vient avant ついでに.",
+  "close": [
+   "gatera",
+   "nagara"
+  ],
+  "examples": [
+   {
+    "ja": "買い物のついでに郵便局へ寄る。",
+    "fr": "Je passe à la poste en allant faire les courses."
+   },
+   {
+    "ja": "壁を塗るついでに、棚も塗った。",
+    "fr": "Tant qu'à peindre le mur, j'ai peint aussi l'étagère."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形}/の{助詞}) ついで|序で に{助詞|助動詞}"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "kawari-ni",
+  "title": "〜かわりに",
+  "level": "N3",
+  "meaning": "à la place de, en échange",
+  "construction": "verbe, ou nom + の + かわりに",
+  "explanation": "Remplacement, échange ou contrepartie.",
+  "trap": "Nom + に代わって veut dire « à la place de quelqu'un », jamais « en échange ».",
+  "close": [
+   "yori-hou-ga"
+  ],
+  "examples": [
+   {
+    "ja": "釘の代わりにねじを使う。",
+    "fr": "On utilise des vis à la place des clous."
+   },
+   {
+    "ja": "手伝う代わりに、昼ご飯をおごってもらう。",
+    "fr": "Je l'aide, et en échange il m'offre le déjeuner."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形|形容詞:連体形}/の{助詞}/な) かわり|代わり|替わり に{助詞|助動詞}"
+  ],
+  "avoided": [
+   "季節が変わる。"
+  ]
+ },
+ {
+  "id": "tatoe-te-mo",
+  "title": "たとえ〜ても",
+  "level": "N3",
+  "meaning": "même si",
+  "construction": "たとえ + forme en て + も",
+  "explanation": "Renforce ても : l'hypothèse ne change rien.",
+  "trap": "À ne pas confondre avec たとえば, « par exemple ».",
+  "close": [
+   "te-mo"
+  ],
+  "examples": [
+   {
+    "ja": "たとえ雨が降っても行く。",
+    "fr": "J'irai même s'il pleut."
+   },
+   {
+    "ja": "たとえ高くても、良い物を買う。",
+    "fr": "J'achète de la qualité, même si c'est cher."
+   }
+  ],
+  "patterns": [
+   "たとえ|仮令 !ば"
+  ],
+  "avoided": [
+   "たとえば、木を使う。"
+  ]
+ },
+ {
+  "id": "sae",
+  "title": "〜さえ",
+  "level": "N3",
+  "meaning": "même",
+  "construction": "nom + さえ (に さえ, で さえ)",
+  "explanation": "Cite un cas extrême : alors, à plus forte raison le reste.",
+  "trap": "Avec 〜ば, le sens est différent : « il suffit que ».",
+  "close": [
+   "sae-ba",
+   "sura"
+  ],
+  "examples": [
+   {
+    "ja": "水さえ飲めない。",
+    "fr": "Il ne peut même pas boire d'eau."
+   },
+   {
+    "ja": "子供でさえ知っている。",
+    "fr": "Même un enfant le sait."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}/に|で) さえ{助詞} !<有る|為る>"
+  ],
+  "avoided": [
+   "時間さえあれば行く。"
+  ]
+ },
+ {
+  "id": "sae-ba",
+  "title": "〜さえ〜ば",
+  "level": "N3",
+  "meaning": "il suffit que",
+  "construction": "nom + さえ + verbe en ば ; verbe en ます, sans ます + さえすれば",
+  "explanation": "Une seule condition suffit.",
+  "trap": "さえ sans ば veut dire « même ».",
+  "close": [
+   "sae",
+   "ba"
+  ],
+  "examples": [
+   {
+    "ja": "時間さえあれば行ける。",
+    "fr": "Il me suffirait d'avoir le temps pour y aller."
+   },
+   {
+    "ja": "薬を飲みさえすれば治る。",
+    "fr": "Il suffit de prendre le médicament pour guérir."
+   }
+  ],
+  "patterns": [
+   "さえ{助詞} あれ|すれ|よけれ|なけれ ば"
+  ],
+  "avoided": [
+   "水さえ飲めない。"
+  ]
+ },
+ {
+  "id": "koso",
+  "title": "〜こそ",
+  "level": "N3",
+  "meaning": "c'est justement… qui",
+  "construction": "nom + こそ ; 〜からこそ",
+  "explanation": "Met un mot en avant plutôt qu'un autre.",
+  "trap": "からこそ insiste sur la cause : 好きだからこそ, « c'est bien parce que je l'aime ».",
+  "close": [
+   "sae"
+  ],
+  "examples": [
+   {
+    "ja": "今年こそ合格したい。",
+    "fr": "Cette année, je veux réussir."
+   },
+   {
+    "ja": "難しいからこそ面白い。",
+    "fr": "C'est justement parce que c'est difficile que c'est intéressant."
+   }
+  ],
+  "patterns": [
+   "こそ{助詞-係助詞}"
+  ],
+  "avoided": [
+   "こそこそ話す。"
+  ]
+ },
+ {
+  "id": "tokoro-datta",
+  "title": "〜ところだった",
+  "level": "N3",
+  "meaning": "j'ai failli, j'étais sur le point de",
+  "construction": "verbe au dictionnaire + ところだった",
+  "explanation": "Quelque chose de fâcheux a été évité de peu.",
+  "trap": "Souvent avec もう少しで ou 危なく.",
+  "close": [
+   "tokoro"
+  ],
+  "examples": [
+   {
+    "ja": "もう少しで遅れるところだった。",
+    "fr": "J'ai failli être en retard."
+   },
+   {
+    "ja": "危うく落ちるところだった。",
+    "fr": "J'ai manqué de tomber."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形}) ところ|所 だっ|でし た"
+  ],
+  "avoided": [
+   "静かなところだった。"
+  ]
+ },
+ {
+  "id": "to-shitara",
+  "title": "〜としたら・〜とすると",
+  "level": "N3",
+  "meaning": "en supposant que",
+  "construction": "phrase simple + としたら, とすると ou とすれば",
+  "explanation": "On pose une hypothèse et on en tire une conséquence.",
+  "trap": "Plus imaginaire que 〜なら.",
+  "close": [
+   "nara",
+   "to-shite-mo"
+  ],
+  "examples": [
+   {
+    "ja": "家を建てるとしたら、どこがいいですか。",
+    "fr": "Si tu devais construire une maison, où serait-ce ?"
+   },
+   {
+    "ja": "一人二枚とすると、二十枚必要だ。",
+    "fr": "À deux feuilles par personne, il en faut vingt."
+   }
+  ],
+  "patterns": [
+   "!そう ({動詞:終止形|形容詞:終止形|助動詞:終止形|名詞|接尾辞}) と{助詞} し<為る> たら",
+   "({動詞:終止形|形容詞:終止形|助動詞:終止形|名詞|接尾辞}) と{助詞} する と !よい|いい|良い|よく",
+   "({動詞:終止形|形容詞:終止形|助動詞:終止形}) と{助詞} すれ ば"
+  ],
+  "avoided": [
+   "行こうとしたら雨が降った。"
+  ]
+ },
+ {
+  "id": "to-shite-mo",
+  "title": "〜としても",
+  "level": "N3",
+  "meaning": "même en supposant que",
+  "construction": "phrase simple + としても",
+  "explanation": "L'hypothèse, même vraie, ne change pas la conclusion.",
+  "trap": "Après un nom, としても peut vouloir dire « aussi en tant que ».",
+  "close": [
+   "to-shitara",
+   "te-mo"
+  ],
+  "examples": [
+   {
+    "ja": "行くとしても、来週だ。",
+    "fr": "Même si j'y vais, ce sera la semaine prochaine."
+   },
+   {
+    "ja": "安かったとしても買わない。",
+    "fr": "Même si c'était bon marché, je n'achèterais pas."
+   }
+  ],
+  "patterns": [
+   "({動詞:終止形|形容詞:終止形|助動詞:終止形}) と{助詞} し<為る> て も"
+  ],
+  "avoided": [
+   "医者としても有名だ。"
+  ]
+ },
+ {
+  "id": "te-hajimete",
+  "title": "〜てはじめて",
+  "level": "N3",
+  "meaning": "ce n'est qu'après avoir… que",
+  "construction": "verbe en て + はじめて",
+  "explanation": "Il a fallu cette expérience pour comprendre.",
+  "trap": "初めて行く, sans て, veut dire « y aller pour la première fois ».",
+  "close": [
+   "te-kara"
+  ],
+  "examples": [
+   {
+    "ja": "病気になって初めて健康の大切さが分かった。",
+    "fr": "Il a fallu que je tombe malade pour comprendre l'importance de la santé."
+   },
+   {
+    "ja": "使ってみてはじめて良さが分かる。",
+    "fr": "C'est en l'utilisant qu'on en voit les qualités."
+   }
+  ],
+  "patterns": [
+   "て|で{助詞-接続助詞} はじめて|初めて"
+  ],
+  "avoided": [
+   "初めて日本へ行く。"
+  ]
+ },
+ {
+  "id": "te-irai",
+  "title": "〜て以来",
+  "level": "N3",
+  "meaning": "depuis que",
+  "construction": "verbe en て + 以来 ; nom + 以来",
+  "explanation": "Un état dure depuis cet événement.",
+  "trap": "La suite est un état durable, pas une action unique.",
+  "close": [
+   "te-kara"
+  ],
+  "examples": [
+   {
+    "ja": "卒業して以来、会っていない。",
+    "fr": "Je ne l'ai pas vu depuis la fin des études."
+   },
+   {
+    "ja": "入社以来、同じ部署で働いている。",
+    "fr": "Je travaille dans le même service depuis mon embauche."
+   }
+  ],
+  "patterns": [
+   "て|で{助詞-接続助詞} 以来",
+   "{名詞} 以来"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "saichuu",
+  "title": "〜最中に",
+  "level": "N3",
+  "meaning": "en plein",
+  "construction": "verbe en ている, ou nom + の + 最中に",
+  "explanation": "Un imprévu arrive au beau milieu d'une action.",
+  "trap": "Se lit さいちゅう.",
+  "close": [
+   "aida",
+   "tokoro"
+  ],
+  "examples": [
+   {
+    "ja": "会議の最中に電話が鳴った。",
+    "fr": "Le téléphone a sonné en pleine réunion."
+   },
+   {
+    "ja": "食べている最中に地震が起きた。",
+    "fr": "Un séisme s'est produit pendant que je mangeais."
+   }
+  ],
+  "patterns": [
+   "(いる<居る>/の{助詞}) 最中"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "kiru",
+  "title": "〜きる・〜きれない",
+  "level": "N3",
+  "meaning": "jusqu'au bout, entièrement",
+  "construction": "verbe en ます, sans ます + きる",
+  "explanation": "On va jusqu'au bout de l'action. 読みきれない : il y en a trop, on ne peut pas tout lire.",
+  "trap": "読みきらない, « ne pas lire jusqu'au bout », n'est pas 読みきれない, « ne pas pouvoir ». Certains verbes gardent le sens de « couper » : 締め切る, « clore ».",
+  "close": [
+   "owaru"
+  ],
+  "examples": [
+   {
+    "ja": "一日で本を読みきった。",
+    "fr": "J'ai lu le livre entier en un jour."
+   },
+   {
+    "ja": "数えきれないほどある。",
+    "fr": "Il y en a tant qu'on ne peut pas les compter."
+   }
+  ],
+  "patterns": [
+   "食べ|読み|使い|数え|走り|言い|乾き|出し|疲れ|売り|分かり|入り <切る|切れる>"
+  ],
+  "avoided": [
+   "紙を切る。"
+  ]
+ },
+ {
+  "id": "kakeru",
+  "title": "〜かける・〜かけの",
+  "level": "N3",
+  "meaning": "commencé, à moitié",
+  "construction": "verbe en ます, sans ます + かける ou かけの + nom",
+  "explanation": "Action commencée mais pas finie, ou qui allait arriver.",
+  "trap": "話しかける, « adresser la parole », n'a pas ce sens.",
+  "close": [
+   "hajimeru",
+   "tokoro-datta"
+  ],
+  "examples": [
+   {
+    "ja": "読みかけの本が三冊ある。",
+    "fr": "J'ai trois livres commencés."
+   },
+   {
+    "ja": "何か言いかけて、やめた。",
+    "fr": "Il allait dire quelque chose, puis il s'est tu."
+   }
+  ],
+  "patterns": [
+   "{動詞:連用形} かけ|掛け の{助詞}",
+   "<読み掛け|食べ掛け|書き掛け|飲み掛け|遣り掛け|作り掛け|使い掛け|吸い掛け>",
+   "言い|死に|忘れ|溶け|消え|壊れ <掛ける>",
+   "<言い掛ける|死に掛ける|忘れ掛ける|溶け掛ける|消え掛ける|壊れ掛ける>"
+  ],
+  "avoided": [
+   "電話をかける。"
+  ]
+ },
+ {
+  "id": "naosu",
+  "title": "〜直す",
+  "level": "N3",
+  "meaning": "refaire",
+  "construction": "verbe en ます, sans ます + 直す",
+  "explanation": "On recommence pour faire mieux.",
+  "trap": "直す seul veut dire « réparer, corriger ».",
+  "close": [
+   "hajimeru"
+  ],
+  "examples": [
+   {
+    "ja": "もう一度書き直す。",
+    "fr": "Je le réécris encore une fois."
+   },
+   {
+    "ja": "寸法を測り直した。",
+    "fr": "J'ai repris les mesures."
+   }
+  ],
+  "patterns": [
+   "~見 {動詞:連用形} <直す>",
+   "<書き直す|読み直す|遣り直す|作り直す|考え直す|言い直す|測り直す|塗り直す|組み直す|貼り直す|掛け直す>"
+  ],
+  "avoided": [
+   "時計を直す。"
+  ]
+ },
+ {
+  "id": "au",
+  "title": "〜合う",
+  "level": "N3",
+  "meaning": "mutuellement",
+  "construction": "verbe en ます, sans ます + 合う",
+  "explanation": "Deux personnes ou plus agissent l'une envers l'autre.",
+  "trap": "知り合う, « faire connaissance », et 似合う, « aller bien », sont des mots à part.",
+  "close": [
+   "you-to-suru"
+  ],
+  "examples": [
+   {
+    "ja": "みんなで助け合う。",
+    "fr": "On s'entraide tous."
+   },
+   {
+    "ja": "二人で話し合って決めた。",
+    "fr": "Nous en avons discuté à deux avant de décider."
+   }
+  ],
+  "patterns": [
+   "助け|話し|教え|支え|励まし|出し|譲り|愛し|競い <合う>",
+   "<助け合う|話し合う|教え合う|支え合う|励まし合う|出し合う|譲り合う|愛し合う|分かち合う|競い合う|認め合う|見せ合う>"
+  ],
+  "avoided": [
+   "大きさが合う。"
+  ]
+ },
+ {
+  "id": "nanka",
+  "title": "〜なんか・〜なんて",
+  "level": "N3",
+  "meaning": "ce genre de, un truc comme",
+  "construction": "nom + なんか ; phrase simple + なんて",
+  "explanation": "Dévalorise, s'étonne ou reste vague, à l'oral.",
+  "trap": "Pour soi, c'est de la modestie : 私なんか.",
+  "close": [
+   "nado-critique",
+   "toka"
+  ],
+  "examples": [
+   {
+    "ja": "テレビなんか見ない。",
+    "fr": "La télé, très peu pour moi."
+   },
+   {
+    "ja": "一人で全部作るなんて、すごい。",
+    "fr": "Tout faire seul, c'est impressionnant."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}/に/{動詞:終止形}) なんか|なんて{助詞}"
+  ],
+  "avoided": [
+   "何か食べる。"
+  ]
+ },
+ {
+  "id": "nado-critique",
+  "title": "〜など (mépris)",
+  "level": "N3",
+  "meaning": "quelque chose comme",
+  "construction": "nom + など, souvent suivi d'une négation ou d'un jugement négatif",
+  "explanation": "À l'écrit, minimise ce dont on parle.",
+  "trap": "Le plus souvent, など veut simplement dire « etc. ».",
+  "close": [
+   "nanka",
+   "ya-nado"
+  ],
+  "examples": [
+   {
+    "ja": "うそなどつかない。",
+    "fr": "Je ne dis pas de mensonges, voyons."
+   },
+   {
+    "ja": "私などには無理だ。",
+    "fr": "Quelqu'un comme moi n'y arrivera pas."
+   }
+  ],
+  "patterns": [],
+  "avoided": []
+ },
+ {
+  "id": "kurai",
+  "title": "〜くらい・〜ぐらい",
+  "level": "N3",
+  "meaning": "environ, au point de, au moins",
+  "construction": "nom ou phrase simple + くらい",
+  "explanation": "Quantité approximative, degré, ou le minimum attendu.",
+  "trap": "Pour un degré extrême, 〜ほど est plus écrit.",
+  "close": [
+   "hodo"
+  ],
+  "examples": [
+   {
+    "ja": "駅まで十分ぐらいかかる。",
+    "fr": "Il faut environ dix minutes jusqu'à la gare."
+   },
+   {
+    "ja": "泣きたいくらい痛い。",
+    "fr": "J'ai mal à en pleurer."
+   }
+  ],
+  "patterns": [
+   "くらい|ぐらい{助詞}"
+  ],
+  "avoided": [
+   "部屋が暗い。"
+  ]
+ },
+ {
+  "id": "hodo",
+  "title": "〜ほど",
+  "level": "N3",
+  "meaning": "au point de, environ",
+  "construction": "verbe, adjectif ou quantité + ほど",
+  "explanation": "Donne un degré par une image, ou une quantité approchée.",
+  "trap": "歩けないほど : « au point de ne pas pouvoir marcher ». Si la négation vient après ほど, c'est une comparaison : AはBほど高くない, « A n'est pas aussi cher que B ».",
+  "close": [
+   "kurai",
+   "hodo-nai",
+   "ba-hodo"
+  ],
+  "examples": [
+   {
+    "ja": "歩けないほど疲れた。",
+    "fr": "Je suis fatigué au point de ne plus pouvoir marcher."
+   },
+   {
+    "ja": "一時間ほど待った。",
+    "fr": "J'ai attendu environ une heure."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形}) ほど|程{助詞} !{形容詞:連用形}",
+   "(時間|分|個|枚|人|年|日|度|回) ほど|程{助詞}"
+  ],
+  "avoided": [
+   "今日は昨日ほど寒くない。"
+  ]
+ },
+ {
+  "id": "to-tomo-ni",
+  "title": "〜とともに",
+  "level": "N3",
+  "meaning": "avec, en même temps que",
+  "construction": "nom ou verbe au dictionnaire + とともに",
+  "explanation": "Écrit. Accompagnement, simultanéité ou évolution parallèle.",
+  "trap": "S'écrit aussi と共に.",
+  "close": [
+   "ni-tsurete",
+   "ni-tomonatte"
+  ],
+  "examples": [
+   {
+    "ja": "家族とともに暮らす。",
+    "fr": "Je vis avec ma famille."
+   },
+   {
+    "ja": "年を取るとともに、体力が落ちる。",
+    "fr": "Avec l'âge, les forces diminuent."
+   }
+  ],
+  "patterns": [
+   "と{助詞} ともに|共に",
+   "と{助詞} とも|共 に"
+  ],
+  "avoided": [
+   "二人とも来た。"
+  ]
+ },
+ {
+  "id": "to-doujini",
+  "title": "〜と同時に",
+  "level": "N3",
+  "meaning": "en même temps que, dès que",
+  "construction": "nom ou verbe au dictionnaire + と同時に",
+  "explanation": "Deux choses arrivent ensemble, ou une chose a deux aspects.",
+  "trap": "同時に seul, en tête de phrase, veut dire « en même temps ».",
+  "close": [
+   "to-tomo-ni"
+  ],
+  "examples": [
+   {
+    "ja": "卒業と同時に結婚した。",
+    "fr": "Il s'est marié dès la fin de ses études."
+   },
+   {
+    "ja": "ドアを開けると同時に、犬が飛び出した。",
+    "fr": "Au moment où j'ai ouvert la porte, le chien a bondi dehors."
+   }
+  ],
+  "patterns": [
+   "と{助詞} 同時 に{助詞|助動詞}"
+  ],
+  "avoided": [
+   "同時に始める。"
+  ]
+ },
+ {
+  "id": "to-iu-yori",
+  "title": "〜というより",
+  "level": "N3",
+  "meaning": "plutôt que",
+  "construction": "nom ou phrase simple + というより",
+  "explanation": "On corrige un mot par un autre plus juste.",
+  "trap": "La deuxième partie est celle qu'on retient.",
+  "close": [
+   "to-iu"
+  ],
+  "examples": [
+   {
+    "ja": "寒いというより、痛い。",
+    "fr": "Ce n'est pas tant froid que douloureux."
+   },
+   {
+    "ja": "部屋というより廊下だ。",
+    "fr": "C'est un couloir plutôt qu'une pièce."
+   }
+  ],
+  "patterns": [
+   "と{助詞} いう より"
+  ],
+  "avoided": [
+   "人が言うより早い。"
+  ]
+ },
+ {
+  "id": "to-wa-kagiranai",
+  "title": "〜とは限らない",
+  "level": "N3",
+  "meaning": "pas forcément",
+  "construction": "phrase simple + とは限らない",
+  "explanation": "Ce qui semble normal n'est pas toujours vrai.",
+  "trap": "Souvent avec 必ずしも, いつも ou 誰でも.",
+  "close": [
+   "wake-dewa-nai",
+   "ni-kagirazu"
+  ],
+  "examples": [
+   {
+    "ja": "高い物が良いとは限らない。",
+    "fr": "Ce qui est cher n'est pas forcément bon."
+   },
+   {
+    "ja": "必ずしも正しいとは限りません。",
+    "fr": "Ce n'est pas nécessairement exact."
+   }
+  ],
+  "patterns": [
+   "と{助詞} は{助詞} 限ら|限り ない|ませ"
+  ],
+  "avoided": [
+   "数が限られる。"
+  ]
+ },
+ {
+  "id": "ni-chigai-nai",
+  "title": "〜に違いない",
+  "level": "N3",
+  "meaning": "sûrement",
+  "construction": "nom ou phrase simple + に違いない",
+  "explanation": "Conviction personnelle, forte mais sans preuve.",
+  "trap": "〜はずだ s'appuie sur un raisonnement ou un programme.",
+  "close": [
+   "hazu",
+   "ni-kimatte-iru"
+  ],
+  "examples": [
+   {
+    "ja": "彼は知っているに違いない。",
+    "fr": "Il est sûrement au courant."
+   },
+   {
+    "ja": "あれが原因にちがいない。",
+    "fr": "C'est sûrement la cause."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 違い|ちがい <無い>"
+  ],
+  "avoided": [
+   "違いがない。"
+  ]
+ },
+ {
+  "id": "ni-kimatte-iru",
+  "title": "〜に決まっている",
+  "level": "N3",
+  "meaning": "c'est évident que",
+  "construction": "nom ou phrase simple + に決まっている",
+  "explanation": "Certitude subjective, à l'oral.",
+  "trap": "決まっている peut aussi vouloir dire « c'est fixé » : 時間は九時に決まっている.",
+  "close": [
+   "ni-chigai-nai"
+  ],
+  "examples": [
+   {
+    "ja": "無理に決まっている。",
+    "fr": "C'est impossible, évidemment."
+   },
+   {
+    "ja": "そんなのうそに決まってる。",
+    "fr": "C'est un mensonge, c'est clair."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 決まっ|きまっ て <居る>",
+   "に{助詞|助動詞} 決まっ|きまっ てる<てる>"
+  ],
+  "avoided": [
+   "日程が決まる。"
+  ]
+ },
+ {
+  "id": "ni-suginai",
+  "title": "〜にすぎない",
+  "level": "N3",
+  "meaning": "n'être que",
+  "construction": "nom ou phrase simple + にすぎない",
+  "explanation": "Ramène quelque chose à peu d'importance.",
+  "trap": "過ぎる seul veut dire « dépasser ».",
+  "close": [
+   "dake",
+   "shika-nai"
+  ],
+  "examples": [
+   {
+    "ja": "これは一例に過ぎない。",
+    "fr": "Ce n'est qu'un exemple."
+   },
+   {
+    "ja": "言われたことをしたにすぎません。",
+    "fr": "Je n'ai fait que ce qu'on m'a dit."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 過ぎ|すぎ<過ぎる> ない|ませ|ず"
+  ],
+  "avoided": [
+   "時間が過ぎる。"
+  ]
+ },
+ {
+  "id": "kara-kakete",
+  "title": "〜から〜にかけて",
+  "level": "N3",
+  "meaning": "entre… et…",
+  "construction": "nom + から + nom + にかけて",
+  "explanation": "Zone ou période aux limites floues.",
+  "trap": "Pour des limites précises, on emploie から〜まで.",
+  "close": [
+   "kara-made",
+   "ni-watatte"
+  ],
+  "examples": [
+   {
+    "ja": "今夜から明日にかけて雨が降る。",
+    "fr": "Il pleuvra de cette nuit à demain."
+   },
+   {
+    "ja": "肩から腕にかけて痛い。",
+    "fr": "J'ai mal de l'épaule au bras."
+   }
+  ],
+  "patterns": [
+   "から{助詞-格助詞} {名詞|接尾辞|代名詞|補助記号-括弧閉} に{助詞|助動詞} かけ|掛け て",
+   "から{助詞-格助詞} {名詞|接尾辞|代名詞|補助記号-括弧閉} {名詞|接尾辞|代名詞|補助記号-括弧閉} に{助詞|助動詞} かけ|掛け て"
+  ],
+  "avoided": [
+   "壁にかける。"
+  ]
+ },
+ {
+  "id": "wo-tsuujite",
+  "title": "〜を通じて・〜を通して",
+  "level": "N3",
+  "meaning": "à travers, durant",
+  "construction": "nom + を通じて ou を通して",
+  "explanation": "Le moyen ou l'intermédiaire, ou toute une période.",
+  "trap": "を通して s'emploie aussi au sens propre : 管を通して, « à travers un tuyau ».",
+  "close": [
+   "ni-yotte"
+  ],
+  "examples": [
+   {
+    "ja": "仕事を通じて知り合った。",
+    "fr": "Nous nous sommes connus par le travail."
+   },
+   {
+    "ja": "一年を通して暖かい。",
+    "fr": "Il fait doux toute l'année."
+   }
+  ],
+  "patterns": [
+   "を{助詞} 通じ て|た",
+   "を{助詞} 通し て|た"
+  ],
+  "avoided": [
+   "道を通る。"
+  ]
+ },
+ {
+  "id": "wo-hajime",
+  "title": "〜をはじめ",
+  "level": "N3",
+  "meaning": "à commencer par",
+  "construction": "nom + をはじめ ou をはじめとする + nom",
+  "explanation": "Cite l'exemple principal d'un groupe.",
+  "trap": "をはじめて, avec て, vient souvent de 始める, « commencer ».",
+  "close": [
+   "ya-nado"
+  ],
+  "examples": [
+   {
+    "ja": "京都をはじめ、多くの町を訪れた。",
+    "fr": "J'ai visité beaucoup de villes, à commencer par Kyoto."
+   },
+   {
+    "ja": "木材をはじめとする材料を選ぶ。",
+    "fr": "On choisit les matériaux, bois en tête."
+   }
+  ],
+  "patterns": [
+   "を{助詞} はじめ (、)",
+   "を{助詞} はじめ|始め|初め と{助詞} する|し"
+  ],
+  "avoided": [
+   "仕事を始めた。"
+  ]
+ },
+ {
+  "id": "wo-moto-ni",
+  "title": "〜をもとに",
+  "level": "N3",
+  "meaning": "à partir de, d'après",
+  "construction": "nom + をもとに",
+  "explanation": "La base ou le modèle dont on part pour créer.",
+  "trap": "〜に基づいて insiste sur le respect d'une règle.",
+  "close": [
+   "ni-motozuite"
+  ],
+  "examples": [
+   {
+    "ja": "図面をもとに模型を作る。",
+    "fr": "On fabrique une maquette d'après le plan."
+   },
+   {
+    "ja": "調査の結果を基に計画を立てた。",
+    "fr": "On a fait un plan à partir des résultats de l'enquête."
+   }
+  ],
+  "patterns": [
+   "を{助詞} もと|基|元 に{助詞|助動詞} !戻す|戻し|戻る|<戻す>"
+  ],
+  "avoided": [
+   "元に戻す。"
+  ]
+ },
+ {
+  "id": "ni-tomonatte",
+  "title": "〜に伴って",
+  "level": "N3",
+  "meaning": "avec, à mesure que",
+  "construction": "nom ou verbe au dictionnaire + に伴って ou に伴い",
+  "explanation": "Écrit. Un changement en entraîne un autre.",
+  "trap": "伴う veut dire « accompagner » : 危険を伴う, « comporter un danger ».",
+  "close": [
+   "ni-tsurete",
+   "ni-shitagatte-mesure"
+  ],
+  "examples": [
+   {
+    "ja": "人口の増加に伴って、住宅が足りなくなった。",
+    "fr": "Avec la hausse de la population, les logements ont manqué."
+   },
+   {
+    "ja": "工事に伴い、道路が狭くなる。",
+    "fr": "À cause des travaux, la route sera plus étroite."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 伴っ|ともなっ て",
+   "に{助詞|助動詞} 伴い|ともない",
+   "に{助詞|助動詞} 伴う|ともなう"
+  ],
+  "avoided": [
+   "危険を伴う。"
+  ]
+ },
+ {
+  "id": "ni-tsurete",
+  "title": "〜につれて",
+  "level": "N3",
+  "meaning": "à mesure que",
+  "construction": "nom ou verbe au dictionnaire + につれて",
+  "explanation": "Deux changements progressifs avancent ensemble.",
+  "trap": "La suite ne peut pas être une décision ou un ordre.",
+  "close": [
+   "ni-tomonatte",
+   "ni-shitagatte-mesure"
+  ],
+  "examples": [
+   {
+    "ja": "時間がたつにつれて、色が変わる。",
+    "fr": "La couleur change avec le temps."
+   },
+   {
+    "ja": "山に登るにつれ、寒くなった。",
+    "fr": "Il a fait plus froid à mesure que nous montions."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} つれ|連れ て",
+   "に{助詞|助動詞} つれ|連れ (、)"
+  ],
+  "avoided": [
+   "子供を連れて行く。"
+  ]
+ },
+ {
+  "id": "ni-awasete",
+  "title": "〜に合わせて",
+  "level": "N3",
+  "meaning": "en fonction de, en s'adaptant à",
+  "construction": "nom + に合わせて",
+  "explanation": "On ajuste une chose à une autre.",
+  "trap": "力を合わせて, avec を, veut dire « en unissant ses forces ».",
+  "close": [
+   "ni-oujite"
+  ],
+  "examples": [
+   {
+    "ja": "部屋の大きさに合わせて家具を選ぶ。",
+    "fr": "On choisit les meubles selon la taille de la pièce."
+   },
+   {
+    "ja": "音楽に合わせて踊る。",
+    "fr": "On danse en suivant la musique."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 合わせ|合せ|あわせ て|た"
+  ],
+  "avoided": [
+   "力を合わせて働く。"
+  ]
+ },
+ {
+  "id": "ni-mukete",
+  "title": "〜に向けて",
+  "level": "N3",
+  "meaning": "en vue de, vers",
+  "construction": "nom + に向けて",
+  "explanation": "Un objectif, une date ou une direction.",
+  "trap": "〜向けの, sans に, veut dire « destiné à ».",
+  "close": [
+   "muke",
+   "tame-ni-but"
+  ],
+  "examples": [
+   {
+    "ja": "試験に向けて勉強する。",
+    "fr": "J'étudie en vue de l'examen."
+   },
+   {
+    "ja": "テントの入り口を南に向けて、テントを張る。",
+    "fr": "On monte la tente avec l'entrée tournée vers le sud."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 向け|むけ て|た"
+  ],
+  "avoided": [
+   "子供向けの本。"
+  ]
+ },
+ {
+  "id": "muke",
+  "title": "〜向け・〜向き",
+  "level": "N3",
+  "meaning": "destiné à, adapté à",
+  "construction": "nom + 向け ou 向き",
+  "explanation": "向け : fait pour ce public. 向き : qui lui convient bien.",
+  "trap": "南向き, pour une pièce, veut dire « exposé au sud ».",
+  "close": [
+   "ni-mukete"
+  ],
+  "examples": [
+   {
+    "ja": "初心者向けの本を買った。",
+    "fr": "J'ai acheté un livre pour débutants."
+   },
+   {
+    "ja": "これは子供向きの番組だ。",
+    "fr": "C'est une émission qui convient aux enfants."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}) 向け|向き{接尾辞}"
+  ],
+  "avoided": [
+   "前を向く。"
+  ]
+ },
+ {
+  "id": "sou-ni-nai",
+  "title": "〜そうにない",
+  "level": "N3",
+  "meaning": "peu probable que",
+  "construction": "verbe en ます, sans ます + そうにない ou そうもない",
+  "explanation": "D'après ce qu'on voit, cela n'arrivera pas.",
+  "trap": "Un adjectif fait 〜なさそうだ : 高くなさそうだ.",
+  "close": [
+   "sou-apparence"
+  ],
+  "examples": [
+   {
+    "ja": "雨はやみそうにない。",
+    "fr": "La pluie ne semble pas près de s'arrêter."
+   },
+   {
+    "ja": "今日中に終わりそうもない。",
+    "fr": "Ça ne sera sans doute pas fini aujourd'hui."
+   }
+  ],
+  "patterns": [
+   "({動詞:連用形}) そう{形状詞-助動詞語幹|名詞} に|も|に{助詞|助動詞} <無い>",
+   "({動詞:連用形}) そう に も <無い>"
+  ],
+  "avoided": [
+   "楽しそうだ。"
+  ]
+ },
+ {
+  "id": "you-ga-nai",
+  "title": "〜ようがない",
+  "level": "N3",
+  "meaning": "il n'y a aucun moyen de",
+  "construction": "verbe en ます, sans ます + ようがない",
+  "explanation": "On voudrait, mais aucune façon n'existe.",
+  "trap": "よう vient ici de 様, « manière ».",
+  "close": [
+   "koto-ga-dekiru"
+  ],
+  "examples": [
+   {
+    "ja": "名前も住所も分からないので、連絡のしようがない。",
+    "fr": "Sans nom ni adresse, impossible de le joindre."
+   },
+   {
+    "ja": "壊れすぎて、直しようがない。",
+    "fr": "C'est trop cassé, il n'y a pas moyen de réparer."
+   }
+  ],
+  "patterns": [
+   "({動詞:連用形}) よう|様 が|も{助詞} <無い>",
+   "よう<様>{接尾辞} が|も{助詞} <無い>",
+   "(の) しよう が|も{助詞} <無い>"
+  ],
+  "avoided": [
+   "言うようにする。"
+  ]
+ },
+ {
+  "id": "kanousei-ga-aru",
+  "title": "〜可能性がある",
+  "level": "N3",
+  "meaning": "il se peut que",
+  "construction": "phrase simple + 可能性がある ; nom + の",
+  "explanation": "Possibilité objective, fréquente dans les textes techniques.",
+  "trap": "可能性が高い, « c'est probable » ; 可能性が低い, « c'est peu probable ».",
+  "close": [
+   "kamo-shirenai",
+   "osore-ga-aru"
+  ],
+  "examples": [
+   {
+    "ja": "事故が起きる可能性がある。",
+    "fr": "Un accident pourrait se produire."
+   },
+   {
+    "ja": "変更の可能性もあります。",
+    "fr": "Il se peut qu'il y ait des changements."
+   }
+  ],
+  "patterns": [
+   "可能 性 が|も{助詞} <有る|高い>"
+  ],
+  "avoided": [
+   "可能性を考える。"
+  ]
+ },
+ {
+  "id": "koto-kara",
+  "title": "〜ことから",
+  "level": "N3",
+  "meaning": "du fait que",
+  "construction": "verbe ou adjectif en い, forme simple + ことから ; adjectif en な + なことから ; nom + であることから",
+  "explanation": "La raison d'un nom ou d'une conclusion.",
+  "trap": "Plus écrit que 〜ので.",
+  "close": [
+   "node",
+   "kara"
+  ],
+  "examples": [
+   {
+    "ja": "形が鳥に似ていることから、この名前が付いた。",
+    "fr": "On lui a donné ce nom parce que sa forme rappelle un oiseau."
+   },
+   {
+    "ja": "湿っていることから、水漏れが分かった。",
+    "fr": "L'humidité a révélé la fuite."
+   }
+  ],
+  "patterns": [
+   "(いる|ある|た<居る|有る|た>) こと から{助詞} !始"
+  ],
+  "avoided": [
+   "簡単なことから始める。"
+  ]
+ },
+ {
+  "id": "koto-ni-yori",
+  "title": "〜ことによって",
+  "level": "N3",
+  "meaning": "en faisant, du fait de",
+  "construction": "verbe + ことによって ou ことにより",
+  "explanation": "Le moyen ou la cause, exprimés par une action entière.",
+  "trap": "〜ことによると veut dire « il se peut que ».",
+  "close": [
+   "ni-yotte"
+  ],
+  "examples": [
+   {
+    "ja": "窓を開けることによって、空気が入れ替わる。",
+    "fr": "En ouvrant la fenêtre, on renouvelle l'air."
+   },
+   {
+    "ja": "温度を下げることにより、変化を防ぐ。",
+    "fr": "On évite les changements en baissant la température."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形}) こと に{助詞|助動詞} よっ て",
+   "({動詞:連体形|助動詞:連体形}) こと に{助詞|助動詞} より",
+   "({動詞:連体形|助動詞:連体形}) こと で{助詞} (、)"
+  ],
+  "avoided": [
+   "ことによると遅れる。"
+  ]
+ },
+ {
+  "id": "to-iu-koto-da",
+  "title": "〜ということだ",
+  "level": "N3",
+  "meaning": "on dit que, cela veut dire que",
+  "construction": "phrase simple + ということだ",
+  "explanation": "Rapporte une nouvelle, ou tire une conclusion.",
+  "trap": "〜とのことだ, plus formel, ne fait que rapporter.",
+  "close": [
+   "sou-oui-dire",
+   "wake-da"
+  ],
+  "examples": [
+   {
+    "ja": "来月から値段が上がるということだ。",
+    "fr": "Il paraît que les prix augmentent le mois prochain."
+   },
+   {
+    "ja": "つまり、間に合わないということです。",
+    "fr": "Autrement dit, on ne sera pas à temps."
+   }
+  ],
+  "patterns": [
+   "と{助詞} いう こと だ|です|である"
+  ],
+  "avoided": [
+   "行くことだ。"
+  ]
+ },
+ {
+  "id": "de-wa-naku",
+  "title": "〜ではなく",
+  "level": "N3",
+  "meaning": "non pas… mais",
+  "construction": "nom + ではなく ; phrase + のではなく",
+  "explanation": "Écarte une idée pour en poser une autre.",
+  "trap": "〜だけでなく ajoute, il n'écarte pas.",
+  "close": [
+   "dake-de-naku"
+  ],
+  "examples": [
+   {
+    "ja": "原因は水ではなく、熱だ。",
+    "fr": "La cause n'est pas l'eau, mais la chaleur."
+   },
+   {
+    "ja": "切るのではなく、折る。",
+    "fr": "On ne coupe pas, on plie."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}/の{助詞-準体助詞}) で{助動詞|助詞} は{助詞} なく !て|なる|なっ"
+  ],
+  "avoided": [
+   "水だけではなく、熱も原因だ。"
+  ]
+ },
+ {
+  "id": "igai",
+  "title": "〜以外",
+  "level": "N3",
+  "meaning": "sauf, autre que",
+  "construction": "nom ou verbe + 以外 (に, の, は)",
+  "explanation": "Exclut un élément.",
+  "trap": "以外 s'entend comme 意外, « inattendu ».",
+  "close": [
+   "shika-nai",
+   "dake"
+  ],
+  "examples": [
+   {
+    "ja": "日曜以外は毎日開いている。",
+    "fr": "C'est ouvert tous les jours sauf le dimanche."
+   },
+   {
+    "ja": "待つ以外に方法がない。",
+    "fr": "Il n'y a rien d'autre à faire que d'attendre."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉|動詞:連体形}) 以外"
+  ],
+  "avoided": [
+   "意外に安い。"
+  ]
+ },
+ {
+  "id": "goto-ni",
+  "title": "〜ごとに",
+  "level": "N3",
+  "meaning": "chaque, tous les",
+  "construction": "nom, quantité ou verbe au dictionnaire + ごとに",
+  "explanation": "Se répète à chaque unité.",
+  "trap": "一日ごとに : tous les jours ; 一日おきに : un jour sur deux. Pour une distance, 二メートルおきに veut dire « tous les deux mètres ».",
+  "close": [
+   "oki-ni",
+   "tabi-ni"
+  ],
+  "examples": [
+   {
+    "ja": "部屋ごとに色を変える。",
+    "fr": "On change de couleur dans chaque pièce."
+   },
+   {
+    "ja": "三か月ごとに点検する。",
+    "fr": "On contrôle tous les trois mois."
+   }
+  ],
+  "patterns": [
+   "ごと|毎{接尾辞} に|の{助詞}"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "oki-ni",
+  "title": "〜おきに",
+  "level": "N3",
+  "meaning": "un… sur deux, tous les",
+  "construction": "quantité + おきに",
+  "explanation": "Laisse un intervalle : 一日おきに, « un jour sur deux ».",
+  "trap": "Avec des minutes ou des mètres, おきに et ごとに se confondent souvent.",
+  "close": [
+   "goto-ni"
+  ],
+  "examples": [
+   {
+    "ja": "一日おきに走る。",
+    "fr": "Je cours un jour sur deux."
+   },
+   {
+    "ja": "柱を二メートルおきに立てる。",
+    "fr": "On pose un poteau tous les deux mètres."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞}) おき|置き{接尾辞} に{助詞|助動詞}"
+  ],
+  "avoided": [
+   "本を机に置きに行く。"
+  ]
+ },
+ {
+  "id": "mono-da",
+  "title": "〜ものだ",
+  "level": "N3",
+  "meaning": "en général, il est normal que",
+  "construction": "verbe au dictionnaire + ものだ ; 〜たものだ",
+  "explanation": "Vérité générale ou usage. Après た, souvenir : « autrefois, je… ».",
+  "trap": "Un simple nom, « c'est une chose que… », s'écrit pareil : le contexte décide.",
+  "close": [
+   "koto-da",
+   "beki"
+  ],
+  "examples": [
+   {
+    "ja": "人は間違えるものだ。",
+    "fr": "L'erreur est humaine."
+   },
+   {
+    "ja": "子供の頃、よくこの川で遊んだものだ。",
+    "fr": "Enfant, je jouais souvent dans cette rivière."
+   }
+  ],
+  "patterns": [],
+  "avoided": [
+   "これは父が作った物だ。"
+  ]
+ },
+ {
+  "id": "to-ieba",
+  "title": "〜といえば",
+  "level": "N3",
+  "meaning": "en parlant de",
+  "construction": "nom + といえば",
+  "explanation": "Un mot en rappelle un autre, ou on cite l'exemple typique.",
+  "trap": "〜というと est proche et sert aussi à vérifier un sens.",
+  "close": [
+   "to-iu"
+  ],
+  "examples": [
+   {
+    "ja": "夏といえば、海だ。",
+    "fr": "Qui dit été dit mer."
+   },
+   {
+    "ja": "日本の花といえば桜でしょう。",
+    "fr": "Quand on parle des fleurs du Japon, on pense bien sûr à celles du cerisier."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}) と{助詞} いえ|言え|云え ば"
+  ],
+  "avoided": [
+   "彼が言えば聞く。"
+  ]
+ },
+ {
+  "id": "to-itte-mo",
+  "title": "〜といっても",
+  "level": "N3",
+  "meaning": "même si je dis",
+  "construction": "nom ou phrase simple + といっても",
+  "explanation": "On nuance aussitôt ce qui vient d'être dit.",
+  "trap": "La suite réduit l'image qu'on pouvait se faire.",
+  "close": [
+   "to-wa-ie"
+  ],
+  "examples": [
+   {
+    "ja": "料理ができるといっても、簡単な物だけだ。",
+    "fr": "Je sais cuisiner, mais seulement des choses simples."
+   },
+   {
+    "ja": "庭といっても、とても狭い。",
+    "fr": "C'est un jardin, enfin, tout petit."
+   }
+  ],
+  "patterns": [
+   "と{助詞} いっ|言っ|云っ て も"
+  ],
+  "avoided": [
+   "何を言っても聞かない。"
+  ]
+ },
+ {
+  "id": "kekka",
+  "title": "〜結果",
+  "level": "N3",
+  "meaning": "résultat : après avoir",
+  "construction": "verbe en た + 結果 ; nom + の + 結果",
+  "explanation": "Ce qu'une action a donné, d'un ton neutre.",
+  "trap": "Pour une issue fâcheuse après bien des efforts : 〜あげく.",
+  "close": [
+   "ageku",
+   "sue-ni"
+  ],
+  "examples": [
+   {
+    "ja": "調べた結果、原因が分かった。",
+    "fr": "Après examen, on a trouvé la cause."
+   },
+   {
+    "ja": "話し合いの結果、中止になった。",
+    "fr": "À la suite des discussions, c'est annulé."
+   }
+  ],
+  "patterns": [
+   "(た|だ<た>/の{助詞}) 結果 (、)"
+  ],
+  "avoided": [
+   "結果を待つ。"
+  ]
+ },
+ {
+  "id": "tochuu-de",
+  "title": "〜途中で",
+  "level": "N3",
+  "meaning": "en chemin, au milieu de",
+  "construction": "verbe au dictionnaire, ou nom + の + 途中で",
+  "explanation": "Quelque chose arrive avant la fin.",
+  "trap": "最中 insiste sur le plein milieu ; 途中 dit juste « pas encore fini ».",
+  "close": [
+   "saichuu"
+  ],
+  "examples": [
+   {
+    "ja": "帰る途中で友達に会った。",
+    "fr": "J'ai croisé un ami en rentrant."
+   },
+   {
+    "ja": "作業の途中でやめない。",
+    "fr": "On n'interrompt pas le travail en cours de route."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形}/の{助詞}) 途中 で|に|の{助詞}"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "tatan",
+  "title": "〜たとたん",
+  "level": "N3",
+  "meaning": "à peine… que",
+  "construction": "verbe en た + とたん (に)",
+  "explanation": "La suite arrive aussitôt et surprend.",
+  "trap": "La suite ne peut pas être une action voulue par soi.",
+  "close": [
+   "ya-ina-ya",
+   "ga-hayai-ka"
+  ],
+  "examples": [
+   {
+    "ja": "立ち上がったとたん、目が回った。",
+    "fr": "À peine levé, j'ai eu la tête qui tourne."
+   },
+   {
+    "ja": "窓を開けた途端に、虫が入ってきた。",
+    "fr": "Dès que j'ai ouvert la fenêtre, des insectes sont entrés."
+   }
+  ],
+  "patterns": [
+   "(た|だ<た>) とたん|途端"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "osore-ga-aru",
+  "title": "〜おそれがある",
+  "level": "N3",
+  "meaning": "risquer de",
+  "construction": "verbe au dictionnaire, ou nom + の + おそれがある",
+  "explanation": "Risque d'un événement fâcheux. Actualités, sécurité, notices.",
+  "trap": "S'écrit aussi 恐れ ou 虞. Jamais pour une bonne nouvelle.",
+  "close": [
+   "kanousei-ga-aru",
+   "kanenai"
+  ],
+  "examples": [
+   {
+    "ja": "火災が起こるおそれがある。",
+    "fr": "Il y a un risque d'incendie."
+   },
+   {
+    "ja": "けがの恐れがあります。",
+    "fr": "Il y a un risque de blessure."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形}/の{助詞}) おそれ|恐れ|虞 が|も{助詞} <有る>"
+  ],
+  "avoided": [
+   "失敗を恐れる。"
+  ]
+ },
+ {
+  "id": "sai-ni",
+  "title": "〜際に",
+  "level": "N3",
+  "meaning": "lors de, au moment de",
+  "construction": "verbe, ou nom + の + 際に",
+  "explanation": "Version soignée de とき. Courant dans les notices.",
+  "trap": "S'emploie peu pour un fait naturel ou imprévu.",
+  "close": [
+   "toki",
+   "ni-saishite"
+  ],
+  "examples": [
+   {
+    "ja": "使用の際には、手袋をする。",
+    "fr": "On porte des gants lors de l'utilisation."
+   },
+   {
+    "ja": "建物を建てる際に、地盤を調べる。",
+    "fr": "On étudie le sol avant de construire un bâtiment."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形}/の{助詞}/その|この) 際 に|は|、|の"
+  ],
+  "avoided": [
+   "実際に見る。"
+  ]
+ },
+ {
+  "id": "you-na-ki-ga-suru",
+  "title": "〜ような気がする",
+  "level": "N3",
+  "meaning": "avoir l'impression que",
+  "construction": "verbe ou adjectif en い, forme simple + ような気がする ; adjectif en な + な ; nom + の",
+  "explanation": "Impression vague et personnelle.",
+  "trap": "気がする seul, après た, est plus rapide : 見た気がする.",
+  "close": [
+   "you-da"
+  ],
+  "examples": [
+   {
+    "ja": "どこかで会ったような気がする。",
+    "fr": "J'ai l'impression de l'avoir déjà rencontré."
+   },
+   {
+    "ja": "少し軽いような気がします。",
+    "fr": "J'ai l'impression que c'est un peu léger."
+   }
+  ],
+  "patterns": [
+   "よう な 気 が{助詞} <為る>"
+  ],
+  "avoided": [
+   "気がつく。"
+  ]
+ },
+ {
+  "id": "darake",
+  "title": "〜だらけ",
+  "level": "N3",
+  "meaning": "plein de",
+  "construction": "nom + だらけ",
+  "explanation": "Il y en a partout, et c'est gênant.",
+  "trap": "Pour une bonne chose, on dit plutôt 〜でいっぱい.",
+  "close": [
+   "mamire",
+   "bakari"
+  ],
+  "examples": [
+   {
+    "ja": "この作文は間違いだらけだ。",
+    "fr": "Cette rédaction est pleine de fautes."
+   },
+   {
+    "ja": "傷だらけの机を直す。",
+    "fr": "Je répare un bureau couvert de rayures."
+   }
+  ],
+  "patterns": [
+   "だらけ"
+  ],
+  "avoided": []
+ },
+ {
   "id": "ni-shitagatte-regle",
   "title": "〜に従って (en suivant)",
   "level": "N2",
@@ -2395,6 +6297,1716 @@
   ]
  },
  {
+  "id": "ijou-wa",
+  "title": "〜以上(は)",
+  "level": "N2",
+  "meaning": "puisque, du moment que",
+  "construction": "verbe + 以上 (は)",
+  "explanation": "La situation impose un devoir ou une décision.",
+  "trap": "Après un nombre, 以上 veut dire « ou plus » : 十人以上.",
+  "close": [
+   "kara-ni-wa"
+  ],
+  "examples": [
+   {
+    "ja": "約束した以上、守らなければならない。",
+    "fr": "Puisque j'ai promis, je dois tenir parole."
+   },
+   {
+    "ja": "ここに住んでいる以上は、規則に従う。",
+    "fr": "Du moment qu'on habite ici, on suit le règlement."
+   }
+  ],
+  "patterns": [
+   "(た|だ<た>/いる<居る>/ある) 以上 は|、"
+  ],
+  "avoided": [
+   "十人以上いる。"
+  ]
+ },
+ {
+  "id": "ue-ni",
+  "title": "〜上に",
+  "level": "N2",
+  "meaning": "en plus de",
+  "construction": "phrase simple + 上に ; adjectif en な + な ; nom + の",
+  "explanation": "Ajoute un fait du même côté : deux avantages, ou deux ennuis.",
+  "trap": "机の上に置く est le sens propre : « sur la table ».",
+  "close": [
+   "shi",
+   "bakari-ka"
+  ],
+  "examples": [
+   {
+    "ja": "この部屋は狭い上に、暗い。",
+    "fr": "Cette pièce est petite, et sombre en plus."
+   },
+   {
+    "ja": "道に迷った上に、雨に降られた。",
+    "fr": "Je me suis perdu, et en plus il a plu."
+   }
+  ],
+  "patterns": [
+   "({形容詞:連体形}/た/な) 上|うえ に (、)"
+  ],
+  "avoided": [
+   "机の上に置く。"
+  ]
+ },
+ {
+  "id": "kagiri",
+  "title": "〜限り",
+  "level": "N2",
+  "meaning": "tant que, autant que",
+  "construction": "verbe au dictionnaire, en ている ou en ない + 限り",
+  "explanation": "Limite : tant que la condition tient, ou dans la mesure de ce qu'on sait.",
+  "trap": "できる限り, « autant que possible », est une expression fixe.",
+  "close": [
+   "ni-kagitte",
+   "uchi-ni"
+  ],
+  "examples": [
+   {
+    "ja": "雨が降らない限り、行う。",
+    "fr": "Tant qu'il ne pleut pas, ça a lieu."
+   },
+   {
+    "ja": "私の知る限り、問題はない。",
+    "fr": "À ma connaissance, il n'y a pas de problème."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形}/ない{助動詞}) 限り|かぎり"
+  ],
+  "avoided": [
+   "数に限りがある。"
+  ]
+ },
+ {
+  "id": "dokoro-ka",
+  "title": "〜どころか",
+  "level": "N2",
+  "meaning": "loin de, bien au contraire",
+  "construction": "nom ou phrase simple + どころか",
+  "explanation": "La réalité dépasse ou contredit ce qu'on imaginait.",
+  "trap": "〜どころではない veut dire « ce n'est pas le moment de ».",
+  "close": [
+   "bakari-ka",
+   "to-iu-yori"
+  ],
+  "examples": [
+   {
+    "ja": "涼しいどころか、寒いくらいだ。",
+    "fr": "Loin de faire frais, il fait presque froid."
+   },
+   {
+    "ja": "漢字どころか、ひらがなも読めない。",
+    "fr": "Il ne lit même pas les hiragana, alors les kanji…"
+   }
+  ],
+  "patterns": [
+   "どころ{助詞} か"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "dokoro-dewa-nai",
+  "title": "〜どころではない",
+  "level": "N2",
+  "meaning": "ce n'est pas le moment de",
+  "construction": "nom ou verbe au dictionnaire + どころではない",
+  "explanation": "Une situation pressante empêche de faire autre chose.",
+  "trap": "À distinguer de どころか, « loin de ».",
+  "close": [
+   "dokoro-ka"
+  ],
+  "examples": [
+   {
+    "ja": "忙しくて、旅行どころではない。",
+    "fr": "Je suis débordé, ce n'est pas le moment de voyager."
+   },
+   {
+    "ja": "うるさくて勉強どころじゃない。",
+    "fr": "Il y a trop de bruit, impossible de penser à étudier."
+   }
+  ],
+  "patterns": [
+   "どころ{助詞} で は",
+   "どころ{助詞} じゃ"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "mai",
+  "title": "〜まい",
+  "level": "N2",
+  "meaning": "ne… sans doute pas, ne pas vouloir",
+  "construction": "verbe au dictionnaire + まい",
+  "explanation": "Écrit et un peu ancien. Refus ferme, ou supposition négative.",
+  "trap": "Avec 食べる, on trouve 食べまい et 食べるまい.",
+  "close": [
+   "deshou",
+   "mai-ga"
+  ],
+  "examples": [
+   {
+    "ja": "二度と行くまい。",
+    "fr": "Je n'irai plus jamais."
+   },
+   {
+    "ja": "彼は来るまい。",
+    "fr": "Il ne viendra sans doute pas."
+   }
+  ],
+  "patterns": [
+   "{動詞} まい{助動詞} !が"
+  ],
+  "avoided": [
+   "一枚だけ使う。"
+  ]
+ },
+ {
+  "id": "mai-ga",
+  "title": "〜ようと〜まいと",
+  "level": "N2",
+  "meaning": "que… ou non",
+  "construction": "forme volitive + と + même verbe + まいと ; ou forme volitive + が + même verbe + まいが",
+  "explanation": "Le choix ne change rien au résultat.",
+  "trap": "Avec する : しようとしまいと ou しようとするまいと.",
+  "close": [
+   "mai",
+   "te-mo"
+  ],
+  "examples": [
+   {
+    "ja": "行こうと行くまいと、私の自由だ。",
+    "fr": "Que j'y aille ou non, c'est mon affaire."
+   },
+   {
+    "ja": "雨が降ろうが降るまいが、試合は行う。",
+    "fr": "Qu'il pleuve ou non, le match aura lieu."
+   }
+  ],
+  "patterns": [
+   "{動詞:意志推量形} と|が{助詞} {動詞} まい{助動詞} と|が"
+  ],
+  "avoided": [
+   "彼は来るまい。"
+  ]
+ },
+ {
+  "id": "gatai",
+  "title": "〜がたい",
+  "level": "N2",
+  "meaning": "difficile à (écrit)",
+  "construction": "verbe en ます, sans ます + がたい",
+  "explanation": "Grande difficulté, souvent morale ou intellectuelle : 信じがたい, « difficile à croire ». 得がたい, « difficile à obtenir », veut dire « rare, précieux ».",
+  "trap": "Pour une difficulté pratique, c'est 〜にくい.",
+  "close": [
+   "nikui",
+   "kanenai"
+  ],
+  "examples": [
+   {
+    "ja": "信じがたい話だ。",
+    "fr": "C'est une histoire difficile à croire."
+   },
+   {
+    "ja": "得がたい経験をした。",
+    "fr": "J'ai vécu une expérience précieuse."
+   }
+  ],
+  "patterns": [
+   "(信じ|得|許し|耐え|忘れ|捨て|動かし|理解し|近寄り) がたい|がたく|がたかっ|難い|難く|難かっ",
+   "<信じ難い|得難い|許し難い|耐え難い|忘れ難い|捨て難い>"
+  ],
+  "avoided": [
+   "有り難い話だ。"
+  ]
+ },
+ {
+  "id": "gimi",
+  "title": "〜気味",
+  "level": "N2",
+  "meaning": "légèrement, un peu",
+  "construction": "nom ou verbe en ます, sans ます + 気味",
+  "explanation": "Une légère tendance, souvent désagréable. Se lit ぎみ.",
+  "trap": "〜がち parle de fréquence, 〜気味 d'un état du moment.",
+  "close": [
+   "gachi",
+   "ppoi"
+  ],
+  "examples": [
+   {
+    "ja": "今日は風邪気味だ。",
+    "fr": "J'ai un petit rhume aujourd'hui."
+   },
+   {
+    "ja": "最近、太り気味です。",
+    "fr": "J'ai un peu grossi ces temps-ci."
+   }
+  ],
+  "patterns": [
+   "({名詞|動詞:連用形}) 気味|ぎみ{接尾辞|名詞-普通名詞-一般} !が"
+  ],
+  "avoided": [
+   "気味が悪い。"
+  ]
+ },
+ {
+  "id": "ni-hoka-naranai",
+  "title": "〜にほかならない",
+  "level": "N2",
+  "meaning": "n'être rien d'autre que",
+  "construction": "nom + にほかならない",
+  "explanation": "Affirmation forte : c'est cela, et pas autre chose. Écrit.",
+  "trap": "Après から, il insiste sur la vraie cause.",
+  "close": [
+   "ni-suginai",
+   "ni-chigai-nai"
+  ],
+  "examples": [
+   {
+    "ja": "成功は努力の結果にほかならない。",
+    "fr": "Le succès n'est rien d'autre que le fruit de l'effort."
+   },
+   {
+    "ja": "心配するのは、好きだからに他ならない。",
+    "fr": "S'il s'inquiète, c'est bien parce qu'il t'aime."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} ほか|他|外 なら|なり ない|ませ"
+  ],
+  "avoided": [
+   "ほかに方法がない。"
+  ]
+ },
+ {
+  "id": "ni-kakawarazu",
+  "title": "〜にかかわらず",
+  "level": "N2",
+  "meaning": "quel que soit, sans tenir compte de",
+  "construction": "nom + にかかわらず ; paire de contraires + にかかわらず",
+  "explanation": "Le résultat est le même dans tous les cas.",
+  "trap": "にもかかわらず, avec も, veut dire « bien que ».",
+  "close": [
+   "wo-towazu",
+   "ni-mo-kakawarazu"
+  ],
+  "examples": [
+   {
+    "ja": "天候にかかわらず、試合を行う。",
+    "fr": "Le match a lieu quel que soit le temps."
+   },
+   {
+    "ja": "経験の有無に関わらず応募できる。",
+    "fr": "On peut postuler avec ou sans expérience."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} かかわら|関わら|拘わら|係わら ず"
+  ],
+  "avoided": [
+   "雨にもかかわらず出かけた。"
+  ]
+ },
+ {
+  "id": "ni-mo-kakawarazu",
+  "title": "〜にもかかわらず",
+  "level": "N2",
+  "meaning": "malgré, bien que",
+  "construction": "nom ou phrase simple + にもかかわらず",
+  "explanation": "Le résultat est contraire à ce qu'on attendait. Écrit.",
+  "trap": "Plus soutenu que 〜のに.",
+  "close": [
+   "noni",
+   "ni-kakawarazu"
+  ],
+  "examples": [
+   {
+    "ja": "雨にもかかわらず、大勢集まった。",
+    "fr": "Malgré la pluie, beaucoup de monde est venu."
+   },
+   {
+    "ja": "注意したにもかかわらず、けがをした。",
+    "fr": "Il s'est blessé, bien qu'on l'ait prévenu."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} も かかわら|関わら|拘わら|係わら ず"
+  ],
+  "avoided": [
+   "天候にかかわらず行う。"
+  ]
+ },
+ {
+  "id": "ni-kakawaru",
+  "title": "〜に関わる",
+  "level": "N2",
+  "meaning": "qui touche à, dont dépend",
+  "construction": "nom + に関わる + nom",
+  "explanation": "Un enjeu important : la vie, l'honneur, l'avenir.",
+  "trap": "こだわる, « être attaché à », n'a rien à voir.",
+  "close": [
+   "ni-kansuru"
+  ],
+  "examples": [
+   {
+    "ja": "これは命に関わる問題だ。",
+    "fr": "C'est une question de vie ou de mort."
+   },
+   {
+    "ja": "安全にかかわる部分は必ず点検する。",
+    "fr": "On contrôle toujours ce qui touche à la sécurité."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 関わる|かかわる|係わる|係る|かかる<関わる|係る>"
+  ],
+  "avoided": [
+   "天候にかかわらず行う。"
+  ]
+ },
+ {
+  "id": "ni-kagitte",
+  "title": "〜に限って",
+  "level": "N2",
+  "meaning": "justement, seulement",
+  "construction": "nom + に限って ou に限り",
+  "explanation": "Seulement dans ce cas ; ou, par malchance, justement ce jour-là.",
+  "trap": "〜に限り, dans une annonce, est une simple condition.",
+  "close": [
+   "kagiri",
+   "ni-kagirazu"
+  ],
+  "examples": [
+   {
+    "ja": "急いでいる日に限って、電車が遅れる。",
+    "fr": "C'est justement les jours où je suis pressé que le train a du retard."
+   },
+   {
+    "ja": "本日に限り、半額です。",
+    "fr": "Aujourd'hui seulement, c'est à moitié prix."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 限っ|かぎっ て",
+   "に{助詞|助動詞} 限り|かぎり"
+  ],
+  "avoided": [
+   "年齢に限らず参加できる。"
+  ]
+ },
+ {
+  "id": "ni-kagiru",
+  "title": "〜に限る",
+  "level": "N2",
+  "meaning": "rien de tel que, limité à",
+  "construction": "nom ou verbe au dictionnaire + に限る",
+  "explanation": "Un avis : c'est la meilleure solution. Dans une règle : réservé à.",
+  "trap": "〜とは限らない veut dire « pas forcément ».",
+  "close": [
+   "ni-kagitte"
+  ],
+  "examples": [
+   {
+    "ja": "疲れた日は早く寝るに限る。",
+    "fr": "Les jours de fatigue, rien de tel que de se coucher tôt."
+   },
+   {
+    "ja": "使用は屋内に限る。",
+    "fr": "À utiliser en intérieur seulement."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 限る|限り|限ら<限る> !て|ず",
+   "に{助詞|助動詞} 限ら れ<れる>"
+  ],
+  "avoided": [
+   "数が限られる。"
+  ]
+ },
+ {
+  "id": "ni-atatte",
+  "title": "〜にあたって",
+  "level": "N2",
+  "meaning": "au moment de, à l'occasion de",
+  "construction": "nom ou verbe au dictionnaire + にあたって ou にあたり",
+  "explanation": "Moment important auquel on se prépare. Formel.",
+  "trap": "Se dit moins pour un événement triste.",
+  "close": [
+   "sai-ni",
+   "ni-saishite",
+   "ni-sakidatte"
+  ],
+  "examples": [
+   {
+    "ja": "設計にあたって、敷地を調べる。",
+    "fr": "Pour concevoir le projet, on étudie le terrain."
+   },
+   {
+    "ja": "新年を迎えるに当たり、掃除をした。",
+    "fr": "J'ai fait le ménage pour accueillir la nouvelle année."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} あたっ|当たっ|当っ て !いる|い",
+   "に{助詞|助動詞} あたり|当たり|当り (、)"
+  ],
+  "avoided": [
+   "日が当たっている。"
+  ]
+ },
+ {
+  "id": "ni-saishite",
+  "title": "〜に際して",
+  "level": "N2",
+  "meaning": "à l'occasion de",
+  "construction": "nom ou verbe au dictionnaire + に際して",
+  "explanation": "Comme 〜にあたって, pour un événement particulier.",
+  "trap": "Se lit にさいして.",
+  "close": [
+   "ni-atatte",
+   "sai-ni"
+  ],
+  "examples": [
+   {
+    "ja": "契約に際して、内容を確認する。",
+    "fr": "On vérifie le contenu au moment du contrat."
+   },
+   {
+    "ja": "出発に際し、挨拶をした。",
+    "fr": "J'ai dit quelques mots au départ."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 際し て|、|まし"
+  ],
+  "avoided": [
+   "使用の際に注意する。"
+  ]
+ },
+ {
+  "id": "ni-hanshite",
+  "title": "〜に反して",
+  "level": "N2",
+  "meaning": "contrairement à",
+  "construction": "nom + に反して",
+  "explanation": "Le résultat ou l'acte va contre une attente ou une règle.",
+  "trap": "Pour « être contre une idée », on emploie 〜に反対して.",
+  "close": [
+   "ni-taishite"
+  ],
+  "examples": [
+   {
+    "ja": "予想に反して、結果は良かった。",
+    "fr": "Contre toute attente, le résultat a été bon."
+   },
+   {
+    "ja": "規則に反する行為だ。",
+    "fr": "C'est un acte contraire au règlement."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 反し て|た",
+   "に{助詞|助動詞} 反する"
+  ],
+  "avoided": [
+   "意見に反対する。"
+  ]
+ },
+ {
+  "id": "ni-kotaete",
+  "title": "〜に応えて",
+  "level": "N2",
+  "meaning": "en réponse à",
+  "construction": "nom + に応えて",
+  "explanation": "On répond à une attente, une demande, un besoin.",
+  "trap": "質問に答える, « répondre à une question », s'écrit 答.",
+  "close": [
+   "ni-oujite"
+  ],
+  "examples": [
+   {
+    "ja": "要望に応えて、営業時間を延ばした。",
+    "fr": "À la demande générale, on a allongé les horaires."
+   },
+   {
+    "ja": "期待に応えて、優勝した。",
+    "fr": "Il a gagné, répondant à toutes les attentes."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 応え|こたえ<応える|答える|堪える> て !いる|い"
+  ],
+  "avoided": [
+   "質問に答える。"
+  ]
+ },
+ {
+  "id": "ni-sotte",
+  "title": "〜に沿って",
+  "level": "N2",
+  "meaning": "le long de, conformément à",
+  "construction": "nom + に沿って",
+  "explanation": "Au sens propre, une ligne ; au figuré, un plan ou une politique.",
+  "trap": "Se lit にそって.",
+  "close": [
+   "ni-motozuite",
+   "ni-sokushite"
+  ],
+  "examples": [
+   {
+    "ja": "壁に沿って棚を置く。",
+    "fr": "On pose des étagères le long du mur."
+   },
+   {
+    "ja": "計画に沿って進める。",
+    "fr": "On avance selon le plan."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 沿っ|そっ|添っ て|た",
+   "に{助詞|助動詞} 沿う"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "wo-kikkake-ni",
+  "title": "〜をきっかけに",
+  "level": "N2",
+  "meaning": "à l'occasion de, suite à",
+  "construction": "nom + をきっかけに ou を契機に",
+  "explanation": "L'événement qui a tout déclenché.",
+  "trap": "契機 est plus formel que きっかけ.",
+  "close": [
+   "wo-kawakiri-ni"
+  ],
+  "examples": [
+   {
+    "ja": "旅行をきっかけに、日本語を始めた。",
+    "fr": "C'est un voyage qui m'a fait commencer le japonais."
+   },
+   {
+    "ja": "地震を契機に、基準が見直された。",
+    "fr": "Le séisme a conduit à revoir les normes."
+   }
+  ],
+  "patterns": [
+   "を{助詞} きっかけ|切っ掛け|契機 に|と"
+  ],
+  "avoided": [
+   "きっかけがない。"
+  ]
+ },
+ {
+  "id": "wo-megutte",
+  "title": "〜をめぐって",
+  "level": "N2",
+  "meaning": "autour de, au sujet de",
+  "construction": "nom + をめぐって ou をめぐる + nom",
+  "explanation": "Un sujet sur lequel on débat, on se dispute.",
+  "trap": "S'emploie peu pour une étude tranquille : dans ce cas, 〜について.",
+  "close": [
+   "ni-tsuite",
+   "ni-kansuru"
+  ],
+  "examples": [
+   {
+    "ja": "土地をめぐって、争いが起きた。",
+    "fr": "Un conflit a éclaté au sujet du terrain."
+   },
+   {
+    "ja": "教育をめぐる議論が続く。",
+    "fr": "Le débat sur l'éducation continue."
+   }
+  ],
+  "patterns": [
+   "を{助詞} めぐっ|巡っ て",
+   "を{助詞} めぐる|巡る 議論|問題|争い|対立|状況"
+  ],
+  "avoided": [
+   "島を巡る旅をする。"
+  ]
+ },
+ {
+  "id": "nuki-de",
+  "title": "〜抜きで",
+  "level": "N2",
+  "meaning": "sans",
+  "construction": "nom + 抜きで",
+  "explanation": "On retire un élément habituel.",
+  "trap": "〜なしで dit simplement qu'il n'y en a pas.",
+  "close": [
+   "nashi-ni"
+  ],
+  "examples": [
+   {
+    "ja": "朝食抜きで出かけた。",
+    "fr": "Je suis parti sans petit déjeuner."
+   },
+   {
+    "ja": "冗談抜きで、危ない。",
+    "fr": "Sans plaisanter, c'est dangereux."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞}) 抜き|ぬき で|に|の"
+  ],
+  "avoided": [
+   "栓を抜く。"
+  ]
+ },
+ {
+  "id": "no-moto-de",
+  "title": "〜のもとで",
+  "level": "N2",
+  "meaning": "sous (l'autorité, les conditions de)",
+  "construction": "nom + のもとで ou のもとに",
+  "explanation": "Un cadre : un maître, une loi, des conditions.",
+  "trap": "S'écrit 下 ou 元 selon le sens ; souvent en kana.",
+  "close": [
+   "ni-motozuite"
+  ],
+  "examples": [
+   {
+    "ja": "先生の指導のもとで、研究を続けた。",
+    "fr": "J'ai poursuivi mes recherches sous la direction du professeur."
+   },
+   {
+    "ja": "一定の条件の下で測定する。",
+    "fr": "On mesure dans des conditions fixes."
+   }
+  ],
+  "patterns": [
+   "(指導|条件|法|監督|管理|環境|協力|光|名|許可|親) の{助詞} もと|下|元 で|に"
+  ],
+  "avoided": [
+   "足元に置く。"
+  ]
+ },
+ {
+  "id": "kara-ni-wa",
+  "title": "〜からには",
+  "level": "N2",
+  "meaning": "puisque, tant qu'à",
+  "construction": "verbe + からには",
+  "explanation": "La décision est prise, donc on va jusqu'au bout.",
+  "trap": "Même idée que 〜以上は, en plus parlé.",
+  "close": [
+   "ijou-wa",
+   "kara"
+  ],
+  "examples": [
+   {
+    "ja": "やるからには、最後までやる。",
+    "fr": "Tant qu'à le faire, je le ferai jusqu'au bout."
+   },
+   {
+    "ja": "引き受けたからには、責任がある。",
+    "fr": "Puisque j'ai accepté, j'en suis responsable."
+   }
+  ],
+  "patterns": [
+   "({動詞:終止形|動詞:連体形|助動詞:終止形|助動詞:連体形}) から に は{助詞}"
+  ],
+  "avoided": [
+   "九時からには間に合わない。"
+  ]
+ },
+ {
+  "id": "kara-to-itte",
+  "title": "〜からといって",
+  "level": "N2",
+  "meaning": "ce n'est pas parce que",
+  "construction": "phrase simple + からといって + négation",
+  "explanation": "Refuse une conclusion trop rapide.",
+  "trap": "La suite est souvent わけではない ou とは限らない.",
+  "close": [
+   "wake-dewa-nai",
+   "to-wa-kagiranai"
+  ],
+  "examples": [
+   {
+    "ja": "高いからといって、良いとは限らない。",
+    "fr": "Ce n'est pas parce que c'est cher que c'est bon."
+   },
+   {
+    "ja": "日本人だからといって、漢字が全部書けるわけではない。",
+    "fr": "On ne sait pas écrire tous les kanji du seul fait qu'on est japonais."
+   }
+  ],
+  "patterns": [
+   "から と{助詞} いっ|言っ て"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "kara-miru-to",
+  "title": "〜から見ると",
+  "level": "N2",
+  "meaning": "du point de vue de, d'après",
+  "construction": "nom + から見ると, からすると ou から言うと",
+  "explanation": "On juge depuis une position ou à partir d'un indice.",
+  "trap": "窓から見ると, « vu de la fenêtre », est le sens propre.",
+  "close": [
+   "to-shite",
+   "ni-totte"
+  ],
+  "examples": [
+   {
+    "ja": "専門家から見ると、この方法は危ない。",
+    "fr": "Aux yeux d'un spécialiste, cette méthode est dangereuse."
+   },
+   {
+    "ja": "値段からすると、質は良い。",
+    "fr": "Vu le prix, la qualité est bonne."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}) から{助詞} 見る|みる|する|言う|いう と|なら",
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}) から{助詞} 見れ|すれ|言え|いえ ば",
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}) から{助詞} 見|言っ|し て も"
+  ],
+  "avoided": [
+   "駅から歩くと遠い。"
+  ]
+ },
+ {
+  "id": "amari",
+  "title": "〜あまり",
+  "level": "N2",
+  "meaning": "à force de, tellement… que",
+  "construction": "verbe, ou nom + の + あまり",
+  "explanation": "Un sentiment ou une action trop forts ont une mauvaise suite.",
+  "trap": "Avec une négation, あまり veut dire « pas tellement ».",
+  "close": [
+   "sugiru"
+  ],
+  "examples": [
+   {
+    "ja": "急ぐあまり、鍵を忘れた。",
+    "fr": "À force de me presser, j'ai oublié la clé."
+   },
+   {
+    "ja": "緊張のあまり、声が出なかった。",
+    "fr": "J'étais si tendu que je n'avais plus de voix."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|動詞:終止形}/の{助詞}) あまり|余り (、)"
+  ],
+  "avoided": [
+   "あまり高くない。"
+  ]
+ },
+ {
+  "id": "ageku",
+  "title": "〜あげく",
+  "level": "N2",
+  "meaning": "pour finir par (déception)",
+  "construction": "verbe en た, ou nom + の + あげく",
+  "explanation": "Après bien des efforts ou des hésitations, un mauvais résultat.",
+  "trap": "Pour une bonne fin, on emploie 〜末に.",
+  "close": [
+   "sue-ni",
+   "kekka"
+  ],
+  "examples": [
+   {
+    "ja": "さんざん迷ったあげく、何も買わなかった。",
+    "fr": "Après avoir longtemps hésité, je n'ai rien acheté."
+   },
+   {
+    "ja": "口論のあげく、出て行った。",
+    "fr": "Après une dispute, il a fini par partir."
+   }
+  ],
+  "patterns": [
+   "(た|だ<た>/の{助詞}) あげく|挙句|挙げ句|揚句"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "sue-ni",
+  "title": "〜末に",
+  "level": "N2",
+  "meaning": "au terme de",
+  "construction": "verbe en た, ou nom + の + 末に",
+  "explanation": "Après une longue période, on arrive enfin à un résultat.",
+  "trap": "Se lit すえに. 月末 est un mot à part : « fin du mois ».",
+  "close": [
+   "ageku",
+   "kekka"
+  ],
+  "examples": [
+   {
+    "ja": "考えた末に、断った。",
+    "fr": "Après réflexion, j'ai refusé."
+   },
+   {
+    "ja": "長い話し合いの末、決まった。",
+    "fr": "Cela s'est décidé au terme de longues discussions."
+   }
+  ],
+  "patterns": [
+   "(た|だ<た>/の{助詞}) 末|すえ に|、"
+  ],
+  "avoided": [
+   "月末に払う。"
+  ]
+ },
+ {
+  "id": "ka-no-you-ni",
+  "title": "〜かのように",
+  "level": "N2",
+  "meaning": "comme si",
+  "construction": "phrase simple + かのように",
+  "explanation": "Compare à une chose qui n'est pas vraie.",
+  "trap": "〜ように seul peut décrire une vraie ressemblance.",
+  "close": [
+   "you-da",
+   "mitai"
+  ],
+  "examples": [
+   {
+    "ja": "何もなかったかのように話す。",
+    "fr": "Il parle comme si rien ne s'était passé."
+   },
+   {
+    "ja": "春が来たかのような暖かさだ。",
+    "fr": "Il fait doux comme si le printemps était là."
+   }
+  ],
+  "patterns": [
+   "か の よう に|な|だ|で"
+  ],
+  "avoided": [
+   "鳥のように飛ぶ。"
+  ]
+ },
+ {
+  "id": "tsutsu-aru",
+  "title": "〜つつある",
+  "level": "N2",
+  "meaning": "être en train de (évoluer)",
+  "construction": "verbe en ます, sans ます + つつある",
+  "explanation": "Un changement en cours, pas encore fini. Écrit.",
+  "trap": "Pour dire simplement « je suis en train de manger », on dit 食べている. 〜つつある insiste sur la progression d'un changement.",
+  "close": [
+   "te-iru-cours",
+   "tsutsu"
+  ],
+  "examples": [
+   {
+    "ja": "町は変わりつつある。",
+    "fr": "La ville est en train de changer."
+   },
+   {
+    "ja": "景気は回復しつつある。",
+    "fr": "L'économie est en voie de reprise."
+   }
+  ],
+  "patterns": [
+   "つつ{助詞} <有る>"
+  ],
+  "avoided": [
+   "悪いと知りつつ続けた。"
+  ]
+ },
+ {
+  "id": "tsutsu",
+  "title": "〜つつ・〜つつも",
+  "level": "N2",
+  "meaning": "tout en, bien que",
+  "construction": "verbe en ます, sans ます + つつ (も)",
+  "explanation": "Écrit. Deux actions en même temps, ou une contradiction. Dans ce dernier cas, も est facultatif.",
+  "trap": "Dans la conversation, on dit 〜ながら.",
+  "close": [
+   "nagara",
+   "tsutsu-aru",
+   "nagara-mo"
+  ],
+  "examples": [
+   {
+    "ja": "景色を楽しみつつ歩く。",
+    "fr": "On marche en profitant du paysage."
+   },
+   {
+    "ja": "悪いと知りつつも、続けた。",
+    "fr": "J'ai continué, tout en sachant que c'était mal."
+   }
+  ],
+  "patterns": [
+   "({動詞:連用形}) つつ{助詞} !あり|ある|あっ"
+  ],
+  "avoided": [
+   "変わりつつある。"
+  ]
+ },
+ {
+  "id": "nagara-mo",
+  "title": "〜ながらも",
+  "level": "N2",
+  "meaning": "bien que",
+  "construction": "verbe en ます, sans ます, adjectif en い ou nom + ながらも",
+  "explanation": "Concession, assez littéraire.",
+  "trap": "残念ながら, « malheureusement », est une expression fixe.",
+  "close": [
+   "nagara",
+   "tsutsu",
+   "noni"
+  ],
+  "examples": [
+   {
+    "ja": "狭いながらも、楽しい我が家。",
+    "fr": "C'est petit, mais c'est mon heureux foyer."
+   },
+   {
+    "ja": "迷いながらも、決めた。",
+    "fr": "Malgré mes hésitations, j'ai décidé."
+   }
+  ],
+  "patterns": [
+   "ながら{助詞|接尾辞} も"
+  ],
+  "avoided": [
+   "歩きながら話す。"
+  ]
+ },
+ {
+  "id": "te-tamaranai",
+  "title": "〜てたまらない",
+  "level": "N2",
+  "meaning": "terriblement, n'en plus pouvoir de",
+  "construction": "adjectif ou 〜たい en て + たまらない, ならない ou しょうがない",
+  "explanation": "Sentiment ou sensation qu'on ne maîtrise pas.",
+  "trap": "Pour quelqu'un d'autre, on ajoute らしい ou ようだ.",
+  "close": [
+   "sugiru"
+  ],
+  "examples": [
+   {
+    "ja": "暑くてたまらない。",
+    "fr": "Je meurs de chaud."
+   },
+   {
+    "ja": "心配でならない。",
+    "fr": "Je suis terriblement inquiet."
+   }
+  ],
+  "patterns": [
+   "({形容詞:連用形|助動詞:連用形|形状詞|動詞:連用形}) て|で たまら|堪ら|なら<堪る|成る> ない|なく|ず",
+   "({形容詞:連用形|助動詞:連用形|形状詞}) て|で しょう|しよう|仕様 が ない",
+   "(心配|不安|残念|気掛かり|無念) で なら ない|なく|ず"
+  ],
+  "avoided": [
+   "触ってはならない。"
+  ]
+ },
+ {
+  "id": "zu-ni-wa-irarenai",
+  "title": "〜ずにはいられない",
+  "level": "N2",
+  "meaning": "ne pas pouvoir s'empêcher de",
+  "construction": "verbe en ない, sans ない + ずにはいられない (する : せずに)",
+  "explanation": "L'envie ou l'émotion est trop forte.",
+  "trap": "〜ないではいられない a le même sens, en plus parlé.",
+  "close": [
+   "te-tamaranai",
+   "zu-ni-wa-okanai"
+  ],
+  "examples": [
+   {
+    "ja": "笑わずにはいられない。",
+    "fr": "On ne peut pas s'empêcher de rire."
+   },
+   {
+    "ja": "一言言わずにはいられなかった。",
+    "fr": "Je n'ai pas pu m'empêcher de dire un mot."
+   }
+  ],
+  "patterns": [
+   "ず に は{助詞} い|居 られ",
+   "ない で は{助詞} い|居 られ"
+  ],
+  "avoided": [
+   "何も食べずに寝た。"
+  ]
+ },
+ {
+  "id": "hanmen",
+  "title": "〜反面",
+  "level": "N2",
+  "meaning": "mais d'un autre côté",
+  "construction": "phrase simple + 反面 ; adjectif en な + な",
+  "explanation": "Deux faces opposées d'une même chose.",
+  "trap": "S'écrit aussi 半面.",
+  "close": [
+   "ippou-de"
+  ],
+  "examples": [
+   {
+    "ja": "この材料は軽い反面、傷つきやすい。",
+    "fr": "Ce matériau est léger, mais il se raye facilement."
+   },
+   {
+    "ja": "便利な反面、危険もある。",
+    "fr": "C'est pratique, mais il y a aussi des dangers."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形|形容詞:連体形}/な) 反面|半面"
+  ],
+  "avoided": [
+   "壁の反面を塗る。"
+  ]
+ },
+ {
+  "id": "wari-ni",
+  "title": "〜わりに",
+  "level": "N2",
+  "meaning": "pour, étant donné",
+  "construction": "verbe ou adjectif en い, forme simple + わりに ; adjectif en な + なわりに ; nom + のわりに",
+  "explanation": "Le résultat surprend par rapport à ce qu'on attendrait.",
+  "trap": "割に seul, « assez », est un adverbe.",
+  "close": [
+   "noni",
+   "ni-shite-wa"
+  ],
+  "examples": [
+   {
+    "ja": "値段のわりに、よく出来ている。",
+    "fr": "C'est bien fait pour le prix."
+   },
+   {
+    "ja": "よく食べる割に、太らない。",
+    "fr": "Pour quelqu'un qui mange beaucoup, il ne grossit pas."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形|形容詞:連体形}/の{助詞}/な) わり|割|割り に{助詞|助動詞}"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "ni-shite-wa",
+  "title": "〜にしては",
+  "level": "N2",
+  "meaning": "pour (un…), compte tenu de",
+  "construction": "nom ou phrase simple + にしては",
+  "explanation": "Un fait précis rend le résultat inattendu.",
+  "trap": "〜わりに accepte une idée vague ; 〜にしては veut un fait précis.",
+  "close": [
+   "wari-ni"
+  ],
+  "examples": [
+   {
+    "ja": "子供にしては字が上手だ。",
+    "fr": "Il écrit bien pour un enfant."
+   },
+   {
+    "ja": "初めて作ったにしては、よくできた。",
+    "fr": "C'est réussi pour une première fois."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} し<為る> て は{助詞} !どう|いけ|なら|成ら|いか"
+  ],
+  "avoided": [
+   "壁を白にしてはどうか。"
+  ]
+ },
+ {
+  "id": "dake-ni",
+  "title": "〜だけに・〜だけあって",
+  "level": "N2",
+  "meaning": "justement parce que",
+  "construction": "nom ou phrase simple + だけに ou だけあって",
+  "explanation": "La qualité ou la situation explique bien le résultat.",
+  "trap": "〜だけあって confirme ce qu'on attendait, souvent avec admiration, mais pas toujours : 人気店だけあって、待ち時間が長い.",
+  "close": [
+   "dake",
+   "kara"
+  ],
+  "examples": [
+   {
+    "ja": "専門家だけあって、詳しい。",
+    "fr": "Il s'y connaît, on voit que c'est un spécialiste."
+   },
+   {
+    "ja": "期待していただけに、残念だ。",
+    "fr": "J'y comptais, alors je suis d'autant plus déçu."
+   }
+  ],
+  "patterns": [
+   "だけ{助詞} あっ て",
+   "({動詞:連体形|助動詞:連体形|形容詞:連体形}) だけ{助詞} に"
+  ],
+  "avoided": [
+   "君だけに話す。"
+  ]
+ },
+ {
+  "id": "bakari-ka",
+  "title": "〜ばかりか",
+  "level": "N2",
+  "meaning": "non seulement… mais aussi",
+  "construction": "nom ou phrase simple + ばかりか ou ばかりでなく",
+  "explanation": "Ajoute un fait plus fort encore.",
+  "trap": "Même construction que 〜だけでなく, en plus écrit.",
+  "close": [
+   "dake-de-naku",
+   "ue-ni",
+   "nomi-narazu"
+  ],
+  "examples": [
+   {
+    "ja": "雨ばかりか、風も強くなった。",
+    "fr": "Non seulement il pleut, mais le vent s'est levé."
+   },
+   {
+    "ja": "安いばかりでなく、長持ちする。",
+    "fr": "Ce n'est pas seulement bon marché, ça dure aussi."
+   }
+  ],
+  "patterns": [
+   "ばかり{助詞} か",
+   "ばかり{助詞} で なく",
+   "ばかり{助詞} で は なく"
+  ],
+  "avoided": [
+   "肉ばかり食べる。"
+  ]
+ },
+ {
+  "id": "bakari-ni",
+  "title": "〜ばかりに",
+  "level": "N2",
+  "meaning": "tout ça parce que",
+  "construction": "verbe ou adjectif en い, forme simple + ばかりに ; adjectif en な + な ; nom + である",
+  "explanation": "Une petite cause a un mauvais résultat, et on le regrette.",
+  "trap": "S'emploie toujours avec un résultat fâcheux.",
+  "close": [
+   "sei-de",
+   "ta-bakari"
+  ],
+  "examples": [
+   {
+    "ja": "鍵を忘れたばかりに、家に入れなかった。",
+    "fr": "Tout ça parce que j'avais oublié la clé, je n'ai pas pu rentrer."
+   },
+   {
+    "ja": "うそをついたばかりに、信用を失った。",
+    "fr": "Pour un mensonge, il a perdu la confiance de tous."
+   }
+  ],
+  "patterns": [
+   "(た|だ<た>/ない) ばかり{助詞} に"
+  ],
+  "avoided": [
+   "着いたばかりだ。"
+  ]
+ },
+ {
+  "id": "nomi-narazu",
+  "title": "〜のみならず",
+  "level": "N2",
+  "meaning": "non seulement… mais aussi",
+  "construction": "nom ou phrase simple + のみならず",
+  "explanation": "Forme écrite de 〜だけでなく.",
+  "trap": "のみ seul veut dire « seulement ».",
+  "close": [
+   "dake-de-naku",
+   "bakari-ka",
+   "nomi"
+  ],
+  "examples": [
+   {
+    "ja": "国内のみならず、海外でも売れている。",
+    "fr": "Cela se vend non seulement au Japon, mais aussi à l'étranger."
+   },
+   {
+    "ja": "学生のみならず、教師も参加した。",
+    "fr": "Les étudiants ont participé, et les professeurs aussi."
+   }
+  ],
+  "patterns": [
+   "のみ{助詞} なら ず",
+   "のみ{助詞} で なく"
+  ],
+  "avoided": [
+   "会員のみ利用できる。"
+  ]
+ },
+ {
+  "id": "nomi",
+  "title": "〜のみ",
+  "level": "N2",
+  "meaning": "seulement (écrit)",
+  "construction": "nom ou verbe au dictionnaire + のみ",
+  "explanation": "Équivalent écrit de だけ : panneaux, notices, règles.",
+  "trap": "のみ, l'outil, est le « ciseau à bois » : 鑿.",
+  "close": [
+   "dake",
+   "nomi-narazu"
+  ],
+  "examples": [
+   {
+    "ja": "会員のみ利用できる。",
+    "fr": "Réservé aux membres."
+   },
+   {
+    "ja": "あとは待つのみだ。",
+    "fr": "Il ne reste plus qu'à attendre."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉|動詞:連体形}) のみ{助詞} !なら|で"
+  ],
+  "avoided": [
+   "水を飲みたい。"
+  ]
+ },
+ {
+  "id": "to-shite-wa",
+  "title": "〜としては",
+  "level": "N2",
+  "meaning": "en tant que, pour ma part",
+  "construction": "nom + としては",
+  "explanation": "Donne le point de vue de quelqu'un, ou compare à la norme.",
+  "trap": "〜にしては marque la surprise.",
+  "close": [
+   "to-shite",
+   "ni-shite-wa"
+  ],
+  "examples": [
+   {
+    "ja": "私としては、賛成できない。",
+    "fr": "Pour ma part, je ne peux pas approuver."
+   },
+   {
+    "ja": "材料としては安いほうだ。",
+    "fr": "Comme matériau, c'est plutôt bon marché."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}) と{助詞} し<為る> て は{助詞} !いけ|なら"
+  ],
+  "avoided": [
+   "帰ろうとしてはいけない。"
+  ]
+ },
+ {
+  "id": "to-iu-mono-dewa-nai",
+  "title": "〜というものではない",
+  "level": "N2",
+  "meaning": "il ne suffit pas de, ce n'est pas",
+  "construction": "phrase simple + というものではない",
+  "explanation": "Corrige une idée reçue.",
+  "trap": "Souvent avec 〜ば : « ce n'est pas parce qu'on… que ça va ».",
+  "close": [
+   "wake-dewa-nai",
+   "kara-to-itte"
+  ],
+  "examples": [
+   {
+    "ja": "早ければいいというものではない。",
+    "fr": "Il ne suffit pas d'aller vite."
+   },
+   {
+    "ja": "お金があれば幸せになれるというものではない。",
+    "fr": "L'argent ne suffit pas à rendre heureux."
+   }
+  ],
+  "patterns": [
+   "と{助詞} いう もの|物 で は{助詞}",
+   "と{助詞} いう もの|物 でも ない"
+  ],
+  "avoided": [
+   "愛というものは難しい。"
+  ]
+ },
+ {
+  "id": "mono-nara",
+  "title": "〜ものなら",
+  "level": "N2",
+  "meaning": "si seulement je pouvais",
+  "construction": "verbe de possibilité + ものなら",
+  "explanation": "Avec un verbe de possibilité : souhait difficile à réaliser, ou défi. Avec une forme volitive : conséquence grave, 遅れようものなら、大変だ.",
+  "trap": "できるものなら est l'emploi le plus courant.",
+  "close": [
+   "nara"
+  ],
+  "examples": [
+   {
+    "ja": "行けるものなら、行きたい。",
+    "fr": "Si seulement je pouvais y aller."
+   },
+   {
+    "ja": "やれるものなら、やってみろ。",
+    "fr": "Fais-le donc, si tu en es capable."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形}) もの|物 なら"
+  ],
+  "avoided": [
+   "新しい物なら買う。"
+  ]
+ },
+ {
+  "id": "mono-dakara",
+  "title": "〜ものだから",
+  "level": "N2",
+  "meaning": "c'est que, parce que (excuse)",
+  "construction": "forme simple + ものだから (oral : もんだから) ; nom ou adjectif en な + なものだから",
+  "explanation": "Justifie sa conduite, à l'oral.",
+  "trap": "À l'écrit technique, préférer 〜ため.",
+  "close": [
+   "node",
+   "no-da"
+  ],
+  "examples": [
+   {
+    "ja": "道が混んでいたものだから、遅れました。",
+    "fr": "C'est qu'il y avait des bouchons, d'où mon retard."
+   },
+   {
+    "ja": "初めてだったものですから、よく分かりませんでした。",
+    "fr": "C'était la première fois, alors je n'ai pas bien compris."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形|形容詞:連体形}/な) もの|もん だ|です から"
+  ],
+  "avoided": [
+   "これは古い物だ。"
+  ]
+ },
+ {
+  "id": "koto-da",
+  "title": "〜ことだ",
+  "level": "N2",
+  "meaning": "il faut, le mieux est de",
+  "construction": "verbe au dictionnaire ou en ない + ことだ",
+  "explanation": "Conseil ou avertissement, sur un ton de supérieur.",
+  "trap": "Dans une définition, ことだ veut dire « c'est le fait de ».",
+  "close": [
+   "mono-da",
+   "hou-ga-ii"
+  ],
+  "examples": [
+   {
+    "ja": "上手になりたければ、練習することだ。",
+    "fr": "Si tu veux progresser, il faut t'entraîner."
+   },
+   {
+    "ja": "無理をしないことです。",
+    "fr": "Le mieux est de ne pas forcer."
+   }
+  ],
+  "patterns": [],
+  "avoided": [
+   "昨日のことだ。"
+  ]
+ },
+ {
+  "id": "koto-ni",
+  "title": "〜ことに",
+  "level": "N2",
+  "meaning": "chose… (sentiment)",
+  "construction": "adjectif ou verbe en た + ことに",
+  "explanation": "Annonce le sentiment avant le fait.",
+  "trap": "À ne pas confondre avec 〜ごとに, « chaque ».",
+  "close": [
+   "koto-kara"
+  ],
+  "examples": [
+   {
+    "ja": "驚いたことに、誰も知らなかった。",
+    "fr": "Chose étonnante, personne n'était au courant."
+   },
+   {
+    "ja": "残念なことに、中止になった。",
+    "fr": "Malheureusement, c'est annulé."
+   }
+  ],
+  "patterns": [
+   "(驚い|困っ|残念|幸い|不思議|面白い|悲しい|うれしい|嬉しい|ありがたい) ?た|な|だ こと に{助詞|助動詞} !<為る|成る>"
+  ],
+  "avoided": [
+   "行くことにする。"
+  ]
+ },
+ {
+  "id": "eru",
+  "title": "〜得る・〜得ない",
+  "level": "N2",
+  "meaning": "pouvoir se produire",
+  "construction": "verbe en ます, sans ます + 得る ou 得ない",
+  "explanation": "Possibilité objective. Se lit える ou うる ; la négation, えない.",
+  "trap": "Ne dit pas une capacité personnelle : pour cela, 〜ことができる.",
+  "close": [
+   "kanousei-ga-aru",
+   "koto-ga-dekiru"
+  ],
+  "examples": [
+   {
+    "ja": "事故は誰にでも起こり得る。",
+    "fr": "Un accident peut arriver à tout le monde."
+   },
+   {
+    "ja": "それはあり得ない話だ。",
+    "fr": "C'est une histoire impossible."
+   }
+  ],
+  "patterns": [
+   "({動詞:連用形}) 得る|得|うる|える<得る>"
+  ],
+  "avoided": [
+   "許可を得る。"
+  ]
+ },
+ {
+  "id": "te-wa-irarenai",
+  "title": "〜てはいられない",
+  "level": "N2",
+  "meaning": "ne pas pouvoir rester à",
+  "construction": "verbe en て + はいられない",
+  "explanation": "L'urgence empêche de continuer ainsi.",
+  "trap": "ずにはいられない veut dire « ne pas pouvoir s'empêcher de ».",
+  "close": [
+   "wake-ni-wa-ikanai",
+   "zu-ni-wa-irarenai"
+  ],
+  "examples": [
+   {
+    "ja": "のんびりしてはいられない。",
+    "fr": "On ne peut pas se permettre de traîner."
+   },
+   {
+    "ja": "もう待ってはいられない。",
+    "fr": "Je ne peux plus attendre."
+   }
+  ],
+  "patterns": [
+   "て|で{助詞-接続助詞} は{助詞} い|居 られ"
+  ],
+  "avoided": [
+   "笑わずにはいられない。"
+  ]
+ },
+ {
+  "id": "shidai",
+  "title": "〜次第",
+  "level": "N2",
+  "meaning": "dès que",
+  "construction": "verbe en ます, sans ます, ou nom + 次第",
+  "explanation": "On fera la suite aussitôt. Formel, courant au travail.",
+  "trap": "Pour une suite prévue déjà faite, on emploie 〜てすぐ : 着いてすぐ連絡した. 〜たとたん introduit plutôt une surprise.",
+  "close": [
+   "tatan",
+   "shidai-de"
+  ],
+  "examples": [
+   {
+    "ja": "分かり次第、連絡します。",
+    "fr": "Je vous préviens dès que je sais."
+   },
+   {
+    "ja": "雨がやみ次第、始める。",
+    "fr": "On commence dès que la pluie s'arrête."
+   }
+  ],
+  "patterns": [
+   "({動詞:連用形}/やみ|止み) 次第|しだい{接尾辞|名詞} !で|だ|に"
+  ],
+  "avoided": [
+   "考え方次第で変わる。"
+  ]
+ },
+ {
+  "id": "shidai-de",
+  "title": "〜次第で",
+  "level": "N2",
+  "meaning": "selon, cela dépend de",
+  "construction": "nom + 次第で, 次第では ou 次第だ",
+  "explanation": "Le résultat dépend entièrement de cet élément.",
+  "trap": "Après un verbe en ます, sans ます, 次第 veut dire « dès que » : 分かり次第.",
+  "close": [
+   "shidai",
+   "ni-yotte",
+   "ikan"
+  ],
+  "examples": [
+   {
+    "ja": "天気次第で、予定を変える。",
+    "fr": "On change le programme selon le temps."
+   },
+   {
+    "ja": "成功は努力次第だ。",
+    "fr": "Le succès dépend de tes efforts."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞}) 次第|しだい で|だ|です"
+  ],
+  "avoided": [
+   "分かり次第連絡する。"
+  ]
+ },
+ {
+  "id": "ippou-da",
+  "title": "〜一方だ",
+  "level": "N2",
+  "meaning": "ne cesser de",
+  "construction": "verbe au dictionnaire + 一方だ",
+  "explanation": "Un changement continue dans le même sens, souvent mauvais.",
+  "trap": "一方で, en milieu de phrase, oppose deux faits.",
+  "close": [
+   "ippou-de",
+   "te-iku"
+  ],
+  "examples": [
+   {
+    "ja": "物価は上がる一方だ。",
+    "fr": "Les prix ne cessent de monter."
+   },
+   {
+    "ja": "体重が増える一方です。",
+    "fr": "Je n'arrête pas de prendre du poids."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形}) 一方 だ|です|で (。)",
+   "({動詞:連体形}) 一方 だ|です"
+  ],
+  "avoided": [
+   "一方で、反対の声もある。"
+  ]
+ },
+ {
+  "id": "oyobi",
+  "title": "及び",
+  "level": "N2",
+  "meaning": "et, ainsi que (texte officiel)",
+  "construction": "nom + 及び + nom",
+  "explanation": "Relie des éléments dans une loi, une notice ou un manuel. Se lit および.",
+  "trap": "Dans une loi, 並びに relie de plus grands groupes que 及び.",
+  "close": [
+   "matawa",
+   "ya-nado"
+  ],
+  "examples": [
+   {
+    "ja": "氏名及び住所を書く。",
+    "fr": "Écrivez vos nom et adresse."
+   },
+   {
+    "ja": "壁および天井を塗る。",
+    "fr": "On peint les murs et le plafond."
+   }
+  ],
+  "patterns": [
+   "及び|および{接続詞}"
+  ],
+  "avoided": [
+   "影響が全体に及ぶ。"
+  ]
+ },
+ {
+  "id": "matawa",
+  "title": "又は・もしくは",
+  "level": "N2",
+  "meaning": "ou, ou bien (texte officiel)",
+  "construction": "nom + 又は + nom",
+  "explanation": "Propose un choix. Se lit または. もしくは est encore plus formel.",
+  "trap": "Dans une loi, 若しくは relie les plus petits groupes, 又は les plus grands.",
+  "close": [
+   "oyobi"
+  ],
+  "examples": [
+   {
+    "ja": "電話またはメールで連絡する。",
+    "fr": "On prévient par téléphone ou par courriel."
+   },
+   {
+    "ja": "木材又は金属を使用する。",
+    "fr": "On utilise du bois ou du métal."
+   }
+  ],
+  "patterns": [
+   "又は|または|もしくは|若しくは{接続詞}",
+   "又|また は{助詞}",
+   "もし く は"
+  ],
+  "avoided": [
+   "また来ます。"
+  ]
+ },
+ {
+  "id": "to-suru",
+  "title": "〜とする",
+  "level": "N2",
+  "meaning": "poser que, fixer à",
+  "construction": "nom ou phrase simple + とする",
+  "explanation": "Définit une règle, une valeur ou une hypothèse. Fréquent dans les normes.",
+  "trap": "Après une forme volitive, とする veut dire « essayer de ».",
+  "close": [
+   "to-sareru",
+   "to-shitara",
+   "you-to-suru"
+  ],
+  "examples": [
+   {
+    "ja": "幅は九十センチ以上とする。",
+    "fr": "La largeur sera d'au moins quatre-vingt-dix centimètres."
+   },
+   {
+    "ja": "一辺の長さをAとする。",
+    "fr": "Soit A la longueur d'un côté."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|記号}) と{助詞} する $",
+   "({名詞|接尾辞|記号}) と{助詞} する (。)"
+  ],
+  "avoided": [
+   "帰ろうとする。"
+  ]
+ },
+ {
+  "id": "to-sareru",
+  "title": "〜とされる",
+  "level": "N2",
+  "meaning": "être considéré comme",
+  "construction": "nom ou phrase simple + とされる ou とされている",
+  "explanation": "Rapporte une règle ou une opinion admise, sans dire par qui.",
+  "trap": "Plus neutre que 〜と言われている, « on dit que ».",
+  "close": [
+   "to-suru",
+   "ukemi"
+  ],
+  "examples": [
+   {
+    "ja": "この形が最も安全とされている。",
+    "fr": "Cette forme est considérée comme la plus sûre."
+   },
+   {
+    "ja": "換気が必要とされる。",
+    "fr": "Une ventilation est jugée nécessaire."
+   }
+  ],
+  "patterns": [
+   "と{助詞} さ<為る> れ|れる"
+  ],
+  "avoided": [
+   "足を踏まれる。"
+  ]
+ },
+ {
   "id": "beku",
   "title": "〜べく",
   "level": "N1",
@@ -2563,6 +8175,1218 @@
   ],
   "avoided": [
    "時間が足りない。"
+  ]
+ },
+ {
+  "id": "sura",
+  "title": "〜すら",
+  "level": "N1",
+  "meaning": "même (écrit)",
+  "construction": "nom + すら",
+  "explanation": "Comme さえ, en plus soutenu, presque toujours dans un sens négatif.",
+  "trap": "Ne s'emploie pas avec ば pour dire « il suffit ».",
+  "close": [
+   "sae"
+  ],
+  "examples": [
+   {
+    "ja": "名前すら書けない。",
+    "fr": "Il ne sait même pas écrire son nom."
+   },
+   {
+    "ja": "専門家ですら間違える。",
+    "fr": "Même les spécialistes se trompent."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|代名詞|補助記号-括弧閉}/で|に) すら{助詞}"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "mono-to-suru",
+  "title": "〜ものとする",
+  "level": "N1",
+  "meaning": "il est entendu que (règle)",
+  "construction": "verbe au dictionnaire + ものとする",
+  "explanation": "Dans un contrat, une loi ou une norme, fixe une règle, une condition ou une obligation.",
+  "trap": "〜ことにする exprime une décision ; 〜ものとする énonce ce qui est convenu ou prescrit.",
+  "close": [
+   "to-suru",
+   "koto-ni-suru"
+  ],
+  "examples": [
+   {
+    "ja": "費用は借主が負担するものとする。",
+    "fr": "Les frais sont à la charge du locataire."
+   },
+   {
+    "ja": "契約は一年間有効であるものとする。",
+    "fr": "Le contrat est réputé valable un an."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形}/ある/ない) もの と{助詞} する|し"
+  ],
+  "avoided": [
+   "新しい物とする。"
+  ]
+ },
+ {
+  "id": "wo-motte",
+  "title": "〜をもって",
+  "level": "N1",
+  "meaning": "au moyen de, à compter de",
+  "construction": "nom + をもって",
+  "explanation": "Très formel. Le moyen employé, ou la date où une chose finit ou commence.",
+  "trap": "持って, « en tenant », s'écrit avec un autre kanji.",
+  "close": [
+   "ni-yotte",
+   "wo-mochiite"
+  ],
+  "examples": [
+   {
+    "ja": "本日をもって、閉店いたします。",
+    "fr": "Nous fermons définitivement à compter de ce jour."
+   },
+   {
+    "ja": "書面を以て通知する。",
+    "fr": "On notifie par écrit."
+   }
+  ],
+  "patterns": [
+   "~興味|関心|自信|余裕|責任|意味|意識|疑問|誇り|確信|勇気|希望|夢|力|目的|幅 を{助詞} もっ|以っ|以 て !いる|い|おり|おら",
+   "を{助詞} もって|以て"
+  ],
+  "avoided": [
+   "傘を持って出かける。"
+  ]
+ },
+ {
+  "id": "to-atte",
+  "title": "〜とあって",
+  "level": "N1",
+  "meaning": "du fait que (situation spéciale)",
+  "construction": "nom ou phrase simple + とあって",
+  "explanation": "Une circonstance particulière explique ce qu'on observe. Style des journaux.",
+  "trap": "Ne s'emploie pas pour ses propres raisons.",
+  "close": [
+   "dake-ni",
+   "node"
+  ],
+  "examples": [
+   {
+    "ja": "連休とあって、道が混んでいる。",
+    "fr": "Avec le long week-end, les routes sont encombrées."
+   },
+   {
+    "ja": "初めての公演とあって、客が大勢来た。",
+    "fr": "Comme c'était la première représentation, le public est venu nombreux."
+   }
+  ],
+  "patterns": [
+   "と{助詞} あっ<有る> て !は"
+  ],
+  "avoided": [
+   "先生と会って話す。"
+  ]
+ },
+ {
+  "id": "to-areba",
+  "title": "〜とあれば",
+  "level": "N1",
+  "meaning": "s'il s'agit de, si c'est pour",
+  "construction": "nom ou phrase simple + とあれば",
+  "explanation": "Dans ce cas particulier, on est prêt à tout.",
+  "trap": "〜ためとあれば est l'emploi typique.",
+  "close": [
+   "nara"
+  ],
+  "examples": [
+   {
+    "ja": "子供のためとあれば、何でもする。",
+    "fr": "S'il s'agit de mes enfants, je suis prêt à tout."
+   },
+   {
+    "ja": "必要とあれば、すぐ行く。",
+    "fr": "Si c'est nécessaire, j'y vais tout de suite."
+   }
+  ],
+  "patterns": [
+   "と{助詞} あれ<有る> ば"
+  ],
+  "avoided": [
+   "時間があれば行く。"
+  ]
+ },
+ {
+  "id": "nakushite",
+  "title": "〜なくして(は)",
+  "level": "N1",
+  "meaning": "sans… (impossible)",
+  "construction": "nom + なくして (は) + négation",
+  "explanation": "Sans cet élément, rien n'est possible. Soutenu.",
+  "trap": "無くして peut aussi vouloir dire « en perdant » : 財布を無くして.",
+  "close": [
+   "nashi-ni"
+  ],
+  "examples": [
+   {
+    "ja": "努力なくして成功はない。",
+    "fr": "Pas de succès sans efforts."
+   },
+   {
+    "ja": "信頼なくしては、協力できない。",
+    "fr": "Sans confiance, on ne peut pas coopérer."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞}) なく|無く し て"
+  ],
+  "avoided": [
+   "財布をなくして困った。"
+  ]
+ },
+ {
+  "id": "nashi-ni",
+  "title": "〜なしに",
+  "level": "N1",
+  "meaning": "sans",
+  "construction": "nom + なしに ; verbe au dictionnaire + ことなしに",
+  "explanation": "Sans faire ou sans avoir quelque chose. Écrit.",
+  "trap": "À l'oral : 〜なしで.",
+  "close": [
+   "koto-naku",
+   "nakushite",
+   "nuki-de"
+  ],
+  "examples": [
+   {
+    "ja": "許可なしに入ってはいけない。",
+    "fr": "Il est interdit d'entrer sans autorisation."
+   },
+   {
+    "ja": "断りなしに休んだ。",
+    "fr": "Il s'est absenté sans prévenir."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞|動詞:連用形}) なし|無し に"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "nari",
+  "title": "〜なり",
+  "level": "N1",
+  "meaning": "aussitôt que",
+  "construction": "verbe au dictionnaire + なり",
+  "explanation": "Juste après une action, quelqu'un fait une chose inattendue.",
+  "trap": "Sujet à la troisième personne. AなりBなり veut dire « A, ou bien B ».",
+  "close": [
+   "ga-hayai-ka",
+   "ya-ina-ya",
+   "tatan"
+  ],
+  "examples": [
+   {
+    "ja": "部屋に入るなり、泣き出した。",
+    "fr": "À peine entré dans la pièce, il a fondu en larmes."
+   },
+   {
+    "ja": "一口食べるなり、吐き出した。",
+    "fr": "Il a recraché dès la première bouchée."
+   }
+  ],
+  "patterns": [
+   "({動詞:終止形|動詞:連体形}) なり{助詞} (、)"
+  ],
+  "avoided": [
+   "自分なりに考える。"
+  ]
+ },
+ {
+  "id": "ga-hayai-ka",
+  "title": "〜が早いか",
+  "level": "N1",
+  "meaning": "à peine… que",
+  "construction": "verbe au dictionnaire + が早いか",
+  "explanation": "Deux actions s'enchaînent presque sans délai. Littéraire.",
+  "trap": "Décrit un fait constaté, pas un ordre ni un projet.",
+  "close": [
+   "ya-ina-ya",
+   "nari",
+   "tatan"
+  ],
+  "examples": [
+   {
+    "ja": "ベルが鳴るが早いか、教室を飛び出した。",
+    "fr": "À peine la cloche avait-elle sonné qu'il a filé de la classe."
+   },
+   {
+    "ja": "座るが早いか、食べ始めた。",
+    "fr": "À peine assis, il s'est mis à manger."
+   }
+  ],
+  "patterns": [
+   "({動詞:終止形|動詞:連体形}) が{助詞} 早い|はやい か"
+  ],
+  "avoided": [
+   "電車のほうが早い。"
+  ]
+ },
+ {
+  "id": "soba-kara",
+  "title": "〜そばから",
+  "level": "N1",
+  "meaning": "à mesure que… aussitôt",
+  "construction": "verbe au dictionnaire ou en た + そばから",
+  "explanation": "Dès qu'on fait une chose, elle est défaite. Cela se répète.",
+  "trap": "そば seul veut dire « à côté ».",
+  "close": [
+   "tatan"
+  ],
+  "examples": [
+   {
+    "ja": "習うそばから忘れてしまう。",
+    "fr": "J'oublie à mesure que j'apprends."
+   },
+   {
+    "ja": "片付けるそばから、子供が散らかす。",
+    "fr": "Chaque fois que je range, les enfants remettent aussitôt tout en désordre."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形}/た) そば|側|傍 から"
+  ],
+  "avoided": [
+   "窓のそばから離れる。"
+  ]
+ },
+ {
+  "id": "gatera",
+  "title": "〜がてら",
+  "level": "N1",
+  "meaning": "tout en, par la même occasion",
+  "construction": "nom ou verbe en ます, sans ます + がてら",
+  "explanation": "Une seule sortie sert à deux choses.",
+  "trap": "Souvent avec 散歩 ou 買い物.",
+  "close": [
+   "tsuide-ni",
+   "katawara"
+  ],
+  "examples": [
+   {
+    "ja": "散歩がてら、パンを買う。",
+    "fr": "J'achète du pain en me promenant."
+   },
+   {
+    "ja": "運動しがてら、駅まで歩く。",
+    "fr": "Je marche jusqu'à la gare, ça me fait de l'exercice."
+   }
+  ],
+  "patterns": [
+   "がてら"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "katawara",
+  "title": "〜かたわら",
+  "level": "N1",
+  "meaning": "à côté de (son activité)",
+  "construction": "verbe au dictionnaire, ou nom + の + かたわら",
+  "explanation": "Une deuxième activité menée en plus de la principale, sur la durée.",
+  "trap": "Pour deux gestes en même temps : 〜ながら.",
+  "close": [
+   "nagara",
+   "gatera"
+  ],
+  "examples": [
+   {
+    "ja": "会社に勤めるかたわら、小説を書いている。",
+    "fr": "Il écrit des romans à côté de son emploi."
+   },
+   {
+    "ja": "農業のかたわら、店を開いた。",
+    "fr": "Tout en restant agriculteur, il a ouvert un magasin."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形}/の{助詞}) かたわら|傍ら !に|で"
+  ],
+  "avoided": [
+   "道の傍らに花が咲く。"
+  ]
+ },
+ {
+  "id": "to-wa-ie",
+  "title": "〜とはいえ",
+  "level": "N1",
+  "meaning": "bien que, cela dit",
+  "construction": "nom ou phrase simple + とはいえ",
+  "explanation": "On admet un fait, puis on le nuance. Écrit.",
+  "trap": "Peut ouvrir une phrase : とはいえ、….",
+  "close": [
+   "to-itte-mo",
+   "to-iedomo"
+  ],
+  "examples": [
+   {
+    "ja": "春とはいえ、まだ寒い。",
+    "fr": "C'est le printemps, mais il fait encore froid."
+   },
+   {
+    "ja": "新しいとはいえ、故障もある。",
+    "fr": "C'est neuf, mais il y a quand même des pannes."
+   }
+  ],
+  "patterns": [
+   "と{助詞} は{助詞} いえ|言え|云え !ない|なかっ|なく|なけれ|ませ|ます|ば|まい|よう|そう|た|る|ず"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "to-iedomo",
+  "title": "〜といえども",
+  "level": "N1",
+  "meaning": "même, fût-ce",
+  "construction": "nom + といえども",
+  "explanation": "Même ce cas extrême ne fait pas exception. Très soutenu.",
+  "trap": "Se lit といえども ; ancien 言えども.",
+  "close": [
+   "to-wa-ie",
+   "sae"
+  ],
+  "examples": [
+   {
+    "ja": "専門家といえども、間違えることがある。",
+    "fr": "Même un spécialiste peut se tromper."
+   },
+   {
+    "ja": "一円といえども、無駄にしない。",
+    "fr": "On ne gaspille pas, fût-ce un yen."
+   }
+  ],
+  "patterns": [
+   "と{助詞} いえ|言え|雖 ども|ど"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "ba-koso",
+  "title": "〜ばこそ",
+  "level": "N1",
+  "meaning": "c'est justement parce que",
+  "construction": "forme en ば + こそ",
+  "explanation": "Insiste sur la vraie raison, positive. Soutenu.",
+  "trap": "Plus courant : 〜からこそ.",
+  "close": [
+   "koso",
+   "ba"
+  ],
+  "examples": [
+   {
+    "ja": "あなたを思えばこそ、注意するのだ。",
+    "fr": "C'est justement parce que je tiens à toi que je te fais la remarque."
+   },
+   {
+    "ja": "健康であればこそ、働ける。",
+    "fr": "C'est grâce à la santé qu'on peut travailler."
+   }
+  ],
+  "patterns": [
+   "{動詞:仮定形|形容詞:仮定形|助動詞:仮定形} ば こそ"
+  ],
+  "avoided": [
+   "今年こそ勝つ。"
+  ]
+ },
+ {
+  "id": "nari-ni",
+  "title": "〜なりに",
+  "level": "N1",
+  "meaning": "à sa façon",
+  "construction": "nom ou adjectif + なりに ou なりの + nom",
+  "explanation": "Selon ses propres moyens, même limités.",
+  "trap": "Pour soi, c'est modeste ; pour un supérieur, c'est impoli.",
+  "close": [
+   "ni-shite-wa"
+  ],
+  "examples": [
+   {
+    "ja": "自分なりに考えた。",
+    "fr": "J'y ai réfléchi à ma façon."
+   },
+   {
+    "ja": "子供には子供なりの悩みがある。",
+    "fr": "Les enfants ont leurs soucis d'enfants."
+   }
+  ],
+  "patterns": [
+   "({名詞|代名詞|接尾辞}) なり{接尾辞|助詞} に|の"
+  ],
+  "avoided": [
+   "雨になりに来た。"
+  ]
+ },
+ {
+  "id": "ni-itaru",
+  "title": "〜に至る",
+  "level": "N1",
+  "meaning": "aboutir à, jusqu'à",
+  "construction": "nom ou verbe au dictionnaire + に至る, に至るまで ou に至って",
+  "explanation": "Un long processus mène à un point, ou une étendue va très loin.",
+  "trap": "Se lit いたる. に至っては signale le cas le plus extrême.",
+  "close": [
+   "ni-watatte",
+   "kara-made"
+  ],
+  "examples": [
+   {
+    "ja": "事故に至る原因を調べる。",
+    "fr": "On étudie les causes qui mènent à l'accident."
+   },
+   {
+    "ja": "床から天井に至るまで、木でできている。",
+    "fr": "Tout est en bois, du sol jusqu'au plafond."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 至る|至っ|至り|至ら|いたる<至る>"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "ni-todomarazu",
+  "title": "〜にとどまらず",
+  "level": "N1",
+  "meaning": "sans se limiter à",
+  "construction": "nom ou verbe au dictionnaire + にとどまらず",
+  "explanation": "La chose dépasse un premier cadre.",
+  "trap": "とどまる veut dire « rester, s'arrêter ».",
+  "close": [
+   "ni-kagirazu",
+   "nomi-narazu"
+  ],
+  "examples": [
+   {
+    "ja": "影響は国内にとどまらず、世界に広がった。",
+    "fr": "L'effet ne s'est pas limité au pays, il s'est étendu au monde."
+   },
+   {
+    "ja": "単なる道具にとどまらず、芸術でもある。",
+    "fr": "Ce n'est pas qu'un outil, c'est aussi de l'art."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} とどまら|留まら|止まら ず"
+  ],
+  "avoided": [
+   "家にとどまる。"
+  ]
+ },
+ {
+  "id": "ni-kakatte-iru",
+  "title": "〜にかかっている",
+  "level": "N1",
+  "meaning": "dépendre de",
+  "construction": "nom + にかかっている",
+  "explanation": "Tout repose sur ce facteur.",
+  "trap": "壁にかかっている veut dire « être accroché au mur ».",
+  "close": [
+   "shidai-de"
+  ],
+  "examples": [
+   {
+    "ja": "成功は君の努力にかかっている。",
+    "fr": "Le succès dépend de tes efforts."
+   },
+   {
+    "ja": "建物の寿命は手入れにかかっている。",
+    "fr": "La durée de vie d'un bâtiment dépend de son entretien."
+   }
+  ],
+  "patterns": [],
+  "avoided": [
+   "絵が壁にかかっている。"
+  ]
+ },
+ {
+  "id": "wo-kawakiri-ni",
+  "title": "〜を皮切りに",
+  "level": "N1",
+  "meaning": "en commençant par",
+  "construction": "nom + を皮切りに",
+  "explanation": "Premier d'une série d'événements qui s'étend.",
+  "trap": "Souvent pour une tournée ou une série d'ouvertures. L'essentiel : le premier événement ouvre une série.",
+  "close": [
+   "wo-hajime",
+   "wo-kikkake-ni"
+  ],
+  "examples": [
+   {
+    "ja": "東京を皮切りに、全国で公演する。",
+    "fr": "Ils jouent dans tout le pays, en commençant par Tokyo."
+   },
+   {
+    "ja": "この店を皮切りとして、十店を開いた。",
+    "fr": "À partir de ce magasin, il en a ouvert dix."
+   }
+  ],
+  "patterns": [
+   "を{助詞} 皮切り に|と"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "wo-kagiri-ni",
+  "title": "〜を限りに",
+  "level": "N1",
+  "meaning": "à partir de… c'est fini",
+  "construction": "nom de date + を限りに",
+  "explanation": "Dernier jour d'une situation.",
+  "trap": "声を限りに veut dire « de toute sa voix ».",
+  "close": [
+   "wo-motte"
+  ],
+  "examples": [
+   {
+    "ja": "今月を限りに、店を閉める。",
+    "fr": "Je ferme le magasin à la fin du mois."
+   },
+   {
+    "ja": "今日を限りに、酒をやめる。",
+    "fr": "À partir d'aujourd'hui, j'arrête l'alcool."
+   }
+  ],
+  "patterns": [
+   "を{助詞} 限り|かぎり に{助詞|助動詞}"
+  ],
+  "avoided": [
+   "数に限りがある。"
+  ]
+ },
+ {
+  "id": "wo-hete",
+  "title": "〜を経て",
+  "level": "N1",
+  "meaning": "après être passé par",
+  "construction": "nom + を経て",
+  "explanation": "Une étape, un lieu ou une durée avant le résultat. Se lit へて.",
+  "trap": "経つ (たつ), « s'écouler », est un autre verbe.",
+  "close": [
+   "wo-tsuujite",
+   "sue-ni"
+  ],
+  "examples": [
+   {
+    "ja": "三年の工事を経て、完成した。",
+    "fr": "L'ouvrage a été achevé après trois ans de travaux."
+   },
+   {
+    "ja": "いくつかの段階を経て、決まる。",
+    "fr": "La décision passe par plusieurs étapes."
+   }
+  ],
+  "patterns": [
+   "を{助詞} 経|へ<経る> て|た"
+  ],
+  "avoided": [
+   "一年が経った。"
+  ]
+ },
+ {
+  "id": "yue-ni",
+  "title": "〜ゆえに",
+  "level": "N1",
+  "meaning": "en raison de",
+  "construction": "nom ou phrase simple + ゆえ (に)",
+  "explanation": "Cause, dans un style soutenu ou logique.",
+  "trap": "Au quotidien, on emploie 〜ため ou 〜から.",
+  "close": [
+   "tame-cause",
+   "node"
+  ],
+  "examples": [
+   {
+    "ja": "若さゆえに、失敗もある。",
+    "fr": "La jeunesse fait qu'on se trompe parfois."
+   },
+   {
+    "ja": "貧しさゆえの犯罪だった。",
+    "fr": "C'était un crime dû à la pauvreté."
+   }
+  ],
+  "patterns": [
+   "ゆえ|故{名詞} に|の|、"
+  ],
+  "avoided": [
+   "故障している。"
+  ]
+ },
+ {
+  "id": "gotoki",
+  "title": "〜ごとく・〜ごとき",
+  "level": "N1",
+  "meaning": "tel que, comme",
+  "construction": "nom + の, ou phrase + (が) + ごとく",
+  "explanation": "Forme ancienne de 〜ように. ごとき précède un nom.",
+  "trap": "私ごとき, « quelqu'un comme moi », est méprisant ou modeste.",
+  "close": [
+   "no-you-ni",
+   "ka-no-you-ni"
+  ],
+  "examples": [
+   {
+    "ja": "風のごとく走り去った。",
+    "fr": "Il a disparu comme le vent."
+   },
+   {
+    "ja": "前に述べたごとく、費用は高い。",
+    "fr": "Comme dit plus haut, le coût est élevé."
+   }
+  ],
+  "patterns": [
+   "ごとく|如く|ごとき|如き|ごとし|如し"
+  ],
+  "avoided": [
+   "部屋ごとに違う。"
+  ]
+ },
+ {
+  "id": "taru",
+  "title": "〜たる(者)",
+  "level": "N1",
+  "meaning": "en tant que, digne de ce titre",
+  "construction": "nom + たる + nom",
+  "explanation": "Une fonction impose une conduite. Soutenu.",
+  "trap": "堂々たる, « majestueux », est un adjectif figé.",
+  "close": [
+   "to-shite",
+   "beki"
+  ],
+  "examples": [
+   {
+    "ja": "教師たる者は、公平であるべきだ。",
+    "fr": "Un enseignant digne de ce nom doit être juste."
+   },
+   {
+    "ja": "親たる者の責任だ。",
+    "fr": "C'est la responsabilité de tout parent."
+   }
+  ],
+  "patterns": [
+   "!主|最 ({名詞|接尾辞|代名詞}) たる{助動詞} 者|もの"
+  ],
+  "avoided": [
+   "足るを知る。"
+  ]
+ },
+ {
+  "id": "tari-tomo",
+  "title": "〜たりとも",
+  "level": "N1",
+  "meaning": "pas même un seul",
+  "construction": "一 + compteur + たりとも + négation",
+  "explanation": "La plus petite quantité est refusée.",
+  "trap": "Toujours avec une négation.",
+  "close": [
+   "sura",
+   "shika-nai"
+  ],
+  "examples": [
+   {
+    "ja": "一秒たりとも無駄にできない。",
+    "fr": "On ne peut pas perdre une seule seconde."
+   },
+   {
+    "ja": "一円たりとも払わない。",
+    "fr": "Je ne paierai pas un seul yen."
+   }
+  ],
+  "patterns": [
+   "({名詞|接尾辞}) たり と も",
+   "({名詞|接尾辞}) たり とも"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "made-mo-nai",
+  "title": "〜までもない",
+  "level": "N1",
+  "meaning": "inutile de",
+  "construction": "verbe au dictionnaire + までもない",
+  "explanation": "C'est si évident ou si simple que ce n'est pas la peine.",
+  "trap": "言うまでもなく, « il va sans dire que », est très courant.",
+  "close": [
+   "koto-wa-nai",
+   "nakute-mo-ii"
+  ],
+  "examples": [
+   {
+    "ja": "言うまでもなく、安全が第一だ。",
+    "fr": "Il va sans dire que la sécurité passe d'abord."
+   },
+   {
+    "ja": "わざわざ行くまでもない。",
+    "fr": "Inutile de se déplacer exprès."
+   }
+  ],
+  "patterns": [
+   "({動詞:終止形|動詞:連体形}) まで も ない|なく|無い"
+  ],
+  "avoided": [
+   "朝まで待つ。"
+  ]
+ },
+ {
+  "id": "kirai-ga-aru",
+  "title": "〜きらいがある",
+  "level": "N1",
+  "meaning": "avoir la fâcheuse tendance à",
+  "construction": "verbe au dictionnaire, ou nom + の + きらいがある",
+  "explanation": "Défaut habituel, dit avec retenue.",
+  "trap": "Rien à voir avec 嫌いだ, « détester ».",
+  "close": [
+   "gachi"
+  ],
+  "examples": [
+   {
+    "ja": "彼は物事を悪く考えるきらいがある。",
+    "fr": "Il a tendance à voir les choses en noir."
+   },
+   {
+    "ja": "若者は結論を急ぐきらいがある。",
+    "fr": "Les jeunes ont tendance à conclure trop vite."
+   }
+  ],
+  "patterns": [
+   "({動詞:連体形|助動詞:連体形}/の{助詞}) きらい|嫌い が{助詞} <有る>"
+  ],
+  "avoided": [
+   "魚が嫌いだ。"
+  ]
+ },
+ {
+  "id": "te-yamanai",
+  "title": "〜てやまない",
+  "level": "N1",
+  "meaning": "ne cesser de (sentiment)",
+  "construction": "verbe en て + やまない",
+  "explanation": "Sentiment profond et durable : souhaiter, aimer, respecter.",
+  "trap": "Seulement avec quelques verbes, comme 願う, 愛する, 期待する.",
+  "close": [
+   "te-tamaranai"
+  ],
+  "examples": [
+   {
+    "ja": "成功を願ってやまない。",
+    "fr": "Je vous souhaite de tout cœur de réussir."
+   },
+   {
+    "ja": "彼が愛してやまない町だ。",
+    "fr": "C'est la ville qu'il aime tant."
+   }
+  ],
+  "patterns": [
+   "て|で{助詞-接続助詞} やま|止ま ない|ぬ"
+  ],
+  "avoided": [
+   "雨がやまない。"
+  ]
+ },
+ {
+  "id": "ni-katakunai",
+  "title": "〜にかたくない",
+  "level": "N1",
+  "meaning": "il est facile d'imaginer, de comprendre",
+  "construction": "nom ou verbe au dictionnaire + にかたくない",
+  "explanation": "On comprend sans peine, même sans l'avoir vécu.",
+  "trap": "Presque toujours avec 想像 ou 理解.",
+  "close": [
+   "gatai"
+  ],
+  "examples": [
+   {
+    "ja": "その苦労は想像に難くない。",
+    "fr": "On imagine sans peine ces difficultés."
+   },
+   {
+    "ja": "両親の喜びは察するにかたくない。",
+    "fr": "On devine aisément la joie des parents."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} <難い|固い|硬い|堅い>{形容詞:連用形} ない|あり"
+  ],
+  "avoided": [
+   "この肉は固くない。"
+  ]
+ },
+ {
+  "id": "ni-tae-nai",
+  "title": "〜に堪えない",
+  "level": "N1",
+  "meaning": "insoutenable ; ressentir très fort",
+  "construction": "verbe au dictionnaire ou nom + に堪えない",
+  "explanation": "Trop pénible à voir ou à entendre. Avec un nom de sentiment, une émotion très forte : 感謝に堪えません.",
+  "trap": "に耐える, « supporter », s'écrit souvent 耐.",
+  "close": [
+   "te-tamaranai",
+   "ni-taru"
+  ],
+  "examples": [
+   {
+    "ja": "見るに堪えない事故だった。",
+    "fr": "C'était un accident insoutenable à voir."
+   },
+   {
+    "ja": "感謝に堪えません。",
+    "fr": "Je ne sais comment vous remercier."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} 堪え|たえ|耐え ない|ませ"
+  ],
+  "avoided": [
+   "痛みに耐える。"
+  ]
+ },
+ {
+  "id": "nai-mono-demo-nai",
+  "title": "〜ないものでもない",
+  "level": "N1",
+  "meaning": "il n'est pas exclu que",
+  "construction": "verbe en ない + ものでもない",
+  "explanation": "Possibilité admise avec prudence.",
+  "trap": "Double négation : le sens est positif.",
+  "close": [
+   "kamo-shirenai",
+   "wake-dewa-nai"
+  ],
+  "examples": [
+   {
+    "ja": "条件が良ければ、引き受けないものでもない。",
+    "fr": "Si les conditions sont bonnes, je pourrais accepter."
+   },
+   {
+    "ja": "急げば間に合わないものでもない。",
+    "fr": "En se dépêchant, on pourrait encore y arriver."
+   }
+  ],
+  "patterns": [
+   "ない もの で も ない|あり",
+   "ない もの でも ない|あり"
+  ],
+  "avoided": [
+   "要らないものを捨てる。"
+  ]
+ },
+ {
+  "id": "zu-ni-wa-okanai",
+  "title": "〜ずにはおかない",
+  "level": "N1",
+  "meaning": "ne pas manquer de",
+  "construction": "verbe en ない, sans ない + ずにはおかない (する : せずにはおかない)",
+  "explanation": "L'effet se produira forcément, ou la volonté est ferme.",
+  "trap": "〜ずにはいられない parle de ce qu'on ne peut retenir en soi.",
+  "close": [
+   "zu-ni-wa-irarenai"
+  ],
+  "examples": [
+   {
+    "ja": "この映画は見る人を感動させずにはおかない。",
+    "fr": "Ce film ne peut qu'émouvoir ceux qui le voient."
+   },
+   {
+    "ja": "真実を明らかにせずにはおかない。",
+    "fr": "Je ferai toute la lumière, coûte que coûte."
+   }
+  ],
+  "patterns": [
+   "ず に は{助詞} おか|置か"
+  ],
+  "avoided": [
+   "笑わずにはいられない。"
+  ]
+ },
+ {
+  "id": "n-bakari-ni",
+  "title": "〜んばかりに",
+  "level": "N1",
+  "meaning": "comme prêt à",
+  "construction": "verbe en ない, sans ない + んばかりに (する : せん)",
+  "explanation": "L'attitude donne l'impression que l'action va se produire.",
+  "trap": "と言わんばかりに, « comme pour dire », est l'emploi le plus fréquent.",
+  "close": [
+   "ka-no-you-ni"
+  ],
+  "examples": [
+   {
+    "ja": "泣かんばかりに頼んだ。",
+    "fr": "Il m'a supplié, au bord des larmes."
+   },
+   {
+    "ja": "帰れと言わんばかりの態度だ。",
+    "fr": "Son attitude veut dire « va-t'en »."
+   }
+  ],
+  "patterns": [
+   "({動詞:未然形}) ん ばかり に|の|だ"
+  ],
+  "avoided": [
+   "肉ばかり食べる。"
+  ]
+ },
+ {
+  "id": "n-ga-tame",
+  "title": "〜んがため",
+  "level": "N1",
+  "meaning": "dans le but de",
+  "construction": "verbe en ない, sans ない + んがため (に) (する : せん)",
+  "explanation": "But poursuivi avec force. Très soutenu.",
+  "trap": "Au quotidien : 〜ために.",
+  "close": [
+   "tame-ni-but",
+   "beku"
+  ],
+  "examples": [
+   {
+    "ja": "生きんがために働く。",
+    "fr": "On travaille pour vivre."
+   },
+   {
+    "ja": "勝たんがための作戦だ。",
+    "fr": "C'est une stratégie pour gagner à tout prix."
+   }
+  ],
+  "patterns": [
+   "({動詞:未然形}) ん が{助詞} ため|為"
+  ],
+  "avoided": [
+   "勝つために練習する。"
+  ]
+ },
+ {
+  "id": "to-aimatte",
+  "title": "〜と相まって",
+  "level": "N1",
+  "meaning": "combiné à",
+  "construction": "AがBと相まって, ou AとBが相まって",
+  "explanation": "Deux facteurs se renforcent. Se lit あいまって.",
+  "trap": "Écrit, pour un effet commun aux deux.",
+  "close": [
+   "ni-kuwaete",
+   "to-tomo-ni"
+  ],
+  "examples": [
+   {
+    "ja": "木の色が光と相まって、暖かく見える。",
+    "fr": "La couleur du bois, alliée à la lumière, donne une impression de chaleur."
+   },
+   {
+    "ja": "努力と才能が相まって、成功した。",
+    "fr": "Le travail et le talent réunis ont fait son succès."
+   }
+  ],
+  "patterns": [
+   "と|が 相まっ|あいまっ|相俟っ て",
+   "と|が 相 まっ て"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "ikan",
+  "title": "〜いかんで・〜いかんによらず",
+  "level": "N1",
+  "meaning": "selon, quel que soit",
+  "construction": "nom + (の) いかんで ; いかんによらず",
+  "explanation": "Avec で : cela en dépend. Avec によらず : cela ne change rien.",
+  "trap": "いかん, à l'oral, est aussi une forme de いけない.",
+  "close": [
+   "shidai-de",
+   "ni-kakawarazu"
+  ],
+  "examples": [
+   {
+    "ja": "結果のいかんによらず、報告する。",
+    "fr": "Faites un rapport quel que soit le résultat."
+   },
+   {
+    "ja": "天候いかんで中止になる。",
+    "fr": "Selon le temps, ce sera annulé."
+   }
+  ],
+  "patterns": [
+   "いかん|如何 に{助詞|助動詞} よら|かかわら|関わら ず",
+   "({名詞|接尾辞}/の{助詞}) いかん|如何 で|だ"
+  ],
+  "avoided": [
+   "入ってはいかん。"
+  ]
+ },
+ {
+  "id": "mono-wo",
+  "title": "〜ものを",
+  "level": "N1",
+  "meaning": "alors que… (regret)",
+  "construction": "phrase simple + ものを",
+  "explanation": "Regret ou reproche : cela aurait pu bien se passer.",
+  "trap": "物を, « une chose » objet, s'écrit pareil : le contexte décide.",
+  "close": [
+   "noni",
+   "ba-yokatta"
+  ],
+  "examples": [
+   {
+    "ja": "早く言えばいいものを、黙っていた。",
+    "fr": "Il aurait pu le dire tout de suite, mais il s'est tu."
+   },
+   {
+    "ja": "知らせてくれれば手伝ったものを。",
+    "fr": "Si tu m'avais prévenu, je t'aurais aidé."
+   }
+  ],
+  "patterns": [],
+  "avoided": [
+   "新しい物を買う。"
+  ]
+ },
+ {
+  "id": "ni-mo-mashite",
+  "title": "〜にもまして",
+  "level": "N1",
+  "meaning": "encore plus que",
+  "construction": "nom + にもまして",
+  "explanation": "Compare à un degré déjà élevé.",
+  "trap": "Avec un mot interrogatif : 何にもまして, « plus que tout ».",
+  "close": [
+   "yori-hou-ga"
+  ],
+  "examples": [
+   {
+    "ja": "今年は去年にもまして暑い。",
+    "fr": "Il fait encore plus chaud que l'an dernier."
+   },
+   {
+    "ja": "何にも増して、健康が大切だ。",
+    "fr": "La santé compte plus que tout."
+   }
+  ],
+  "patterns": [
+   "に|何に も まし|増し て",
+   "に|何に も まして"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "wo-mono-tomo-sezu",
+  "title": "〜をものともせず",
+  "level": "N1",
+  "meaning": "sans se laisser arrêter par",
+  "construction": "nom + をものともせず",
+  "explanation": "Admiration : l'obstacle ne compte pas.",
+  "trap": "Ne s'emploie pas pour soi-même.",
+  "close": [
+   "ni-mo-kakawarazu"
+  ],
+  "examples": [
+   {
+    "ja": "嵐をものともせず、船を出した。",
+    "fr": "Il a pris la mer sans craindre la tempête."
+   },
+   {
+    "ja": "けがをものともせずに走り続けた。",
+    "fr": "Il a continué de courir malgré sa blessure."
+   }
+  ],
+  "patterns": [
+   "を{助詞} もの|物 と{助詞} も せ ず"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "kiwamarinai",
+  "title": "〜極まりない",
+  "level": "N1",
+  "meaning": "extrêmement",
+  "construction": "adjectif en な + (なこと) 極まりない",
+  "explanation": "Degré extrême, presque toujours négatif.",
+  "trap": "Se lit きわまりない. 極まる a le même sens : 危険極まる.",
+  "close": [
+   "sugiru"
+  ],
+  "examples": [
+   {
+    "ja": "その運転は危険極まりない。",
+    "fr": "Cette conduite est extrêmement dangereuse."
+   },
+   {
+    "ja": "失礼極まりない態度だ。",
+    "fr": "C'est une attitude d'une impolitesse extrême."
+   }
+  ],
+  "patterns": [
+   "<極まりない>",
+   "極まり|きわまり|窮まり ない|なかっ|なく"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "mamire",
+  "title": "〜まみれ",
+  "level": "N1",
+  "meaning": "couvert de",
+  "construction": "nom + まみれ",
+  "explanation": "Couvert d'une matière sale ou gênante.",
+  "trap": "〜だらけ convient aussi pour des défauts : 間違いだらけ.",
+  "close": [
+   "darake"
+  ],
+  "examples": [
+   {
+    "ja": "手が油まみれになった。",
+    "fr": "J'ai les mains pleines de graisse."
+   },
+   {
+    "ja": "ほこりまみれの本を見つけた。",
+    "fr": "J'ai trouvé un livre couvert de poussière."
+   }
+  ],
+  "patterns": [
+   "~に|に、 まみれ|塗れ",
+   "<油塗れ|埃塗れ|血塗れ|泥塗れ|汗塗れ|砂塗れ|粉塗れ|塵塗れ|ごみ塗れ>"
+  ],
+  "avoided": []
+ },
+ {
+  "id": "ni-hikikae",
+  "title": "〜にひきかえ",
+  "level": "N1",
+  "meaning": "à l'inverse de",
+  "construction": "nom + にひきかえ ; phrase + のにひきかえ",
+  "explanation": "Contraste marqué, avec un jugement personnel.",
+  "trap": "Plus subjectif que 〜に対して.",
+  "close": [
+   "ni-taishite",
+   "hanmen"
+  ],
+  "examples": [
+   {
+    "ja": "兄にひきかえ、弟はよく話す。",
+    "fr": "À l'inverse de l'aîné, le cadet parle beaucoup."
+   },
+   {
+    "ja": "去年の夏にひきかえ、今年は涼しい。",
+    "fr": "Contrairement à l'été dernier, il fait frais cette année."
+   }
+  ],
+  "patterns": [
+   "に{助詞|助動詞} ひきかえ|引き換え|引きかえ|引換え ?て (、)"
+  ],
+  "avoided": [
+   "切符を引き換える。"
   ]
  }
 ]

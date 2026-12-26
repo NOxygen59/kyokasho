@@ -32,8 +32,28 @@ final class GrammarBookTests: XCTestCase {
             suru-ue-de ni-shitagatte-mesure ni-shitagatte-regle wo-mochiite ni-oujite ni-motozuite ni-oite ni-kansuru ta-ue-de
             ni-kuwaete mono-no zaru-o-enai beki wo-chuushin-ni ni-sakidatte ni-watatte ippou-de kanenai wo-towazu ni-kagirazu
             koto-naku beku ni-sokushite wo-fumaete yogi-naku ya-ina-ya ni-taru
+            masen-ka mashou ta-ato-de toki yori-hou-ga ichiban ga-hoshii ni-iku ku-naru ku-suru mou-ta mada-te-inai ga-dekiru
+            kara-made ya-nado dake shika-nai no-ga-suki ga-mais keredo nai-de deshou no-da kata te-ageru te-kureru te-morau ukemi
+            kanou shieki shieki-ukemi you-to-omou you-to-suru te-aru te-iku te-kuru hajimeru dasu tsuzukeru owaru nasai
+            na-interdit shi ka-dou-ka ka-indirect toka to-iu mitai you-da rashii garu sa te-yokatta ba-yokatta tara-dou hodo-nai
+            made-ni aida tokoro nara you-ni-iu no-ni-usage bakari ni-mieru zutsu nakute-cause koto-ni-suru koto-ni-naru tame-no
+            ni-taishite ni-yotte ni-kurabete kuse-ni wake-da wake-ga-nai wake-ni-wa-ikanai hazu-ga-nai koto-wa-nai ppoi gachi
+            tsuide-ni kawari-ni tatoe-te-mo sae sae-ba koso tokoro-datta to-shitara to-shite-mo te-hajimete te-irai saichuu kiru
+            kakeru naosu au nanka nado-critique kurai hodo to-tomo-ni to-doujini to-iu-yori to-wa-kagiranai ni-chigai-nai
+            ni-kimatte-iru ni-suginai kara-kakete wo-tsuujite wo-hajime wo-moto-ni ni-tomonatte ni-tsurete ni-awasete ni-mukete
+            muke sou-ni-nai you-ga-nai kanousei-ga-aru koto-kara koto-ni-yori to-iu-koto-da de-wa-naku igai goto-ni oki-ni mono-da
+            to-ieba to-itte-mo kekka tochuu-de tatan osore-ga-aru sai-ni you-na-ki-ga-suru darake ijou-wa ue-ni kagiri dokoro-ka
+            dokoro-dewa-nai mai mai-ga gatai gimi ni-hoka-naranai ni-kakawarazu ni-mo-kakawarazu ni-kakawaru ni-kagitte ni-kagiru
+            ni-atatte ni-saishite ni-hanshite ni-kotaete ni-sotte wo-kikkake-ni wo-megutte nuki-de no-moto-de kara-ni-wa
+            kara-to-itte kara-miru-to amari ageku sue-ni ka-no-you-ni tsutsu-aru tsutsu nagara-mo te-tamaranai zu-ni-wa-irarenai
+            hanmen wari-ni ni-shite-wa dake-ni bakari-ka bakari-ni nomi-narazu nomi to-shite-wa to-iu-mono-dewa-nai mono-nara
+            mono-dakara koto-da koto-ni eru te-wa-irarenai shidai shidai-de ippou-da oyobi matawa to-suru to-sareru sura
+            mono-to-suru wo-motte to-atte to-areba nakushite nashi-ni nari ga-hayai-ka soba-kara gatera katawara to-wa-ie
+            to-iedomo ba-koso nari-ni ni-itaru ni-todomarazu ni-kakatte-iru wo-kawakiri-ni wo-kagiri-ni wo-hete yue-ni gotoki taru
+            tari-tomo made-mo-nai kirai-ga-aru te-yamanai ni-katakunai ni-tae-nai nai-mono-demo-nai zu-ni-wa-okanai n-bakari-ni
+            n-ga-tame to-aimatte ikan mono-wo ni-mo-mashite wo-mono-tomo-sezu kiwamarinai mamire ni-hikikae
             """.split(whereSeparator: \.isWhitespace).map(String.init)
-        XCTAssertEqual(published.count, 89)
+        XCTAssertEqual(Set(published).count, 327)
         XCTAssertEqual(Set(published).subtracting(points.map(\.id)), [])
     }
 

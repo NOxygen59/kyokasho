@@ -15,6 +15,11 @@ struct GrammarView: View {
     @EnvironmentObject private var review: ReviewModel
     @ObservedObject private var grammar = GrammarModel.shared
     @AppStorage("grammar.scope") private var scope = Scope.books
+    /// Les filtres restent d'une ouverture à l'autre ; chaque onglet a son ordre.
+    @AppStorage("grammar.levels") private var levels = ""
+    @AppStorage("grammar.status") private var status = GrammarFilter.Status.all
+    @AppStorage("grammar.order.books") private var booksOrder = GrammarFilter.Order.frequent
+    @AppStorage("grammar.order.levels") private var levelsOrder = GrammarFilter.Order.level
     @State private var query = ""
     @FocusState private var typing: Bool
     @Environment(\.dismiss) private var dismiss
@@ -57,7 +62,7 @@ struct GrammarView: View {
             NewLayoutRoundButton(icon: "books.vertical", label: String(localized: "Bibliothèque")) { dismiss() }
             HStack(spacing: 7) {
                 chip(String(localized: "Dans mes livres"), .books)
-                chip(String(localized: "Niveaux"), .levels)
+                chip(String(localized: "Toutes les fiches"), .levels)
             }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textSecondary)
@@ -88,48 +93,131 @@ struct GrammarView: View {
 
     // MARK: - Liste
 
-    private var points: [GrammarPoint] { GrammarBook.shared.points }
-
-    /// Les plus fréquents d'abord ; ce qui est connu passe en bas.
-    private var inBooks: [GrammarPoint] {
-        points.filter { grammar.pageCounts[$0.id] != nil && !grammar.flagged.contains($0.id) }
-            .sorted { grammar.pageCounts[$0.id, default: 0] > grammar.pageCounts[$1.id, default: 0] }
+    private var filter: GrammarFilter {
+        GrammarFilter(levels: Set(levels.split(separator: " ").map(String.init)), status: status, order: scope == .books ? booksOrder : levelsOrder)
     }
 
-    private var searched: [GrammarPoint] {
+    /// Une recherche regarde toutes les fiches ; les filtres s'appliquent partout.
+    private var shown: [GrammarPoint] {
         let words = query.trimmingCharacters(in: .whitespaces)
-        return points.filter { point in [point.title, point.meaning, point.construction].contains { $0.localizedStandardContains(words) } }
+        let points = GrammarBook.shared.points.filter { point in
+            if !words.isEmpty { return [point.title, point.meaning, point.construction].contains { $0.localizedStandardContains(words) } }
+            return scope == .levels || (grammar.pageCounts[point.id] != nil && !grammar.flagged.contains(point.id))
+        }
+        return filter.apply(to: points, pages: grammar.pageCounts, known: grammar.known) { review.keys.contains(GrammarCard.key($0)) }
     }
 
     private var list: some View {
-        VStack(spacing: 0) {
+        let shown = shown, filter = filter, searching = !query.trimmingCharacters(in: .whitespaces).isEmpty
+        return VStack(spacing: 0) {
+            filters(count: shown.count)
+            Rectangle().fill(Atelier.hairline).frame(height: 1)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if !query.trimmingCharacters(in: .whitespaces).isEmpty {
-                        rows(searched)
-                        if searched.isEmpty { hint(String(localized: "Aucune fiche ne correspond.")) }
-                    } else if scope == .levels {
-                        hint(String(localized: "Niveaux indicatifs : il n'y a plus de liste officielle."))
+                    if !searching, scope == .books { booksNote }
+                    if shown.isEmpty, searching || filter.isActive {
+                        hint(String(localized: "Aucune fiche ne correspond."))
+                    } else if filter.order == .level {
+                        if !searching, scope == .levels { hint(String(localized: "Niveaux indicatifs : il n'y a plus de liste officielle.")) }
                         ForEach(GrammarBook.levels, id: \.self) { level in
-                            let all = points.filter { $0.level == level }
-                            title("\(level) · \(all.filter { grammar.known.contains($0.id) || inReview($0) }.count) / \(all.count)")
-                            rows(all)
+                            let all = shown.filter { $0.level == level }
+                            if !all.isEmpty {
+                                title("\(level) · \(all.filter { grammar.known.contains($0.id) || inReview($0) }.count) / \(all.count)")
+                                rows(all)
+                            }
                         }
-                    } else {
-                        booksNote
-                        rows(inBooks.filter { !grammar.known.contains($0.id) })
-                        let known = inBooks.filter { grammar.known.contains($0.id) }
+                    } else if !searching, scope == .books, filter.status == .all {
+                        // Ce qui est connu passe en bas.
+                        rows(shown.filter { !grammar.known.contains($0.id) })
+                        let known = shown.filter { grammar.known.contains($0.id) }
                         if !known.isEmpty { title(String(localized: "Je connais déjà")); rows(known) }
+                    } else {
+                        rows(shown)
                     }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 // Sans cela, une ligne présente dans les deux listes peut garder son ancien nombre de pages.
-                .id(scope)
+                .id([AnyHashable(scope), AnyHashable(filter)])
             }
             Rectangle().fill(Atelier.hairline).frame(height: 1)
             today
         }
         .atelierPanel()
+    }
+
+    // MARK: - Filtres
+
+    /// Niveaux (plusieurs à la fois, aucun = tous), état et ordre, puis le nombre de fiches montrées.
+    private func filters(count: Int) -> some View {
+        let filter = filter
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                ForEach(GrammarBook.levels, id: \.self) { level in
+                    let on = filter.levels.contains(level)
+                    Button {
+                        levels = GrammarBook.levels.filter { filter.levels.symmetricDifference([level]).contains($0) }.joined(separator: " ")
+                    } label: {
+                        Text(verbatim: level).font(Atelier.font(15, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(on ? Atelier.onAccentInk.opacity(0.85) : Atelier.textSecondary)
+                            .background(on ? Atelier.Tint.japanese : Atelier.surfaceHigh, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            HStack(spacing: 6) {
+                choice(String(localized: "État"), GrammarFilter.Status.allCases, $status, name: Self.name)
+                choice(String(localized: "Tri"), GrammarFilter.Order.allCases, scope == .books ? $booksOrder : $levelsOrder, name: Self.name)
+            }
+            HStack {
+                // Rien à compter tant que les livres ne sont pas lus.
+                if count > 0 || filter.isActive { Text(verbatim: count == 1 ? String(localized: "1 fiche") : String(localized: "\(count) fiches")).font(Atelier.font(13).monospacedDigit()).foregroundStyle(Atelier.textSecondary) }
+                Spacer()
+                if filter.isActive {
+                    Button("Effacer les filtres") { levels = ""; status = .all }
+                        .font(Atelier.font(13, weight: .semibold)).foregroundStyle(Atelier.Tint.japanese)
+                        .buttonStyle(.plain).frame(minHeight: 32).contentShape(Rectangle())
+                }
+            }
+            .frame(minHeight: 32)
+        }
+        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
+    }
+
+    private func choice<Value: Hashable>(_ title: String, _ values: [Value], _ selection: Binding<Value>, name: @escaping (Value) -> String) -> some View {
+        Menu {
+            Picker(title, selection: selection) { ForEach(values, id: \.self) { Text(verbatim: name($0)).tag($0) } }
+        } label: {
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: title).font(Atelier.font(11)).foregroundStyle(Atelier.textSecondary)
+                    Text(verbatim: name(selection.wrappedValue)).font(Atelier.font(14, weight: .semibold)).foregroundStyle(Atelier.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down").font(Atelier.font(11)).foregroundStyle(Atelier.textSecondary)
+            }
+            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 48)
+            .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(12), style: .continuous))
+            .contentShape(Rectangle())
+        }
+    }
+
+    private static func name(_ status: GrammarFilter.Status) -> String {
+        switch status {
+        case .all: return String(localized: "Toutes")
+        case .toLearn: return String(localized: "À apprendre")
+        case .inReview: return String(localized: "En révision")
+        case .known: return String(localized: "Je connais")
+        }
+    }
+
+    private static func name(_ order: GrammarFilter.Order) -> String {
+        switch order {
+        case .frequent: return String(localized: "Plus fréquentes")
+        case .level: return String(localized: "Par niveau")
+        case .kana: return "あいうえお"
+        }
     }
 
     @ViewBuilder private var booksNote: some View {

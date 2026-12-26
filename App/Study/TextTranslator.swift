@@ -6,6 +6,7 @@ import Foundation
 import GLMOCRKit
 import OCRKit
 import ReaderCore
+import UIKit
 
 /// Traduction gardée d'une étoile.
 struct SavedTranslation: Codable, Identifiable, Equatable {
@@ -27,7 +28,10 @@ final class TextTranslator: ObservableObject {
     @Published private(set) var result = ""
     /// Texte dont `result` est la traduction : celui de gauche a pu changer depuis.
     @Published private(set) var translated = ""
-    @Published private(set) var busy = false
+    @Published private(set) var busy = false {
+        // Un long texte prend plusieurs minutes : l'écran éteint l'arrêterait. Une analyse de livre garde son propre réglage.
+        didSet { if busy != oldValue, DocumentAnalysisService.shared.progress == nil { UIApplication.shared.isIdleTimerDisabled = busy } }
+    }
     @Published private(set) var note: String?
     @Published private(set) var saved: [SavedTranslation] = []
 
@@ -56,6 +60,8 @@ final class TextTranslator: ObservableObject {
 
     var languages: [SpokenLanguage] { SpokenLanguage.spoken(by: model.id) }
     var installed: Bool { ModelStore.shared.isInstalled(model) }
+    /// Une traduction finie, et non le début d'une demande arrêtée.
+    var isComplete: Bool { !busy && !result.isEmpty && !translated.isEmpty }
     var isSaved: Bool { saved.contains { same($0) } }
 
     private func same(_ item: SavedTranslation) -> Bool {
@@ -121,13 +127,18 @@ final class TextTranslator: ObservableObject {
 
     // MARK: - Traduction
 
-    /// Arrête la demande ; un morceau de traduction ne reste pas affiché comme si elle était finie.
+    /// Arrête la demande. Ce qui est déjà traduit reste affiché, avec une note : ni étoile ni inversion ne le prennent pour entier.
     func stop() {
         guard busy else { return }
         task?.cancel()
+        endIncomplete(nil)
+    }
+
+    private func endIncomplete(_ reason: String?) {
         busy = false
-        result = ""
         translated = ""
+        note = [reason, result.isEmpty ? nil : String(localized: "Traduction incomplète : seul le début est traduit.")].compactMap { $0 }.joined(separator: " ")
+        if note?.isEmpty == true { note = nil }
     }
 
     func translate() {
@@ -162,21 +173,17 @@ final class TextTranslator: ObservableObject {
                 }
                 try Task.checkCancellation()
                 guard let self else { return }
-                busy = false
-                result = answer ?? ""
-                if answer == nil {
-                    translated = ""
-                    note = String(localized: "L’IA n’a pas su traduire ce texte.")
-                    _ = journey.refuse("texte_libre_vide", cause: .donneesInvalides)
-                } else {
+                if let answer {
+                    busy = false
+                    result = answer
                     _ = journey.succeed("texte_libre")
+                } else {
+                    endIncomplete(result.isEmpty ? String(localized: "L’IA n’a pas su traduire ce texte.") : String(localized: "L’IA n’a pas su traduire la suite."))
+                    _ = journey.refuse("texte_libre_vide", cause: .donneesInvalides)
                 }
             } catch {
                 guard let self, !Task.isCancelled else { _ = journey.cancel("texte_libre_arret"); return }
-                busy = false
-                result = ""
-                translated = ""
-                note = error.localizedDescription
+                endIncomplete(error.localizedDescription)
                 _ = journey.fail("texte_libre", error)
             }
         }
@@ -186,7 +193,7 @@ final class TextTranslator: ObservableObject {
     // MARK: - Étoiles
 
     func toggleSaved() {
-        guard !busy, !result.isEmpty else { return }
+        guard isComplete else { return }
         keep(isSaved ? saved.filter { !same($0) } : [SavedTranslation(from: from.id, to: to.id, text: translated, result: result)] + saved)
     }
 

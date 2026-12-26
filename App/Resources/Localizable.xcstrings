@@ -1,6 +1,292 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Grammaire : 327 fiches de N5 à N1, à filtrer par niveau, à apprendre, en révision ou connues. L'app montre où elles apparaissent dans les pages déjà lues de tes livres. « À réviser » en fait une carte.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammaire : 327 fiches de N5 à N1, à filtrer par niveau, à apprendre, en révision ou connues. L'app montre où elles apparaissent dans les pages déjà lues de tes livres. « À réviser » en fait une carte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammar: 327 entries from N5 to N1, filtered by level, to learn, in review or known. The app shows where they appear in the pages of your books already read. “To review” turns one into a card."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语法：从 N5 到 N1 共 327 条，可按级别、待学习、复习中或已掌握筛选。应用会显示它们在书中已识别页面里的位置。“待复习”会生成卡片。"
+          }
+        }
+      }
+    },
+    "Traducteur : jusqu'à 10 000 caractères, traduits par l'IA de l'iPad. Les langues changent selon l'IA choisie ; les mots japonais ont leurs furigana et ouvrent leur fiche.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traducteur : jusqu'à 10 000 caractères, traduits par l'IA de l'iPad. Les langues changent selon l'IA choisie ; les mots japonais ont leurs furigana et ouvrent leur fiche."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translator: up to 10,000 characters, translated by the iPad's AI. Languages depend on the AI you choose; Japanese words have furigana and open their entry."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "翻译：最多 10,000 个字符，由 iPad 上的 AI 翻译。可用语言取决于所选 AI；日语单词带有假名注音，点按可打开词条。"
+          }
+        }
+      }
+    },
+    "1 fiche": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 fiche"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 entry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 个条目"
+          }
+        }
+      }
+    },
+    "Toutes les fiches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes les fiches"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All entries"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部条目"
+          }
+        }
+      }
+    },
+    "Tri": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tri"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序"
+          }
+        }
+      }
+    },
+    "%lld fiches": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld fiches"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld entries"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个条目"
+          }
+        }
+      }
+    },
+    "Effacer les filtres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer les filtres"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear filters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除筛选"
+          }
+        }
+      }
+    },
+    "À apprendre": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À apprendre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To learn"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待学习"
+          }
+        }
+      }
+    },
+    "Je connais": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je connais"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I know"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我已掌握"
+          }
+        }
+      }
+    },
+    "Plus fréquentes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus fréquentes"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Most frequent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最常见"
+          }
+        }
+      }
+    },
+    "Par niveau": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Par niveau"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By level"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按级别"
+          }
+        }
+      }
+    },
+    "Traduction incomplète : seul le début est traduit.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traduction incomplète : seul le début est traduit."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incomplete translation: only the beginning is translated."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "翻译不完整：只翻译了开头部分。"
+          }
+        }
+      }
+    },
+    "L’IA n’a pas su traduire la suite.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’IA n’a pas su traduire la suite."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI could not translate the rest."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 无法翻译后面的内容。"
+          }
+        }
+      }
+    },
     "La page ne s'affiche pas : la phrase ne peut pas être comparée.": {
       "localizations": {
         "fr": {
@@ -45,28 +331,6 @@
         }
       }
     },
-    "Grammaire : 89 fiches de N5 à N1. L'app montre où leurs tournures apparaissent dans les pages déjà lues de tes livres. « À réviser » en fait une carte, avec une phrase de ton livre si tu veux.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grammaire : 89 fiches de N5 à N1. L'app montre où leurs tournures apparaissent dans les pages déjà lues de tes livres. « À réviser » en fait une carte, avec une phrase de ton livre si tu veux."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grammar: 89 entries from N5 to N1. The app shows where they appear in the pages of your books already read. “To review” turns one into a card, with a sentence from your book if you like."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "语法：从 N5 到 N1 共 89 条。应用会显示它们在书中已识别页面里的位置。“待复习”会生成卡片，还可以放入书中的句子。"
-          }
-        }
-      }
-    },
     "Révisions : la grammaire a sa propre limite de nouveautés par jour, et sa propre séance si tu veux.": {
       "localizations": {
         "fr": {
@@ -107,28 +371,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "阅读器：菜单“此页”中新增“本页语法”。"
-          }
-        }
-      }
-    },
-    "Traducteur : écris un texte, l'IA de l'iPad le traduit. Les langues changent selon l'IA choisie ; les mots japonais ont leurs furigana et ouvrent leur fiche.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traducteur : écris un texte, l'IA de l'iPad le traduit. Les langues changent selon l'IA choisie ; les mots japonais ont leurs furigana et ouvrent leur fiche."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Translator: type a text and the AI on the iPad translates it. Languages depend on the chosen AI; Japanese words have furigana and open their entry."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "翻译器：输入文字，由 iPad 上的 AI 翻译。语言随所选 AI 而变；日语单词带有振假名，点按可打开词条。"
           }
         }
       }
@@ -239,28 +481,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "我的书中"
-          }
-        }
-      }
-    },
-    "Niveaux": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Niveaux"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Levels"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "等级"
           }
         }
       }

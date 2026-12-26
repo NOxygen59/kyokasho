@@ -5,7 +5,7 @@ remplace la proposition du 22/10/2026, qui n'avait jamais été codée.
 
 ## Le recueil (`GrammarKit`)
 
-`Resources/points.json` : 89 fiches, de N5 à N1. **Un point = un sens** : 〜から (cause) et 〜てから sont deux fiches.
+`Resources/points.json` : 327 fiches, de N5 à N1 (39, 72, 89, 78 et 49). **Un point = un sens** : 〜から (cause) et 〜てから sont deux fiches.
 
 - **Origine.** Fiches et exemples écrits pour l'app par une IA, relus par une autre IA, jamais par un professeur ni par un
   locuteur. Rien n'est copié d'un livre, d'un site ou d'un dictionnaire. L'app le compense par « Signaler une erreur ».
@@ -13,7 +13,7 @@ remplace la proposition du 22/10/2026, qui n'avait jamais été codée.
 - **Identifiant.** Il sert de clé aux cartes (`grammar:<point>:sens`) : ne jamais le changer ni le réutiliser. Un test les fige.
 - **Motifs.** `GrammarPattern` décrit des mots de MeCab, pas des lettres. **Un cas douteux n'est pas montré** : les phrases du
   champ `avoided` sont celles qui ressemblent au point sans en être, et un test vérifie qu'elles restent ignorées. Une fiche sans motif
-  (les deux 〜ている) se lit, mais n'est pas cherchée dans les livres.
+  (les deux 〜ている, le passif et « pouvoir », 〜ことはない…) se lit, mais n'est pas cherchée dans les livres.
 
 Pour ajouter une fiche : l'écrire dans `points.json` avec deux exemples trouvés par ses motifs et au moins une phrase à ignorer
 s'il existe une tournure voisine, puis lancer `GrammarBookTests` avec `KYOKASHO_UNIDIC` (voir [TESTS.md](TESTS.md)).
@@ -23,6 +23,10 @@ s'il existe une tournure voisine, puis lancer `GrammarBookTests` avec `KYOKASHO_
 - `GrammarModel.readBooks` cherche les points dans le texte **déjà lu** des livres : lecture IA d'abord, sinon OCR préféré. Il ne
   lance jamais de lecture, travaille hors du fil principal et garde en mémoire les pages dont le texte n'a pas changé. L'écran dit
   combien de pages ont été lues, car « pas trouvé » ne veut pas dire « absent du livre ».
+- `GrammarFilter` (dans `GrammarKit`, testé) choisit les fiches montrées : niveaux (plusieurs à la fois, aucun = tous), état
+  (toutes, à apprendre, en révision, je connais) et ordre (plus fréquentes, par niveau, あいうえお, tiré de l'identifiant). Les choix
+  restent d'une ouverture à l'autre ; chaque onglet garde son ordre. La recherche passe aussi par les filtres.
+- Avant de lire une phrase mot à mot, `GrammarPattern.canMatch` écarte les motifs dont un mot obligatoire manque.
 - « Je connais déjà » et « Signaler une erreur » sont dans UserDefaults (`grammar.known`, `grammar.flagged`), pris par la
   sauvegarde complète. Une fiche signalée n'est plus cherchée ni proposée en carte.
 
