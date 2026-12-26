@@ -145,7 +145,7 @@ struct FrenchWordLine: View {
 }
 #endif
 
-/// Explication japonaise dans le menu « Traduire » : le texte, puis sa traduction dessous.
+/// Explication japonaise dans le menu « Traduire » : le texte à traduire ; sa traduction se pose dans la page.
 struct FrenchTextLine: View {
     let title: String
     let text: String
@@ -181,10 +181,8 @@ struct FrenchTextLine: View {
                     }
                 }
             }
-            if case .done(let french, _) = state {
-                Text(verbatim: french).font(Atelier.font(15)).foregroundStyle(Atelier.textPrimary).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
-            }
+            // Le texte est dans la page, avant les explications, où ses mots se touchent.
+            if case .done = state { Text("Traduite en haut de la fiche.").menuNote() }
             if let note { Text(verbatim: note).menuNote() }
         }
         .buttonStyle(PressScale())

@@ -55,11 +55,13 @@ public struct GlossaryRenderer: Sendable {
     }
 
     /// Fiche d'un mot (maquette du 25/12/2026) : ce que dit **un** dictionnaire du premier résultat, choisi par sa pastille.
-    /// Le mot, sa lecture et ses boutons sont dans l'en-tête de l'app. Les autres mots trouvés tiennent en une ligne : la
+    /// Le mot en grand, comme sur la fiche d'un kanji, puis la place de sa traduction (`FrenchRow.box`). Ses boutons sont dans
+    /// l'en-tête de l'app. Les autres mots trouvés tiennent en une ligne : la
     /// toucher ouvre leur fiche.
     public func page(word terms: [TermResult], source: String?, dictionaries: [DictionaryInfo], query: String? = nil) -> String {
         guard let first = terms.first else { return page(terms: terms, dictionaries: dictionaries, query: query) }
-        var body = "<article class=\"term\">" + inflection(first) + definitions(first, index: 0, source: source)
+        var body = "<article class=\"term\"><div class=\"headword big\" lang=\"ja\" style=\"--n:\(first.expression.count)\">\(headword(first))</div>"
+            + Self.frenchPlace + inflection(first) + definitions(first, index: 0, source: source)
         let marks = details(first)
         if !marks.isEmpty { body += "<div class=\"marks\">\(marks)</div>" }
         body += "</article>"
@@ -92,22 +94,25 @@ public struct GlossaryRenderer: Sendable {
 
     public func page(kanji: KanjiResult) -> String {
         var html = "<article class=\"kanji\"><div class=\"kanji-glyph\">\(escape(kanji.character))</div>"
+        let facts = KanjiFacts.useful(in: kanji.entries.map(\.stats))
+        if !facts.isEmpty { html += "<div class=\"freqs facts\">" + facts.map { "<span class=\"freq\"><b>\(escape($0.name))</b> \(escape($0.value))</span>" }.joined() + "</div>" }
+        html += Self.frenchPlace
         if !kanji.frequencies.isEmpty {
             html += "<div class=\"freqs\">" + kanji.frequencies.map { "<span class=\"freq\"><b>\(escape($0.dictionaryTitle))</b> \(escape($0.display))</span>" }.joined() + "</div>"
         }
-        for (rank, e) in kanji.entries.enumerated() {
+        for e in kanji.entries {
             html += "<section class=\"dict\"><div class=\"dict-title\">\(escape(e.dictionaryTitle))</div>"
             if !e.onyomi.isEmpty { html += "<div class=\"readings\"><span class=\"label\">音</span>\(e.onyomi.map { "<span class=\"on\">\(escape($0))</span>" }.joined())</div>" }
             if !e.kunyomi.isEmpty { html += "<div class=\"readings\"><span class=\"label\">訓</span>\(e.kunyomi.map { "<span class=\"kun\">\(escape($0))</span>" }.joined())</div>" }
-            if !e.meanings.isEmpty { html += "<div data-def=\"0-\(rank)\"><ol class=\"gloss\">" + e.meanings.map { "<li>\(escape($0))</li>" }.joined() + "</ol></div>" }
-            if !e.stats.isEmpty {
-                html += "<table class=\"stats\">" + e.stats.sorted { $0.key < $1.key }.map { "<tr><th>\(escape($0.key))</th><td>\(escape($0.value))</td></tr>" }.joined() + "</table>"
-            }
+            if !e.meanings.isEmpty { html += "<ol class=\"gloss\">" + e.meanings.map { "<li>\(escape($0))</li>" }.joined() + "</ol>" }
             html += "</section>"
         }
         html += "<div class=\"hint\">\(String(localized: "Ordre des traits : non fourni par les dictionnaires de kanji habituels.", bundle: .main))</div></article>"
         return document(body: html, dictionaries: [])
     }
+
+    /// Où l'app pose les traductions locales (`kyoFR`) : avant les explications.
+    static let frenchPlace = "<div data-def=\"fr-0\"></div>"
 
     // MARK: Terme
 
@@ -491,6 +496,8 @@ public struct GlossaryRenderer: Sendable {
         .headword rt{font-size:.42em;color:var(--fg2);font-family:"Hiragino Sans",sans-serif}
         .headword .reading{font-size:.6em;color:var(--fg2);margin-left:10px}
         a.k{color:inherit;text-decoration:none;border-bottom:1px dotted var(--fg3)}
+        .headword.big{font-size:min(5.5em,30vh,calc(84vw/var(--n)));line-height:1.35;text-align:center;margin:0 0 8px;overflow-wrap:anywhere} .headword.big rt{font-size:.2em} .headword.big a.k{border:none}
+        .facts{justify-content:center}
         .actions{display:flex;gap:10px;padding-top:6px} article.term[data-index="0"] .actions{display:none}
         .btn::after{content:"";position:absolute;inset:-5px}
         .btn{position:relative;border:none;border-radius:9px;background:var(--bg2);color:var(--fg);width:34px;height:34px;font-size:15px}
@@ -522,9 +529,9 @@ public struct GlossaryRenderer: Sendable {
         .gloss-img{max-width:100%;vertical-align:middle;border-radius:4px}
         details summary{color:var(--fg2)}
         a{color:var(--read)}
-        .kanji-glyph{font:5.5em/1.1 "Hiragino Mincho ProN",serif;text-align:center;margin:6px 0 10px}
+        .kanji-glyph{font:min(5.5em,30vh)/1.1 "Hiragino Mincho ProN",serif;text-align:center;margin:6px 0 10px}
         .readings{margin:4px 0} .readings .label{display:inline-block;width:1.6em;color:var(--jp);font-weight:700}
-        .readings .on,.readings .kun{margin-right:10px} table.stats{font-size:.8em;color:var(--fg2);margin-top:6px} table.stats th{text-align:left;padding-right:12px}
+        .readings .on,.readings .kun{margin-right:10px}
         .marks{margin-top:14px;padding-top:8px;border-top:1px solid var(--line)}
         .others{margin-top:4px} .other{display:flex;align-items:baseline;gap:8px;width:100%;min-height:44px;padding:10px 0;border:none;border-top:1px solid var(--line);background:none;color:var(--fg);font:inherit;text-align:left}
         .other b{font-weight:600;white-space:nowrap} .other i{font-style:normal;font-size:.8em;color:var(--fg2);white-space:nowrap}
@@ -563,7 +570,9 @@ public struct GlossaryRenderer: Sendable {
           const card=t.closest('.btn.card,.btn.done');if(card){post({type:'card',index:parseInt(card.dataset.index)});
             // ✓ vient de `kyoFR`, une fois la carte créée. D'ici là, un second toucher serait compté comme doublon.
             card.classList.add('playing');card.disabled=true;setTimeout(()=>{card.classList.remove('playing');card.disabled=false},1500);return}
-          const k=t.closest('[data-kanji]');if(k){post({type:'kanji',character:k.dataset.kanji});return}
+          const big=t.closest('.headword.big ruby'), under=big?big.querySelectorAll('[data-kanji]'):[];
+          // Toute la case du grand mot compte, sa lecture comprise, quand elle ne surmonte qu'un kanji.
+          const k=t.closest('[data-kanji]')||(under.length===1?under[0]:null);if(k){post({type:'kanji',character:k.dataset.kanji});return}
           const q=t.closest('[data-query]');if(q){e.preventDefault();post({type:'lookup',text:q.dataset.query,x:e.clientX,y:e.clientY});return}
           if(t.closest('a[href^=http]'))return;
           const r=document.caretRangeFromPoint(e.clientX,e.clientY);
@@ -578,15 +587,29 @@ public struct GlossaryRenderer: Sendable {
             if(!base)return;
             c=base;o=0;
           }
-          // WebKit peut placer le curseur après la lettre touchée. Vérifier le glyphe
-          // avant de choisir le mot, en particulier de part et d’autre d’un séparateur.
-          const tx=c.textContent;
-          if(o>0){
-            const prev=document.createRange();
-            prev.setStart(c,o-1);prev.setEnd(c,o);
-            const box=prev.getBoundingClientRect();
-            if(e.clientX>=box.left && e.clientX<box.right && e.clientY>=box.top && e.clientY<box.bottom)o--;
+          // La lettre la plus proche du doigt, sans exiger qu'il soit dessus : l'interligne et les blancs comptent pour le mot
+          // voisin. WebKit place le curseur avant ou après la lettre touchée, d'où les voisines.
+          const blank=/[\\s,;:!?./，、；\\uDC00-\\uDFFF]/;
+          if(!rt){
+            let near=null;
+            // Entre deux lignes, WebKit prend toujours celle du dessous : on regarde aussi juste au-dessus et juste en dessous.
+            for(const y of [0,-14,14]){
+              const at=y?document.caretRangeFromPoint(e.clientX,e.clientY+y):r;
+              if(!at||at.startContainer.nodeType!==3||(y&&at.startContainer.parentElement.closest('rt,rp,button')))continue;
+              const node=at.startContainer,s=node.textContent,p=at.startOffset;
+              for(const i of [p-2,p-1,p,p+1]){
+                if(i<0||i>=s.length||blank.test(s[i]))continue;
+                const one=document.createRange();one.setStart(node,i);one.setEnd(node,i+1);
+                const box=one.getBoundingClientRect();
+                const d=Math.hypot(Math.max(box.left-e.clientX,e.clientX-box.right,0),Math.max(box.top-e.clientY,e.clientY-box.bottom,0));
+                if(!near||d<near.d||(d===near.d&&node===near.node&&e.clientX>=box.left))near={node,i,d};
+              }
+              if(near&&near.d===0)break;
+            }
+            if(!near||near.d>24)return;
+            c=near.node;o=near.i;
           }
+          const tx=c.textContent;
           // Une définition latine envoie seulement le mot touché. Le japonais garde
           // le contexte à droite pour trouver les composés et les formes conjuguées.
           const words=/[\\p{Script=Latin}][\\p{Script=Latin}\\p{M}]*(?:['’-][\\p{Script=Latin}][\\p{Script=Latin}\\p{M}]*)*/gu;

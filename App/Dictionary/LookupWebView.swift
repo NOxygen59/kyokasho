@@ -14,7 +14,7 @@ enum LookupMessage {
     case card(index: Int)
     /// Autre mot trouvé, touché sous la définition.
     case open(term: String, reading: String)
-    /// Bouton d'une ligne posée par `FrenchRow.script` : mot gardé sous son sens, ou phrase d'exemple.
+    /// Bouton posé par `FrenchRow.script` : étiquette des traductions du mot, ou phrase d'exemple.
     case translate(row: String?)
 }
 
@@ -23,7 +23,7 @@ enum LookupMessage {
 struct LookupWebView: UIViewRepresentable {
     /// Tant qu'elle ne change pas, rien n'est rechargé : la position reste.
     let html: String
-    /// Mots français gardés et traductions d'exemples (identifiant → contenu), posés sans recharger la page.
+    /// Traductions du mot et des exemples (identifiant → contenu), posés sans recharger la page.
     var rows: [String: String] = [:]
     /// Page de la pile (`LookupSession.pageID`) : revenir à une page la rouvre à l'endroit quitté.
     var page = 0

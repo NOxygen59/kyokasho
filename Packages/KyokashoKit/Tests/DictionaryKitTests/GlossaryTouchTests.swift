@@ -57,25 +57,61 @@ final class GlossaryTouchTests: XCTestCase {
         }
     }
 
-    /// Mot gardé : posé sous son sens, retiré quand il ne l'est plus ; le toucher ouvre le menu sans chercher le mot.
-    func testKeptWordComesAndGoesUnderItsSense() async throws {
+    /// Traductions du mot : posées avant les explications, retirées quand il n'y en a plus. L'étiquette ouvre le menu ; un mot
+    /// français se cherche (recette 1.8.6 (141) : il n'était pas sélectionnable).
+    func testTranslationsComeFirstAndTheirWordsAreLookedUp() async throws {
         let receiver = Receiver(), configuration = WKWebViewConfiguration()
         configuration.userContentController.add(receiver, name: "kyokasho")
+        configuration.userContentController.addUserScript(WKUserScript(source: FrenchRow.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 400), configuration: configuration)
-        view.loadHTMLString("<html><body><div data-def='0-0'><ul data-sc-content='glossary'><li>ceiling</li></ul><p>exemple</p></div>"
-            + "<script>\(GlossaryRenderer.script)</script><script>\(FrenchRow.script)</script></body></html>", baseURL: nil)
+        view.loadHTMLString("<html><head><style>\(GlossaryRenderer.baseCSS)</style></head><body>\(GlossaryRenderer.frenchPlace)<section>天井</section>"
+            + "<script>\(GlossaryRenderer.script)</script></body></html>", baseURL: nil)
         let end = Date().addingTimeInterval(20)
         while Date() < end, (try? await view.evaluateJavaScript("typeof kyoFR")) as? String != "function" { try await Task.sleep(nanoseconds: 20_000_000) }
-        let rows = String(decoding: try JSONEncoder().encode(["3.0-0-0": FrenchRow.kept("plafond")]), as: UTF8.self)
-        let place = "(e=>e?e.previousElementSibling.tagName+e.textContent:'rien')(document.querySelector('.w-fr'))"
+        let box = try XCTUnwrap(FrenchRow.box(words: ["plafond"], texts: ["Partie haute d'une pièce."], byHand: false))
+        let rows = String(decoding: try JSONEncoder().encode(["3.fr-0-0": box]), as: UTF8.self)
+        let place = "(e=>e?e.parentElement.nextElementSibling.tagName+[...e.querySelectorAll('p')].map(p=>p.textContent).join('|'):'rien')(document.querySelector('.w-fr'))"
         let shown = try await view.evaluateJavaScript("kyoFR(\(rows));\(place)") as? String
-        XCTAssertEqual(shown, "ULFRplafond✓")
+        XCTAssertEqual(shown, "SECTIONplafond|Partie haute d'une pièce.")
         _ = try await view.evaluateJavaScript("document.querySelector('.w-fr button').click()")
         while receiver.messages.isEmpty, Date() < end { try await Task.sleep(nanoseconds: 20_000_000) }
-        XCTAssertEqual(receiver.messages.map { $0["type"] as? String }, ["translate"])
-        XCTAssertEqual(receiver.messages.first?["row"] as? String, "3.0-0-0")
+        XCTAssertEqual(receiver.messages.first?["type"] as? String, "translate")
+        _ = try await view.evaluateJavaScript("""
+            (()=>{const n=document.querySelectorAll('.w-fr p')[1].firstChild,r=document.createRange();r.setStart(n,8);r.setEnd(n,9);
+            const b=r.getBoundingClientRect();n.parentElement.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:b.left+1,clientY:b.top+b.height/2}))})()
+            """)
+        while receiver.messages.count < 2, Date() < end { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertEqual(receiver.messages.last?["type"] as? String, "lookup")
+        XCTAssertEqual(receiver.messages.last?["text"] as? String, "haute")
         let after = try await view.evaluateJavaScript("kyoFR({});\(place)") as? String
         XCTAssertEqual(after, "rien")
+    }
+
+    /// Recette 1.8.6 (141) : il fallait viser la lettre même. L'interligne, le blanc voisin et la lecture du grand mot comptent ;
+    /// un toucher loin de tout texte ne cherche rien.
+    func testATouchNextToALetterCounts() async throws {
+        let html = "<div class='headword big' style='--n:2'><ruby><a class='k' data-kanji='天'>天</a><rt>てん</rt></ruby><ruby><a class='k' data-kanji='井'>井</a><rt>じょう</rt></ruby></div>"
+            + "<p style='line-height:3;margin:0'>天井<br>屋根</p>"
+        for (dx, dy, selector, expected) in [
+            (0.9, -0.35, "p", "井"), (0.9, 1.35, "p", "井"), (1.4, 0.5, "p", "井"), (0.5, 0.5, "p", "井"),
+            (9.0, 0.5, "p", nil), (0.5, 0.5, "rt", "天"),
+        ] as [(Double, Double, String, String?)] {
+            let receiver = Receiver(), configuration = WKWebViewConfiguration()
+            configuration.userContentController.add(receiver, name: "kyokasho")
+            let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 400), configuration: configuration)
+            view.loadHTMLString("<html><head><style>\(GlossaryRenderer.baseCSS)</style></head><body>\(html)<script>\(GlossaryRenderer.script)</script></body></html>", baseURL: nil)
+            let end = Date().addingTimeInterval(20)
+            // Dans le paragraphe : la seconde lettre de la première ligne. Dans la lecture : la première.
+            let click = """
+                (()=>{if(document.readyState!=='complete')return false;const n=document.querySelector('\(selector)').firstChild,i=\(selector == "p" ? 1 : 0);
+                const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+1);const b=r.getBoundingClientRect(),x=b.left+b.width*\(dx),y=b.top+b.height*\(dy);
+                (document.elementFromPoint(x,y)||document.body).dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:x,clientY:y}));return true})()
+                """
+            while Date() < end, (try? await view.evaluateJavaScript(click)) as? Bool != true { try await Task.sleep(nanoseconds: 20_000_000) }
+            try await Task.sleep(nanoseconds: 150_000_000)
+            let message = receiver.messages.first
+            XCTAssertEqual((message?["text"] ?? message?["character"]) as? String, expected, "\(selector) \(dx) \(dy)")
+        }
     }
 
     /// Onglet « Exemples » : chaque phrase a son bouton, qui dit laquelle traduire ; la traduction remplace « Pas de traduction ».

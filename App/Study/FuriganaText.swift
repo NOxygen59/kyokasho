@@ -430,6 +430,7 @@ struct RubyWebView: UIViewRepresentable {
                     zoomAnchor = (gesture.location(in: web.scrollView).y / max(web.scrollView.zoomScale, 0.01), 0, nil)
                 }
                 zoomAnchor?.viewport = gesture.location(in: outer).y - outer.contentOffset.y
+                followZoomOut(web, outer)
             case .ended, .cancelled:
                 fitHeight(web)
                 restoreZoomAnchor(web)
@@ -442,6 +443,15 @@ struct RubyWebView: UIViewRepresentable {
                 }
             default: break
             }
+        }
+
+        /// En dézoomant, le texte devient plus court que son cadre, gardé pendant le geste : WebKit le colle alors en haut, et
+        /// tout remontait jusqu'à la fin du pincement (recette 1.8.6 (141)). Le panneau suit le point visé, image par image.
+        private func followZoomOut(_ web: WKWebView, _ outer: UIScrollView) {
+            let scroll = web.scrollView
+            guard let anchor = zoomAnchor, scroll.contentSize.height <= scroll.bounds.height + 1 else { return }
+            let top = outer.convert(CGPoint.zero, from: web).y - scroll.contentOffset.y
+            Self.scroll(outer, to: PanelScroll.anchored(top: top, css: anchor.css, zoom: scroll.zoomScale, viewport: anchor.viewport))
         }
 
         /// Attend la fin du rebond et la pose du nouveau cadre par SwiftUI (`tries` images au plus), puis défile le panneau.

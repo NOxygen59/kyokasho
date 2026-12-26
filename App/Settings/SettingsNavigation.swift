@@ -390,11 +390,6 @@ private struct AISettingsPreview: View {
                        tr("Voix de l’iPad ou voix locale Supertonic 3.", "Use iPad voices or Supertonic 3 offline.")) {
                     OCRModelsSection(group: .voice)
                 }
-                choice("doc.viewfinder", tr("Améliorer un scan", "Improve a scan"),
-                       tr("Nettoyer le fond et retrouver les colonnes ou les tableaux.", "Clean the background and identify columns or tables.")) {
-                    Section { Text(verbatim: tr("Pour nettoyer le fond d'une page : menu « … » du lecteur, Affichage, Nettoyage des scans, sans téléchargement. PP-DocLayout et YOLO organisent le texte extrait. Tu peux garder la mise en page automatique sans téléchargement.", "To clean a page's background: reader “…” menu, Display, Scan cleanup, no download. PP-DocLayout and YOLO organise extracted text. Automatic layout works without downloads.")) }
-                    OCRModelsSection(group: .layout)
-                }
                 choice("slider.horizontal.3", tr("Options avancées", "Advanced options"),
                        tr("Moteurs, mémoire, activité et traduction en ligne.", "Engines, memory, activity and online translation.")) {
                     Section {
@@ -405,6 +400,12 @@ private struct AISettingsPreview: View {
                         }
                         SettingsRouteLink(route: .translation)
                     }
+                }
+                // Demande du 26/12/2026 : en dernier, les lectures par l'IA locale s'en passent.
+                choice("doc.viewfinder", tr("Améliorer un scan · ancien, facultatif", "Improve a scan · deprecated, optional"),
+                       tr("Nettoyer le fond et retrouver les colonnes ou les tableaux.", "Clean the background and identify columns or tables.")) {
+                    Section { Text(verbatim: tr("Pour nettoyer le fond d'une page : menu « … » du lecteur, Affichage, Nettoyage des scans, sans téléchargement. PP-DocLayout et YOLO organisent le texte extrait. Tu peux garder la mise en page automatique sans téléchargement.", "To clean a page's background: reader “…” menu, Display, Scan cleanup, no download. PP-DocLayout and YOLO organise extracted text. Automatic layout works without downloads.")) }
+                    OCRModelsSection(group: .layout)
                 }
             } header: { Label("Aller plus loin", systemImage: "ellipsis.circle") }
         }

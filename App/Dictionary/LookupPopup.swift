@@ -642,8 +642,8 @@ struct LookupPopup: View {
         return term
     }
 
-    /// Posé dans la page sans la recharger : les mots gardés, sous leur sens (demander et choisir se fait dans le menu) ;
-    /// dans les exemples, la traduction de l'IA ou de quoi la demander.
+    /// Posé dans la page sans la recharger : les traductions locales du mot, avant ses explications (demander et choisir se
+    /// fait dans le menu) ; dans les exemples, la traduction de l'IA ou de quoi la demander.
     private var rows: [String: String] {
         #if os(iOS) && !targetEnvironment(macCatalyst)
         if session.tab == .examples {
@@ -654,9 +654,12 @@ struct LookupPopup: View {
                 return (session.rowID("e-\(rank)-0"), FrenchRow.example(text))
             })
         }
-        return Dictionary(uniqueKeysWithValues: session.places.compactMap { place in
-            frenchWords.words[place.sense].map { (session.rowID(place.id), FrenchRow.kept($0.text)) }
-        })
+        let words = keptWords, texts = session.explanations.compactMap { explanation -> String? in
+            if case .done(let french, _)? = session.texts[explanation.text] { return french } else { return nil }
+        }
+        let byHand = texts.isEmpty && words.allSatisfy { word in !word.choices.contains { $0.text == word.text } }
+        let shown = words.map(\.text).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        return FrenchRow.box(words: shown, texts: texts, byHand: byHand).map { [session.rowID("fr-0-0"): $0] } ?? [:]
         #else
         [:]
         #endif
@@ -876,13 +879,13 @@ struct LookupPopup: View {
     /// Le mot, chacun de ses kanji, ses exemples.
     private var tabBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
+            HStack(spacing: 0) {
                 ForEach(session.availableTabs, id: \.self) { tab in
                     let selected = tab == session.tab
                     Button { session.select(tab) } label: {
                         tabTitle(tab)
                             .foregroundStyle(selected ? Atelier.Tint.japanese : Atelier.textSecondary)
-                            .padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44)
+                            .padding(.horizontal, 16).frame(minWidth: 60, minHeight: 48)
                             .overlay(alignment: .bottom) { if selected { Rectangle().fill(Atelier.Tint.japanese).frame(height: 2) } }
                             .contentShape(Rectangle())
                     }
@@ -1007,12 +1010,16 @@ struct LookupPopup: View {
     /// DeepL traduit le mot, pas ses kanji.
     private var shownDeepLTerm: TermResult? { session.tab == .word ? deepLTerm : nil }
 
-    /// Menu replié : le mot gardé, sinon la traduction DeepL déjà reçue.
-    private var translation: (text: String, kept: Bool)? {
+    /// Mots gardés pour le mot affiché, dans l'ordre de ses sens.
+    private var keptWords: [KeptWord] {
         // Sans lecture : un kanji, ou un mot gardé avant qu'un dictionnaire donne la sienne.
         let reading = session.tab == .word ? session.currentTerms.first?.reading ?? "" : ""
-        if let word = session.senses.lazy.filter({ $0.reading.isEmpty || $0.reading == reading })
-            .compactMap({ frenchWords.words[$0]?.text }).first { return (word, true) }
+        return session.senses.filter { $0.reading.isEmpty || $0.reading == reading }.compactMap { frenchWords.words[$0] }
+    }
+
+    /// Menu replié : le mot gardé, sinon la traduction DeepL déjà reçue.
+    private var translation: (text: String, kept: Bool)? {
+        if let word = keptWords.first { return (word.text, true) }
         return shownDeepLTerm.flatMap(translations.entry(for:)).map { ($0.text, $0.status == .liked || $0.status == .edited) }
     }
 
@@ -1027,7 +1034,7 @@ struct LookupPopup: View {
                     Text(verbatim: "Qwen").tag(ModelSpec.qwen35chat4b.id)
                     Text(verbatim: "Hy-MT3").tag(ModelSpec.hymt3.id)
                 }
-                .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
                 .padding(.trailing, 14)
             }
         }
@@ -1192,7 +1199,7 @@ struct LookupPopup: View {
                 // Le mot est nommé : la réponse peut arriver sur la fiche suivante.
                 await Self.show(String(localized: "Pas d’audio pour « \(term) »."), in: toast)
             }
-        // Bouton d'une phrase d'exemple, sinon mot gardé touché sous son sens.
+        // Bouton d'une phrase d'exemple, sinon étiquette des traductions du mot.
         case .translate(let row):
             #if os(iOS) && !targetEnvironment(macCatalyst)
             if session.tab == .examples {

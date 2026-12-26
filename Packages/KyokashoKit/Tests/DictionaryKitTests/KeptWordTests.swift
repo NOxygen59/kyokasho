@@ -22,7 +22,7 @@ final class KeptWordTests: XCTestCase {
 
     func testOneLinePerEnglishSense() {
         let places = EnglishSenses.places(in: [term([("Jitendex.org [2026-10-03]", jitendex)])])
-        XCTAssertEqual(places.map(\.id), ["0-0-0", "0-0-1"])
+        XCTAssertEqual(places.count, 2)
         XCTAssertEqual(places.map(\.sense.text), ["trouble; bother", "care"])
         XCTAssertEqual(places.first?.sense.dictionary, "Jitendex.org", "une mise à jour du dictionnaire garde le choix")
         XCTAssertEqual(EnglishSenses.places(in: [term([("Autre", #"["lintel","head jamb"]"#)])]).map(\.sense.text), ["lintel; head jamb"])
@@ -96,7 +96,7 @@ final class KeptWordTests: XCTestCase {
         XCTAssertEqual(places.map(\.question), ["heavens, sky"])
         XCTAssertEqual(places.first?.sense, KeptWord.Sense(expression: "天"))
         XCTAssertEqual(EnglishSenses.french(in: both), "cieux, ciel")
-        XCTAssertTrue(GlossaryRenderer().page(kanji: both).contains("data-def=\"0-1\""), "place du mot gardé (\(places.first?.id ?? ""))")
+        XCTAssertTrue(GlossaryRenderer().page(kanji: both).contains(GlossaryRenderer.frenchPlace), "place du mot gardé")
         XCTAssertEqual(EnglishSenses.places(in: kanji([("KANJIDIC (French)", ["cieux"])])), [])
     }
 
@@ -106,7 +106,7 @@ final class KeptWordTests: XCTestCase {
                      term([("A", #"["sign of life"]"#)], expression: "人気", reading: "ひとけ"),
                      term([("A", #"["person"]"#)], expression: "人", reading: "ひと")]
         let places = EnglishSenses.places(in: terms)
-        XCTAssertEqual(places.map(\.id), ["0-0-0", "1-0-0"])
+        XCTAssertEqual(places.count, 2)
         XCTAssertNotEqual(places[0].sense, places[1].sense)
     }
 
@@ -129,8 +129,11 @@ final class KeptWordTests: XCTestCase {
     }
 
     func testKeptWordIsEscapedInThePage() {
-        XCTAssertTrue(FrenchRow.kept("<b>\"x\"</b>").contains("&lt;b&gt;"))
-        XCTAssertFalse(FrenchRow.kept("<b>\"x\"</b>").contains("<b>\"x"))
+        let box = FrenchRow.box(words: ["<b>\"x\"</b>"], texts: ["<i>y</i>\nz"], byHand: false) ?? ""
+        XCTAssertTrue(box.contains("&lt;b&gt;") && box.contains("&lt;i&gt;y&lt;/i&gt;<br>z") && box.contains("Traduction locale"))
+        XCTAssertFalse(box.contains("<b>\"x") || box.contains("<i>"))
+        XCTAssertTrue(FrenchRow.box(words: ["x"], texts: [], byHand: true)?.contains("Ta traduction") == true)
+        XCTAssertNil(FrenchRow.box(words: [], texts: [], byHand: false))
         XCTAssertTrue(FrenchRow.isSingleWord("linteau"))
         XCTAssertFalse(FrenchRow.isSingleWord("date de livraison"))
     }

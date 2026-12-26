@@ -65,14 +65,12 @@ public struct KeptWord: Codable, Equatable, Sendable {
 
 /// Sens anglais d'une fiche, qu'un dictionnaire français réponde ou non : le menu « Traduire » les propose tous.
 public enum EnglishSenses {
-    /// Sens et sa place dans la page : mot, définition, rang du nœud `glossary` (voir `FrenchRow.script`).
+    /// Sens, et de quoi le demander à l'IA.
     public struct Place: Equatable, Sendable {
-        public let term: Int, definition: Int, position: Int
         /// Toute la définition : le moindre changement de texte en fait un autre sens.
         public let sense: KeptWord.Sense
         /// Ce qui part à l'IA : les gloses, sans les longues explications.
         public let question: String
-        public var id: String { "\(term)-\(definition)-\(position)" }
     }
 
     /// Dictionnaire qui donne du français : catalogue, lexique fourni, ou langue dite dans le titre (« wty-ja-fr »).
@@ -110,14 +108,14 @@ public enum EnglishSenses {
     public static func places(in terms: [TermResult]) -> [Place] {
         guard let expression = terms.first?.expression else { return [] }
         var places: [Place] = []
-        for (t, term) in terms.enumerated() where term.expression == expression {
-            for (d, definition) in term.definitions.enumerated() {
+        for term in terms where term.expression == expression {
+            for definition in term.definitions {
                 let title = definition.dictionaryTitle
                 let entry = DictionaryCatalog.entry(forInstalledTitle: title)
                 // Le français s'écrit lui aussi en lettres latines : son dictionnaire passerait pour de l'anglais.
                 guard entry?.role != .names, !isFrench(title: title) else { continue }
-                for (p, found) in texts(definition.glossaryJSON).enumerated() where isEnglish(found.question) || (entry?.language == .english && isLatin(found.question)) {
-                    places.append(Place(term: t, definition: d, position: p, sense: KeptWord.Sense(
+                for found in texts(definition.glossaryJSON) where isEnglish(found.question) || (entry?.language == .english && isLatin(found.question)) {
+                    places.append(Place(sense: KeptWord.Sense(
                         expression: term.expression, reading: term.reading, dictionary: DictionaryCatalog.baseTitle(title), text: found.text),
                         question: found.question))
                 }
@@ -145,10 +143,10 @@ public enum EnglishSenses {
     /// Sens anglais d'un kanji : un seul, celui du premier dictionnaire anglais. Le mot gardé reste rattaché au kanji
     /// lui-même (`Sense` sans dictionnaire ni texte), comme avant qu'un sens anglais lui soit associé.
     public static func places(in kanji: KanjiResult) -> [Place] {
-        for (rank, entry) in kanji.entries.enumerated() where !isFrench(title: entry.dictionaryTitle) {
+        for entry in kanji.entries where !isFrench(title: entry.dictionaryTitle) {
             let question = entry.meanings.joined(separator: ", ")
             if isEnglish(question) {
-                return [Place(term: 0, definition: rank, position: 0, sense: KeptWord.Sense(expression: kanji.character), question: question)]
+                return [Place(sense: KeptWord.Sense(expression: kanji.character), question: question)]
             }
         }
         return []

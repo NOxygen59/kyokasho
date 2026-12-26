@@ -12,10 +12,16 @@ public enum FrenchRow: Equatable, Sendable {
     /// `note` : pourquoi il manque une réponse, ou pourquoi rien n'est enregistré.
     case choices([KeptWord.Choice], note: String?)
 
-    /// Mot gardé, posé sous son sens dans la page ; le toucher ouvre le menu. Le texte (réponse de l'IA, saisie) est échappé.
-    public static func kept(_ text: String) -> String {
+    /// Traductions du mot affiché, avant ses explications : les mots gardés, puis ses explications japonaises en français.
+    /// Leurs mots se touchent comme ceux d'une définition ; l'étiquette ouvre le menu. `nil` : rien à montrer.
+    /// `byHand` : rien ne vient de l'IA. Le texte (réponse de l'IA, saisie) est échappé.
+    public static func box(words: [String], texts: [String], byHand: Bool) -> String? {
+        guard !words.isEmpty || !texts.isEmpty else { return nil }
         let renderer = GlossaryRenderer()
-        return "<button aria-label=\"\(renderer.attr(String(localized: "\(text), changer", bundle: .main)))\"><b>FR</b>\(renderer.escape(text))<u>✓</u></button>"
+        let label = byHand ? String(localized: "Ta traduction", bundle: .main) : String(localized: "Traduction locale", bundle: .main)
+        return "<button class=\"from\">\(label)</button>"
+            + (words.isEmpty ? "" : "<p class=\"words\">\(words.map(renderer.escape).joined(separator: " ; "))</p>")
+            + texts.map { "<p>\(renderer.escape($0).replacingOccurrences(of: "\n", with: "<br>"))</p>" }.joined()
     }
 
     /// Traduction d'une phrase d'exemple, ou de quoi la demander. Le texte de l'IA est échappé.
@@ -41,30 +47,25 @@ public enum FrenchRow: Equatable, Sendable {
         return words.count == 1 && String(text[words[0]]) == text
     }
 
-    /// Pose les mots gardés (`kyoFR({"version.mot-définition-rang": html})`) et retire ceux qui ne le sont
-    /// plus, sans recharger la page : la position reste.
-    /// Le toucher est pris avant celui de la page, qui chercherait sinon le mot touché.
+    /// Pose les traductions (`kyoFR({"version.place-rang": html})`) et retire celles qui n'existent plus, sans recharger la
+    /// page : la position reste. Un bouton est pris avant le toucher de la page, qui chercherait sinon son texte ; un mot
+    /// français lui est laissé.
     public static let script = """
         (function(){
         const style=document.createElement('style');
         style.textContent=`
-        .w-fr{list-style:none}
         .w-fr button{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-4px 0;padding:0;border:none;background:none;color:inherit;font:600 17px -apple-system,sans-serif;text-align:left}
-        .w-fr b{font:700 11px -apple-system,sans-serif;color:var(--ai);background:color-mix(in srgb,var(--ai) 16%,transparent);border-radius:6px;padding:3px 7px}
+        [data-def="fr-0"] .w-fr{overflow:hidden;margin:0 0 10px;padding:6px 10px;border-left:3px solid var(--ai);border-radius:8px;background:color-mix(in srgb,var(--ai) 10%,transparent)}
+        .w-fr button.from{float:right;margin:-6px -10px 0 6px;padding:0 10px;font-size:10.5px;font-weight:600;color:var(--fg2)} .w-fr .words{font-weight:600}
         .w-fr button.go{font-size:13px;color:var(--ai)} .w-fr i{font-style:normal;font-size:13px;color:var(--fg2);margin-right:12px} .w-fr p{margin:2px 0}
-        .example:has(.w-fr p) .none{display:none}
-        .w-fr u{text-decoration:none;color:var(--read)}`;
+        .example:has(.w-fr p) .none{display:none}`;
         document.head.appendChild(style);
         window.kyoFR=function(rows){
           for(const id in rows){
             const at=id.split('.')[1].split('-'), def=document.querySelector('[data-def="'+at[0]+'-'+at[1]+'"]');
             if(!def)continue;
             let el=document.getElementById('w-'+at.join('-'));
-            if(!el){
-              const senses=def.querySelectorAll('[data-sc-content="glossary"]');
-              el=document.createElement('div');el.className='w-fr';el.id='w-'+at.join('-');el.lang='fr';
-              if(senses[at[2]])senses[at[2]].after(el);else def.appendChild(el);
-            }
+            if(!el){el=document.createElement('div');el.className='w-fr';el.id='w-'+at.join('-');el.lang='fr';def.appendChild(el)}
             el.dataset.row=id;
             if(el.kyo!==rows[id]){el.kyo=rows[id];el.innerHTML=rows[id]}
           }
@@ -72,9 +73,9 @@ public enum FrenchRow: Equatable, Sendable {
         };
         document.addEventListener('click',function(e){
           const row=e.target.closest('.w-fr');
-          if(!row)return;
+          if(!row||!e.target.closest('button'))return;
           e.stopPropagation();
-          if(e.target.closest('button'))window.webkit.messageHandlers.kyokasho.postMessage({type:'translate',row:row.dataset.row});
+          window.webkit.messageHandlers.kyokasho.postMessage({type:'translate',row:row.dataset.row});
         },true);
         })();
         """

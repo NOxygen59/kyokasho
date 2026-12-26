@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 NOxygen59
+"""Retours de la recette 1.8.6 (141), 26/12/2026."""
+import unittest
+from pathlib import Path
+
+APP = Path(__file__).resolve().parents[1] / "App"
+
+
+def text(path):
+    return (APP / path).read_text(encoding="utf-8")
+
+
+class Recette141Tests(unittest.TestCase):
+    def test_local_translations_are_in_the_page_before_the_explanations(self):
+        rows = text("Dictionary/LookupPopup.swift").split("private var rows: [String: String]", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("FrenchRow.box(words:", rows)
+        self.assertIn('session.rowID("fr-0-0")', rows)
+        # Dans le menu, le texte n'était pas touchable mot par mot : il n'y est plus répété.
+        line = text("Dictionary/FrenchWords.swift").split("struct FrenchTextLine", 1)[1]
+        self.assertNotIn("Text(verbatim: french)", line)
+
+    def test_zooming_out_follows_the_fingers(self):
+        coordinator = text("Study/FuriganaText.swift")
+        changed = coordinator.split("func pinchChanged", 1)[1].split("case .ended", 1)[0]
+        self.assertIn("followZoomOut(web, outer)", changed)
+        follow = coordinator.split("private func followZoomOut", 1)[1].split("\n        }\n", 1)[0]
+        self.assertIn("scroll.contentSize.height <= scroll.bounds.height + 1", follow)
+
+    def test_scan_cleaning_is_last_in_ai_settings(self):
+        settings = text("Settings/SettingsNavigation.swift")
+        self.assertGreater(settings.index("Améliorer un scan · ancien"), settings.index('tr("Options avancées"'))
+
+
+if __name__ == "__main__":
+    unittest.main()
