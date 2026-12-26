@@ -273,9 +273,11 @@ final class PaperTurn: NSObject {
         let sheet = Sheet(index: index)
         sheet.loadViewIfNeeded()
         if exists(index) {
-            sheet.picture.backgroundColor = .white
             sheet.picture.image = images[index]
-            if images[index] == nil { draw(index) }
+            if images[index] == nil {
+                sheet.picture.backgroundColor = paperColor
+                draw(index)
+            }
         } else {
             // Le vide cache la page qu'il recouvre en se posant.
             sheet.picture.backgroundColor = reader?.pdfView.backgroundColor
@@ -284,11 +286,14 @@ final class PaperTurn: NSObject {
         return sheet
     }
 
-    /// Dos d'une page seule, de la couleur moyenne d'une page prête (teinte et mode nuit compris).
+    /// Couleur moyenne d'une page prête (teinte et mode nuit compris) : jamais de feuille blanche en mode nuit.
+    private var paperColor: UIColor { images.values.first.flatMap(Self.average) ?? .white }
+
+    /// Dos d'une page seule.
     private func back(of index: Int) -> Sheet {
         let sheet = Sheet(index: index, isBack: true)
         sheet.loadViewIfNeeded()
-        sheet.picture.backgroundColor = images.values.first.flatMap(Self.average) ?? .white
+        sheet.picture.backgroundColor = paperColor
         return sheet
     }
 
