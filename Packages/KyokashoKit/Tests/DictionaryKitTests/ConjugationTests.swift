@@ -76,6 +76,18 @@ final class ConjugationTests: XCTestCase {
         XCTAssertNil(try forms("分かる", "わかる", "v5")[.potential])
     }
 
+    /// Erreurs trouvées le 26/12/2026 en comparant chaque forme avec la table de conjugaison de JMdictDB (Stuart McGraw, GPL :
+    /// consultée sur le Mac, jamais copiée ici).
+    func testFormsCheckedAgainstJMdictDB() throws {
+        XCTAssertEqual(try forms("暮れる", "くれる", "v1")[.imperative]?.yes?.plain.text, "暮れろ")
+        XCTAssertEqual(try forms("ふくれる", "ふくれる", "v1")[.imperative]?.yes?.plain.text, "ふくれろ")
+        XCTAssertEqual(try forms("出してくれる", "だしてくれる", "v1")[.imperative]?.yes?.plain.text, "出してくれ")
+        let may = try forms("可能性がある", "かのうせいがある", "v5")
+        XCTAssertEqual([may[.present]?.no, may[.past]?.no, may[.te]?.no, may[.ba]?.no].map { $0?.plain.text }, ["可能性がない", "可能性がなかった", "可能性がなくて", "可能性がなければ"])
+        XCTAssertEqual(try forms("らっしゃる", "らっしゃる", "v5", "v5aru")[.present]?.yes?.polite?.text, "らっしゃいます")
+        XCTAssertNil(Conjugation(expression: "相半ばする", reading: "あいなかばする", classes: ["vs", "vs-s"]))
+    }
+
     func testAdjectives() throws {
         let high = try forms("高い", "たかい", "adj-i")
         XCTAssertEqual([high[.present]?.no, high[.past]?.yes, high[.past]?.no, high[.te]?.yes, high[.ba]?.yes, high[.adverb]?.yes].map { $0?.plain.text },

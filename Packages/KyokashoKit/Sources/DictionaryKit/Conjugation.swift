@@ -44,7 +44,7 @@ public struct Conjugation: Equatable, Sendable {
     /// définition (`code`), JMdict dans ses étiquettes (vérifié dans les dictionnaires du catalogue le 26/12/2026).
     private static func classes(of definition: TermResult.Definition) -> [String] {
         var found = definition.rules + definition.tags.map(\.name)
-        for code in ["vs", "adj-ix", "v5u-s"] where definition.glossaryJSON.contains("\"code\":\"\(code)\"") { found.append(code) }
+        for code in ["vs", "vs-s", "adj-ix", "v1-s", "v5aru", "v5r-i", "v5u-s"] where definition.glossaryJSON.contains("\"code\":\"\(code)\"") { found.append(code) }
         return found
     }
 
@@ -54,10 +54,12 @@ public struct Conjugation: Equatable, Sendable {
         let tables: [[Row]] = Set(classes).compactMap { name in
             switch name {
             // Un dictionnaire précise parfois la classe (« v5r », « v1-s ») : la famille suffit.
-            case _ where name.hasPrefix("v5"): return Self.godan(word, asks: classes.contains("v5u-s"))
-            case _ where name.hasPrefix("v1"): return Self.ichidan(word)
+            case _ where name.hasPrefix("v5"): return Self.godan(word, classes)
+            case _ where name.hasPrefix("v1"): return Self.ichidan(word, classes)
             case "vk": return Self.kuru(word)
-            case "vs", "vs-i": return Self.suru(word)
+            case "vs", "vs-i":
+                // 相半ばする, 愛する : mélange deux conjugaisons (愛さない, 達しない).
+                return classes.contains("vs-s") ? nil : Self.suru(word)
             case "adj-i", "adj-ix": return Self.adjective(word)
             default: return nil
             }
@@ -76,8 +78,9 @@ public struct Conjugation: Equatable, Sendable {
         var volitional: Form, imperative: Form
     }
 
-    /// `asks` : la petite famille de 問う, écrite en kana ou non (問うた, 問うて).
-    private static func godan(_ word: Form, asks: Bool) -> [Row]? {
+    /// `classes` : `v5u-s` (問う → 問うた), `v5aru` (くださる → くださいます) et `v5r-i` (ある → ない) sont irrégulières. La graphie
+    /// prend le relais quand le dictionnaire ne donne que la famille.
+    private static func godan(_ word: Form, _ classes: [String]) -> [Row]? {
         let table: [Character: (a: String, i: String, e: String, o: String, te: String, ta: String)] = [
             "う": ("わ", "い", "え", "お", "って", "った"), "く": ("か", "き", "け", "こ", "いて", "いた"),
             "ぐ": ("が", "ぎ", "げ", "ご", "いで", "いだ"), "す": ("さ", "し", "せ", "そ", "して", "した"),
@@ -86,6 +89,8 @@ public struct Conjugation: Equatable, Sendable {
             "る": ("ら", "り", "れ", "ろ", "って", "った"),
         ]
         guard let last = word.text.last, word.reading.last == last, let kana = table[last] else { return nil }
+        // ござる ne s'emploie qu'en ございます : ni « vouloir », ni ordre.
+        if word.reading.hasSuffix("ござる") { return nil }
         let base = word.dropLast()
         var stems = Stems(negative: base + kana.a, masu: base + kana.i, te: base + kana.te, ta: base + kana.ta, ba: base + (kana.e + "ば"),
                           potential: base + kana.e, passive: base + (kana.a + "れ"), causative: base + (kana.a + "せ"),
@@ -94,26 +99,26 @@ public struct Conjugation: Equatable, Sendable {
             // 行く lu ゆく garde いって, いった.
             let go = word.reading.hasSuffix("ゆく") ? Form(base.text, String(base.reading.dropLast()) + "い") : base
             stems.te = go + "って"; stems.ta = go + "った"
-        } else if asks || ["問う", "請う", "乞う"].contains(where: word.text.hasSuffix) {
+        } else if classes.contains("v5u-s") || ["問う", "請う", "乞う"].contains(where: word.text.hasSuffix) {
             stems.te = word + "て"; stems.ta = word + "た"
-        } else if ["いらっしゃる", "おっしゃる", "くださる", "なさる"].contains(where: word.reading.hasSuffix) {
+        } else if classes.contains("v5aru") || ["いらっしゃる", "おっしゃる", "くださる", "なさる"].contains(where: word.reading.hasSuffix) {
             stems.masu = base + "い"; stems.imperative = base + "い"
-        } else if word.reading.hasSuffix("ござる") {
-            return nil // ne s'emploie qu'en ございます : ni « vouloir », ni ordre
-        } else if word.reading == "ある" {
+        } else if classes.contains("v5r-i") || word.reading == "ある" || word.reading.hasSuffix("がある") {
             return aru(word, stems)
         }
         if ["わかる", "できる"].contains(word.reading) { stems.potential = nil }
         return verb(word, stems)
     }
 
-    private static func ichidan(_ word: Form) -> [Row]? {
+    private static func ichidan(_ word: Form, _ classes: [String]) -> [Row]? {
         // 起こり得る se lit うる ou える, mais son négatif toujours えない : la lecture うる n'a pas de table ici.
         guard word.hasSuffix("る"), word.text.count > 1, !(word.text.hasSuffix("得る") && word.reading.hasSuffix("うる")) else { return nil }
         let base = word.dropLast()
+        // くれる s'ordonne くれ ; 暮れる et ふくれる, eux, sont réguliers.
+        let give = classes.contains("v1-s") || word.text == "くれる" || word.text.hasSuffix("てくれる")
         return verb(word, Stems(negative: base, masu: base, te: base + "て", ta: base + "た", ba: base + "れば",
                                 potential: word.reading == "できる" ? nil : base + "られ", passive: base + "られ", causative: base + "させ",
-                                volitional: base + "よう", imperative: word.reading == "くれる" ? base : base + "ろ"))
+                                volitional: base + "よう", imperative: give ? base : base + "ろ"))
     }
 
     private static func kuru(_ word: Form) -> [Row]? {
@@ -164,9 +169,9 @@ public struct Conjugation: Equatable, Sendable {
         ].compactMap { $0 }
     }
 
-    /// ある : son négatif est ない, et il ne se commande, ne se peut ni ne se subit.
+    /// ある, 可能性がある : son négatif est ない, et il ne se commande, ne se peut ni ne se subit.
     private static func aru(_ word: Form, _ stems: Stems) -> [Row] {
-        let none = Form("", "")
+        let none = word.dropLast(2)
         return [
             Row(kind: .present, yes: Cell(plain: word, polite: stems.masu + "ます"), no: Cell(plain: none + "ない", polite: stems.masu + "ません")),
             Row(kind: .past, yes: Cell(plain: stems.ta, polite: stems.masu + "ました"), no: Cell(plain: none + "なかった", polite: stems.masu + "ませんでした")),
