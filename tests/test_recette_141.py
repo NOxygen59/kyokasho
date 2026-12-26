@@ -57,7 +57,7 @@ class Recette141Tests(unittest.TestCase):
         self.assertIn("if shown?.epoch != parent.model.epoch {", view)
         self.assertIn("guard scope == .mine, !Task.isCancelled else { return }", text("Dictionary/NotebookModel.swift"))
         # Aux couleurs du thème : aucune couleur écrite dans la vue.
-        self.assertNotRegex(view, r"Color\(|\.(red|orange|yellow|green|blue|purple|pink)\b")
+        self.assertNotRegex(view, r"\bColor\(|\.(red|orange|yellow|green|blue|purple|pink)\b")
 
     def test_notebook_failures_are_logged_without_content(self):
         model = text("Dictionary/NotebookModel.swift")
