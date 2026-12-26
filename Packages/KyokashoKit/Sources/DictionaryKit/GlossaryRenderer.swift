@@ -580,7 +580,8 @@ public struct GlossaryRenderer: Sendable {
           let c=r.startContainer,o=r.startOffset;
           let rt=c.parentElement;while(rt&&rt.tagName!=='RT')rt=rt.parentElement;
           const away=(box)=>Math.hypot(Math.max(box.left-e.clientX,e.clientX-box.right,0),Math.max(box.top-e.clientY,e.clientY-box.bottom,0));
-          // WebKit rend aussi un furigana quand le doigt est à côté : il ne compte que touché, sinon la lettre la plus proche.
+          // Un furigana ne compte que touché, sinon la lettre la plus proche. Précaution pour iOS 16 : le WebKit du Mac ne rend
+          // jamais un furigana quand le doigt est à côté, donc aucun test ne la prouve.
           if(rt&&away(rt.getBoundingClientRect())>0)rt=null;
           if(rt){
             // Furigana touché : le mot commence au texte qu'il surmonte. Celui du titre surmonte le mot déjà ouvert.

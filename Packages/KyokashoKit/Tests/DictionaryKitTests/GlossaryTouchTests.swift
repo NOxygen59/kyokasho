@@ -95,7 +95,7 @@ final class GlossaryTouchTests: XCTestCase {
         for (dx, dy, selector, expected) in [
             (0.9, -0.35, "p", "井"), (0.9, 1.35, "p", "井"), (1.4, 0.5, "p", "井"), (0.5, 0.5, "p", "井"),
             (9.0, 0.5, "p", nil), (0.5, 0.5, "rt", "天"),
-            // À côté d'un furigana sans le toucher : jamais son mot de loin (relecture Codex du 26/12/2026).
+            // Loin d'un furigana, puis dessus.
             (12.0, 0.5, ".far rt", nil), (0.5, 0.5, ".far rt", "窓"),
         ] as [(Double, Double, String, String?)] {
             let receiver = Receiver(), configuration = WKWebViewConfiguration()
