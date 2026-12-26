@@ -10,7 +10,9 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     public enum PageLayout: String, Codable, CaseIterable, Sendable { case single, double, auto }
     public enum ScrollMode: String, Codable, CaseIterable, Sendable { case paginated, continuous }
     public enum Direction: String, Codable, CaseIterable, Sendable { case leftToRight, rightToLeft }
-    public enum Transition: String, Codable, CaseIterable, Sendable { case slide, none }
+    /// Le glissement était le choix d'origine, enregistré « slide » dans tous les réglages. Demande du 26/12/2026 (« je la veux pour
+    /// tous mes lecteurs de doc ») : ce nom enregistré ouvre maintenant le papier, livres déjà réglés compris.
+    public enum Transition: String, Codable, CaseIterable, Sendable { case paper = "slide", slide = "glide", none }
     public enum Background: String, Codable, CaseIterable, Sendable { case black, darkGray, gray, white, sepia }
 
     public var layout: PageLayout = .auto
@@ -23,7 +25,7 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     /// Coupe en deux les pages plus larges que hautes (scans de double page).
     public var splitWidePages: Bool = false
     public var background: Background = .darkGray
-    public var transition: Transition = .slide
+    public var transition: Transition = .paper
     /// Nombre de pages préparées à l'avance de chaque côté (0…10).
     public var preloadCount: Int = 2
     public var tapZonesEnabled: Bool = true
@@ -35,6 +37,9 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     public var usesPDFText = true
 
     public init() {}
+
+    /// La page se plie sous le doigt ; en défilement continu, il n'y a pas de page à tourner.
+    public var turnsLikePaper: Bool { scrollMode == .paginated && transition == .paper }
 
     public static let `default` = ReaderSettings()
 

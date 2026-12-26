@@ -65,6 +65,7 @@ extension ReaderController {
         longPressWatcher?.isEnabled = !on
         applyInnerPanTouches()
         if on {
+            paper.remove()
             swipeLeft.isEnabled = false
             swipeRight.isEnabled = false
             singleTap.isEnabled = false

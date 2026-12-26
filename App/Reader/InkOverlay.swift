@@ -85,6 +85,9 @@ final class InkStore: NSObject, PDFPageOverlayViewProvider {
         }
     }
 
+    /// Encre d'une page qui n'est pas à l'écran (page suivante pendant un tour) ; `nil` sans dessin.
+    func strokes(source: Int) -> PKDrawing? { pagesWithInk.contains(source) ? drawing(forSource: source) : nil }
+
     func update(source: Int, drawing: PKDrawing, from view: InkPageView) {
         guard writable(source) else { return }
         drawings[source] = drawing

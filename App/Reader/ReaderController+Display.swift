@@ -67,7 +67,7 @@ extension ReaderController {
         applyTone()
         pdfView.finishLayout(preserving: viewport)
         // Sans contrôleur de pages, PDFKit ne tourne pas les pages au glisser : on le fait nous-mêmes.
-        let manualSwipe = paginated && !pageController && !isDrawing
+        let manualSwipe = paginated && !pageController && !isDrawing && !paper.isActive
         // Mode surlignage : un doigt surligne, rien d'autre (`applyHighlightGestures`).
         swipeLeft.isEnabled = manualSwipe && !ocrHighlightMode
         swipeRight.isEnabled = manualSwipe && !ocrHighlightMode
@@ -120,7 +120,7 @@ extension ReaderController {
     /// doigts. Ailleurs, les réglages relevés de PDFKit sont rétablis.
     func tuneDoublePageGestures(double: Bool, paginated: Bool, pageController: Bool) {
         // Réglage mesuré en double page paginée (le cas observé par NOxygen59) ; le reste garde le comportement de PDFKit.
-        doublePagePanTuned = !pageController && double && paginated
+        doublePagePanTuned = !pageController && (double || settings.transition == .paper) && paginated
         guard !pageController, let scroll = pdfInnerScrollView else { return }
         scroll.isDirectionalLockEnabled = !doublePagePanTuned
         applyInnerPanTouches()

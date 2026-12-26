@@ -146,13 +146,14 @@ struct ReaderSettingsSections: View {
             Toggle("Couverture seule avant les doubles pages", isOn: $settings.firstPageAlone)
                 .disabled(settings.layout == .single)
             Picker("Transition", selection: $settings.transition) {
+                Text("Papier").tag(ReaderSettings.Transition.paper)
                 Text("Glissement").tag(ReaderSettings.Transition.slide)
                 Text("Aucune").tag(ReaderSettings.Transition.none)
             }
         } header: {
             Text("Disposition et navigation")
         } footer: {
-            Text("Automatique : une page en portrait, deux en paysage. « Droite → gauche » suit l'ordre des livres japonais. La transition par glissement est disponible en page simple, page par page.")
+            Text("Automatique : une page en portrait, deux en paysage. « Droite → gauche » suit l'ordre des livres japonais. Transition « Papier » : la page se plie sous ton doigt. Elle ne sert que page par page.")
         }
         Section {
             Picker("Fond autour des pages", selection: $settings.background) {
@@ -216,7 +217,7 @@ struct DocumentSettingsSheet: View {
                         (.leftToRight, String(localized: "Gauche → droite")), (.rightToLeft, String(localized: "Droite → gauche"))])
                     OptionalBool(String(localized: "Première page seule"), value: $override.firstPageAlone, defaultValue: d.firstPageAlone)
                     OptionalPicker(String(localized: "Transition"), value: $override.transition, defaultValue: d.transition, options: [
-                        (.slide, String(localized: "Glissement")), (.none, String(localized: "Aucune"))])
+                        (.paper, String(localized: "Papier")), (.slide, String(localized: "Glissement")), (.none, String(localized: "Aucune"))])
                 } header: {
                     Text("Lecture")
                 } footer: {

@@ -56,6 +56,7 @@ extension ReaderController {
         }
         guard let target = turnTarget(forward: forward) else { return }
         DiagnosticContext.note(.pageTurn, from: self)
+        if let pdf, paper.turnPage(to: pdf.index(for: target)) { return }
         let animate = settings.scrollMode == .paginated && settings.transition == .slide
             && !pdfView.isUsingPageViewController && pdfView.isAtFit && !isAnimatingTurn
             && !UIAccessibility.isReduceMotionEnabled
@@ -89,6 +90,7 @@ extension ReaderController {
         guard let pdf, let page = pdfView.currentPage else { return }
         let index = pdf.index(for: page)
         guard index != NSNotFound, index != currentIndex || presented.isEmpty == false else { return }
+        paper.pageMoved(to: index)
         let changed = index != currentIndex
         // Planche changée : un surlignage commencé sur l'ancienne ne publie plus rien (contre-revue 1.5.0, P2 5),
         // et le recalage différé du zoom animé n'a plus lieu d'être (P2 9).
@@ -188,7 +190,11 @@ extension ReaderController {
         // la sélection de texte est faite ici (appui long sur un mot, puis glisser pour l'étendre).
         pdfView.isInMarkupMode = true
         // T1 (revue D-07) : après chaque recalage différé (rotation, panneau ouvert ou fermé), garde du Pencil réappliquée.
-        pdfView.onLayoutSettled = { [weak self] in self?.applyPencilPageTurnGuard() }
+        pdfView.onLayoutSettled = { [weak self] in
+            self?.applyPencilPageTurnGuard()
+            self?.paper.refresh()
+        }
+        pdfView.onRedraw = { [weak self] in self?.paper.redrawn() }
         // Appui long : sélection d'un mot, étendue en glissant (le tap l'ignore ensuite).
         longPressWatcher = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
         longPressWatcher.minimumPressDuration = 0.35
@@ -243,7 +249,7 @@ extension ReaderController {
     }
 
     @objc func handleTrackpadPageTurn(_ gesture: UIPanGestureRecognizer) {
-        guard gesture.state == .ended, settings.layout == .double,
+        guard gesture.state == .ended, settings.layout == .double || paper.isActive,
               pdfView.scaleFactor <= pdfView.scaleFactorForSizeToFit * 1.05 else { return }
         let moved = gesture.translation(in: pdfView)
         guard PresentationLayout.isPageTurnScroll(moved) else { return }
@@ -467,6 +473,7 @@ extension ReaderController {
 
     @objc func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
         DiagnosticContext.note(.zoom, from: self)
+        paper.cancel()
         pendingFitToPage?.cancel()
         let point = gesture.location(in: pdfView)
         let fit = pdfView.scaleFactorForSizeToFit

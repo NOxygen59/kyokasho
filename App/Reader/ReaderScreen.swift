@@ -1523,7 +1523,8 @@ final class ReaderPDFContainer: UIView {
         transitionSnapshot = nil
         let enabled = UserDefaults.standard.object(forKey: StudyPanelMotion.storageKey) as? Bool ?? true
         let oldSize = pdfView.bounds.size
-        let snapshot = enabled && window != nil && pdfView.document != nil && oldSize.width > 0 && oldSize.height > 0
+        // Feuilles de papier devant : la photo montrerait par-dessus elles la page qu'on vient de quitter.
+        let snapshot = enabled && !pdfView.isUnderPaper && window != nil && pdfView.document != nil && oldSize.width > 0 && oldSize.height > 0
             ? pdfView.snapshotView(afterScreenUpdates: false) : nil
         pdfView.resizeViewport(to: bounds)
         guard let snapshot else { return }

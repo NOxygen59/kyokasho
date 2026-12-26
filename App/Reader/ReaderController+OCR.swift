@@ -44,6 +44,7 @@ extension ReaderController {
         // (pas à chaque page qui défile).
         preloadThumbnails(around: source)
         ink.trim(around: source)
+        paper.refresh()
         if !keepFocus || !document.capabilities.textAnalysis { pageHasPDFText = false }
         pageTextTask?.cancel()
         if document.capabilities.textAnalysis {
@@ -406,6 +407,7 @@ extension ReaderController {
         // Libère tout de suite le PDF (et ses pages copiées) au lieu d'attendre la fin de la vue.
         pageTextTask?.cancel()
         buildTask?.cancel()
+        paper.remove()
         closed = true
         // La vue PDF garde son document : vider `pdfView.document` pendant que PDFKit prépare encore des pages en
         // arrière-plan faisait boucler ses fils (`PDFKit.PDFPageBackgroundManager`, gel de la 1.6.1-1.6.2, mesuré sur

@@ -81,6 +81,8 @@ final class ReaderController: NSObject, ObservableObject {
     /// Préparation des pages teintées voisines (`scheduleTone`).
     var toneTask: Task<Void, Never>?
     var isAnimatingTurn = false
+    /// Page qui se plie sous le doigt (`ReaderSettings.turnsLikePaper`).
+    private(set) lazy var paper = PaperTurn(reader: self)
     /// Page courante au dernier `pageSettled` (voir `schedulePageSettled`).
     var settledSource: Int?
     /// Page de travail choisie à la main (pilule du panneau) : gardée tant qu'elle reste visible.
@@ -1291,6 +1293,10 @@ final class ReaderPDFView: PDFView {
     var onLookupSelection: (() -> Void)?
     /// Taille changée (rotation, panneau) : le surlignage du mot est reposé.
     var onResize: (() -> Void)?
+    /// Une page se tourne devant (`PaperTurn`) : cette vue ne se voit pas.
+    var isUnderPaper = false
+    /// Pages redessinées (teinte, furigana, nettoyage) : les images préparées pour le tour de page sont périmées.
+    var onRedraw: (() -> Void)?
     private var laidOutSize: CGSize = .zero
 
     override func layoutSubviews() {
@@ -1303,6 +1309,7 @@ final class ReaderPDFView: PDFView {
 
     /// Redessine les pages affichées sans reconstruire le document (page nettoyée prête, réglage changé).
     func redrawVisiblePages() {
+        onRedraw?()
         // Les vues seulement (leur calque suit) : forcer les calques eux-mêmes peut vider des images de PDFKit.
         func walk(_ view: UIView) {
             view.setNeedsDisplay()

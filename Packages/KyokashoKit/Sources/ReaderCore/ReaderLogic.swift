@@ -87,6 +87,11 @@ public enum PresentationLayout {
         return order
     }
 
+    /// Première page de la planche (double page) qui contient `index` : 0, 2, 4… ou, couverture seule, −1 (vide à sa gauche), 1, 3…
+    public static func spreadStart(of index: Int, firstPageAlone: Bool) -> Int {
+        firstPageAlone ? (index + 1) / 2 * 2 - 1 : index / 2 * 2
+    }
+
     /// Une page est « large » (probable scan de double page) si sa largeur dépasse sa hauteur de 15 %.
     public static func isWide(_ size: CGSize) -> Bool {
         size.height > 0 && size.width / size.height > 1.15

@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Papier": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paper"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "纸张"
+          }
+        }
+      }
+    },
     "Lexique : un vrai cahier. Deux pages à tourner du doigt, les mots dans l'ordre あいうえお, et la même barre que le lecteur. Choisis Tous, Courants ou Mes mots.": {
       "localizations": {
         "fr": {
@@ -20817,24 +20839,24 @@
         }
       }
     },
-    "Automatique : une page en portrait, deux en paysage. « Droite → gauche » suit l'ordre des livres japonais. La transition par glissement est disponible en page simple, page par page.": {
+    "Automatique : une page en portrait, deux en paysage. « Droite → gauche » suit l'ordre des livres japonais. Transition « Papier » : la page se plie sous ton doigt. Elle ne sert que page par page.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatic: one page in portrait, two in landscape. “Right → left” follows the order of Japanese books. The slide transition is available in single-page mode, page by page."
+            "value": "Automatic: one page in portrait, two in landscape. “Right → left” follows the order of Japanese books. “Paper” transition: the page curls under your finger. It only works page by page."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatique : une page en portrait, deux en paysage. « Droite → gauche » suit l'ordre des livres japonais. La transition par glissement est disponible en page simple, page par page."
+            "value": "Automatique : une page en portrait, deux en paysage. « Droite → gauche » suit l'ordre des livres japonais. Transition « Papier » : la page se plie sous ton doigt. Elle ne sert que page par page."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "自动：纵向单页，横向双页。“从右到左”遵循日语书籍顺序。滑动过渡可在单页模式下逐页使用。"
+            "value": "自动：纵向单页，横向双页。“从右到左”遵循日语书籍顺序。“纸张”过渡：页面随手指卷起，仅用于逐页模式。"
           }
         }
       }
