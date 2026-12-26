@@ -23,6 +23,8 @@ struct ReviewScreen: View {
     @State private var again = 0
     @State private var error: String?
     @State private var showBrowser = false
+    /// Séance ouverte depuis la section Grammaire : ses cartes seulement.
+    var grammarOnly = false
 
     var body: some View {
         GeometryReader { geo in
@@ -70,7 +72,7 @@ struct ReviewScreen: View {
 
     private func header(full: Bool) -> some View {
         HStack(spacing: 12) {
-            CapsuleButton(icon: "xmark", label: String(localized: "Fermer")) { dismiss() }
+            CapsuleButton(icon: "xmark", label: String(localized: "Fermer")) { leave() }
                 .keyboardShortcut(.escape, modifiers: [])
             if full { AtelierLabel(String(localized: "Révisions"), tint: Atelier.Tint.japanese) }
             Spacer()
@@ -84,10 +86,11 @@ struct ReviewScreen: View {
     }
 
     private func countsView(labels: Bool) -> some View {
-        HStack(spacing: 14) {
-            count(review.counts.new, String(localized: "nouvelles"), Atelier.Tint.cloud, labels)
-            count(review.counts.learning, String(localized: "en cours"), Atelier.Tint.japanese, labels)
-            count(review.counts.review, String(localized: "à revoir"), Atelier.Tint.read, labels)
+        let counts = grammarOnly ? (try? review.store.counts(grammarOnly: true, settings: review.settings)) ?? review.counts : review.counts
+        return HStack(spacing: 14) {
+            count(counts.new, String(localized: "nouvelles"), Atelier.Tint.cloud, labels)
+            count(counts.learning, String(localized: "en cours"), Atelier.Tint.japanese, labels)
+            count(counts.review, String(localized: "à revoir"), Atelier.Tint.read, labels)
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
         .atelierPanel(radius: 20)
@@ -108,7 +111,7 @@ struct ReviewScreen: View {
     private var cardArea: some View {
         Group {
             if let card = current, let template = template(for: card) {
-                let sides = template.render(card.fields)
+                let sides = template.render(GrammarCard.shown(card))
                 let html = CardHTML.page(css: template.css, body: showAnswer ? sides.back : sides.front)
                 let frontSounds = CardHTML.sounds(in: sides.front)
                 VStack(spacing: 0) {
@@ -154,7 +157,9 @@ struct ReviewScreen: View {
                 Text("\(reviewed) réponse\(reviewed > 1 ? "s" : "") · \(Int((Double(reviewed - again) / Double(reviewed) * 100).rounded())) % retenues")
                     .font(Atelier.mono).foregroundStyle(Atelier.textSecondary)
             }
-            Button { dismiss() } label: { Label("Retour à la bibliothèque", systemImage: "books.vertical") }
+            Button { leave() } label: {
+                if grammarOnly { Label("Revenir à la grammaire", systemImage: "puzzlepiece") } else { Label("Retour à la bibliothèque", systemImage: "books.vertical") }
+            }
                 .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
                 .padding(.top, 8)
         }
@@ -221,6 +226,8 @@ struct ReviewScreen: View {
         #if os(iOS) && !targetEnvironment(macCatalyst)
         guard let session = CardTrip.shared.session else { return false }
         CardTrip.shared.session = nil
+        // Séance d'un autre choix de cartes, abandonnée en route : on repart de zéro.
+        guard session.grammarOnly == grammarOnly else { return false }
         let journey = DiagnosticJourney(.revision, "revision_reprise")
         reviewed = session.reviewed
         again = session.again
@@ -249,10 +256,18 @@ struct ReviewScreen: View {
         #endif
     }
 
+    /// Une séance ouverte depuis la grammaire y ramène.
+    private func leave() {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        CardTrip.shared.reopensGrammar = grammarOnly
+        #endif
+        dismiss()
+    }
+
     #if os(iOS) && !targetEnvironment(macCatalyst)
     /// L'accueil ouvre le livre une fois cet écran fermé.
     private func visit(_ card: StudyCard, _ documentId: String, _ page: Int) {
-        CardTrip.shared.session = ReviewSession(card: card, showAnswer: showAnswer, undoStack: undoStack, reviewed: reviewed, again: again)
+        CardTrip.shared.session = ReviewSession(card: card, showAnswer: showAnswer, undoStack: undoStack, reviewed: reviewed, again: again, grammarOnly: grammarOnly)
         CardTrip.shared.start(documentId: documentId, page: page, from: .review)
         dismiss()
     }
@@ -270,7 +285,7 @@ struct ReviewScreen: View {
     private func advance(excluding: Int64?) {
         review.refresh()
         do {
-            switch try review.store.next(settings: review.settings, now: Date(), excluding: excluding) {
+            switch try review.store.next(grammarOnly: grammarOnly, settings: review.settings, now: Date(), excluding: excluding) {
             case .card(let card):
                 current = card
                 later = nil

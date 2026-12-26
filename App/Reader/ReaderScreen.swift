@@ -99,7 +99,7 @@ struct ReaderScreen: View {
         #if os(iOS) && !targetEnvironment(macCatalyst)
         case toolbarEditor
         #endif
-        case ai, settings, bookText, pageCards, documentCards, pageOrientation, lineEditor, gestureHelp, allPages
+        case ai, settings, bookText, pageCards, pageGrammar, documentCards, pageOrientation, lineEditor, gestureHelp, allPages
         var id: String { rawValue }
     }
 
@@ -461,6 +461,7 @@ struct ReaderScreen: View {
                 case .lineEditor: OCRLineEditor(reader: reader)
                 case .gestureHelp: ReaderGestureHelpSheet(context: gestureHelpContext, close: { self.sheet = nil })
                 case .pageCards: PageCardsView(reader: reader)
+                case .pageGrammar: GrammarPageSheet(reader: reader)
                 case .allPages:
                     PageGridSheet(document: reader.document, current: reader.currentSourcePage,
                                   canDelete: capabilities.pageEditing, close: { self.sheet = nil }) { [weak reader] source in
@@ -643,6 +644,9 @@ struct ReaderScreen: View {
                         Button { [menuActions] in menuActions.perform?(.pageCards) } label: {
                             Label("Créer des cartes de cette page", systemImage: "rectangle.stack.badge.plus")
                         }
+                        Button { [menuActions] in menuActions.perform?(.pageGrammar) } label: {
+                            Label("Grammaire de la page", systemImage: "puzzlepiece")
+                        }
                         Button { [menuActions] in menuActions.perform?(.toggleSplit) } label: {
                             Label(reader.isCurrentPageSplit ? String(localized: "Ne plus couper la page") : String(localized: "Couper la page en deux"),
                                   systemImage: "rectangle.split.2x1")
@@ -719,6 +723,7 @@ struct ReaderScreen: View {
     private func runMenuCommand(_ command: ReaderMenuActions.Command) {
         switch command {
         case .pageCards: sheet = .pageCards
+        case .pageGrammar: sheet = .pageGrammar
         case .documentCards: sheet = .documentCards
         case .pageOrientation: sheet = .pageOrientation
         case .toggleSplit: reader.toggleSplitCurrentPage()
@@ -1717,7 +1722,7 @@ private struct KeyboardFreeSizeKey: PreferenceKey {
 @MainActor
 final class ReaderMenuActions {
     enum Command {
-        case bookText, bookLoops, pageCards, documentCards, pageOrientation, toggleSplit, firstPageHere, firstPageReset
+        case bookText, bookLoops, pageCards, pageGrammar, documentCards, pageOrientation, toggleSplit, firstPageHere, firstPageReset
         case notes, newNote, gestureHelp, settings, toggleOCRBoxes, textTab, vocabTab
         // Boutons des barres de la nouvelle présentation : ils ne tiennent que ce relais, jamais l'écran (recette 1.6.4,
         // point 13 ; précaution en plus du retrait de `ViewThatFits`).

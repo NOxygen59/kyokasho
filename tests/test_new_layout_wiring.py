@@ -143,7 +143,7 @@ class NewLayoutWiringTests(unittest.TestCase):
     def test_own_layout_homes_keep_every_command(self):
         home, controls = source("Library/LibraryView.swift"), source("Library/HomeControls.swift")
         content = home.split("private var homeContent: HomeContent {", 1)[1].split("    private var resumeItems", 1)[0]
-        for command in ("showReview = true", "showDictionary = true", "showLexicon = true", "ChatWindow.shared.notes = true",
+        for command in ("reviewing = .all", "showDictionary = true", "showLexicon = true", "ChatWindow.shared.notes = true",
                         "ChatWindow.shared.listing = true", "statsTapped()", "cancelStatsBurst()", "showTrash = true",
                         "showSettings = true", "showSpace($0)", "folderNaming = .create(moving: [])", "selecting.toggle()",
                         "showImportOptions = true", "showDrive = true", "showMerge = true", "showImagesToPDF = true",

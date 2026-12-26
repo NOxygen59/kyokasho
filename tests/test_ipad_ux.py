@@ -307,6 +307,21 @@ class IPadUXTests(unittest.TestCase):
         read = (ROOT / "App/Review/CardTrip.swift").read_text().split("static func all(", 1)[1].split("\n    }\n", 1)[0]
         self.assertIn("if !kept.contains(data) { defaults.set(kept + [data], forKey: unreadableKey) }\n            return [:]", read)
 
+    def test_grammar_session_never_leaks_into_the_full_one(self):
+        review = (ROOT / "App/Review/ReviewScreen.swift").read_text()
+        # Une séance de grammaire quittée pour un livre, puis abandonnée, ne limite pas « Révisions » à la grammaire.
+        self.assertIn("guard session.grammarOnly == grammarOnly else { return false }", review.split("func resumeSession()", 1)[1])
+        self.assertIn("review.store.next(grammarOnly: grammarOnly,", review)
+        self.assertNotIn("dismiss() }", review, "fermer passe par `leave`, qui ramène à la grammaire")
+        library = (ROOT / "App/Library/LibraryView.swift").read_text()
+        self.assertIn("CardTrip.shared.session?.grammarOnly == true ? .grammar : .all", library)
+        self.assertIn("ReviewScreen(grammarOnly: kind == .grammar)", library)
+
+    def test_a_book_sentence_is_checked_before_it_enters_a_card(self):
+        view = (ROOT / "App/Grammar/GrammarPointView.swift").read_text()
+        self.assertEqual(view.count(".addSentence("), 1)
+        self.assertIn(".addSentence(", view.split("struct GrammarSentenceSheet", 1)[1])
+
     def test_new_operations_reach_the_diagnostic(self):
         trip = (ROOT / "App/Review/CardTrip.swift").read_text()
         self.assertIn('DiagnosticJourney(.cartes, "carte_page"', trip)

@@ -121,14 +121,15 @@ final class NotebookModel: ObservableObject {
         inBooks = Set(found)
     }
 
-    /// Texte OCR des pages d'un livre, au moteur préféré de la recherche.
-    private nonisolated static func scannedText(_ id: String, _ database: AppDatabase) -> [Int: String] {
+    /// Texte OCR des pages d'un livre, au moteur préféré de la recherche. `text` : comment l'écrire (lignes, ou paragraphes).
+    nonisolated static func scannedText(_ id: String, _ database: AppDatabase,
+                                        text: (OCRPage) -> String = { $0.lines.map(\.text).joined(separator: "\n") }) -> [Int: String] {
         do {
             let decoder = JSONDecoder()
             var best: [Int: (rank: Int, text: String)] = [:]
             for record in try database.ocrResults(documentId: id) {
                 guard let rank = ReaderController.searchEngines.firstIndex(of: record.engine), rank < best[record.pageIndex]?.rank ?? .max else { continue }
-                best[record.pageIndex] = (rank, try decoder.decode(OCRPage.self, from: record.json).lines.map(\.text).joined(separator: "\n"))
+                best[record.pageIndex] = (rank, text(try decoder.decode(OCRPage.self, from: record.json)))
             }
             return best.mapValues(\.text)
         } catch {

@@ -17,6 +17,8 @@ struct ReviewSettingsView: View {
             Section {
                 Stepper("Nouvelles cartes par jour : \(review.settings.newCardsPerDay)",
                         value: $review.settings.newCardsPerDay, in: 0...200, step: 5)
+                Stepper("Nouveaux points de grammaire par jour : \(review.settings.newGrammarPerDay)",
+                        value: $review.settings.newGrammarPerDay, in: 0...20)
                 Stepper("Révisions max par jour : \(review.settings.maximumReviewsPerDay)",
                         value: $review.settings.maximumReviewsPerDay, in: 10...2000, step: 10)
                 VStack(alignment: .leading) {
@@ -66,6 +68,7 @@ struct ReviewSettingsView: View {
 
             Section {
                 Button { export(apkg: true) } label: { Label("Créer un paquet Anki (.apkg)", systemImage: "shippingbox") }
+                if let grammarTemplate { Button { export(apkg: true, grammarTemplate) } label: { Label("Créer un paquet Anki de la grammaire", systemImage: "puzzlepiece") } }
                 Button { export(apkg: false) } label: { Label("Créer un fichier CSV", systemImage: "tablecells") }
                 if let exportURL {
                     Label("Fichier prêt : \(exportURL.lastPathComponent)", systemImage: "checkmark.circle.fill")
@@ -120,8 +123,11 @@ struct ReviewSettingsView: View {
         }
     }
 
-    private func export(apkg: Bool) {
-        guard let template = review.defaultTemplate, let templateId = template.id else { return }
+    /// Présent dès la première carte de grammaire.
+    private var grammarTemplate: NoteTemplate? { review.templates.first { $0.fieldNames == NoteTemplate.japaneseGrammar.fieldNames } }
+
+    private func export(apkg: Bool, _ chosen: NoteTemplate? = nil) {
+        guard let template = chosen ?? review.defaultTemplate, let templateId = template.id else { return }
         let deckName = review.decks.first { $0.id == review.defaultDeckId }?.name ?? "Kyōkasho"
         let cards: [StudyCard]
         do { cards = try review.store.cards(limit: 1_000_000).filter { $0.templateId == templateId } } catch {
@@ -132,7 +138,7 @@ struct ReviewSettingsView: View {
         guard !cards.isEmpty else { message = String(localized: "Aucune carte à exporter."); return }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Export", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = folder.appendingPathComponent("Kyokasho.\(apkg ? "apkg" : "csv")")
+        let url = folder.appendingPathComponent("Kyokasho\(chosen == nil ? "" : "-grammaire").\(apkg ? "apkg" : "csv")")
         do {
             if apkg {
                 try AnkiExport.apkg(cards: cards, template: template, deckName: deckName,

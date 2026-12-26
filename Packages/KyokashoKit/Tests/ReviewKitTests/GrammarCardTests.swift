@@ -65,6 +65,31 @@ final class GrammarCardTests: XCTestCase {
         XCTAssertTrue(sides.back.contains("comme"))
     }
 
+    func testMarkupKeepsHighlightAroundFurigana() {
+        let html = GrammarCard.markup("壁が薄い場合は[注]補強", rubies: [(0..<1, "かべ"), (2..<3, "うす"), (4..<6, "ばあい"), (10..<12, "ほきょう")], mark: 5..<7)
+        XCTAssertEqual(html, "壁[かべ]が 薄[うす]い<b> 場合[ばあい]は</b>［注］ 補強[ほきょう]")
+        XCTAssertEqual(Furigana.ruby(html), "<ruby>壁<rt>かべ</rt></ruby>が<ruby>薄<rt>うす</rt></ruby>い<b><ruby>場合<rt>ばあい</rt></ruby>は</b>［注］<ruby>補強<rt>ほきょう</rt></ruby>")
+        XCTAssertEqual(GrammarCard.markup("<b>&", rubies: [], mark: nil), "&lt;b&gt;&amp;")
+    }
+
+    /// La phrase d'un livre passe devant, sans toucher à la planification ; une deuxième la remplace.
+    func testBookSentenceKeepsTheSchedule() throws {
+        let store = try ReviewStore.inMemory(), key = GrammarCard.key("node")
+        let sentence = { GrammarCard.Sentence(ja: $0, translation: "") }
+        XCTAssertFalse(try store.putBookSentence(sentence("L"), source: "Livre · p. 3", documentId: "d", page: 2, key: key))
+        let new = try store.add(card(key, store, fields: GrammarCard.fields(title: "t", meaning: "m", construction: "c", explanation: "e", trap: "p",
+                                                                            sentences: [sentence("A"), sentence("B")])))
+        let (reviewed, log) = try ReviewScheduler().review(new, grade: .good, now: now)
+        try store.record(reviewed, log: log)
+        XCTAssertTrue(try store.putBookSentence(sentence("L"), source: "Livre · p. 3", documentId: "d", page: 2, key: key))
+        XCTAssertTrue(try store.putBookSentence(sentence("M"), source: "Livre · p. 5", documentId: "d", page: 4, key: key))
+        let saved = try XCTUnwrap(store.card(key: key))
+        XCTAssertEqual(["Phrase", "Phrase 2", "Phrase 3", "Sens"].map { saved.fields[$0] }, ["M", "A", "B", "m"])
+        XCTAssertEqual(saved.sourcePage, 4)
+        XCTAssertEqual(saved.reps, 1)
+        XCTAssertEqual(saved.due.timeIntervalSince1970, reviewed.due.timeIntervalSince1970, accuracy: 1)
+    }
+
     func testOldSettingsGetTheDefaultLimit() throws {
         XCTAssertEqual(try JSONDecoder().decode(ReviewSettings.self, from: Data(#"{"newCardsPerDay": 8}"#.utf8)).newGrammarPerDay, 3)
     }

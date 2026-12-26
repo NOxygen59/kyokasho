@@ -26,12 +26,45 @@ public enum GrammarCard {
     /// Champs d'une carte ; trois phrases au plus, la première est celle que montrent Anki et la liste des cartes.
     public static func fields(title: String, meaning: String, construction: String, explanation: String, trap: String,
                               sentences: [Sentence], source: String = "") -> [String: String] {
-        var fields = ["Tournure": title, "Sens": meaning, "Construction": construction, "Explication": explanation, "Piège": trap, "Source": source]
+        var fields = ["Tournure": title, "Sens": meaning, "Construction": construction, "Explication": explanation, "Piège": trap, "Source": source].mapValues(escape)
         for (names, sentence) in zip(sentenceFields, sentences) {
             fields[names.0] = sentence.ja
             fields[names.1] = sentence.translation
         }
         return fields
+    }
+
+    /// Texte simple mis dans un champ de carte, qui est du HTML.
+    public static func escape(_ text: String) -> String {
+        [("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")].reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+    }
+
+    /// Une phrase au format Anki (`食[た]べる`), la tournure entre `<b>` et `</b>`. Index en caractères ; une tournure qui commence
+    /// ou finit au milieu d'un mot à furigana prend le mot entier.
+    public static func markup(_ text: String, rubies: [(range: Range<Int>, reading: String)], mark: Range<Int>?) -> String {
+        let chars = Array(text)
+        let rubies = rubies.filter { !$0.range.isEmpty && $0.range.upperBound <= chars.count && $0.range.lowerBound >= 0 }
+        let mark = mark.map { mark in
+            let touched = rubies.map(\.range).filter { $0.overlaps(mark) }
+            return min(mark.lowerBound, touched.map(\.lowerBound).min() ?? mark.lowerBound)..<max(mark.upperBound, touched.map(\.upperBound).max() ?? mark.upperBound)
+        }
+        // Les crochets et les espaces délimitent les furigana dans ce format : ceux du texte deviennent leurs jumeaux japonais.
+        func escaped(_ part: ArraySlice<Character>) -> String {
+            [("[", "［"), ("]", "］"), (" ", "　")].reduce(escape(String(part))) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+        }
+        var out = "", i = 0
+        while i < chars.count {
+            if i == mark?.lowerBound { out += "<b>" }
+            if let ruby = rubies.first(where: { $0.range.lowerBound == i }) {
+                out += (out.isEmpty ? "" : " ") + escaped(chars[ruby.range]) + "[\(ruby.reading)]"
+                i = ruby.range.upperBound
+            } else {
+                out += escaped(chars[i...i])
+                i += 1
+            }
+            if i == mark?.upperBound { out += "</b>" }
+        }
+        return out
     }
 
     /// Champs à montrer : la phrase change à chaque révision, pour retenir la tournure et non la phrase par cœur.
@@ -82,5 +115,27 @@ public extension NoteTemplate {
                 .source { font-size: 12px; color: #6d747c; margin-top: 14px; }
                 """
         )
+    }
+}
+
+public extension ReviewStore {
+    /// Met la phrase d'un livre en tête d'une carte de grammaire, avec sa page. Seuls ses phrases et son origine changent : ni la
+    /// planification, ni l'historique, ni les autres champs. Une phrase de livre déjà en tête est remplacée. Faux : pas de carte.
+    func putBookSentence(_ sentence: GrammarCard.Sentence, source: String, documentId: String, page: Int, key: String) throws -> Bool {
+        try writer.write { db in
+            guard var card = try StudyCard.filter(Column("key") == key).fetchOne(db) else { return false }
+            var kept = GrammarCard.sentenceFields.map { GrammarCard.Sentence(ja: card.fields[$0.0] ?? "", translation: card.fields[$0.1] ?? "") }
+            if !(card.fields["Source"] ?? "").isEmpty { kept.removeFirst() }
+            for (names, item) in zip(GrammarCard.sentenceFields, [sentence] + kept.filter { !$0.ja.isEmpty }) {
+                card.fields[names.0] = item.ja
+                card.fields[names.1] = item.translation
+            }
+            card.fields["Source"] = source
+            card.sourceDocumentId = documentId
+            card.sourcePage = page
+            card.modifiedAt = Date()
+            try card.update(db, columns: ["fields", "sourceDocumentId", "sourcePage", "modifiedAt"])
+            return true
+        }
     }
 }

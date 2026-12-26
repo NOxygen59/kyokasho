@@ -15,7 +15,7 @@ import SwiftUI
 final class CardTrip: ObservableObject {
     static let shared = CardTrip()
 
-    enum Origin: Equatable { case review, book(String) }
+    enum Origin: Equatable { case review, grammar, book(String) }
     struct Trip: Equatable { let documentId: String, page: Int, origin: Origin }
 
     @Published private(set) var trip: Trip?
@@ -23,6 +23,8 @@ final class CardTrip: ObservableObject {
     var session: ReviewSession?
     /// « Reprendre la révision » : l'accueil rouvre l'écran une fois le livre fermé.
     var reopensReview = false
+    /// « Revenir à la grammaire » : de même.
+    var reopensGrammar = false
     /// Une racine par trajet : `succes` au retour ou si on choisit de rester, `annule` si le livre est quitté autrement.
     private var journey: DiagnosticJourney?
 
@@ -58,7 +60,7 @@ final class CardTrip: ObservableObject {
     /// Un onglet fermé entre-temps n'est pas rouvert.
     func canReturn(in model: AppModel) -> Bool {
         switch trip?.origin {
-        case .review?: return true
+        case .review?, .grammar?: return true
         case .book(let id)?: return model.tabs.ids.contains(id) && model.documents.contains { $0.id == id }
         case nil: return false
         }
@@ -70,6 +72,9 @@ final class CardTrip: ObservableObject {
         switch trip.origin {
         case .review:
             reopensReview = true
+            model.openDocumentId = nil
+        case .grammar:
+            reopensGrammar = true
             model.openDocumentId = nil
         case .book(let id) where id == trip.documentId:
             let page = Self.readingPage(of: id, in: model)
@@ -104,7 +109,8 @@ struct CardTripPill: View {
             HStack(spacing: 4) {
                 if trips.canReturn(in: model) {
                     Button { trips.goBack(reader, model: model) } label: {
-                        Label(trip.origin == .review ? String(localized: "Reprendre la révision") : String(localized: "Revenir à ma page"),
+                        Label(trip.origin == .review ? String(localized: "Reprendre la révision")
+                              : trip.origin == .grammar ? String(localized: "Revenir à la grammaire") : String(localized: "Revenir à ma page"),
                               systemImage: "arrow.uturn.backward")
                             .font(Atelier.font(15, weight: .semibold)).frame(minHeight: 44)
                     }
@@ -129,6 +135,7 @@ struct ReviewSession {
     let undoStack: [ReviewScreen.Undo]
     let reviewed: Int
     let again: Int
+    let grammarOnly: Bool
 }
 
 /// Texte d'une carte modifié sans être enregistré. `base` : la carte au moment du brouillon ; différente de la carte

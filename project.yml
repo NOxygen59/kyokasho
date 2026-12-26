@@ -55,6 +55,8 @@ targets:
         product: ONNXOCRKit
       - package: KyokashoKit
         product: MorphologyKit
+      - package: KyokashoKit
+        product: GrammarKit
       - package: GLMOCRKit
         product: GLMOCRKit
       - sdk: PDFKit.framework

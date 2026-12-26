@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import DiagnosticKit
+import Foundation
+import GLMOCRKit
+import GrammarKit
+import MorphologyKit
+import OCRKit
+import ReaderCore
+import ReviewKit
+
+/// Une tournure lue dans un livre.
+struct GrammarSighting: Hashable, Identifiable, Sendable {
+    var id: Self { self }
+    let documentId: String
+    let page: Int
+    let sentence: String
+    /// Tournure dans la phrase, en caractères.
+    let mark: Range<Int>
+}
+
+/// La section Grammaire : quels points sont dans les livres, lesquels sont connus ou signalés. Ne lit que des textes déjà lus par
+/// l'app et n'écrit que des préférences ; les cartes passent par `ReviewStore`.
+@MainActor
+final class GrammarModel: ObservableObject {
+    static let shared = GrammarModel()
+
+    /// Phrases par point, les plus faciles à lire d'abord.
+    @Published private(set) var sightings: [String: [GrammarSighting]] = [:]
+    @Published private(set) var pageCounts: [String: Int] = [:]
+    /// Pages dont le texte a été analysé : « pas trouvé » ne veut dire « absent » que pour elles.
+    @Published private(set) var pagesRead = 0
+    /// Part des livres déjà analysée ; `nil` : rien en cours.
+    @Published private(set) var progress: Double?
+    @Published private(set) var analyzerMissing = false
+    @Published private(set) var known = Set(UserDefaults.standard.stringArray(forKey: GrammarModel.knownKey) ?? [])
+    /// Fiches que NOxygen59 juge fausses : plus cherchées dans les livres, plus de carte.
+    @Published private(set) var flagged = Set(UserDefaults.standard.stringArray(forKey: GrammarModel.flaggedKey) ?? [])
+    @Published private(set) var translations: [String: String] = [:]
+    @Published private(set) var translating: String?
+    @Published private(set) var translationNote: String?
+    /// Fiche ouverte, gardée le temps d'aller voir une page.
+    @Published var selected: String?
+
+    private static let knownKey = "grammar.known", flaggedKey = "grammar.flagged"
+    private var translation: Task<Void, Never>?
+    private struct PageKey: Hashable { let document: String, page: Int }
+    private struct PageMatches: Sendable { let text: Int, matches: [GrammarBook.Match] }
+    /// Une page dont le texte n'a pas changé n'est pas analysée deux fois.
+    private var cache: [PageKey: PageMatches] = [:]
+
+    // MARK: - Livres
+
+    /// Cherche les points dans tous les livres. Annulée si l'écran se ferme ; reprend alors où elle en était.
+    func readBooks(_ app: AppModel) async {
+        // Écran ouvert dès le lancement : MeCab se charge encore.
+        while MorphologyService.shared.mecab == nil, MorphologyService.shared.state == .absent, UniDic.isInstalled(at: MorphologyService.directory) {
+            do { try await Task.sleep(nanoseconds: 200_000_000) } catch { return } // seule erreur : l'annulation
+        }
+        guard let mecab = MorphologyService.shared.mecab else { analyzerMissing = true; return }
+        analyzerMissing = false
+        let journey = DiagnosticJourney(.dictionnaire, "grammaire_livres")
+        progress = 0
+        defer { progress = nil }
+        let trashed = app.trashedDocumentIds, database = app.database
+        let documents = app.documents.filter { !trashed.contains($0.id) && !$0.isInMangaSpace }
+        let total = max(1, documents.reduce(0) { $0 + $1.pageCount })
+        var fresh: [PageKey: PageMatches] = [:], done = 0
+        for document in documents {
+            let id = document.id, known = cache.filter { $0.key.document == id }
+            let scanned = await Task.detached(priority: .utility) { NotebookModel.scannedText(id, database, text: OCRLayout.plainText) }.value
+            // Par paquets : le pourcentage avance pendant un long livre.
+            for start in stride(from: 0, to: document.pageCount, by: 25) {
+                let pages = start..<min(start + 25, document.pageCount)
+                let work = Task.detached(priority: .utility) { () throws -> [PageKey: PageMatches] in
+                    var out: [PageKey: PageMatches] = [:]
+                    for page in pages {
+                        try Task.checkCancellation()
+                        guard let text = DocumentAITextStore.read(documentId: id, reader: ModelSpec.ovisocr2.id, page: page).map(AILayout.plainText) ?? scanned[page] else { continue }
+                        let key = PageKey(document: id, page: page)
+                        if let same = known[key], same.text == text.hashValue { out[key] = same; continue }
+                        out[key] = PageMatches(text: text.hashValue, matches: GrammarBook.shared.matches(in: text, mecab.tokens))
+                    }
+                    return out
+                }
+                do {
+                    let found = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+                    try Task.checkCancellation()
+                    fresh.merge(found) { $1 }
+                    cache.merge(found) { $1 }
+                } catch {
+                    journey.cancel("grammaire_livres") // seule erreur : l'annulation
+                    return
+                }
+                done += pages.count
+                progress = Double(done) / Double(total)
+            }
+            // Avec ce que la fois précédente avait trouvé dans les livres suivants : la liste ne se vide pas en se rouvrant.
+            publish(cache)
+        }
+        cache = fresh
+        publish(fresh)
+        journey.succeed("grammaire_livres")
+    }
+
+    private func publish(_ pages: [PageKey: PageMatches]) {
+        var all: [String: [GrammarSighting]] = [:]
+        for (key, page) in pages {
+            for match in page.matches {
+                guard let sighting = Self.sighting(match, documentId: key.document, page: key.page) else { continue }
+                all[match.point, default: []].append(sighting)
+            }
+        }
+        pageCounts = all.mapValues { Set($0.map { PageKey(document: $0.documentId, page: $0.page) }).count }
+        // Une phrase ni coupée court ni interminable se lit le mieux ; à égalité, l'ordre du livre.
+        sightings = all.mapValues { $0.sorted { a, b in
+            let (x, y) = (abs(a.sentence.count - 32), abs(b.sentence.count - 32))
+            return x != y ? x < y : (a.documentId, a.page, a.sentence) < (b.documentId, b.page, b.sentence)
+        } }
+        pagesRead = pages.count
+    }
+
+    static func sighting(_ match: GrammarBook.Match, documentId: String, page: Int) -> GrammarSighting? {
+        guard let mark = characters(match.range, in: match.sentence) else { return nil }
+        return GrammarSighting(documentId: documentId, page: page, sentence: match.sentence, mark: mark)
+    }
+
+    private static func characters(_ range: NSRange, in text: String) -> Range<Int>? {
+        guard let range = Range(range, in: text) else { return nil }
+        let start = text.distance(from: text.startIndex, to: range.lowerBound)
+        return start..<(start + text.distance(from: range.lowerBound, to: range.upperBound))
+    }
+
+    /// Tournure surlignée dans un exemple de la fiche ; `nil` sans l'analyseur.
+    static func mark(_ point: String, in example: String) -> Range<Int>? {
+        guard let mecab = MorphologyService.shared.mecab else { return nil }
+        return GrammarBook.shared.matches(in: example, mecab.tokens).first { $0.point == point }.flatMap { characters($0.range, in: example) }
+    }
+
+    // MARK: - Connu, signalé
+
+    func toggleKnown(_ id: String) {
+        known.formSymmetricDifference([id])
+        UserDefaults.standard.set(known.sorted(), forKey: Self.knownKey)
+    }
+
+    func toggleFlagged(_ id: String) {
+        flagged.formSymmetricDifference([id])
+        UserDefaults.standard.set(flagged.sorted(), forKey: Self.flaggedKey)
+    }
+
+    // MARK: - Traduction d'une phrase du livre
+
+    func stopTranslation() {
+        translation?.cancel()
+        translating = nil
+    }
+
+    func translate(_ sentence: String) {
+        stopTranslation()
+        translationNote = nil
+        let journey = DiagnosticJourney(.traduction, "grammaire_traduction")
+        #if targetEnvironment(simulator)
+        _ = journey.refuse("grammaire_traduction_simulateur")
+        translationNote = String(localized: "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible.")
+        #else
+        guard let translator = PageTranslator.current, let japanese = SpokenLanguage.find("ja"), let french = SpokenLanguage.find("fr") else {
+            _ = journey.refuse("grammaire_traduction_modele", cause: .introuvable)
+            translationNote = String(localized: "Aucun traducteur installé. Tu peux en télécharger un dans Réglages → IA et texte des pages.")
+            return
+        }
+        translating = sentence
+        let previous = translation
+        translation = Task { [weak self] in
+            // Le modèle encore pris par la demande arrêtée passerait pour occupé.
+            await previous?.value
+            do {
+                let answer = try await translator.translate(sentence, from: japanese, into: french) { _ in }
+                try Task.checkCancellation()
+                guard let self else { return }
+                translating = nil
+                if let answer {
+                    translations[sentence] = answer
+                    _ = journey.succeed("grammaire_traduction")
+                } else {
+                    translationNote = String(localized: "L’IA n’a pas su traduire ce texte.")
+                    _ = journey.refuse("grammaire_traduction_vide", cause: .donneesInvalides)
+                }
+            } catch {
+                guard let self, !Task.isCancelled else { _ = journey.cancel("grammaire_traduction_arret"); return }
+                translating = nil
+                translationNote = error.localizedDescription
+                _ = journey.fail("grammaire_traduction", error)
+            }
+        }
+        #endif
+    }
+
+    // MARK: - Cartes
+
+    /// Crée la carte d'un point avec les exemples de sa fiche, ou ne fait rien si elle existe : jamais d'échéance remise à zéro.
+    func addCard(_ point: GrammarPoint, _ dictionary: DictionaryModel, _ review: ReviewModel) async throws {
+        let journey = DiagnosticJourney(.cartes, "grammaire_carte")
+        do {
+            guard let deckId = review.defaultDeckId else {
+                throw NSError(domain: "Kyokasho.Cartes", code: 1,
+                              userInfo: [NSLocalizedDescriptionKey: String(localized: "Choisis un paquet et un modèle dans les réglages des cartes.")])
+            }
+            var sentences: [GrammarCard.Sentence] = []
+            for example in point.examples {
+                sentences.append(.init(ja: await Self.cardSentence(example.ja, Self.mark(point.id, in: example.ja), dictionary), translation: GrammarCard.escape(example.fr)))
+            }
+            let fields = GrammarCard.fields(title: point.title, meaning: point.meaning, construction: point.construction,
+                                            explanation: point.explanation, trap: point.trap, sentences: sentences)
+            let template = NoteTemplate.japaneseGrammar
+            // Reconnu à ses champs : son nom et sa mise en forme peuvent être changés dans l'app.
+            let templateId = try review.store.templates().first { $0.fieldNames == template.fieldNames }?.id ?? review.store.save(template).id
+            guard let templateId else { throw CocoaError(.fileWriteUnknown) }
+            let card = StudyCard(deckId: deckId, templateId: templateId, key: GrammarCard.key(point.id), fields: fields, tags: ["kyokasho", "grammaire"])
+            _ = try review.store.addMissing([card])
+            review.loadKeys([card.key])
+            review.refresh()
+            journey.succeed("grammaire_carte")
+        } catch {
+            journey.fail("grammaire_carte", error)
+            throw error
+        }
+    }
+
+    /// Met une phrase relue en tête de la carte, créée au besoin. `mark` : la tournure, retrouvée si la phrase a été corrigée.
+    func addSentence(_ sentence: String, translation: String, of point: GrammarPoint, from sighting: GrammarSighting, source: String,
+                     _ dictionary: DictionaryModel, _ review: ReviewModel) async throws {
+        if !review.keys.contains(GrammarCard.key(point.id)) { try await addCard(point, dictionary, review) }
+        let journey = DiagnosticJourney(.cartes, "grammaire_phrase", ref: DiagnosticCenter.shared.ref(sighting.documentId))
+        do {
+            let mark = sentence == sighting.sentence ? sighting.mark : Self.mark(point.id, in: sentence)
+            let html = await Self.cardSentence(sentence, mark, dictionary)
+            guard try review.store.putBookSentence(.init(ja: html, translation: GrammarCard.escape(translation)), source: GrammarCard.escape(source),
+                                                   documentId: sighting.documentId, page: sighting.page, key: GrammarCard.key(point.id)) else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            journey.succeed("grammaire_phrase")
+        } catch {
+            journey.fail("grammaire_phrase", error)
+            throw error
+        }
+    }
+
+    private static func cardSentence(_ text: String, _ mark: Range<Int>?, _ dictionary: DictionaryModel) async -> String {
+        GrammarCard.markup(text, rubies: TextFurigana.rubies(text, segments: await dictionary.segment(text)), mark: mark)
+    }
+}

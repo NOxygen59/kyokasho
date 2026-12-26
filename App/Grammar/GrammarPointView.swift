@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import DictionaryKit
+import GrammarKit
+import OCRKit
+import ReaderCore
+import ReviewKit
+import SwiftUI
+
+/// La fiche d'un point : la phrase du livre d'abord, puis le sens, la construction, l'explication, le piège et les exemples.
+struct GrammarPointView: View {
+    let point: GrammarPoint
+    let sightings: [GrammarSighting]
+    /// `nil` : on est déjà dans le livre.
+    var onOpenPage: ((GrammarSighting) -> Void)?
+    var onAddCard: ((TermResult) -> String?)?
+    let onOpenPoint: (String) -> Void
+
+    @EnvironmentObject private var app: AppModel
+    @EnvironmentObject private var dictionary: DictionaryModel
+    @EnvironmentObject private var review: ReviewModel
+    @ObservedObject private var grammar = GrammarModel.shared
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var shown = 0
+    @State private var checking: GrammarSighting?
+    @State private var looking: LookedUp?
+    @State private var busy = false
+    @State private var error: String?
+    private struct LookedUp: Identifiable { let id = UUID(), text: String }
+
+    private var flagged: Bool { grammar.flagged.contains(point.id) }
+    private var inReview: Bool { review.keys.contains(GrammarCard.key(point.id)) }
+    private var sighting: GrammarSighting? { sightings.indices.contains(shown) ? sightings[shown] : sightings.first }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: point.title).font(.custom("HiraMinProN-W6", size: 32)).foregroundStyle(Atelier.textPrimary)
+                Spacer()
+                tag(String(localized: "environ \(point.level)"))
+            }
+            Text(verbatim: point.meaning).font(Atelier.font(19)).foregroundStyle(Atelier.textPrimary).padding(.top, 2)
+            if let sighting { book(sighting) } else if !point.isSearched {
+                note(String(localized: "Deux sens s'écrivent pareil : l'app ne cherche pas cette tournure dans tes livres."))
+            }
+            section(String(localized: "Construction")) { tag(point.construction) }
+            section(String(localized: "Explication")) { text(point.explanation) }
+            section(String(localized: "Piège")) { text(point.trap) }
+            section(String(localized: "Exemples")) {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(point.examples, id: \.ja) { example in
+                        VStack(alignment: .leading, spacing: 0) {
+                            japanese(example.ja, GrammarModel.mark(point.id, in: example.ja))
+                            Text(verbatim: example.fr).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary)
+                        }
+                    }
+                }
+            }
+            if !point.close.isEmpty {
+                section(String(localized: "Proche")) {
+                    HStack(spacing: 8) {
+                        ForEach(point.close.compactMap(GrammarBook.shared.point)) { other in
+                            Button { onOpenPoint(other.id) } label: {
+                                Text(verbatim: other.title).font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
+                                    .padding(.horizontal, 14).frame(minHeight: 44).background(Atelier.surfaceHigh, in: Capsule()).contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            buttons.padding(.top, 22)
+            if let error { note(error) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // iPadOS coupe l'app si le processeur graphique travaille en arrière-plan.
+        .onChange(of: scenePhase) { if $0 == .background { grammar.stopTranslation() } }
+        .onDisappear { grammar.stopTranslation() }
+        .sheet(item: $checking) { sighting in
+            GrammarSentenceSheet(point: point, sighting: sighting, translation: grammar.translations[sighting.sentence] ?? "")
+                .environmentObject(app).environmentObject(dictionary).environmentObject(review)
+                .preferredColorScheme(Theme.current.colorScheme)
+        }
+        .sheet(item: $looking) { word in
+            GrammarLookup(text: word.text, dictionary: dictionary, onAddCard: onAddCard)
+                .environmentObject(dictionary).environmentObject(review)
+                .preferredColorScheme(Theme.current.colorScheme).atelierSheet()
+        }
+    }
+
+    // MARK: - Dans ton livre
+
+    private func book(_ sighting: GrammarSighting) -> some View {
+        section(String(localized: "Dans ton livre")) {
+            VStack(alignment: .leading, spacing: 4) {
+                japanese(sighting.sentence, sighting.mark, size: 24)
+                if let translation = grammar.translations[sighting.sentence] {
+                    Text("\(translation) (traduction de l'IA)").font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary)
+                } else if let note = grammar.translationNote { self.note(note) }
+                HStack(spacing: 4) {
+                    if let document = app.documents.first(where: { $0.id == sighting.documentId }) {
+                        Text("\(document.title) · p. \(document.pageLabel(sighting.page))").font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    if sightings.count > 1 {
+                        arrow("chevron.left", String(localized: "Phrase précédente"), -1)
+                        Text(verbatim: "\(min(shown, sightings.count - 1) + 1) / \(sightings.count)").font(Atelier.font(13).monospacedDigit()).foregroundStyle(Atelier.textSecondary)
+                        arrow("chevron.right", String(localized: "Phrase suivante"), 1)
+                    }
+                }
+                HStack(spacing: 18) {
+                    if let onOpenPage { link(String(localized: "Ouvrir la page")) { onOpenPage(sighting) } }
+                    if grammar.translating == sighting.sentence {
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); link(String(localized: "Arrêter")) { grammar.stopTranslation() } }
+                    } else if grammar.translations[sighting.sentence] == nil {
+                        link(String(localized: "Traduire")) { grammar.translate(sighting.sentence) }
+                    }
+                    if !flagged { link(String(localized: "Mettre dans ma carte")) { checking = sighting } }
+                }
+            }
+        }
+    }
+
+    private func arrow(_ icon: String, _ label: String, _ step: Int) -> some View {
+        Button { shown = (min(shown, sightings.count - 1) + step + sightings.count) % sightings.count } label: {
+            Image(systemName: icon).font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.textPrimary).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(label)
+    }
+
+    private func link(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(verbatim: title).font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.Tint.japanese).frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Boutons
+
+    private var buttons: some View {
+        HStack(spacing: 10) {
+            if inReview {
+                Label("Déjà en révision", systemImage: "checkmark").font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.Tint.japanese).frame(minHeight: 44).padding(.trailing, 6)
+            } else if !flagged {
+                Button("À réviser") { add() }.buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese)).disabled(busy)
+                let known = grammar.known.contains(point.id)
+                NewLayoutPillButton(icon: known ? "checkmark" : nil, title: String(localized: "Je connais déjà"), active: known) { grammar.toggleKnown(point.id) }
+            }
+            NewLayoutPillButton(icon: flagged ? "flag.fill" : "flag", title: flagged ? String(localized: "Signalée comme fausse") : String(localized: "Signaler une erreur"),
+                                active: flagged) { grammar.toggleFlagged(point.id) }
+        }
+    }
+
+    private func add() {
+        busy = true
+        error = nil
+        Task {
+            do { try await grammar.addCard(point, dictionary, review) } catch { self.error = String(localized: "Ajout impossible : \(error.localizedDescription)") }
+            busy = false
+        }
+    }
+
+    // MARK: - Morceaux
+
+    private func japanese(_ text: String, _ mark: Range<Int>?, size: Int = 20) -> some View {
+        FuriganaTextView(page: OCRPage(engine: "", lines: [OCRLine(text: text, box: NormBox(x: 0, y: 0, w: 1, h: 1), charBoxes: [], measuredCharBoxes: false,
+                                                                   vertical: false, confidence: 1)], durationMs: 0),
+                         formatted: false, fontSize: size, marked: mark) { event in
+            if case .open(let word, _, false) = event { looking = LookedUp(text: word) }
+        }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: title).font(Atelier.font(13, weight: .semibold)).foregroundStyle(Atelier.textSecondary)
+            content()
+        }
+        .padding(.top, 18).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func text(_ value: String) -> some View {
+        Text(verbatim: value).font(Atelier.font(17)).foregroundStyle(Atelier.textPrimary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func note(_ value: String) -> some View {
+        Text(verbatim: value).font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+    }
+
+    private func tag(_ value: String) -> some View {
+        Text(verbatim: value).font(Atelier.font(15)).foregroundStyle(Atelier.textPrimary).padding(.horizontal, 12).padding(.vertical, 6)
+            .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(10), style: .continuous))
+    }
+}
+
+/// La fiche d'un mot touché dans une phrase.
+private struct GrammarLookup: View {
+    @StateObject private var session: LookupSession
+    @EnvironmentObject private var review: ReviewModel
+    @Environment(\.dismiss) private var dismiss
+    let text: String
+    var onAddCard: ((TermResult) -> String?)?
+
+    init(text: String, dictionary: DictionaryModel, onAddCard: ((TermResult) -> String?)?) {
+        _session = StateObject(wrappedValue: LookupSession(dictionary: dictionary))
+        self.text = text
+        self.onAddCard = onAddCard
+    }
+
+    var body: some View {
+        LookupPopup(session: session, added: review.keys, onAddCard: onAddCard, close: { dismiss() })
+            .padding(Atelier.gap)
+            .onAppear { session.start(text) }
+            .task(id: session.currentTerms.map(\.id).joined(separator: ";")) { review.loadKeys(session.currentTerms.map(\.id)) }
+    }
+}
+
+/// Une phrase lue par l'OCR peut être fausse : elle n'entre dans une carte qu'après un coup d'œil à sa page.
+private struct GrammarSentenceSheet: View {
+    let point: GrammarPoint
+    let sighting: GrammarSighting
+    @EnvironmentObject private var app: AppModel
+    @EnvironmentObject private var dictionary: DictionaryModel
+    @EnvironmentObject private var review: ReviewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var sentence: String
+    @State private var translation: String
+    @State private var image: UIImage?
+    @State private var saving = false
+    @State private var error: String?
+
+    init(point: GrammarPoint, sighting: GrammarSighting, translation: String) {
+        self.point = point
+        self.sighting = sighting
+        _sentence = State(initialValue: sighting.sentence)
+        _translation = State(initialValue: translation)
+    }
+
+    private var document: LibraryDocument? { app.documents.first { $0.id == sighting.documentId } }
+
+    var body: some View {
+        NavigationStack {
+            ThemedForm {
+                Section {
+                    TextField("Phrase", text: $sentence, axis: .vertical).font(Atelier.jp)
+                    TextField("Traduction (facultative)", text: $translation, axis: .vertical)
+                } footer: {
+                    Text("Compare avec la page et corrige si besoin : cette phrase reviendra dans tes révisions.")
+                }
+                if let error { Text(verbatim: error).foregroundStyle(.red) }
+                Section {
+                    if let image {
+                        Image(uiImage: image).resizable().scaledToFit()
+                    } else { ProgressView() }
+                }
+            }
+            .navigationTitle("Vérifier la phrase").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() }.disabled(saving) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Mettre dans ma carte") { save() }.disabled(saving || sentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .interactiveDismissDisabled(saving)
+        }
+        .onAppear {
+            app.thumbnails.thumbnail(documentId: sighting.documentId, fileURL: app.storage.url(for: sighting.documentId), page: sighting.page, width: 1400) { image = $0 }
+        }
+    }
+
+    private func save() {
+        saving = true
+        error = nil
+        let source = document.map { "\($0.title) · p. \($0.pageLabel(sighting.page))" } ?? ""
+        Task {
+            do {
+                try await GrammarModel.shared.addSentence(sentence.trimmingCharacters(in: .whitespacesAndNewlines), translation: translation.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                          of: point, from: sighting, source: source, dictionary, review)
+                dismiss()
+            } catch {
+                self.error = String(localized: "Ajout impossible : \(error.localizedDescription)")
+                saving = false
+            }
+        }
+    }
+}

@@ -37,6 +37,7 @@ Consigner ces versions avec les preuves. Ne pas transformer « outils disponible
 | `ReviewKit` | Cartes, planification FSRS, médias et exports ; base indépendante |
 | `MeCabC` | MeCab C/C++ tiers, standard C++14 dans KyokashoKit |
 | `MorphologyKit` | Interface Swift vers MeCab, extraction UniDic |
+| `GrammarKit` | Fiches de grammaire et leur repérage dans un texte découpé par MeCab |
 | `GLMOCRKit` | MLX, lecteurs Ovis/GLM/Qwen et tokenizer ; package séparé pour isoler la compilation lourde |
 
 ```mermaid
@@ -46,6 +47,8 @@ flowchart TD
   APP --> DICT[DictionaryKit]
   APP --> REV[ReviewKit / FSRS]
   APP --> MORPH[MorphologyKit]
+  APP --> GRAM[GrammarKit]
+  GRAM --> MORPH
   APP --> AI[GLMOCRKit]
   AI --> ONNX[ONNXOCRKit]
   AI --> MLX[Forks MLX ipad-ios16 / Metal]

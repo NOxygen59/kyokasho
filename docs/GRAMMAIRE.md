@@ -1,54 +1,42 @@
-# Grammaire — conception proposée (22/10/2026, rien de codé)
+# Grammaire (26/12/2026)
 
-But : dans le texte de la page, repérer les points de grammaire (ex. 〜にかかわらず, 〜によっては, 〜ことが多い),
-les souligner par niveau JLPT et ouvrir une fiche explicative au toucher. Tout hors ligne, iOS 16.
+Section « Grammaire » de l'accueil et « Grammaire de la page » dans le menu du lecteur. Tout est hors ligne. Cette page
+remplace la proposition du 22/10/2026, qui n'avait jamais été codée.
 
-## 1. Découpage morphologique (le socle)
+## Le recueil (`GrammarKit`)
 
-On a besoin, pour chaque mot : forme écrite, **forme de base**, lecture, **catégorie** (nom, verbe, particule,
-auxiliaire…) et **forme de conjugaison**. `CFStringTokenizer` (déjà utilisé pour les furigana) ne donne pas les
-catégories : il ne suffit pas.
+`Resources/points.json` : 89 fiches, de N5 à N1. **Un point = un sens** : 〜から (cause) et 〜てから sont deux fiches.
 
-| Choix | Pour | Contre |
-|---|---|---|
-| **MeCab + UniDic-lite** (recommandé) | C++ léger, rapide sur iPad, paquets Swift existants pour iOS ; UniDic donne les formes de conjugaison | dictionnaire ≈ 50 Mo à télécharger à la demande |
-| MeCab + IPADIC | plus petit, très répandu | découpage plus ancien, moins fin sur les auxiliaires |
-| Sudachi (sudachi.rs) | découpage A/B/C, très bon | Rust à compiler pour iOS, dictionnaire 70-200 Mo |
+- **Origine.** Fiches et exemples écrits pour l'app par une IA, relus par une autre IA, jamais par un professeur ni par un
+  locuteur. Rien n'est copié d'un livre, d'un site ou d'un dictionnaire. L'app le compense par « Signaler une erreur ».
+- **Niveau.** Indicatif : il n'existe plus de liste officielle par niveau depuis 2010.
+- **Identifiant.** Il sert de clé aux cartes (`grammar:<point>:sens`) : ne jamais le changer ni le réutiliser. Un test les fige.
+- **Motifs.** `GrammarPattern` décrit des mots de MeCab, pas des lettres. **Un cas douteux n'est pas montré** : les phrases du
+  champ `avoided` sont celles qui ressemblent au point sans en être, et un test vérifie qu'elles restent ignorées. Une fiche sans motif
+  (les deux 〜ている) se lit, mais n'est pas cherchée dans les livres.
 
-Licences à vérifier et à ajouter dans `THIRD_PARTY_NOTICES.md` + `AboutView` ; dictionnaire **jamais** dans le
-dépôt (téléchargé par `ModelStore`, comme les modèles OCR).
+Pour ajouter une fiche : l'écrire dans `points.json` avec deux exemples trouvés par ses motifs et au moins une phrase à ignorer
+s'il existe une tournure voisine, puis lancer `GrammarBookTests` avec `KYOKASHO_UNIDIC` (voir [TESTS.md](TESTS.md)).
 
-## 2. Module `GrammarKit` (dans `Packages/KyokashoKit`, testable sur Mac)
+## Dans l'app (`App/Grammar`)
 
-```
-GrammarKit/
-  Token.swift            struct Token { surface, lemma, reading, pos: [String], conjForm, range }
-  Morphology.swift       protocol Morphology { func tokenize(_ text: String) -> [Token] }
-  MeCabMorphology.swift  implémentation (dictionnaire passé par son dossier)
-  GrammarPattern.swift   struct GrammarPattern: Codable { id, level (N5…N1), title, steps: [Step], sheet }
-                         enum Step { lemma(String), surface(String), pos(String), conj(String), any(max: Int) }
-  GrammarMatcher.swift   parcours des jetons, chaque motif = petit automate ; renvoie [GrammarMatch]
-  GrammarMatch.swift     struct GrammarMatch { patternID, tokenRange, textRange }
-```
+- `GrammarModel.readBooks` cherche les points dans le texte **déjà lu** des livres : lecture IA d'abord, sinon OCR préféré. Il ne
+  lance jamais de lecture, travaille hors du fil principal et garde en mémoire les pages dont le texte n'a pas changé. L'écran dit
+  combien de pages ont été lues, car « pas trouvé » ne veut pas dire « absent du livre ».
+- « Je connais déjà » et « Signaler une erreur » sont dans UserDefaults (`grammar.known`, `grammar.flagged`), pris par la
+  sauvegarde complète. Une fiche signalée n'est plus cherchée ni proposée en carte.
 
-- Un motif décrit des **jetons**, pas du texte : 〜によっては = `lemma(に) · lemma(よる) conj(て形) · surface(は)`.
-  Ainsi les conjugaisons et les variantes (によって / により) sont trouvées sans liste sans fin.
-- Motifs et fiches : un fichier JSON (motifs) + Markdown (fiches). **Écrits par toi ou par moi**, pas copiés de
-  Bunpro, DoJG ou d'un livre (droits d'auteur ; règle « aucune donnée tierce dans le dépôt »). Une source libre
-  ajoutée plus tard = téléchargée à la demande, avec sa licence.
-- Cache par page et version (comme l'OCR, `OCRPage.currentVersion`) : jetons + correspondances en SQLite.
+## Les cartes (`ReviewKit/GrammarCard.swift`)
 
-## 3. Dans l'app
+- Une carte par point, dans le paquet habituel, avec son propre modèle « Japonais — grammaire ». Elle contient tout : elle reste
+  lisible sans livre ni recueil. Sa phrase change à chaque passage (trois au plus).
+- Une phrase de livre n'entre dans une carte qu'après un coup d'œil à la page, car l'OCR peut se tromper.
+  `ReviewStore.putBookSentence` ne change que les phrases et la source, **jamais** la planification.
+- Limite à part : 3 nouveaux points par jour, réglable. Dans une séance complète, un nouveau point de grammaire est suivi de quatre mots.
+- La séance ouverte depuis la grammaire ne montre que ses cartes et y revient. `ReviewSession.grammarOnly` empêche de
+  reprendre une séance d'un autre choix de cartes.
 
-- Panneau d'étude, onglet Texte : soulignement fin coloré par niveau (N5 clair → N1 foncé), interrupteur
-  « Grammaire » à côté de ふりがな. Toucher → feuille : titre, niveau, explication, la phrase de la page en exemple,
-  bouton « Créer une carte » (type de carte « grammaire » dans ReviewKit).
-- Le dictionnaire profite aussi du découpage : mot entier au toucher (sous-étape E) plus fiable avec MeCab.
-- Plus tard : liste des points de la page / du livre, filtre par niveau, statistiques « points vus ».
+## Non mesuré
 
-## 4. Ordre de travail proposé
-
-1. `Token` + `Morphology` + MeCab (téléchargement UniDic-lite, avec accord) + tests sur Mac.
-2. `GrammarMatcher` + 30 motifs N3-N2 écrits à la main + tests.
-3. Soulignement et fiche dans le panneau.
-4. Cartes de grammaire.
+Le repérage a été lu à la main sur des échantillons d'un seul manuel d'aménagement intérieur (285 pages). Les tournures rares y sont trop
+peu présentes pour juger leurs motifs, et la grammaire parlée n'y figure pas.

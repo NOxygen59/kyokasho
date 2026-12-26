@@ -38,6 +38,9 @@ struct LibraryView: View {
     /// Catégorie « Lexique » (PLAN-LEX-001, E2) : Livres & Manuels seulement, comme le dictionnaire.
     @State private var showLexicon = false
     @State private var showTranslator = false
+    @State private var showGrammar = false
+    /// Séance demandée depuis la section Grammaire : ouverte une fois la section fermée.
+    @State private var reviewsGrammar = false
     @State private var showDashboard = false
     /// Mode propriétaire (PLAN-MODLOC-001, E1) : rafale de touchers sur « Temps de lecture ».
     @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
@@ -50,7 +53,9 @@ struct LibraryView: View {
     @EnvironmentObject private var review: ReviewModel
     @EnvironmentObject private var themes: ThemeManager
     @ObservedObject private var readingTime = ReadingTimeTracker.shared
-    @State private var showReview = false
+    /// Séance ouverte : toutes les cartes, ou celles de grammaire seulement.
+    private enum Reviewing: Identifiable { case all, grammar; var id: Self { self } }
+    @State private var reviewing: Reviewing?
     @State private var settingPageOne: LibraryDocument?
     @State private var pageOneText = ""
     @State private var newTitle = ""
@@ -359,7 +364,11 @@ struct LibraryView: View {
             CardTrip.shared.opened($0)
             if $0 == nil, CardTrip.shared.reopensReview {
                 CardTrip.shared.reopensReview = false
-                showReview = true
+                reviewing = CardTrip.shared.session?.grammarOnly == true ? .grammar : .all
+            }
+            if $0 == nil, CardTrip.shared.reopensGrammar {
+                CardTrip.shared.reopensGrammar = false
+                showGrammar = true
             }
             #endif
             if $0 == nil {
@@ -388,6 +397,20 @@ struct LibraryView: View {
             }
             .environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }
+        .fullScreenCover(isPresented: $showGrammar, onDismiss: {
+            if reviewsGrammar {
+                reviewsGrammar = false
+                reviewing = .grammar
+            } else if let id = CardTrip.shared.trip?.documentId { model.openDocumentId = id }
+        }) {
+            GrammarView(onReview: { reviewsGrammar = true; showGrammar = false }, onOpenPage: { sighting in
+                CardTrip.shared.start(documentId: sighting.documentId, page: sighting.page, from: .grammar)
+                showGrammar = false
+            }, onAddCard: { term in
+                model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil, dictionary: model.dictionary)
+            })
+            .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+        }
         // Fenêtre posée sur l'accueil, pas une page plein écran (recette iPad 1.5.1, point 5.1) : l'accueil reste visible
         // autour, sous un voile ; toucher le voile ou « OK » referme.
         .overlay {
@@ -397,7 +420,7 @@ struct LibraryView: View {
                         .onTapGesture { showDashboard = false }
                         .accessibilityLabel(Text("Fermer le tableau de bord"))
                         .accessibilityAddTraits(.isButton)
-                    DashboardView(onClose: { showDashboard = false }, onReview: { showDashboard = false; showReview = true })
+                    DashboardView(onClose: { showDashboard = false }, onReview: { showDashboard = false; reviewing = .all })
                         .environmentObject(model).environmentObject(model.review)
                         .frame(maxWidth: 1040, maxHeight: 860)
                         // Coins toujours arrondis, même avec un style à angles droits (demande de NOxygen59, 07/11/2026).
@@ -419,13 +442,16 @@ struct LibraryView: View {
                 if let id = renaming?.id, let document = model.documents.first(where: { $0.id == id }) { model.rename(document, to: newTitle) }
             }
         }
-        .fullScreenCover(isPresented: $showReview, onDismiss: {
+        .fullScreenCover(item: $reviewing, onDismiss: {
             review.refresh()
             #if os(iOS) && !targetEnvironment(macCatalyst)
-            if let id = CardTrip.shared.trip?.documentId { model.openDocumentId = id }
+            if let id = CardTrip.shared.trip?.documentId { model.openDocumentId = id } else if CardTrip.shared.reopensGrammar {
+                CardTrip.shared.reopensGrammar = false
+                showGrammar = true
+            }
             #endif
-        }) {
-            ReviewScreen().environmentObject(model).environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
+        }) { kind in
+            ReviewScreen(grammarOnly: kind == .grammar).environmentObject(model).environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
         }
         .onAppear { review.refresh(); takeIncomingPackage(); RetiredModelCleanup.run() }
         .onChange(of: model.incomingPackage) { _ in takeIncomingPackage() }
@@ -948,9 +974,9 @@ struct LibraryView: View {
             notesCount: model.notesToReview, notesMark: AnyView(dueMark(model.noteDueBadge)),
             resume: hideSession ? [] : resumeItems, folders: folderLayout.tiles, monitor: monitorVisible,
             full: search.isEmpty, dashboardIcon: dashboardIcon, readToday: ReadingClock.format(readToday(at: Date())),
-            review: { showReview = true }, dictionary: { showDictionary = true },
+            review: { reviewing = .all }, dictionary: { showDictionary = true },
             lexicon: space == .study ? { showLexicon = true } : nil,
-            translator: space == .study ? { showTranslator = true } : nil, notes: { ChatWindow.shared.notes = true },
+            translator: space == .study ? { showTranslator = true } : nil, grammar: space == .study ? { showGrammar = true } : nil, notes: { ChatWindow.shared.notes = true },
             conversations: ownerUnlocked ? { ChatWindow.shared.listing = true } : nil,
             dashboard: { statsTapped() }, dashboardGone: { cancelStatsBurst() },
             trash: { showTrash = true }, settings: { showSettings = true }, show: { showSpace($0) },
@@ -1144,7 +1170,7 @@ struct LibraryView: View {
                         if let home, home.hasDock, showsHomeCards { homeDock(home, width: width).modifier(HidesOnScroll(scroll: homeScroll)) }
                         if let scene, showsHomeCards {
                             HomeDock(scene: scene, documents: resumeItems, reviewCount: space == .manga ? nil : review.counts.total,
-                                     width: width, review: { showReview = true })
+                                     width: width, review: { reviewing = .all })
                                 .padding(.horizontal, 6).padding(.bottom, 34)
                                 .modifier(HidesOnScroll(scroll: homeScroll))
                         }

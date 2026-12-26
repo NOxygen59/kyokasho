@@ -25,6 +25,7 @@ Les chemins ci-dessous sont relatifs au conteneur de l'app sur iPad. Ils ne dés
 | Export d'une conversation | `tmp/ChatExport-<UUID>/`, `AIModelViews` | Temporaire, retiré à la fermeture de la feuille de partage ; jamais sauvegardé |
 | Lexique | `DomainLexicon`, fichier `lexique.json` | Donnée personnelle à inclure dans l'inventaire de sauvegarde |
 | Traductions gardées | `Application Support/Kyokasho/traductions.json`, `TextTranslator` | Textes et traductions gardés d'une étoile dans le Traducteur ; donnée personnelle, prise par la sauvegarde complète. Sans étoile, rien n'est écrit |
+| Grammaire connue ou signalée | UserDefaults (`grammar.known`, `grammar.flagged`), `GrammarModel` | Identifiants de fiches seulement ; pris par la sauvegarde complète |
 | Préférences | Base et UserDefaults / AppStorage | Un export PDF ne les transporte pas |
 | Identifiants de compte | Trousseau selon intégration Drive/GitHub/DeepL | Ne pas exporter dans Git ou les rapports ; prévoir reconnexion |
 | Diagnostic | `Documents/Diagnostics/journal.txt` et `journal.1.txt` (journal précédent, au-delà de 5 Mo) | Sans titre, chemin, texte ni message d'erreur système depuis PLAN-DIAG-001 E1 ; relire avant de publier |

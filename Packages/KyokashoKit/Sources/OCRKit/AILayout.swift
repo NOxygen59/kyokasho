@@ -87,6 +87,18 @@ public enum AILayout {
         }
     }
 
+    /// Paragraphes, listes et cellules d'une lecture IA, séparés par une ligne vide, comme `OCRLayout.plainText`.
+    public static func plainText(_ markdown: String) -> String {
+        blocks(markdown).flatMap { block -> [String] in
+            switch block {
+            case .heading(_, let text), .paragraph(let text): return [text]
+            case .list(let items): return items
+            case .table(let rows): return rows.flatMap { $0.map(\.text) }
+            case .figure: return []
+            }
+        }.joined(separator: "\n\n")
+    }
+
     /// Texte d'une ligne : sans gras / italique / code Markdown, sans aucune balise, entités HTML décodées.
     public static func inline(_ s: String) -> String {
         var t = s

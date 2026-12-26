@@ -499,7 +499,7 @@ Comptes (Drive) ; À propos (+ **connexion GitHub** device flow → mise à jour
   `DocumentAnalysisService.preferred` **et** glossaire de traduction (aujourd'hui `Qwen3VLReader.defaultGlossary`,
   ≈ 50 termes). Balises `FDR-S`.
 - [ ] **N — Furigana « vérifiés »** : MeCab et dictionnaire d'accord, sinon doute signalé (à fondre dans V3).
-- [ ] **K — Grammaire** : conception `docs/GRAMMAIRE.md` ; coder seulement après accord.
+- [ ] **K — Grammaire** : codée le 26/12/2026 (`docs/GRAMMAIRE.md`), à essayer sur l'iPad.
 - [ ] **B1 — Gestes / zoom** — en cours (0.8.9.1, pas testé : simulateur sans système iOS, 8-9 Go à télécharger si
   l'utilisateur accepte). Retour du 22/10 : pincement qui saute, toucher lent, zoomé on bouge mal ; voulu = liseuse,
   double page. Fait : toucher sans `require(toFail: doubleTap)` (barres différées `barsToggleWork`, 2e toucher ignoré

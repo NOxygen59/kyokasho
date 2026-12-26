@@ -75,6 +75,8 @@ struct FuriganaTextView: View {
     var regions: [OCRLayout.Region] = []
     var hoverReset = 0
     var fontSize = 17
+    /// Caractères surlignés de chaque ligne (texte brut seulement) : la tournure d'une phrase de grammaire.
+    var marked: Range<Int>? = nil
     var onLookup: (PanelLookupEvent) -> Void
     @EnvironmentObject private var dictionary: DictionaryModel
     @State private var html = ""
@@ -110,7 +112,7 @@ struct FuriganaTextView: View {
         RubyWebView(html: html, height: $height, hoverReset: hoverReset, onLookup: onLookup)
             .frame(height: height)
             .modifier(OCRScrollDiagnostics())
-            .task(id: "\(page.hashValue)|\(formatted)|\(regions.hashValue)|\(tint.rawValue)|\(morphology.state == .ready)") { await build() }
+            .task(id: "\(page.hashValue)|\(formatted)|\(regions.hashValue)|\(tint.rawValue)|\(morphology.state == .ready)|\(marked.map { "\($0)" } ?? "")") { await build() }
     }
 
     private func build() async {
@@ -122,7 +124,7 @@ struct FuriganaTextView: View {
             let doubt = formatted ? [] : Set(page.lines[u].doubt ?? [])
             let segments = await dictionary.segment(unit.text, cancellable: true)
             let rubies = TextFurigana.rubies(unit.text, segments: segments)
-            let inner = Self.markup(unit.text, rubies: rubies, wordStarts: Self.wordStarts(unit.text, segments: segments), doubt: doubt)
+            let inner = Self.markup(unit.text, rubies: rubies, wordStarts: Self.wordStarts(unit.text, segments: segments), doubt: doubt, marked: formatted ? nil : marked)
             if unit.tag == "td" {
                 if openRow != unit.row { body += (openRow == nil ? "<table>" : "</tr>") + "<tr>"; openRow = unit.row }
                 body += "<td>\(inner)</td>"
@@ -153,11 +155,12 @@ struct FuriganaTextView: View {
     /// pas de calcul d'index en JavaScript, qui compte autrement les caractères composés) ; kanji avec lecture
     /// dans `<ruby>`.
     static func markup(_ text: String, rubies: [(range: Range<Int>, reading: String)], wordStarts: [Int]? = nil,
-                       doubt: Set<Int> = []) -> String {
+                       doubt: Set<Int> = [], marked: Range<Int>? = nil) -> String {
         let chars = Array(text)
         func span(_ i: Int) -> String {
             let from = wordStarts.flatMap { $0.count == chars.count ? $0[i] : nil } ?? i
-            return "<span\(doubt.contains(i) ? " class=\"doubt\"" : "") data-s=\"\(from)\" data-q=\"\(escape(String(chars[from..<min(chars.count, from + 24)])))\">\(escape(String(chars[i])))</span>"
+            let look = doubt.contains(i) ? " class=\"doubt\"" : marked?.contains(i) == true ? " class=\"marked\"" : ""
+            return "<span\(look) data-s=\"\(from)\" data-q=\"\(escape(String(chars[from..<min(chars.count, from + 24)])))\">\(escape(String(chars[i])))</span>"
         }
         var starts: [Int: (Range<Int>, String)] = [:]
         for r in rubies where r.range.upperBound <= chars.count && !r.range.isEmpty { starts[r.range.lowerBound] = (r.range, r.reading) }
@@ -214,6 +217,7 @@ struct FuriganaTextView: View {
         p,h2,h3,td{margin:0 0 .6em} h2{font-size:1.35em} h3{font-size:1.15em}
         table{border-collapse:collapse;margin:.4em 0 .8em} td,th{border:1px solid \(line);padding:2px 8px}
         rt{font-size:.5em;color:\(FuriganaLayer.Tint.current.panelHex)} span[data-q]{cursor:pointer} span.hit{background:\(accent)55;border-radius:3px}
+        span.marked{background:\(accent)40}
         span.doubt{text-decoration:underline solid #ff9f0a;background:#ff9f0a2e}
         div.deepl{font:15px/1.45 -apple-system,system-ui,sans-serif;white-space:pre-wrap}
         </style></head><body\(vertical ? " class=\"vertical\"" : "")>\(body)
