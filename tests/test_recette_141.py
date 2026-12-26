@@ -42,12 +42,20 @@ class Recette141Tests(unittest.TestCase):
         self.assertIn(".opacity(isSearching ? 0 : 1).allowsHitTesting(!isSearching)", lexicon)
         self.assertIn("if isSearching || !dictionaryModel.hasTermDictionaries { list }", lexicon)
         self.assertIn("notebook.show(expression: word.expression, reading: word.sortReading)", lexicon)
+        # Vus à l'iPad simulé : le clavier redécoupait les pages, et les pages effaçaient la barre de navigation (bouton OK).
+        self.assertLess(lexicon.index(".background { GridBackground() }"), lexicon.index(".ignoresSafeArea(.keyboard)"))
+        self.assertIn('label: String(localized: "Bibliothèque")) { dismiss() }', lexicon)
         view = text("Dictionary/NotebookView.swift")
+        self.assertIn(".id(layout)\n", view)
+        # Demande du 26/12/2026 : le numéro de page se tape dans la barre, comme dans le lecteur, pas dans une fenêtre d'iOS.
+        self.assertNotIn(".alert(", view)
+        self.assertIn(".offset(y: typingPage ? lift : 0)", view)
+        self.assertIn("if #available(iOS 16.4, *) { safeAreaRegions = [] }", view)
         # Un toucher ouvre le mot au lieu de tourner la page ; une feuille tenue par un doigt n'est jamais remplacée.
         self.assertIn("where recognizer is UITapGestureRecognizer { recognizer.isEnabled = false }", view)
-        self.assertIn("!isTurning(controller) else { return }", view)
+        self.assertIn("guard !isTurning(controller) else {", view)
         self.assertIn("if shown?.epoch != parent.model.epoch {", view)
-        self.assertIn("if scope == .mine, !Task.isCancelled { arrange() }", text("Dictionary/NotebookModel.swift"))
+        self.assertIn("guard scope == .mine, !Task.isCancelled else { return }", text("Dictionary/NotebookModel.swift"))
         # Aux couleurs du thème : aucune couleur écrite dans la vue.
         self.assertNotRegex(view, r"Color\(|\.(red|orange|yellow|green|blue|purple|pink)\b")
 

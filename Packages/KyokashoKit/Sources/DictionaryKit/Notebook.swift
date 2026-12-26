@@ -194,8 +194,8 @@ extension DictionaryDatabase {
     /// Range tous les mots des dictionnaires donnés : une à trois secondes, hors du fil principal. Lecture seule ; annuler la
     /// tâche arrête la lecture (`CancellationError`).
     ///
-    /// Laissés de côté : les noms propres (JMnedict : 670 000 noms de famille et de lieux noieraient le vocabulaire) et les graphies
-    /// anciennes que Jitendex ne donne que pour la recherche. Le champ de recherche les trouve toujours.
+    /// Laissés de côté : les noms propres (JMnedict : 670 000 noms de famille et de lieux noieraient le vocabulaire) les graphies
+    /// anciennes, et les simples renvois de Jitendex (« → autre mot », numéro négatif). Le champ de recherche les trouve toujours.
     public func notebookIndex(dictionaryIds: Set<Int64>) throws -> NotebookIndex {
         var entries: [NotebookIndex.Entry] = []
         try writer.read { db in
@@ -205,6 +205,7 @@ extension DictionaryDatabase {
             let cursor = try Row.fetchCursor(db, sql: """
                 SELECT id, expression, reading, instr(definitionTags, '★') > 0 OR instr(termTags, '⭐') > 0 FROM term
                 WHERE dictionaryId IN (\(Array(repeating: "?", count: ids.count).joined(separator: ","))) AND instr(definitionTags, 'old\u{A0}kanji') = 0
+                    AND sequence >= 0
                 """, arguments: StatementArguments(ids))
             while let row = try cursor.next() {
                 if entries.count % 4096 == 0, Task.isCancelled { throw CancellationError() }

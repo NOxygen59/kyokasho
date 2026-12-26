@@ -374,14 +374,9 @@ struct LibraryView: View {
             model.refreshNotesToReview()
         }
         .fullScreenCover(isPresented: $showLexicon) {
-            NavigationStack {
-                LexiconView(dictionary: model.dictionary) { term in
-                    model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
-                                     dictionary: model.dictionary)
-                }
-                    .navigationTitle("Lexique")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showLexicon = false } } }
+            LexiconView(dictionary: model.dictionary) { term in
+                model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
+                                 dictionary: model.dictionary)
             }
             .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }

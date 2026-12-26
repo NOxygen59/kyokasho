@@ -16,7 +16,9 @@ struct NotebookView: View {
     /// Page sous le doigt pendant qu'on fait glisser la barre ; `nil` sinon.
     @State private var sliding: Double?
     @State private var typed = ""
-    @State private var choosingPage = false
+    @FocusState private var typingPage: Bool
+    /// Montée de la barre au-dessus du clavier.
+    @State private var lift: CGFloat = 0
 
     private static let tabWidth: CGFloat = 46
 
@@ -62,8 +64,9 @@ struct NotebookView: View {
             NotebookPages(model: model, double: layout.double, page: model.page, epoch: model.epoch) { page in
                 AnyView(NotebookSheet(model: model, dictionary: dictionary, review: review, page: page, rowHeight: layout.rowHeight, open: open))
             }
-            // La reliure se choisit à la création de la vue des pages : une autre largeur en crée une autre.
-            .id(layout.double)
+            // Une autre taille crée d'autres pages : la reliure se choisit à la création, et tourner l'iPad pendant qu'une feuille
+            // tourne laissait des morceaux de l'ancienne (vu à l'iPad simulé).
+            .id(layout)
             .overlay { if layout.double { rings } }
             .overlay { Rectangle().strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1)).allowsHitTesting(false) }
         }
@@ -76,6 +79,7 @@ struct NotebookView: View {
                     .frame(width: 24, height: 9).frame(maxHeight: .infinity)
             }
         }
+        .background { Rectangle().fill(Atelier.hairline).frame(width: Atelier.border(1)) }
         .allowsHitTesting(false).accessibilityHidden(true)
     }
 
@@ -111,12 +115,13 @@ struct NotebookView: View {
                 model.go(toPage: Int(target))
             }
             .tint(Atelier.Tint.japanese).disabled(model.pageCount < 2).accessibilityLabel("Page")
-            // Le numéro se tape dans une petite fenêtre : la barre est tout en bas, le clavier la cacherait.
-            Button { typed = ""; choosingPage = true } label: {
-                Text(verbatim: String(shown + 1)).font(Atelier.font(16, weight: .semibold).monospacedDigit()).foregroundStyle(Atelier.textPrimary)
-                    .frame(width: 76).padding(.vertical, 8).background(Atelier.surfaceHigh, in: Capsule())
-            }
-            .buttonStyle(.plain).accessibilityLabel("Aller à la page")
+            // Comme dans le lecteur : on tape le numéro directement dans la barre.
+            TextField("", text: $typed, prompt: Text(verbatim: String(shown + 1)).foregroundColor(typingPage ? Atelier.textTertiary : Atelier.textPrimary))
+                .font(Atelier.font(16, weight: .semibold).monospacedDigit()).multilineTextAlignment(.center)
+                .keyboardType(.numbersAndPunctuation).submitLabel(.go).focused($typingPage)
+                .onSubmit { if let page = Int(typed.trimmingCharacters(in: .whitespaces)) { model.go(toPage: page - 1) } }
+                .frame(width: 76).padding(.vertical, 8).background(Atelier.surfaceHigh, in: Capsule())
+                .accessibilityLabel("Aller à la page")
             Text(verbatim: "/ \(model.pageCount)").font(Atelier.font(15, weight: .semibold).monospacedDigit()).foregroundStyle(Atelier.textSecondary)
             NewLayoutIconButton(icon: "chevron.right", label: String(localized: "Page suivante"), filled: true, size: 56) { model.go(toPage: model.page + model.step) }
                 .disabled(!model.canGoForward)
@@ -124,23 +129,30 @@ struct NotebookView: View {
         .padding(6)
         .background(Atelier.surface, in: RoundedRectangle(cornerRadius: Atelier.corner(34), style: .continuous))
         .newLayoutBar(radius: 34)
-        .alert("Aller à la page", isPresented: $choosingPage) {
-            TextField(String(model.page + 1), text: $typed).keyboardType(.numberPad)
-            Button("Annuler", role: .cancel) {}
-            Button("Ouvrir") { if let page = Int(typed.trimmingCharacters(in: .whitespaces)) { model.go(toPage: page - 1) } }
+        .onChange(of: typingPage) { _ in typed = "" }
+        .background {
+            GeometryReader { bar in
+                Color.clear.onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                    guard let keyboard = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
+                    lift = min(0, keyboard.minY - 10 - bar.frame(in: .global).maxY)
+                }
+            }
         }
+        // Le cahier ne bouge pas sous le clavier (`LexiconView`) : seule la barre monte, et seulement pour taper un numéro.
+        .offset(y: typingPage ? lift : 0)
+        .animation(.easeOut(duration: 0.25), value: typingPage ? lift : 0)
     }
 }
 
 /// Découpage de la place disponible : autant de mots que de lignes entières, au moins trois.
-struct NotebookLayout: Equatable {
+struct NotebookLayout: Hashable {
     let double: Bool, perPage: Int, rowHeight: CGFloat
     static let header: CGFloat = 36, footer: CGFloat = 30
 
     init(_ size: CGSize, tabs: CGFloat) {
         double = size.width - tabs >= 700
         let height = max(0, size.height - Self.header - Self.footer)
-        perPage = max(3, Int(height / Atelier.scaled(128)))
+        perPage = max(3, Int(height / Atelier.scaled(140)))
         rowHeight = height / CGFloat(perPage)
     }
 }
@@ -200,19 +212,19 @@ private struct NotebookSheet: View {
             Button { open(word) } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .lastTextBaseline, spacing: 10) {
-                        FuriganaWord(expression: word.expression, segments: word.furigana, size: word.expression.count > 14 ? 14 : word.expression.count > 8 ? 18 : 25)
+                        FuriganaWord(expression: word.expression, segments: word.furigana, size: word.expression.count > 14 ? 17 : word.expression.count > 8 ? 22 : 31)
                         if let kind = word.kind {
-                            Text(verbatim: kind.label).font(Atelier.font(12)).foregroundStyle(Atelier.textTertiary).lineLimit(1)
+                            Text(verbatim: kind.label).font(Atelier.font(13)).foregroundStyle(Atelier.textTertiary).lineLimit(1)
                         }
                     }
                     ForEach(Array(word.senses.prefix(2).enumerated()), id: \.offset) { index, sense in
                         Text(verbatim: word.senses.count > 1 ? "\(index + 1). \(sense)" : sense)
-                            .font(Atelier.font(14)).foregroundStyle(Atelier.textPrimary)
+                            .font(Atelier.font(16)).foregroundStyle(Atelier.textPrimary)
                             .lineLimit(word.senses.count > 1 ? 1 : 2)
                     }
                     let rest = word.forms + marks + (word.senses.count > 2 ? [String(localized: "\(word.senses.count) sens")] : [])
                     if !rest.isEmpty {
-                        Text(verbatim: rest.joined(separator: " · ")).font(Atelier.font(12)).foregroundStyle(Atelier.textSecondary).lineLimit(1)
+                        Text(verbatim: rest.joined(separator: " · ")).font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).lineLimit(1)
                     }
                 }
                 .padding(.leading, 12).padding(.trailing, 14).padding(.top, 6)
@@ -248,7 +260,13 @@ private struct NotebookPages: UIViewControllerRepresentable {
 
     final class Sheet: UIHostingController<AnyView> {
         let page: Int
-        init(page: Int, view: AnyView) { self.page = page; super.init(rootView: view) }
+        init(page: Int, view: AnyView) {
+            self.page = page
+            super.init(rootView: view)
+            // Sinon chaque feuille se décale toute seule au-dessus du clavier (`ignoresSafeArea` n'y change rien, vu à l'iPad simulé).
+            // Avant iOS 16.4, le décalage reste, sans autre effet.
+            if #available(iOS 16.4, *) { safeAreaRegions = [] }
+        }
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:)") }
     }
 
@@ -298,7 +316,14 @@ private struct NotebookPages: UIViewControllerRepresentable {
         /// Montre la page du modèle ; ne fait rien si elle est déjà là.
         func show(in controller: UIPageViewController) {
             let target = (page: parent.model.page, epoch: parent.model.epoch)
-            guard shown.map({ $0 != target }) ?? true, !isTurning(controller) else { return }
+            guard shown.map({ $0 != target }) ?? true else { return }
+            guard !isTurning(controller) else {
+                // La fin du tour rappelle `show` ; ceci rattrape celle qu'iOS n'annonce pas.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self, weak controller] in
+                    if let self, let controller { self.show(in: controller) }
+                }
+                return
+            }
             let sheets = (0..<step).compactMap { sheet(target.page + $0) }
             guard sheets.count == step else { return }
             let from = shown

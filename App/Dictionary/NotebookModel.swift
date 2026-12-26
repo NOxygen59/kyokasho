@@ -48,14 +48,15 @@ final class NotebookModel: ObservableObject {
         let ids = dictionary.activeTermDictionaryIds
         let journey = DiagnosticJourney(.dictionnaire, "cahier_ouverture")
         failure = nil
+        let kept: String?
         do {
             let work = Task.detached(priority: .userInitiated) { try database.notebookIndex(dictionaryIds: ids) }
             let index = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
             try Task.checkCancellation()
-            let kept = self.index == nil ? UserDefaults.standard.string(forKey: "notebook.reading") : sheets[page]?.first?.reading
+            kept = self.index == nil ? UserDefaults.standard.string(forKey: "notebook.reading") : sheets[page]?.first?.reading
             self.index = index
             inBooks = nil
-            starred = []
+            readStarred(dictionary)
             if scope == .common, index.common.isEmpty { scope = .all }
             arrange()
             if let kept { go(to: kept) }
@@ -68,10 +69,13 @@ final class NotebookModel: ObservableObject {
             failure = error.localizedDescription
             return
         }
-        readStarred(dictionary)
         await readBooks(app)
         // Ouverture remplacée pendant la lecture des livres : c'est la suivante qui range.
-        if scope == .mine, !Task.isCancelled { arrange() }
+        guard scope == .mine, !Task.isCancelled else { return }
+        // Jusqu'ici, seules les étoiles étaient là : la dernière page se retrouve maintenant, sauf si l'on a déjà tourné.
+        let moved = page > 0
+        arrange()
+        if !moved, let kept { go(to: kept) }
     }
 
     private func readStarred(_ dictionary: DictionaryModel) {
@@ -160,7 +164,7 @@ final class NotebookModel: ObservableObject {
 
     /// Rang dans l'index du mot placé à `position` dans la liste.
     private func word(at position: Int) -> Int? {
-        guard index != nil, position < count else { return nil }
+        guard index != nil, position >= 0, position < count else { return nil }
         return list.map { Int($0[position]) } ?? position
     }
 
@@ -196,9 +200,10 @@ final class NotebookModel: ObservableObject {
         go(toPage: min(position, max(0, count - 1)) / perPage)
     }
 
-    /// Lettre de cette page : intercalaire allumé, et repère pendant qu'on fait glisser la barre.
+    /// Lettre du dernier mot visible : intercalaire allumé, et repère pendant qu'on fait glisser la barre. Le dernier, car une
+    /// lettre commence souvent au milieu des pages ouvertes : toucher た doit allumer た.
     func letter(ofPage page: Int) -> (kana: Character, tab: Int)? {
-        guard let index, let word = word(at: page * perPage) else { return nil }
+        guard let index, let word = word(at: min(count, (page / step * step + step) * perPage) - 1) else { return nil }
         return (index.letter(of: word), index.tab(of: word))
     }
 

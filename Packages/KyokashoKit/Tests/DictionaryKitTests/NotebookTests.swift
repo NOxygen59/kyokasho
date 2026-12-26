@@ -65,6 +65,14 @@ final class NotebookTests: XCTestCase {
         XCTAssertEqual(try db.notebookIndex(dictionaryIds: []).count, 0)
     }
 
+    /// Vu à l'iPad simulé : アームウォーマ, « → アームウォーマー redirected from… ».
+    func testARedirectionIsNotAWordOfTheNotebook() throws {
+        let id = try dictionary("Jitendex.org [1]", [("アーミー", "アーミー", "", "", #"["army"]"#, ""), ("アーミィ", "アーミィ", "", "", #"["→ アーミー"]"#, "")])
+        try db.writer.write { try $0.execute(sql: "UPDATE term SET sequence = -1013760 WHERE expression = 'アーミィ'") }
+        let index = try db.notebookIndex(dictionaryIds: [id])
+        XCTAssertEqual(try db.notebookWords(Array(0..<index.count), in: index, languages: [.english]).map(\.expression), ["アーミー"])
+    }
+
     func testPositionOpensLikeAPaperDictionary() throws {
         let id = try dictionary("D", ["あき", "いえ", "かべ", "ぬる", "はこ", "わく"].map { ($0, $0, $0 == "ぬる" || $0 == "わく" ? "★" : "", "", #"["x"]"#, "") })
         let index = try db.notebookIndex(dictionaryIds: [id])

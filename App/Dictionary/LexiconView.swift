@@ -33,6 +33,7 @@ struct LexiconView: View {
     /// Lecture de la page suivante demandée par le défilement ; annulée si l'écran se ferme.
     @State private var moreTask: Task<Void, Never>?
     @EnvironmentObject private var app: AppModel
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var notebook = NotebookModel()
     /// Cartes créées depuis une ligne pendant cet écran : ✓ tout de suite, la création finit en tâche de fond.
     @State private var addedNow: Set<String> = []
@@ -46,6 +47,8 @@ struct LexiconView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: Atelier.gap) {
+                // Ici et pas dans une barre de navigation : les pages du cahier (`UIHostingController`) la font disparaître.
+                NewLayoutRoundButton(icon: "books.vertical", label: String(localized: "Bibliothèque")) { dismiss() }
                 scopeChips
                 searchField
             }
@@ -62,8 +65,6 @@ struct LexiconView: View {
                 if dictionaryModel.hasTermDictionaries {
                     NotebookView(model: notebook, dictionary: dictionaryModel, review: review) { open($0.expression, $0.reading) }
                         .opacity(isSearching ? 0 : 1).allowsHitTesting(!isSearching)
-                        // Le clavier de la recherche ne redécoupe pas les pages ; la liste, elle, reste au-dessus de lui.
-                        .ignoresSafeArea(.keyboard)
                 }
                 if isSearching || !dictionaryModel.hasTermDictionaries { list }
             }
@@ -71,6 +72,9 @@ struct LexiconView: View {
         .padding(Atelier.gap)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background { GridBackground() }
+        // Le clavier ne redécoupe pas les pages : leurs numéros changeraient pendant qu'on en tape un (vu à l'iPad simulé). Faire
+        // défiler la liste des mots trouvés le ferme.
+        .ignoresSafeArea(.keyboard)
         // Rangé à l'ouverture, puis dès que la liste des dictionnaires consultés change (activation, installation ou mise à jour
         // finie, langue du lexique fourni). La tâche précédente est annulée par SwiftUI.
         .task(id: reloadKey) { await notebook.open(dictionaryModel, app: app) }
@@ -265,6 +269,7 @@ struct LexiconView: View {
                 }
                 .padding(14)
             }
+            .scrollDismissesKeyboard(.immediately)
             .atelierPanel()
         }
     }
