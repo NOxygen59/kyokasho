@@ -76,6 +76,8 @@ public enum GrammarCard {
         var fields = card.fields
         fields["Phrase"] = card.fields[names.0]
         fields["Traduction"] = card.fields[names.1]
+        // Seule la première phrase vient du livre cité.
+        if names.0 != "Phrase" { fields["Source"] = "" }
         return fields
     }
 }
@@ -120,13 +122,16 @@ public extension NoteTemplate {
 
 public extension ReviewStore {
     /// Met la phrase d'un livre en tête d'une carte de grammaire, avec sa page. Seuls ses phrases et son origine changent : ni la
-    /// planification, ni l'historique, ni les autres champs. Une phrase de livre déjà en tête est remplacée. Faux : pas de carte.
+    /// planification, ni l'historique, ni les autres champs. Une phrase de livre déjà en tête est remplacée ; si les
+    /// trois places sont prises, la première laisse la sienne. Faux : pas de carte.
     func putBookSentence(_ sentence: GrammarCard.Sentence, source: String, documentId: String, page: Int, key: String) throws -> Bool {
         try writer.write { db in
             guard var card = try StudyCard.filter(Column("key") == key).fetchOne(db) else { return false }
             var kept = GrammarCard.sentenceFields.map { GrammarCard.Sentence(ja: card.fields[$0.0] ?? "", translation: card.fields[$0.1] ?? "") }
-            if !(card.fields["Source"] ?? "").isEmpty { kept.removeFirst() }
-            for (names, item) in zip(GrammarCard.sentenceFields, [sentence] + kept.filter { !$0.ja.isEmpty }) {
+            if !(card.fields["Source"] ?? "").isEmpty || !kept.contains(where: \.ja.isEmpty) { kept.removeFirst() }
+            kept.removeAll(where: \.ja.isEmpty)
+            let empty = GrammarCard.Sentence(ja: "", translation: "")
+            for (names, item) in zip(GrammarCard.sentenceFields, [sentence] + kept + [empty, empty]) {
                 card.fields[names.0] = item.ja
                 card.fields[names.1] = item.translation
             }

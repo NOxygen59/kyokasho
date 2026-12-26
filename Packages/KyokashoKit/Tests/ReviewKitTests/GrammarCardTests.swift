@@ -86,6 +86,18 @@ final class GrammarCardTests: XCTestCase {
         let saved = try XCTUnwrap(store.card(key: key))
         XCTAssertEqual(["Phrase", "Phrase 2", "Phrase 3", "Sens"].map { saved.fields[$0] }, ["M", "A", "B", "m"])
         XCTAssertEqual(saved.sourcePage, 4)
+        // Trois phrases sans livre : aucune des deux dernières, peut-être écrites à la main, n'est perdue. Un trou ne laisse pas de doublon.
+        for (start, end) in [(["A", "B", "C"], ["L", "B", "C"]), (["A", "", "C"], ["L", "A", "C"])] {
+            var card = saved
+            for (name, value) in zip(["Phrase", "Phrase 2", "Phrase 3"], start) { card.fields[name] = value }
+            card.fields["Source"] = ""
+            try store.saveEdited(card)
+            XCTAssertTrue(try store.putBookSentence(sentence("L"), source: "Livre", documentId: "d", page: 2, key: key))
+            let after = try XCTUnwrap(store.card(key: key))
+            XCTAssertEqual(["Phrase", "Phrase 2", "Phrase 3"].map { after.fields[$0] }, end)
+            // Le livre n'est cité que sous sa phrase.
+            XCTAssertEqual((0..<3).map { reps in var c = after; c.reps = reps; return GrammarCard.shown(c)["Source"] ?? "" }, ["Livre", "", ""])
+        }
         XCTAssertEqual(saved.reps, 1)
         XCTAssertEqual(saved.due.timeIntervalSince1970, reviewed.due.timeIntervalSince1970, accuracy: 1)
     }

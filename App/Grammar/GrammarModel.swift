@@ -39,16 +39,19 @@ final class GrammarModel: ObservableObject {
     @Published private(set) var flagged = Set(UserDefaults.standard.stringArray(forKey: GrammarModel.flaggedKey) ?? [])
     @Published private(set) var translations: [String: String] = [:]
     @Published private(set) var translating: String?
-    @Published private(set) var translationNote: String?
+    /// Pourquoi la dernière traduction demandée n'a rien donné, sous sa phrase seulement.
+    @Published private(set) var translationNote: (sentence: String, text: String)?
     /// Fiche ouverte, gardée le temps d'aller voir une page.
     @Published var selected: String?
 
     private static let knownKey = "grammar.known", flaggedKey = "grammar.flagged"
     private var translation: Task<Void, Never>?
-    private struct PageKey: Hashable { let document: String, page: Int }
+    private struct PageKey: Hashable, Sendable { let document: String, page: Int }
     private struct PageMatches: Sendable { let text: Int, matches: [GrammarBook.Match] }
     /// Une page dont le texte n'a pas changé n'est pas analysée deux fois.
     private var cache: [PageKey: PageMatches] = [:]
+    /// Lecture en cours : un écran refermé puis rouvert vite n'en laisse qu'une publier.
+    private var reading = UUID()
 
     // MARK: - Livres
 
@@ -61,12 +64,17 @@ final class GrammarModel: ObservableObject {
         guard let mecab = MorphologyService.shared.mecab else { analyzerMissing = true; return }
         analyzerMissing = false
         let journey = DiagnosticJourney(.dictionnaire, "grammaire_livres")
+        let run = UUID()
+        reading = run
         progress = 0
-        defer { progress = nil }
+        defer { if reading == run { progress = nil } }
         let trashed = app.trashedDocumentIds, database = app.database
         let documents = app.documents.filter { !trashed.contains($0.id) && !$0.isInMangaSpace }
         let total = max(1, documents.reduce(0) { $0 + $1.pageCount })
-        var fresh: [PageKey: PageMatches] = [:], done = 0
+        var done = 0
+        // Livre retiré depuis la dernière fois : ses phrases ne sont plus montrées.
+        let kept = Set(documents.map(\.id))
+        cache = cache.filter { kept.contains($0.key.document) }
         for document in documents {
             let id = document.id, known = cache.filter { $0.key.document == id }
             let scanned = await Task.detached(priority: .utility) { NotebookModel.scannedText(id, database, text: OCRLayout.plainText) }.value
@@ -87,8 +95,9 @@ final class GrammarModel: ObservableObject {
                 do {
                     let found = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
                     try Task.checkCancellation()
-                    fresh.merge(found) { $1 }
-                    cache.merge(found) { $1 }
+                    guard reading == run else { throw CancellationError() }
+                    // Page sans texte désormais : son ancien résultat s'en va aussi.
+                    for page in pages { cache[PageKey(document: id, page: page)] = found[PageKey(document: id, page: page)] }
                 } catch {
                     journey.cancel("grammaire_livres") // seule erreur : l'annulation
                     return
@@ -96,37 +105,40 @@ final class GrammarModel: ObservableObject {
                 done += pages.count
                 progress = Double(done) / Double(total)
             }
+            cache = cache.filter { $0.key.document != id || $0.key.page < document.pageCount }
             // Avec ce que la fois précédente avait trouvé dans les livres suivants : la liste ne se vide pas en se rouvrant.
-            publish(cache)
+            let snapshot = cache
+            let list = await Task.detached(priority: .utility) { Self.group(snapshot) }.value
+            guard !Task.isCancelled, reading == run else { journey.cancel("grammaire_livres"); return }
+            (sightings, pageCounts, pagesRead) = (list.sightings, list.pages, snapshot.count)
         }
-        cache = fresh
-        publish(fresh)
+        if documents.isEmpty { (sightings, pageCounts, pagesRead) = ([:], [:], 0) }
         journey.succeed("grammaire_livres")
     }
 
-    private func publish(_ pages: [PageKey: PageMatches]) {
+    /// Hors du fil principal : une grande bibliothèque donne des dizaines de milliers de phrases à trier.
+    private nonisolated static func group(_ pages: [PageKey: PageMatches]) -> (sightings: [String: [GrammarSighting]], pages: [String: Int]) {
         var all: [String: [GrammarSighting]] = [:]
         for (key, page) in pages {
             for match in page.matches {
-                guard let sighting = Self.sighting(match, documentId: key.document, page: key.page) else { continue }
+                guard let sighting = sighting(match, documentId: key.document, page: key.page) else { continue }
                 all[match.point, default: []].append(sighting)
             }
         }
-        pageCounts = all.mapValues { Set($0.map { PageKey(document: $0.documentId, page: $0.page) }).count }
         // Une phrase ni coupée court ni interminable se lit le mieux ; à égalité, l'ordre du livre.
-        sightings = all.mapValues { $0.sorted { a, b in
+        let sorted = all.mapValues { $0.sorted { a, b in
             let (x, y) = (abs(a.sentence.count - 32), abs(b.sentence.count - 32))
             return x != y ? x < y : (a.documentId, a.page, a.sentence) < (b.documentId, b.page, b.sentence)
         } }
-        pagesRead = pages.count
+        return (sorted, all.mapValues { Set($0.map { PageKey(document: $0.documentId, page: $0.page) }).count })
     }
 
-    static func sighting(_ match: GrammarBook.Match, documentId: String, page: Int) -> GrammarSighting? {
+    nonisolated static func sighting(_ match: GrammarBook.Match, documentId: String, page: Int) -> GrammarSighting? {
         guard let mark = characters(match.range, in: match.sentence) else { return nil }
         return GrammarSighting(documentId: documentId, page: page, sentence: match.sentence, mark: mark)
     }
 
-    private static func characters(_ range: NSRange, in text: String) -> Range<Int>? {
+    private nonisolated static func characters(_ range: NSRange, in text: String) -> Range<Int>? {
         guard let range = Range(range, in: text) else { return nil }
         let start = text.distance(from: text.startIndex, to: range.lowerBound)
         return start..<(start + text.distance(from: range.lowerBound, to: range.upperBound))
@@ -163,11 +175,11 @@ final class GrammarModel: ObservableObject {
         let journey = DiagnosticJourney(.traduction, "grammaire_traduction")
         #if targetEnvironment(simulator)
         _ = journey.refuse("grammaire_traduction_simulateur")
-        translationNote = String(localized: "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible.")
+        translationNote = (sentence, String(localized: "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible."))
         #else
         guard let translator = PageTranslator.current, let japanese = SpokenLanguage.find("ja"), let french = SpokenLanguage.find("fr") else {
             _ = journey.refuse("grammaire_traduction_modele", cause: .introuvable)
-            translationNote = String(localized: "Aucun traducteur installé. Tu peux en télécharger un dans Réglages → IA et texte des pages.")
+            translationNote = (sentence, String(localized: "Aucun traducteur installé. Tu peux en télécharger un dans Réglages → IA et texte des pages."))
             return
         }
         translating = sentence
@@ -184,13 +196,13 @@ final class GrammarModel: ObservableObject {
                     translations[sentence] = answer
                     _ = journey.succeed("grammaire_traduction")
                 } else {
-                    translationNote = String(localized: "L’IA n’a pas su traduire ce texte.")
+                    translationNote = (sentence, String(localized: "L’IA n’a pas su traduire ce texte."))
                     _ = journey.refuse("grammaire_traduction_vide", cause: .donneesInvalides)
                 }
             } catch {
                 guard let self, !Task.isCancelled else { _ = journey.cancel("grammaire_traduction_arret"); return }
                 translating = nil
-                translationNote = error.localizedDescription
+                translationNote = (sentence, error.localizedDescription)
                 _ = journey.fail("grammaire_traduction", error)
             }
         }

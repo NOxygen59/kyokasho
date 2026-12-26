@@ -92,9 +92,9 @@ final class TextTranslator: ObservableObject {
         keepChoices()
     }
 
-    /// Comme dans DeepL, la traduction devient le texte à traduire.
+    /// Comme dans DeepL, la traduction devient le texte à traduire ; un texte modifié depuis reste, il serait perdu.
     func swap() {
-        if !busy, !result.isEmpty { text = result }
+        if !busy, !result.isEmpty, text.trimmingCharacters(in: .whitespacesAndNewlines) == translated { text = result }
         clearResult()
         (from, to) = (to, from)
         keepChoices()

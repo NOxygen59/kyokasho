@@ -138,7 +138,7 @@ struct ReviewSettingsView: View {
         guard !cards.isEmpty else { message = String(localized: "Aucune carte à exporter."); return }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Export", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = folder.appendingPathComponent("Kyokasho\(chosen == nil ? "" : "-grammaire").\(apkg ? "apkg" : "csv")")
+        let url = folder.appendingPathComponent("Kyokasho.\(apkg ? "apkg" : "csv")")
         do {
             if apkg {
                 try AnkiExport.apkg(cards: cards, template: template, deckName: deckName,

@@ -97,7 +97,7 @@ struct GrammarPointView: View {
                 japanese(sighting.sentence, sighting.mark, size: 24)
                 if let translation = grammar.translations[sighting.sentence] {
                     Text("\(translation) (traduction de l'IA)").font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary)
-                } else if let note = grammar.translationNote { self.note(note) }
+                } else if let note = grammar.translationNote, note.sentence == sighting.sentence { self.note(note.text) }
                 HStack(spacing: 4) {
                     if let document = app.documents.first(where: { $0.id == sighting.documentId }) {
                         Text("\(document.title) · p. \(document.pageLabel(sighting.page))").font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).lineLimit(1)
