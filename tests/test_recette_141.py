@@ -31,6 +31,12 @@ class Recette141Tests(unittest.TestCase):
         """Relecture Codex du 26/12/2026 : deux pincements en moins de 0,35 s."""
         self.assertEqual(text("Study/FuriganaText.swift").count("self.pinch == pinch"), 2)
 
+    def test_forms_tab_only_when_the_word_conjugates(self):
+        popup = text("Dictionary/LookupPopup.swift")
+        self.assertIn("(conjugation == nil ? [] : [.forms])", popup)
+        changed = popup.split("private func changed()", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("conjugationCache = nil", changed)
+
     def test_scan_cleaning_is_last_in_ai_settings(self):
         settings = text("Settings/SettingsNavigation.swift")
         self.assertGreater(settings.index("Améliorer un scan · ancien"), settings.index('tr("Options avancées"'))

@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import Foundation
+import YomitanKit
+
+/// Formes d'un verbe ou d'un adjectif en い, pour l'onglet « Formes » de la fiche. Construites depuis la classe donnée par le
+/// dictionnaire (`rules`) ; sans classe sûre, aucune forme : mieux vaut pas d'onglet qu'une forme fausse.
+public struct Conjugation: Equatable, Sendable {
+    /// Une forme et sa lecture : 来ない se lit こない, pas くない.
+    public struct Form: Hashable, Sendable {
+        public let text: String, reading: String
+
+        init(_ text: String, _ reading: String) { self.text = text; self.reading = reading }
+        static func + (form: Form, suffix: String) -> Form { Form(form.text + suffix, form.reading + suffix) }
+        func dropLast(_ count: Int = 1) -> Form { Form(String(text.dropLast(count)), String(reading.dropLast(count))) }
+        func hasSuffix(_ suffix: String) -> Bool { text.hasSuffix(suffix) && reading.hasSuffix(suffix) }
+    }
+
+    public enum Kind: Sendable, CaseIterable {
+        case present, past, te, progressive, desire, potential, passive, causative, ba, tara, volitional, imperative, request, adverb
+    }
+
+    /// `polite` : la même chose en plus poli, quand elle s'emploie.
+    public struct Cell: Equatable, Sendable {
+        public let plain: Form, polite: Form?
+
+        /// Le texte touché dans le livre est une de ces formes.
+        func contains(_ text: String) -> Bool { [plain, polite].contains { $0?.text == text || $0?.reading == text } }
+    }
+
+    public struct Row: Equatable, Sendable {
+        public let kind: Kind, yes: Cell?, no: Cell?
+    }
+
+    public let rows: [Row]
+
+    /// `nil` : ni verbe ni adjectif en い, ou une classe que cette table ne sait pas conjuguer sans erreur.
+    public init?(_ term: TermResult) {
+        self.init(expression: term.expression, reading: term.reading, rules: term.definitions.flatMap(\.rules))
+    }
+
+    public init?(expression: String, reading: String, rules: [String]) {
+        let word = Form(expression, reading.isEmpty ? expression : reading)
+        for rule in rules {
+            // Un dictionnaire précise parfois la classe (« v5d », « v1p ») : la famille suffit.
+            let rows: [Row]?
+            if rule.hasPrefix("v5") { rows = Self.godan(word) }
+            else if rule.hasPrefix("v1") { rows = Self.ichidan(word) }
+            else if rule == "vk" { rows = Self.kuru(word) }
+            else if rule == "vs" { rows = Self.suru(word) }
+            else if rule == "adj-i" { rows = Self.adjective(word) }
+            else { rows = nil }
+            if let rows { self.rows = rows; return }
+        }
+        return nil
+    }
+
+    // MARK: Verbes
+
+    /// Ce dont toutes les formes d'un verbe se déduisent.
+    private struct Stems {
+        var negative: Form, masu: Form, te: Form, ta: Form, ba: Form
+        /// Radicaux des verbes dérivés, qui se conjuguent tous comme 食べる.
+        var potential: Form?, passive: Form, causative: Form
+        var volitional: Form, imperative: Form
+    }
+
+    private static func godan(_ word: Form) -> [Row]? {
+        let table: [Character: (a: String, i: String, e: String, o: String, te: String, ta: String)] = [
+            "う": ("わ", "い", "え", "お", "って", "った"), "く": ("か", "き", "け", "こ", "いて", "いた"),
+            "ぐ": ("が", "ぎ", "げ", "ご", "いで", "いだ"), "す": ("さ", "し", "せ", "そ", "して", "した"),
+            "つ": ("た", "ち", "て", "と", "って", "った"), "ぬ": ("な", "に", "ね", "の", "んで", "んだ"),
+            "ぶ": ("ば", "び", "べ", "ぼ", "んで", "んだ"), "む": ("ま", "み", "め", "も", "んで", "んだ"),
+            "る": ("ら", "り", "れ", "ろ", "って", "った"),
+        ]
+        guard let last = word.text.last, word.reading.last == last, let kana = table[last] else { return nil }
+        let base = word.dropLast()
+        var stems = Stems(negative: base + kana.a, masu: base + kana.i, te: base + kana.te, ta: base + kana.ta, ba: base + (kana.e + "ば"),
+                          potential: base + kana.e, passive: base + (kana.a + "れ"), causative: base + (kana.a + "せ"),
+                          volitional: base + (kana.o + "う"), imperative: base + kana.e)
+        if ["行く", "逝く"].contains(where: word.text.hasSuffix) || word.text == "いく" || word.text.hasSuffix("ていく") {
+            // 行く lu ゆく garde いって, いった.
+            let go = word.reading.hasSuffix("ゆく") ? Form(base.text, String(base.reading.dropLast()) + "い") : base
+            stems.te = go + "って"; stems.ta = go + "った"
+        } else if ["問う", "請う", "乞う"].contains(where: word.text.hasSuffix) {
+            stems.te = word + "て"; stems.ta = word + "た"
+        } else if ["いらっしゃる", "おっしゃる", "くださる", "なさる", "ござる"].contains(where: word.reading.hasSuffix) {
+            stems.masu = base + "い"; stems.imperative = base + "い"
+        } else if word.reading == "ある" {
+            return aru(word, stems)
+        }
+        if ["わかる", "できる"].contains(word.reading) { stems.potential = nil }
+        return verb(word, stems)
+    }
+
+    private static func ichidan(_ word: Form) -> [Row]? {
+        guard word.hasSuffix("る"), word.text.count > 1 else { return nil }
+        let base = word.dropLast()
+        return verb(word, Stems(negative: base, masu: base, te: base + "て", ta: base + "た", ba: base + "れば",
+                                potential: word.reading == "できる" ? nil : base + "られ", passive: base + "られ", causative: base + "させ",
+                                volitional: base + "よう", imperative: word.reading == "くれる" ? base : base + "ろ"))
+    }
+
+    private static func kuru(_ word: Form) -> [Row]? {
+        guard word.reading.hasSuffix("くる"), word.text.hasSuffix("来る") || word.text.hasSuffix("くる") else { return nil }
+        let base = word.dropLast(2), written = word.text.hasSuffix("来る")
+        func form(_ kana: String) -> Form { Form(base.text + (written ? "来" : kana), base.reading + kana) }
+        return verb(word, Stems(negative: form("こ"), masu: form("き"), te: form("き") + "て", ta: form("き") + "た", ba: form("く") + "れば",
+                                potential: form("こ") + "られ", passive: form("こ") + "られ", causative: form("こ") + "させ",
+                                volitional: form("こ") + "よう", imperative: form("こ") + "い"))
+    }
+
+    /// する, et les noms qui se font verbe avec lui (固定 → 固定する).
+    private static func suru(_ word: Form) -> [Row]? {
+        let base: Form
+        if word.hasSuffix("する") { base = word.dropLast(2) }
+        else if !word.reading.hasSuffix("する") { base = word } else { return nil }
+        // 愛する, 達する… : un seul kanji devant する mélange deux conjugaisons (愛さない, 達しない).
+        if word.hasSuffix("する"), base.text.count == 1, base.text.allSatisfy(JapaneseText.isKanji) { return nil }
+        return verb(base + "する", Stems(negative: base + "し", masu: base + "し", te: base + "して", ta: base + "した", ba: base + "すれば",
+                                       potential: base + "でき", passive: base + "され", causative: base + "させ",
+                                       volitional: base + "しよう", imperative: base + "しろ"))
+    }
+
+    private static func verb(_ word: Form, _ stems: Stems) -> [Row] {
+        /// Un verbe dérivé (radical + る), comme 塗れる ou 塗られる.
+        func derived(_ kind: Kind, _ stem: Form) -> Row {
+            Row(kind: kind, yes: Cell(plain: stem + "る", polite: stem + "ます"), no: Cell(plain: stem + "ない", polite: stem + "ません"))
+        }
+        return [
+            Row(kind: .present, yes: Cell(plain: word, polite: stems.masu + "ます"), no: Cell(plain: stems.negative + "ない", polite: stems.masu + "ません")),
+            Row(kind: .past, yes: Cell(plain: stems.ta, polite: stems.masu + "ました"), no: Cell(plain: stems.negative + "なかった", polite: stems.masu + "ませんでした")),
+            Row(kind: .te, yes: Cell(plain: stems.te, polite: nil), no: Cell(plain: stems.negative + "ないで", polite: nil)),
+            derived(.progressive, stems.te + "い"),
+            Row(kind: .desire, yes: Cell(plain: stems.masu + "たい", polite: stems.masu + "たいです"), no: Cell(plain: stems.masu + "たくない", polite: stems.masu + "たくないです")),
+            stems.potential.map { derived(.potential, $0) },
+            derived(.passive, stems.passive),
+            derived(.causative, stems.causative),
+            Row(kind: .ba, yes: Cell(plain: stems.ba, polite: nil), no: Cell(plain: stems.negative + "なければ", polite: nil)),
+            Row(kind: .tara, yes: Cell(plain: stems.ta + "ら", polite: stems.masu + "ましたら"), no: Cell(plain: stems.negative + "なかったら", polite: stems.masu + "ませんでしたら")),
+            Row(kind: .volitional, yes: Cell(plain: stems.volitional, polite: stems.masu + "ましょう"), no: nil),
+            Row(kind: .imperative, yes: Cell(plain: stems.imperative, polite: stems.masu + "なさい"), no: Cell(plain: word + "な", polite: nil)),
+            Row(kind: .request, yes: Cell(plain: stems.te + "ください", polite: nil), no: Cell(plain: stems.negative + "ないでください", polite: nil)),
+        ].compactMap { $0 }
+    }
+
+    /// ある : son négatif est ない, et il ne se commande, ne se peut ni ne se subit.
+    private static func aru(_ word: Form, _ stems: Stems) -> [Row] {
+        let none = Form("", "")
+        return [
+            Row(kind: .present, yes: Cell(plain: word, polite: stems.masu + "ます"), no: Cell(plain: none + "ない", polite: stems.masu + "ません")),
+            Row(kind: .past, yes: Cell(plain: stems.ta, polite: stems.masu + "ました"), no: Cell(plain: none + "なかった", polite: stems.masu + "ませんでした")),
+            Row(kind: .te, yes: Cell(plain: stems.te, polite: nil), no: Cell(plain: none + "なくて", polite: nil)),
+            Row(kind: .ba, yes: Cell(plain: stems.ba, polite: nil), no: Cell(plain: none + "なければ", polite: nil)),
+            Row(kind: .tara, yes: Cell(plain: stems.ta + "ら", polite: stems.masu + "ましたら"), no: Cell(plain: none + "なかったら", polite: stems.masu + "ませんでしたら")),
+        ]
+    }
+
+    // MARK: Adjectifs
+
+    private static func adjective(_ word: Form) -> [Row]? {
+        guard word.hasSuffix("い"), word.text.count > 1 else { return nil }
+        var base = word.dropLast()
+        // いい se conjugue sur よい : よくない, よかった. 良い lu いい aussi ; かわいい, lui, est régulier.
+        if word.reading == "いい" || word.reading.hasSuffix("いい") && ["いい", "良い", "好い"].contains(where: word.text.hasSuffix) && !regularII.contains(where: word.text.hasSuffix) {
+            base = Form(word.text.hasSuffix("いい") ? String(word.text.dropLast(2)) + "よ" : base.text, String(word.reading.dropLast(2)) + "よ")
+        }
+        func pair(_ kind: Kind, _ yes: Form, _ no: Form, polite: Bool) -> Row {
+            Row(kind: kind, yes: Cell(plain: yes, polite: polite ? yes + "です" : nil), no: Cell(plain: no, polite: polite ? no + "です" : nil))
+        }
+        return [
+            pair(.present, word, base + "くない", polite: true), pair(.past, base + "かった", base + "くなかった", polite: true),
+            pair(.te, base + "くて", base + "くなくて", polite: false), pair(.ba, base + "ければ", base + "くなければ", polite: false),
+            pair(.tara, base + "かったら", base + "くなかったら", polite: false),
+            Row(kind: .adverb, yes: Cell(plain: base + "く", polite: nil), no: nil),
+        ]
+    }
+
+    /// Écrits en いい sans être le mot いい.
+    private static let regularII = ["かわいい", "可愛いい"]
+}

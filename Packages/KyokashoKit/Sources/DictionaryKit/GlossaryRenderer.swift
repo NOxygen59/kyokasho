@@ -92,6 +92,29 @@ public struct GlossaryRenderer: Sendable {
         return document(body: body + "<div class=\"hint\">\(String(localized: "Touche un mot : sa fiche s'ouvre, Retour te ramène ici.", bundle: .main))</div>", dictionaries: dictionaries)
     }
 
+    /// Onglet « Formes » : affirmatif et négatif côte à côte, la forme polie en gris dessous, la forme lue mise en avant.
+    public func page(forms: Conjugation, of term: TermResult) -> String {
+        func form(_ form: Conjugation.Form) -> String {
+            guard options.showFurigana, form.text != form.reading else { return escape(form.text) }
+            return JapaneseText.distributeFurigana(form.text, form.reading).map {
+                $0.reading.isEmpty ? escape($0.text) : "<ruby>\(escape($0.text))<rt>\(escape($0.reading))</rt></ruby>"
+            }.joined()
+        }
+        // La forme du dictionnaire n'apprend rien : seule une autre forme est mise en avant, partout où elle figure (食べられる :
+        // « pouvoir manger » ou « être mangé »).
+        let read = term.matchedText != term.expression && term.matchedText != term.reading
+        func cell(_ cell: Conjugation.Cell?) -> String {
+            guard let cell else { return "<td></td>" }
+            let mark = read && cell.contains(term.matchedText)
+            return "<td lang=\"ja\"\(mark ? " class=\"read\"" : "")>\(mark ? "<em>\(String(localized: "forme lue", bundle: .main))</em>" : "")\(form(cell.plain))\(cell.polite.map { "<small>\(form($0))</small>" } ?? "")</td>"
+        }
+        let rows = forms.rows.map { row in
+            "<tr><th>\(escape(row.kind.label))</th>\(cell(row.yes))\(cell(row.no))</tr>"
+        }.joined()
+        let head = "<tr><th></th><th>\(String(localized: "Affirmatif", bundle: .main))</th><th>\(String(localized: "Négatif", bundle: .main))</th></tr>"
+        return document(body: "<table class=\"forms\">\(head)\(rows)</table><div class=\"hint\">\(String(localized: "En gris : la forme polie.", bundle: .main))</div>", dictionaries: [])
+    }
+
     public func page(kanji: KanjiResult) -> String {
         var html = "<article class=\"kanji\"><div class=\"kanji-glyph\">\(escape(kanji.character))</div>"
         let facts = KanjiFacts.useful(in: kanji.entries.map(\.stats))
@@ -498,6 +521,9 @@ public struct GlossaryRenderer: Sendable {
         a.k{color:inherit;text-decoration:none;border-bottom:1px dotted var(--fg3)}
         .headword.big{font-size:min(5.5em,30vh,calc(84vw/var(--n)));line-height:1.35;text-align:center;margin:0 0 8px;overflow-wrap:anywhere} .headword.big rt{font-size:.2em} .headword.big a.k{border:none}
         .facts{justify-content:center}
+        table.forms{width:100%;border-collapse:collapse;table-layout:fixed} .forms th{width:27%;text-align:left;font:600 13px -apple-system,sans-serif;color:var(--fg2);padding:8px 6px;vertical-align:top}
+        .forms tr:first-child th:not(:first-child){width:auto} .forms td{font-size:1.15em;line-height:1.9;padding:4px 6px;overflow-wrap:anywhere;vertical-align:top} .forms tr+tr{border-top:1px solid var(--line)}
+        .forms small{display:block;font-size:.72em;font-weight:400;color:var(--fg2)} .forms .read{background:color-mix(in srgb,var(--read) 14%,transparent);border-radius:8px} .forms em{display:block;font:600 11px/1.6 -apple-system,sans-serif;color:var(--read)}
         .actions{display:flex;gap:10px;padding-top:6px} article.term[data-index="0"] .actions{display:none}
         .btn::after{content:"";position:absolute;inset:-5px}
         .btn{position:relative;border:none;border-radius:9px;background:var(--bg2);color:var(--fg);width:34px;height:34px;font-size:15px}
@@ -570,6 +596,7 @@ public struct GlossaryRenderer: Sendable {
           const card=t.closest('.btn.card,.btn.done');if(card){post({type:'card',index:parseInt(card.dataset.index)});
             // ✓ vient de `kyoFR`, une fois la carte créée. D'ici là, un second toucher serait compté comme doublon.
             card.classList.add('playing');card.disabled=true;setTimeout(()=>{card.classList.remove('playing');card.disabled=false},1500);return}
+          if(t.closest('.forms'))return;
           const big=t.closest('.headword.big ruby'), under=big?big.querySelectorAll('[data-kanji]'):[];
           // Toute la case du grand mot compte, sa lecture comprise, quand elle ne surmonte qu'un kanji.
           const k=t.closest('[data-kanji]')||(under.length===1?under[0]:null);if(k){post({type:'kanji',character:k.dataset.kanji});return}
@@ -663,5 +690,27 @@ public struct GlossaryRenderer: Sendable {
         var out = ""
         for c in s { if c.isUppercase { out += "-" + c.lowercased() } else { out.append(c) } }
         return out
+    }
+}
+
+extension Conjugation.Kind {
+    /// Ce que la forme veut dire, sans terme de grammaire quand un mot simple suffit.
+    var label: String {
+        switch self {
+        case .present: return String(localized: "Présent, futur", bundle: .main)
+        case .past: return String(localized: "Passé", bundle: .main)
+        case .te: return String(localized: "Enchaîner", bundle: .main)
+        case .progressive: return String(localized: "En train de", bundle: .main)
+        case .desire: return String(localized: "Vouloir", bundle: .main)
+        case .potential: return String(localized: "Pouvoir", bundle: .main)
+        case .passive: return String(localized: "Être (passif)", bundle: .main)
+        case .causative: return String(localized: "Faire faire", bundle: .main)
+        case .ba: return String(localized: "Si (〜ば)", bundle: .main)
+        case .tara: return String(localized: "Si, quand (〜たら)", bundle: .main)
+        case .volitional: return String(localized: "Faisons-le", bundle: .main)
+        case .imperative: return String(localized: "Ordre", bundle: .main)
+        case .request: return String(localized: "Demander", bundle: .main)
+        case .adverb: return String(localized: "Adverbe", bundle: .main)
+        }
     }
 }

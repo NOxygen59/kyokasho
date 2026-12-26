@@ -29,9 +29,9 @@ final class LookupSession: ObservableObject {
         }
     }
 
-    /// Partie de la fiche d'un mot : ce qu'il veut dire, chacun de ses kanji, ses exemples.
+    /// Partie de la fiche d'un mot : ce qu'il veut dire, chacun de ses kanji, ses formes, ses exemples.
     enum Tab: Hashable {
-        case word, kanji(String), examples
+        case word, kanji(String), forms, examples
     }
 
     /// Ce que montre chaque mot ouvert. La pile dit quels mots ; ceci, quelle partie de chacun.
@@ -144,8 +144,17 @@ final class LookupSession: ObservableObject {
         guard let word = currentTerms.first?.expression, JapaneseHeadword(word) != nil else { return [] }
         var kanji: [String] = []
         for character in word where Furigana.isKanji(character) && !kanji.contains(String(character)) { kanji.append(String(character)) }
-        return [.word] + kanji.map(Tab.kanji) + [.examples]
+        return [.word] + kanji.map(Tab.kanji) + (conjugation == nil ? [] : [.forms]) + [.examples]
     }
+
+    /// Formes du mot ouvert ; `nil` pour un nom, ou quand sa classe n'est pas sûre.
+    private var conjugation: Conjugation? {
+        if let conjugationCache { return conjugationCache }
+        let found = currentTerms.first.flatMap(Conjugation.init)
+        conjugationCache = .some(found)
+        return found
+    }
+    private var conjugationCache: Conjugation??
 
     func select(_ tab: Tab) {
         guard tab != self.tab else { return }
@@ -179,7 +188,7 @@ final class LookupSession: ObservableObject {
 
     /// Dictionnaires qui connaissent le mot affiché, un par pastille.
     var sources: [String] {
-        guard tab != .examples else { return [] }
+        guard tab != .examples, tab != .forms else { return [] }
         return (shownTerms.first?.definitions ?? []).reduce(into: []) { if !$0.contains($1.dictionaryTitle) { $0.append($1.dictionaryTitle) } }
     }
 
@@ -206,6 +215,7 @@ final class LookupSession: ObservableObject {
     private func changed() {
         stackRevision &+= 1
         examplesCache = nil
+        conjugationCache = nil
         #if os(iOS) && !targetEnvironment(macCatalyst)
         placesCache = nil
         explanationsCache = nil
@@ -577,6 +587,8 @@ final class LookupSession: ObservableObject {
         let html: String
         switch current {
         case .terms where tab == .examples: html = renderer.page(examples: examples, dictionaries: dictionary.dictionaries)
+        case .terms(_, let r)? where tab == .forms:
+            html = r.first.flatMap { term in conjugation.map { renderer.page(forms: $0, of: term) } } ?? renderer.page(terms: [], dictionaries: [])
         case .terms(let q, let r)?: html = renderer.page(word: r, source: source, dictionaries: dictionary.dictionaries, query: q)
         case .kanji(let k)?: html = renderer.page(kanji: k)
         default: html = renderer.page(terms: [], dictionaries: [], query: nil).replacingOccurrences(of: "Aucun résultat.", with: "…")
@@ -732,7 +744,7 @@ struct LookupPopup: View {
             }
             #if os(iOS) && !targetEnvironment(macCatalyst)
             // Dans les exemples, chaque phrase a son bouton.
-            if session.tab != .examples {
+            if session.tab != .examples, session.tab != .forms {
                 Divider().overlay(Atelier.hairline)
                 translateRow
                 if session.menuOpen, canTranslate {
@@ -876,7 +888,7 @@ struct LookupPopup: View {
         .padding(.horizontal, 8).padding(.top, 4)
     }
 
-    /// Le mot, chacun de ses kanji, ses exemples.
+    /// Le mot, chacun de ses kanji, ses formes, ses exemples.
     private var tabBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 0) {
@@ -902,6 +914,7 @@ struct LookupPopup: View {
             switch tab {
             case .word: Text("Mot")
             case .kanji(let character): Text(verbatim: character).font(.custom("HiraginoSans-W6", size: 18))
+            case .forms: Text("Formes")
             case .examples:
                 let count = session.examples.count
                 if count == 0 { Text("Exemples") } else { Text("Exemples \(count)") }
