@@ -46,6 +46,8 @@ class Recette141Tests(unittest.TestCase):
         # Un toucher ouvre le mot au lieu de tourner la page ; une feuille tenue par un doigt n'est jamais remplacée.
         self.assertIn("where recognizer is UITapGestureRecognizer { recognizer.isEnabled = false }", view)
         self.assertIn("!isTurning(controller) else { return }", view)
+        self.assertIn("if shown?.epoch != parent.model.epoch {", view)
+        self.assertIn("if scope == .mine, !Task.isCancelled { arrange() }", text("Dictionary/NotebookModel.swift"))
         # Aux couleurs du thème : aucune couleur écrite dans la vue.
         self.assertNotRegex(view, r"Color\(|\.(red|orange|yellow|green|blue|purple|pink)\b")
 

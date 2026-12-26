@@ -327,7 +327,10 @@ private struct NotebookPages: UIViewControllerRepresentable {
         func pageViewController(_ controller: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController],
                                 transitionCompleted completed: Bool) {
             turningSince = nil
-            if completed, let page = (controller.viewControllers?.first as? Sheet)?.page {
+            if shown?.epoch != parent.model.epoch {
+                // Le choix ou le découpage a changé sous le doigt : ce numéro de page ne veut plus rien dire.
+                shown = nil
+            } else if completed, let page = (controller.viewControllers?.first as? Sheet)?.page {
                 shown = (page, parent.model.epoch)
                 parent.model.go(toPage: page)
             }

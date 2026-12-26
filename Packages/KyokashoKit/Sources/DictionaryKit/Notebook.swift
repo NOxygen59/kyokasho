@@ -147,17 +147,19 @@ public struct NotebookIndex: Sendable {
         return places.indices.filter { wanted.contains(places[$0].hash) }.map(Int32.init)
     }
 
-    /// Mots d'un livre, dans l'ordre du cahier : une seule lecture par forme écrite, celle du livre (`reading`, si elle est connue),
-    /// sinon la fréquente.
+    /// Mots des livres, dans l'ordre du cahier : les lectures vues dans les livres (`reading`) ; pour une forme dont aucune n'est
+    /// connue, une seule lecture, la fréquente d'abord.
     public func words(writtenAs list: [(expression: String, reading: String)]) -> [Int32] {
         let exact = Set(list.map { Self.hash(expression: $0.expression, reading: $0.reading) })
         let wanted = Set(list.map { Self.hash(expression: $0.expression, reading: "") }), common = Set(common)
-        var best: [UInt64: (rank: Int, word: Int32)] = [:]
+        var best: [UInt64: (rank: Int, word: Int32)] = [:], found: [Int32] = []
         for index in places.indices where wanted.contains(places[index].written) {
-            let rank = exact.contains(places[index].hash) ? 0 : common.contains(Int32(index)) ? 1 : 2
+            let isExact = exact.contains(places[index].hash)
+            if isExact { found.append(Int32(index)) }
+            let rank = isExact ? 0 : common.contains(Int32(index)) ? 1 : 2
             if rank < best[places[index].written]?.rank ?? .max { best[places[index].written] = (rank, Int32(index)) }
         }
-        return best.values.map(\.word).sorted()
+        return (found + best.values.filter { $0.rank > 0 }.map(\.word)).sorted()
     }
 
     /// Place, dans `list` (tous les mots si `nil`), du premier mot rangé à `reading` ou après : là où s'ouvrirait un dictionnaire papier.

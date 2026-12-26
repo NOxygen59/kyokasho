@@ -70,7 +70,8 @@ final class NotebookModel: ObservableObject {
         }
         readStarred(dictionary)
         await readBooks(app)
-        if scope == .mine { arrange() }
+        // Ouverture remplacée pendant la lecture des livres : c'est la suivante qui range.
+        if scope == .mine, !Task.isCancelled { arrange() }
     }
 
     private func readStarred(_ dictionary: DictionaryModel) {

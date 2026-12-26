@@ -83,6 +83,7 @@ final class NotebookTests: XCTestCase {
         let index = try db.notebookIndex(dictionaryIds: [id])
         XCTAssertEqual(index.words(writtenAs: [("上手", "")]), [3])
         XCTAssertEqual(index.words(writtenAs: [("上手", "かみて"), ("板", ""), ("absent", "")]), [0, 2])
+        XCTAssertEqual(index.words(writtenAs: [("上手", "じょうず"), ("上手", "うわて")]).count, 2, "deux lectures vues dans les livres")
         XCTAssertEqual(index.words(writtenAs: [("板", "ばん")]), [0], "lecture inconnue du dictionnaire")
     }
 
