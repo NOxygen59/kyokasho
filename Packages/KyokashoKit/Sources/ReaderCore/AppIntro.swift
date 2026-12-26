@@ -144,18 +144,18 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.8.6", "2026-12-25", published: false, String(localized: "Fiche du dictionnaire, chats libres et accueil", bundle: .main), added: [
-            String(localized: "Fenêtre du dictionnaire : des onglets pour le mot, ses kanji et ses exemples, une pastille par dictionnaire, et de petits boutons en haut.", bundle: .main),
+    public static let current = ReleaseNotes("1.8.6", "2026-12-26", published: false, String(localized: "Dictionnaire en cahier, fiches et chats libres", bundle: .main), added: [
+            String(localized: "Lexique : un vrai cahier. Deux pages à tourner du doigt, les mots dans l'ordre あいうえお, et la même barre que le lecteur. Choisis Tous, Courants ou Mes mots.", bundle: .main),
+            String(localized: "Fenêtre du dictionnaire : le mot en grand, des onglets pour ses kanji, ses formes (affirmatif, négatif, poli) et ses exemples, une pastille par dictionnaire.", bundle: .main),
             String(localized: "Fiche : Retour revient à l'endroit où tu avais touché le mot. Appui long sur Retour : choisis un mot déjà ouvert.", bundle: .main),
             String(localized: "Exemples : petits furigana, mots à toucher, source en petit, et jusqu'à trois phrases de ton livre, même si le mot y est conjugué.", bundle: .main),
             String(localized: "Chat sans livre : plusieurs conversations générales, rangées en dossiers et sous-dossiers. Une recherche retrouve un ancien message.", bundle: .main),
             String(localized: "Accueil : un dossier s'ouvre dans un panneau, sans quitter la page. Le temps lu aujourd'hui est sous l'icône du tableau de bord.", bundle: .main),
-            String(localized: "Tableau de bord réorganisé en trois onglets. Les mesures de performance sont dans les réglages.", bundle: .main),
+            String(localized: "Tableau de bord en trois onglets, mesures de performance et page Contributeurs dans les réglages, nouvelles animations de lancement.", bundle: .main),
             String(localized: "Menu « Traduire » : le texte entier est visible avant, avec Qwen, Hy-MT3 ou DeepL. Il traduit aussi l'explication d'un dictionnaire japonais, à télécharger dans le catalogue.", bundle: .main),
             String(localized: "Cache nettoyé tout seul, une fois par jour au plus. Un livre à préparer de nouveau le dit à l'ouverture.", bundle: .main),
-            String(localized: "Nouvelles animations de lancement, et une page Contributeurs dans les réglages.", bundle: .main),
         ], fixed: [
-            String(localized: "Texte de la page : le zoom garde l'endroit visé, aux doigts comme au trackpad, avec ou sans furigana.", bundle: .main),
+            String(localized: "Texte de la page : le zoom garde l'endroit visé et suit tes doigts, au trackpad aussi. Fiches : un toucher à côté d'une lettre prend la plus proche.", bundle: .main),
             String(localized: "Boutons comme Fermer ou Sélectionner : ils ont un fond et se voient mieux.", bundle: .main),
             String(localized: "Notes : les filtres s'ouvrent dans un volet aux couleurs du thème.", bundle: .main),
             String(localized: "Réglages : espaces réguliers entre les lignes.", bundle: .main),

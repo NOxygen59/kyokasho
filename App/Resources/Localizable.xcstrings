@@ -1,6 +1,116 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Lexique : un vrai cahier. Deux pages à tourner du doigt, les mots dans l'ordre あいうえお, et la même barre que le lecteur. Choisis Tous, Courants ou Mes mots.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lexique : un vrai cahier. Deux pages à tourner du doigt, les mots dans l'ordre あいうえお, et la même barre que le lecteur. Choisis Tous, Courants ou Mes mots."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lexicon: a real notebook. Two pages to turn with your finger, words in あいうえお order, and the same bar as the reader. Choose All, Common or My words."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词汇表：真正的笔记本。用手指翻动两页，单词按 あいうえお 顺序排列，工具栏与阅读器相同。可选“全部”“常用”或“我的单词”。"
+          }
+        }
+      }
+    },
+    "Fenêtre du dictionnaire : le mot en grand, des onglets pour ses kanji, ses formes (affirmatif, négatif, poli) et ses exemples, une pastille par dictionnaire.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fenêtre du dictionnaire : le mot en grand, des onglets pour ses kanji, ses formes (affirmatif, négatif, poli) et ses exemples, une pastille par dictionnaire."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionary window: the word in large type, tabs for its kanji, its forms (affirmative, negative, polite) and its examples, one pill per dictionary."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词典窗口：大字显示单词，并有汉字、变形（肯定、否定、礼貌）和例句标签页，每本词典一个标签。"
+          }
+        }
+      }
+    },
+    "Tableau de bord en trois onglets, mesures de performance et page Contributeurs dans les réglages, nouvelles animations de lancement.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tableau de bord en trois onglets, mesures de performance et page Contributeurs dans les réglages, nouvelles animations de lancement."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dashboard in three tabs, performance figures and a Contributors page in settings, new launch animations."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仪表盘分为三个标签页，性能数据和贡献者页面在设置中，并有新的启动动画。"
+          }
+        }
+      }
+    },
+    "Texte de la page : le zoom garde l'endroit visé et suit tes doigts, au trackpad aussi. Fiches : un toucher à côté d'une lettre prend la plus proche.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte de la page : le zoom garde l'endroit visé et suit tes doigts, au trackpad aussi. Fiches : un toucher à côté d'une lettre prend la plus proche."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page text: zoom keeps the spot you aim at and follows your fingers, on the trackpad too. Entries: a tap next to a letter picks the nearest one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面文字：缩放保持在你指向的位置并跟随手指，触控板也一样。词条：点在字旁边会选中最近的字。"
+          }
+        }
+      }
+    },
+    "Dictionnaire en cahier, fiches et chats libres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionnaire en cahier, fiches et chats libres"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notebook dictionary, entries and free chats"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "笔记本式词典、词条与自由聊天"
+          }
+        }
+      }
+    },
     "Courants": {
       "localizations": {
         "fr": {
