@@ -335,6 +335,10 @@ class IPadUXTests(unittest.TestCase):
 
     def test_translator_can_stop_without_text_and_checks_its_languages(self):
         self.assertIn(".disabled(empty && !translator.busy)", (ROOT / "App/Study/TranslatorView.swift").read_text())
+        # Un début de traduction ou une traduction trop longue ne remplace jamais le texte de départ.
+        swap = (ROOT / "App/Study/TextTranslator.swift").read_text().split("func swap()", 1)[1].split("func clear()", 1)[0]
+        self.assertLess(swap.index("isComplete"), swap.index("text = result"))
+        self.assertLess(swap.index("guard result.count <= TextTranslation.maxLength"), swap.index("text = result"))
         translate = (ROOT / "App/Study/TextTranslator.swift").read_text().split("func translate()", 1)[1]
         # Refus avant d'effacer : la traduction gardée reste à l'écran.
         self.assertLess(translate.index("languages.contains(from), languages.contains(to)"), translate.index("clearResult()"))

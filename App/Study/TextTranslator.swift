@@ -100,7 +100,14 @@ final class TextTranslator: ObservableObject {
 
     /// Comme dans DeepL, la traduction devient le texte à traduire ; un texte modifié depuis reste, il serait perdu.
     func swap() {
-        if !busy, !result.isEmpty, text.trimmingCharacters(in: .whitespacesAndNewlines) == translated { text = result }
+        if isComplete, text.trimmingCharacters(in: .whitespacesAndNewlines) == translated {
+            // Le champ couperait la fin sans le dire, et l'original serait déjà effacé.
+            guard result.count <= TextTranslation.maxLength else {
+                note = String(localized: "La traduction est trop longue pour devenir le texte à traduire.")
+                return
+            }
+            text = result
+        }
         clearResult()
         (from, to) = (to, from)
         keepChoices()

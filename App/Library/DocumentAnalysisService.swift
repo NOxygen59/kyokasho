@@ -214,7 +214,8 @@ final class DocumentAnalysisService: ObservableObject {
             let cpuID = ActivityCenter.shared.beginDiagnostic(.analysis, progress: .init(total: document.pageCount, stage: .ocr))
             defer { ActivityCenter.shared.endDiagnostic(cpuID) }
             defer {
-                UIApplication.shared.isIdleTimerDisabled = false
+                // Une longue traduction en cours garde l'écran allumé.
+                UIApplication.shared.isIdleTimerDisabled = TextTranslator.shared.busy
                 self?.progress = nil
                 // Tâche finie (normalement ou annulée) : plus rien à attendre ensuite.
                 self?.task = nil
@@ -387,7 +388,7 @@ final class DocumentAnalysisService: ObservableObject {
             }
             defer {
                 ActivityCenter.shared.endDiagnostic(cpuID)
-                UIApplication.shared.isIdleTimerDisabled = false
+                UIApplication.shared.isIdleTimerDisabled = TextTranslator.shared.busy
                 let counts = [DiagnosticCount("demandees", loops.count), DiagnosticCount("corrigees", outcomes.values.filter { $0 == .fixed }.count),
                               DiagnosticCount("en_boucle", outcomes.values.filter { $0 == .stillLooping }.count), DiagnosticCount("erreurs", failures)]
                 if Task.isCancelled { _ = journey.cancel("boucles_relance", counts: counts) }
@@ -514,7 +515,7 @@ final class DocumentAnalysisService: ObservableObject {
             let cpuID = ActivityCenter.shared.beginDiagnostic(.analysis, progress: .init(total: document.pageCount, stage: .translation))
             defer { ActivityCenter.shared.endDiagnostic(cpuID) }
             defer {
-                UIApplication.shared.isIdleTimerDisabled = false
+                UIApplication.shared.isIdleTimerDisabled = TextTranslator.shared.busy
                 self?.progress = nil
                 // Tâche finie (normalement ou annulée) : plus rien à attendre ensuite.
                 self?.task = nil

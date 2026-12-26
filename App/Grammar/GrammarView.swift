@@ -104,7 +104,9 @@ struct GrammarView: View {
             if !words.isEmpty { return [point.title, point.meaning, point.construction].contains { $0.localizedStandardContains(words) } }
             return scope == .levels || (grammar.pageCounts[point.id] != nil && !grammar.flagged.contains(point.id))
         }
-        return filter.apply(to: points, pages: grammar.pageCounts, known: grammar.known) { review.keys.contains(GrammarCard.key($0)) }
+        // Une fiche signalée ne montre pas ses pages : elles ne la font pas remonter non plus.
+        let pages = grammar.pageCounts.filter { !grammar.flagged.contains($0.key) }
+        return filter.apply(to: points, pages: pages, known: grammar.known) { review.keys.contains(GrammarCard.key($0)) }
     }
 
     private var list: some View {

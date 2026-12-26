@@ -134,6 +134,8 @@ struct TranslatorView: View {
                     icon(translator.isSaved ? "star.fill" : "star", String(localized: "Garder la traduction"), on: translator.isSaved) { translator.toggleSaved() }
                 }
             }
+            // Hors du défilement : sous un long texte, « Traduction incomplète » ne se verrait pas.
+            if let note = translator.note { Text(verbatim: note).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).fixedSize(horizontal: false, vertical: true) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if translator.to.id == "ja", finished {
@@ -149,7 +151,6 @@ struct TranslatorView: View {
                             Text("Traduction…").font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary)
                         }
                     }
-                    if let note = translator.note { Text(verbatim: note).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary) }
                 }
                 .padding(.top, 8).frame(maxWidth: .infinity, alignment: .leading)
             }
