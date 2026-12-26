@@ -134,12 +134,12 @@ final class TextTranslator: ObservableObject {
         // Le champ coupe déjà le texte ; redit ici, pour que l'étoile garde exactement ce qui a été traduit.
         let source = String(text.prefix(TextTranslation.maxLength)).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !source.isEmpty else { return }
-        clearResult()
-        // Une étoile rouvre des langues que l'IA choisie depuis ne parle pas.
+        // Une étoile rouvre des langues que l'IA choisie depuis ne parle pas ; son résultat reste affiché.
         guard languages.contains(from), languages.contains(to) else {
             note = String(localized: "\(model.title) ne parle pas l'une de ces deux langues. Change de langue ou d'IA.")
             return
         }
+        clearResult()
         let journey = DiagnosticJourney(.traduction, "texte_libre")
         #if targetEnvironment(simulator)
         _ = journey.refuse("texte_libre_simulateur")

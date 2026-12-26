@@ -67,6 +67,7 @@ final class GrammarModel: ObservableObject {
         cache = cache.filter { books.contains($0.key.document) }
         // Comparé à ce qui est montré, pas à `cache` : l'écran a pu se fermer avant la publication.
         if pagesRead > 0, books.isEmpty || sightings.values.contains(where: { $0.contains { !books.contains($0.documentId) } }) {
+            (sightings, pageCounts, pagesRead) = ([:], [:], 0)
             guard await publish(run) else { return }
         }
         // Écran ouvert dès le lancement : MeCab se charge encore.

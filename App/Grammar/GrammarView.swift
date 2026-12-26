@@ -123,6 +123,8 @@ struct GrammarView: View {
                     }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 8)
+                // Sans cela, une ligne présente dans les deux listes peut garder son ancien nombre de pages.
+                .id(scope)
             }
             Rectangle().fill(Atelier.hairline).frame(height: 1)
             today

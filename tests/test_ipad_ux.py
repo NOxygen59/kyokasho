@@ -329,12 +329,15 @@ class IPadUXTests(unittest.TestCase):
 
     def test_grammar_drops_a_removed_book_before_waiting(self):
         read = (ROOT / "App/Grammar/GrammarModel.swift").read_text().split("func readBooks(", 1)[1]
+        cleared = read.index("(sightings, pageCounts, pagesRead) = ([:], [:], 0)")
+        self.assertLess(cleared, read.index("await "))
         self.assertLess(read.index("guard await publish(run)"), read.index("MorphologyService.shared.mecab"))
 
     def test_translator_can_stop_without_text_and_checks_its_languages(self):
         self.assertIn(".disabled(empty && !translator.busy)", (ROOT / "App/Study/TranslatorView.swift").read_text())
         translate = (ROOT / "App/Study/TextTranslator.swift").read_text().split("func translate()", 1)[1]
-        self.assertLess(translate.index("languages.contains(from), languages.contains(to)"), translate.index("translator.translate("))
+        # Refus avant d'effacer : la traduction gardée reste à l'écran.
+        self.assertLess(translate.index("languages.contains(from), languages.contains(to)"), translate.index("clearResult()"))
 
     def test_new_operations_reach_the_diagnostic(self):
         trip = (ROOT / "App/Review/CardTrip.swift").read_text()
