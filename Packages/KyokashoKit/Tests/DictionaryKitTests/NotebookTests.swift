@@ -62,6 +62,11 @@ final class NotebookTests: XCTestCase {
         XCTAssertEqual(try db.notebookWords([0], in: index, languages: [.english, .french])[0].senses, ["weather"])
         XCTAssertEqual(index.words([("天気", "てんき"), ("absent", "ない")]), [0])
         XCTAssertEqual(try db.notebookIndex(dictionaryIds: [names]).count, 0)
+        // Un nom propre étoilé reste dans « Mes mots » (relecture de la 142), sans doubler un mot ordinaire étoilé.
+        let starred = try db.notebookIndex(dictionaryIds: [english, french, names], starred: [("天木", "てんき"), ("天気", "てんき")])
+        XCTAssertEqual(starred.count, 3)
+        XCTAssertEqual(starred.words([("天木", "てんき")]).count, 1)
+        XCTAssertEqual(starred.rows(of: 0).count, 2)
         XCTAssertEqual(try db.notebookIndex(dictionaryIds: []).count, 0)
     }
 

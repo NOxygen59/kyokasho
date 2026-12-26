@@ -196,9 +196,21 @@ extension DictionaryDatabase {
     ///
     /// Laissés de côté : les noms propres (JMnedict : 670 000 noms de famille et de lieux noieraient le vocabulaire) les graphies
     /// anciennes, et les simples renvois de Jitendex (« → autre mot », numéro négatif). Le champ de recherche les trouve toujours.
-    public func notebookIndex(dictionaryIds: Set<Int64>) throws -> NotebookIndex {
+    ///
+    /// `starred` : mots marqués d'une étoile (forme et lecture), présents quoi qu'il en soit, même un nom propre.
+    public func notebookIndex(dictionaryIds: Set<Int64>, starred: [(expression: String, reading: String)] = []) throws -> NotebookIndex {
         var entries: [NotebookIndex.Entry] = []
         try writer.read { db in
+            var kept: Set<Int64> = []
+            for word in starred {
+                let found = try Row.fetchAll(db, sql: """
+                    SELECT id, expression, reading, instr(definitionTags, '★') > 0 OR instr(termTags, '⭐') > 0 FROM term
+                    WHERE expression = ? AND reading = ? AND dictionaryId IN (\(dictionaryIds.map(String.init).joined(separator: ",")))
+                    """, arguments: [word.expression, word.reading.isEmpty ? word.expression : word.reading])
+                for row in found where kept.insert(row[0]).inserted {
+                    if let entry = NotebookIndex.Entry(id: row[0], expression: row[1], reading: row[2], common: row[3]) { entries.append(entry) }
+                }
+            }
             let ids = try DictionaryInfo.filter(dictionaryIds.contains(Column("id"))).fetchAll(db)
                 .filter { DictionaryCatalog.entry(forInstalledTitle: $0.title)?.role != .names }.compactMap(\.id)
             guard !ids.isEmpty else { return }
@@ -209,7 +221,7 @@ extension DictionaryDatabase {
                 """, arguments: StatementArguments(ids))
             while let row = try cursor.next() {
                 if entries.count % 4096 == 0, Task.isCancelled { throw CancellationError() }
-                if let entry = NotebookIndex.Entry(id: row[0], expression: row[1], reading: row[2], common: row[3]) { entries.append(entry) }
+                if !kept.contains(row[0]), let entry = NotebookIndex.Entry(id: row[0], expression: row[1], reading: row[2], common: row[3]) { entries.append(entry) }
             }
         }
         return NotebookIndex(entries)

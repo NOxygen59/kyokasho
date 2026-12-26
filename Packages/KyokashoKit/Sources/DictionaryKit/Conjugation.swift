@@ -44,7 +44,7 @@ public struct Conjugation: Equatable, Sendable {
     /// définition (`code`), JMdict dans ses étiquettes (vérifié dans les dictionnaires du catalogue le 26/12/2026).
     private static func classes(of definition: TermResult.Definition) -> [String] {
         var found = definition.rules + definition.tags.map(\.name)
-        for code in ["vs", "vs-s", "adj-ix", "v1-s", "v5aru", "v5r-i", "v5u-s"] where definition.glossaryJSON.contains("\"code\":\"\(code)\"") { found.append(code) }
+        for code in ["vs", "vs-s", "adj-ix", "v1-s", "v5aru", "v5k-s", "v5r-i", "v5u-s"] where definition.glossaryJSON.contains("\"code\":\"\(code)\"") { found.append(code) }
         return found
     }
 
@@ -78,7 +78,7 @@ public struct Conjugation: Equatable, Sendable {
         var volitional: Form, imperative: Form
     }
 
-    /// `classes` : `v5u-s` (問う → 問うた), `v5aru` (くださる → くださいます) et `v5r-i` (ある → ない) sont irrégulières. La graphie
+    /// `classes` : `v5k-s` (うまくいく → うまくいった), `v5u-s` (問う → 問うた), `v5aru` (くださる → くださいます) et `v5r-i` (ある → ない) sont irrégulières. La graphie
     /// prend le relais quand le dictionnaire ne donne que la famille.
     private static func godan(_ word: Form, _ classes: [String]) -> [Row]? {
         let table: [Character: (a: String, i: String, e: String, o: String, te: String, ta: String)] = [
@@ -95,9 +95,15 @@ public struct Conjugation: Equatable, Sendable {
         var stems = Stems(negative: base + kana.a, masu: base + kana.i, te: base + kana.te, ta: base + kana.ta, ba: base + (kana.e + "ば"),
                           potential: base + kana.e, passive: base + (kana.a + "れ"), causative: base + (kana.a + "せ"),
                           volitional: base + (kana.o + "う"), imperative: base + kana.e)
-        if ["行く", "逝く"].contains(where: word.text.hasSuffix) || word.text == "いく" || word.text.hasSuffix("ていく") {
-            // 行く lu ゆく garde いって, いった.
-            let go = word.reading.hasSuffix("ゆく") ? Form(base.text, String(base.reading.dropLast()) + "い") : base
+        // Aucun autre verbe du catalogue ne finit par いく ou ゆく en kana (vérifié le 26/12/2026).
+        if classes.contains("v5k-s") || ["行く", "逝く", "往く", "征く", "いく", "ゆく"].contains(where: word.text.hasSuffix) {
+            var go = base
+            if word.reading.hasSuffix("ゆく") {
+                // ゆく emprunte いって, いった (連れてゆく → 連れていって) ; 消えゆく, 去りゆく, littéraires, n'ont pas de forme en て sûre.
+                let before = word.reading.dropLast(2)
+                guard before.isEmpty || (before != "しに" && "てでがにをへ".contains(before.last!)) else { return nil }
+                go = Form(word.text.hasSuffix("ゆく") ? word.text.dropLast(2) + "い" : base.text, before + "い")
+            }
             stems.te = go + "って"; stems.ta = go + "った"
         } else if classes.contains("v5u-s") || ["問う", "請う", "乞う"].contains(where: word.text.hasSuffix) {
             stems.te = word + "て"; stems.ta = word + "た"

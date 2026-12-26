@@ -144,6 +144,24 @@ final class ConjugationTests: XCTestCase {
         XCTAssertNil(Conjugation(term("天井", "てんじょう", tags: ["n"], glossary: code("n"))))
     }
 
+    /// Relecture de la 142 : うまくいく donnait うまくいいた.
+    func testVerbsEndingInIku() throws {
+        func te(_ expression: String, _ reading: String, _ classes: [String] = ["v5"]) -> [String]? {
+            Conjugation(expression: expression, reading: reading, classes: classes).map { [$0.rows[1].yes!.plain.text, $0.rows[2].yes!.plain.text, $0.rows[2].yes!.plain.reading] }
+        }
+        XCTAssertEqual(te("うまくいく", "うまくいく"), ["うまくいった", "うまくいって", "うまくいって"])
+        XCTAssertEqual(te("納得がいく", "なっとくがいく"), ["納得がいった", "納得がいって", "なっとくがいって"])
+        XCTAssertEqual(te("往く", "いく"), ["往った", "往って", "いって"])
+        XCTAssertEqual(te("連れてゆく", "つれてゆく"), ["連れていった", "連れていって", "つれていって"])
+        XCTAssertEqual(te("ゆく", "ゆく"), ["いった", "いって", "いって"])
+        XCTAssertEqual(te("行く", "ゆく"), ["行った", "行って", "いって"])
+        XCTAssertEqual(te("てく", "てく", ["v5", "v5k-s"]), ["てった", "てって", "てって"], "持ってく")
+        XCTAssertEqual(te("書く", "かく"), ["書いた", "書いて", "かいて"])
+        for (expression, reading) in [("消えゆく", "きえゆく"), ("去り行く", "さりゆく"), ("死にゆく", "しにゆく"), ("心ゆく", "こころゆく")] {
+            XCTAssertNil(te(expression, reading), expression)
+        }
+    }
+
     func testTheFormReadInTheBookIsHighlighted() throws {
         func page(_ matched: String, _ expression: String = "塗る", _ reading: String = "ぬる", _ rule: String = "v5") throws -> String {
             let term = TermResult(expression: expression, reading: reading, matchedText: matched, inflectionRules: [], definitions: [], frequencies: [], pitches: [], ipa: [])

@@ -30,6 +30,9 @@ final class NotebookModel: ObservableObject {
     /// Rangs des mots du choix en cours ; `nil` : tous.
     private var list: [Int32]?
     private var starred: [Int32] = []
+    /// Mot demandé (réouverture, recherche) : la page se retrouve d'après lui si le nombre de mots par page change ensuite. Partir
+    /// du premier mot de la page reculait d'une double page à chaque ouverture.
+    private var wanted: Int?
     private var database: DictionaryDatabase?
 
     /// Mots à montrer, et pages pour les montrer.
@@ -50,7 +53,8 @@ final class NotebookModel: ObservableObject {
         failure = nil
         let kept: String?
         do {
-            let work = Task.detached(priority: .userInitiated) { try database.notebookIndex(dictionaryIds: ids) }
+            let saved = Self.starredWords(dictionary)
+            let work = Task.detached(priority: .userInitiated) { try database.notebookIndex(dictionaryIds: ids, starred: saved) }
             let index = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
             try Task.checkCancellation()
             kept = self.index == nil ? UserDefaults.standard.string(forKey: "notebook.reading") : sheets[page]?.first?.reading
@@ -79,12 +83,20 @@ final class NotebookModel: ObservableObject {
     }
 
     private func readStarred(_ dictionary: DictionaryModel) {
-        starred = index?.words(dictionary.notebook.saved.filter { $0.kind == .word }.map { ($0.expression, $0.reading) }) ?? []
+        starred = index?.words(Self.starredWords(dictionary)) ?? []
+    }
+
+    private static func starredWords(_ dictionary: DictionaryModel) -> [(expression: String, reading: String)] {
+        dictionary.notebook.saved.filter { $0.kind == .word }.map { ($0.expression, $0.reading) }
     }
 
     /// Mots des livres : la lecture IA de chaque page, ou à défaut son OCR, découpés par MeCab (« 塗って » compte pour 塗る).
     private func readBooks(_ app: AppModel) async {
         guard let index else { return }
+        // Lexique ouvert dès le lancement : MeCab se charge encore, ses mots ne manquent pas pour autant.
+        while MorphologyService.shared.mecab == nil, MorphologyService.shared.state == .absent, UniDic.isInstalled(at: MorphologyService.directory) {
+            do { try await Task.sleep(nanoseconds: 200_000_000) } catch { return } // seule erreur : l'annulation
+        }
         guard let mecab = MorphologyService.shared.mecab else { inBooks = []; return }
         let trashed = app.trashedDocumentIds
         let documents = app.documents.filter { !trashed.contains($0.id) }.map { (id: $0.id, pages: $0.pageCount) }
@@ -138,7 +150,7 @@ final class NotebookModel: ObservableObject {
     /// Place disponible : change le nombre de mots par page sans perdre l'endroit.
     func fit(perPage: Int, double: Bool) {
         guard perPage != self.perPage || double != self.double else { return }
-        let anchor = word(at: page * self.perPage)
+        let anchor = wanted ?? word(at: page * self.perPage)
         self.perPage = perPage
         self.double = double
         restart(at: anchor)
@@ -159,6 +171,7 @@ final class NotebookModel: ObservableObject {
         epoch += 1
         sheets = [:]
         page = 0
+        wanted = nil
         if let word { show(word) }
     }
 
@@ -171,6 +184,7 @@ final class NotebookModel: ObservableObject {
     // MARK: Pages
 
     func go(toPage target: Int) {
+        wanted = nil
         let last = max(0, pageCount - 1)
         page = min(max(0, target), last) / step * step
         remember()
@@ -179,7 +193,9 @@ final class NotebookModel: ObservableObject {
     /// Ouvre à cette lecture, comme on ouvrirait un dictionnaire papier.
     func go(to reading: String) {
         guard let index else { return }
-        go(toPage: min(index.position(of: reading, in: list), max(0, count - 1)) / perPage)
+        let position = min(index.position(of: reading, in: list), max(0, count - 1))
+        go(toPage: position / perPage)
+        wanted = word(at: position)
     }
 
     /// Ouvre à la page de ce mot, ou là où il serait s'il n'est pas dans le choix en cours.
@@ -198,6 +214,7 @@ final class NotebookModel: ObservableObject {
             position = low
         }
         go(toPage: min(position, max(0, count - 1)) / perPage)
+        wanted = word
     }
 
     /// Lettre du dernier mot visible : intercalaire allumé, et repère pendant qu'on fait glisser la barre. Le dernier, car une
