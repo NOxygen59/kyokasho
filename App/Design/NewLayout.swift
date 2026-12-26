@@ -57,6 +57,8 @@ struct NewLayoutIconButton: View {
     /// Fond léger permanent (flèches de page).
     var filled = false
     var size: CGFloat = 48
+    /// Zone sensible en plus autour du rond ; un bouton voisin posé après garde la sienne.
+    var reach: CGFloat = 0
     var action: () -> Void
 
     var body: some View {
@@ -65,7 +67,7 @@ struct NewLayoutIconButton: View {
                 .frame(width: size, height: size)
                 .foregroundStyle(active ? tint : Atelier.textPrimary)
                 .background(active ? tint.opacity(0.16) : filled ? Atelier.surfaceHigh : Color.clear, in: Circle())
-                .contentShape(Circle())
+                .contentShape(Circle().inset(by: -reach))
         }
         .buttonStyle(PressScale())
         .accessibilityLabel(label)

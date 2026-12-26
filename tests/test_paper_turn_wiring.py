@@ -41,6 +41,15 @@ class PaperTurnWiringTests(unittest.TestCase):
         typed = screen.split("func goToTypedPage() {")[1].split("\n    }")[0]
         self.assertLess(typed.index("keepBarsForPageChange()"), typed.index("reader.go("))
 
+    def test_near_miss_around_the_bar_never_reaches_the_page(self):
+        screen = source("ReaderScreen.swift")
+        bar = screen.split("bottomBar(width: barWidth")[1].split(".transition(")[0]
+        self.assertIn("reader.bottomBarFrame = frame", bar)
+        self.assertIn(".onChange(of: frame) { reader.bottomBarFrame = $0 }", bar)
+        receive = source("ReaderController.swift").split("shouldReceive touch: UITouch")[1].split("\n    }")[0]
+        self.assertIn("bottomBarFrame.insetBy(dx: -10, dy: -10).contains(touch.location(in: nil)) { return false }", receive)
+        self.assertIn("reach: 16", screen.split("func newPageArrow(left: Bool)")[1].split("\n    }")[0])
+
 
 if __name__ == "__main__":
     unittest.main()

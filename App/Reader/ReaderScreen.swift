@@ -858,6 +858,13 @@ struct ReaderScreen: View {
                 // Pendant le dessin, la palette d'outils d'iOS occupe le bas.
                 if !reader.isDrawing {
                     bottomBar(width: barWidth, aiAndWebInMenu: aiAndWebInMenu, webAllowed: webAllowed)
+                        .background {
+                            GeometryReader { bar in
+                                let frame = bar.frame(in: .global)
+                                Color.clear.onAppear { reader.bottomBarFrame = frame }
+                                    .onChange(of: frame) { reader.bottomBarFrame = $0 }
+                            }
+                        }
                         .transition(toolTransition(from: 12))
                 }
             }
@@ -1292,7 +1299,7 @@ struct ReaderScreen: View {
         let forward = (reader.settings.direction == .rightToLeft) == left
         return NewLayoutIconButton(icon: left ? "chevron.left" : "chevron.right",
                                    label: forward ? String(localized: "Page suivante") : String(localized: "Page précédente"),
-                                   filled: true, size: 56) { [menuActions] in menuActions.perform?(.pageArrow(left: left)) }
+                                   filled: true, size: 56, reach: 16) { [menuActions] in menuActions.perform?(.pageArrow(left: left)) }
     }
 
     static func colorName(_ color: HighlightColor) -> String {

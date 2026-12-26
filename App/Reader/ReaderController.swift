@@ -38,6 +38,8 @@ final class ReaderController: NSObject, ObservableObject {
     var tapLookupGeneration = 0
     /// Dernier changement des barres : voir `ReaderBarsPolicy.settleDelay`.
     var barsChangedAt: TimeInterval = 0
+    /// Barre du bas, dans la fenêtre. Un toucher au bord d'un bouton arrivait aussi à la page, qui cachait les barres.
+    var bottomBarFrame = CGRect.null
     /// Page demandée depuis la barre (flèche, numéro) : elle reste, le doigt est encore dessus (retour de NOxygen59, 26/12/2026).
     func keepBarsForPageChange() { barsChangedAt = ProcessInfo.processInfo.systemUptime }
     @Published var isDrawing = false
@@ -1250,11 +1252,13 @@ extension ReaderController: UIGestureRecognizerDelegate {
         MainActor.assumeIsolated {
             // Nouveau contact : on oublie l'appui long précédent.
             if gestureRecognizer === longPressWatcher { pressWasLong = false }
+            // La barre et 10 pt autour lui appartiennent : aucun geste du lecteur n'y commence.
+            if barsVisible, !isDrawing, bottomBarFrame.insetBy(dx: -10, dy: -10).contains(touch.location(in: nil)) { return false }
             if gestureRecognizer === ocrHighlightPan, gestureRecognizer.numberOfTouches == 0 {
                 ocrHighlightTouchDown = touch.location(in: pdfView)
             }
+            return true
         }
-        return true
     }
 }
 
