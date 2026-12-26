@@ -122,7 +122,7 @@ struct NotebookView: View {
                 .disabled(!model.canGoForward)
         }
         .padding(6)
-        .background(Atelier.surface, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .background(Atelier.surface, in: RoundedRectangle(cornerRadius: Atelier.corner(34), style: .continuous))
         .newLayoutBar(radius: 34)
         .alert("Aller à la page", isPresented: $choosingPage) {
             TextField(String(model.page + 1), text: $typed).keyboardType(.numberPad)
@@ -191,7 +191,7 @@ private struct NotebookSheet: View {
                      review.keys.contains(key(word)) ? String(localized: "En révision") : nil].compactMap { $0 }
         return HStack(alignment: .top, spacing: 0) {
             Button { dictionary.toggleSaved(entry) } label: {
-                Image(systemName: saved ? "star.fill" : "star").font(.system(size: 17))
+                Image(systemName: saved ? "star.fill" : "star").font(Atelier.font(17))
                     .foregroundStyle(saved ? Atelier.Tint.japanese : Atelier.textTertiary)
                     .frame(width: Self.margin, height: 64).contentShape(Rectangle())
             }
