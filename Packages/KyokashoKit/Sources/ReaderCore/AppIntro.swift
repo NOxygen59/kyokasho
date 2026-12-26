@@ -154,7 +154,6 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
             String(localized: "Accueil : un dossier s'ouvre dans un panneau, sans quitter la page. Le temps lu aujourd'hui est sous l'icône du tableau de bord.", bundle: .main),
             String(localized: "Tableau de bord en trois onglets, mesures de performance et page Contributeurs dans les réglages, nouvelles animations de lancement.", bundle: .main),
             String(localized: "Menu « Traduire » : le texte entier est visible avant, avec Qwen, Hy-MT3 ou DeepL. Il traduit aussi l'explication d'un dictionnaire japonais, à télécharger dans le catalogue.", bundle: .main),
-            String(localized: "Cache nettoyé tout seul, une fois par jour au plus. Un livre à préparer de nouveau le dit à l'ouverture.", bundle: .main),
         ], fixed: [
             String(localized: "Lecteur : les flèches de la barre du bas se touchent plus facilement et ne cachent plus la barre.", bundle: .main),
             String(localized: "Texte de la page : le zoom garde l'endroit visé et suit tes doigts, au trackpad aussi. Fiches : un toucher à côté d'une lettre prend la plus proche.", bundle: .main),
@@ -169,6 +168,7 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
             String(localized: "Chat : relancer une question garde l'ancienne réponse tant que la nouvelle n'a rien écrit.", bundle: .main),
             String(localized: "Traduction : les lignes ne sont plus collées, et des termes de charpente et d'escalier rejoignent le lexique de départ.", bundle: .main),
             String(localized: "Chat sans livre : l'IA esquive moins les questions.", bundle: .main),
+            String(localized: "Cache nettoyé tout seul, une fois par jour au plus. Un livre à préparer de nouveau le dit à l'ouverture.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

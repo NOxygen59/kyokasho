@@ -51,6 +51,10 @@ class PaperTurnWiringTests(unittest.TestCase):
         self.assertIn("tap.delegate = self", source("ReaderController+OCRHighlight.swift"))
         self.assertIn("reach: 16", screen.split("func newPageArrow(left: Bool)")[1].split("\n    }")[0])
 
+    def test_pixel_is_read_while_its_context_is_alive(self):
+        average = source("PaperTurn.swift").split("func average(")[1].split("\n    }")[0]
+        self.assertLess(average.index("withExtendedLifetime(context)"), average.index("pixel[0]"))
+
 
 if __name__ == "__main__":
     unittest.main()

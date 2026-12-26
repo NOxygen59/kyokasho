@@ -287,7 +287,10 @@ final class PaperTurn: NSObject {
     }
 
     /// Couleur moyenne d'une page prête (teinte et mode nuit compris) : jamais de feuille blanche en mode nuit.
-    private var paperColor: UIColor { images.values.first.flatMap(Self.average) ?? .white }
+    private var paperColor: UIColor {
+        let night = PageTone.current == .dark || PageTone.current == .sepiaNight
+        return images.values.first.flatMap(Self.average) ?? UIColor(white: night ? 0.1 : 1, alpha: 1)
+    }
 
     /// Dos d'une page seule.
     private func back(of index: Int) -> Sheet {
@@ -304,7 +307,10 @@ final class PaperTurn: NSObject {
               let pixel = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
         context.interpolationQuality = .medium
         context.draw(source, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        return UIColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
+        // Le contexte possède `pixel` : une version optimisée pourrait le libérer avant la lecture.
+        return withExtendedLifetime(context) {
+            UIColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
+        }
     }
 
     // MARK: Tour de page

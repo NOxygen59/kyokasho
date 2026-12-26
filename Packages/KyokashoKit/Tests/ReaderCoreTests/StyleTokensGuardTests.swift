@@ -205,7 +205,6 @@ final class StyleTokensGuardTests: XCTestCase {
         "Reader/ReaderController+Display.swift": 1, // fond de page noir choisi par l'utilisateur
         "Reader/ReaderController.swift": 6,  // papier, fonds de page, astérisque dessiné sur la page
         "Reader/InkOverlay.swift": 1,        // encre par défaut sur la page
-        "Reader/PaperTurn.swift": 1,         // papier, tant qu'aucune page n'est dessinée
         "Reader/NoteWindow.swift": 3,        // stylo noir et texte de la note (papier)
         "Reader/FuriganaLayer.swift": 3,     // couleur des furigana sur la page
         "Reader/ReaderStatusBadge.swift": 7, // batterie et heure : blanc sur noir translucide, lisibles sur toute page
