@@ -231,7 +231,7 @@ struct StudyView: View {
     private var filters: some View {
         Menu {
             Picker("État", selection: $status) {
-                Text("Toutes").tag(StudyFilter.Status.all)
+                Text("Tout").tag(StudyFilter.Status.all)
                 Text("À apprendre").tag(StudyFilter.Status.toLearn)
                 Text("En révision").tag(StudyFilter.Status.inReview)
                 if kind == .lessons { Text("Je connais").tag(StudyFilter.Status.known) }
@@ -239,7 +239,7 @@ struct StudyView: View {
             if kind != .kanji {
                 Picker("Ordre", selection: $order) {
                     if kind == .lessons { Text("Ordre du manuel").tag(StudyFilter.Order.book) }
-                    Text("Plus fréquentes").tag(StudyFilter.Order.frequent)
+                    Text("Par fréquence").tag(StudyFilter.Order.frequent)
                     Text(verbatim: "あいうえお").tag(StudyFilter.Order.kana)
                 }
             }

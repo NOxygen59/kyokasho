@@ -265,6 +265,11 @@ public extension StudyBook {
 }
 
 public extension StudyBook {
+    /// Textes montrés au cours, tous livres : une phrase gardée dans l'un et montrée dans l'autre n'est pas posée à l'examen.
+    static func shown(_ books: [(StudyBook, StudyChoices)]) -> Set<String> {
+        Set(books.flatMap { book, choices in book.sentences.filter { !choices.reserved.contains($0.id) }.map(\.ja) })
+    }
+
     /// Phrases du livre, prêtes pour une question : celles de l'examen, ou celles du cours.
     func examSentences(_ choices: StudyChoices, reserved: Bool, lesson: String? = nil) -> [ExamSentence] {
         let lessons = Dictionary(lessons.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), entries = Dictionary(entries.map { ($0.sentence, $0) }, uniquingKeysWith: { first, _ in first })
@@ -273,7 +278,7 @@ public extension StudyBook {
                   lesson == nil || sentence.lesson == lesson, let owner = lessons[sentence.lesson] else { return nil }
             // Dans un livre de mots, la correction rappelle le mot, pas la partie du livre.
             let entry = entries[sentence.id]
-            return ExamSentence(key: "\(id)/\(sentence.id)", book: id, page: sentence.page, lesson: owner.id, title: entry?.word ?? owner.title, meaning: inFrench(entry?.meaning ?? owner.meaning), level: level,
+            return ExamSentence(key: "\(id)/\(sentence.id)", book: id, page: sentence.page, lesson: owner.id, title: entry?.word ?? owner.title, meaning: inFrench(entry?.meaning ?? owner.meaning), origin: owner.meaning, level: level,
                                 ja: sentence.ja, translation: inFrench(sentence.translation), rubies: sentence.rubies, mark: sentence.mark, words: sentence.words, cuts: sentence.cuts)
         }
     }

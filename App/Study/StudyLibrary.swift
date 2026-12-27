@@ -97,6 +97,8 @@ final class StudyLibrary: ObservableObject {
     @Published private(set) var isReading = false
     /// Le suivi ou un livre du kit ne se lit pas : dit dans « Ma base », rien n'est écrit par-dessus.
     @Published private(set) var damaged: Set<String> = []
+    /// Fichiers abîmés gardés à côté, annoncés jusqu'à l'import d'une base exportée.
+    @Published private(set) var setAside = UserDefaults.standard.integer(forKey: "study.baseSetAside") { didSet { UserDefaults.standard.set(setAside, forKey: "study.baseSetAside") } }
     /// Livres analysés dont la mise en page n'est pas reconnue : aucune leçon devinée.
     var unknownLayouts: [StudyBook] { shelf.books.filter { $0.layout == nil } }
 
@@ -149,14 +151,20 @@ final class StudyLibrary: ObservableObject {
     private func readProgress() {
         guard !isProgressRead else { return }
         isProgressRead = true
-        do { progress = try Self.folder.progress() } catch {
+        do {
+            // Abîmé : mis de côté, un nouveau suivi commence ; la base exportée rendra l'ancien.
+            progress = try Self.folder.progress { error in
+                setAside += 1
+                Diagnostics.failure("etude_suivi_lecture", zone: .revision, error: error, documentId: nil, once: true)
+            }
+        } catch {
             damaged.insert(Self.progressFile)
             Diagnostics.failure("etude_suivi_lecture", zone: .revision, error: error, documentId: nil, once: true)
         }
     }
 
     private func saveProgress() throws {
-        // Illisible au départ : ce qui est fait aujourd'hui reste en mémoire, l'ancien fichier n'est pas écrasé.
+        // Hors de portée au départ : ce qui est fait aujourd'hui reste en mémoire, l'ancien fichier n'est pas écrasé.
         if !damaged.contains(Self.progressFile) { try Self.folder.save(progress) }
     }
 
@@ -229,7 +237,7 @@ final class StudyLibrary: ObservableObject {
             let found = try await Task.detached(priority: .utility) { try Self.read(id, title: title, pageCount: pageCount, kept: kept, analyzer: analyzer, unless: isStale ? nil : last) { Task { @MainActor in self.isReading = true } } }.value
             checked[id] = found.date
             guard let read = found.book else { return false }
-            damaged.remove(id) // relu depuis ses pages
+            if damaged.remove(id) != nil { setAside += 1 } // relu depuis ses pages, l'ancien est gardé à côté
             var changed = shelf
             changed.books.removeAll { $0.id == id }
             changed.books.append(read.book)
@@ -274,10 +282,11 @@ final class StudyLibrary: ObservableObject {
         let journey = DiagnosticJourney(.revision, "etude_livre", ref: DiagnosticCenter.shared.ref(id))
         do {
             let read = try ManualReader.read(id: id, title: title, pages: pages, tokens: analyzer.map { $0.tokens })
-            var choices = try folder.choices(id)
+            let remains = try folder.remains(of: id)
+            var choices = remains.choices
             if let kept { choices = choices.following(kept, to: read) }
             var book = ManualReader.applying(choices, to: read, tokens: analyzer.map { $0.tokens })
-            book.french = try folder.french(id)
+            book.french = remains.french
             choices = book.reserving(choices)
             try folder.save(book, choices)
             ReservedSentences.shared.set(ReservedText(book, choices), for: id)
@@ -398,10 +407,16 @@ final class StudyLibrary: ObservableObject {
         update { $0.lessons[item.id, default: .init()].best = right; $0.lessons[item.id]?.outOf = total }
     }
 
-    private func update(_ change: (inout StudyProgress) -> Void) {
+    /// Faux : le suivi n'est pas écrit, le changement n'est qu'en mémoire.
+    @discardableResult
+    private func update(_ change: (inout StudyProgress) -> Void) -> Bool {
         readProgress()
         change(&progress)
-        do { try saveProgress() } catch { Diagnostics.failure("etude_suivi_ecriture", zone: .revision, error: error, documentId: nil) }
+        do { try saveProgress() } catch {
+            Diagnostics.failure("etude_suivi_ecriture", zone: .revision, error: error, documentId: nil)
+            return false
+        }
+        return true
     }
 
     // MARK: - Mots et kanjis
@@ -458,7 +473,8 @@ final class StudyLibrary: ObservableObject {
                 shelf.books.filter { $0.level == level }.flatMap { $0.examSentences(shelf.choices[$0.id] ?? StudyChoices(), reserved: reserved) }
                     + points.flatMap { $0.examSentences(reserved: reserved, tokens: analyzer.map { $0.tokens }) }
             }
-            return (all(false), all(true))
+            let shown = StudyBook.shown(shelf.books.map { ($0, shelf.choices[$0.id] ?? StudyChoices()) })
+            return (all(false), all(true).filter { !shown.contains($0.ja) })
         }.value
     }
 
@@ -489,11 +505,11 @@ final class StudyLibrary: ObservableObject {
         _ = journey.succeed("etude_examen_remise")
         if let index = attempts.firstIndex(where: { $0.id == attempt.id }) { attempts[index] = attempt } else { attempts.insert(attempt, at: 0) }
         let now = attempt.finished ?? Date()
-        update { progress in
-            for question in attempt.questions { progress.asked[question.sentence.key] = now }
+        return update { progress in
+            // Un vieil examen corrigé aujourd'hui ne rend pas ses phrases plus anciennes.
+            for question in attempt.questions { progress.asked[question.sentence.key] = max(progress.asked[question.sentence.key] ?? now, now) }
             for index in attempt.accepted { if let choice = attempt.answers[index] { progress.alsoRight[attempt.questions[index].id, default: []].insert(attempt.questions[index].choices[choice]) } }
         }
-        return true
     }
 
     /// Questions ratées, pas encore réussies depuis, les plus récentes d'abord.
@@ -598,7 +614,10 @@ final class StudyLibrary: ObservableObject {
                 self.checked = [:]
                 if case .success(let added) = result {
                     self.progress = self.progress.merging(added.progress)
-                    do { try self.saveProgress() } catch { result = .failure(error) } // à refaire : l'import ne double rien
+                    do {
+                        try self.saveProgress()
+                        self.setAside = 0
+                    } catch { result = .failure(error) } // à refaire : l'import ne double rien
                 }
                 await self.readFolder()
                 return result

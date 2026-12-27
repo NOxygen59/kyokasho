@@ -113,6 +113,37 @@ public struct StudyFolder: Sendable {
         try FileManager.default.removeItem(at: folder(id))
     }
 
+    // MARK: - Fichiers abîmés
+
+    /// Abîmé pour de bon, et pas seulement hors de portée en ce moment.
+    static func isBroken(_ error: Error) -> Bool { error is DecodingError || [.fileReadCorruptFile, .fileReadNoSuchFile].contains((error as? CocoaError)?.code) }
+
+    /// Le livre et ses choix ; `nil` s'il ne se lit plus.
+    private func intact(_ id: String) throws -> Version? { do { return (try book(id), try choices(id)) } catch where Self.isBroken(error) { return nil } }
+
+    /// Gardé à côté sous un nom qui n'est pas celui d'un livre : jamais effacé, jamais écrasé.
+    private func setAside(_ id: String) throws {
+        guard FileManager.default.fileExists(atPath: folder(id).path) else { return }
+        try FileManager.default.moveItem(at: folder(id), to: books.appendingPathComponent("illisible.\(id).\(UUID().uuidString)", isDirectory: true))
+    }
+
+    /// Ce qui reste d'un livre à relire depuis ses pages : ses choix et son français. S'il est abîmé, il est d'abord mis de côté.
+    public func remains(of id: String) throws -> (choices: StudyChoices, french: [String: String]) {
+        guard try bookIds().contains(id), try intact(id) == nil else { return (try choices(id), try french(id)) }
+        let kept = ((try? choices(id)) ?? StudyChoices(), (try? french(id)) ?? [:]) // abîmés eux aussi : ils restent dans le dossier mis de côté
+        try setAside(id)
+        return kept
+    }
+
+    /// Le suivi, s'il se lit. Abîmé : mis de côté, signalé à `failure`, et un nouveau commence. Hors de portée : erreur, rien ne bouge.
+    public func progress(settingAside failure: (Error) -> Void) throws -> StudyProgress {
+        do { return try progress() } catch where Self.isBroken(error) {
+            failure(error)
+            try FileManager.default.moveItem(at: root.appendingPathComponent("suivi.json"), to: root.appendingPathComponent("suivi-illisible-\(UUID().uuidString).txt"))
+            return StudyProgress()
+        }
+    }
+
     private typealias Version = (book: StudyBook, choices: StudyChoices)
     /// Remet sur un livre les corrections faites à la main ; donné par l'appelant, qui a l'analyseur japonais.
     public typealias Correcting = (StudyBook, StudyChoices) -> StudyBook
@@ -137,7 +168,12 @@ public struct StudyFolder: Sendable {
             if FileManager.default.fileExists(atPath: folder(new).path) { try remove(new) } // un dossier sans livre
             return try FileManager.default.moveItem(at: folder(old), to: folder(new))
         }
-        let both = joined((try book(new), try choices(new)), (try book(old), try choices(old)), correcting)
+        guard let moved = try intact(old) else { return try setAside(old) }
+        guard let there = try intact(new) else {
+            try setAside(new)
+            return try FileManager.default.moveItem(at: folder(old), to: folder(new))
+        }
+        let both = joined(there, moved, correcting)
         try save(both.book, both.choices)
         try remove(old)
     }
@@ -238,7 +274,7 @@ public struct StudyFolder: Sendable {
     public struct Imported: Equatable, Sendable { public var added = 0, merged = 0, exams = 0, progress = StudyProgress() }
 
     /// Ajoute une base exportée à celle-ci, sans doublon : un livre déjà là garde sa lecture et reçoit les choix qu'il n'avait pas ; un livre
-    /// contrôlé à la main remplace la lecture de l'app.
+    /// contrôlé à la main remplace la lecture de l'app, et un livre abîmé est mis de côté.
     /// Tout est lu et vérifié avant la première écriture. `work` : dossier vide, effacé par l'appelant.
     /// Un examen illisible est passé, et signalé à `failure`.
     public func add(contentsOf archive: URL, work: URL, correcting: Correcting = { book, _ in book }, failure: (Error) -> Void = { _ in }) throws -> Imported {
@@ -247,13 +283,16 @@ public struct StudyFolder: Sendable {
         let ids = try other.bookIds()
         let progress = try other.progress(), attempts = try other.attempts(failure: failure)
         guard !ids.isEmpty || !attempts.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
-        _ = try self.progress() // un suivi illisible ici : rien n'est ajouté
+        _ = try self.progress(settingAside: failure) // hors de portée : rien n'est ajouté
         let here = Set(try bookIds()), known = Set(try self.attempts().map(\.id))
-        let books = try ids.map { id -> Version in
-            let theirs = (book: try other.book(id), choices: try other.choices(id))
-            return here.contains(id) ? joined((try book(id), try choices(id)), theirs, correcting) : (theirs.book, theirs.book.reserving(theirs.choices))
+        let books = try ids.map { id -> (version: Version, isRepair: Bool) in
+            let theirs = (book: try other.book(id), choices: try other.choices(id)), mine = here.contains(id) ? try intact(id) : nil
+            return (mine.map { joined($0, theirs, correcting) } ?? (theirs.book, theirs.book.reserving(theirs.choices)), here.contains(id) && mine == nil)
         }
-        for item in books { try save(item.book, item.choices) }
+        for item in books {
+            if item.isRepair { try setAside(item.version.book.id) }
+            try save(item.version.book, item.version.choices)
+        }
         var out = Imported(added: ids.filter { !here.contains($0) }.count, merged: ids.filter(here.contains).count, progress: progress)
         for attempt in attempts where !known.contains(attempt.id) { try save(attempt); out.exams += 1 }
         return out
@@ -268,15 +307,21 @@ public struct StudyFolder: Sendable {
             guard !parts.contains(".."), !entry.path.hasPrefix("/") else { throw CocoaError(.fileReadInvalidFileName) }
             // Le Mac ajoute ses propres fichiers en recompressant un dossier.
             if parts.first == "__MACOSX" || parts.last == ".DS_Store" { continue }
-            total += entry.uncompressedSize
             count += 1
-            guard total <= 300_000_000, count <= 20_000 else { throw CocoaError(.fileReadTooLarge) }
+            guard entry.uncompressedSize <= 300_000_000 - total, count <= 20_000 else { throw CocoaError(.fileReadTooLarge) }
+            total += entry.uncompressedSize
             let target = folder.appendingPathComponent(entry.path)
             try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-            _ = try archive.extract(entry, to: target)
-            // La taille annoncée peut mentir.
-            let size = try target.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            guard UInt64(size) <= entry.uncompressedSize else { throw CocoaError(.fileReadCorruptFile) }
+            guard FileManager.default.createFile(atPath: target.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
+            let file = try FileHandle(forWritingTo: target)
+            defer { try? file.close() } // fermé sans erreur utile : le contenu est relu et vérifié ensuite
+            // La taille annoncée peut mentir : comptée au fur et à mesure.
+            var size: UInt64 = 0
+            _ = try archive.extract(entry) { chunk in
+                size += UInt64(chunk.count)
+                guard size <= entry.uncompressedSize else { throw CocoaError(.fileReadCorruptFile) }
+                try file.write(contentsOf: chunk)
+            }
         }
     }
 
@@ -319,6 +364,7 @@ public struct StudyFolder: Sendable {
     - `livres/<identifiant>/choix.json` : les choix faits à la main. `reserved` = phrases gardées pour l'examen, jamais montrées dans
       le cours ; `approved`, `rejected`, `corrected`.
     - `livres/<identifiant>/pages.json` : empreinte du texte de chaque page, pour ne relire que ce qui change.
+    - `livres/illisible.…/` et `suivi-illisible-….txt` : fichiers abîmés, gardés à côté. L'app ne les lit pas.
     - `suivi.json` et `examens/` : leçons vues, phrases déjà posées, examens passés.
 
     Les positions (`start`, `end`, `mark`, `cuts`) comptent des caractères, à partir de 0, fin exclue.

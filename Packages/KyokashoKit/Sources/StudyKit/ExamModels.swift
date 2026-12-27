@@ -45,16 +45,21 @@ public struct ExamSentence: Codable, Hashable, Sendable {
     /// Identifiant de la leçon (dans son livre) ou de la fiche.
     public let lesson: String
     public let title, meaning, level: String
+    /// Sens de la leçon tel que le manuel l'écrit : deux leçons se comparent dans la même langue, même si l'une n'est pas traduite.
+    public let origin: String?
     public let ja, translation: String
     public let rubies: [ReadingCheck.Ruby]
     public let mark: Range<Int>?
     public var words: [StudyWord]
     public var cuts: [Int]
 
-    public init(key: String, book: String?, page: Int?, lesson: String, title: String, meaning: String, level: String, ja: String, translation: String,
+    /// Tous les mots porteurs de sens de la leçon, dans les deux langues.
+    var keywords: Set<String> { ExamBuilder.keywords(meaning + " " + (origin ?? "")) }
+
+    public init(key: String, book: String?, page: Int?, lesson: String, title: String, meaning: String, origin: String? = nil, level: String, ja: String, translation: String,
                 rubies: [ReadingCheck.Ruby], mark: Range<Int>?, words: [StudyWord], cuts: [Int]) {
         (self.key, self.book, self.page, self.lesson) = (key, book, page, lesson)
-        (self.title, self.meaning, self.level, self.ja, self.translation) = (title, meaning, level, ja, translation)
+        (self.title, self.meaning, self.origin, self.level, self.ja, self.translation) = (title, meaning, origin, level, ja, translation)
         (self.rubies, self.mark, self.words, self.cuts) = (rubies, mark, words, cuts)
     }
 }

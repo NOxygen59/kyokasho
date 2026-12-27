@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "%lld fichier(s) abîmé(s) mis de côté, sans rien effacer. Importe ta dernière base exportée pour retrouver tes choix et ton suivi.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld fichier(s) abîmé(s) mis de côté, sans rien effacer. Importe ta dernière base exportée pour retrouver tes choix et ton suivi."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld damaged file(s) set aside, nothing erased. Import your last exported base to get your choices and progress back."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已将 %lld 个损坏的文件另行保存，未删除任何内容。导入你上次导出的资料库即可找回你的选择和进度。"
+          }
+        }
+      }
+    },
     "Ta base vient de changer : relance l'examen.": {
       "localizations": {
         "fr": {
@@ -1981,24 +2003,24 @@
         }
       }
     },
-    "Plus dans ta bibliothèque": {
+    "Pas dans ta bibliothèque": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus dans ta bibliothèque"
+            "value": "Pas dans ta bibliothèque"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No longer in your library"
+            "value": "Not in your library"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已不在书库中"
+            "value": "不在书库中"
           }
         }
       }
@@ -6425,24 +6447,24 @@
         }
       }
     },
-    "Plus fréquentes": {
+    "Par fréquence": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus fréquentes"
+            "value": "Par fréquence"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Most frequent"
+            "value": "By frequency"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最常见"
+            "value": "按频率"
           }
         }
       }

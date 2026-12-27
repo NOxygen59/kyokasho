@@ -63,11 +63,13 @@ struct ExamQuestionView: StudyPage {
             Text(verbatim: question.part.instruction).font(.custom("HiraMinProN-W3", size: 16)).foregroundStyle(Atelier.textSecondary).padding(.top, 4)
             question.asked.font(.custom("HiraMinProN-W6", size: 27)).lineSpacing(12).foregroundStyle(Atelier.textPrimary)
                 .fixedSize(horizontal: false, vertical: true).padding(.vertical, 26)
+            // Sans elle, plusieurs mots iraient souvent : « mon pays est le… ».
+            if question.part == .word { note(question.sentence.translation).padding(.top, -20).padding(.bottom, 24) }
             VStack(spacing: 10) { ForEach(question.choices.indices, id: \.self, content: choice) }
             if isRevealed {
                 question.solved(Atelier.Tint.japanese).font(.custom("HiraMinProN-W6", size: 20)).lineSpacing(8).foregroundStyle(Atelier.textPrimary)
                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(.top, 20)
-                if !question.sentence.translation.isEmpty { note(question.sentence.translation) }
+                if question.part != .word, !question.sentence.translation.isEmpty { note(question.sentence.translation) }
                 note("\(question.sentence.title) · \(question.sentence.meaning)")
             }
         }

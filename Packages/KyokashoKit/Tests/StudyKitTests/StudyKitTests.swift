@@ -62,6 +62,8 @@ final class StudyKitTests: XCTestCase {
 
         Often used in speech.
 
+        - Page 2
+
         泳ぐつもりです。
         oyogu tsumori desu.
         I plan to swim.
@@ -428,6 +430,38 @@ final class StudyKitTests: XCTestCase {
         try other.save(Self.book(6))
         XCTAssertEqual(try other.choices("livre").rejected, ["l#4"])
         XCTAssertEqual(try other.book("livre").french, ["a": "b"])
+    }
+
+    /// Un fichier abîmé ne bloque ni l'import qui le répare, ni la relecture du manuel ; il est gardé à côté.
+    func testDamagedBaseIsRepairedByTheExportedOne() throws {
+        var choices = StudyChoices(), progress = StudyProgress()
+        choices.rejected = ["l#4"]
+        progress.lessons["a"] = .init()
+        for (step, name) in ["suivi.json", "livres/livre/phrases.jsonl", "livres/livre/choix.json"].enumerated() {
+            let pad = StudyFolder(work.appendingPathComponent("pad\(step)")), zip = work.appendingPathComponent("\(step).zip"), out = work.appendingPathComponent("out\(step)")
+            try pad.save(Self.book(5), choices)
+            try pad.save(progress)
+            try pad.export(to: zip)
+            try Data("{".utf8).write(to: pad.root.appendingPathComponent(name))
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            var failures = 0
+            let added = try pad.add(contentsOf: zip, work: out) { _ in failures += 1 }
+            XCTAssertEqual([added.merged, failures], [1, step == 0 ? 1 : 0], name)
+            XCTAssertEqual(added.progress, progress)
+            XCTAssertEqual(try pad.book("livre").sentences.count, 5, name)
+            XCTAssertEqual(try pad.choices("livre").rejected, ["l#4"], name)
+            XCTAssertEqual(try pad.bookIds(), ["livre"])
+            let kept = try FileManager.default.contentsOfDirectory(atPath: (step == 0 ? pad.root : pad.root.appendingPathComponent("livres")).path).filter { $0.contains("illisible") }
+            XCTAssertEqual(kept.count, 1, name)
+        }
+        let folder = StudyFolder(work.appendingPathComponent("relu"))
+        try folder.save(Self.book(5), choices)
+        XCTAssertEqual(try folder.remains(of: "livre").choices.rejected, ["l#4"])
+        XCTAssertEqual(try folder.bookIds(), ["livre"], "un livre sain reste en place")
+        try Data("{".utf8).write(to: folder.root.appendingPathComponent("livres/livre/livre.json"))
+        XCTAssertEqual(try folder.remains(of: "livre").choices.rejected, ["l#4"], "ses choix se lisent encore")
+        XCTAssertEqual(try folder.bookIds(), [])
+        XCTAssertEqual(try folder.remains(of: "livre").choices, StudyChoices(), "rien à garder d'un livre absent")
     }
 
     /// Une phrase douteuse corrigée ailleurs arrive corrigée : son approbation ne vaut pas pour le texte mal lu.

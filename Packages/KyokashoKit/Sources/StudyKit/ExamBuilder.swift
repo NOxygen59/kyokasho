@@ -53,7 +53,7 @@ public struct ExamBuilder {
             guard let first = sentences.first else { return [] }
             // L'écriture la plus fréquente de la leçon.
             guard let text = Dictionary(grouping: all, by: \.text).max(by: { ($0.value.count, $1.key) < ($1.value.count, $0.key) })?.key else { return [] }
-            return [Form(lesson: first.title, text: text, meaning: Self.keywords(first.meaning), joints: Set(all.map(\.joint)), isCard: first.book == nil)]
+            return [Form(lesson: first.title, text: text, meaning: first.keywords, joints: Set(all.map(\.joint)), isCard: first.book == nil)]
         }.sorted { ($0.lesson, $0.text) < ($1.lesson, $1.text) }
     }
 
@@ -228,7 +228,9 @@ public struct ExamBuilder {
         "\(String(text[max(0, word.start - 2)..<word.start]))|\(word.end < text.count ? String(text[word.end]) : "")"
     }
 
+    /// Posée avec la traduction de la phrase : elle seule dit lequel des mots possibles est le bon.
     private func word(_ sentence: ExamSentence, using random: inout some RandomNumberGenerator) -> ExamQuestion? {
+        guard !sentence.translation.isEmpty else { return nil }
         let text = Array(sentence.ja), banned = alsoRight["word:\(sentence.key)"] ?? []
         // Un verbe ou un nom d'action n'accepte que peu de sujets et de compléments ; un nom simple se remplace trop facilement.
         let ranked = targets(sentence).shuffled(using: &random).sorted { (Self.isPlainNoun($0) ? 1 : 0, uses[$0.base, default: 0]) < (Self.isPlainNoun($1) ? 1 : 0, uses[$1.base, default: 0]) }
@@ -265,7 +267,7 @@ public struct ExamBuilder {
 
     private func form(_ sentence: ExamSentence, using random: inout some RandomNumberGenerator) -> ExamQuestion? {
         guard let mark = sentence.mark, mark.count < sentence.ja.count else { return nil }
-        let text = Array(sentence.ja), right = String(text[mark]), joint = Self.joint(sentence.ja, mark.lowerBound), meaning = Self.keywords(sentence.meaning)
+        let text = Array(sentence.ja), right = String(text[mark]), joint = Self.joint(sentence.ja, mark.lowerBound), meaning = sentence.keywords
         let banned = alsoRight["form:\(sentence.key)"] ?? []
         let others = forms.filter { form in
             // Ni la même tournure, ni une plus courte ou plus longue, ni un sens voisin : elles iraient aussi.

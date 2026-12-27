@@ -63,11 +63,12 @@ struct WordCorrections {
 }
 
 /// L'atelier du kit : fabrique « Ma base.zip » sur le Mac, avec les corrections faites à la main et les textes en français. Rien n'est
-/// dans le dépôt : `KYOKASHO_ATELIER` désigne un dossier qui contient un dossier par livre, avec `livre.json` (`id`, `title`), les pages lues
+/// dans le dépôt : `KYOKASHO_ATELIER` désigne un dossier qui contient un dossier par livre, avec `livre.json` (`id`, `title`, et `control`, à
+/// augmenter pour que la nouvelle version remplace celle de l'iPad), les pages lues
 /// par l'IA (`ovisocr2-N.md`) et, s'il y en a, `corrections*.txt`, `francais.json` et `choix.json` ; `KYOKASHO_UNIDIC`, l'analyseur.
 /// Le résultat va à côté, dans `sortie/`.
 final class KitWorkshopTests: XCTestCase {
-    private struct Cover: Decodable { let id, title: String }
+    private struct Cover: Decodable { let id, title: String; let control: Int? }
 
     func testWorkshop() throws {
         let environment = ProcessInfo.processInfo.environment, files = FileManager.default
@@ -82,7 +83,7 @@ final class KitWorkshopTests: XCTestCase {
             for name in names where name.hasPrefix("ovisocr2-") && name.hasSuffix(".md") { pages[try XCTUnwrap(Int(name.dropFirst(9).dropLast(3)))] = try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8) }
             let corrections = try names.filter { $0.hasPrefix("corrections") && $0.hasSuffix(".txt") }.map { WordCorrections(try String(contentsOf: folder.appendingPathComponent($0), encoding: .utf8)) }
             var book = try ManualReader.read(id: cover.id, title: cover.title, pages: pages, tokens: mecab.tokens) { sections, entries in corrections.reduce(entries) { $1.applied(to: $0, sections: sections) } }
-            if !corrections.isEmpty { book.control = 1 }
+            book.control = cover.control ?? (corrections.isEmpty ? 0 : 1)
             book.french = try data("francais.json").map { try JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
             let choices = try data("choix.json").map { try JSONDecoder().decode(StudyChoices.self, from: $0) } ?? StudyChoices()
             book = ManualReader.applying(choices, to: book, tokens: mecab.tokens)

@@ -8,10 +8,10 @@ import XCTest
 final class ExamBuilderTests: XCTestCase {
     private static let noun = "名詞-普通名詞-サ変可能"
     /// « <nom>を<verbe>るために<nom>へ行く » : un mot, une tournure, quatre morceaux.
-    private static func sentence(_ index: Int, noun: String, reading: String, lesson: String, pattern: String, meaning: String, owner: String = "妹") -> ExamSentence {
+    private static func sentence(_ index: Int, noun: String, reading: String, lesson: String, pattern: String, meaning: String, owner: String = "妹", translation: String = "traduite") -> ExamSentence {
         let ja = "\(owner)の\(noun)を見る\(pattern)町へ行く。"
         let a = noun.count, p = 5 + a, q = p + pattern.count
-        return ExamSentence(key: "livre/\(lesson)#\(index)", book: "livre", page: index, lesson: lesson, title: lesson, meaning: meaning, level: "N2", ja: ja, translation: "",
+        return ExamSentence(key: "livre/\(lesson)#\(index)", book: "livre", page: index, lesson: lesson, title: lesson, meaning: meaning, level: "N2", ja: ja, translation: translation,
                             rubies: [.init(start: 2, end: 2 + a, reading: reading)], mark: p..<q,
                             words: [StudyWord(start: 2, end: 2 + a, tail: 2 + a, base: noun, reading: reading, isSure: true, kind: Self.noun, form: ""),
                                     StudyWord(start: 3 + a, end: 5 + a, tail: 5 + a, base: "見る", reading: "みる", isSure: true, kind: "動詞-一般", form: "連体形-一般")],
@@ -64,6 +64,34 @@ final class ExamBuilderTests: XCTestCase {
             var random = SeededRandom(UInt64(seed))
             for sentence in Self.pool { if let question = builder.question(.reading, sentence, using: &random) { XCTAssertFalse(question.choices.contains("しげん")) } }
         }
+    }
+
+    /// Le bon mot se choisit d'après la traduction : sans elle, pas de question.
+    func testWordNeedsATranslation() {
+        let builder = ExamBuilder(known: Self.known, lookups: nil)
+        func asked(_ translation: String) -> Bool {
+            let sentence = Self.sentence(50, noun: "練習", reading: "れんしゅう", lesson: "ために", pattern: "ために", meaning: "purpose", translation: translation)
+            return (0..<20).contains { seed in var random = SeededRandom(UInt64(seed)); return builder.question(.word, sentence, using: &random) != nil }
+        }
+        XCTAssertTrue(asked("traduite"))
+        XCTAssertFalse(asked(""))
+    }
+
+    /// Un sens traduit et l'autre pas : les deux tournures voisines se reconnaissent par le sens du manuel.
+    func testMeaningsCompareInTheSameLanguage() {
+        func sentence(_ pattern: String, _ meaning: String, _ origin: String?) -> ExamSentence {
+            let base = Self.sentence(1, noun: "練習", reading: "れんしゅう", lesson: pattern, pattern: pattern, meaning: meaning)
+            return ExamSentence(key: base.key, book: base.book, page: 1, lesson: pattern, title: pattern, meaning: meaning, origin: origin, level: "N2", ja: base.ja, translation: "t",
+                                rubies: base.rubies, mark: base.mark, words: base.words, cuts: base.cuts)
+        }
+        let known = Self.known + [sentence("せいで", "because of", "because of")]
+        let builder = ExamBuilder(known: known, lookups: nil)
+        func offered(_ origin: String?) -> Bool {
+            let asked = sentence("ために", "à cause de", origin)
+            return (0..<40).contains { seed in var random = SeededRandom(UInt64(seed)); return builder.question(.form, asked, using: &random)?.choices.contains("せいで") ?? false }
+        }
+        XCTAssertFalse(offered("because of"))
+        XCTAssertTrue(offered(nil), "sans le sens d'origine, rien ne les rapproche")
     }
 
     /// Le cours dit aussi « 妹の旅行を… » : 旅行 serait juste à la place de 練習.

@@ -71,9 +71,10 @@ struct StudyBaseView: StudyPage {
                     ForEach(unknown) { row($0) }
                 }
             }
-            if !library.damaged.isEmpty {
+            if library.setAside > 0 || !library.damaged.isEmpty {
                 section(String(localized: "Fichiers abîmés")) {
-                    note(String(localized: "\(library.damaged.count) fichier(s) de ta base ne se lisent pas. Ils n'ont pas été effacés. Un manuel encore dans ta bibliothèque est relu tout seul ; sinon, importe ta dernière base exportée."))
+                    if library.setAside > 0 { note(String(localized: "\(library.setAside) fichier(s) abîmé(s) mis de côté, sans rien effacer. Importe ta dernière base exportée pour retrouver tes choix et ton suivi.")) }
+                    if !library.damaged.isEmpty { note(String(localized: "\(library.damaged.count) fichier(s) de ta base ne se lisent pas. Ils n'ont pas été effacés. Un manuel encore dans ta bibliothèque est relu tout seul ; sinon, importe ta dernière base exportée.")) }
                 }
             }
         }
@@ -94,7 +95,7 @@ struct StudyBaseView: StudyPage {
             } else { Text("\(book.pages.count) pages lues").font(Atelier.font(14).monospacedDigit()).foregroundStyle(Atelier.textSecondary) }
             if !isHere {
                 HStack(spacing: 14) {
-                    Text("Plus dans ta bibliothèque").font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary)
+                    Text("Pas dans ta bibliothèque").font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary)
                     link(String(localized: "Retirer")) { removed = book }
                 }
             }
