@@ -43,8 +43,11 @@ public struct DuoReader: Sendable {
     /// Rendu commun aux deux IA : assez fin pour les petites cases d'un tableau.
     static let pageSide = 3000
     static let zoneSide = 1600
-    /// Seconde taille, pour une page que la première n'a pas lue en entier (`DeepReading.structure`).
-    static let secondSide = 1408
+    /// Les deux tailles d'une page (`DeepReading.structure`) : la seconde est toujours plus petite, même pour une petite image.
+    static func sides(_ image: CGImage) -> [Int] {
+        let long = min(zoneSide, max(image.width, image.height))
+        return [long, long * 22 / 25]
+    }
 
     public func first(_ input: OCRInput) async throws -> DeepReading.Exchange {
         let image = try Self.render(input)
@@ -52,7 +55,7 @@ public struct DuoReader: Sendable {
             await container.perform { PreciseEmbedding.install(in: $0.model) }
             // Réponse coupée, en boucle ou sans aucune place valable, aux deux tailles : une partie de la page manquerait, sans que
             // rien ne le montre. La page est en erreur, et ce qui était déjà enregistré pour elle reste. Une page blanche (`[]`) passe.
-            let found = try await DeepReading.structure(sides: [Self.zoneSide, Self.secondSide]) { side in
+            let found = try await DeepReading.structure(sides: Self.sides(image)) { side in
                 try Task.checkCancellation()
                 return try await Self.read(Self.forOvis(image, side: side), prompt: Self.structurePrompt, maxTokens: 6000, container: container)
             }

@@ -103,6 +103,7 @@ public enum DeepReading {
 
     /// OvisOCR3 oublie parfois le « n » d'un retour à la ligne devant une ligne en lettres latines : `だ。\joou` pour `だ。\njoou`.
     /// `\j` n'existe pas en JSON, donc la page entière était refusée, à chaque relecture ; `\t` et `\b`, eux, avalaient la lettre.
+    /// Sur 1 900 pages déjà lues, toutes les tabulations (2) et tous les effacements (1) étaient cette faute, jamais une vraie tabulation.
     /// Après un caractère japonais, c'est ce retour à la ligne ; ailleurs, une barre isolée (formule) est gardée telle quelle.
     static func soundEscapes(_ reply: String) -> String {
         guard reply.contains("\\") else { return reply }
