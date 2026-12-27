@@ -18,19 +18,27 @@ class BatchExportTests(unittest.TestCase):
         library = read("Library/LibraryView.swift")
         bar = library.split("private var selectionActions", 1)[1].split("/// Documents choisis qu'on peut exporter", 1)[0]
         self.assertIn('Label("Exporter", systemImage: "square.and.arrow.up")', bar)
-        self.assertIn("if chosen.count == 1 { exporting = chosen[0] } else { exportingBatch = ExportBatch(documents: chosen) }", bar)
+        self.assertIn("if chosen.count == 1 { exporting = chosen[0] } else { exportingBatch = ExportBatch(documents: chosen, skipped: batch.selected.count - chosen.count) }", bar)
         self.assertIn("$0.capabilities.export", library.split("private var exportableSelection", 1)[1].split("}\n", 2)[0])
 
     def test_one_failure_does_not_stop_the_others(self):
         sheet = read("Library/BatchExportSheet.swift")
         loop = sheet.split("private func start()", 1)[1].split("private func prepare(", 1)[0]
         self.assertIn("missed.append(document.title)", loop)
+        # Un fichier fini juste à la fermeture est compté, donc effacé.
+        self.assertLess(loop.index("made.append(file)"), loop.index("guard !Task.isCancelled else { break }"))
         self.assertIn("guard !Task.isCancelled else { return discard(made) }", loop)
         prepare = sheet.split("private func prepare(", 1)[1]
         # Un parcours par document, fermé une seule fois ; deux livres du même titre ne s'écrasent pas.
         self.assertEqual(prepare.count("DiagnosticJourney("), 1)
         self.assertEqual(prepare.count(".close(journey)"), 1)
-        self.assertIn("if taken.contains(url.lastPathComponent)", prepare)
+        self.assertIn("while taken.contains(unique.lowercased())", prepare)
+        # Lectures de la base hors du fil principal ; livre vide et iPad plein refusés avant d'écrire ; titre « .. » neutralisé.
+        self.assertLess(prepare.index("Task.detached"), prepare.index("ExportReads.annotations("))
+        self.assertLess(prepare.index("try Self.check(source"), prepare.index("DocumentExport.folder()"))
+        self.assertIn('title.hasPrefix(".")', prepare)
+        # Changer de format efface les fichiers qui ne seront plus proposés.
+        self.assertIn("Button { discard(files); format = choice;", sheet)
 
 
 class BookTextsTests(unittest.TestCase):

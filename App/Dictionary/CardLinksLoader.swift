@@ -97,7 +97,7 @@ actor BookTexts {
 
     /// Ceux de ces mots, tous écrits avec `kanji`, qui sont dans un livre. Seul le voisinage de ce kanji est comparé.
     func known(_ words: [String], with kanji: Character, in ids: [String]) throws -> Set<String> {
-        var around: Set<Substring> = []
+        var around: Set<String> = [] // copies courtes : un extrait garderait en mémoire toute sa page
         for id in ids {
             for page in try pages(of: id) {
                 try Task.checkCancellation()
@@ -105,7 +105,7 @@ actor BookTexts {
                 while let place = rest.firstIndex(of: kanji) {
                     let start = page.text.index(place, offsetBy: -8, limitedBy: page.text.startIndex) ?? page.text.startIndex
                     let end = page.text.index(place, offsetBy: 9, limitedBy: page.text.endIndex) ?? page.text.endIndex
-                    around.insert(page.text[start..<end])
+                    around.insert(String(page.text[start..<end]))
                     rest = page.text[page.text.index(after: place)...]
                 }
             }
@@ -170,9 +170,10 @@ extension LookupSession {
                 links[key] = Links(rows: rows.merging(renderer.row(quotes, pages: found.pages)) { $1 }, sightings: found.sightings, isComplete: true)
             case .kanji(let kanji):
                 let found = try await Self.reading { try maker.links(of: kanji, drawing: Self.drawings?.drawing(of: kanji.character)) }
-                // La liste des mots attend les livres : posée avant, elle changerait d'ordre sous le doigt.
+                // La liste des mots attend les livres : posée avant, elle changerait d'ordre sous le doigt. Au survol, elle vient tout de suite :
+                // le pointeur peut quitter le mot pour la fiche, et les livres ne seraient alors jamais lus.
                 let waits = !ids.isEmpty && !found.words.isEmpty
-                links[key] = Links(rows: renderer.rows(found, known: waits ? nil : []))
+                links[key] = Links(rows: renderer.rows(found, known: waits && !hovered ? nil : []))
                 guard waits, let character = kanji.character.first, await dwelled() else { return }
                 let known = try await BookTexts.shared.known(found.words.map(\.expression), with: character, in: ids)
                 try Task.checkCancellation()

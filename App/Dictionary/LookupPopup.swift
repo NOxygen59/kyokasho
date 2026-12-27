@@ -1077,7 +1077,12 @@ struct LookupPopup: View {
                     if translation.kept { Image(systemName: "checkmark").font(Atelier.font(13, weight: .bold)).foregroundStyle(Atelier.Tint.read) }
                 }
                 Spacer(minLength: 0)
-                if !session.menuOpen, session.asking || deepLBusy { ProgressView().controlSize(.small) }
+                if !session.menuOpen, session.asking || deepLBusy {
+                    ProgressView().controlSize(.small)
+                } else if !session.menuOpen, let term = shownDeepLTerm, translateErrors[DefinitionTranslations.key(term)] != nil {
+                    // La cause est écrite dans le menu.
+                    Image(systemName: "exclamationmark.triangle").foregroundStyle(Atelier.Tint.annotate)
+                }
                 if canTranslate {
                     Image(systemName: "chevron.down").font(Atelier.font(13, weight: .semibold))
                         .rotationEffect(.degrees(session.menuOpen ? 0 : 180))

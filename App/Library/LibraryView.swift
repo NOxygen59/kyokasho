@@ -498,7 +498,7 @@ struct LibraryView: View {
                 .environmentObject(model).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }
         .sheet(item: $exportingBatch) { batch in
-            BatchExportSheet(documents: batch.documents)
+            BatchExportSheet(documents: batch.documents, skipped: batch.skipped)
                 .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
         }
         .sheet(item: $exportingOvis) { document in
@@ -1538,7 +1538,7 @@ struct LibraryView: View {
         Button {
             let chosen = exportableSelection
             // Un seul document : sa feuille habituelle, avec le choix des pages.
-            if chosen.count == 1 { exporting = chosen[0] } else { exportingBatch = ExportBatch(documents: chosen) }
+            if chosen.count == 1 { exporting = chosen[0] } else { exportingBatch = ExportBatch(documents: chosen, skipped: batch.selected.count - chosen.count) }
         } label: { Label("Exporter", systemImage: "square.and.arrow.up") }
             .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
             .disabled(exportableSelection.isEmpty)

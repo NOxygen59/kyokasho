@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Mangas CBZ laissés de côté : %lld.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mangas CBZ laissés de côté : %lld."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CBZ manga left out: %lld."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未导出的 CBZ 漫画：%lld。"
+          }
+        }
+      }
+    },
     "Exporter %lld documents": {
       "localizations": {
         "fr": {
