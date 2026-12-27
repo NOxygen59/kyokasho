@@ -43,16 +43,20 @@ public struct DuoReader: Sendable {
     /// Rendu commun aux deux IA : assez fin pour les petites cases d'un tableau.
     static let pageSide = 3000
     static let zoneSide = 1600
+    /// Seconde taille, pour une page que la première n'a pas lue en entier (`DeepReading.structure`).
+    static let secondSide = 1408
 
     public func first(_ input: OCRInput) async throws -> DeepReading.Exchange {
         let image = try Self.render(input)
         return try await using(.ovisocr3, memory: 2_400) { container in
             await container.perform { PreciseEmbedding.install(in: $0.model) }
-            let reply = try await Self.read(Self.forOvis(image), prompt: Self.structurePrompt, maxTokens: 6000, container: container)
-            // Réponse coupée, en boucle ou sans aucune place valable : une partie de la page manquerait, sans que rien ne le
-            // montre. La page est en erreur, et ce qui était déjà enregistré pour elle reste. Une page blanche (`[]`) passe.
-            guard reply.state == .ok, let found = DeepReading.zones(reply.text), !found.repaired, !found.zones.isEmpty || found.refused == 0,
-                  found.zones.isEmpty || found.zones.contains(where: { $0.isPicture || !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+            // Réponse coupée, en boucle ou sans aucune place valable, aux deux tailles : une partie de la page manquerait, sans que
+            // rien ne le montre. La page est en erreur, et ce qui était déjà enregistré pour elle reste. Une page blanche (`[]`) passe.
+            let found = try await DeepReading.structure(sides: [Self.zoneSide, Self.secondSide]) { side in
+                try Task.checkCancellation()
+                return try await Self.read(Self.forOvis(image, side: side), prompt: Self.structurePrompt, maxTokens: 6000, container: container)
+            }
+            guard let found else {
                 throw OCRError.engineFailed(String(localized: "OvisOCR3 n'a pas pu lire toute la page.", bundle: .main))
             }
             var page = DeepReading.Exchange(state: .ok, zones: found.zones)
@@ -184,8 +188,8 @@ public struct DuoReader: Sendable {
 
     /// Image aux dimensions exactes attendues par OvisOCR3 (multiples de 32), réduite par le filtre de `PaddleImage`, celui
     /// de la référence : le filtre de Core Image, plus flou, ferait confondre des kanji proches.
-    static func forOvis(_ image: CGImage) throws -> CGImage {
-        let factor = min(1, Double(zoneSide) / Double(max(image.width, image.height)))
+    static func forOvis(_ image: CGImage, side target: Int = zoneSide) throws -> CGImage {
+        let factor = min(1, Double(target) / Double(max(image.width, image.height)))
         let height = max(32, (Double(image.height) * factor).rounded()), width = max(32, (Double(image.width) * factor).rounded())
         // Les bornes du modèle (65 536 à 16 777 216 points) : seule la plus petite peut être atteinte ici.
         let grow = max(1, (65_536 / (height * width)).squareRoot())

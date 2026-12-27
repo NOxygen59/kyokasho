@@ -57,6 +57,8 @@ targets:
         product: MorphologyKit
       - package: KyokashoKit
         product: GrammarKit
+      - package: KyokashoKit
+        product: StudyKit
       - package: GLMOCRKit
         product: GLMOCRKit
       - sdk: PDFKit.framework

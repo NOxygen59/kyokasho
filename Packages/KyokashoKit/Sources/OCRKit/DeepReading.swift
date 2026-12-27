@@ -78,7 +78,7 @@ public enum DeepReading {
 
     /// Zones d'une réponse JSON. Réponse coupée : les zones entières sont gardées. `nil` : rien de lisible.
     public static func zones(_ reply: String) -> (zones: [Zone], refused: Int, repaired: Bool)? {
-        var text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = soundEscapes(reply.trimmingCharacters(in: .whitespacesAndNewlines))
         if text.hasPrefix("```json") { text.removeFirst(7) }
         if text.hasSuffix("```") { text.removeLast(3) }
         func parse(_ s: String) -> Any? { try? JSONSerialization.jsonObject(with: Data(s.utf8)) }
@@ -99,6 +99,48 @@ public enum DeepReading {
             zones.append(Zone(kind: item["category"] as? String ?? "text", box: box, text: item["content"] as? String ?? ""))
         }
         return (zones, items.count - zones.count, repaired)
+    }
+
+    /// OvisOCR3 oublie parfois le « n » d'un retour à la ligne devant une ligne en lettres latines : `だ。\joou` pour `だ。\njoou`.
+    /// `\j` n'existe pas en JSON, donc la page entière était refusée, à chaque relecture ; `\t` et `\b`, eux, avalaient la lettre.
+    /// Après un caractère japonais, c'est ce retour à la ligne ; ailleurs, une barre isolée (formule) est gardée telle quelle.
+    static func soundEscapes(_ reply: String) -> String {
+        guard reply.contains("\\") else { return reply }
+        let q = Array(reply.unicodeScalars)
+        var out = String.UnicodeScalarView(), i = 0
+        while i < q.count {
+            guard q[i] == "\\", i + 1 < q.count else { out.append(q[i]); i += 1; continue }
+            let next = q[i + 1], known = "\"\\/bfnrt".unicodeScalars.contains(next)
+            let code = next == "u" && i + 5 < q.count && q[(i + 2)...(i + 5)].allSatisfy { $0.isASCII && $0.properties.isASCIIHexDigit }
+            let letter = i + 2 < q.count && ("a"..."z").contains(q[i + 2])
+            if i > 0, !q[i - 1].isASCII, ("a"..."z").contains(next), next != "n", !code, letter || !known {
+                out.append(contentsOf: "\\n".unicodeScalars)          // la lettre qui suit reste
+                i += 1
+            } else if known || code {
+                out.append(q[i]); out.append(next); i += 2
+            } else {
+                out.append(contentsOf: "\\\\".unicodeScalars); i += 1
+            }
+        }
+        return String(out)
+    }
+
+    /// Structure d'une page. Réponse coupée, en boucle, illisible ou à trous : la page est relue à la taille suivante. L'IA lit
+    /// sans hasard, donc la même image redonnerait toujours la même réponse : seule une autre taille y change quelque chose.
+    /// La lecture à qui il manque le moins de zones est rendue ; `nil` : aucune taille n'a donné de page entière.
+    public static func structure(sides: [Int], _ read: (Int) async throws -> Reading) async throws -> (zones: [Zone], refused: Int)? {
+        var best: (zones: [Zone], refused: Int)?, lost = Int.max
+        for side in sides {
+            let reply = try await read(side)
+            guard reply.state == .ok, let found = zones(reply.text), !found.repaired, !found.zones.isEmpty || found.refused == 0 else { continue }
+            let silent = found.zones.filter { !$0.isPicture && $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count
+            guard found.zones.isEmpty || silent < found.zones.count else { continue }
+            // Aucune zone : une page blanche, ou une page que cette taille n'a pas vue.
+            let missing = found.zones.isEmpty ? Int.max - 1 : found.refused + silent
+            if missing < lost { best = (found.zones, found.refused); lost = missing }
+            if missing == 0 { break }
+        }
+        return best
     }
 
     /// Zones à relire par Paddle. Aucun réglage : une page qui a du texte vertical (manga, roman) est relue en entier ;

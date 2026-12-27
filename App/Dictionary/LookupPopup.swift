@@ -1146,7 +1146,8 @@ struct LookupPopup: View {
         let work = Task.detached(priority: .userInitiated) {
             var found: [(text: String, page: Int)] = []
             for page in 0..<pages where found.count < 3 && !Task.isCancelled {
-                for text in WordExamples.sentences(in: DocumentAITextStore.read(documentId: id, reader: ModelSpec.ovisocr2.id, page: page) ?? "", with: word)
+                let shown = ReservedSentences.hide(DocumentAITextStore.read(documentId: id, reader: ModelSpec.ovisocr2.id, page: page) ?? "", documentId: id, page: page)
+                for text in WordExamples.sentences(in: shown, with: word)
                 where found.count < 3 && !found.contains(where: { $0.text == text }) { found.append((text, page)) }
             }
             return found

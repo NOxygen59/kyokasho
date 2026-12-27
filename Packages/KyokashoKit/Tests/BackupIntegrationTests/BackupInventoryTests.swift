@@ -34,6 +34,8 @@ extension BackupRoundTripTests {
         "Packages/KyokashoKit/Sources/DictionaryKit/DictionaryDatabase.swift": ("persistant : Dictionaries/dictionaries.sqlite, Dictionaries/Media/ ; temporaire : dict-media-<UUID>",
                                                                                ["Media", "dict-media-", "dictionaries.sqlite"]),
         "App/Dictionary/DomainLexicon.swift": ("persistant : Kyokasho/lexique.json", ["Kyokasho/lexique.json"]),
+        "App/Study/StudyLibrary.swift": ("persistant : Kyokasho/MaBase/ (livres/<id>/, suivi.json, examens/ : noms dans StudyFolder) ; temporaire : tmp/ma-base-<UUID>/ (export, import)",
+                                         ["Kyokasho/MaBase", "Ma base.zip", "ma-base-\\(UUID().uuidString)"]),
         "App/Study/TextTranslator.swift": ("persistant : Kyokasho/traductions.json", ["Kyokasho/traductions.json"]),
         "App/Dictionary/FrenchWords.swift": ("persistant : Kyokasho/mots-francais.json", ["Kyokasho/mots-francais.json"]),
         "App/Dictionary/DefinitionTranslation.swift": ("persistant : Application Support/definition-translations.json",

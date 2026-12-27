@@ -62,7 +62,7 @@ actor BookTexts {
             try Task.checkCancellation()
             do {
                 guard let text = try DocumentAITextStore.ovisReadForExport(documentId: id, page: number) else { continue }
-                pages.append(Page(number: number, text: text))
+                pages.append(Page(number: number, text: ReservedSentences.hide(text, documentId: id, page: number)))
                 size += text.utf8.count
             } catch {
                 Diagnostics.failure("lectures_ia_liste", zone: .dictionnaire, error: error, documentId: id, once: true)

@@ -52,10 +52,11 @@ extension ChatLibrary {
     }
 }
 
-/// Porte sans type de `GLMOCRKit` : `PageShift` est aussi compilé par ses tests, sans ce module.
+/// Ce qui suit un document renommé : ses conversations, son manuel dans « Ma base ». Porte sans type de `GLMOCRKit` : `PageShift` est aussi compilé par ses tests, sans ce module.
 @MainActor enum BookChats {
     static func move(from oldId: String, to newId: String) {
         ChatLibrary.shared.move(from: oldId, to: newId, modelID: ChatLibrary.defaultModelID)
+        StudyLibrary.shared.move(from: oldId, to: newId)
     }
 }
 

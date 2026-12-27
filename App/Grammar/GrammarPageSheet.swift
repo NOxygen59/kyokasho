@@ -69,7 +69,7 @@ struct GrammarPageSheet: View {
             note = String(localized: "Cette page n'a pas encore été lue. Ouvre le panneau Texte, puis reviens ici.")
             return
         }
-        let matches = await Task.detached(priority: .userInitiated) { GrammarBook.shared.matches(in: text, mecab.tokens) }.value
+        let matches = await Task.detached(priority: .userInitiated) { GrammarBook.shared.matches(in: ReservedSentences.hide(text, documentId: id, page: page), mecab.tokens) }.value
         guard !Task.isCancelled else { journey.cancel("grammaire_page"); return }
         var order: [String] = [], byPoint: [String: [GrammarSighting]] = [:]
         for match in matches {

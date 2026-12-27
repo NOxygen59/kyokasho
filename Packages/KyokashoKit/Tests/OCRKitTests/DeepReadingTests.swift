@@ -26,6 +26,38 @@ final class DeepReadingTests: XCTestCase {
         XCTAssertNil(D.zones("désolé"))
     }
 
+    /// Page entière jetée à chaque relecture pour un « n » oublié (manuel de grammaire, 27/12/2026).
+    func testLostLineBreakBeforeLatinLetters() throws {
+        func text(_ raw: String) -> String? { D.zones(#"[{"bbox":[1,2,3,4],"category":"text","content":""# + raw + #""}]"#)?.zones.first?.text }
+        XCTAssertEqual(text(#"森だ。\jikan da.\nIt is time."#), "森だ。\njikan da.\nIt is time.")
+        XCTAssertEqual(text(#"森だ。\tanaka san"#), "森だ。\ntanaka san")          // `\t` valide, mais il avalait la lettre
+        XCTAssertEqual(text(#"森だ。\banira"#), "森だ。\nbanira")
+        XCTAssertEqual(text(#"森だ。\uchi da"#), "森だ。\nuchi da")
+        XCTAssertEqual(text(#"森だ。\nani ga"#), "森だ。\nani ga")          // rien à deviner : le « n » est là
+        XCTAssertEqual(text(#"森\u3060\t「a」\"b\"\\n\/"#), "森だ\t「a」\"b\"\\n/")
+        XCTAssertEqual(text(#"x = \alpha + \frac"#), "x = \\alpha + \u{c}rac")
+        XCTAssertNil(D.zones(#"[{"bbox":[1,2,3,4],"content":"森\"#))
+    }
+
+    /// La même image redonne la même réponse : une page ratée ou à trous est relue à une autre taille, et la meilleure est gardée.
+    func testAnotherSizeWhenPageIsNotWhole() async throws {
+        let whole = #"[{"bbox":[1,2,3,4],"category":"text","content":"森"},{"bbox":[1,5,3,6],"category":"text","content":"木"}]"#
+        let holed = #"[{"bbox":[1,2,3,4],"category":"text","content":"森"},{"bbox":[1,5,3,6],"category":"text","content":""}]"#
+        func run(_ replies: [D.Reading]) async throws -> (asked: [Int], zones: Int?) {
+            var asked: [Int] = []
+            let found = try await D.structure(sides: [2, 1]) { side in asked.append(side); return replies[asked.count - 1] }
+            return (asked, found.map { $0.zones.filter { !$0.text.isEmpty }.count })
+        }
+        let ok = D.Reading(text: whole, state: .ok), hole = D.Reading(text: holed, state: .ok), loop = D.Reading(text: whole, state: .loop), blank = D.Reading(text: "[]", state: .ok)
+        var got = try await run([ok]); XCTAssertEqual(got.asked, [2]); XCTAssertEqual(got.zones, 2)
+        got = try await run([loop, ok]); XCTAssertEqual(got.asked, [2, 1]); XCTAssertEqual(got.zones, 2)
+        got = try await run([hole, ok]); XCTAssertEqual(got.zones, 2)
+        got = try await run([hole, loop]); XCTAssertEqual(got.zones, 1, "mieux vaut la lecture à trous que rien")
+        got = try await run([blank, blank]); XCTAssertEqual(got.zones, 0, "page blanche")
+        got = try await run([blank, hole]); XCTAssertEqual(got.zones, 1)
+        got = try await run([loop, loop]); XCTAssertNil(got.zones)
+    }
+
     func testZonesRefusesBadBoxes() throws {
         let found = try XCTUnwrap(D.zones(#"[{"bbox":[10,2,3,4]},{"bbox":[0,0,2000,5]},{"bbox":[1,2]},{"bbox":"x"},7]"#))
         XCTAssertEqual(found.zones, [])

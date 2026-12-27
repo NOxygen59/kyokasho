@@ -179,6 +179,9 @@ l'image, sans IA) voit des furigana. Aucun autre moteur ne le guide.
   4 tableaux du manuel comparés au scan : 2 meilleurs ainsi, 1 équivalent, 1 un peu moins bon.
 - **`DeepChain`** : par lots de 20 pages (5 pour la lecture automatique du livre, `DocumentScan`), OvisOCR3, libération, Paddle (chaque page est écrite dès qu'elle est complète), libération. Un seul gros modèle en mémoire.
   Une page en panne, ou dont OvisOCR3 n'a pas tout lu, n'arrête pas le livre ; une lecture incomplète ne remplace jamais une page déjà lue ; rien de partiel n'est écrit ; un arrêt n'est pas une panne.
+- **Pages « refusées »** (27/12/2026) : OvisOCR3 lit sans hasard, donc la même image redonne la même réponse, ratée comprise. Deux
+  parades : `soundEscapes` répare le « n » de retour à la ligne qu'il oublie devant une ligne en lettres latines (`\joou` : JSON
+  invalide, page entière jetée) ; `structure(sides:)` relit à 1408 points une page coupée, en boucle, illisible ou à trous.
 - **`DeepReading`** : règles de fusion sans IA. Une relecture coupée, en boucle ou trop différente ne remplace jamais le texte
   d'OvisOCR3 et compte un **doute**. Tableau : la grille de Paddle remplace l'autre, chaque case en désaccord est un doute.
 - **`DuoReader`** : fichiers contrôlés avant chargement (un `tokenizer.json` abîmé arrêterait l'app), mémoire libre, limites de

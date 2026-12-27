@@ -468,6 +468,9 @@ struct LibraryView: View {
             ReviewScreen(grammarOnly: kind == .grammar).environmentObject(model).environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
         }
         .onAppear { review.refresh(); takeIncomingPackage(); RetiredModelCleanup.run() }
+        // Un manuel arrive déjà analysé par le Mac : ses leçons sont prêtes sans ouvrir « Étudier ».
+        .task { await StudyLibrary.shared.load() }
+        .onChange(of: model.documents.map(\.id)) { _ in Task { await StudyLibrary.shared.refresh(model, onlyNew: true) } }
         .onChange(of: model.incomingPackage) { _ in takeIncomingPackage() }
         .sheet(item: $addingPages) { document in
             AddPagesView(document: document).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)

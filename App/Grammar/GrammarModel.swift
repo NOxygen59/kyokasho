@@ -9,6 +9,7 @@ import MorphologyKit
 import OCRKit
 import ReaderCore
 import ReviewKit
+import StudyKit
 
 /// Une tournure lue dans un livre.
 struct GrammarSighting: Hashable, Identifiable, Sendable {
@@ -105,9 +106,10 @@ final class GrammarModel: ObservableObject {
                     for page in pages {
                         try Task.checkCancellation()
                         guard let text = DocumentAITextStore.read(documentId: id, reader: ModelSpec.ovisocr2.id, page: page).map(AILayout.plainText) ?? scanned[page] else { continue }
+                        let shown = ReservedSentences.hide(text, documentId: id, page: page)
                         let key = PageKey(document: id, page: page)
-                        if let same = known[key], same.text == text.hashValue { out[key] = same; continue }
-                        out[key] = PageMatches(text: text.hashValue, matches: GrammarBook.shared.matches(in: text, mecab.tokens))
+                        if let same = known[key], same.text == shown.hashValue { out[key] = same; continue }
+                        out[key] = PageMatches(text: shown.hashValue, matches: GrammarBook.shared.matches(in: shown, mecab.tokens))
                     }
                     return out
                 }
@@ -244,7 +246,7 @@ final class GrammarModel: ObservableObject {
                               userInfo: [NSLocalizedDescriptionKey: String(localized: "Choisis un paquet et un modèle dans les réglages des cartes.")])
             }
             var sentences: [GrammarCard.Sentence] = []
-            for example in point.examples {
+            for example in point.shownExamples {
                 sentences.append(.init(ja: await Self.cardSentence(example.ja, example.marked ?? Self.mark(point.id, in: example.ja), dictionary), translation: GrammarCard.escape(example.fr)))
             }
             let fields = GrammarCard.fields(title: point.title, meaning: point.meaning, construction: point.construction,

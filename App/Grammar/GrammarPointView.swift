@@ -6,6 +6,7 @@ import GrammarKit
 import OCRKit
 import ReaderCore
 import ReviewKit
+import StudyKit
 import SwiftUI
 
 /// La fiche d'un point : la phrase du livre d'abord, puis le sens, la construction, l'explication, le piège et les exemples.
@@ -51,7 +52,7 @@ struct GrammarPointView: View {
             if !point.trap.isEmpty { section(String(localized: "Piège")) { text(point.trap) } }
             section(String(localized: "Exemples")) {
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(point.examples, id: \.ja) { example in
+                    ForEach(point.shownExamples, id: \.ja) { example in
                         VStack(alignment: .leading, spacing: 0) {
                             japanese(example.ja, example.marked ?? GrammarModel.mark(point.id, in: example.ja))
                             Text(verbatim: example.fr).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary)
@@ -186,6 +187,8 @@ struct GrammarPointView: View {
 
     @ViewBuilder
     private func officialSense(_ sense: OfficialGrammar.Sense, numbered: Bool) -> some View {
+        // La fiche reprend les phrases de l'explication : celle gardée pour l'examen se cache aux deux endroits.
+        let examples = sense.examples.filter { $0.text != point.reservedExample?.ja }
         if numbered { Text(verbatim: sense.title).font(.custom("HiraMinProN-W6", size: 22)).foregroundStyle(Atelier.textPrimary).padding(.top, 18) }
         section(String(localized: "Sens")) { translatable(sense.usage) }
         if !sense.notes.isEmpty { section(String(localized: "À savoir")) { translatable(sense.notes) } }
@@ -193,9 +196,9 @@ struct GrammarPointView: View {
         section(String(localized: "Constructions")) {
             VStack(alignment: .leading, spacing: 6) { ForEach(sense.forms, id: \.self) { tag($0.form) } }
         }
-        if !sense.examples.isEmpty {
+        if !examples.isEmpty {
             section(String(localized: "Exemples")) {
-                ForEach(showsAllExamples ? sense.examples : Array(sense.examples.prefix(1)), id: \.self) { japanese($0.text, $0.mark) }
+                ForEach(showsAllExamples ? examples : Array(examples.prefix(1)), id: \.self) { japanese($0.text, $0.mark) }
             }
         }
     }
