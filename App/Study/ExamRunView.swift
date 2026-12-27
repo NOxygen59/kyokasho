@@ -46,11 +46,14 @@ struct ExamRunView: View {
             if left == 0 { submit() }
         }
         .onChange(of: scenePhase) { if $0 != .active { library.keep(attempt) } }
-        .confirmationDialog("Quitter l'examen ?", isPresented: $leaving, titleVisibility: .visible) {
+        // Des alertes, pas des menus de confirmation : posés sur tout l'écran d'un iPad, ceux-ci s'ouvrent sous le bord.
+        .alert("Quitter l'examen ?", isPresented: $leaving) {
+            Button("Continuer", role: .cancel) {}
             Button("Garder et reprendre plus tard") { library.keep(attempt); library.screen = .study }
             Button("Abandonner cet examen", role: .destructive) { library.keep(nil) }
         }
-        .confirmationDialog("Rendre ta copie ?", isPresented: $submitting, titleVisibility: .visible) {
+        .alert("Rendre ta copie ?", isPresented: $submitting) {
+            Button("Continuer", role: .cancel) {}
             Button("Rendre ma copie", action: submit)
         } message: { Text("Il reste \(attempt.questions.count - attempt.answered) question(s) sans réponse : elles compteront comme fausses.") }
         .alert("Copie non enregistrée", isPresented: $failed) {
@@ -226,10 +229,10 @@ struct ExamResultView: StudyPage {
         let question = attempt.questions[index], sentence = question.sentence, item = item(question)
         return VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: "\(index + 1) · \(question.part.japanese)").font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
-            question.solved(Atelier.Tint.read).font(.custom("HiraMinProN-W6", size: 21)).lineSpacing(8).foregroundStyle(Atelier.textPrimary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            question.solved(Atelier.Tint.japanese).font(.custom("HiraMinProN-W6", size: 21)).lineSpacing(8).foregroundStyle(Atelier.textPrimary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             if !sentence.translation.isEmpty { Text(verbatim: sentence.translation).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary) }
             HStack(spacing: 16) {
-                Label(question.choices[question.answer], systemImage: "checkmark").foregroundStyle(Atelier.Tint.read)
+                Label(question.choices[question.answer], systemImage: "checkmark").foregroundStyle(Atelier.textPrimary)
                 if let chosen = attempt.answers[index] { Label(question.choices[chosen], systemImage: "xmark").foregroundStyle(Atelier.Tint.japanese) } else { Text("sans réponse").foregroundStyle(Atelier.textSecondary) }
             }
             .font(.custom("HiraMinProN-W6", size: 17))

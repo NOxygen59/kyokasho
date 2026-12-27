@@ -417,3 +417,93 @@ final class StudyKitTests: XCTestCase {
         try folder.saveDraft(nil)
     }
 }
+
+/// Livres de mots numérotés. Pages inventées, sur le modèle de ce que l'IA rend.
+final class VocabularyPagesTests: XCTestCase {
+    private func read(_ text: String) -> [VocabularyPages.Draft] { VocabularyPages.read([(0, "| 1 | exemple |"), (3, text)]).entries }
+
+    func testRowsOfATable() {
+        let entries = read("""
+        Section 2
+
+        本
+        ほん
+
+        Books / Sách
+
+        <table><tr><td>1</td><td>本だな\\nほん</td><td>本だなは 白いです。\\nほん しろ</td></tr><tr><td>名</td><td>bookshelf\\ntủ sách</td><td>The bookshelf is white.\\nTủ sách màu trắng.</td></tr><tr><td colspan="3">絵本 picture book / truyện tranh・辞典 dictionary / từ điển</td></tr><tr><td>2 読む</td><td>A「読みますか。」B「はい。」よ</td></tr><tr><td>to readđọc</td><td>A: Will you read it? / B: Yes.A: Bạn có đọc không?</td></tr></table>
+        """)
+        XCTAssertEqual(entries.map { "\($0.number)/\($0.rank) \($0.word)" }, ["1/0 本だな", "1/1 絵本", "1/2 辞典", "2/0 読む"])
+        XCTAssertEqual([entries[0].kind, entries[0].furigana, entries[0].meaning, entries[0].ja, entries[0].sentenceFurigana, entries[0].translation],
+                       ["名", "ほん", "bookshelf", "本だなは 白いです。", "ほん しろ", "The bookshelf is white."])
+        XCTAssertEqual([entries[1].meaning, entries[3].meaning, entries[3].ja, entries[3].sentenceFurigana, entries[3].translation],
+                       ["picture book", "to read", "A「読みますか。」B「はい。」", "よ", "A: Will you read it? / B: Yes."])
+    }
+
+    /// Tout dans une seule rangée, catégorie sous le numéro, et du chinois au lieu du vietnamien.
+    func testOneRowPerWord() {
+        let entries = read("<table><tr><td>1<br>動</td><td>洗う<br>あら<br>to wash<br>洗</td><td>皿を洗います。<br>さら あら<br>I wash the dishes.<br>我洗盘子。</td></tr></table>")
+        XCTAssertEqual([entries[0].kind, entries[0].word, entries[0].furigana, entries[0].meaning], ["動", "洗う", "あら", "to wash"])
+        XCTAssertEqual(entries[0].translation, "I wash the dishes.")
+    }
+
+    /// « 9 » lu pour 3, puis un numéro répété : chacun reprend sa place, sans décaler la suite.
+    func testNumbersFollowEachOther() {
+        let rows = zip([1, 2, 9, 4, 4, 5], ["ア", "イ", "ウ", "エ", "オ", "カ"]).map { "<tr><td>\($0)</td><td>\($1)ん</td><td>\($1)んです。</td></tr>" }.joined()
+        XCTAssertEqual(read("<table>\(rows)</table>").map { "\($0.number)/\($0.rank)" }, ["1/0", "2/0", "3/0", "4/0", "4/100", "5/0"].sorted { _, _ in false })
+    }
+
+    func testEnglishOnly() {
+        XCTAssertEqual(VocabularyPages.english(["to praise khen, khen ngợi"]), "to praise")
+        XCTAssertEqual(VocabularyPages.english(["It is loud. Bên ngoài ồn ào."]), "It is loud.")
+        XCTAssertEqual(VocabularyPages.english(["tiếng ồn", "吵闹"]), "")
+        XCTAssertEqual(VocabularyPages.english(["popularđược thích"]), "popular")
+        XCTAssertEqual(VocabularyPages.english(["I may go so far."]), "I may go so far.")
+    }
+
+    /// Le livre n'imprime que la lecture des kanjis : la ligne entière se refait, et une lecture absente se voit.
+    func testReadingIsRebuilt() {
+        func token(_ surface: String, _ start: Int, _ reading: String) -> MeCab.Token {
+            MeCab.Token(surface: surface, range: NSRange(location: start, length: surface.utf16.count), reading: reading, lemma: surface, pos: ["名詞"])
+        }
+        let text = "JRの単語を読む", tokens = [token("JR", 0, "じぇいあーる"), token("単語", 3, "たんご"), token("読む", 6, "よむ")]
+        let all = PrintedReading.build(text, furigana: "たんこ よ", tokens: tokens)
+        XCTAssertEqual(all?.reading, "JRのたんごをよむ")
+        XCTAssertEqual(all?.missing.count, 0)
+        XCTAssertEqual(PrintedReading.build(text, furigana: "たんご", tokens: tokens)?.missing, [6..<7])
+        XCTAssertNil(PrintedReading.build(text, furigana: "たんご", tokens: []))
+        XCTAssertEqual(PrintedReading.unglued("単語たんこ", { _ in [token("単語", 0, "たんご")] }).word, "単語")
+        XCTAssertEqual(StudyEntry.base("[お]見合い〈する〉"), "見合い")
+        XCTAssertEqual(StudyEntry.base("～さん"), "さん")
+    }
+
+    /// Une phrase gardée pour l'examen part du tableau sans emporter les autres rangées.
+    func testHidesOnlyItsRow() throws {
+        var book = StudyBook(id: "m", title: "", level: "N5", layout: VocabularyPages.name, version: 1, hasWords: false, pages: [:], lessons: [], sentences: [])
+        book.sentences = [StudySentence(id: "mot#1", lesson: "a", page: 0, ja: "皿を洗います。", reading: "", translation: "I wash the dishes.", state: .sure)]
+        var choices = StudyChoices()
+        choices.reserved = ["mot#1"]
+        let page = "<table><tr><td>1</td><td>洗う</td><td>皿を洗います。\\nさら あら</td></tr><tr><td>2</td><td>本だな</td><td>本だなは白いです。</td></tr></table>"
+        let shown = ReservedText(book, choices).hiding(in: page, page: 0)
+        XCTAssertFalse(shown.contains("皿"))
+        XCTAssertTrue(shown.contains("本だなは白いです。"))
+    }
+
+    /// Le français d'un manuel survit à une relecture, voyage avec la base, et s'ajoute à un livre déjà là.
+    func testFrenchTravels() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("kit-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let mac = StudyFolder(root.appendingPathComponent("mac")), pad = StudyFolder(root.appendingPathComponent("pad"))
+        let book = StudyBook(id: "m", title: "Mots", level: "N5", layout: VocabularyPages.name, version: 1, hasWords: false, pages: [0: "a"], lessons: [], sentences: [])
+        for folder in [mac, pad] { try folder.save(book) }
+        try mac.save(french: ["bookshelf": "étagère"], for: "m")
+        try pad.save(french: ["to read": "lire", "bookshelf": "tablette"], for: "m")
+        try mac.save(book)
+        XCTAssertEqual(try mac.book("m").inFrench("bookshelf"), "étagère")
+        let zip = root.appendingPathComponent("base.zip"), work = root.appendingPathComponent("work")
+        try mac.export(to: zip)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        XCTAssertEqual(try pad.add(contentsOf: zip, work: work).merged, 1)
+        XCTAssertEqual(try pad.french("m"), ["to read": "lire", "bookshelf": "étagère"])
+    }
+}

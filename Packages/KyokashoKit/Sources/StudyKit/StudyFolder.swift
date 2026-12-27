@@ -9,10 +9,10 @@ import ZIPFoundation
 ///     LISEZ-MOI.md
 ///     suivi.json                 leçons vues, phrases déjà posées, réponses acceptées en plus
 ///     examens/<date>.json        un examen passé par fichier
-///     livres/<identifiant>/      livre.json, pages.json, lecons.jsonl, phrases.jsonl, choix.json
+///     livres/<identifiant>/      livre.json, pages.json, lecons.jsonl, phrases.jsonl, mots.jsonl, choix.json, francais.json
 ///
-/// `lecons.jsonl` et `phrases.jsonl` se refont en relisant le manuel ; `choix.json`, `suivi.json` et `examens/` non : ce sont les
-/// choix de NOxygen59, jamais réécrits par une relecture.
+/// `lecons.jsonl`, `phrases.jsonl` et `mots.jsonl` se refont en relisant le manuel ; `choix.json`, `francais.json`, `suivi.json` et
+/// `examens/` non : une relecture ne les réécrit jamais.
 public struct StudyFolder: Sendable {
     public let root: URL
     public init(_ root: URL) { self.root = root }
@@ -49,8 +49,9 @@ public struct StudyFolder: Sendable {
         let cover: Cover = try read(folder.appendingPathComponent("livre.json"))
         let book = StudyBook(id: id, title: cover.title, level: cover.level, layout: cover.layout, version: cover.version, hasWords: cover.hasWords,
                          pages: try read(folder.appendingPathComponent("pages.json")), lessons: try readLines(folder.appendingPathComponent("lecons.jsonl")),
-                         sentences: try readLines(folder.appendingPathComponent("phrases.jsonl")))
-        guard book.sentences.allSatisfy(\.isWellFormed), Set(book.sentences.map(\.id)).count == book.sentences.count, Set(book.lessons.map(\.id)).count == book.lessons.count else {
+                         sentences: try readLines(folder.appendingPathComponent("phrases.jsonl")), entries: try optional { try readLines(folder.appendingPathComponent("mots.jsonl")) } ?? [],
+                         french: try french(id))
+        guard book.sentences.allSatisfy(\.isWellFormed), Set(book.entries.map(\.id)).count == book.entries.count, Set(book.sentences.map(\.id)).count == book.sentences.count, Set(book.lessons.map(\.id)).count == book.lessons.count else {
             throw CocoaError(.fileReadCorruptFile)
         }
         return book
@@ -58,8 +59,20 @@ public struct StudyFolder: Sendable {
 
     /// Absent : aucun choix encore. Illisible : erreur, pour ne jamais écrire des choix vides par-dessus.
     public func choices(_ id: String) throws -> StudyChoices {
-        do { return try read(folder(id).appendingPathComponent("choix.json")) } catch CocoaError.fileReadNoSuchFile { return StudyChoices() }
+        try optional { try read(folder(id).appendingPathComponent("choix.json")) } ?? StudyChoices()
     }
+
+    /// Textes du manuel en français, d'après leur texte d'origine.
+    public func french(_ id: String) throws -> [String: String] { try optional { try read(folder(id).appendingPathComponent("francais.json")) } ?? [:] }
+
+    public func save(french: [String: String], for id: String) throws {
+        guard Self.isSafe(id) else { throw CocoaError(.fileWriteInvalidFileName) }
+        try FileManager.default.createDirectory(at: folder(id), withIntermediateDirectories: true)
+        try write(Self.encoder.encode(french), folder(id).appendingPathComponent("francais.json"))
+    }
+
+    /// `nil` : pas de fichier. Illisible : erreur.
+    private func optional<Value>(_ body: () throws -> Value) throws -> Value? { do { return try body() } catch CocoaError.fileReadNoSuchFile { return nil } }
 
     /// `pages.json` en dernier : interrompue avant, l'écriture est refaite à la prochaine ouverture, puisque les empreintes diffèrent.
     public func save(_ book: StudyBook) throws {
@@ -69,6 +82,7 @@ public struct StudyFolder: Sendable {
         try writeReadme()
         try write(lines(book.lessons), folder.appendingPathComponent("lecons.jsonl"))
         try write(lines(book.sentences), folder.appendingPathComponent("phrases.jsonl"))
+        if book.isWordList { try write(lines(book.entries), folder.appendingPathComponent("mots.jsonl")) }
         try write(Self.encoder.encode(Cover(id: book.id, title: book.title, level: book.level, layout: book.layout, version: book.version, hasWords: book.hasWords)),
                   folder.appendingPathComponent("livre.json"))
         try write(Self.encoder.encode(book.pages), folder.appendingPathComponent("pages.json"))
@@ -103,6 +117,7 @@ public struct StudyFolder: Sendable {
         var choices = try choices(new)
         choices.merge(try self.choices(old))
         try save(choices, for: new)
+        try add(try french(old), to: new)
         try remove(old)
     }
 
@@ -188,13 +203,24 @@ public struct StudyFolder: Sendable {
             var choices = try self.choices(item.book.id)
             choices.merge(item.choices)
             try save(choices, for: item.book.id)
+            try add(item.book.french, to: item.book.id)
             try save(item.book)
             out.added += 1
         }
-        for item in merged { try save(item.choices, for: item.id); out.merged += 1 }
+        for item in merged {
+            try save(item.choices, for: item.id)
+            try add(incoming.first { $0.book.id == item.id }?.book.french ?? [:], to: item.id)
+            out.merged += 1
+        }
         for attempt in attempts where !known.contains(attempt.id) { try save(attempt); out.exams += 1 }
         try save(mine.merging(progress))
         return out
+    }
+
+    /// Le français reçu complète celui qui est là et le remplace : une base refaite sur le Mac apporte ses corrections.
+    private func add(_ french: [String: String], to id: String) throws {
+        guard !french.isEmpty else { return }
+        try save(french: try self.french(id).merging(french) { _, new in new }, for: id)
     }
 
     /// Décompression bornée : ni chemin qui sort du dossier, ni archive qui remplirait l'iPad.
@@ -250,6 +276,9 @@ public struct StudyFolder: Sendable {
       livre), `translation`, `page`, `rubies` (furigana), `mark` (place de la tournure), `words`, `cuts` (où la phrase se coupe).
       `state` : `sure` (la lecture du livre confirme la phrase), `plausible` (bonne pour le cours, une lecture inhabituelle),
       `doubtful` (les deux lignes se contredisent), `incomplete` (il manque une ligne).
+    - `livres/<identifiant>/mots.jsonl` : livre de mots seulement, un mot par ligne. `id` (numéro imprimé), `word`, `base` (forme à
+      chercher), `reading`, `kind`, `meaning`, `lesson`, `page`, `isSure`. Sa phrase est `mot#<id>` dans `phrases.jsonl`.
+    - `livres/<identifiant>/francais.json` : `texte du manuel` → `texte en français`, pour les sens, remarques et traductions.
     - `livres/<identifiant>/choix.json` : les choix faits à la main. `reserved` = phrases gardées pour l'examen, jamais montrées dans
       le cours ; `approved`, `rejected`, `corrected`.
     - `livres/<identifiant>/pages.json` : empreinte du texte de chaque page, pour ne relire que ce qui change.
@@ -259,8 +288,8 @@ public struct StudyFolder: Sendable {
 
     ## Entretien
 
-    - `lecons.jsonl` et `phrases.jsonl` se refont depuis les pages : ne pas les corriger à la main, passer par « Ma base ».
-    - `choix.json`, `suivi.json` et `examens/` sont uniques : les sauvegarder.
+    - `lecons.jsonl`, `phrases.jsonl` et `mots.jsonl` se refont depuis les pages : corriger le texte de la page, ou passer par « Ma base ».
+    - `choix.json`, `francais.json`, `suivi.json` et `examens/` sont uniques : les sauvegarder.
     - Un nouveau type de manuel demande un lecteur de plus dans `StudyKit/ManualReader.swift`.
     """
 }

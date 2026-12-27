@@ -288,7 +288,8 @@ private struct StudyDrillScreen: View {
             }
             .frame(maxWidth: .infinity).atelierPanel()
         }
-        .confirmationDialog("Quitter cet entraînement ?", isPresented: $leaving, titleVisibility: .visible) {
+        .alert("Quitter cet entraînement ?", isPresented: $leaving) {
+            Button("Continuer", role: .cancel) {}
             Button("Quitter", role: .destructive, action: onClose)
         } message: { Text("Ses réponses ne seront pas gardées.") }
         .alert("Résultat non enregistré", isPresented: Binding(get: { unsaved != nil }, set: { if !$0 { unsaved = nil } }), presenting: unsaved) { done in

@@ -41,6 +41,13 @@ final class ManualCorpusTests: XCTestCase {
               leçons reliées à une fiche \(book.lessons.filter { !link.cards(for: $0, level: book.level).isEmpty }.count) ; sans construction \(book.lessons.filter(\.forms.isEmpty).count) ; sans sens \(book.lessons.filter(\.meaning.isEmpty).count)
             """)
             XCTAssertEqual(Set(book.sentences.map(\.id)).count, book.sentences.count)
+            if book.isWordList {
+                let numbers = Set(book.entries.compactMap { Int($0.id) }), missing = (1...(numbers.max() ?? 1)).filter { !numbers.contains($0) }
+                print("  mots \(numbers.count) numérotés, \(book.entries.count - numbers.count) voisins, sûrs \(book.entries.filter(\.isSure).count), sans sens \(book.entries.filter(\.meaning.isEmpty).count), numéros absents \(missing.count)")
+                XCTAssertEqual(Set(book.entries.map(\.id)).count, book.entries.count)
+                lines.append("== \(book.id) mots ; absents \(missing)")
+                lines += book.entries.map { "\($0.isSure ? "=" : "?") \($0.id) p\($0.page) \($0.word) | \($0.reading) | \($0.kind) | \($0.meaning)" }
+            }
             lines.append("== \(book.id)")
             for sentence in book.sentences {
                 switch sentence.state {

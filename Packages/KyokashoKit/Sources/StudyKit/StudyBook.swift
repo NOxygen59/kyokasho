@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import Foundation
+import MorphologyKit
 
 /// Une phrase d'exemple d'un manuel, telle qu'imprimée. Jamais écrite ni complétée par l'app.
 public struct StudySentence: Codable, Identifiable, Hashable, Sendable {
@@ -57,6 +58,47 @@ public struct StudyWord: Codable, Hashable, Sendable {
     /// Catégorie et forme conjuguée : deux mots de même `kind` et même `form` se remplacent sans casser la phrase.
     public let kind, form: String
     public var range: Range<Int> { start..<end }
+    /// Le même mot, sans question sur sa lecture.
+    var unsure: StudyWord { StudyWord(start: start, end: end, tail: tail, base: base, reading: reading, isSure: false, kind: kind, form: form) }
+}
+
+/// Un mot d'un livre de mots, tel qu'imprimé, avec son numéro.
+public struct StudyEntry: Codable, Identifiable, Hashable, Sendable {
+    /// Numéro imprimé ; « 51-1 » pour un mot voisin donné sous le mot 51.
+    public let id: String
+    public let page: Int
+    /// Partie du livre, dans `StudyBook.lessons`.
+    public let lesson: String
+    /// « 勉強〈する〉 », « [お]見合い ».
+    public let word: String
+    /// Forme à chercher : « 勉強 », « 見合い ».
+    public let base: String
+    /// En hiragana.
+    public let reading: String
+    /// 名, 動, イ形… ; vide si le livre n'en dit rien.
+    public let kind: String
+    /// Dans la langue du manuel.
+    public let meaning: String
+    /// La lecture imprimée et celle de l'analyseur sont d'accord, et le mot vient d'un tableau. Sinon : à regarder.
+    public let isSure: Bool
+    /// Identifiant de sa phrase, s'il en a une.
+    public var sentence: String { "mot#\(id)" }
+
+    init(_ draft: VocabularyPages.Draft, lesson: String, _ tokens: ((String) -> [MeCab.Token])?) {
+        (id, page, self.lesson, kind, meaning) = (draft.rank == 0 ? "\(draft.number)" : "\(draft.number)-\(draft.rank)", draft.page, lesson, draft.kind, draft.meaning)
+        let (word, glued) = PrintedReading.unglued(draft.word, tokens)
+        self.word = word
+        let base = Self.base(word), printed = PrintedReading.build(base, furigana: glued + draft.furigana, tokens: tokens.map { $0(base) } ?? [])
+        self.base = base
+        reading = ReadingCheck.hiragana(printed?.reading ?? "")
+        isSure = !draft.isLoose && !draft.meaning.isEmpty && printed.map { $0.missing.isEmpty && $0.different == 0 } ?? false
+    }
+
+    /// Sans les signes du livre : 〈する〉, 〈な〉, [お], ～.
+    static func base(_ word: String) -> String {
+        let bare = word.replacingOccurrences(of: "[〈<＜（(\\[［【][^〉>＞）)\\]］】]*[〉>＞）)\\]］】]|[～〜~\\s]", with: "", options: .regularExpression)
+        return bare.isEmpty ? word : bare
+    }
 }
 
 /// Une leçon d'un manuel : une tournure, son sens, sa construction et ses phrases.
@@ -85,7 +127,7 @@ public struct StudyBook: Codable, Identifiable, Sendable {
     /// N5 à N1, ou vide.
     public let level: String
     /// Mise en page reconnue ; `nil` : inconnue, aucune leçon n'est devinée.
-    public let layout: String?
+    public var layout: String?
     public let version: Int
     /// Faux : lu sans l'analyseur japonais, donc sans mots ; à relire quand il sera là.
     public let hasWords: Bool
@@ -93,6 +135,15 @@ public struct StudyBook: Codable, Identifiable, Sendable {
     public let pages: [Int: String]
     public var lessons: [StudyLesson]
     public var sentences: [StudySentence]
+    /// Mots numérotés d'un livre de mots ; vide pour un manuel de grammaire.
+    public var entries: [StudyEntry] = []
+    /// Sens et traductions du manuel rendus en français, d'après leur texte d'origine. Rangés à part : une relecture ne les perd pas.
+    public var french: [String: String] = [:]
+
+    /// Un livre de mots : ses parties ne sont pas des leçons à suivre.
+    public var isWordList: Bool { layout == VocabularyPages.name }
+    /// Le texte du manuel en français s'il est traduit, sinon tel quel.
+    public func inFrench(_ text: String) -> String { french[text] ?? text }
 }
 
 /// Les choix de NOxygen59 et les phrases gardées pour l'examen. Une relecture du livre n'y touche pas.
@@ -184,12 +235,14 @@ public extension StudyBook {
 public extension StudyBook {
     /// Phrases du livre, prêtes pour une question : celles de l'examen, ou celles du cours.
     func examSentences(_ choices: StudyChoices, reserved: Bool, lesson: String? = nil) -> [ExamSentence] {
-        let lessons = Dictionary(lessons.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let lessons = Dictionary(lessons.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), entries = Dictionary(entries.map { ($0.sentence, $0) }, uniquingKeysWith: { first, _ in first })
         return sentences.compactMap { sentence in
             guard choices.reserved.contains(sentence.id) == reserved, reserved ? isExamReady(sentence, choices) : isUsable(sentence, choices),
                   lesson == nil || sentence.lesson == lesson, let owner = lessons[sentence.lesson] else { return nil }
-            return ExamSentence(key: "\(id)/\(sentence.id)", book: id, page: sentence.page, lesson: owner.id, title: owner.title, meaning: owner.meaning, level: level,
-                                ja: sentence.ja, translation: sentence.translation, rubies: sentence.rubies, mark: sentence.mark, words: sentence.words, cuts: sentence.cuts)
+            // Dans un livre de mots, la correction rappelle le mot, pas la partie du livre.
+            let entry = entries[sentence.id]
+            return ExamSentence(key: "\(id)/\(sentence.id)", book: id, page: sentence.page, lesson: owner.id, title: entry?.word ?? owner.title, meaning: inFrench(entry?.meaning ?? owner.meaning), level: level,
+                                ja: sentence.ja, translation: inFrench(sentence.translation), rubies: sentence.rubies, mark: sentence.mark, words: sentence.words, cuts: sentence.cuts)
         }
     }
 }

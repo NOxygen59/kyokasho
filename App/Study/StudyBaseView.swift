@@ -51,7 +51,8 @@ struct StudyBaseView: StudyPage {
             // La feuille a fini de copier le fichier : son dossier temporaire part.
             if url == nil, let old = shared?.url { StudyLibrary.erase(old.deletingLastPathComponent()) }
         }
-        .confirmationDialog("Retirer ce manuel de ta base ?", isPresented: Binding(get: { removed != nil }, set: { if !$0 { removed = nil } }), titleVisibility: .visible, presenting: removed) { book in
+        .alert("Retirer ce manuel de ta base ?", isPresented: Binding(get: { removed != nil }, set: { if !$0 { removed = nil } }), presenting: removed) { book in
+            Button("Annuler", role: .cancel) {}
             Button("Retirer", role: .destructive) { remove(book) }
         } message: { book in Text("« \(book.title) » n'est plus dans ta bibliothèque. Ses leçons, ses phrases et tes corrections partent aussi. Tes cartes de révision restent.") }
     }

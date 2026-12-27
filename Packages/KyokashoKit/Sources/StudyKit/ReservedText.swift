@@ -19,7 +19,8 @@ public struct ReservedText: Sendable {
     /// Une phrase tient sur une ligne, ou sur deux pour un dialogue : chaque ligne qui en fait partie s'en va.
     public func hiding(in text: String, page: Int) -> String {
         guard let hidden = pages[page] else { return text }
-        return text.components(separatedBy: "\n").filter { raw in
+        // Un tableau tient sur une seule ligne : chacune de ses rangées se juge à part.
+        return text.replacingOccurrences(of: "<tr", with: "\n<tr").components(separatedBy: "\n").filter { raw in
             let line = Self.compact(raw)
             // Le titre de la leçon est dans la phrase, mais n'en est pas une ; une phrase prise pour un titre finit par un point.
             if raw.hasPrefix("#"), let last = line.last, !"。！？.!?」".contains(last) { return true }
@@ -29,7 +30,7 @@ public struct ReservedText: Sendable {
 
     /// Sans espaces ni numéro : « 3.  泊まる… » et « 泊まる… » sont la même ligne.
     private static func compact(_ text: String) -> String {
-        let text = text.filter { !$0.isWhitespace && !"#*".contains($0) }
+        let text = text.replacingOccurrences(of: "<[^>]+>|\\\\n", with: "", options: .regularExpression).filter { !$0.isWhitespace && !"#*".contains($0) }
         let rest = text.drop(while: \.isASCIIDigit)
         return rest.count < text.count && rest.first.map { ".．)）".contains($0) } == true ? String(rest.dropFirst()) : text
     }

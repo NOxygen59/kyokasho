@@ -9,7 +9,7 @@ public struct StudyItem: Identifiable, Sendable {
     /// `<livre>/<leçon>`, ou `fiche/<fiche>` : la clé du suivi.
     public let id: String
     public let title: String
-    /// En français dès qu'une fiche l'explique, sinon dans la langue du manuel.
+    /// En français dès qu'une fiche l'explique ou que le manuel est traduit, sinon dans la langue du manuel.
     public let meaning: String
     public let level: String
     public let book: String?
@@ -18,7 +18,7 @@ public struct StudyItem: Identifiable, Sendable {
 
     public init(_ lesson: StudyLesson, of book: StudyBook, points: [GrammarPoint]) {
         (id, title, level) = (StudyIndex.key(book: book.id, lesson: lesson.id), lesson.title, book.level)
-        (self.book, self.lesson, self.points, meaning) = (book.id, lesson, points, points.first?.meaning ?? lesson.meaning)
+        (self.book, self.lesson, self.points, meaning) = (book.id, lesson, points, points.first?.meaning ?? book.inFrench(lesson.meaning))
     }
     public init(_ point: GrammarPoint) {
         (id, title, level, meaning) = (Self.id(point), point.title, point.level, point.meaning)

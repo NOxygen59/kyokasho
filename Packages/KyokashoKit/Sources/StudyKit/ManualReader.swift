@@ -37,9 +37,43 @@ public enum ManualReader {
             }
             sentences = drafts.map { $0.settled(heard) }
         }
-        return StudyBook(id: id, title: title, level: level(title: title, pages: numbers.prefix(12).compactMap { pages[$0] }),
-                         layout: recognized ? LessonPages.name : nil, version: StudyBook.readerVersion, hasWords: tokens != nil,
-                         pages: fingerprints(pages), lessons: lessons, sentences: sentences)
+        var book = StudyBook(id: id, title: title, level: level(title: title, pages: numbers.prefix(12).compactMap { pages[$0] }),
+                             layout: recognized ? LessonPages.name : nil, version: StudyBook.readerVersion, hasWords: tokens != nil,
+                             pages: fingerprints(pages), lessons: lessons, sentences: sentences)
+        if !recognized { try readWords(numbers.map { ($0, pages[$0] ?? "") }, into: &book, tokens) }
+        return book
+    }
+
+    /// Un livre de mots numérotés : ses mots, et leurs phrases rangées par partie du livre.
+    private static func readWords(_ pages: [(number: Int, text: String)], into book: inout StudyBook, _ tokens: ((String) -> [MeCab.Token])?) throws {
+        let (sections, found) = VocabularyPages.read(pages)
+        guard found.filter({ !$0.meaning.isEmpty && !$0.ja.isEmpty }).count >= 30 else { return }
+        book.layout = VocabularyPages.name
+        var seen: [String: Int] = [:]
+        book.lessons = sections.enumerated().map { index, section in
+            let title = section.title.isEmpty ? "Section \(index + 1)" : section.title, count = seen[title, default: 0] + 1
+            seen[title] = count
+            return StudyLesson(id: count == 1 ? title : "\(title)-\(count)", number: index + 1, title: title, reading: "", page: section.page, meaning: section.meaning, forms: [], notes: [])
+        }
+        var drafts: [(draft: SentenceDraft, printed: PrintedReading.Result?)] = [], heard = HeardReadings()
+        for entry in found {
+            try Task.checkCancellation()
+            let word = StudyEntry(entry, lesson: book.lessons[entry.section].id, tokens)
+            book.entries.append(word)
+            guard !entry.ja.isEmpty else { continue }
+            let printed = PrintedReading.build(entry.ja, furigana: entry.sentenceFurigana, tokens: tokens.map { $0(entry.ja) } ?? [])
+            let sentence = StudySentence(id: word.sentence, lesson: word.lesson, page: entry.page, ja: entry.ja, reading: printed?.reading ?? "", translation: entry.translation, state: .incomplete)
+            drafts.append((SentenceDraft(sentence, nil, tokens), printed))
+            // Une lecture que le livre n'imprime pas vient de l'analyseur : elle ne confirme rien.
+            if printed?.missing.isEmpty == true { drafts[drafts.count - 1].draft.words.tell(&heard) }
+        }
+        book.sentences = drafts.map { draft, printed in
+            var sentence = draft.settled(heard)
+            guard let printed, !printed.missing.isEmpty else { return sentence }
+            if sentence.state == .sure { sentence.state = .plausible }
+            sentence.words = sentence.words.map { word in printed.missing.contains { $0.overlaps(word.range) } ? word.unsure : word }
+            return sentence
+        }
     }
 
     /// Une phrase corrigée à la main, contrôlée comme les autres. `book` : ses autres phrases disent quelles lectures sont habituelles.
@@ -47,7 +81,7 @@ public enum ManualReader {
         guard let lesson = book.lessons.first(where: { $0.id == sentence.lesson }) else { return sentence }
         var heard = HeardReadings()
         for word in book.sentences.flatMap({ sentence in sentence.words.filter(\.isSure).map { (String(Array(sentence.ja)[$0.range]), $0.reading) } }) { heard.hear(word.0, word.1) }
-        return SentenceDraft(sentence, LessonPattern(lesson, tokens: tokens), tokens).settled(heard)
+        return SentenceDraft(sentence, book.layout == VocabularyPages.name ? nil : LessonPattern(lesson, tokens: tokens), tokens).settled(heard)
     }
 
     /// Remet les corrections faites à la main sur un livre relu. `choices` a déjà suivi le livre (`StudyChoices.following`).
@@ -81,10 +115,11 @@ public enum ManualReader {
 
 /// Une phrase en cours de contrôle : tout ce qui se sait d'elle seule, avant de la comparer au reste du livre.
 private struct SentenceDraft {
-    private let sentence: StudySentence, rubies: [ReadingCheck.Ruby]?, tokens: [MeCab.Token], pattern: LessonPattern
+    private let sentence: StudySentence, rubies: [ReadingCheck.Ruby]?, tokens: [MeCab.Token], pattern: LessonPattern?
     var words: SentenceWords
 
-    init(_ sentence: StudySentence, _ pattern: LessonPattern, _ tokens: ((String) -> [MeCab.Token])?) {
+    /// `pattern` : la tournure de la leçon ; `nil` dans un livre de mots.
+    init(_ sentence: StudySentence, _ pattern: LessonPattern?, _ tokens: ((String) -> [MeCab.Token])?) {
         self.sentence = sentence
         self.pattern = pattern
         rubies = ReadingCheck.rubies(sentence.ja, reading: sentence.reading)
@@ -99,7 +134,7 @@ private struct SentenceDraft {
         sentence.words = rubies == nil ? [] : words.words
         sentence.state = sentence.reading.isEmpty || sentence.translation.isEmpty ? .incomplete : rubies == nil ? .doubtful : words.isUnusual ? .plausible : .sure
         sentence.cuts = words.cuts
-        sentence.mark = pattern.mark(in: sentence.ja, rubies: sentence.rubies, tokens: tokens)
+        sentence.mark = pattern?.mark(in: sentence.ja, rubies: sentence.rubies, tokens: tokens)
         return sentence
     }
 }
@@ -222,7 +257,7 @@ enum LessonPages {
         return out
     }
 
-    private static func matches(_ pattern: String, in text: String) -> [[String]] {
+    static func matches(_ pattern: String, in text: String) -> [[String]] {
         guard let expression = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators]) else { return [] }
         return expression.matches(in: text, range: NSRange(text.startIndex..., in: text)).map { match in
             (0..<match.numberOfRanges).map { Range(match.range(at: $0), in: text).map { String(text[$0]) } ?? "" }
@@ -230,8 +265,8 @@ enum LessonPages {
     }
 
     /// Sans gras Markdown ni entités HTML.
-    private static func plain(_ text: String) -> String {
-        [("**", ""), ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&nbsp;", " ")]
+    static func plain(_ text: String) -> String {
+        [("**", ""), ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&#x27;", "'"), ("&nbsp;", " ")]
             .reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }.trimmingCharacters(in: .whitespaces)
     }
 

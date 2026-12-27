@@ -65,7 +65,7 @@ struct ExamQuestionView: StudyPage {
                 .fixedSize(horizontal: false, vertical: true).padding(.vertical, 26)
             VStack(spacing: 10) { ForEach(question.choices.indices, id: \.self, content: choice) }
             if isRevealed {
-                question.solved(Atelier.Tint.read).font(.custom("HiraMinProN-W6", size: 20)).lineSpacing(8).foregroundStyle(Atelier.textPrimary)
+                question.solved(Atelier.Tint.japanese).font(.custom("HiraMinProN-W6", size: 20)).lineSpacing(8).foregroundStyle(Atelier.textPrimary)
                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(.top, 20)
                 if !question.sentence.translation.isEmpty { note(question.sentence.translation) }
                 note("\(question.sentence.title) · \(question.sentence.meaning)")
@@ -76,21 +76,23 @@ struct ExamQuestionView: StudyPage {
 
     private func choice(_ index: Int) -> some View {
         let isRight = isRevealed && index == question.answer, isWrong = isRevealed && index == chosen && !isRight
-        let tint = isRight ? Atelier.Tint.read : Atelier.Tint.japanese, isMarked = isRight || index == chosen
-        return Button { onChoose(index) } label: {
+        // L'encre pour la bonne, la couleur pour l'erreur : dans un thème rouge, deux teintes du thème se confondraient.
+        let tint = isRight ? Atelier.textPrimary : Atelier.Tint.japanese, isMarked = isRight || index == chosen
+        return Button { if !isRevealed { onChoose(index) } } label: {
             HStack(spacing: 14) {
                 Text(verbatim: "\(index + 1)").font(Atelier.font(15, weight: .bold)).foregroundStyle(Atelier.textSecondary).frame(width: 20)
-                Text(verbatim: question.choices[index]).font(.custom("HiraMinProN-W6", size: 21)).foregroundStyle(Atelier.textPrimary).multilineTextAlignment(.leading)
+                Text(verbatim: question.choices[index]).font(.custom("HiraMinProN-W6", size: 21)).strikethrough(isWrong)
+                    .foregroundStyle(isRevealed && !isRight ? Atelier.textSecondary : Atelier.textPrimary).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 if isRight { Image(systemName: "checkmark").foregroundStyle(tint).accessibilityLabel("Bonne réponse") }
                 if isWrong { Image(systemName: "xmark").foregroundStyle(tint).accessibilityLabel("Ta réponse") }
             }
             .font(Atelier.font(17, weight: .bold)).padding(.horizontal, 16).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 58)
-            .background(isMarked ? tint.opacity(0.18) : Atelier.surfaceHigh, in: shape)
-            .overlay { if isMarked { shape.strokeBorder(tint, lineWidth: 1.5) } }
+            .background(isMarked ? tint.opacity(isRight ? 0.08 : 0.18) : Atelier.surfaceHigh, in: shape)
+            .overlay { if isMarked { shape.strokeBorder(tint, lineWidth: isRight ? 2.5 : 1.5) } }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(isRevealed)
+        .buttonStyle(.plain)
         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
         .accessibilityAddTraits(index == chosen ? .isSelected : [])
     }
@@ -130,7 +132,7 @@ struct DrillView: View {
     }
 
     private func color(_ place: Int) -> Color {
-        guard answers.indices.contains(place) else { return place == index ? Atelier.textSecondary : Atelier.surfaceHigh }
-        return answers[place] == questions[place].answer ? Atelier.Tint.read : Atelier.Tint.japanese
+        guard answers.indices.contains(place) else { return place == index ? Atelier.textTertiary : Atelier.surfaceHigh }
+        return answers[place] == questions[place].answer ? Atelier.textPrimary : Atelier.Tint.japanese
     }
 }
