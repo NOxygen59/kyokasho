@@ -7,7 +7,7 @@ import XCTest
 
 /// Corrections d'un livre de mots, écrites à la main d'après l'image de ses pages. Une ligne par mot :
 /// `numéro|mot|lecture sous les kanjis|phrase|lecture sous ses kanjis|sens|traduction`. Une case vide garde ce que l'IA a lu, « - » l'efface,
-/// « =かな » donne la lecture entière du mot. `@12` : les lignes suivantes viennent de la page 12 (à partir de 0), vue et confirmée ;
+/// « =かな » donne la lecture entière du mot ; « - » à la place du mot retire la ligne. `@12` : les lignes suivantes viennent de la page 12 (à partir de 0), vue et confirmée ;
 /// `@12!` : elle est redonnée en entier. `+ mot : sens` : un mot voisin du dernier numéro. Rien après « # » n'est lu.
 struct WordCorrections {
     private var pages: [(page: Int?, isWhole: Bool, lines: [String])] = [(nil, false, [])]
@@ -54,7 +54,7 @@ struct WordCorrections {
                 if let place { out[place] = draft } else { out.append(draft) }
             }
         }
-        return out.sorted { ($0.number, $0.rank) < ($1.number, $1.rank) }
+        return out.filter { !$0.word.isEmpty }.sorted { ($0.number, $0.rank) < ($1.number, $1.rank) }
     }
 
     private static func section(_ page: Int, _ sections: [VocabularyPages.Section]) -> Int { max(0, (sections.firstIndex { $0.page > page } ?? sections.count) - 1) }
@@ -104,8 +104,8 @@ final class KitWorkshopTests: XCTestCase {
             return draft
         }
         let sections = [VocabularyPages.Section(title: "一", meaning: "", page: 1), VocabularyPages.Section(title: "二", meaning: "", page: 5)]
-        let text = "# essai\n1||=いぬ||||\n@4\n2|猫|ねこ|||cat| # vu\n@5!\n4|鳥|とり|鳥です。|とり|bird|It's a bird.\n+ 小鳥 : small bird\n@6\n3|||-|||"
-        let now = WordCorrections(text).applied(to: [draft(1, "犬"), draft(2, "描"), draft(3, "魚", page: 6), draft(9, "faux", page: 5)], sections: sections)
+        let text = "# essai\n1||=いぬ||||\n@4\n2|猫|ねこ|||cat| # vu\n@5!\n4|鳥|とり|鳥です。|とり|bird|It's a bird.\n+ 小鳥 : small bird\n@6\n3|||-|||\n7|-|||||"
+        let now = WordCorrections(text).applied(to: [draft(1, "犬"), draft(2, "描"), draft(3, "魚", page: 6), draft(7, "二回目", page: 6), draft(9, "faux", page: 5)], sections: sections)
         XCTAssertEqual(now.map(\.word), ["犬", "猫", "魚", "鳥", "小鳥"])
         XCTAssertEqual(now.map(\.meaning), ["lu", "cat", "lu", "bird", "small bird"])
         XCTAssertEqual(now[0].reading, "いぬ")
