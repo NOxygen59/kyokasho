@@ -90,8 +90,8 @@ public struct StudyEntry: Codable, Identifiable, Hashable, Sendable {
         self.word = word
         let base = Self.base(word), printed = PrintedReading.build(base, furigana: glued + draft.furigana, tokens: tokens.map { $0(base) } ?? [])
         self.base = base
-        reading = ReadingCheck.hiragana(printed?.reading ?? "")
-        isSure = !draft.isLoose && !draft.meaning.isEmpty && printed.map { $0.missing.isEmpty && $0.different == 0 } ?? false
+        reading = ReadingCheck.hiragana(draft.reading.isEmpty ? printed?.reading ?? "" : draft.reading)
+        isSure = !draft.isLoose && !draft.meaning.isEmpty && (!draft.reading.isEmpty || printed.map { $0.missing.isEmpty && $0.different == 0 } ?? false)
     }
 
     /// Sans les signes du livre : 〈する〉, 〈な〉, [お], ～.

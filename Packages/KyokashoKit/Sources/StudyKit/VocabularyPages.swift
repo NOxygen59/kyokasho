@@ -19,6 +19,8 @@ enum VocabularyPages {
         var word = "", furigana = "", kind = "", meaning = "", ja = "", sentenceFurigana = "", translation = ""
         /// Lu dans une page illustrée, où l'ordre des morceaux n'est pas toujours celui des mots : à confirmer.
         var isLoose = false
+        /// Lecture entière donnée à la main : elle remplace celle de la page.
+        var reading = ""
     }
 
     static func read(_ pages: [(number: Int, text: String)]) -> (sections: [Section], entries: [Draft]) {

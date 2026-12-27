@@ -10,6 +10,12 @@ public enum ManualReader {
     /// `pages` : texte brut de l'IA (Markdown), par page à partir de 0. `tokens` : l'analyseur japonais, s'il est installé.
     /// Arrêtée si la tâche est annulée.
     public static func read(id: String, title: String, pages: [Int: String], tokens: ((String) -> [MeCab.Token])?) throws -> StudyBook {
+        try read(id: id, title: title, pages: pages, tokens: tokens) { _, entries in entries }
+    }
+
+    /// `revising` : les mots d'un livre de mots, corrigés à la main avant d'être mis en forme (l'atelier du kit, sur le Mac).
+    static func read(id: String, title: String, pages: [Int: String], tokens: ((String) -> [MeCab.Token])?,
+                     revising: ([VocabularyPages.Section], [VocabularyPages.Draft]) -> [VocabularyPages.Draft]) throws -> StudyBook {
         let numbers = pages.keys.sorted()
         let found = LessonPages.read(numbers.map { ($0, pages[$0] ?? "") })
         // Un lexique a aussi des titres et des sens : ce sont les phrases numérotées et lues qui font un manuel de grammaire.
@@ -40,13 +46,14 @@ public enum ManualReader {
         var book = StudyBook(id: id, title: title, level: level(title: title, pages: numbers.prefix(12).compactMap { pages[$0] }),
                              layout: recognized ? LessonPages.name : nil, version: StudyBook.readerVersion, hasWords: tokens != nil,
                              pages: fingerprints(pages), lessons: lessons, sentences: sentences)
-        if !recognized { try readWords(numbers.map { ($0, pages[$0] ?? "") }, into: &book, tokens) }
+        if !recognized { try readWords(numbers.map { ($0, pages[$0] ?? "") }, into: &book, tokens, revising) }
         return book
     }
 
     /// Un livre de mots numérotés : ses mots, et leurs phrases rangées par partie du livre.
-    private static func readWords(_ pages: [(number: Int, text: String)], into book: inout StudyBook, _ tokens: ((String) -> [MeCab.Token])?) throws {
-        let (sections, found) = VocabularyPages.read(pages)
+    private static func readWords(_ pages: [(number: Int, text: String)], into book: inout StudyBook, _ tokens: ((String) -> [MeCab.Token])?,
+                                  _ revising: ([VocabularyPages.Section], [VocabularyPages.Draft]) -> [VocabularyPages.Draft]) throws {
+        let (sections, read) = VocabularyPages.read(pages), found = revising(sections, read)
         guard found.filter({ !$0.meaning.isEmpty && !$0.ja.isEmpty }).count >= 30 else { return }
         book.layout = VocabularyPages.name
         var seen: [String: Int] = [:]
