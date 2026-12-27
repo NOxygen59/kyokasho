@@ -8,6 +8,15 @@ couleurs **et** son `AppStyle` ; `AppStyle.current` est celui du thème choisi. 
 de liste `AppStyle.all` ni `featured`. Shōwa est retiré. `ThemeMigration` convertit les anciens choix enregistrés.
 Les sections datées d'avant le 14/12/2026 ci-dessous restent comme historique.
 
+### Clair, Sombre, Comme l'iPad (27/12/2026)
+
+Les dix thèmes clairs ont une palette de nuit (`ThemeNight.swift`, `Theme.atNight`) : mêmes images, formes et titres, fonds
+sombres. Le choix (`ThemeAppearance`, clé `theme.appearance`) vaut pour toute l'app ; un thème déjà sombre ne change pas.
+`ThemeManager.shown(_:)` donne le thème tel qu'il est montré, et `isLight` reste la seule question à poser ailleurs. Les
+accueils dessinés à part (Estampe, Corbeau, Aquarelle, Herbier, Vermillon) écrivent leurs couleurs avec `Color.day(_:night:)`.
+« Comme l'iPad » relit l'apparence d'iOS au retour dans l'app et l'applique sur un écran sans livre ni feuille, comme la
+taille du texte. Contrastes tenus par `ThemeContrastTests`.
+
 ### Thèmes illustrés (14/12/2026)
 
 | Élément | Rôle |

@@ -27,6 +27,8 @@ public enum GrammarCard {
     public static func fields(title: String, meaning: String, construction: String, explanation: String, trap: String,
                               sentences: [Sentence], source: String = "") -> [String: String] {
         var fields = ["Tournure": title, "Sens": meaning, "Construction": construction, "Explication": explanation, "Piège": trap, "Source": source].mapValues(escape)
+        // « ~~ます~~ » : la partie qui tombe, barrée dans la fiche comme sur la carte.
+        fields["Construction"] = fields["Construction"]?.replacingOccurrences(of: "~~(.+?)~~", with: "<s>$1</s>", options: .regularExpression)
         for (names, sentence) in zip(sentenceFields, sentences) {
             fields[names.0] = sentence.ja
             fields[names.1] = sentence.translation

@@ -6,24 +6,24 @@ import SwiftUI
 
 /// Couleurs et polices de « Vermillon » : fond rouge vif, encre presque noire, cartes crème ; Bodoni 72.
 enum Vermillon {
-    static let red = Color(hex: 0xFB3F2C)
-    static let ink = Color(hex: 0x120201)
-    static let cream = Color(hex: 0xFFF1E8)
-    static let blush = Color(hex: 0xFFD8CB)
+    static var red: Color { .day(0xFB3F2C, night: 0x2A0A06) }
+    static var ink: Color { .day(0x120201, night: 0xFFE8DE) }
+    static var cream: Color { .day(0xFFF1E8, night: 0x3A120C) }
+    static var blush: Color { .day(0xFFD8CB, night: 0x4E1C14) }
 
     static func bodoni(_ size: CGFloat) -> Font { LiningFont.lining("BodoniSvtyTwoITCTT-Bold", size: size) }
     static func label(_ size: CGFloat) -> Font { LiningFont.lining("HelveticaNeue-Bold", size: size) }
 }
 
 extension HomeSkin {
-    static let vermillon = HomeSkin(
+    static var vermillon: HomeSkin { HomeSkin(
         ink: Vermillon.ink, secondary: Vermillon.ink.opacity(0.8),
         selectedFill: LinearGradient(colors: [Vermillon.ink], startPoint: .top, endPoint: .bottom),
         selectedInk: Vermillon.cream, badge: Vermillon.ink,
         panel: LinearGradient(colors: [Vermillon.cream], startPoint: .top, endPoint: .bottom),
         edge: LinearGradient(colors: [Vermillon.ink], startPoint: .top, endPoint: .bottom),
         progress: LinearGradient(colors: [Vermillon.ink], startPoint: .leading, endPoint: .trailing),
-        track: Vermillon.blush, radius: 22, coverRadius: 0)
+        track: Vermillon.blush, radius: 22, coverRadius: 0) }
 }
 
 /// Objet 3D posé sur le fond, avec son ombre rouge sombre ; rien si l'image manque.

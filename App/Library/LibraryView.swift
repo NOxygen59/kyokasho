@@ -623,7 +623,7 @@ struct LibraryView: View {
     private var libraryBackdrop: some View {
         if PersonalPadLibrary.isAvailable {
             ThemeBackdrop(theme: themes.effectiveTheme)
-                .id(themes.effectiveTheme.id)
+                .id(themes.effectiveRevision)
                 .ignoresSafeArea()
         } else {
             GridBackground()

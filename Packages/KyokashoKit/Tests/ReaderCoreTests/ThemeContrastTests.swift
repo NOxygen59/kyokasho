@@ -46,6 +46,37 @@ final class ThemeContrastTests: XCTestCase {
         return out
     }
 
+    /// Lignes `"<id>": Night(canvas: 0x…, …)` de `ThemeNight.swift`, champ → couleur.
+    private func nights() throws -> [String: [String: String]] {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../App/Design/ThemeNight.swift").standardizedFileURL
+        let text = try String(contentsOf: file, encoding: .utf8)
+        var out: [String: [String: String]] = [:]
+        for row in text.matches(of: #/"(\w+)": Night\((.*)\)/#) {
+            out[String(row.1)] = Dictionary(uniqueKeysWithValues: row.2.matches(of: #/(\w+): 0x([0-9A-F]{6})/#).map { (String($0.1), String($0.2)) })
+        }
+        return out
+    }
+
+    /// Clair / Sombre (27/12/2026) : chaque thème clair a sa nuit, aussi lisible que le jour. Texte sur une couleur pleine : le fond.
+    func testEveryLightThemeHasAReadableNight() throws {
+        let nights = try nights()
+        XCTAssertEqual(Set(nights.keys), Set(try lightThemes().keys))
+        for (name, t) in nights {
+            let ink = try color(t["ink"]), canvas = try color(t["canvas"])
+            XCTAssertLessThan(luminance(canvas), 0.05, "\(name) : fond trop clair pour la nuit")
+            for bgName in ["canvas", "surface", "surfaceHigh"] {
+                let bg = try color(t[bgName])
+                for alpha in [0.96, 0.86, 0.78] {
+                    XCTAssertGreaterThanOrEqual(ratio(blend(ink, alpha, over: bg), bg), 4.5, "\(name) : texte à \(alpha) sur \(bgName)")
+                }
+                for tint in ["read", "annotate", "japanese", "ai", "cloud"] {
+                    XCTAssertGreaterThanOrEqual(ratio(try color(t[tint]), bg), 4.5, "\(name) : couleur \(tint) sur \(bgName)")
+                }
+            }
+        }
+    }
+
     private func color(_ hex: String?) throws -> RGB {
         let v = try XCTUnwrap(hex.flatMap { UInt32($0, radix: 16) })
         return RGB(r: Double((v >> 16) & 0xFF) / 255, g: Double((v >> 8) & 0xFF) / 255, b: Double(v & 0xFF) / 255)

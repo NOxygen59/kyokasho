@@ -337,6 +337,9 @@ struct Theme: Identifiable, Equatable {
 final class ThemeManager: ObservableObject {
     @Published private(set) var theme: Theme
     @Published private(set) var effectiveTheme: Theme
+    @Published private(set) var appearance = ThemeAppearance.stored
+    /// Nuit affichée. « Comme l'iPad » la change seulement sur un écran sans livre ni feuille (`applyAppearanceIfIdle`).
+    @Published private(set) var night = false
     @Published private var spacePalettes: [LibrarySpace: String] = [:]
     private var librarySpace: LibrarySpace
 
@@ -345,6 +348,16 @@ final class ThemeManager: ObservableObject {
 
     func paletteID(for space: LibrarySpace) -> String? { spacePalettes[space] }
     func theme(id: String) -> Theme { Theme.all.first { $0.id == id } ?? theme }
+
+    /// Un thème tel qu'il est montré : clair, ou dans sa version de nuit.
+    func shown(_ theme: Theme) -> Theme { night ? theme.atNight : theme }
+
+    func select(_ appearance: ThemeAppearance) {
+        UserDefaults.standard.set(appearance.rawValue, forKey: ThemeAppearance.key)
+        self.appearance = appearance
+        night = appearance.isNight
+        refreshEffectiveTheme()
+    }
 
     func selectPalette(_ id: String?, for space: LibrarySpace) {
         guard PersonalPadLibrary.isAvailable else { return }
@@ -375,11 +388,13 @@ final class ThemeManager: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var textSizeRetry: Timer?
 
+    /// Aussi pour « Comme l'iPad » : l'apparence d'iOS relue au retour dans l'app, appliquée sur le même écran libre.
     private func applyTextSizeIfIdle() {
         // Un seul minuteur à la fois : chaque appel (notification, retour dans l'app, minuteur) annule le précédent.
         textSizeRetry?.invalidate()
         textSizeRetry = nil
-        guard textSizePending, documentSpace == nil else { return }
+        let night = appearance.isNight
+        guard textSizePending || night != self.night, documentSpace == nil else { return }
         // Feuille ouverte : aucune notification commune à leur fermeture ; on revient voir chaque seconde, et
         // seulement tant qu'une taille attend (revue Codex, passage 2 : Notes fermée, tailles mélangées sinon).
         guard !Self.sheetPresented else {
@@ -389,6 +404,10 @@ final class ThemeManager: ObservableObject {
             return
         }
         textSizePending = false
+        if night != self.night {
+            self.night = night
+            refreshEffectiveTheme()
+        }
         applyAppearance()
     }
 
@@ -402,7 +421,7 @@ final class ThemeManager: ObservableObject {
         let id = LibrarySpace.effectivePaletteID(general: theme.id, overrides: spacePalettes,
                                                 library: librarySpace, document: documentSpace,
                                                 available: Self.paletteIDs, enabled: PersonalPadLibrary.isAvailable)
-        let next = Theme.all.first { $0.id == id } ?? theme
+        let next = shown(Theme.all.first { $0.id == id } ?? theme)
         if Theme.current != next { ThemeArt.clear() }
         Theme.current = next
         if next != effectiveTheme { effectiveTheme = next }
@@ -425,11 +444,11 @@ final class ThemeManager: ObservableObject {
     var appearanceRevision: String {
         let spaces = LibrarySpace.allCases.map { $0.rawValue + "=" + (spacePalettes[$0] ?? "") }.joined(separator: ",")
         // La taille de texte d'iOS en fait partie : `Atelier.font` la lit à la construction des vues (P-2).
-        return theme.id + "|" + spaces + "|" + Atelier.textSizeCategory.rawValue
+        return theme.id + "|" + spaces + "|" + Atelier.textSizeCategory.rawValue + (night ? "|nuit" : "")
     }
 
     /// Thème réellement affiché : change aussi quand on passe d'un espace à l'autre (`themeRevision`).
-    var effectiveRevision: String { effectiveTheme.id }
+    var effectiveRevision: String { effectiveTheme.id + (night ? "|nuit" : "") }
     /// Apparence appliquée à toute l'app : identité de la racine, mise à jour seulement à la fermeture des Réglages
     /// (`applyAppearance`). Les couleurs sont lues dans des valeurs globales que SwiftUI ne surveille pas : seule une
     /// reconstruction garantit que toutes les vues, UIKit et pages web comprises, prennent la nouvelle apparence ;
@@ -447,6 +466,7 @@ final class ThemeManager: ObservableObject {
         let theme = Theme.all.first { $0.id == id } ?? .koi
         self.theme = theme
         effectiveTheme = theme
+        night = ThemeAppearance.stored.isNight
         librarySpace = UserDefaults.standard.string(forKey: LibrarySpace.storageKey)
             .flatMap(LibrarySpace.init(rawValue:)) ?? .study
         if PersonalPadLibrary.isAvailable {
@@ -524,6 +544,7 @@ struct ThemePickerView: View {
                         .foregroundStyle(Atelier.textPrimary)
                     Text("Un thème change tout : couleurs, formes, titres et décor. Les pages du manuel ne changent jamais.")
                         .font(.subheadline).foregroundStyle(Atelier.textSecondary)
+                    ThemeAppearancePicker().padding(.top, 8)
                     Toggle("Motifs de fond", isOn: $patternsEnabled)
                         .font(.subheadline).tint(Atelier.Tint.read).padding(.top, 8)
                     Toggle("Décor autour des pages", isOn: $readerDecor)
@@ -543,11 +564,11 @@ struct ThemePickerView: View {
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 14)], spacing: 14) {
                     if editsManga {
-                        card(themes.theme, title: String(localized: "Comme toute l'app"),
+                        card(themes.shown(themes.theme), title: String(localized: "Comme toute l'app"),
                              selected: themes.paletteID(for: .manga) == nil) { themes.selectPalette(nil, for: .manga) }
                     }
                     ForEach(Theme.all) { theme in
-                        card(theme, title: theme.name,
+                        card(themes.shown(theme), title: theme.name,
                              selected: (editsManga ? themes.paletteID(for: .manga) : themes.theme.id) == theme.id) {
                             if editsManga { themes.selectPalette(theme.id, for: .manga) } else { themes.select(theme) }
                         }

@@ -43,8 +43,9 @@ final class GrammarCardTests: XCTestCase {
 
     func testSentenceChangesAtEachReview() throws {
         let store = try ReviewStore.inMemory()
-        let fields = GrammarCard.fields(title: "〜ので", meaning: "comme", construction: "phrase + ので", explanation: "e", trap: "p",
+        let fields = GrammarCard.fields(title: "〜ので", meaning: "comme", construction: "V~~ます~~ + ので", explanation: "e", trap: "p",
                                         sentences: [.init(ja: "A<b>ので</b>", translation: "a"), .init(ja: "B<b>ので</b>", translation: "b")])
+        XCTAssertEqual(fields["Construction"], "V<s>ます</s> + ので", "La partie qui tombe est barrée, jamais entourée de ~~")
         var point = try card(GrammarCard.key("node"), store, fields: fields)
         XCTAssertEqual(GrammarCard.shown(point)["Traduction"], "a")
         point.reps = 1

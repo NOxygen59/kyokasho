@@ -6,10 +6,14 @@ import SwiftUI
 
 /// Couleurs et polices de « Corbeau » : papier, encre, rouge de timbre ; capitales larges et très grasses.
 enum Corbeau {
-    static let paper = Color(hex: 0xE8E4DC)
-    static let ink = Color(hex: 0x0E0E0E)
-    static let red = Color(hex: 0xB3141B)
-    static let light = Color(hex: 0xF8F5F1)
+    static var paper: Color { .day(0xE8E4DC, night: 0x141210) }
+    static var ink: Color { .day(0x0E0E0E, night: 0xF1ECE6) }
+    static var red: Color { .day(0xB3141B, night: 0x8F1218) }
+    static var light: Color { .day(0xF8F5F1, night: 0xF1ECE6) }
+    /// La nuit, l'encre devient claire : le grand bloc noir garde son fond sombre, le rouge des chiffres s'éclaircit.
+    static var block: Color { .day(0x0E0E0E, night: 0x2B2623) }
+    static var mark: Color { .day(0xB3141B, night: 0xFF7C78) }
+    static var onInk: Color { .day(0xF8F5F1, night: 0x141210) }
     /// Largeur de la colonne fixe de gauche, en paysage.
     static let side: CGFloat = 384
 
@@ -19,15 +23,15 @@ enum Corbeau {
 }
 
 extension HomeSkin {
-    static let corbeau = HomeSkin(
+    static var corbeau: HomeSkin { HomeSkin(
         ink: Corbeau.ink, secondary: Corbeau.ink.opacity(0.7),
         selectedFill: LinearGradient(colors: [Corbeau.ink], startPoint: .top, endPoint: .bottom),
-        selectedInk: Corbeau.light, badge: Corbeau.red,
+        selectedInk: Corbeau.onInk, badge: Corbeau.mark,
         panel: LinearGradient(colors: [Corbeau.paper], startPoint: .top, endPoint: .bottom),
         edge: LinearGradient(colors: [Corbeau.ink], startPoint: .top, endPoint: .bottom),
-        progress: LinearGradient(colors: [Corbeau.red], startPoint: .leading, endPoint: .trailing),
-        track: Color(hex: 0xD6D1C8), radius: 0, coverRadius: 0,
-        commandFont: LiningFont.lining("HelveticaNeue-Bold", size: 15))
+        progress: LinearGradient(colors: [Corbeau.mark], startPoint: .leading, endPoint: .trailing),
+        track: Color.day(0xD6D1C8, night: 0x3A332F), radius: 0, coverRadius: 0,
+        commandFont: LiningFont.lining("HelveticaNeue-Bold", size: 15)) }
 }
 
 /// Image posée avec une ombre pleine décalée, de sa propre silhouette (le `drop-shadow` de la maquette).
@@ -68,7 +72,7 @@ struct CorbeauPanel: View {
         }
         .padding(.horizontal, 36).padding(.vertical, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        .background(Corbeau.ink)
+        .background(Corbeau.block)
     }
 
     private func review(_ count: Int) -> some View {
@@ -117,7 +121,7 @@ struct CorbeauSide: View {
         if content.monitor {
             ResourceMonitorPanel(fillsWidth: true, embedded: true, showsActivities: model.openDocumentId == nil, onArt: true, activitiesHeight: 64)
                 .homePanel(.corbeau, radius: 0).frame(width: 344)
-                .background(Corbeau.ink.offset(x: 6, y: 6)).transition(.opacity)
+                .background(Corbeau.block.offset(x: 6, y: 6)).transition(.opacity)
         }
     }
 }
@@ -166,12 +170,12 @@ struct CorbeauHeader: View {
         if content.monitor {
             ResourceMonitorPanel(fillsWidth: true, embedded: true, showsActivities: model.openDocumentId == nil, onArt: true, activitiesHeight: 64)
                 .homePanel(skin, radius: 0).frame(width: 344)
-                .background(Corbeau.ink.offset(x: 6, y: 6)).transition(.opacity)
+                .background(Corbeau.block.offset(x: 6, y: 6)).transition(.opacity)
         }
     }
 
     private var title: some View {
-        Text(verbatim: String(localized: "Bibliothèque").uppercased()).font(Corbeau.wide(hasSide ? 82 : 66)).foregroundStyle(Corbeau.red)
+        Text(verbatim: String(localized: "Bibliothèque").uppercased()).font(Corbeau.wide(hasSide ? 82 : 66)).foregroundStyle(Corbeau.mark)
             .lineLimit(1).minimumScaleFactor(0.4).accessibilityAddTraits(.isHeader)
     }
 
@@ -186,7 +190,7 @@ struct CorbeauStamps: View {
     let width: CGFloat
     var body: some View {
         VStack(spacing: 0) {
-            StampImage(file: "corbeau-corbeau.png", width: width, shadow: Corbeau.ink)
+            StampImage(file: "corbeau-corbeau.png", width: width, shadow: Corbeau.block)
             StampImage(file: "corbeau-oiseau.png", width: width, shadow: Corbeau.red).padding(.top, -10)
         }
         .padding(.top, 10)
@@ -198,7 +202,7 @@ struct CorbeauRow: View {
     let document: LibraryDocument
     let image: UIImage?
     let index: Int
-    private var tint: Color { index == 0 ? Corbeau.red : Corbeau.ink }
+    private var tint: Color { index == 0 ? Corbeau.mark : Corbeau.ink }
 
     var body: some View {
         HStack(alignment: .center, spacing: 0) {
@@ -220,7 +224,7 @@ struct CorbeauRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 10) {
-                Rectangle().fill(Color(hex: 0xD6D1C8)).frame(width: 122, height: 8)
+                Rectangle().fill(Color.day(0xD6D1C8, night: 0x3A332F)).frame(width: 122, height: 8)
                     .overlay(alignment: .leading) { Rectangle().fill(tint).frame(width: max(4, 122 * document.readingProgress)) }
                 Text(verbatim: "\(document.pageLabel(document.lastPageIndex))/\(document.pageLabel(document.pageCount - 1))")
                     .font(Atelier.font(12, weight: .semibold).monospacedDigit()).foregroundStyle(Corbeau.ink).frame(minWidth: 44, alignment: .leading)
@@ -234,7 +238,7 @@ struct CorbeauRow: View {
         .overlay(alignment: .bottomTrailing) {
             if document.driveFileId != nil {
                 Image(systemName: "externaldrive.badge.icloud").font(Atelier.font(11, weight: .bold)).padding(5)
-                    .foregroundStyle(Corbeau.light).background(Atelier.Tint.cloud, in: Circle()).padding(6)
+                    .foregroundStyle(Corbeau.onInk).background(Atelier.Tint.cloud, in: Circle()).padding(6)
             }
         }
         .contentShape(Rectangle())

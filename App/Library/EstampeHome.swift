@@ -6,13 +6,13 @@ import SwiftUI
 
 /// Couleurs et polices d'« Estampe » : papier crème, encre verte, bleu de Prusse, sceau rouille ; Cochin et Mincho.
 enum Estampe {
-    static let paper = Color(hex: 0xF3E9D2)
-    static let rail = Color(hex: 0xFAF4E3)
-    static let ink = Color(hex: 0x1F2A2B)
-    static let blue = Color(hex: 0x1F4E79)
-    static let rust = Color(hex: 0x9E3418)
-    static let sun = Color(hex: 0xC4552F)
-    static let light = Color(hex: 0xFAF5E6)
+    static var paper: Color { .day(0xF3E9D2, night: 0x171C1E) }
+    static var rail: Color { .day(0xFAF4E3, night: 0x20272A) }
+    static var ink: Color { .day(0x1F2A2B, night: 0xEFE6CF) }
+    static var blue: Color { .day(0x1F4E79, night: 0x8DBBE0) }
+    static var rust: Color { .day(0x9E3418, night: 0xEE9A7C) }
+    static var sun: Color { .day(0xC4552F, night: 0xA8482A) }
+    static var light: Color { .day(0xFAF5E6, night: 0x20272A) }
     /// Colonne fixe de gauche, dans les deux orientations.
     static let side: CGFloat = 148
     /// Timbres accrochés au-dessus des couvertures, tour à tour.
@@ -26,15 +26,15 @@ enum Estampe {
 }
 
 extension HomeSkin {
-    static let estampe = HomeSkin(
+    static var estampe: HomeSkin { HomeSkin(
         ink: Estampe.ink, secondary: Estampe.ink.opacity(0.75),
         selectedFill: LinearGradient(colors: [Estampe.blue], startPoint: .top, endPoint: .bottom),
         selectedInk: Estampe.light, badge: Estampe.rust,
         panel: LinearGradient(colors: [Estampe.light], startPoint: .top, endPoint: .bottom),
         edge: LinearGradient(colors: [Estampe.ink.opacity(0.8)], startPoint: .top, endPoint: .bottom),
         progress: LinearGradient(colors: [Estampe.blue], startPoint: .leading, endPoint: .trailing),
-        track: Color(hex: 0xE5DABC), radius: 0, coverRadius: 0,
-        commandFont: Estampe.cochin(17))
+        track: .day(0xE5DABC, night: 0x2D3639), radius: 0, coverRadius: 0,
+        commandFont: Estampe.cochin(17)) }
 }
 
 /// Image d'estampe posée, avec son ombre bleutée ; rien si l'image manque.

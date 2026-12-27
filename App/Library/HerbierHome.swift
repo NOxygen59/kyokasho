@@ -6,12 +6,12 @@ import SwiftUI
 
 /// Couleurs et polices d'« Herbier » : papier moucheté, bleu de planche, encre marine, vert de tige ; Rockwell.
 enum Herbier {
-    static let paper = Color(hex: 0xF2F1EA)
-    static let plate = Color(hex: 0xFFFFFF)
-    static let blue = Color(hex: 0x1450B0)
-    static let navy = Color(hex: 0x13203A)
-    static let green = Color(hex: 0x2B6A24)
-    static let red = Color(hex: 0xB4231B)
+    static var paper: Color { .day(0xF2F1EA, night: 0x101626) }
+    static var plate: Color { .day(0xFFFFFF, night: 0x182036) }
+    static var blue: Color { .day(0x1450B0, night: 0x8CB4F8) }
+    static var navy: Color { .day(0x13203A, night: 0xF0EFE6) }
+    static var green: Color { .day(0x2B6A24, night: 0x8CCB80) }
+    static var red: Color { .day(0xB4231B, night: 0xF59B92) }
     /// Planches posées au-dessus des couvertures, tour à tour.
     static let plates = ["herbier-pomme.png", "herbier-saule.png", "herbier-fleurs.png", "herbier-iris.png", "herbier-feuille.png"]
 
@@ -19,14 +19,14 @@ enum Herbier {
 }
 
 extension HomeSkin {
-    static let herbier = HomeSkin(
+    static var herbier: HomeSkin { HomeSkin(
         ink: Herbier.navy, secondary: Herbier.navy.opacity(0.8),
         selectedFill: LinearGradient(colors: [Herbier.blue], startPoint: .top, endPoint: .bottom),
         selectedInk: Herbier.plate, badge: Herbier.red,
         panel: LinearGradient(colors: [Herbier.plate], startPoint: .top, endPoint: .bottom),
         edge: LinearGradient(colors: [Herbier.navy], startPoint: .top, endPoint: .bottom),
         progress: LinearGradient(colors: [Herbier.green], startPoint: .leading, endPoint: .trailing),
-        track: Color(hex: 0xE4E6DA), radius: 4, coverRadius: 0)
+        track: .day(0xE4E6DA, night: 0x243050), radius: 4, coverRadius: 0) }
 }
 
 /// Planche posée, avec son ombre bleutée ; rien si l'image manque.
@@ -266,7 +266,7 @@ struct HerbierDock: View {
                                                 selectedInk: Herbier.plate, badge: Herbier.red, panel: HomeSkin.herbier.panel,
                                                 edge: HomeSkin.herbier.edge,
                                                 progress: LinearGradient(colors: [Herbier.blue], startPoint: .leading, endPoint: .trailing),
-                                                track: Color(hex: 0xE4E6DA), radius: 4, coverRadius: 0),
+                                                track: .day(0xE4E6DA, night: 0x243050), radius: 4, coverRadius: 0),
                                  value: document.readingProgress, height: 8)
                 Spacer(minLength: 4)
                 HStack(spacing: 10) {

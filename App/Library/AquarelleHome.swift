@@ -6,9 +6,9 @@ import SwiftUI
 
 /// Couleurs et polices d'« Aquarelle » : papier gris clair, encre verte, Baskerville.
 enum Aquarelle {
-    static let paper = Color(hex: 0xE3E4E0)
-    static let ink = Color(hex: 0x20261F)
-    static let green = Color(hex: 0x3F5E30)
+    static var paper: Color { .day(0xE3E4E0, night: 0x141A14) }
+    static var ink: Color { .day(0x20261F, night: 0xE6EAE0) }
+    static var green: Color { .day(0x3F5E30, night: 0xA9CB96) }
     /// Couleur d'un masque : seule son opacité compte.
     static let opaque = Color(hex: 0x000000)
 
@@ -18,36 +18,44 @@ enum Aquarelle {
 }
 
 extension HomeSkin {
-    static let aquarelle = HomeSkin(
+    static var aquarelle: HomeSkin { HomeSkin(
         ink: Aquarelle.ink, secondary: Aquarelle.ink.opacity(0.82),
         selectedFill: LinearGradient(colors: [Aquarelle.green], startPoint: .top, endPoint: .bottom),
-        selectedInk: Aquarelle.paper, badge: Color(hex: 0x8E3A2A),
-        panel: LinearGradient(colors: [Color(hex: 0xFFFFFF).opacity(0.55)], startPoint: .top, endPoint: .bottom),
+        selectedInk: Aquarelle.paper, badge: .day(0x8E3A2A, night: 0xEB9C8B),
+        panel: LinearGradient(colors: [Color.day(0xFFFFFF, night: 0x2A342A).opacity(0.55)], startPoint: .top, endPoint: .bottom),
         edge: LinearGradient(colors: [Aquarelle.ink.opacity(0.18)], startPoint: .top, endPoint: .bottom),
         progress: LinearGradient(colors: [Aquarelle.green], startPoint: .leading, endPoint: .trailing),
         track: Aquarelle.ink.opacity(0.14), radius: 22, coverRadius: 0,
-        commandFont: Aquarelle.serif(16))
+        commandFont: Aquarelle.serif(16)) }
 }
 
-/// Fond d'« Aquarelle » : l'arbre à droite et le viaduc en bas, fondus dans le papier (multiplication).
+/// Fond d'« Aquarelle » : l'arbre à droite et le viaduc en bas, fondus dans le papier (multiplication). La nuit, le même dessin en
+/// négatif, traits clairs sur le papier sombre (addition) ; la teinte retournée de 180° garde ses verts.
 struct AquarelleBackdrop: View {
+    private var day: Bool { Theme.current.isLight }
+
+    @ViewBuilder private func drawing(_ image: UIImage) -> some View {
+        if day { Image(uiImage: image).resizable() }
+        else { Image(uiImage: image).resizable().colorInvert().hueRotation(.degrees(180)).brightness(-0.13).opacity(0.6) }
+    }
+
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, tree = min(880, w * 0.86)
             ZStack(alignment: .topLeading) {
                 Aquarelle.paper
                 if let image = ThemeArt.image("aquarelle-viaduc.jpg", width: 800) {
-                    Image(uiImage: image).resizable().frame(width: w, height: w * 0.37)
+                    drawing(image).frame(width: w, height: w * 0.37)
                         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: Aquarelle.opaque, location: 0.4)],
                                              startPoint: .top, endPoint: .bottom))
-                        .blendMode(.multiply)
+                        .blendMode(day ? .multiply : .screen)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }
                 if let image = ThemeArt.image("aquarelle-arbre2.jpg", width: 442) {
-                    Image(uiImage: image).resizable().frame(width: tree, height: tree * 0.93)
+                    drawing(image).frame(width: tree, height: tree * 0.93)
                         .mask(RadialGradient(stops: [.init(color: Aquarelle.opaque, location: 0.66), .init(color: .clear, location: 1)],
                                              center: .center, startRadius: 0, endRadius: tree * 0.58))
-                        .blendMode(.multiply)
+                        .blendMode(day ? .multiply : .screen)
                         .offset(x: w - tree * 0.92, y: w >= 1180 ? 40 : -10)
                 }
             }
