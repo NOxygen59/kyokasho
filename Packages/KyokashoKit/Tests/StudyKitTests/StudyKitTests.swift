@@ -86,7 +86,7 @@ final class StudyKitTests: XCTestCase {
 
         JLPTsensei.com
 
-        Page 3
+        Page 3 of 540
         """,
         4: "3. 泊まるつもりで荷物を持った。\n\nとまるつもりでにもつをもった。\nI brought my bags to stay.\n\n## 4. 泳ぐつもりで海へ来た。\n\nおよぐつもりでうみへきた。\nI came to the sea to swim.\n\n5. 休むつもりで早く帰った。\n休むつもりで早く帰った。\nI went home early to rest.",
         // L'IA a oublié le # d'un titre d'une lettre.

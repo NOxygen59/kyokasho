@@ -243,7 +243,7 @@ private struct ExamSetupView: StudyPage {
         let source = StudyExams.Pool(known: pool.known, asked: isExam ? pool.reserved : trainingPool), revision = library.shelf.revision
         making = Task {
             defer { making = nil }
-            let made = await StudyExams.questions(wanted, from: source, dictionary)
+            let made = await StudyExams.questions(wanted, isFilled: !isExam, from: source, dictionary)
             guard !Task.isCancelled else { return }
             // Une phrase corrigée ou écartée pendant ce temps est peut-être dans ces questions.
             guard library.shelf.revision == revision else { message = String(localized: "Ta base vient de changer : relance l'examen."); return }

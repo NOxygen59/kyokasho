@@ -58,13 +58,14 @@ public struct ExamBuilder {
     }
 
     /// Autant de questions que demandé, ou moins si la base n'en a pas assez. Chaque phrase sert une fois ; les jamais posées
-    /// d'abord, puis les plus anciennes.
-    public func questions(_ wanted: [ExamPart: Int], from pool: [ExamSentence], asked: [String: Date] = [:], using random: inout some RandomNumberGenerator) -> [ExamQuestion] {
+    /// d'abord, puis les plus anciennes. `isFilled` : une partie sans phrase laisse ses questions aux autres.
+    public func questions(_ wanted: [ExamPart: Int], isFilled: Bool = false, from pool: [ExamSentence], asked: [String: Date] = [:], using random: inout some RandomNumberGenerator) -> [ExamQuestion] {
         var left = pool.shuffled(using: &random).sorted { asked[$0.key] ?? .distantPast < asked[$1.key] ?? .distantPast }
-        var out: [ExamPart: [ExamQuestion]] = [:], open = ExamPart.allCases.filter { wanted[$0, default: 0] > 0 }
+        var out: [ExamPart: [ExamQuestion]] = [:], able = ExamPart.allCases.filter { wanted[$0, default: 0] > 0 }, open = able
+        var missing = wanted.values.reduce(0, +)
         // Une question par partie, à tour de rôle : une base trop petite donne un examen plus court, pas une partie vide.
-        while !open.isEmpty {
-            for part in open {
+        while !open.isEmpty, missing > 0 {
+            for part in open where missing > 0 {
                 var made: ExamQuestion?
                 for index in left.indices {
                     if let question = question(part, left[index], using: &random) {
@@ -73,9 +74,13 @@ public struct ExamBuilder {
                         break
                     }
                 }
-                if let made { out[part, default: []].append(made) }
-                if made == nil || out[part, default: []].count == wanted[part] { open.removeAll { $0 == part } }
+                if let made {
+                    out[part, default: []].append(made)
+                    missing -= 1
+                } else { able.removeAll { $0 == part } }
             }
+            open = able.filter { out[$0, default: []].count < wanted[$0, default: 0] }
+            if open.isEmpty, isFilled { open = able }
         }
         return ExamPart.allCases.flatMap { out[$0] ?? [] }
     }

@@ -11,12 +11,12 @@ enum StudyExams {
     /// Phrases du niveau, et celles qui peuvent être posées.
     struct Pool: Sendable { let known, asked: [ExamSentence] }
 
-    static func questions(_ wanted: [ExamPart: Int], from pool: Pool, _ dictionary: DictionaryModel) async -> [ExamQuestion] {
+    static func questions(_ wanted: [ExamPart: Int], isFilled: Bool = false, from pool: Pool, _ dictionary: DictionaryModel) async -> [ExamQuestion] {
         let journey = DiagnosticJourney(.revision, "etude_examen"), progress = StudyLibrary.shared.progress
         let lookups = await StudyWords.shared.examLookups(dictionary)
         let made = await Task.detached(priority: .userInitiated) { () -> [ExamQuestion] in
             var random = SystemRandomNumberGenerator()
-            return ExamBuilder(known: pool.known, lookups: lookups, alsoRight: progress.alsoRight).questions(wanted, from: pool.asked, asked: progress.asked, using: &random)
+            return ExamBuilder(known: pool.known, lookups: lookups, alsoRight: progress.alsoRight).questions(wanted, isFilled: isFilled, from: pool.asked, asked: progress.asked, using: &random)
         }.value
         if made.isEmpty { _ = journey.refuse("etude_examen", cause: .introuvable) } else { _ = journey.succeed("etude_examen") }
         return made

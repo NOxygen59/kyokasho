@@ -227,7 +227,7 @@ enum LessonPages {
     }
 
     private static func isFooter(_ line: String) -> Bool {
-        line == "-" || line.hasPrefix("JLPTsensei") || line.range(of: "^Page \\d+$", options: .regularExpression) != nil || line.contains("Practice writing your own")
+        line == "-" || line.hasPrefix("JLPTsensei") || line.range(of: "^Page \\d+( of \\d+)?$", options: .regularExpression) != nil || line.contains("Practice writing your own")
     }
 
     /// Une remarque du manuel. La ligne qui répète le titre et le sens n'en est pas une, ni la lecture en lettres latines d'un exemple

@@ -103,8 +103,10 @@ final class StudyWords: ObservableObject {
     /// Lecture et premier sens, pour une pilule ; d'après le livre si les dictionnaires n'ont pas ce mot.
     func short(_ base: String) -> String {
         guard let word = words[base] ?? StudyLibrary.shared.word(base).map({ Word(reading: $0.reading, meaning: $0.meaning) }) else { return "" }
-        let meaning = word.meaning.split(whereSeparator: { ",;，；".contains($0) }).first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
-        return [word.reading == base ? "" : word.reading, String(meaning.prefix(28))].filter { !$0.isEmpty }.joined(separator: " · ")
+        // Une précision entre parenthèses ne tient pas dans une pilule ; un sens qui n'est que cela reste entier.
+        let bare = word.meaning.replacingOccurrences(of: "\\s*[(（][^)）]*[)）]", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        let meaning = (bare.isEmpty ? word.meaning : bare).split(whereSeparator: { ",;，；".contains($0) }).first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
+        return [word.reading == base ? "" : word.reading, meaning.count > 28 ? meaning.prefix(27) + "…" : meaning].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     // MARK: - Cartes

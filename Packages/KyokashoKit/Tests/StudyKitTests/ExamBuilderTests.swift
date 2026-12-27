@@ -109,6 +109,8 @@ final class ExamBuilderTests: XCTestCase {
         let questions = builder.questions([.reading: 5, .word: 5, .form: 5], from: Array(Self.pool.prefix(4)), using: &random)
         XCTAssertEqual(questions.count, 4)
         XCTAssertFalse(questions.contains { $0.part == .reading }, "sans dictionnaire, pas de question de lecture")
+        XCTAssertEqual(builder.questions([.reading: 2, .form: 2], from: Self.pool, using: &random).count, 2)
+        XCTAssertEqual(builder.questions([.reading: 2, .form: 2], isFilled: true, from: Self.pool, using: &random).map(\.part), [.form, .form, .form, .form], "une partie sans phrase laisse ses questions aux autres")
         XCTAssertEqual(builder.capacity(of: Self.pool)[.reading], 0)
         XCTAssertEqual(builder.capacity(of: Self.pool)[.form], Self.pool.count)
     }
