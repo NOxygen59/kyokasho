@@ -89,7 +89,7 @@ struct ExamQuestionView: StudyPage {
             }
             .font(Atelier.font(17, weight: .bold)).padding(.horizontal, 16).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 58)
             .background(isMarked ? tint.opacity(isRight ? 0.08 : 0.18) : Atelier.surfaceHigh, in: shape)
-            .overlay { if isMarked { shape.strokeBorder(tint, lineWidth: isRight ? 2.5 : 1.5) } }
+            .overlay { if isMarked { shape.strokeBorder(tint, lineWidth: Atelier.border(isRight ? 2.5 : 1.5)) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

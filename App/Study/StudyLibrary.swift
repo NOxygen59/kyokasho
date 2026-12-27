@@ -18,6 +18,7 @@ final class ReservedSentences: @unchecked Sendable {
     private var texts: [String: ReservedText] = [:]
 
     func set(_ texts: [String: ReservedText]) { lock.withLock { self.texts = texts } }
+    func set(_ text: ReservedText, for id: String) { lock.withLock { texts[id] = text } }
 
     /// Le texte sans ces phrases. La page du manuel, elle, reste entière.
     static func hide(_ text: String, documentId: String, page: Int) -> String {
@@ -47,9 +48,18 @@ final class StudyLibrary: ObservableObject {
         fileprivate(set) var items: [String: [StudyItem]] = [:]
         fileprivate(set) var index: [String: StudyIndex] = [:]
         fileprivate(set) var places: [String: StudyItem] = [:]
+        /// Phrases que le livre ne confirme pas et que personne n'a encore regardées.
+        fileprivate(set) var toCheck: [(book: StudyBook, sentence: StudySentence)] = []
+        /// Par livre : phrases montrées dans le cours, et phrases à vérifier.
+        fileprivate(set) var counts: [String: (usable: Int, waiting: Int)] = [:]
+        /// Change avec le contenu, même si aucun nombre ne bouge.
+        fileprivate(set) var revision = UUID()
 
+        /// Les phrases gardées pour l'examen sont masquées avant tout le reste : la liste peut attendre une seconde, pas elles.
         nonisolated func rebuilt() -> Shelf {
             var shelf = self
+            ReservedSentences.shared.set(Dictionary(shelf.books.map { ($0.id, ReservedText($0, shelf.choices[$0.id] ?? StudyChoices())) }, uniquingKeysWith: { first, _ in first }))
+            shelf.revision = UUID()
             let link = LessonLink(GrammarBook.shared.points)
             var items: [String: [StudyItem]] = [:], linked: Set<String> = []
             shelf.books.sort { ($0.title, $0.id) < ($1.title, $1.id) }
@@ -66,6 +76,15 @@ final class StudyLibrary: ObservableObject {
             shelf.items = items
             shelf.places = Dictionary(items.values.flatMap { $0 }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             shelf.index = Dictionary(grouping: shelf.books, by: \.level).mapValues { StudyIndex($0.map { ($0, shelf.choices[$0.id] ?? StudyChoices()) }) }
+            shelf.toCheck = shelf.books.flatMap { book -> [(book: StudyBook, sentence: StudySentence)] in
+                let choices = shelf.choices[book.id] ?? StudyChoices()
+                return book.sentences.filter { [.doubtful, .incomplete].contains($0.state) && !choices.approved.contains($0.id) && !choices.rejected.contains($0.id) }.map { (book, $0) }
+            }
+            let waiting = Dictionary(grouping: shelf.toCheck, by: \.book.id).mapValues(\.count)
+            shelf.counts = Dictionary(shelf.books.map { book in
+                let choices = shelf.choices[book.id] ?? StudyChoices()
+                return (book.id, (book.sentences.filter { book.isUsable($0, choices) }.count, waiting[book.id] ?? 0))
+            }, uniquingKeysWith: { first, _ in first })
             return shelf
         }
     }
@@ -92,29 +111,37 @@ final class StudyLibrary: ObservableObject {
     @Published var shownAttempt: UUID?
 
     private var loading: Task<Void, Never>?
+    /// Dernier travail demandé sur le kit.
+    private var last: Task<Void, Never>?
+    /// Le suivi change aussi sur le disque (import, livre renommé) : il attend en mémoire, puis les deux sont réunis.
+    private var isProgressHeld = false
+    /// Les dernières réponses de l'examen ne sont qu'en mémoire.
+    private var isDraftUnsaved = false
     private var refreshing: Task<Void, Never>?
     /// Date du dossier de lectures IA de chaque livre à son dernier contrôle : un livre inchangé n'est pas rouvert.
     private var checked: [String: Date] = [:]
-    private static let progressFile = "suivi.json"
+    private static let progressFile = "suivi.json", draftFile = "en-cours.json"
+
+    /// Un seul travail à la fois sur le kit, de la lecture de l'étagère à sa publication : une relecture ne défait jamais une correction.
+    private func enqueue<Value: Sendable>(_ work: @escaping @MainActor () async -> Value) -> Task<Value, Never> {
+        let previous = last
+        let task = Task { await previous?.value; return await work() }
+        last = Task { _ = await task.value }
+        return task
+    }
 
     // MARK: - Ouvrir
 
     /// Lit le kit une fois. Au lancement : les phrases gardées pour l'examen doivent être masquées partout dès le premier mot cherché.
     func load() async {
         if let loading { return await loading.value }
-        let task = Task { await readFolder() }
+        let task = enqueue { await self.readFolder() }
         loading = task
         await task.value
     }
 
-    /// Le kit a changé sans passer par ce modèle (import, livre renommé).
-    private func reload() async {
-        await loading?.value
-        loading = nil
-        await load()
-    }
-
-    private func readFolder() async {
+    /// `adapting` : ce qui a été fait dans l'app pendant que le kit changeait sur le disque, à réunir avec lui.
+    private func readFolder(adapting: ((StudyProgress) -> StudyProgress)? = nil) async {
         typealias Read = (shelf: Shelf, damaged: [(String, Error)])
         let read = await Task.detached(priority: .userInitiated) { () -> Read in
             var out: Read = (Shelf(), [])
@@ -132,27 +159,25 @@ final class StudyLibrary: ObservableObject {
         }.value
         damaged = Set(read.damaged.map(\.0))
         for (id, error) in read.damaged { Diagnostics.failure("etude_livre_lecture", zone: .revision, error: error, documentId: id.isEmpty ? nil : id, once: true) }
-        show(read.shelf)
-        do { progress = try Self.folder.progress() } catch {
+        shelf = read.shelf
+        do {
+            let disk = try Self.folder.progress()
+            progress = adapting.map { disk.merging($0(progress)) } ?? disk
+        } catch {
             damaged.insert(Self.progressFile)
             Diagnostics.failure("etude_suivi_lecture", zone: .revision, error: error, documentId: nil, once: true)
         }
         do {
             attempts = try Self.folder.attempts { Diagnostics.failure("etude_examens_lecture", zone: .revision, error: $0, documentId: nil, once: true) }
-            draft = try Self.folder.draft()
         } catch { Diagnostics.failure("etude_examens_lecture", zone: .revision, error: error, documentId: nil, once: true) }
+        guard !isDraftUnsaved else { return }
+        do { draft = try Self.folder.draft() } catch {
+            damaged.insert(Self.draftFile)
+            Diagnostics.failure("etude_examens_lecture", zone: .revision, error: error, documentId: nil, once: true)
+        }
     }
 
-    private func show(_ shelf: Shelf) {
-        ReservedSentences.shared.set(Dictionary(uniqueKeysWithValues: shelf.books.map { ($0.id, ReservedText($0, shelf.choices[$0.id] ?? StudyChoices())) }))
-        self.shelf = shelf
-    }
-
-    private func rebuild(_ shelf: Shelf) async {
-        // Masquées avant tout le reste : la liste peut attendre une seconde, pas elles.
-        ReservedSentences.shared.set(Dictionary(uniqueKeysWithValues: shelf.books.map { ($0.id, ReservedText($0, shelf.choices[$0.id] ?? StudyChoices())) }))
-        show(await Task.detached(priority: .userInitiated) { shelf.rebuilt() }.value)
-    }
+    private func rebuild(_ shelf: Shelf) async { self.shelf = await Task.detached(priority: .userInitiated) { shelf.rebuilt() }.value }
 
     // MARK: - Lire les manuels
 
@@ -172,26 +197,37 @@ final class StudyLibrary: ObservableObject {
             do { try await Task.sleep(nanoseconds: 200_000_000) } catch { return } // seule erreur : l'annulation
         }
         let analyzer = MorphologyService.shared.mecab, trashed = app.trashedDocumentIds
-        var changed = shelf
         var isChanged = false
+        // Un livre à la fois : une correction faite pendant ce temps n'attend que lui.
         for document in app.documents where !trashed.contains(document.id) && !document.isInMangaSpace {
-            let id = document.id, title = document.title, kept = changed.books.first { $0.id == id }, last = checked[id]
-            if onlyNew, kept != nil { continue }
-            // Le même dossier, mais MeCab vient d'arriver : à relire quand même.
-            let isStale = kept.map { !$0.hasWords && analyzer != nil } ?? false
-            do {
-                let found = try await Task.detached(priority: .utility) { try Self.read(id, title: title, kept: kept, analyzer: analyzer, unless: isStale ? nil : last) { Task { @MainActor in self.isReading = true } } }.value
-                checked[id] = found.date
-                if found.book != nil { damaged.remove(id) } // relu depuis ses pages
-                guard let book = found.book else { continue }
-                changed.books.removeAll { $0.id == id }
-                changed.books.append(book.book)
-                changed.choices[id] = book.choices
-                isChanged = true
-            } catch { Diagnostics.failure("etude_livre_lecture", zone: .revision, error: error, documentId: id, once: true) }
+            let id = document.id, title = document.title
+            if onlyNew, book(id) != nil { continue }
+            if await enqueue({ await self.readBook(id, title: title, analyzer) }).value { isChanged = true }
         }
-        if isChanged { await rebuild(changed) }
+        if isChanged { await enqueue { await self.rebuild(self.shelf) }.value }
         isReading = false
+    }
+
+    /// Vrai : le livre a changé ; les listes se refont une fois tous les livres lus.
+    private func readBook(_ id: String, title: String, _ analyzer: MeCab?) async -> Bool {
+        let kept = book(id), last = checked[id]
+        // Le même dossier, mais MeCab vient d'arriver : à relire quand même.
+        let isStale = kept.map { !$0.hasWords && analyzer != nil } ?? false
+        do {
+            let found = try await Task.detached(priority: .utility) { try Self.read(id, title: title, kept: kept, analyzer: analyzer, unless: isStale ? nil : last) { Task { @MainActor in self.isReading = true } } }.value
+            checked[id] = found.date
+            guard let read = found.book else { return false }
+            damaged.remove(id) // relu depuis ses pages
+            var changed = shelf
+            changed.books.removeAll { $0.id == id }
+            changed.books.append(read.book)
+            changed.choices[id] = read.choices
+            shelf = changed
+            return true
+        } catch {
+            Diagnostics.failure("etude_livre_lecture", zone: .revision, error: error, documentId: id, once: true)
+            return false
+        }
     }
 
     /// Un manuel lu et rangé dans le kit ; `nil` si rien n'a changé.
@@ -205,7 +241,14 @@ final class StudyLibrary: ObservableObject {
         var pages: [Int: String] = [:]
         for page in try DocumentAITextStore.readPages(documentId: id) { pages[page] = try DocumentAITextStore.ovisReadForExport(documentId: id, page: page) }
         guard !pages.isEmpty else { return (date, nil) }
-        if var kept, kept.isCurrent(pages: ManualReader.fingerprints(pages), hasAnalyzer: analyzer != nil) {
+        let now = ManualReader.fingerprints(pages)
+        if var kept, kept.control > 0, kept.pages != now {
+            kept = kept.following(pages: now)
+            kept.title = title
+            try folder.save(kept)
+            return (date, (kept, try folder.choices(id)))
+        }
+        if var kept, kept.isCurrent(pages: now, hasAnalyzer: analyzer != nil) {
             guard kept.title != title else { return (date, nil) }
             kept.title = title
             try folder.save(kept)
@@ -221,6 +264,7 @@ final class StudyLibrary: ObservableObject {
             choices = book.reserving(choices)
             try folder.save(choices, for: id)
             try folder.save(book)
+            ReservedSentences.shared.set(ReservedText(book, choices), for: id)
             _ = journey.succeed("etude_livre")
             return (date, (book, choices))
         } catch {
@@ -231,10 +275,14 @@ final class StudyLibrary: ObservableObject {
 
     /// Le document a changé d'identifiant (pages ajoutées ou retirées) : son livre, ses choix et son suivi le suivent.
     func move(from old: String, to new: String) {
-        do { try Self.folder.move(from: old, to: new) } catch { Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: new) }
-        checked[old] = nil
-        checked[new] = nil
-        Task { await reload() }
+        _ = enqueue {
+            self.isProgressHeld = true
+            do { try await Task.detached(priority: .userInitiated) { try Self.folder.move(from: old, to: new) }.value } catch { Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: new) }
+            self.checked[old] = nil
+            self.checked[new] = nil
+            await self.readFolder { $0.renaming(old, to: new) }
+            self.releaseProgress()
+        }
     }
 
     // MARK: - Leçons
@@ -302,8 +350,13 @@ final class StudyLibrary: ObservableObject {
     private func update(_ change: (inout StudyProgress) -> Void) {
         change(&progress)
         // Illisible au départ : ce qui est fait aujourd'hui reste en mémoire, l'ancien fichier n'est pas écrasé.
-        guard !damaged.contains(Self.progressFile) else { return }
+        guard !isProgressHeld, !damaged.contains(Self.progressFile) else { return }
         do { try Self.folder.save(progress) } catch { Diagnostics.failure("etude_suivi_ecriture", zone: .revision, error: error, documentId: nil) }
+    }
+
+    private func releaseProgress() {
+        isProgressHeld = false
+        update { _ in }
     }
 
     // MARK: - Mots et kanjis
@@ -364,18 +417,31 @@ final class StudyLibrary: ObservableObject {
         }.value
     }
 
-    /// L'examen commencé, gardé à chaque réponse : l'app peut être fermée au milieu.
-    func keep(_ attempt: ExamAttempt?) {
+    /// L'examen commencé, gardé à chaque réponse : l'app peut être fermée au milieu. Faux : pas enregistré, les réponses ne sont qu'en mémoire.
+    @discardableResult
+    func keep(_ attempt: ExamAttempt?) -> Bool {
         draft = attempt
-        do { try Self.folder.saveDraft(attempt) } catch { Diagnostics.failure("etude_examen_ecriture", zone: .revision, error: error, documentId: nil, once: true) }
+        do {
+            // Un ancien examen illisible n'est pas écrasé : il est mis de côté.
+            if damaged.contains(Self.draftFile) { try Self.folder.setDraftAside() }
+            damaged.remove(Self.draftFile)
+            try Self.folder.saveDraft(attempt)
+            isDraftUnsaved = false
+        } catch {
+            isDraftUnsaved = true
+            Diagnostics.failure("etude_examen_ecriture", zone: .revision, error: error, documentId: nil, once: true)
+        }
+        return !isDraftUnsaved
     }
 
     /// Copie rendue, ou corrigée ensuite (« Ma réponse marchait aussi »). Faux : pas enregistrée.
     func save(_ attempt: ExamAttempt) -> Bool {
+        let journey = DiagnosticJourney(.revision, "etude_examen_remise")
         do { try Self.folder.save(attempt) } catch {
-            Diagnostics.failure("etude_examen_ecriture", zone: .revision, error: error, documentId: nil)
+            _ = journey.fail("etude_examen_ecriture", error)
             return false
         }
+        _ = journey.succeed("etude_examen_remise")
         if let index = attempts.firstIndex(where: { $0.id == attempt.id }) { attempts[index] = attempt } else { attempts.insert(attempt, at: 0) }
         let now = attempt.finished ?? Date()
         update { progress in
@@ -398,18 +464,16 @@ final class StudyLibrary: ObservableObject {
 
     enum Verdict { case good, corrected(ja: String, reading: String), rejected }
 
-    /// Phrases que le livre ne confirme pas et que personne n'a encore regardées.
-    var toCheck: [(book: StudyBook, sentence: StudySentence)] {
-        shelf.books.flatMap { book -> [(book: StudyBook, sentence: StudySentence)] in
-            let choices = choices(book.id)
-            return book.sentences.filter { [.doubtful, .incomplete].contains($0.state) && !choices.approved.contains($0.id) && !choices.rejected.contains($0.id) }.map { (book, $0) }
-        }
-    }
-
     /// Faux : pas enregistré, rien n'a changé.
     func settle(_ sentence: StudySentence, of id: String, _ verdict: Verdict) async -> Bool {
+        await enqueue { await self.settleNow(sentence, of: id, verdict) }.value
+    }
+
+    private func settleNow(_ sentence: StudySentence, of id: String, _ verdict: Verdict) async -> Bool {
         var changed = shelf
-        guard let place = changed.books.firstIndex(where: { $0.id == id }), let index = changed.books[place].sentences.firstIndex(where: { $0.id == sentence.id }) else { return false }
+        // Relue entre-temps : ce choix portait sur un autre texte, la liste montre déjà le nouveau.
+        guard let place = changed.books.firstIndex(where: { $0.id == id }), let index = changed.books[place].sentences.firstIndex(where: { $0.id == sentence.id }),
+              changed.books[place].sentences[index].ja == sentence.ja else { return true }
         var choices = choices(id)
         switch verdict {
         case .rejected: choices.rejected.insert(sentence.id)
@@ -420,7 +484,8 @@ final class StudyLibrary: ObservableObject {
             choices.corrected[sentence.id] = .init(original: choices.corrected[sentence.id]?.original ?? sentence.ja, ja: ja, reading: reading)
             choices.approved.insert(sentence.id)
             choices.reserved.remove(sentence.id)
-            changed.books[place].sentences[index] = ManualReader.checked(fixed, in: changed.books[place], tokens: MorphologyService.shared.mecab.map { $0.tokens })
+            let book = changed.books[place], analyzer = MorphologyService.shared.mecab, draft = fixed
+            changed.books[place].sentences[index] = await Task.detached(priority: .userInitiated) { ManualReader.checked(draft, in: book, tokens: analyzer.map { $0.tokens }) }.value
         }
         choices = changed.books[place].reserving(choices)
         do {
@@ -437,26 +502,33 @@ final class StudyLibrary: ObservableObject {
 
     /// Retire un manuel qui n'est plus dans la bibliothèque ; les cartes de révision restent.
     func remove(_ id: String) async -> Bool {
-        do { try Self.folder.remove(id) } catch {
-            Diagnostics.failure("etude_livre_retrait", zone: .revision, error: error, documentId: id)
-            return false
-        }
-        var changed = shelf
-        changed.books.removeAll { $0.id == id }
-        changed.choices[id] = nil
-        await rebuild(changed)
-        return true
+        await enqueue {
+            do { try Self.folder.remove(id) } catch {
+                Diagnostics.failure("etude_livre_retrait", zone: .revision, error: error, documentId: id)
+                return false
+            }
+            var changed = self.shelf
+            changed.books.removeAll { $0.id == id }
+            changed.choices[id] = nil
+            await self.rebuild(changed)
+            return true
+        }.value
     }
 
     /// Fichier `.zip` de toute la base, dans un dossier temporaire que l'appelant efface.
     func export() async throws -> URL {
         let journey = DiagnosticJourney(.export, "etude_export")
         do {
-            let url = try await Task.detached(priority: .userInitiated) { () throws -> URL in
-                let folder = try Self.temporaryFolder(), url = folder.appendingPathComponent("Ma base.zip")
-                try Self.folder.export(to: url)
-                return url
-            }.value
+            let url = try await enqueue {
+                await Task.detached(priority: .userInitiated) { () throws -> URL in
+                    let folder = try Self.temporaryFolder(), url = folder.appendingPathComponent("Ma base.zip")
+                    do { try Self.folder.export(to: url) } catch {
+                        Self.erase(folder)
+                        throw error
+                    }
+                    return url
+                }.result
+            }.value.get()
             _ = journey.succeed("etude_export")
             return url
         } catch {
@@ -467,17 +539,23 @@ final class StudyLibrary: ObservableObject {
 
     func add(_ archive: URL) async throws -> StudyFolder.Imported {
         let journey = DiagnosticJourney(.importation, "etude_import")
-        await refreshing?.value
+        let analyzer = MorphologyService.shared.mecab
         do {
-            let added = try await Task.detached(priority: .userInitiated) { () throws -> StudyFolder.Imported in
-                let isScoped = archive.startAccessingSecurityScopedResource()
-                defer { if isScoped { archive.stopAccessingSecurityScopedResource() } }
-                let work = try Self.temporaryFolder()
-                defer { Self.erase(work) }
-                return try Self.folder.add(contentsOf: archive, work: work) { Diagnostics.failure("etude_examens_lecture", zone: .revision, error: $0, documentId: nil, once: true) }
-            }.value
-            checked = [:]
-            await reload()
+            let added = try await enqueue {
+                self.isProgressHeld = true
+                let result = await Task.detached(priority: .userInitiated) { () throws -> StudyFolder.Imported in
+                    let isScoped = archive.startAccessingSecurityScopedResource()
+                    defer { if isScoped { archive.stopAccessingSecurityScopedResource() } }
+                    let work = try Self.temporaryFolder()
+                    defer { Self.erase(work) }
+                    return try Self.folder.add(contentsOf: archive, work: work, correcting: { ManualReader.applying($1, to: $0, tokens: analyzer.map { $0.tokens }) }) { Diagnostics.failure("etude_examens_lecture", zone: .revision, error: $0, documentId: nil, once: true) }
+                }.result
+                // Même interrompu, l'import a pu ajouter des livres.
+                self.checked = [:]
+                await self.readFolder { $0 }
+                self.releaseProgress()
+                return result
+            }.value.get()
             _ = journey.succeed("etude_import")
             return added
         } catch {

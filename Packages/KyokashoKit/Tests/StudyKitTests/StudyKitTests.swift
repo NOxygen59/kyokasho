@@ -184,6 +184,9 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(Self.book(4).reserving(first).reserved, first.reserved, "la leçon perd des phrases, pas ses réservées")
         var rejected = first
         rejected.rejected = [first.reserved.sorted()[0]]
+        var twice = book
+        twice.sentences += book.sentences.map { StudySentence(id: "z" + $0.id, lesson: "z", page: 1, ja: $0.ja, reading: $0.reading, translation: $0.translation, state: .sure) }
+        XCTAssertTrue(twice.reserving(StudyChoices()).reserved.isEmpty, "imprimée deux fois : elle resterait visible ailleurs")
         let next = book.reserving(rejected)
         XCTAssertEqual(next.reserved.count, 2)
         XCTAssertTrue(next.reserved.isDisjoint(with: next.rejected))
@@ -209,6 +212,10 @@ final class StudyKitTests: XCTestCase {
         let applied = ManualReader.applying(now, to: new, tokens: nil)
         XCTAssertEqual(applied.sentences.map(\.ja), ["犬", "猫", "鳥が飛んだ", "直した"], "la correction est remise")
         XCTAssertEqual(now.following(new, to: new), now, "une relecture sans changement ne change aucun choix")
+        // La phrase a changé de leçon : son texte, unique dans le livre, la retrouve.
+        let other = StudyBook(id: "b", title: "T", level: "N2", layout: "x", version: 1, hasWords: true, pages: [:], lessons: [],
+                              sentences: [StudySentence(id: "m#1", lesson: "m", page: 1, ja: "猫", reading: "", translation: "", state: .sure)])
+        XCTAssertEqual(choices.following(old, to: other).reserved, ["m#1", "l#4"])
     }
 
     func testCourseNeverShowsReserved() {
@@ -342,6 +349,49 @@ final class StudyKitTests: XCTestCase {
         try folder.move(from: "absent", to: "nouveau")
     }
 
+    /// Le même livre, lu autrement des deux côtés : un choix va à la phrase choisie, jamais à celle qui porte son numéro ici.
+    func testImportedChoicesFollowTheText() throws {
+        func book(_ texts: [String]) -> StudyBook {
+            StudyBook(id: "livre", title: "T", level: "N5", layout: "x", version: 1, hasWords: true, pages: [0: "a"], lessons: [],
+                      sentences: texts.enumerated().map { StudySentence(id: "l#\($0.offset + 1)", lesson: "l", page: 0, ja: $0.element, reading: "", translation: "", state: .plausible) })
+        }
+        let mine = StudyFolder(work.appendingPathComponent("a")), other = StudyFolder(work.appendingPathComponent("b"))
+        try mine.save(book(["猫", "犬"]))
+        try other.save(book(["鳥", "猫", "虫"]))
+        var choices = StudyChoices()
+        choices.approved = ["l#1", "l#2"]
+        try mine.save(choices, for: "livre")
+        let zip = work.appendingPathComponent("base.zip"), folder = work.appendingPathComponent("w")
+        try mine.export(to: zip)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        XCTAssertEqual(try other.add(contentsOf: zip, work: folder).merged, 1)
+        XCTAssertEqual(try other.choices("livre").approved, ["l#2"])
+    }
+
+    /// Un livre contrôlé sur le Mac remplace la lecture de l'app, garde les choix faits ici, et ne se relit plus.
+    func testControlledBookReplacesTheReading() throws {
+        func book(_ texts: [String], control: Int = 0) -> StudyBook {
+            StudyBook(id: "livre", title: "T", level: "N5", layout: "x", version: control > 0 ? 0 : StudyBook.readerVersion, hasWords: true, pages: [0: "a", 1: "b"], lessons: [],
+                      sentences: texts.enumerated().map { StudySentence(id: "l#\($0.offset + 1)", lesson: "l", page: 1, ja: $0.element, reading: "", translation: "", state: .sure) }, control: control)
+        }
+        let mac = StudyFolder(work.appendingPathComponent("a")), pad = StudyFolder(work.appendingPathComponent("b"))
+        try mac.save(book(["鳥", "猫", "虫"], control: 1))
+        try pad.save(book(["猫", "大"]))
+        var choices = StudyChoices()
+        choices.approved = ["l#1"]
+        try pad.save(choices, for: "livre")
+        let zip = work.appendingPathComponent("base.zip"), folder = work.appendingPathComponent("w")
+        try mac.export(to: zip)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        XCTAssertEqual(try pad.add(contentsOf: zip, work: folder).merged, 1)
+        let now = try pad.book("livre")
+        XCTAssertEqual(now.sentences.map(\.ja), ["鳥", "猫", "虫"])
+        XCTAssertEqual(try pad.choices("livre").approved, ["l#2"], "le choix suit sa phrase")
+        XCTAssertTrue(now.isCurrent(pages: [0: "a", 1: "b"], hasAnalyzer: true))
+        XCTAssertFalse(book(["猫"]).isCurrent(pages: [0: "b"], hasAnalyzer: true))
+        XCTAssertEqual(now.following(pages: [0: "z", 1: "a", 2: "b"]).sentences[0].page, 2, "une page ajoutée devant décale le livre")
+    }
+
     func testUnfinishedImportIsTakenUpAgain() throws {
         let mine = StudyFolder(work.appendingPathComponent("a")), other = StudyFolder(work.appendingPathComponent("b"))
         try mine.save(Self.book(5))
@@ -453,12 +503,20 @@ final class VocabularyPagesTests: XCTestCase {
         let entries = read("<table><tr><td>1<br>動</td><td>洗う<br>あら<br>to wash<br>洗</td><td>皿を洗います。<br>さら あら<br>I wash the dishes.<br>我洗盘子。</td></tr></table>")
         XCTAssertEqual([entries[0].kind, entries[0].word, entries[0].furigana, entries[0].meaning], ["動", "洗う", "あら", "to wash"])
         XCTAssertEqual(entries[0].translation, "I wash the dishes.")
+        XCTAssertEqual(read("<table><tr><td>1</td><td>れんしゅうくする〉</td><td>れんしゅうします。</td></tr></table>")[0].word, "れんしゅう〈する〉")
+        XCTAssertEqual(read("<table><tr><td>1</td><td>よくする</td><td>よくします。</td></tr></table>")[0].word, "よくする")
     }
 
     /// « 9 » lu pour 3, puis un numéro répété : chacun reprend sa place, sans décaler la suite.
     func testNumbersFollowEachOther() {
         let rows = zip([1, 2, 9, 4, 4, 5], ["ア", "イ", "ウ", "エ", "オ", "カ"]).map { "<tr><td>\($0)</td><td>\($1)ん</td><td>\($1)んです。</td></tr>" }.joined()
-        XCTAssertEqual(read("<table>\(rows)</table>").map { "\($0.number)/\($0.rank)" }, ["1/0", "2/0", "3/0", "4/0", "4/100", "5/0"].sorted { _, _ in false })
+        XCTAssertEqual(read("<table>\(rows)</table>").map { "\($0.number)/\($0.rank)" }, ["1/0", "2/0", "3/0", "4/0", "4/1000", "5/0"].sorted { _, _ in false })
+    }
+
+    /// Page illustrée : chaque phrase va au mot qu'elle contient ; deux phrases ne se collent jamais.
+    func testLoosePageKeepsSentencesApart() {
+        let entries = read(["1", "ネコ", "2", "イヌ", "ネコがいる。", "イヌがいる。", "トリがいる。"].joined(separator: "\n\n"))
+        XCTAssertEqual(entries.map { "\($0.word) \($0.ja)" }, ["ネコ ネコがいる。", "イヌ イヌがいる。"])
     }
 
     func testEnglishOnly() {
@@ -477,7 +535,11 @@ final class VocabularyPagesTests: XCTestCase {
         let text = "JRの単語を読む", tokens = [token("JR", 0, "じぇいあーる"), token("単語", 3, "たんご"), token("読む", 6, "よむ")]
         let all = PrintedReading.build(text, furigana: "たんこ よ", tokens: tokens)
         XCTAssertEqual(all?.reading, "JRのたんごをよむ")
-        XCTAssertEqual(all?.missing.count, 0)
+        XCTAssertEqual(all?.missing, [3..<5], "un ゛ perdu : proposé par l'analyseur, confirmé par rien")
+        XCTAssertEqual(PrintedReading.build(text, furigana: "たんご よ", tokens: tokens)?.missing, [])
+        // さんかい chez l'analyseur, さんがい dans le livre : le livre l'emporte.
+        XCTAssertEqual(PrintedReading.build("三階", furigana: "さんがい", tokens: [token("三階", 0, "さんかい")])?.reading, "さんがい")
+        XCTAssertEqual(PrintedReading.build("学校", furigana: "がつこう", tokens: [token("学校", 0, "がっこう")]).map { [$0.reading, "\($0.missing.count)"] }, ["がっこう", "0"])
         XCTAssertEqual(PrintedReading.build(text, furigana: "たんご", tokens: tokens)?.missing, [6..<7])
         XCTAssertNil(PrintedReading.build(text, furigana: "たんご", tokens: []))
         XCTAssertEqual(PrintedReading.unglued("単語たんこ", { _ in [token("単語", 0, "たんご")] }).word, "単語")
@@ -495,12 +557,20 @@ final class VocabularyPagesTests: XCTestCase {
         let shown = ReservedText(book, choices).hiding(in: page, page: 0)
         XCTAssertFalse(shown.contains("皿"))
         XCTAssertTrue(shown.contains("本だなは白いです。"))
+        book.sentences = [StudySentence(id: "mot#1", lesson: "a", page: 0, ja: "行く。", reading: "", translation: "", state: .sure)]
+        XCTAssertEqual(ReservedText(book, choices).hiding(in: "行く。\n来る。", page: 0), "来る。", "très courte, mais entière")
+        book.sentences = [StudySentence(id: "mot#1", lesson: "a", page: 0, ja: "皿を洗います。", reading: "", translation: "I wash the dishes.", state: .sure)]
         // Une fois ses mots reconnus, une page n'est plus que ses mots et ses phrases.
         var draft = VocabularyPages.Draft(number: 1, page: 0, section: 0)
         draft.word = "洗う"
         book.entries = [StudyEntry(draft, lesson: "a", nil)]
         XCTAssertEqual(ReservedText(book, StudyChoices()).hiding(in: page, page: 0), "洗う\n皿を洗います。\n")
         XCTAssertEqual(ReservedText(book, choices).hiding(in: page, page: 0), "洗う\n")
+        // La même phrase sous un autre numéro ne la trahit pas.
+        draft.number = 2
+        book.entries.append(StudyEntry(draft, lesson: "a", nil))
+        book.sentences.append(StudySentence(id: "mot#2", lesson: "a", page: 0, ja: "皿を洗います。", reading: "", translation: "", state: .sure))
+        XCTAssertEqual(ReservedText(book, choices).hiding(in: page, page: 0), "洗う\n洗う\n")
     }
 
     /// Le français d'un manuel survit à une relecture, voyage avec la base, et s'ajoute à un livre déjà là.

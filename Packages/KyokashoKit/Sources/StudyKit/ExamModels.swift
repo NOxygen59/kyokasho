@@ -145,7 +145,7 @@ public struct StudyProgress: Codable, Equatable, Sendable {
     public init() {}
 
     /// Le livre `old` s'appelle désormais `new` : ce qui a été vu et posé le suit.
-    func renaming(_ old: String, to new: String) -> StudyProgress {
+    public func renaming(_ old: String, to new: String) -> StudyProgress {
         func renamed<Value>(_ values: [String: Value], _ marker: String = "") -> [String: Value] {
             Dictionary(values.map { key, value in
                 guard let range = key.range(of: marker + old + "/"), marker.isEmpty ? range.lowerBound == key.startIndex : true else { return (key, value) }
@@ -157,7 +157,7 @@ public struct StudyProgress: Codable, Equatable, Sendable {
         return out
     }
 
-    func merging(_ other: StudyProgress) -> StudyProgress {
+    public func merging(_ other: StudyProgress) -> StudyProgress {
         var out = self
         out.lessons.merge(other.lessons) { mine, theirs in
             var lesson = mine

@@ -15,6 +15,8 @@ struct ExamRunView: View {
     @State private var leaving = false
     @State private var submitting = false
     @State private var failed = false
+    /// Sortie refusée : les réponses n'ont pas pu être gardées.
+    @State private var unkept = false
     private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var left: Int? { attempt.limit.map { max(0, $0 - attempt.spent) } }
@@ -49,9 +51,13 @@ struct ExamRunView: View {
         // Des alertes, pas des menus de confirmation : posés sur tout l'écran d'un iPad, ceux-ci s'ouvrent sous le bord.
         .alert("Quitter l'examen ?", isPresented: $leaving) {
             Button("Continuer", role: .cancel) {}
-            Button("Garder et reprendre plus tard") { library.keep(attempt); library.screen = .study }
+            Button("Garder et reprendre plus tard", action: leave)
             Button("Abandonner cet examen", role: .destructive) { library.keep(nil) }
         }
+        .alert("Réponses non enregistrées", isPresented: $unkept) {
+            Button("Continuer l'examen", role: .cancel) {}
+            Button("Réessayer", action: leave)
+        } message: { Text("Libère un peu de place sur l'iPad, puis réessaie. Tes réponses sont encore là.") }
         .alert("Rendre ta copie ?", isPresented: $submitting) {
             Button("Continuer", role: .cancel) {}
             Button("Rendre ma copie", action: submit)
@@ -120,13 +126,18 @@ struct ExamRunView: View {
             ForEach(0..<4, id: \.self) { choice in
                 let isOn = attempt.answers[row] == choice
                 Text(verbatim: "\(choice + 1)").font(Atelier.font(12)).foregroundStyle(isOn ? Atelier.onAccentInk.opacity(0.85) : Atelier.textTertiary)
-                    .frame(width: 26, height: 26).background { Circle().fill(isOn ? Atelier.Tint.japanese : .clear) }.overlay { Circle().strokeBorder(isOn ? .clear : Atelier.textTertiary, lineWidth: 1) }
+                    .frame(width: 26, height: 26).background { Circle().fill(isOn ? Atelier.Tint.japanese : .clear) }.overlay { Circle().strokeBorder(isOn ? .clear : Atelier.textTertiary, lineWidth: Atelier.border(1)) }
             }
             Spacer(minLength: 0)
             if attempt.flagged.contains(row) { Image(systemName: "flag.fill").font(Atelier.font(12)).foregroundStyle(Atelier.Tint.annotate).accessibilityLabel("À revoir") }
         }
         .padding(.horizontal, 6).frame(minHeight: 40)
         .background(row == index ? Atelier.surfaceHigh : .clear, in: RoundedRectangle(cornerRadius: Atelier.corner(8), style: .continuous)).contentShape(Rectangle())
+    }
+
+    private func leave() {
+        // Une alerte qui se ferme ne peut pas se rouvrir dans le même geste.
+        if library.keep(attempt) { library.screen = .study } else { DispatchQueue.main.async { unkept = true } }
     }
 
     /// Le brouillon ne s'en va qu'une fois la copie enregistrée.

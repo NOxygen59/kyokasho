@@ -21,7 +21,7 @@ public struct StudySentence: Codable, Identifiable, Hashable, Sendable {
     public let id: String
     public let lesson: String
     /// Page du document, à partir de 0.
-    public let page: Int
+    public var page: Int
     public var ja: String
     /// Ligne de lecture du livre, en kana ou en lettres latines.
     public var reading: String
@@ -66,7 +66,7 @@ public struct StudyWord: Codable, Hashable, Sendable {
 public struct StudyEntry: Codable, Identifiable, Hashable, Sendable {
     /// Numéro imprimé ; « 51-1 » pour un mot voisin donné sous le mot 51.
     public let id: String
-    public let page: Int
+    public var page: Int
     /// Partie du livre, dans `StudyBook.lessons`.
     public let lesson: String
     /// « 勉強〈する〉 », « [お]見合い ».
@@ -109,7 +109,7 @@ public struct StudyLesson: Codable, Identifiable, Hashable, Sendable {
     public let title: String
     /// Lecture du titre, en kana ; vide s'il n'a pas de kanji.
     public let reading: String
-    public let page: Int
+    public var page: Int
     public let meaning: String
     /// Une ligne par construction, ses morceaux dans l'ordre : « Verb (casual) », « 以上（は） ».
     public let forms: [[String]]
@@ -132,13 +132,15 @@ public struct StudyBook: Codable, Identifiable, Sendable {
     /// Faux : lu sans l'analyseur japonais, donc sans mots ; à relire quand il sera là.
     public let hasWords: Bool
     /// Empreinte du texte de chaque page lue, pour ne relire que si une page change.
-    public let pages: [Int: String]
+    public var pages: [Int: String]
     public var lessons: [StudyLesson]
     public var sentences: [StudySentence]
     /// Mots numérotés d'un livre de mots ; vide pour un manuel de grammaire.
     public var entries: [StudyEntry] = []
     /// Sens et traductions du manuel rendus en français, d'après leur texte d'origine. Rangés à part : une relecture ne les perd pas.
     public var french: [String: String] = [:]
+    /// 0 : lu par l'app. Sinon, le numéro d'un contrôle fait à la main sur le Mac : l'app ne le relit plus, elle ferait moins bien.
+    public var control = 0
 
     /// Un livre de mots : ses parties ne sont pas des leçons à suivre.
     public var isWordList: Bool { layout == VocabularyPages.name }
@@ -173,12 +175,14 @@ public struct StudyChoices: Codable, Equatable, Sendable {
     /// Les mêmes choix après une relecture du livre. Deux exemples de même numéro peuvent échanger leur identifiant : c'est le texte
     /// qui dit quelle phrase avait été choisie. Un texte qui a changé n'a plus été vérifié par personne.
     public func following(_ old: StudyBook, to new: StudyBook) -> StudyChoices {
-        let now = Dictionary(new.sentences.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), lessons = Dictionary(grouping: new.sentences, by: \.lesson)
+        let now = Dictionary(new.sentences.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), texts = Dictionary(grouping: new.sentences, by: \.ja)
         var renamed: [String: String] = [:], changed: Set<String> = []
         for sentence in old.sentences {
             let text = corrected[sentence.id]?.original ?? sentence.ja
             guard now[sentence.id]?.ja != text else { continue }
-            if let twin = lessons[sentence.lesson]?.first(where: { $0.ja == text }) { renamed[sentence.id] = twin.id } else { changed.insert(sentence.id) }
+            // Dans sa leçon d'abord ; ailleurs, seulement si aucune autre phrase ne porte ce texte.
+            let twins = texts[text] ?? []
+            if let twin = twins.first(where: { $0.lesson == sentence.lesson }) ?? (twins.count == 1 ? twins[0] : nil) { renamed[sentence.id] = twin.id } else { changed.insert(sentence.id) }
         }
         func moved(_ ids: Set<String>) -> Set<String> { Set(ids.map { renamed[$0] ?? $0 }) }
         var out = StudyChoices()
@@ -193,7 +197,19 @@ public struct StudyChoices: Codable, Equatable, Sendable {
 public extension StudyBook {
     /// Faux : une page a changé, l'app lit mieux qu'avant, ou l'analyseur japonais est arrivé depuis.
     func isCurrent(pages now: [Int: String], hasAnalyzer: Bool) -> Bool {
-        version == Self.readerVersion && (hasWords || !hasAnalyzer) && pages == now
+        pages == now && (control > 0 || version == Self.readerVersion && (hasWords || !hasAnalyzer))
+    }
+
+    /// Le livre contrôlé quand ses pages ont changé : ses leçons, ses phrases et ses mots suivent celles qui ont bougé.
+    func following(pages now: [Int: String]) -> StudyBook {
+        let places = Dictionary(grouping: now.keys, by: { now[$0] }).filter { $0.value.count == 1 }
+        func place(_ page: Int) -> Int { pages[page].flatMap { places[$0]?.first } ?? page }
+        var book = self
+        for index in book.lessons.indices { book.lessons[index].page = place(book.lessons[index].page) }
+        for index in book.sentences.indices { book.sentences[index].page = place(book.sentences[index].page) }
+        for index in book.entries.indices { book.entries[index].page = place(book.entries[index].page) }
+        book.pages = now
+        return book
     }
 
     /// Confirmée par le livre, ou validée à la main, et pas écartée : le cours ne montre que ces phrases.
@@ -211,6 +227,8 @@ public extension StudyBook {
     func reserving(_ choices: StudyChoices) -> StudyChoices {
         var choices = choices
         choices.reserved.subtract(choices.rejected)
+        // La même phrase imprimée deux fois resterait visible à son autre place.
+        let copies = Dictionary(grouping: sentences, by: \.ja).mapValues(\.count)
         for (_, all) in Dictionary(grouping: sentences, by: \.lesson) {
             let usable = all.filter { isUsable($0, choices) }
             let wanted = usable.count >= 7 ? 2 : usable.count >= 4 ? 1 : 0
@@ -218,7 +236,7 @@ public extension StudyBook {
             guard missing > 0 else { continue }
             // Les deux premières présentent la tournure : elles restent au cours. Celles où elle est retrouvée servent le mieux.
             // Une phrase corrigée à la main ne ressemble plus au texte de sa page : elle ne pourrait pas y être masquée.
-            let free = usable.dropFirst(2).filter { !choices.reserved.contains($0.id) && choices.corrected[$0.id] == nil && isExamReady($0, choices) }
+            let free = usable.dropFirst(2).filter { !choices.reserved.contains($0.id) && choices.corrected[$0.id] == nil && copies[$0.ja] == 1 && isExamReady($0, choices) }
             let best = free.sorted { ($0.mark == nil ? 1 : 0, Self.fingerprint($0.id)) < ($1.mark == nil ? 1 : 0, Self.fingerprint($1.id)) }
             choices.reserved.formUnion(best.prefix(missing).map(\.id))
         }

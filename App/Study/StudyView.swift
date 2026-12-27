@@ -49,7 +49,7 @@ struct StudyView: View {
             await library.refresh(app)
             await grammar.readBooks(app)
         }
-        .task(id: "\(StudyWords.key(dictionary))|\(library.shelf.index.values.reduce(0) { $0 + $1.words.count })") {
+        .task(id: "\(StudyWords.key(dictionary))|\(library.shelf.revision)") {
             await words.load(Array(library.shelf.index.values), dictionary)
             review.loadKeys(library.shelf.items.values.joined().map(\.cardKey) + words.words.keys.map { words.key($0) } + words.kanji.keys.map { words.key($0) })
         }
@@ -193,9 +193,7 @@ struct StudyView: View {
     }
 
     private func sorted(_ list: [StudyIndex.Word]) -> [StudyIndex.Word] {
-        guard order == .kana else { return list }
-        let locale = Locale(identifier: "ja_JP")
-        return list.map { (word: $0, kana: words.words[$0.base]?.reading ?? $0.reading) }.sorted { $0.kana.compare($1.kana, locale: locale) == .orderedAscending }.map(\.word)
+        order == .kana ? list.sorted { (words.ranks[$0.base] ?? .max) < (words.ranks[$1.base] ?? .max) } : list
     }
 
     private var choices: some View {

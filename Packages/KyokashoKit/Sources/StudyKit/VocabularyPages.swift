@@ -24,7 +24,9 @@ enum VocabularyPages {
     static func read(_ pages: [(number: Int, text: String)]) -> (sections: [Section], entries: [Draft]) {
         var reader = Reader()
         for page in pages where !isContents(page.text) { reader.read(page.text, page: page.number) }
-        return (reader.sections, renumbered(reader.entries).filter { !$0.word.isEmpty })
+        var seen: Set<[Int]> = []
+        // Rangé en 0 : un numéro du mode d'emploi, avant le mot 1.
+        return (reader.sections, renumbered(reader.entries).filter { !$0.word.isEmpty && $0.number > 0 && seen.insert([$0.number, $0.rank]).inserted })
     }
 
     /// Les numéros se suivent : un numéro mal lu (« 5 » pour 54) sort de la plus longue suite croissante et reprend sa place entre ses voisins.
@@ -41,7 +43,7 @@ enum VocabularyPages {
         for (index, head) in heads.enumerated() {
             if kept.contains(index) { (last, extra) = (numbers[index], 0); continue }
             let next = numbers.indices.first { $0 > index && kept.contains($0) }.map { numbers[$0] } ?? .max
-            if last + 1 < next { (last, extra) = (last + 1, 0); shift[head] = (last, 0) } else { extra += 1; shift[head] = (last, 100 * extra) } // aucune place libre : voisin du précédent
+            if last + 1 < next { (last, extra) = (last + 1, 0); shift[head] = (last, 0) } else { extra += 1; shift[head] = (last, 1000 * extra) } // aucune place libre : voisin du précédent
         }
         var current = (number: 0, rank: 0)
         for index in out.indices {
@@ -116,7 +118,7 @@ enum VocabularyPages {
 
         /// « 週末 weekend / cuối tuần・平日 weekday / … » : des mots voisins, sans numéro ni phrase.
         private mutating func addNeighbours(_ text: String) {
-            guard let parent = entries.last(where: { $0.rank == 0 }) else { return }
+            guard text.contains(where: { "/／".contains($0) }), let parent = entries.last(where: { $0.rank == 0 }) else { return }
             for match in LessonPages.matches("([\\u3041-\\u30FA\\u30FC\\u3400-\\u9FFF々〈〉\\[\\]～〜]+)\\s*([A-Za-z(][^/／・]*?)\\s*[/／]", in: text) {
                 let meaning = VocabularyPages.english([match[2]])
                 // Une remarque en anglais cite aussi des mots ; un sens tient en quelques mots, sans verbe conjugué.
@@ -160,7 +162,9 @@ enum VocabularyPages {
             if LessonPages.hasJapanese(text) {
                 let isKana = text.unicodeScalars.allSatisfy { ReadingCheck.isKana($0) || $0 == " " }
                 if text.hasSuffix("。") || text.hasSuffix("」") || text.contains("「") {
-                    if let place = open.last, entries[place].meaning.isEmpty || entries[place].translation.isEmpty { entries[place].ja += text }
+                    // Seul un dialogue tient sur plusieurs lignes : une autre phrase va au mot qu'elle contient, ou nulle part.
+                    let place = open.first { entries[$0].ja.isEmpty && !entries[$0].word.isEmpty && text.contains(StudyEntry.base(entries[$0].word)) } ?? open.last
+                    if let place, entries[place].meaning.isEmpty || entries[place].translation.isEmpty, entries[place].ja.isEmpty || text.contains("「") { entries[place].ja += text }
                 } else if let place = open.first(where: { entries[$0].word.isEmpty }) { setWord([text], place) }
                 else if isKana, let place = open.last {
                     if !entries[place].ja.isEmpty { entries[place].sentenceFurigana += text + " " } else if entries[place].furigana.isEmpty { entries[place].furigana = text }
@@ -174,7 +178,8 @@ enum VocabularyPages {
         }
 
         private mutating func setWord(_ lines: [String], _ place: Int) {
-            entries[place].word = lines.first?.trimmingCharacters(in: CharacterSet(charactersIn: "☐□ ")) ?? ""
+            // « 勉強くする) » : l'IA lit く pour 〈.
+            entries[place].word = (lines.first?.trimmingCharacters(in: CharacterSet(charactersIn: "☐□ ")) ?? "").replacingOccurrences(of: "(?<=[\\u3041-\\u9FFF]{3}|[\\u3400-\\u9FFF]{2})[く<＜]する[〉>＞)）]?$", with: "〈する〉", options: .regularExpression)
             entries[place].furigana = lines.dropFirst().filter { $0.unicodeScalars.contains(where: ReadingCheck.isKana) }.joined(separator: " ")
         }
 
@@ -310,7 +315,9 @@ enum PrintedReading {
             index = run.upperBound
             // « JR », « 25 » : le livre en donne parfois la lecture ; sans elle, ils restent tels quels.
             if part.isEmpty, !characters[run].contains(where: ReadingCheck.isKanji) { out.reading += String(characters[run]) }
-            else if part.isEmpty { out.missing.append(run); out.reading += hope } else if loose(part) == loose(hope) { out.reading += hope } else {
+            else if part.isEmpty { out.missing.append(run); out.reading += hope } else if small(part) == small(hope) { out.reading += hope }
+            // Un ゛ perdu par l'IA, ou une vraie autre lecture (かい, がい) : l'analyseur la propose, rien ne la confirme.
+            else if loose(part) == loose(hope), marks(part) < marks(hope) { out.missing.append(run); out.reading += hope } else {
                 out.different += 1
                 out.reading += part
             }
@@ -362,6 +369,8 @@ enum PrintedReading {
     /// Partage la ligne de furigana entre les suites de kanjis, au plus près de ce que l'analyseur attend ; une part vide manque.
     static func align(_ expected: [String], _ printed: [Character]) -> [String] {
         let count = printed.count
+        // Des furigana de plusieurs phrases collés ensemble : rien à en tirer, et le partage serait très long.
+        guard count <= 3 * expected.reduce(0, { $0 + $1.count }) + 30 else { return expected.map { _ in "" } }
         var costs = [[Int]](repeating: [Int](repeating: .max / 2, count: count + 1), count: expected.count + 1)
         var starts = [[Int]](repeating: [Int](repeating: 0, count: count + 1), count: expected.count + 1)
         costs[0][0] = 0
@@ -384,14 +393,13 @@ enum PrintedReading {
         return out.reversed()
     }
 
-    /// L'IA confond, dans ces petits caractères, つ et っ, や et ゃ, et perd les ゛ : « たんこ » est bien « たんご ».
-    static func loose(_ text: String) -> String {
-        String(text.compactMap { character -> Character? in
-            let plain = String(character).decomposedStringWithCanonicalMapping.unicodeScalars.first.map(Character.init) ?? character
-            return small[plain] ?? plain
-        })
-    }
-    private static let small: [Character: Character] = ["っ": "つ", "ゃ": "や", "ゅ": "ゆ", "ょ": "よ", "ぁ": "あ", "ぃ": "い", "ぅ": "う", "ぇ": "え", "ぉ": "お"]
+    /// L'IA confond, dans ces petits caractères, つ et っ, や et ゃ : aucune autre lecture n'est possible.
+    private static func small(_ text: String) -> String { String(text.map { large[$0] ?? $0 }) }
+    /// Elle perd aussi les ゛ : « たんこ » est sans doute « たんご ».
+    static func loose(_ text: String) -> String { small(String(String.UnicodeScalarView(text.decomposedStringWithCanonicalMapping.unicodeScalars.filter { !dakuten.contains($0) }))) }
+    private static func marks(_ text: String) -> Int { text.decomposedStringWithCanonicalMapping.unicodeScalars.filter(dakuten.contains).count }
+    private static let dakuten: Set<Unicode.Scalar> = ["\u{3099}", "\u{309A}"]
+    private static let large: [Character: Character] = ["っ": "つ", "ゃ": "や", "ゅ": "ゆ", "ょ": "よ", "ぁ": "あ", "ぃ": "い", "ぅ": "う", "ぇ": "え", "ぉ": "お"]
 
     private static func distance(_ a: [Character], _ b: [Character]) -> Int {
         var row = Array(0...b.count)

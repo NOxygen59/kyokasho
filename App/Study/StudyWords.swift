@@ -24,6 +24,8 @@ final class StudyWords: ObservableObject {
 
     @Published private(set) var words: [String: Word] = [:]
     @Published private(set) var kanji: [Character: Kanji] = [:]
+    /// Place de chaque mot dans l'ordre des kana.
+    private(set) var ranks: [String: Int] = [:]
     private var loaded = ""
     private var lookups: (key: String, value: ExamLookups)?
 
@@ -38,14 +40,17 @@ final class StudyWords: ObservableObject {
     }
 
     func load(_ indexes: [StudyIndex], _ dictionary: DictionaryModel) async {
-        let listed = indexes.flatMap(\.words), key = Self.key(dictionary) + "|\(listed.count)|\(listed.filter(\.isFrench).count)"
+        let listed = indexes.flatMap(\.words)
+        var content = Hasher()
+        for word in listed { content.combine([word.base, word.reading, word.meaning]) }
+        let key = Self.key(dictionary) + "|\(content.finalize())"
         guard key != loaded, let database = dictionary.database else { return }
         let ids = dictionary.activeTermDictionaryIds, kanjiIds = Self.kanjiDictionaries(dictionary)
         let wanted = listed.map { (expression: $0.base, readingHint: $0.reading) }, characters = Set(indexes.flatMap(\.kanji).map(\.character))
         // Le mot français choisi par NOxygen59 passe avant celui des dictionnaires.
         let kept = Dictionary(FrenchWords.shared.words.values.map { ($0.sense.expression, $0.text) }, uniquingKeysWith: { first, _ in first })
         let own = Dictionary(listed.filter { !$0.meaning.isEmpty }.map { ($0.base, $0) }, uniquingKeysWith: { $0.isFrench || !$1.isFrench ? $0 : $1 })
-        let work = Task.detached(priority: .userInitiated) { () throws -> ([String: Word], [Character: Kanji]) in
+        let work = Task.detached(priority: .userInitiated) { () throws -> ([String: Word], [Character: Kanji], [String: Int]) in
             let words = try database.lexiconWords(dictionaryIds: ids, expressions: wanted).mapValues { term in
                 // Le sens du livre de mots d'abord : c'est celui qu'il apprend.
                 let book = own[term.expression]
@@ -59,10 +64,12 @@ final class StudyWords: ObservableObject {
                 func list(_ text: String) -> [String] { text.split(separator: " ").map(String.init) }
                 kanji[character] = Kanji(meaning: (rows.first { !$0.meanings.isEmpty }?.meanings.prefix(3) ?? []).joined(separator: ", "), on: list(first.onyomi), kun: list(first.kunyomi))
             }
-            return (words, kanji)
+            let locale = Locale(identifier: "ja_JP"), kana = listed.map { (base: $0.base, kana: words[$0.base]?.reading ?? $0.reading) }.sorted { $0.kana.compare($1.kana, locale: locale) == .orderedAscending }
+            return (words, kanji, Dictionary(kana.enumerated().map { ($0.element.base, $0.offset) }, uniquingKeysWith: { first, _ in first }))
         }
         do {
-            (words, kanji) = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+            let found = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+            (ranks, words, kanji) = (found.2, found.0, found.1)
             loaded = key
         } catch is CancellationError { return } catch { Diagnostics.failure("etude_mots", zone: .dictionnaire, error: error, documentId: nil, once: true) }
     }

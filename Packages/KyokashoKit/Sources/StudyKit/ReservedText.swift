@@ -14,8 +14,9 @@ public struct ReservedText: Sendable {
 
     public init(_ book: StudyBook, _ choices: StudyChoices) {
         let sentences = Dictionary(book.sentences.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let hidden = Set(book.sentences.filter { choices.reserved.contains($0.id) || choices.rejected.contains($0.id) }.map(\.ja))
         for entry in book.entries {
-            let sentence = sentences[entry.sentence].flatMap { choices.reserved.contains($0.id) || choices.rejected.contains($0.id) ? nil : $0.ja }
+            let sentence = sentences[entry.sentence].flatMap { hidden.contains($0.ja) ? nil : $0.ja }
             tables[entry.page, default: ""] += entry.word + "\n" + (sentence.map { $0 + "\n" } ?? "")
         }
         for sentence in book.sentences where choices.reserved.contains(sentence.id) {
@@ -32,7 +33,7 @@ public struct ReservedText: Sendable {
             let line = Self.compact(raw)
             // Le titre de la leçon est dans la phrase, mais n'en est pas une ; une phrase prise pour un titre finit par un point.
             if raw.hasPrefix("#"), let last = line.last, !"。！？.!?」".contains(last) { return true }
-            return line.count < 4 || !hidden.contains { $0.contains(line) || line.contains($0) }
+            return !hidden.contains(line) && (line.count < 4 || !hidden.contains { $0.contains(line) || line.contains($0) })
         }.joined(separator: "\n")
     }
 

@@ -21,7 +21,7 @@ public struct StudyFolder: Sendable {
     private var exams: URL { root.appendingPathComponent("examens", isDirectory: true) }
     private func folder(_ id: String) -> URL { books.appendingPathComponent(id, isDirectory: true) }
 
-    private struct Cover: Codable { let id, title, level: String; let layout: String?; let version: Int; let hasWords: Bool }
+    private struct Cover: Codable { let id, title, level: String; let layout: String?; let version: Int; let hasWords: Bool; let control: Int? }
 
     private static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -49,8 +49,8 @@ public struct StudyFolder: Sendable {
         let cover: Cover = try read(folder.appendingPathComponent("livre.json"))
         let book = StudyBook(id: id, title: cover.title, level: cover.level, layout: cover.layout, version: cover.version, hasWords: cover.hasWords,
                          pages: try read(folder.appendingPathComponent("pages.json")), lessons: try readLines(folder.appendingPathComponent("lecons.jsonl")),
-                         sentences: try readLines(folder.appendingPathComponent("phrases.jsonl")), entries: try optional { try readLines(folder.appendingPathComponent("mots.jsonl")) } ?? [],
-                         french: try french(id))
+                         sentences: try readLines(folder.appendingPathComponent("phrases.jsonl")), entries: cover.layout == VocabularyPages.name ? try optional { try readLines(folder.appendingPathComponent("mots.jsonl")) } ?? [] : [],
+                         french: try french(id), control: cover.control ?? 0)
         guard book.sentences.allSatisfy(\.isWellFormed), Set(book.entries.map(\.id)).count == book.entries.count, Set(book.sentences.map(\.id)).count == book.sentences.count, Set(book.lessons.map(\.id)).count == book.lessons.count else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -83,7 +83,7 @@ public struct StudyFolder: Sendable {
         try write(lines(book.lessons), folder.appendingPathComponent("lecons.jsonl"))
         try write(lines(book.sentences), folder.appendingPathComponent("phrases.jsonl"))
         if book.isWordList { try write(lines(book.entries), folder.appendingPathComponent("mots.jsonl")) }
-        try write(Self.encoder.encode(Cover(id: book.id, title: book.title, level: book.level, layout: book.layout, version: book.version, hasWords: book.hasWords)),
+        try write(Self.encoder.encode(Cover(id: book.id, title: book.title, level: book.level, layout: book.layout, version: book.version, hasWords: book.hasWords, control: book.control > 0 ? book.control : nil)),
                   folder.appendingPathComponent("livre.json"))
         try write(Self.encoder.encode(book.pages), folder.appendingPathComponent("pages.json"))
     }
@@ -115,10 +115,16 @@ public struct StudyFolder: Sendable {
         if renamed != progress { try save(renamed) }
         guard FileManager.default.fileExists(atPath: folder(new).path) else { return try FileManager.default.moveItem(at: folder(old), to: folder(new)) }
         var choices = try choices(new)
-        choices.merge(try self.choices(old))
+        choices.merge(try following(self.choices(old), of: { try self.book(old) }, to: new))
         try save(choices, for: new)
         try add(try french(old), to: new)
         try remove(old)
+    }
+
+    /// Les choix faits sur une autre lecture du même livre : c'est le texte de la phrase qui compte, son numéro a pu changer.
+    private func following(_ choices: StudyChoices, of book: () throws -> StudyBook, to id: String) throws -> StudyChoices {
+        guard choices != StudyChoices(), try bookIds().contains(id) else { return choices }
+        return choices.following(try book(), to: try self.book(id))
     }
 
     /// Un identifiant devient un nom de dossier : ni « .. », ni « / », même dans une base importée.
@@ -167,6 +173,13 @@ public struct StudyFolder: Sendable {
         try write(Self.encoder.encode(attempt), url)
     }
 
+    /// Un examen commencé qui ne se lit plus : gardé sous un autre nom, pour ne jamais écrire par-dessus.
+    public func setDraftAside() throws {
+        let url = exams.appendingPathComponent(Self.draftName)
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        try FileManager.default.moveItem(at: url, to: exams.appendingPathComponent("illisible-\(UUID().uuidString).txt"))
+    }
+
     public func draft() throws -> ExamAttempt? {
         do { return try attempt(Self.draftName) } catch CocoaError.fileReadNoSuchFile { return nil }
     }
@@ -181,10 +194,11 @@ public struct StudyFolder: Sendable {
 
     public struct Imported: Equatable, Sendable { public var added = 0, merged = 0, exams = 0 }
 
-    /// Ajoute une base exportée à celle-ci, sans doublon : un livre déjà là garde sa lecture et reçoit les choix qu'il n'avait pas.
+    /// Ajoute une base exportée à celle-ci, sans doublon : un livre déjà là garde sa lecture et reçoit les choix qu'il n'avait pas. Un livre
+    /// contrôlé à la main remplace la lecture de l'app ; `correcting` y remet les corrections faites ici.
     /// Tout est lu et vérifié avant la première écriture. `work` : dossier vide, effacé par l'appelant.
     /// Un examen illisible est passé, et signalé à `failure`.
-    public func add(contentsOf archive: URL, work: URL, failure: (Error) -> Void = { _ in }) throws -> Imported {
+    public func add(contentsOf archive: URL, work: URL, correcting: (StudyBook, StudyChoices) -> StudyBook = { book, _ in book }, failure: (Error) -> Void = { _ in }) throws -> Imported {
         try Self.unzip(archive, to: work)
         let other = StudyFolder(work)
         let ids = try other.bookIds()
@@ -194,7 +208,7 @@ public struct StudyFolder: Sendable {
         let here = Set(try bookIds()), mine = try self.progress(), known = Set(try self.attempts().map(\.id))
         let merged = try incoming.filter { here.contains($0.book.id) }.map { item in
             var choices = try self.choices(item.book.id)
-            choices.merge(item.choices)
+            choices.merge(try following(item.choices, of: { item.book }, to: item.book.id))
             return (id: item.book.id, choices: choices)
         }
         var out = Imported()
@@ -208,6 +222,18 @@ public struct StudyFolder: Sendable {
             out.added += 1
         }
         for item in merged {
+            if let book = incoming.first(where: { $0.book.id == item.id })?.book, case let old = try self.book(item.id), book.control > old.control {
+                // Interrompu ici, le livre n'est plus là : il est relu, ou réimporté.
+                try FileManager.default.removeItem(at: folder(item.id).appendingPathComponent("pages.json"))
+                var choices = try self.choices(item.id).following(old, to: book)
+                choices.merge(try other.choices(item.id))
+                choices = book.reserving(choices)
+                try save(choices, for: item.id)
+                try add(book.french, to: item.id)
+                try save(correcting(book.pages == old.pages ? book : book.following(pages: old.pages), choices))
+                out.merged += 1
+                continue
+            }
             try save(item.choices, for: item.id)
             try add(incoming.first { $0.book.id == item.id }?.book.french ?? [:], to: item.id)
             out.merged += 1
@@ -269,7 +295,8 @@ public struct StudyFolder: Sendable {
 
     ## Fichiers
 
-    - `livres/<identifiant>/livre.json` : titre, niveau, mise en page reconnue (`layout`), version du lecteur.
+    - `livres/<identifiant>/livre.json` : titre, niveau, mise en page reconnue (`layout`), version du lecteur. `control` : contrôlé à la main,
+      l'app ne le relit plus.
     - `livres/<identifiant>/lecons.jsonl` : une leçon par ligne. `id` (titre, stable), `number`, `title`, `reading`, `page`
       (à partir de 0), `meaning`, `forms` (constructions), `notes`.
     - `livres/<identifiant>/phrases.jsonl` : une phrase par ligne. `id` = `<leçon>#<numéro>`, `ja`, `reading` (ligne de lecture du
@@ -289,6 +316,7 @@ public struct StudyFolder: Sendable {
     ## Entretien
 
     - `lecons.jsonl`, `phrases.jsonl` et `mots.jsonl` se refont depuis les pages : corriger le texte de la page, ou passer par « Ma base ».
+      Ceux d'un livre contrôlé (`control`) sont la bonne version : les corriger ici, puis augmenter `control` d'un.
     - `choix.json`, `francais.json`, `suivi.json` et `examens/` sont uniques : les sauvegarder.
     - Un nouveau type de manuel demande un lecteur de plus dans `StudyKit/ManualReader.swift`.
     """

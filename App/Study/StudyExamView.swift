@@ -52,14 +52,17 @@ private struct ExamSetupView: StudyPage {
     @AppStorage("exam.skipped") private var skipped = ""
     @AppStorage("exam.timed") private var isTimed = true
     @AppStorage("exam.cards") private var usesCards = true
-    @State private var sentences: [String: (known: [ExamSentence], reserved: [ExamSentence])] = [:]
+    /// Phrases de chaque niveau ; `id` change quand elles sont relues.
+    @State private var sentences: [String: (known: [ExamSentence], reserved: [ExamSentence], id: UUID)] = [:]
     @State private var capacity: [ExamPart: Int]?
-    @State private var busy = false
+    /// Questions en préparation ; arrêtée si l'écran est quitté.
+    @State private var making: Task<Void, Never>?
     @State private var message: String?
 
+    private var busy: Bool { making != nil }
     private static let trainingMix: [ExamPart: Int] = [.reading: 2, .writing: 1, .word: 2, .form: 3, .order: 2]
     private var parts: [ExamPart] { ExamPart.allCases.filter { !skipped.split(separator: " ").contains(Substring($0.rawValue)) } }
-    private var pool: (known: [ExamSentence], reserved: [ExamSentence]) { sentences[level] ?? ([], []) }
+    private var pool: (known: [ExamSentence], reserved: [ExamSentence]) { sentences[level].map { ($0.known, $0.reserved) } ?? ([], []) }
     private var mistakes: [ExamQuestion] { library.mistakes(level) }
     /// Questions prévues par partie ; moins si la base n'a pas de quoi.
     private var planned: [ExamPart: Int] { Dictionary(uniqueKeysWithValues: parts.map { ($0, min($0.count, capacity?[$0] ?? $0.count)) }) }
@@ -84,20 +87,22 @@ private struct ExamSetupView: StudyPage {
                 Text("Préparer un examen").font(Atelier.display(24)).foregroundStyle(Atelier.textPrimary)
             }
             HStack(alignment: .top, spacing: 26) {
-                ScrollView { settings.padding(.trailing, 6).padding(.bottom, 20) }.frame(maxWidth: 640)
+                ScrollView { settings.padding(.trailing, 6).padding(.bottom, 20).disabled(busy) }.frame(maxWidth: 640)
                 ticket.frame(maxWidth: 460)
             }
         }
         // MeCab arrivé, manuel ajouté ou option changée : les nombres se refont.
-        .task(id: "\(usesCards)|\(MorphologyService.shared.state == .ready)|\(library.shelf.books.count)") {
-            var all: [String: (known: [ExamSentence], reserved: [ExamSentence])] = [:]
+        .task(id: "\(usesCards)|\(MorphologyService.shared.state == .ready)|\(library.shelf.revision)") {
+            // Le temps de relire, la convocation attend : pas de question tirée d'une phrase corrigée ou écartée depuis.
+            sentences = [:]
             for level in [level] + GrammarBook.levels.filter({ $0 != level }) {
-                all[level] = await library.examSentences(level, cards: usesCards)
+                let found = await library.examSentences(level, cards: usesCards)
                 if Task.isCancelled { return }
-                sentences = all
+                sentences[level] = (found.known, found.reserved, UUID())
             }
         }
-        .task(id: "\(level)|\(pool.reserved.count)|\(StudyWords.key(dictionary))") {
+        .onDisappear { making?.cancel() }
+        .task(id: "\(level)|\(sentences[level]?.id.uuidString ?? "")|\(StudyWords.key(dictionary))") {
             capacity = nil
             let pool = pool, lookups = await StudyWords.shared.examLookups(dictionary)
             let found = await Task.detached(priority: .userInitiated) { ExamBuilder(known: pool.known, lookups: lookups).capacity(of: pool.reserved) }.value
@@ -170,7 +175,7 @@ private struct ExamSetupView: StudyPage {
             }
             .padding(12).frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
             .background(isOn ? Atelier.Tint.japanese.opacity(0.18) : Atelier.surfaceHigh, in: shape)
-            .overlay { if isOn { shape.strokeBorder(Atelier.Tint.japanese, lineWidth: 1.5) } }
+            .overlay { if isOn { shape.strokeBorder(Atelier.Tint.japanese, lineWidth: Atelier.border(1.5)) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
@@ -217,7 +222,7 @@ private struct ExamSetupView: StudyPage {
         }
         .padding(24)
         .background { TicketShape().fill(Atelier.surface) }
-        .overlay { TicketShape().stroke(Atelier.hairline, lineWidth: 1) }
+        .overlay { TicketShape().stroke(Atelier.hairline, lineWidth: Atelier.border(1)) }
     }
 
     private func line(_ title: String, _ value: String, isStrong: Bool = false, isJapanese: Bool = false) -> some View {
@@ -231,13 +236,15 @@ private struct ExamSetupView: StudyPage {
     }
 
     private func start() {
-        busy = true
         message = nil
-        Task {
-            defer { busy = false }
-            if mode == .mistakes { return onDrill(ExamAttempt(level: level, mode: .mistakes, limit: nil, questions: Array(mistakes.prefix(20)))) }
-            let isExam = mode == .exam, wanted = isExam ? planned.filter { $0.value > 0 } : Self.trainingMix
-            let made = await StudyExams.questions(wanted, from: .init(known: pool.known, asked: isExam ? pool.reserved : trainingPool), dictionary)
+        if mode == .mistakes { return onDrill(ExamAttempt(level: level, mode: .mistakes, limit: nil, questions: Array(mistakes.prefix(20)))) }
+        // Figés au toucher : l'examen est celui de la convocation.
+        let level = level, mode = mode, isTimed = isTimed, isExam = mode == .exam, wanted = isExam ? planned.filter { $0.value > 0 } : Self.trainingMix
+        let source = StudyExams.Pool(known: pool.known, asked: isExam ? pool.reserved : trainingPool)
+        making = Task {
+            defer { making = nil }
+            let made = await StudyExams.questions(wanted, from: source, dictionary)
+            guard !Task.isCancelled else { return }
             guard !made.isEmpty else { message = String(localized: "Aucune question sûre n'a pu être faite avec ces phrases."); return }
             let attempt = ExamAttempt(level: level, mode: mode, limit: isExam && isTimed ? max(60, made.count * 45) : nil, questions: made)
             if isExam { library.keep(attempt) } else { onDrill(attempt) }

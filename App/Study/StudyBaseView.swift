@@ -81,8 +81,7 @@ struct StudyBaseView: StudyPage {
     }
 
     private func row(_ book: StudyBook) -> some View {
-        let choices = library.choices(book.id), isHere = app.documents.contains { $0.id == book.id }
-        let usable = book.sentences.filter { book.isUsable($0, choices) }.count, waiting = library.toCheck.filter { $0.book.id == book.id }.count
+        let isHere = app.documents.contains { $0.id == book.id }, (usable, waiting) = library.shelf.counts[book.id] ?? (0, 0)
         return VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: book.title).font(Atelier.font(17, weight: .semibold)).foregroundStyle(Atelier.textPrimary).fixedSize(horizontal: false, vertical: true)
@@ -107,7 +106,7 @@ struct StudyBaseView: StudyPage {
     // MARK: - À vérifier
 
     @ViewBuilder private var check: some View {
-        let all = library.toCheck
+        let all = library.shelf.toCheck
         if all.isEmpty {
             Text("À vérifier").font(Atelier.display(20)).foregroundStyle(Atelier.textPrimary)
             note(library.shelf.books.isEmpty ? String(localized: "Rien pour l'instant.") : String(localized: "Tout est vérifié."))

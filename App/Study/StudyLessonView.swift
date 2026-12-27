@@ -106,7 +106,7 @@ struct StudyLessonView: StudyPage {
             Text(hidden == 1 ? String(localized: "1 phrase de cette leçon est gardée pour l'examen. Elle n'apparaît nulle part dans le cours.")
                              : String(localized: "\(hidden) phrases de cette leçon sont gardées pour l'examen. Elles n'apparaissent nulle part dans le cours."))
                 .font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary).padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                .overlay { RoundedRectangle(cornerRadius: Atelier.corner(10), style: .continuous).strokeBorder(Atelier.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [4, 4])) }
+                .overlay { RoundedRectangle(cornerRadius: Atelier.corner(10), style: .continuous).strokeBorder(Atelier.textTertiary, style: StrokeStyle(lineWidth: Atelier.border(1), dash: [4, 4])) }
                 .padding(.top, 14)
         }
         if !item.points.isEmpty {
