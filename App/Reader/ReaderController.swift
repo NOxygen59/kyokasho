@@ -40,6 +40,8 @@ final class ReaderController: NSObject, ObservableObject {
     var barsChangedAt: TimeInterval = 0
     /// Barre du bas, dans la fenêtre. Un toucher au bord d'un bouton arrivait aussi à la page, qui cachait les barres.
     var bottomBarFrame = CGRect.null
+    /// Boutons du haut (bibliothèque, onglets, outils) : même règle. L'espace vide entre eux reste à la page.
+    var topBarFrames: [String: CGRect] = [:]
     /// Page demandée depuis la barre (flèche, numéro) : elle reste, le doigt est encore dessus (retour de NOxygen59, 26/12/2026).
     func keepBarsForPageChange() { barsChangedAt = ProcessInfo.processInfo.systemUptime }
     @Published var isDrawing = false
@@ -1253,7 +1255,9 @@ extension ReaderController: UIGestureRecognizerDelegate {
             // Nouveau contact : on oublie l'appui long précédent.
             if gestureRecognizer === longPressWatcher { pressWasLong = false }
             // La barre et 10 pt autour lui appartiennent : ni toucher, ni appui long, ni surlignage n'y commence.
-            if barsVisible, !isDrawing, bottomBarFrame.insetBy(dx: -10, dy: -10).contains(touch.location(in: nil)) { return false }
+            let point = touch.location(in: nil)
+            if barsVisible, !isDrawing, bottomBarFrame.insetBy(dx: -10, dy: -10).contains(point) { return false }
+            if barsVisible, topBarFrames.values.contains(where: { $0.insetBy(dx: -10, dy: -10).contains(point) }) { return false }
             if gestureRecognizer === ocrHighlightPan, gestureRecognizer.numberOfTouches == 0 {
                 ocrHighlightTouchDown = touch.location(in: pdfView)
             }

@@ -116,7 +116,7 @@ struct AnnotationSettingsView: View {
             Section {
                 Toggle("Bouton « Pencil → dictionnaire »", isOn: $pencilOption)
             } footer: {
-                Text("Ajoute un bouton ✎ dans la barre d'outils du lecteur. Allumé, toucher un mot avec le Pencil ouvre sa fiche dans le dictionnaire (le doigt et la souris gardent leur rôle).")
+                Text("Ajoute « Le Pencil cherche » dans les outils d'« Annoter ». Allumé, toucher un mot avec le Pencil ouvre sa fiche dans le dictionnaire (le doigt et la souris gardent leur rôle).")
             }
         }
         .navigationTitle("Apple Pencil et annotations")
@@ -364,7 +364,8 @@ struct OCRAdvancedSettingsView: View {
     var body: some View {
         ThemedForm {
             Section {
-                Toggle("Relire les lignes douteuses avec GLM-OCR", isOn: $aiReread)
+                // Plus proposé au téléchargement : le réglage ne sert qu'à qui l'a encore.
+                if ModelDownloads.shared.has([.glmocr]) { Toggle("Relire les lignes douteuses avec GLM-OCR", isOn: $aiReread) }
             } header: {
                 Text("Relecture")
             } footer: {
@@ -555,7 +556,7 @@ struct ModelsView: View {
     var body: some View {
         ThemedForm {
             Section {
-                Text("Rien n'est obligatoire : l'app marche sans aucun modèle. Pour un livre japonais scanné, le duo conseillé est **NDLOCR-Lite** (lire le texte) + **MeCab** (furigana justes). Le reste ajoute des options.")
+                Text("Rien n'est obligatoire : l'app marche sans aucun modèle. Pour un livre japonais scanné, installe le **kit de base** (lire le texte) et **MeCab** (furigana justes). Le reste ajoute des options.")
                     .font(.footnote)
             } header: { Text("Pour commencer") } footer: {
                 Text("Tout reste sur l'iPad (Application Support), hors de l'app. Le téléchargement reprend s'il est coupé ; chaque fichier est vérifié (empreinte SHA-256). Supprimer un modèle ne perd pas les pages déjà lues.")

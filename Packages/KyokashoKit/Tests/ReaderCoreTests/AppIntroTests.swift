@@ -9,7 +9,7 @@ final class AppIntroTests: XCTestCase {
     func testIPadTourExplainsCurrentKitsAndReplay() {
         let steps = AppTour.steps(mac: false)
         let text = steps.map { $0.how + " " + $0.why }.joined(separator: " ")
-        for term in ["kit de base", "Rapide", "Complet", "Qwen", "Hy-MT3", "Revoir la visite guidée"] {
+        for term in ["kit de base", "Rapide", "Complet", "Qwen", "Hy-MT3", "Lexique", "Grammaire", "Traducteur", "Revoir la visite guidée"] {
             XCTAssertTrue(text.contains(term), term)
         }
         XCTAssertFalse(text.contains("OvisOCR2"))

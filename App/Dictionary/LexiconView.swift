@@ -38,6 +38,8 @@ struct LexiconView: View {
     /// Cartes créées depuis une ligne pendant cet écran : ✓ tout de suite, la création finit en tâche de fond.
     @State private var addedNow: Set<String> = []
     @State private var toast: String?
+    /// Mots étoilés depuis l'ouverture et absents du cahier : chacun le fait ranger de nouveau.
+    @State private var lateStars = 0
 
     init(dictionary: DictionaryModel, onAddCard: ((TermResult) -> String?)? = nil) {
         _session = StateObject(wrappedValue: LookupSession(dictionary: dictionary))
@@ -83,7 +85,12 @@ struct LexiconView: View {
         .ignoresSafeArea(.keyboard)
         // Rangé à l'ouverture, puis dès que la liste des dictionnaires consultés change (activation, installation ou mise à jour
         // finie, langue du lexique fourni). La tâche précédente est annulée par SwiftUI.
-        .task(id: reloadKey) { await notebook.open(dictionaryModel, app: app) }
+        .task(id: reloadKey + "\u{1}\(lateStars)") { await notebook.open(dictionaryModel, app: app) }
+        // Un nom propre n'est dans le cahier que s'il est étoilé : étoilé ici, il y entre tout de suite.
+        .onChange(of: dictionaryModel.notebook.saved.first) { entry in
+            guard let entry, entry.kind == .word, let index = notebook.index, index.words([(entry.expression, entry.reading)]).isEmpty else { return }
+            lateStars += 1
+        }
         .task(id: reloadKey + "\u{1}" + LexiconFeed.cleanPrefix(query)) {
             guard isSearching else { return }
             // Frappe en cours : on attend un court instant avant de relire (la tâche est annulée à la lettre suivante).

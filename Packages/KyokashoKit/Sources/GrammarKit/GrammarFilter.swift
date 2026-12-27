@@ -43,9 +43,11 @@ public struct GrammarFilter: Hashable, Sendable {
     }
 
     /// L'identifiant est la lecture en lettres latines (`te-kudasai`) : il donne l'ordre あいうえお sans champ de plus.
+    /// Un mot français en fin d'identifiant distingue deux emplois (`ga-mais`) : il ne se lit pas.
     private static let kanaRanks: [String: Int] = {
+        let notes: Set<Substring> = ["cours", "etat", "mais", "but", "interdit", "indirect", "cause", "critique", "regle"]
         let kana = GrammarBook.shared.points.map { point in
-            (id: point.id, reading: point.id.replacingOccurrences(of: "-", with: "").applyingTransform(.latinToHiragana, reverse: false) ?? point.id)
+            (id: point.id, reading: point.id.split(separator: "-").filter { !notes.contains($0) }.joined().applyingTransform(.latinToHiragana, reverse: false) ?? point.id)
         }
         let sorted = kana.sorted { $0.reading.compare($1.reading, locale: Locale(identifier: "ja_JP")) == .orderedAscending }
         return Dictionary(uniqueKeysWithValues: sorted.enumerated().map { ($1.id, $0) })

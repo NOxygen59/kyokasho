@@ -154,7 +154,7 @@ struct OCRModelsSection: View {
         case .layout:
             return String(localized: "Sans modèle, la mise en forme se fait par la géométrie des lignes. Avec un modèle : titres, colonnes, tableaux, légendes repérés sur l'image ; en-têtes et pieds de page écartés. Choix : panneau Texte, mode « Mis en forme » (bouton Géo / PP / YOLO).")
         case .voice:
-            return String(localized: "Sans modèle, le chat lit avec les voix de l'iPad. Avec Supertonic 3 : voix plus naturelle, choisie dans IA et outils hors ligne → Consignes et paramètres du chat → Lecture à voix haute. Pour garder assez de mémoire, le modèle du chat est libéré pendant la lecture, puis rechargé à la question suivante.")
+            return String(localized: "Sans modèle, le chat lit avec les voix de l'iPad. Avec Supertonic 3 : voix plus naturelle, choisie dans Consignes et paramètres du chat → Lecture à voix haute. Pour garder assez de mémoire, le modèle du chat est libéré pendant la lecture, puis rechargé à la question suivante.")
         }
     }
 

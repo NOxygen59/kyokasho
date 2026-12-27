@@ -494,7 +494,7 @@ struct LibraryView: View {
                 if let settingPageOne, let n = Int(pageOneText) { model.setFirstPage(settingPageOne, pdfPage: n) }
             }
         } message: {
-            Text("Numéro de la page du fichier PDF où ton manuel imprime « 1 ». Plus simple : ouvre le livre sur cette page, puis menu ••• → « Cette page est la page 1 ».")
+            Text("Numéro de la page du fichier PDF où ton manuel imprime « 1 ». Plus simple : ouvre le livre sur cette page, puis menu « … » → Cette page → « Cette page est la page 1 ».")
         }
         // Double confirmation de la suppression multiple : rien n'est effacé avant « Effacer » (`BatchDeletion`).
         .alert("Supprimer \(batch.selected.count) document\(batch.selected.count > 1 ? "s" : "") ?", isPresented: $showBatchFirst) {
@@ -1388,7 +1388,7 @@ struct LibraryView: View {
             Text(isFiltering ? String(localized: "Aucun document de ce dossier ne correspond au filtre.") : String(localized: "Dossier vide"))
                 .font(Atelier.font(18, weight: .bold)).foregroundStyle(Atelier.textPrimary)
             if !isFiltering {
-                Text("Pour y ranger un document : appui long sur sa carte, puis « Déplacer vers… ». Ou « Sélectionner », puis « Déplacer ».")
+                Text("Pour y ranger un document : appui long sur sa carte, puis Organiser → « Déplacer vers… ». Ou « Sélectionner », puis « Déplacer ».")
                     .font(Atelier.font(16)).foregroundStyle(Atelier.textSecondary)
             }
         }

@@ -255,8 +255,10 @@ public final class DictionaryDatabase: @unchecked Sendable {
             var result: [DictionaryWord] = []
             var seen = Set<String>()
             for column in ["expression", "reading"] {
+                // Index imposé, comme `lexiconRows` : sinon SQLite lit toutes les entrées des dictionnaires et les trie (1,7 s sur Mac,
+                // le 27/12/2026, contre quelques millisecondes).
                 let sql = """
-                    SELECT expression, reading, glossary FROM term
+                    SELECT expression, reading, glossary FROM term INDEXED BY term_\(column)
                     WHERE \(column) >= ? AND \(column) < ? AND dictionaryId IN (\(marks))
                     ORDER BY \(column), id LIMIT ?
                     """

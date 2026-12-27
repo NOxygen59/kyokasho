@@ -201,18 +201,24 @@ extension DictionaryDatabase {
     public func notebookIndex(dictionaryIds: Set<Int64>, starred: [(expression: String, reading: String)] = []) throws -> NotebookIndex {
         var entries: [NotebookIndex.Entry] = []
         try writer.read { db in
+            let ids = try DictionaryInfo.filter(dictionaryIds.contains(Column("id"))).fetchAll(db)
+                .filter { info in
+                    DictionaryCatalog.entry(forInstalledTitle: info.title)?.role != .names
+                        // Des mots français, sans aucune lecture en kana : 2,8 millions de lignes lues pour rien.
+                        && !FrenchLookup.isFrenchMonolingual(title: info.title)
+                }.compactMap(\.id)
             var kept: Set<Int64> = []
             for word in starred {
                 let found = try Row.fetchAll(db, sql: """
-                    SELECT id, expression, reading, instr(definitionTags, '★') > 0 OR instr(termTags, '⭐') > 0 FROM term
+                    SELECT id, expression, reading, instr(definitionTags, '★') > 0 OR instr(termTags, '⭐') > 0, dictionaryId FROM term
                     WHERE expression = ? AND reading = ? AND dictionaryId IN (\(dictionaryIds.map(String.init).joined(separator: ",")))
                     """, arguments: [word.expression, word.reading.isEmpty ? word.expression : word.reading])
-                for row in found where kept.insert(row[0]).inserted {
+                // Un mot courant étoilé n'amène pas les noms de famille qui s'écrivent pareil ; un nom propre étoilé, si.
+                let usual = found.filter { ids.contains($0["dictionaryId"]) }
+                for row in usual.isEmpty ? found : usual where kept.insert(row[0]).inserted {
                     if let entry = NotebookIndex.Entry(id: row[0], expression: row[1], reading: row[2], common: row[3]) { entries.append(entry) }
                 }
             }
-            let ids = try DictionaryInfo.filter(dictionaryIds.contains(Column("id"))).fetchAll(db)
-                .filter { DictionaryCatalog.entry(forInstalledTitle: $0.title)?.role != .names }.compactMap(\.id)
             guard !ids.isEmpty else { return }
             let cursor = try Row.fetchCursor(db, sql: """
                 SELECT id, expression, reading, instr(definitionTags, '★') > 0 OR instr(termTags, '⭐') > 0 FROM term

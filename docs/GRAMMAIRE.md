@@ -21,6 +21,15 @@ remplace la proposition du 22/10/2026, qui n'avait jamais été codée.
 Pour ajouter une fiche : l'écrire dans `points.json` avec deux exemples trouvés par ses motifs et au moins une phrase à ignorer
 s'il existe une tournure voisine, puis lancer `GrammarBookTests` avec `KYOKASHO_UNIDIC` (voir [TESTS.md](TESTS.md)).
 
+## L'explication officielle
+
+Ligne repliable en bas de 234 fiches (maquette acceptée le 26/12/2026) : sens, remarques, constructions et exemples de la base du
+NINJAL, en japonais. `packaging/grammaire-officielle-liens.json` dit quel sens de quel fichier va avec quelle fiche (association faite
+par une IA parmi des candidats, un à trois sens ; 93 fiches n'en ont pas et ne montrent rien). `build_ipa.sh` appelle
+`tools/build_official_grammar.py`, qui range `grammaire-ninjal.json` dans l'app ; l'archive, au contenu vérifié par son empreinte, reste dans
+`dictionnaires-construits/grammaire-ninjal`. Une compilation sans ce fichier marche : la ligne n'apparaît pas. Les furigana sont ceux de
+l'app ; la traduction passe par l'IA de l'iPad.
+
 ## Dans l'app (`App/Grammar`)
 
 - `GrammarModel.readBooks` cherche les points dans le texte **déjà lu** des livres : lecture IA d'abord, sinon OCR préféré. Il ne

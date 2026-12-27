@@ -49,7 +49,7 @@ public enum WordExamples {
     }
 
     /// Puce, numéro ou début de légende. « 2.4m » et « -5℃ » sont des mesures ; « ①は最も安全 » parle du numéro lui-même.
-    private static let itemStart = #"^([*•・※]\s*|-\s+|\d+[.)](?!\d)\s*|([①-⑳]|[(（][0-9A-Za-zア-ン]{1,2}[)）])\s*(?![はがをのとにでも、・〜～①-⑳（(）)]|から)|(?=(図|表|写真)\s*\d))"#
+    private static let itemStart = #"^([*•・※]\s*|-\s+|\d+[.)](?!\d)\s*|([①-⑳]|[(（][0-9A-Za-zア-ン]{1,2}[)）])\s*+(?![はがをのとにでも、・〜～①-⑳（(）)]|から)|(?=(図|表|写真)\s*\d))"#
 
     /// Fin d'une ligne qui ressemble à une étiquette ; un caractère qu'aucun texte lu ne contient.
     private static let labelEnd = "\u{1}"
@@ -65,12 +65,15 @@ public enum WordExamples {
         if sentence.contains(word) { return true }
         guard let ending = word.last, isKana(ending), word.contains(where: JapaneseText.isKanji) else { return false }
         let stem = String(word.dropLast())
+        // « 付ける » serait aussi « pouvoir 付く » : c'est presque toujours l'autre verbe de la paire. « 付けば » reste à 付く.
+        let other = zip("くぐすつぬぶむるう", "けげせてねべめれえ").first { $0.0 == ending }?.1
         var rest = sentence[...]
         while let found = rest.range(of: stem) {
             // Un kana après le radical, pas de kanji avant : ni 塗装 pour 塗る, ni 出来ない pour 来る.
             let inside = sentence[..<found.lowerBound].last.map(JapaneseText.isKanji) == true
             let tail = inside ? "" : sentence[found.upperBound...].prefix(8).prefix(while: isKana)
-            for length in stride(from: tail.count, to: 0, by: -1)
+            let paired = other != nil && tail.first == other && tail.dropFirst().first != "ば"
+            for length in stride(from: paired ? 0 : tail.count, to: 0, by: -1)
             where LanguageTransformer.japanese.transform(stem + tail.prefix(length)).contains(where: { $0.text == word }) { return true }
             rest = sentence[found.upperBound...]
         }
@@ -89,8 +92,8 @@ public enum WordExamples {
             if line.isEmpty || line.hasPrefix("#") || line.hasPrefix("|") || line.contains("<") { return "\n" }
             return line.replacingOccurrences(of: itemStart, with: "\n", options: .regularExpression) + (continues(line) ? "" : labelEnd)
         }
-        // « 広い居間⏎の天井 » : une ligne qui commence par un hiragana est toujours une suite.
-        let text = lines.joined().replacingOccurrences(of: labelEnd + "(?=[ぁ-ん])", with: "", options: .regularExpression).replacingOccurrences(of: labelEnd, with: "\n")
+        // « 広い居間⏎の天井 » : une ligne qui commence par un hiragana est une suite, sauf un mot qui ouvre une phrase.
+        let text = lines.joined().replacingOccurrences(of: labelEnd + "(?=[ぁ-ん])(?!こ[のれこう]|そ[のれこう]|また|まず|なお|ただし|しかし|さらに)", with: "", options: .regularExpression).replacingOccurrences(of: labelEnd, with: "\n")
         return text.components(separatedBy: "\n").flatMap { paragraph -> [String] in
             var sentences: [String] = [], current = ""
             for character in paragraph {

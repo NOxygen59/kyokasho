@@ -189,7 +189,9 @@ final class DocumentAnalysisService: ObservableObject {
         let dictionary = model.dictionary
         let all = 0...max(0, document.pageCount - 1)
         let range = options.map { $0.pages.clamped(to: all) } ?? all
-        let pages = document.pageCount > 0 ? Array(range) : []
+        // La page ouverte et la suite d'abord, le début du livre après : ce qu'il lit est prêt en premier.
+        let first = range.contains(document.lastPageIndex) ? document.lastPageIndex : range.lowerBound
+        let pages = document.pageCount > 0 ? Array(first...range.upperBound) + Array(range.lowerBound..<first) : []
         // Ordre de `readers` gardé (le plus lourd en dernier), filtré par le choix.
         let readers = Self.readers.filter { options?.readers.contains($0) ?? true }
         let reread = options?.reread ?? false

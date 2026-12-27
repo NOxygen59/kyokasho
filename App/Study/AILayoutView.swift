@@ -60,7 +60,7 @@ struct AILayoutView: View {
                     }
                     .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.ai))
                 } else {
-                    Text("Télécharge un kit de lecture dans Réglages → IA et texte des pages → IA et outils hors ligne.").font(.caption).foregroundStyle(Atelier.textTertiary)
+                    Text("Installe un kit IA dans Réglages → IA et texte des pages.").font(.caption).foregroundStyle(Atelier.textTertiary)
                 }
             }
             if let error { Text(error).font(.caption).foregroundStyle(.red) }
@@ -517,7 +517,7 @@ struct AILayoutLanguageBar: View {
             #if os(iOS) && !targetEnvironment(macCatalyst)
             OCRTranslatorCard()
             #else
-            Label("Traduction hors ligne : télécharge un traducteur dans Réglages → IA et texte des pages → IA et outils hors ligne.",
+            Label("Traduction hors ligne : télécharge un traducteur dans Réglages → IA et texte des pages, sous « Traduire ».",
                   systemImage: "character.bubble")
                 .font(.caption)
                 .foregroundStyle(Atelier.textTertiary)

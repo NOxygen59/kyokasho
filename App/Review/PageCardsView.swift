@@ -239,7 +239,7 @@ struct PageCardsView: View {
     /// actifs ; seuls les mots trouvés, dans l'ordre de la page. Fermer l'écran annule le travail en cours.
     private func otherWords(in text: String, excluding lexiconTerms: Set<String>) async throws -> [PageWord] {
         guard let mecab = MorphologyService.shared.mecab else {
-            otherWordsNote = String(localized: "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → IA et texte des pages → IA et outils hors ligne → MeCab + UniDic).")
+            otherWordsNote = String(localized: "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → IA et texte des pages → Comprendre le japonais → MeCab + UniDic).")
             return []
         }
         let dictionary = reader.model.dictionary

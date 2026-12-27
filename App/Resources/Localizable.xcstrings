@@ -1,6 +1,446 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Grammaire : « Explication officielle » en bas de 234 fiches, en japonais avec furigana, tirée de la base du NINJAL. Tu peux la faire traduire par l'IA.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammaire : « Explication officielle » en bas de 234 fiches, en japonais avec furigana, tirée de la base du NINJAL. Tu peux la faire traduire par l'IA."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammar: “Official explanation” at the bottom of 234 entries, in Japanese with furigana, from the NINJAL database. The AI can translate it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语法：234 个条目底部新增“官方解说”，日语附振假名，来自 NINJAL 数据库。可用 AI 翻译。"
+          }
+        }
+      }
+    },
+    "Visite guidée : elle suit l'app actuelle et présente le Lexique, la grammaire et le traducteur.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visite guidée : elle suit l'app actuelle et présente le Lexique, la grammaire et le traducteur."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guided tour: it matches the current app and introduces the Lexicon, grammar and the translator."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引导教程：与当前应用一致，并介绍词汇本、语法和翻译器。"
+          }
+        }
+      }
+    },
+    "Lexique et dictionnaire : le cahier s'ouvre et les mots se trouvent bien plus vite quand le Wiktionnaire français est installé.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lexique et dictionnaire : le cahier s'ouvre et les mots se trouvent bien plus vite quand le Wiktionnaire français est installé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lexicon and dictionary: the notebook opens and words are found much faster when the French Wiktionary is installed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词汇本与词典：安装法语维基词典后，打开词汇本和查找单词快得多。"
+          }
+        }
+      }
+    },
+    "Lexique : les flèches du clavier tournent les pages ; un nom propre étoilé arrive tout de suite dans « Mes mots ».": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lexique : les flèches du clavier tournent les pages ; un nom propre étoilé arrive tout de suite dans « Mes mots »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lexicon: the keyboard arrows turn the pages; a starred proper noun appears in “My words” right away."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词汇本：键盘箭头可翻页；加星的专有名词会立即出现在“我的单词”中。"
+          }
+        }
+      }
+    },
+    "Grammaire : 185 champs corrigés ou précisés d'après la base du NINJAL.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammaire : 185 champs corrigés ou précisés d'après la base du NINJAL."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammar: 185 fields corrected or clarified using the NINJAL database."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语法：根据 NINJAL 数据库更正或补充了 185 处内容。"
+          }
+        }
+      }
+    },
+    "Lecteur : toucher le bord d'un bouton du haut ne cache plus les barres.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecteur : toucher le bord d'un bouton du haut ne cache plus les barres."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reader: touching the edge of a top button no longer hides the bars."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阅读器：点到顶部按钮边缘时不再隐藏工具栏。"
+          }
+        }
+      }
+    },
+    "Texte du livre : la lecture commence à la page où tu es.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte du livre : la lecture commence à la page où tu es."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book text: reading starts at the page you are on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "书籍文本：从你当前所在的页面开始读取。"
+          }
+        }
+      }
+    },
+    "Exemples d'un mot : 付ける n'est plus montré pour 付く, et les étiquettes de figure ne se collent plus aux phrases.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exemples d'un mot : 付ける n'est plus montré pour 付く, et les étiquettes de figure ne se collent plus aux phrases."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Word examples: 付ける is no longer shown for 付く, and figure labels no longer stick to sentences."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单词例句：查 付く 时不再显示 付ける，图注也不再粘在句子上。"
+          }
+        }
+      }
+    },
+    "Révisions : l'écran de fin laissé ouvert affiche les cartes du nouveau jour.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Révisions : l'écran de fin laissé ouvert affiche les cartes du nouveau jour."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviews: a finished session left open shows the new day's cards."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复习：保持打开的结束画面会显示新一天的卡片。"
+          }
+        }
+      }
+    },
+    "Messages et aides : les chemins vers les réglages sont de nouveau justes.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages et aides : les chemins vers les réglages sont de nouveau justes."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages and help: the paths to settings are correct again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提示与帮助：设置路径已更正。"
+          }
+        }
+      }
+    },
+    "Explication officielle": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explication officielle"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Official explanation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方解说"
+          }
+        }
+      }
+    },
+    "· en japonais": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· en japonais"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· in Japanese"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· 日语"
+          }
+        }
+      }
+    },
+    "Fermé": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermé"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已关闭"
+          }
+        }
+      }
+    },
+    "À savoir": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À savoir"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Good to know"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "注意"
+          }
+        }
+      }
+    },
+    "Ton": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ton"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语体"
+          }
+        }
+      }
+    },
+    "Constructions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Constructions"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Constructions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接续"
+          }
+        }
+      }
+    },
+    "Voir les autres exemples": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir les autres exemples"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the other examples"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看其他例句"
+          }
+        }
+      }
+    },
+    "Voir moins d'exemples": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir moins d'exemples"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show fewer examples"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起例句"
+          }
+        }
+      }
+    },
+    "V : verbe · i-A : adjectif en い · na-A : adjectif en な · N : nom": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "V : verbe · i-A : adjectif en い · na-A : adjectif en な · N : nom"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "V: verb · i-A: い adjective · na-A: な adjective · N: noun"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "V：动词 · i-A：い形容词 · na-A：な形容词 · N：名词"
+          }
+        }
+      }
+    },
+    "Source : 日本語文型データベース, Pardeshi et Sunakawa, NINJAL, CC BY 4.0 (extraits).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source : 日本語文型データベース, Pardeshi et Sunakawa, NINJAL, CC BY 4.0 (extraits)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: 日本語文型データベース, Pardeshi and Sunakawa, NINJAL, CC BY 4.0 (excerpts)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来源：日本語文型データベース，Pardeshi 与 Sunakawa，NINJAL，CC BY 4.0（节选）。"
+          }
+        }
+      }
+    },
     "La traduction est trop longue pour devenir le texte à traduire.": {
       "localizations": {
         "fr": {
@@ -617,24 +1057,24 @@
         }
       }
     },
-    "Pour chercher la grammaire dans tes livres, installe l'analyseur japonais (Réglages → IA et texte des pages → IA et outils hors ligne → MeCab + UniDic).": {
+    "Pour chercher la grammaire dans tes livres, installe l'analyseur japonais (Réglages → IA et texte des pages → Comprendre le japonais → MeCab + UniDic).": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour chercher la grammaire dans tes livres, installe l'analyseur japonais (Réglages → IA et texte des pages → IA et outils hors ligne → MeCab + UniDic)."
+            "value": "Pour chercher la grammaire dans tes livres, installe l'analyseur japonais (Réglages → IA et texte des pages → Comprendre le japonais → MeCab + UniDic)."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To look for grammar in your books, install the Japanese analyser (Settings → AI and page text → AI and offline tools → MeCab + UniDic)."
+            "value": "To look for grammar in your books, install the Japanese analyser (Settings → AI and page text → Understand Japanese → MeCab + UniDic)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "要在书中查找语法，请安装日语分析器（设置 → AI 与页面文字 → AI 与离线工具 → MeCab + UniDic）。"
+            "value": "要在书中查找语法，请安装日语分析器（设置 → AI 与页面文字 → Understand Japanese → MeCab + UniDic）。"
           }
         }
       }
@@ -3587,24 +4027,24 @@
         }
       }
     },
-    "Sans modèle, le chat lit avec les voix de l'iPad. Avec Supertonic 3 : voix plus naturelle, choisie dans IA et outils hors ligne → Consignes et paramètres du chat → Lecture à voix haute. Pour garder assez de mémoire, le modèle du chat est libéré pendant la lecture, puis rechargé à la question suivante.": {
+    "Sans modèle, le chat lit avec les voix de l'iPad. Avec Supertonic 3 : voix plus naturelle, choisie dans Consignes et paramètres du chat → Lecture à voix haute. Pour garder assez de mémoire, le modèle du chat est libéré pendant la lecture, puis rechargé à la question suivante.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Without a model, the chat reads with the iPad voices. With Supertonic 3: a more natural voice, chosen in AI and offline tools → Chat instructions and settings → Read aloud. To keep enough memory, the chat model is released while reading, then reloaded at the next question."
+            "value": "Without a model, the chat reads with the iPad voices. With Supertonic 3: a more natural voice, chosen in Chat instructions and settings → Read aloud. To keep enough memory, the chat model is released while reading, then reloaded at the next question."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sans modèle, le chat lit avec les voix de l'iPad. Avec Supertonic 3 : voix plus naturelle, choisie dans IA et outils hors ligne → Consignes et paramètres du chat → Lecture à voix haute. Pour garder assez de mémoire, le modèle du chat est libéré pendant la lecture, puis rechargé à la question suivante."
+            "value": "Sans modèle, le chat lit avec les voix de l'iPad. Avec Supertonic 3 : voix plus naturelle, choisie dans Consignes et paramètres du chat → Lecture à voix haute. Pour garder assez de mémoire, le modèle du chat est libéré pendant la lecture, puis rechargé à la question suivante."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有模型时，聊天使用 iPad 的语音朗读。使用 Supertonic 3：语音更自然，在「AI 与离线工具 → 聊天指令与参数 → 朗读」中选择。为保留足够内存，朗读时会释放聊天模型，下一个问题时再重新加载。"
+            "value": "没有模型时，聊天使用 iPad 的语音朗读。使用 Supertonic 3：语音更自然，在「聊天指令与参数 → 朗读」中选择。为保留足够内存，朗读时会释放聊天模型，下一个问题时再重新加载。"
           }
         }
       }
@@ -4599,24 +5039,24 @@
         }
       }
     },
-    "Traduction hors ligne : télécharge un traducteur dans Réglages → IA et texte des pages → IA et outils hors ligne.": {
+    "Traduction hors ligne : télécharge un traducteur dans Réglages → IA et texte des pages, sous « Traduire ».": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Offline translation: download a translator in Settings → AI and page text → Offline AI and tools."
+            "value": "Offline translation: download a translator in Settings → AI and page text, under “Translate”."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traduction hors ligne : télécharge un traducteur dans Réglages → IA et texte des pages → IA et outils hors ligne."
+            "value": "Traduction hors ligne : télécharge un traducteur dans Réglages → IA et texte des pages, sous « Traduire »."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "离线翻译：请在 设置 → AI 与页面文字 → 离线 AI 与工具 中下载翻译模型。"
+            "value": "离线翻译：请在 设置 → AI 与页面文字 的“翻译”中下载翻译模型。"
           }
         }
       }
@@ -4643,24 +5083,24 @@
         }
       }
     },
-    "Télécharge un kit de lecture dans Réglages → IA et texte des pages → IA et outils hors ligne.": {
+    "Installe un kit IA dans Réglages → IA et texte des pages.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download a reading kit in Settings → AI and page text → Offline AI and tools."
+            "value": "Install an AI kit in Settings → AI and page text."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Télécharge un kit de lecture dans Réglages → IA et texte des pages → IA et outils hors ligne."
+            "value": "Installe un kit IA dans Réglages → IA et texte des pages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在 设置 → AI 与页面文字 → 离线 AI 与工具 中下载阅读套件。"
+            "value": "请在 设置 → AI 与页面文字 中安装 AI 套件。"
           }
         }
       }
@@ -12677,24 +13117,24 @@
         }
       }
     },
-    "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → IA et texte des pages → IA et outils hors ligne → MeCab + UniDic).": {
+    "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → IA et texte des pages → Comprendre le japonais → MeCab + UniDic).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To also see the other words on the page, install the Japanese analyzer (Settings → AI and page text → AI and offline tools → MeCab + UniDic)."
+            "value": "To also see the other words on the page, install the Japanese analyzer (Settings → AI and page text → Understand Japanese → MeCab + UniDic)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → IA et texte des pages → IA et outils hors ligne → MeCab + UniDic)."
+            "value": "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → IA et texte des pages → Comprendre le japonais → MeCab + UniDic)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "若要同时查看此页的其他词语，请安装日语分析器（设置 → AI 与页面文本 → AI 和离线工具 → MeCab + UniDic）。"
+            "value": "若要同时查看此页的其他词语，请安装日语分析器（设置 → AI 与页面文本 → Understand Japanese → MeCab + UniDic）。"
           }
         }
       }
@@ -17077,24 +17517,24 @@
         }
       }
     },
-    "%@ n'est pas téléchargé (Réglages → IA et texte des pages → IA et outils hors ligne) : mise en page par géométrie.": {
+    "%@ n'est pas téléchargé (Réglages → IA et texte des pages → Améliorer un scan) : mise en page par géométrie.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ is not downloaded (Settings → AI and page text → AI and offline tools): layout from geometry instead."
+            "value": "%@ is not downloaded (Settings → AI and page text → Improve a scan): layout from geometry instead."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ n'est pas téléchargé (Réglages → IA et texte des pages → IA et outils hors ligne) : mise en page par géométrie."
+            "value": "%@ n'est pas téléchargé (Réglages → IA et texte des pages → Améliorer un scan) : mise en page par géométrie."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 尚未下载（设置 → AI 与页面文本 → AI 和离线工具）：改用几何方式分析版面。"
+            "value": "%@ 尚未下载（设置 → AI 与页面文本 → Improve a scan）：改用几何方式分析版面。"
           }
         }
       }
@@ -19717,46 +20157,46 @@
         }
       }
     },
-    "Ajoute ta clé DeepL dans Réglages → IA et texte des pages → Traduction en ligne.": {
+    "Ajoute ta clé DeepL dans Réglages → IA et texte des pages → Options avancées → Traduction en ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add your DeepL key in Settings → AI and page text → Online translation."
+            "value": "Add your DeepL key in Settings → AI and page text → Advanced options → Online translation."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute ta clé DeepL dans Réglages → IA et texte des pages → Traduction en ligne."
+            "value": "Ajoute ta clé DeepL dans Réglages → IA et texte des pages → Options avancées → Traduction en ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → AI 与页面文本 → 在线翻译中添加 DeepL 密钥。"
+            "value": "请在设置 → AI 与页面文本 → Advanced options → 在线翻译中添加 DeepL 密钥。"
           }
         }
       }
     },
-    "Ajoute un bouton ✎ dans la barre d'outils du lecteur. Allumé, toucher un mot avec le Pencil ouvre sa fiche dans le dictionnaire (le doigt et la souris gardent leur rôle).": {
+    "Ajoute « Le Pencil cherche » dans les outils d'« Annoter ». Allumé, toucher un mot avec le Pencil ouvre sa fiche dans le dictionnaire (le doigt et la souris gardent leur rôle).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adds a ✎ button to the reader toolbar. When on, touching a word with the Pencil opens its dictionary entry (finger and mouse keep their usual role)."
+            "value": "Adds “Pencil looks up” to the “Annotate” tools. When on, touching a word with the Pencil opens its dictionary entry (finger and mouse keep their usual role)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoute un bouton ✎ dans la barre d'outils du lecteur. Allumé, toucher un mot avec le Pencil ouvre sa fiche dans le dictionnaire (le doigt et la souris gardent leur rôle)."
+            "value": "Ajoute « Le Pencil cherche » dans les outils d'« Annoter ». Allumé, toucher un mot avec le Pencil ouvre sa fiche dans le dictionnaire (le doigt et la souris gardent leur rôle)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在阅读器工具栏添加 ✎ 按钮。开启后，用 Pencil 点按单词即可打开词典（手指和鼠标功能不变）。"
+            "value": "在“批注”工具中添加 Pencil 查词按钮。开启后，用 Pencil 点按单词即可打开词典（手指和鼠标功能不变）。"
           }
         }
       }
@@ -26500,24 +26940,24 @@
         }
       }
     },
-    "Clé DeepL refusée (vérifie-la dans Réglages → IA et texte des pages → Traduction en ligne).": {
+    "Clé DeepL refusée (vérifie-la dans Réglages → IA et texte des pages → Options avancées → Traduction en ligne).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DeepL key rejected (check it in Settings → AI and page text → Online translation)."
+            "value": "DeepL key rejected (check it in Settings → AI and page text → Advanced options → Online translation)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clé DeepL refusée (vérifie-la dans Réglages → IA et texte des pages → Traduction en ligne)."
+            "value": "Clé DeepL refusée (vérifie-la dans Réglages → IA et texte des pages → Options avancées → Traduction en ligne)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "DeepL 密钥被拒绝（请在设置 → AI 与页面文本 → 在线翻译中检查）。"
+            "value": "DeepL 密钥被拒绝（请在设置 → AI 与页面文本 → Advanced options → 在线翻译中检查）。"
           }
         }
       }
@@ -42208,24 +42648,24 @@
         }
       }
     },
-    "Modèle « %@ » pas téléchargé : Réglages → IA et texte des pages → IA et outils hors ligne.": {
+    "Modèle « %@ » pas téléchargé : Réglages → IA et texte des pages.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Model “%@” not downloaded: Settings → AI and page text → AI and offline tools."
+            "value": "Model “%@” not downloaded: Settings → AI and page text."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modèle « %@ » pas téléchargé : Réglages → IA et texte des pages → IA et outils hors ligne."
+            "value": "Modèle « %@ » pas téléchargé : Réglages → IA et texte des pages."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "模型“%@”未下载：设置 → AI 与页面文本 → AI 和离线工具。"
+            "value": "模型“%@”未下载：设置 → AI 与页面文本。"
           }
         }
       }
@@ -43946,24 +44386,24 @@
         }
       }
     },
-    "Numéro de la page du fichier PDF où ton manuel imprime « 1 ». Plus simple : ouvre le livre sur cette page, puis menu ••• → « Cette page est la page 1 ».": {
+    "Numéro de la page du fichier PDF où ton manuel imprime « 1 ». Plus simple : ouvre le livre sur cette page, puis menu « … » → Cette page → « Cette page est la page 1 ».": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Number of the PDF file page where your textbook prints “1”. Simpler: open the book on that page, then ••• menu → “This page is page 1”."
+            "value": "Number of the PDF file page where your textbook prints “1”. Simpler: open the book on that page, then “…” menu → This page → “This page is page 1”."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Numéro de la page du fichier PDF où ton manuel imprime « 1 ». Plus simple : ouvre le livre sur cette page, puis menu ••• → « Cette page est la page 1 »."
+            "value": "Numéro de la page du fichier PDF où ton manuel imprime « 1 ». Plus simple : ouvre le livre sur cette page, puis menu « … » → Cette page → « Cette page est la page 1 »."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "教材印有“1”的那一页在 PDF 文件中的页码。更简单的方法：在书中打开该页，然后 ••• 菜单 →“此页为第 1 页”。"
+            "value": "教材印有“1”的那一页在 PDF 文件中的页码。更简单的方法：在书中打开该页，然后“…”菜单 → 此页 →“此页为第 1 页”。"
           }
         }
       }
@@ -51250,24 +51690,24 @@
         }
       }
     },
-    "Rien n'est obligatoire : l'app marche sans aucun modèle. Pour un livre japonais scanné, le duo conseillé est **NDLOCR-Lite** (lire le texte) + **MeCab** (furigana justes). Le reste ajoute des options.": {
+    "Rien n'est obligatoire : l'app marche sans aucun modèle. Pour un livre japonais scanné, installe le **kit de base** (lire le texte) et **MeCab** (furigana justes). Le reste ajoute des options.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nothing is required: the app works without any model. For a scanned Japanese book, the recommended pair is **NDLOCR-Lite** (reading the text) + **MeCab** (accurate furigana). The rest adds options."
+            "value": "Nothing is required: the app works without any model. For a scanned Japanese book, install the **base kit** (reading the text) and **MeCab** (accurate furigana). The rest adds options."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rien n'est obligatoire : l'app marche sans aucun modèle. Pour un livre japonais scanné, le duo conseillé est **NDLOCR-Lite** (lire le texte) + **MeCab** (furigana justes). Le reste ajoute des options."
+            "value": "Rien n'est obligatoire : l'app marche sans aucun modèle. Pour un livre japonais scanné, installe le **kit de base** (lire le texte) et **MeCab** (furigana justes). Le reste ajoute des options."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无需任何模型：应用没有模型也能运行。对于扫描的日语书，推荐组合是 **NDLOCR-Lite**（读取文本）+ **MeCab**（准确的振假名）。其他模型提供更多选择。"
+            "value": "无需任何模型：应用没有模型也能运行。对于扫描的日语书，请安装**基础套件**（读取文本）和 **MeCab**（准确的振假名）。其他模型提供更多选择。"
           }
         }
       }
@@ -56750,24 +57190,24 @@
         }
       }
     },
-    "Traduction DeepL : ajoute ta clé dans Réglages → IA et texte des pages → Traduction en ligne.": {
+    "Traduction DeepL : ajoute ta clé dans Réglages → IA et texte des pages → Options avancées → Traduction en ligne.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "DeepL translation: add your key in Settings → AI and page text → Online translation."
+            "value": "DeepL translation: add your key in Settings → AI and page text → Advanced options → Online translation."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traduction DeepL : ajoute ta clé dans Réglages → IA et texte des pages → Traduction en ligne."
+            "value": "Traduction DeepL : ajoute ta clé dans Réglages → IA et texte des pages → Options avancées → Traduction en ligne."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "DeepL 翻译：请在设置 → AI 与页面文本 → 在线翻译中添加密钥。"
+            "value": "DeepL 翻译：请在设置 → AI 与页面文本 → Advanced options → 在线翻译中添加密钥。"
           }
         }
       }
@@ -57256,24 +57696,24 @@
         }
       }
     },
-    "Tu peux aussi ajouter une page depuis le lecteur : bouton « Texte » → icône jauge. Corrige ensuite le texte de référence.": {
+    "Une fois l’image ajoutée, corrige son texte de référence.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can also add a page from the reader: “Text” button → gauge icon. Then correct the reference text."
+            "value": "Once the image is added, correct its reference text."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu peux aussi ajouter une page depuis le lecteur : bouton « Texte » → icône jauge. Corrige ensuite le texte de référence."
+            "value": "Une fois l’image ajoutée, corrige son texte de référence."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "也可从阅读器添加页面：“文本”按钮 → 仪表图标。然后更正参考文本。"
+            "value": "添加图片后，请更正参考文本。"
           }
         }
       }
@@ -57476,24 +57916,24 @@
         }
       }
     },
-    "Télécharge ce modèle dans Réglages → IA et texte des pages → IA et outils hors ligne, ou choisis-en un autre.": {
+    "Télécharge ce modèle dans Réglages → IA et texte des pages, ou choisis-en un autre.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download this model in Settings → AI and page text → AI and offline tools, or choose another."
+            "value": "Download this model in Settings → AI and page text, or choose another."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Télécharge ce modèle dans Réglages → IA et texte des pages → IA et outils hors ligne, ou choisis-en un autre."
+            "value": "Télécharge ce modèle dans Réglages → IA et texte des pages, ou choisis-en un autre."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置 → AI 与页面文本 → AI 和离线工具中下载此模型，或选择其他模型。"
+            "value": "请在设置 → AI 与页面文本中下载此模型，或选择其他模型。"
           }
         }
       }
@@ -62206,24 +62646,24 @@
         }
       }
     },
-    "« Ajouter des pages… » (appui long sur le livre dans la bibliothèque). Les ajouts faits avant cette version ne sont pas listés.": {
+    "« Ajouter des pages… » (appui long sur le livre, puis Pages). Les ajouts faits avant cette version ne sont pas listés.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "“Add pages…” (long-press the book in the library). Additions made before this version are not listed."
+            "value": "“Add pages…” (long-press the book, then Pages). Additions made before this version are not listed."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "« Ajouter des pages… » (appui long sur le livre dans la bibliothèque). Les ajouts faits avant cette version ne sont pas listés."
+            "value": "« Ajouter des pages… » (appui long sur le livre, puis Pages). Les ajouts faits avant cette version ne sont pas listés."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "“添加页面……”（在书库中长按书籍）。此版本之前的添加不会列出。"
+            "value": "“添加页面……”（长按书籍，然后点“页面”）。此版本之前的添加不会列出。"
           }
         }
       }
@@ -69312,24 +69752,24 @@
         }
       }
     },
-    "Pour y ranger un document : appui long sur sa carte, puis « Déplacer vers… ». Ou « Sélectionner », puis « Déplacer ».": {
+    "Pour y ranger un document : appui long sur sa carte, puis Organiser → « Déplacer vers… ». Ou « Sélectionner », puis « Déplacer ».": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour y ranger un document : appui long sur sa carte, puis « Déplacer vers… ». Ou « Sélectionner », puis « Déplacer »."
+            "value": "Pour y ranger un document : appui long sur sa carte, puis Organiser → « Déplacer vers… ». Ou « Sélectionner », puis « Déplacer »."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To add a document: touch and hold its card, then “Move to…”. Or “Select”, then “Move”."
+            "value": "To add a document: touch and hold its card, then Organise → “Move to…”. Or “Select”, then “Move”."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "要放入文档：长按它的卡片，然后点“移动到…”。或点“选择”，再点“移动”。"
+            "value": "要放入文档：长按它的卡片，然后点“整理”→“移动到…”。或点“选择”，再点“移动”。"
           }
         }
       }

@@ -299,7 +299,8 @@ extension DictionaryDatabase {
             return a != b ? a < b : $0.id < $1.id
         }
         let senses = ordered.compactMap { row -> LexiconSense? in
-            let full = GlossaryText.plain(row.glossary, limit: Int.max)
+            // Le sens seul : l'étiquette « n », les synonymes et les exemples d'un dictionnaire se collaient devant.
+            let full = JapaneseExplanation.senses(row.glossary).joined(separator: " ; ")
             // Glossaire vide ou `"null"` : pas de sens, mais le mot reste (une autre source peut en donner).
             guard !full.isEmpty else { return nil }
             let title = titles[row.dictionaryId] ?? ""

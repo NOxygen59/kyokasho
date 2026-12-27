@@ -94,7 +94,8 @@ final class NotebookModel: ObservableObject {
     private func readBooks(_ app: AppModel) async {
         guard let index else { return }
         // Lexique ouvert dès le lancement : MeCab se charge encore, ses mots ne manquent pas pour autant.
-        while MorphologyService.shared.mecab == nil, MorphologyService.shared.state == .absent, UniDic.isInstalled(at: MorphologyService.directory) {
+        // Trente secondes au plus : une installation annulée laisse ses fichiers sans jamais les charger.
+        for _ in 0..<150 where MorphologyService.shared.mecab == nil && MorphologyService.shared.state == .absent && UniDic.isInstalled(at: MorphologyService.directory) {
             do { try await Task.sleep(nanoseconds: 200_000_000) } catch { return } // seule erreur : l'annulation
         }
         guard let mecab = MorphologyService.shared.mecab else { inBooks = []; return }

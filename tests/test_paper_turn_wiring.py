@@ -47,7 +47,8 @@ class PaperTurnWiringTests(unittest.TestCase):
         self.assertIn("reader.bottomBarFrame = frame", bar)
         self.assertIn(".onChange(of: frame) { reader.bottomBarFrame = $0 }", bar)
         receive = source("ReaderController.swift").split("shouldReceive touch: UITouch")[1].split("\n    }")[0]
-        self.assertIn("bottomBarFrame.insetBy(dx: -10, dy: -10).contains(touch.location(in: nil)) { return false }", receive)
+        self.assertIn("bottomBarFrame.insetBy(dx: -10, dy: -10).contains(point) { return false }", receive)
+        self.assertIn("topBarFrames.values.contains(where: { $0.insetBy(dx: -10, dy: -10).contains(point) }) { return false }", receive)
         self.assertIn("tap.delegate = self", source("ReaderController+OCRHighlight.swift"))
         self.assertIn("reach: 16", screen.split("func newPageArrow(left: Bool)")[1].split("\n    }")[0])
 

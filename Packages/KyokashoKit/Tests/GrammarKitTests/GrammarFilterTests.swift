@@ -43,5 +43,6 @@ final class GrammarFilterTests: XCTestCase {
         let picked = ["amari", "kagiri", "shika-nai", "tai", "nagara", "hodo", "wake-da"]
         XCTAssertEqual(kana.filter(picked.contains), picked)
         XCTAssertEqual(kana.count, points.count)
+        XCTAssertLessThan(kana.firstIndex(of: "ga-mais")!, kana.firstIndex(of: "gachi")!, "« mais » est une note, pas une lecture")
     }
 }

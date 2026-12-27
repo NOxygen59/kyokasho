@@ -44,6 +44,15 @@ final class GrammarModel: ObservableObject {
     /// Fiche ouverte, gardée le temps d'aller voir une page.
     @Published var selected: String?
 
+    /// Explications du NINJAL rangées dans le paquet ; vide dans une compilation qui ne les a pas.
+    static let official: OfficialGrammar = {
+        guard let url = Bundle.main.url(forResource: "grammaire-ninjal", withExtension: "json") else { return OfficialGrammar() }
+        do { return try OfficialGrammar(Data(contentsOf: url)) } catch {
+            Diagnostics.failure("grammaire_officielle_lecture", zone: .dictionnaire, error: error, documentId: nil, once: true)
+            return OfficialGrammar()
+        }
+    }()
+
     private static let knownKey = "grammar.known", flaggedKey = "grammar.flagged"
     private var translation: Task<Void, Never>?
     private struct PageKey: Hashable, Sendable { let document: String, page: Int }

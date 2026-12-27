@@ -60,6 +60,12 @@ final class FragileDataTests: XCTestCase {
         try BackupDatabaseGuard.protect(library: true, reviews: true, dictionaries: false, restoring: true, root: root, safety: safety)
         let copy = try XCTUnwrap(fm.contentsOfDirectory(at: safety, includingPropertiesForKeys: nil).first)
         for name in names { XCTAssertEqual(try Data(contentsOf: copy.appendingPathComponent(name)), Data([9])) }
+        func protect() throws { try BackupDatabaseGuard.protect(library: true, reviews: true, dictionaries: false, restoring: true, root: root, safety: safety) }
+        try protect()
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: safety.path).count, 1, "même base : pas de deuxième copie")
+        try Data([9, 9]).write(to: folder.appendingPathComponent(names[0]))
+        try protect()
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: safety.path).count, 2, "la base a changé : elle est copiée")
     }
 
     func testDraftReadFailureIsNotAnEmptyDocument() throws {

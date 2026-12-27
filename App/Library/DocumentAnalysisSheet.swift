@@ -177,7 +177,7 @@ struct DocumentAnalysisSheet: View {
                 Text("Chaque page est lue par ton OCR habituel **et** par \(readers.isEmpty ? String(localized: "aucun autre modèle") : readers.map { $0 == ModelSpec.ovisocr2.id ? DocumentAnalysisService.reader(ReadingKit.current ?? .ovis2) : $0 }.map(Self.name).joined(separator: String(localized: " et "))). Une ligne est confirmée quand deux lectures indépendantes donnent le même texte ; à la fin, une note de fiabilité et la liste des désaccords, avec un choix conseillé.")
                     .font(.footnote)
                 if readers.isEmpty {
-                    Text("Télécharge un kit de lecture dans Réglages → IA et texte des pages → IA et outils hors ligne.")
+                    Text("Installe un kit IA dans Réglages → IA et texte des pages.")
                         .font(.footnote).foregroundStyle(.orange)
                 }
             }

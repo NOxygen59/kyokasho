@@ -224,7 +224,7 @@ struct GrammarView: View {
 
     @ViewBuilder private var booksNote: some View {
         if grammar.analyzerMissing {
-            hint(String(localized: "Pour chercher la grammaire dans tes livres, installe l'analyseur japonais (Réglages → IA et texte des pages → IA et outils hors ligne → MeCab + UniDic)."))
+            hint(String(localized: "Pour chercher la grammaire dans tes livres, installe l'analyseur japonais (Réglages → IA et texte des pages → Comprendre le japonais → MeCab + UniDic)."))
         } else if let progress = grammar.progress {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)

@@ -23,6 +23,8 @@ struct GrammarPointView: View {
     @ObservedObject private var grammar = GrammarModel.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var shown = 0
+    @State private var showsOfficial = false
+    @State private var showsAllExamples = false
     @State private var checking: GrammarSighting?
     @State private var looking: LookedUp?
     @State private var busy = false
@@ -70,6 +72,7 @@ struct GrammarPointView: View {
                     }
                 }
             }
+            official
             buttons.padding(.top, 22)
             if let error { note(error) }
         }
@@ -134,6 +137,71 @@ struct GrammarPointView: View {
             Text(verbatim: title).font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.Tint.japanese).frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    // MARK: - Explication officielle
+
+    /// Maquette acceptée par NOxygen59 le 26/12/2026 : fermée par défaut, en japonais, avec les furigana et la fiche de chaque mot.
+    @ViewBuilder
+    private var official: some View {
+        let senses = GrammarModel.official[point.id]
+        if !senses.isEmpty {
+            Button { showsOfficial.toggle() } label: {
+                HStack(spacing: 6) {
+                    Text("Explication officielle").foregroundStyle(Atelier.textPrimary)
+                    Text("· en japonais").foregroundStyle(Atelier.textSecondary)
+                    Spacer(minLength: 8)
+                    Image(systemName: showsOfficial ? "chevron.up" : "chevron.down").foregroundStyle(Atelier.textSecondary)
+                }
+                .font(Atelier.font(15, weight: .semibold)).padding(.horizontal, 14).frame(minHeight: 48)
+                .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(12), style: .continuous)).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityValue(showsOfficial ? String(localized: "Ouvert") : String(localized: "Fermé")).padding(.top, 22)
+            if showsOfficial {
+                ForEach(senses, id: \.self) { officialSense($0, numbered: senses.count > 1) }
+                if senses.contains(where: { $0.examples.count > 1 }) {
+                    link(showsAllExamples ? String(localized: "Voir moins d'exemples") : String(localized: "Voir les autres exemples")) { showsAllExamples.toggle() }
+                }
+                note(String(localized: "V : verbe · i-A : adjectif en い · na-A : adjectif en な · N : nom"))
+                note(String(localized: "Source : 日本語文型データベース, Pardeshi et Sunakawa, NINJAL, CC BY 4.0 (extraits)."))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func officialSense(_ sense: OfficialGrammar.Sense, numbered: Bool) -> some View {
+        if numbered { Text(verbatim: sense.title).font(.custom("HiraMinProN-W6", size: 22)).foregroundStyle(Atelier.textPrimary).padding(.top, 18) }
+        section(String(localized: "Sens")) { translatable(sense.usage) }
+        if !sense.notes.isEmpty { section(String(localized: "À savoir")) { translatable(sense.notes) } }
+        if !sense.style.isEmpty { section(String(localized: "Ton")) { japanese(sense.style, nil) } }
+        section(String(localized: "Constructions")) {
+            VStack(alignment: .leading, spacing: 6) { ForEach(sense.forms, id: \.self) { tag($0.form) } }
+        }
+        if !sense.examples.isEmpty {
+            section(String(localized: "Exemples")) {
+                ForEach(showsAllExamples ? sense.examples : Array(sense.examples.prefix(1)), id: \.self) { japanese($0.text, $0.mark) }
+            }
+        }
+    }
+
+    private func translatable(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(text.components(separatedBy: "\n"), id: \.self) { japanese($0, nil, size: 18) }
+            translation(of: text)
+        }
+    }
+
+    /// Traduction à la demande par l'IA de l'iPad : le résultat, l'attente, ou le bouton et la raison d'un refus.
+    @ViewBuilder
+    private func translation(of text: String) -> some View {
+        if let translation = grammar.translations[text] {
+            Text("\(translation) (traduction de l'IA)").font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).textSelection(.enabled)
+        } else if grammar.translating == text {
+            HStack(spacing: 8) { ProgressView().controlSize(.small); link(String(localized: "Arrêter")) { grammar.stopTranslation() } }
+        } else {
+            if let note = grammar.translationNote, note.sentence == text { self.note(note.text) }
+            link(String(localized: "Traduire")) { grammar.translate(text) }
+        }
     }
 
     // MARK: - Boutons

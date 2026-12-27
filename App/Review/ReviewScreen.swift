@@ -52,6 +52,11 @@ struct ReviewScreen: View {
             if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
             if !Task.isCancelled { advance(excluding: nil) }
         }
+        // Écran de fin laissé ouvert : au retour dans l'app ou à minuit, les cartes du nouveau jour arrivent.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .merge(with: NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification))) { _ in
+            if current == nil, !showBrowser { advance(excluding: nil) }
+        }
         .sheet(isPresented: $showBrowser, onDismiss: { dropGoneAnswers(); advance(excluding: nil) }) {
             CardBrowserView().environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
         }

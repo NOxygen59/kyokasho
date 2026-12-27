@@ -396,7 +396,7 @@ private struct AISettingsPreview: View {
                         SettingsRouteLink(route: .ocr)
                         NavigationLink { ModelsView() } label: {
                             SettingsEntryRow(icon: "slider.horizontal.3", title: tr("Tous les modèles et outils", "All models and tools"),
-                                             subtitle: tr("Mémoire, activité, réglages et anciens moteurs. GLM-OCR vérifie les lignes douteuses.", "Memory, activity, settings and legacy engines. GLM-OCR checks uncertain lines."), tint: Atelier.Tint.ai)
+                                             subtitle: tr("Mémoire, activité, réglages et anciens moteurs.", "Memory, activity, settings and legacy engines."), tint: Atelier.Tint.ai)
                         }
                         SettingsRouteLink(route: .translation)
                     }
@@ -404,7 +404,7 @@ private struct AISettingsPreview: View {
                 // Demande du 26/12/2026 : en dernier, les lectures par l'IA locale s'en passent.
                 choice("doc.viewfinder", tr("Améliorer un scan · ancien, facultatif", "Improve a scan · deprecated, optional"),
                        tr("Nettoyer le fond et retrouver les colonnes ou les tableaux.", "Clean the background and identify columns or tables.")) {
-                    Section { Text(verbatim: tr("Pour nettoyer le fond d'une page : menu « … » du lecteur, Affichage, Nettoyage des scans, sans téléchargement. PP-DocLayout et YOLO organisent le texte extrait. Tu peux garder la mise en page automatique sans téléchargement.", "To clean a page's background: reader “…” menu, Display, Scan cleanup, no download. PP-DocLayout and YOLO organise extracted text. Automatic layout works without downloads.")) }
+                    Section { Text(verbatim: tr("Pour nettoyer le fond d'une page : bouton « Aa » du lecteur, puis Nettoyage des scans, sans téléchargement. PP-DocLayout et YOLO organisent le texte extrait. Tu peux garder la mise en page automatique sans téléchargement.", "To clean a page's background: reader “Aa” button, then Scan cleaning, no download. PP-DocLayout and YOLO organise extracted text. Automatic layout works without downloads.")) }
                     OCRModelsSection(group: .layout)
                 }
             } header: { Label("Aller plus loin", systemImage: "ellipsis.circle") }

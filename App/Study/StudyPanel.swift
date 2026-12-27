@@ -465,7 +465,7 @@ struct StudyTextTab: View {
         guard formatted, reader.ocrPage != nil, engine != .geometry else { regions = []; return }
         guard engine.isAvailable() else {
             regions = []
-            layoutError = String(localized: "\(engine.title) n'est pas téléchargé (Réglages → IA et texte des pages → IA et outils hors ligne) : mise en page par géométrie.")
+            layoutError = String(localized: "\(engine.title) n'est pas téléchargé (Réglages → IA et texte des pages → Améliorer un scan) : mise en page par géométrie.")
             return
         }
         let key = "\(reader.document.id)-\(reader.focusSource)-\(engine.rawValue)"
@@ -816,7 +816,7 @@ struct StudyTextTab: View {
                     .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.ai))
                     .disabled(translating)
                 } else {
-                    Text("Traduction DeepL : ajoute ta clé dans Réglages → IA et texte des pages → Traduction en ligne.")
+                    Text("Traduction DeepL : ajoute ta clé dans Réglages → IA et texte des pages → Options avancées → Traduction en ligne.")
                         .font(.footnote).foregroundStyle(Atelier.textTertiary)
                 }
             }

@@ -799,8 +799,10 @@ struct ReaderScreen: View {
         return VStack(spacing: 0) {
             HStack(alignment: .top, spacing: top.slim ? 6 : 10) {
                 NewLayoutRoundButton(icon: "books.vertical", label: String(localized: "Bibliothèque")) { model.openDocumentId = nil }
+                    .modifier(TopBarReach(reader: reader, name: "bibliotheque"))
                 DocumentTileBar(current: reader.document.id, currentPageLabel: reader.document.pageLabel(reader.currentSourcePage),
                                 visible: top.visibleTabs, showsTitle: top.currentTitle, showsNewTab: top.newTabButton)
+                    .modifier(TopBarReach(reader: reader, name: "onglets"))
                 Spacer(minLength: top.slim ? 0 : 8)
                 if reader.hasSelection {
                     HighlightMenu { reader.highlightSelection(color: $0) }
@@ -811,6 +813,7 @@ struct ReaderScreen: View {
                 // « Étudier » en icône quand le panneau ou le navigateur est ouvert, ou si la place manque.
                 newActionsCapsule(compact: side != nil || barWidth < Self.wideTopBar, slim: top.slim,
                                   aiAndWebInMenu: aiAndWebInMenu, webAllowed: webAllowed).fixedSize()
+                .modifier(TopBarReach(reader: reader, name: "outils"))
                 // Le moniteur prolonge la capsule sans pousser le reste ; avec la barre d'Annoter, sa hauteur compte,
                 // sinon il la recouvrait (retour de NOxygen59, 14/12/2026).
                 .frame(height: annotationToolsShown && capabilities.annotations ? nil : 56, alignment: .top)
@@ -1875,3 +1878,18 @@ private struct ReadingToolbarEditor: View {
     }
 }
 #endif
+
+/// Donne au lecteur la place d'un groupe de boutons du haut (`ReaderController.topBarFrames`).
+private struct TopBarReach: ViewModifier {
+    let reader: ReaderController
+    let name: String
+
+    func body(content: Content) -> some View {
+        content.background {
+            GeometryReader { bar in
+                let frame = bar.frame(in: .global)
+                Color.clear.onAppear { reader.topBarFrames[name] = frame }.onChange(of: frame) { reader.topBarFrames[name] = $0 }
+            }
+        }
+    }
+}

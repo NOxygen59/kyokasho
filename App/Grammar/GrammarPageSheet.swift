@@ -56,7 +56,7 @@ struct GrammarPageSheet: View {
         let journey = DiagnosticJourney(.dictionnaire, "grammaire_page")
         guard let mecab = MorphologyService.shared.mecab else {
             journey.refuse("grammaire_page")
-            note = String(localized: "Pour chercher la grammaire dans tes livres, installe l'analyseur japonais (Réglages → IA et texte des pages → IA et outils hors ligne → MeCab + UniDic).")
+            note = String(localized: "Pour chercher la grammaire dans tes livres, installe l'analyseur japonais (Réglages → IA et texte des pages → Comprendre le japonais → MeCab + UniDic).")
             return
         }
         let id = reader.document.id, page = reader.focusSource

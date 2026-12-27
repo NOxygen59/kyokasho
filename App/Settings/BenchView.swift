@@ -58,7 +58,7 @@ struct BenchView: View {
             } header: {
                 Text("Images (\(samples.count))")
             } footer: {
-                Text("Tu peux aussi ajouter une page depuis le lecteur : bouton « Texte » → icône jauge. Corrige ensuite le texte de référence.")
+                Text("Une fois l’image ajoutée, corrige son texte de référence.")
             }
         }
         .navigationTitle("Banc d'essai")
