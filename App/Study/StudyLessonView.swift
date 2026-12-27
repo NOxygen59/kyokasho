@@ -28,6 +28,8 @@ struct StudyLessonView: StudyPage {
 
     private var tab: LessonTab { library.tabs[item.id] ?? .understand }
     private var book: String { item.book ?? "" }
+    /// Le manuel traduit, s'il l'est.
+    private func french(_ text: String) -> String? { library.book(book)?.french[text] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -37,7 +39,7 @@ struct StudyLessonView: StudyPage {
                 tag(String(localized: "\(item.level) · leçon \(lesson.number)"))
             }
             Text(verbatim: item.meaning).font(Atelier.font(19)).foregroundStyle(Atelier.textPrimary).padding(.top, 2)
-            if item.points.isEmpty, !item.meaning.isEmpty { OnDeviceTranslation(source: item.meaning, from: "en", label: String(localized: "En français")) }
+            if item.points.isEmpty, !item.meaning.isEmpty, french(lesson.meaning) == nil { OnDeviceTranslation(source: item.meaning, from: "en", label: String(localized: "En français")) }
             NewLayoutTabs(items: [(LessonTab.understand, String(localized: "Comprendre")), (.words, String(localized: "Mots et kanjis")), (.practice, String(localized: "S'entraîner"))],
                           selection: Binding(get: { tab }, set: { library.tabs[item.id] = $0; message = nil }))
                 .frame(maxWidth: 520).padding(.top, 14)
@@ -72,10 +74,10 @@ struct StudyLessonView: StudyPage {
         }
         if !lesson.notes.isEmpty {
             section(String(localized: "Remarques du manuel")) {
-                ForEach(lesson.notes, id: \.self) { remark in
-                    text(remark)
-                    OnDeviceTranslation(source: remark, from: "en", label: String(localized: "En français"))
-                }
+                ForEach(Array(lesson.notes.enumerated()), id: \.offset) { text(french($1) ?? $1) }
+                // Un exemple en japonais reste en japonais.
+                let foreign = lesson.notes.filter { french($0) == nil && $0.range(of: "[A-Za-z]{2}", options: .regularExpression) != nil }
+                if !foreign.isEmpty { OnDeviceTranslation(source: foreign.joined(separator: "\n"), from: "en", label: String(localized: "En français")) }
             }
         }
         section(String(localized: "Dans ton manuel · p. \(app.pageLabel(lesson.page, of: book))")) {
@@ -84,8 +86,10 @@ struct StudyLessonView: StudyPage {
                 ForEach(isUnfolded ? sentences : Array(sentences.prefix(2))) { sentence in
                     VStack(alignment: .leading, spacing: 0) {
                         StudySentenceText(text: sentence.ja, mark: sentence.mark, readings: sentence.rubies, size: 22) { looking = .init(text: $0) }
-                        if !sentence.translation.isEmpty { Text(verbatim: sentence.translation).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).textSelection(.enabled) }
-                        OnDeviceTranslation(source: sentence.translation.isEmpty ? sentence.ja : sentence.translation, from: sentence.translation.isEmpty ? "ja" : "en", label: String(localized: "En français"))
+                        if !sentence.translation.isEmpty { Text(verbatim: french(sentence.translation) ?? sentence.translation).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).textSelection(.enabled) }
+                        if french(sentence.translation) == nil {
+                            OnDeviceTranslation(source: sentence.translation.isEmpty ? sentence.ja : sentence.translation, from: sentence.translation.isEmpty ? "ja" : "en", label: String(localized: "En français"))
+                        }
                     }
                 }
             }

@@ -156,6 +156,7 @@ struct ExamResultView: StudyPage {
     @EnvironmentObject private var dictionary: DictionaryModel
     @EnvironmentObject private var review: ReviewModel
     @ObservedObject private var library = StudyLibrary.shared
+    @ObservedObject private var words = StudyWords.shared
     @State private var busy = false
     @State private var message: String?
 
@@ -164,6 +165,11 @@ struct ExamResultView: StudyPage {
     private var toReview: [StudyItem] {
         var seen: Set<String> = []
         return wrong.compactMap { item(attempt.questions[$0]) }.filter { seen.insert($0.cardKey).inserted && !review.keys.contains($0.cardKey) }
+    }
+    /// Pour les phrases d'un livre de mots, c'est le mot qui se révise.
+    private var wordsToReview: [String] {
+        var seen: Set<String> = []
+        return wrong.compactMap { entry(attempt.questions[$0])?.base }.filter { seen.insert($0).inserted && words.words[$0] != nil && !review.keys.contains(words.key($0)) }
     }
 
     var body: some View {
@@ -210,9 +216,9 @@ struct ExamResultView: StudyPage {
             note(String(localized: "N'est pas une note officielle du JLPT."))
             VStack(alignment: .leading, spacing: 10) {
                 if !wrong.isEmpty { Button("Refaire mes erreurs") { library.shownAttempt = nil; onRedo(wrong.map { attempt.questions[$0] }) }.buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese)) }
-                let lessons = toReview
-                if !lessons.isEmpty {
-                    NewLayoutPillButton(icon: "rectangle.stack.badge.plus", title: String(localized: "Mettre en révision · \(lessons.count)"), selectable: false) { add(lessons) }.disabled(busy)
+                let lessons = toReview, bases = wordsToReview
+                if !lessons.isEmpty || !bases.isEmpty {
+                    NewLayoutPillButton(icon: "rectangle.stack.badge.plus", title: String(localized: "Mettre en révision · \(lessons.count + bases.count)"), selectable: false) { add(lessons, bases) }.disabled(busy)
                 }
             }
             .padding(.top, 22)
@@ -225,8 +231,12 @@ struct ExamResultView: StudyPage {
         return library.item(sentence.book.map { StudyIndex.key(book: $0, lesson: sentence.lesson) } ?? "fiche/\(sentence.lesson)")
     }
 
+    private func entry(_ question: ExamQuestion) -> StudyEntry? {
+        question.sentence.book.flatMap(library.book)?.entries.first { question.sentence.key.hasSuffix("/" + $0.sentence) }
+    }
+
     private func mistake(_ index: Int) -> some View {
-        let question = attempt.questions[index], sentence = question.sentence, item = item(question)
+        let question = attempt.questions[index], sentence = question.sentence, item = item(question), entry = entry(question)
         return VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: "\(index + 1) · \(question.part.japanese)").font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
             question.solved(Atelier.Tint.japanese).font(.custom("HiraMinProN-W6", size: 21)).lineSpacing(8).foregroundStyle(Atelier.textPrimary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
@@ -238,6 +248,7 @@ struct ExamResultView: StudyPage {
             .font(.custom("HiraMinProN-W6", size: 17))
             HStack(spacing: 18) {
                 if let item { link(String(localized: "Leçon \(item.title)")) { library.go(to: .item(item.id), fresh: true) } }
+                else if let entry { link(String(localized: "Mot \(entry.word)")) { library.go(to: .word(entry.base), fresh: true) } }
                 else if sentence.book == nil { link(String(localized: "Fiche \(sentence.title)")) { library.go(to: .point(sentence.lesson), fresh: true) } }
                 if let book = sentence.book, let page = sentence.page, app.documents.contains(where: { $0.id == book }) {
                     link(String(localized: "Ouvrir la p. \(app.pageLabel(page, of: book))")) { onOpenPage(book, page) }
@@ -256,7 +267,7 @@ struct ExamResultView: StudyPage {
         message = library.save(changed) ? nil : String(localized: "Ce choix n'a pas pu être enregistré. Libère un peu de place, puis réessaie.")
     }
 
-    private func add(_ lessons: [StudyItem]) {
+    private func add(_ lessons: [StudyItem], _ bases: [String]) {
         busy = true
         message = nil
         Task {
@@ -265,7 +276,8 @@ struct ExamResultView: StudyPage {
                     let source = item.book.flatMap(library.book).map { app.source($0, page: library.sentences(item).first?.page ?? item.lesson?.page ?? 0) } ?? ""
                     try await GrammarModel.shared.addCard(item, source: source, dictionary, review)
                 }
-                message = String(localized: "Tournures ajoutées à tes révisions.")
+                if !bases.isEmpty { _ = try await words.addCards(bases, from: nil, app, review) }
+                message = String(localized: "Cartes ajoutées à tes révisions.")
             } catch { message = String(localized: "Ajout impossible : \(error.localizedDescription)") }
             busy = false
         }

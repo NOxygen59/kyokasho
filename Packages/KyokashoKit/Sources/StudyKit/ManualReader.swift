@@ -180,7 +180,7 @@ enum LessonPages {
                         out[last].forms = [text.components(separatedBy: "+").map { $0.trimmingCharacters(in: .whitespaces) }]
                     } else {
                         if out[last].reading.isEmpty, let reading = bracketed(text) { out[last].reading = reading }
-                        if let note = note(text, title: out[last].title) { out[last].notes.append(note) }
+                        if let note = note(text, after: out[last].notes.last) { out[last].notes.append(note) }
                     }
                 case .examples: if !out[last].examples.isEmpty { add(text, heading: line.hasPrefix("#"), to: &out[last].examples[out[last].examples.count - 1]) }
                 }
@@ -223,11 +223,13 @@ enum LessonPages {
         line == "-" || line.hasPrefix("JLPTsensei") || line.range(of: "^Page \\d+$", options: .regularExpression) != nil || line.contains("Practice writing your own")
     }
 
-    /// Une remarque du manuel. La ligne qui répète le titre et le sens n'en est pas une.
-    private static func note(_ text: String, title: String) -> String? {
-        if text.hasPrefix("Learn Japanese grammar") || text.hasPrefix("Meaning:") { return nil }
-        let note = text.replacingOccurrences(of: "^[-•*]\\s*", with: "", options: .regularExpression)
-        return note.count > 1 ? note : nil
+    /// Une remarque du manuel. La ligne qui répète le titre et le sens n'en est pas une, ni la lecture en lettres latines d'un exemple
+    /// en japonais, ni ce que l'IA a pris pour une formule de mathématiques.
+    private static func note(_ text: String, after previous: String?) -> String? {
+        if text.hasPrefix("Learn Japanese grammar") || text.hasPrefix("Meaning:") || text == "Example Sentences" || isFooter(text) { return nil }
+        if let previous, hasJapanese(previous), !hasLatin(previous), isLatinReading(text) { return nil }
+        let note = text.replacingOccurrences(of: "\\\\text\\{([^}]*)\\}", with: "$1", options: .regularExpression).replacingOccurrences(of: "^[-•*]\\s*", with: "", options: .regularExpression)
+        return note.count > 1 && note != "$$" ? note : nil
     }
 
     /// « 以上は 【いじょうは】 (ijou wa) » → いじょうは

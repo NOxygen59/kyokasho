@@ -62,6 +62,14 @@ final class StudyKitTests: XCTestCase {
 
         Often used in speech.
 
+        泳ぐつもりです。
+        oyogu tsumori desu.
+        I plan to swim.
+
+        $$
+        \\text{泳ぐ} = \\text{to swim}
+        $$
+
         ## Example Sentences
 
         1. 走るつもりで靴を買った。
@@ -91,7 +99,7 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(book.level, "N4")
         XCTAssertEqual(book.lessons.map(\.id), ["つもりで", "ね", "つもりで-2"])
         XCTAssertEqual(book.lessons[0].forms, [["Verb (dictionary)", "つもりで"], ["Verb ない", "つもりで"]])
-        XCTAssertEqual(book.lessons[0].notes, ["Often used in speech."])
+        XCTAssertEqual(book.lessons[0].notes, ["Often used in speech.", "泳ぐつもりです。", "I plan to swim.", "泳ぐ = to swim"])
         XCTAssertEqual(book.lessons[1].forms, [["phrase", "ね"]])
         let sentences = book.sentences.filter { $0.lesson == "つもりで" }
         XCTAssertEqual(sentences.map(\.id), ["つもりで#1", "つもりで#2", "つもりで#3", "つもりで#4", "つもりで#5"])
@@ -487,6 +495,12 @@ final class VocabularyPagesTests: XCTestCase {
         let shown = ReservedText(book, choices).hiding(in: page, page: 0)
         XCTAssertFalse(shown.contains("皿"))
         XCTAssertTrue(shown.contains("本だなは白いです。"))
+        // Une fois ses mots reconnus, une page n'est plus que ses mots et ses phrases.
+        var draft = VocabularyPages.Draft(number: 1, page: 0, section: 0)
+        draft.word = "洗う"
+        book.entries = [StudyEntry(draft, lesson: "a", nil)]
+        XCTAssertEqual(ReservedText(book, StudyChoices()).hiding(in: page, page: 0), "洗う\n皿を洗います。\n")
+        XCTAssertEqual(ReservedText(book, choices).hiding(in: page, page: 0), "洗う\n")
     }
 
     /// Le français d'un manuel survit à une relecture, voyage avec la base, et s'ajoute à un livre déjà là.
@@ -505,5 +519,28 @@ final class VocabularyPagesTests: XCTestCase {
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         XCTAssertEqual(try pad.add(contentsOf: zip, work: work).merged, 1)
         XCTAssertEqual(try pad.french("m"), ["to read": "lire", "bookshelf": "étagère"])
+    }
+}
+
+final class StudyIndexEntriesTests: XCTestCase {
+    /// Le livre de mots et les phrases d'un manuel de grammaire du même niveau font une seule liste, sans doublon.
+    func testWordListAndLessonsMakeOneList() {
+        func book(_ id: String, _ layout: String, _ sentences: [StudySentence]) -> StudyBook {
+            StudyBook(id: id, title: id, level: "N4", layout: layout, version: 1, hasWords: true, pages: [:], lessons: [StudyLesson(id: "a", number: 1, title: "a", reading: "", page: 0, meaning: "", forms: [], notes: [])], sentences: sentences)
+        }
+        func draft(_ number: Int, _ word: String, _ meaning: String) -> VocabularyPages.Draft {
+            var draft = VocabularyPages.Draft(number: number, page: 0, section: 0)
+            (draft.word, draft.meaning) = (word, meaning)
+            return draft
+        }
+        var sentence = StudySentence(id: "a#1", lesson: "a", page: 0, ja: "窓と机", reading: "まどとつくえ", translation: "", state: .sure)
+        sentence.words = [StudyWord(start: 0, end: 1, tail: 1, base: "窓", reading: "まど", isSure: true, kind: "名詞", form: ""), StudyWord(start: 2, end: 3, tail: 3, base: "机", reading: "つくえ", isSure: true, kind: "名詞", form: "")]
+        var words = book("mots", VocabularyPages.name, [])
+        words.entries = [StudyEntry(draft(1, "窓", "window"), lesson: "a", nil), StudyEntry(draft(2, "いす", "chair"), lesson: "a", nil)]
+        words.french = ["window": "fenêtre"]
+        let index = StudyIndex([(book("cours", LessonPages.name, [sentence]), StudyChoices()), (words, StudyChoices())])
+        XCTAssertEqual(index.words.map(\.base), ["窓", "机", "いす"])
+        XCTAssertEqual(index.word("窓").map { [$0.reading, $0.meaning, "\($0.isFrench)", "\($0.lessons.count)"] }, ["まど", "fenêtre", "true", "2"])
+        XCTAssertEqual(index.word("いす").map { [$0.reading, $0.meaning, "\($0.isFrench)"] }, ["いす", "chair", "false"])
     }
 }

@@ -9,8 +9,15 @@ import MorphologyKit
 /// les montre toujours : elles y sont imprimées.
 public struct ReservedText: Sendable {
     private var pages: [Int: [String]] = [:]
+    /// Pages d'un livre de mots : leurs mots et leurs phrases, sans les furigana ni les colonnes que l'IA y a mêlés.
+    private var tables: [Int: String] = [:]
 
     public init(_ book: StudyBook, _ choices: StudyChoices) {
+        let sentences = Dictionary(book.sentences.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for entry in book.entries {
+            let sentence = sentences[entry.sentence].flatMap { choices.reserved.contains($0.id) || choices.rejected.contains($0.id) ? nil : $0.ja }
+            tables[entry.page, default: ""] += entry.word + "\n" + (sentence.map { $0 + "\n" } ?? "")
+        }
         for sentence in book.sentences where choices.reserved.contains(sentence.id) {
             pages[sentence.page, default: []] += [sentence.ja, sentence.reading, sentence.translation].map(Self.compact).filter { !$0.isEmpty }
         }
@@ -18,6 +25,7 @@ public struct ReservedText: Sendable {
 
     /// Une phrase tient sur une ligne, ou sur deux pour un dialogue : chaque ligne qui en fait partie s'en va.
     public func hiding(in text: String, page: Int) -> String {
+        if let table = tables[page] { return table }
         guard let hidden = pages[page] else { return text }
         // Un tableau tient sur une seule ligne : chacune de ses rangées se juge à part.
         return text.replacingOccurrences(of: "<tr", with: "\n<tr").components(separatedBy: "\n").filter { raw in

@@ -221,10 +221,10 @@ struct StudyView: View {
 
     private var summary: String {
         switch kind {
-        case .words: return String(localized: "\(index.words.count) mots de tes leçons \(level)")
-        case .kanji: return String(localized: "\(index.kanji.count) kanjis de tes leçons \(level)")
+        case .words: return String(localized: "\(index.words.count) mots de tes manuels \(level)")
+        case .kanji: return String(localized: "\(index.kanji.count) kanjis de tes manuels \(level)")
         case .lessons:
-            let books = library.shelf.books.filter { $0.level == level && !$0.lessons.isEmpty }
+            let books = library.shelf.books.filter { $0.level == level && !$0.lessons.isEmpty && !$0.isWordList }
             if books.isEmpty { return String(localized: "\(items.count) fiches de l'app") }
             return String(localized: "\(books.reduce(0) { $0 + $1.lessons.count }) leçons") + " · " + (books.count == 1 ? books[0].title : String(localized: "\(books.count) manuels"))
         }
@@ -295,7 +295,7 @@ struct StudyView: View {
             ([item.title, item.meaning, item.lesson?.meaning ?? "", item.lesson?.reading ?? ""] + item.points.flatMap { [$0.title, $0.meaning] }).contains { $0.localizedStandardContains(text) }
         }
         let found = all.compactMap { library.shelf.index[$0] }, bases = Set(found.flatMap(\.words).filter {
-            $0.base.localizedStandardContains(text) || (words.words[$0.base].map { $0.reading.localizedStandardContains(text) || $0.meaning.localizedStandardContains(text) } ?? $0.reading.localizedStandardContains(text))
+            $0.base.localizedStandardContains(text) || (words.words[$0.base].map { $0.reading.localizedStandardContains(text) || $0.meaning.localizedStandardContains(text) } ?? ($0.reading.localizedStandardContains(text) || $0.meaning.localizedStandardContains(text)))
         }.map(\.base))
         let characters = Set(found.flatMap(\.kanji).map(\.character).filter { text.contains($0) || words.kanji[$0]?.meaning.localizedStandardContains(text) == true })
         if lessons.isEmpty, bases.isEmpty, characters.isEmpty { hint(String(localized: "Rien ne correspond.")) }
@@ -326,7 +326,7 @@ struct StudyView: View {
     }
 
     private func row(_ word: StudyIndex.Word) -> some View {
-        row(.word(word.base), word.base, words.words[word.base] == nil ? word.reading : words.short(word.base), "\(word.lessons.count)", dot: nil, isInReview: review.keys.contains(words.key(word.base)))
+        row(.word(word.base), word.base, words.short(word.base), "\(word.lessons.count)", dot: nil, isInReview: review.keys.contains(words.key(word.base)))
     }
 
     private func row(_ kanji: StudyIndex.Kanji) -> some View {

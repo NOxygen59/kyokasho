@@ -38,14 +38,19 @@ final class StudyWords: ObservableObject {
     }
 
     func load(_ indexes: [StudyIndex], _ dictionary: DictionaryModel) async {
-        let key = Self.key(dictionary) + "|\(indexes.reduce(0) { $0 + $1.words.count })"
+        let listed = indexes.flatMap(\.words), key = Self.key(dictionary) + "|\(listed.count)|\(listed.filter(\.isFrench).count)"
         guard key != loaded, let database = dictionary.database else { return }
         let ids = dictionary.activeTermDictionaryIds, kanjiIds = Self.kanjiDictionaries(dictionary)
-        let wanted = indexes.flatMap(\.words).map { (expression: $0.base, readingHint: $0.reading) }, characters = Set(indexes.flatMap(\.kanji).map(\.character))
+        let wanted = listed.map { (expression: $0.base, readingHint: $0.reading) }, characters = Set(indexes.flatMap(\.kanji).map(\.character))
         // Le mot français choisi par NOxygen59 passe avant celui des dictionnaires.
         let kept = Dictionary(FrenchWords.shared.words.values.map { ($0.sense.expression, $0.text) }, uniquingKeysWith: { first, _ in first })
+        let own = Dictionary(listed.filter { !$0.meaning.isEmpty }.map { ($0.base, $0) }, uniquingKeysWith: { $0.isFrench || !$1.isFrench ? $0 : $1 })
         let work = Task.detached(priority: .userInitiated) { () throws -> ([String: Word], [Character: Kanji]) in
-            let words = try database.lexiconWords(dictionaryIds: ids, expressions: wanted).mapValues { Word(reading: $0.sortReading, meaning: kept[$0.expression] ?? $0.summary(.french) ?? $0.summary(.english) ?? "") }
+            let words = try database.lexiconWords(dictionaryIds: ids, expressions: wanted).mapValues { term in
+                // Le sens du livre de mots d'abord : c'est celui qu'il apprend.
+                let book = own[term.expression]
+                return Word(reading: term.sortReading, meaning: kept[term.expression] ?? (book?.isFrench == true ? book?.meaning : nil) ?? term.summary(.french) ?? book?.meaning ?? term.summary(.english) ?? "")
+            }
             var kanji: [Character: Kanji] = [:]
             for character in characters {
                 try Task.checkCancellation()
@@ -88,9 +93,9 @@ final class StudyWords: ObservableObject {
         }
     }
 
-    /// Lecture et premier sens, pour une pilule.
+    /// Lecture et premier sens, pour une pilule ; d'après le livre si les dictionnaires n'ont pas ce mot.
     func short(_ base: String) -> String {
-        guard let word = words[base] else { return "" }
+        guard let word = words[base] ?? StudyLibrary.shared.word(base).map({ Word(reading: $0.reading, meaning: $0.meaning) }) else { return "" }
         let meaning = word.meaning.split(whereSeparator: { ",;，；".contains($0) }).first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
         return [word.reading == base ? "" : word.reading, String(meaning.prefix(28))].filter { !$0.isEmpty }.joined(separator: " · ")
     }

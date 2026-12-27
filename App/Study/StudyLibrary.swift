@@ -53,7 +53,7 @@ final class StudyLibrary: ObservableObject {
             let link = LessonLink(GrammarBook.shared.points)
             var items: [String: [StudyItem]] = [:], linked: Set<String> = []
             shelf.books.sort { ($0.title, $0.id) < ($1.title, $1.id) }
-            for book in shelf.books {
+            for book in shelf.books where !book.isWordList {
                 for lesson in book.lessons {
                     let points = link.cards(for: lesson, level: book.level)
                     linked.formUnion(points.filter { $0.level == book.level }.map(\.id))
@@ -314,20 +314,23 @@ final class StudyLibrary: ObservableObject {
         return (Self.unique(found.flatMap(\.words)), found.flatMap(\.lessons).compactMap(item))
     }
 
-    /// Lecture déduite du livre, et les leçons où le mot est croisé, tous niveaux.
-    func word(_ base: String) -> (reading: String, lessons: [StudyItem])? {
+    /// Lecture et sens selon les livres, et les leçons où le mot est croisé, tous niveaux.
+    func word(_ base: String) -> (reading: String, meaning: String, lessons: [StudyItem])? {
         let found = Self.levels.compactMap { shelf.index[$0]?.word(base) }
-        return found.first.map { ($0.reading, found.flatMap(\.lessons).compactMap(item)) }
+        return found.first.map { ($0.reading, found.first { !$0.meaning.isEmpty }?.meaning ?? "", found.flatMap(\.lessons).compactMap(item)) }
     }
 
     /// Phrases du cours où ce mot est lu, dans une leçon ou partout ; jamais une phrase gardée pour l'examen.
-    func sentences(with base: String, in lesson: String? = nil, limit: Int) -> [(book: StudyBook, sentence: StudySentence, mark: Range<Int>)] {
-        var out: [(book: StudyBook, sentence: StudySentence, mark: Range<Int>)] = []
-        for book in shelf.books {
-            let choices = choices(book.id)
+    func sentences(with base: String, in lesson: String? = nil, limit: Int) -> [(book: StudyBook, sentence: StudySentence, mark: Range<Int>?)] {
+        var out: [(book: StudyBook, sentence: StudySentence, mark: Range<Int>?)] = []
+        // Le livre le plus facile d'abord, et le livre de mots avant les autres : sa phrase est faite pour ce mot.
+        for book in shelf.books.sorted(by: { ($1.level, $0.isWordList ? 0 : 1) < ($0.level, $1.isWordList ? 0 : 1) }) {
+            // Un livre de mots écrit souvent sa phrase tout en kana : l'analyseur n'y retrouve pas toujours le mot, le livre si.
+            let choices = choices(book.id), own = Set(book.entries.filter { $0.base == base }.map(\.sentence))
             for sentence in book.sentences where lesson == nil || lesson == StudyIndex.key(book: book.id, lesson: sentence.lesson) {
-                guard let word = sentence.words.first(where: { $0.base == base }), book.isUsable(sentence, choices), !choices.reserved.contains(sentence.id) else { continue }
-                out.append((book, sentence, word.start..<max(word.end, word.tail)))
+                let word = sentence.words.first { $0.base == base }
+                guard word != nil || own.contains(sentence.id), book.isUsable(sentence, choices), !choices.reserved.contains(sentence.id) else { continue }
+                out.append((book, sentence, word.map { $0.start..<max($0.end, $0.tail) }))
                 if out.count == limit { return out }
             }
         }

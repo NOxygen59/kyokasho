@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// Mots et kanjis des leçons, et les leçons où chacun revient : ce qui relie les trois. Construit sur les phrases du cours
+/// Mots et kanjis des leçons et des livres de mots, et les leçons où chacun revient : ce qui relie les trois. Construit sur les phrases du cours
 /// seulement : une phrase gardée pour l'examen n'y laisse pas de trace.
 public struct StudyIndex: Sendable {
     public struct Word: Identifiable, Hashable, Sendable {
@@ -11,7 +11,11 @@ public struct StudyIndex: Sendable {
         /// Forme de dictionnaire.
         public let base: String
         /// Lecture déduite de la forme écrite dans le livre. Un verbe irrégulier s'y trompe : le dictionnaire a le dernier mot.
-        public let reading: String
+        public fileprivate(set) var reading: String
+        /// Sens donné par un livre de mots ; vide pour un mot croisé seulement dans des phrases.
+        public fileprivate(set) var meaning = ""
+        /// Vrai si ce sens est en français ; sinon, il est dans la langue du manuel.
+        public fileprivate(set) var isFrench = false
         /// Clés `<livre>/<leçon>`, dans l'ordre des livres.
         public fileprivate(set) var lessons: [String]
     }
@@ -32,17 +36,26 @@ public struct StudyIndex: Sendable {
 
     public init(_ books: [(book: StudyBook, choices: StudyChoices)]) {
         var words: [Word] = [], places: [String: Int] = [:]
+        func place(_ base: String, _ reading: @autoclosure () -> String, _ lesson: String) -> Int {
+            let place = places[base] ?? words.count
+            if place == words.count {
+                places[base] = place
+                words.append(Word(base: base, reading: reading(), lessons: []))
+            }
+            if words[place].lessons.last != lesson { words[place].lessons.append(lesson) }
+            if byLesson[lesson]?.contains(base) != true { byLesson[lesson, default: []].append(base) }
+            return place
+        }
         for (book, choices) in books {
+            for entry in book.entries {
+                let place = place(entry.base, entry.reading, Self.key(book: book.id, lesson: entry.lesson))
+                if entry.isSure { words[place].reading = entry.reading }
+                if words[place].meaning.isEmpty { (words[place].meaning, words[place].isFrench) = (book.inFrench(entry.meaning), book.french[entry.meaning] != nil) }
+            }
             for sentence in book.sentences where book.isUsable(sentence, choices) && !choices.reserved.contains(sentence.id) {
                 let text = Array(sentence.ja), lesson = Self.key(book: book.id, lesson: sentence.lesson)
                 for word in sentence.words where Self.isWorthLearning(word) {
-                    let place = places[word.base] ?? words.count
-                    if place == words.count {
-                        places[word.base] = place
-                        words.append(Word(base: word.base, reading: Self.reading(of: word, in: text), lessons: []))
-                    }
-                    if words[place].lessons.last != lesson { words[place].lessons.append(lesson) }
-                    if byLesson[lesson]?.contains(word.base) != true { byLesson[lesson, default: []].append(word.base) }
+                    _ = place(word.base, Self.reading(of: word, in: text), lesson)
                 }
             }
         }

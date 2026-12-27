@@ -90,7 +90,7 @@ struct StudyBaseView: StudyPage {
                 if !book.level.isEmpty { Text(verbatim: book.level).font(Atelier.font(15, weight: .bold)).foregroundStyle(Atelier.Tint.japanese) }
             }
             if book.layout != nil {
-                Text(verbatim: [String(localized: "\(book.lessons.count) leçons"), String(localized: "\(usable) phrases sûres"), waiting > 0 ? String(localized: "\(waiting) à vérifier") : ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                Text(verbatim: [book.isWordList ? String(localized: "\(book.entries.count) mots") : String(localized: "\(book.lessons.count) leçons"), String(localized: "\(usable) phrases sûres"), waiting > 0 ? String(localized: "\(waiting) à vérifier") : ""].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(Atelier.font(14).monospacedDigit()).foregroundStyle(Atelier.textSecondary)
             } else { Text("\(book.pages.count) pages lues").font(Atelier.font(14).monospacedDigit()).foregroundStyle(Atelier.textSecondary) }
             if !isHere {
@@ -123,7 +123,7 @@ struct StudyBaseView: StudyPage {
             } else {
                 Text(verbatim: sentence.ja).font(.custom("HiraMinProN-W6", size: 23)).lineSpacing(8).foregroundStyle(Atelier.textPrimary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
                 if !sentence.reading.isEmpty { Text(verbatim: sentence.reading).font(Atelier.font(16)).foregroundStyle(Atelier.textSecondary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(.top, 6) }
-                if !sentence.translation.isEmpty { Text(verbatim: sentence.translation).font(Atelier.font(16)).foregroundStyle(Atelier.textSecondary).fixedSize(horizontal: false, vertical: true).padding(.top, 4) }
+                if !sentence.translation.isEmpty { Text(verbatim: entry.book.inFrench(sentence.translation)).font(Atelier.font(16)).foregroundStyle(Atelier.textSecondary).fixedSize(horizontal: false, vertical: true).padding(.top, 4) }
             }
             note((sentence.state == .doubtful ? String(localized: "La phrase et sa lecture ne disent pas la même chose.") : String(localized: "Il manque la lecture ou la traduction.")) + " \(app.source(entry.book, page: sentence.page))")
             HStack(spacing: 10) {

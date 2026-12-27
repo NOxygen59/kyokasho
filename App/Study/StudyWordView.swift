@@ -43,7 +43,7 @@ struct StudyWordView: StudyPage {
 
     @ViewBuilder private func word(_ base: String) -> some View {
         let place = library.word(base), known = words.words[base], reading = known?.reading ?? place?.reading ?? ""
-        head(base, size: 54, reading == base ? "" : reading, known?.meaning ?? "")
+        head(base, size: 54, reading == base ? "" : reading, known?.meaning ?? place?.meaning ?? "")
         let characters = StudyLibrary.characters([base])
         if !characters.isEmpty {
             section(String(localized: "Ses kanjis")) {
@@ -55,7 +55,7 @@ struct StudyWordView: StudyPage {
                 ForEach(library.sentences(with: base, limit: 3), id: \.sentence.id) { found in
                     VStack(alignment: .leading, spacing: 0) {
                         StudySentenceText(text: found.sentence.ja, mark: found.mark, readings: found.sentence.rubies) { looking = .init(text: $0) }
-                        Text(verbatim: found.sentence.translation).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).textSelection(.enabled)
+                        Text(verbatim: found.book.inFrench(found.sentence.translation)).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).textSelection(.enabled)
                         if app.documents.contains(where: { $0.id == found.book.id }) {
                             link(app.source(found.book, page: found.sentence.page)) { onOpenPage(found.book.id, found.sentence.page) }
                         } else { note(app.source(found.book, page: found.sentence.page)) }
@@ -76,7 +76,7 @@ struct StudyWordView: StudyPage {
     @ViewBuilder private func kanji(_ character: Character) -> some View {
         let place = library.kanji(character), known = words.kanji[character]
         head(String(character), size: 78, [known?.on, known?.kun].compactMap { $0?.joined(separator: "・") }.filter { !$0.isEmpty }.joined(separator: "　／　"), known?.meaning ?? "")
-        section(String(localized: "Dans les mots de tes leçons")) {
+        section(String(localized: "Dans les mots de tes manuels")) {
             FlowLayout { ForEach((place?.words ?? []).prefix(40), id: \.self) { base in chip(base, words.short(base)) { library.go(to: .word(base)) } } }
         }
         lessons(place?.lessons ?? [])
