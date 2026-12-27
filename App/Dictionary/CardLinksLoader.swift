@@ -170,11 +170,11 @@ extension LookupSession {
                 links[key] = Links(rows: rows.merging(renderer.row(quotes, pages: found.pages)) { $1 }, sightings: found.sightings, isComplete: true)
             case .kanji(let kanji):
                 let found = try await Self.reading { try maker.links(of: kanji, drawing: Self.drawings?.drawing(of: kanji.character)) }
-                // La liste des mots attend les livres : posée avant, elle changerait d'ordre sous le doigt. Au survol, elle vient tout de suite :
-                // le pointeur peut quitter le mot pour la fiche, et les livres ne seraient alors jamais lus.
-                let waits = !ids.isEmpty && !found.words.isEmpty
-                links[key] = Links(rows: renderer.rows(found, known: waits && !hovered ? nil : []))
-                guard waits, let character = kanji.character.first, await dwelled() else { return }
+                // La liste des mots attend les livres : posée avant, elle changerait d'ordre sous le doigt. Au survol, elle vient
+                // tout de suite et reste telle quelle, sans les livres : le pointeur est souvent déjà passé du mot à la fiche.
+                let waits = !hovered && !ids.isEmpty && !found.words.isEmpty
+                links[key] = Links(rows: renderer.rows(found, known: waits ? nil : []))
+                guard waits, let character = kanji.character.first else { return }
                 let known = try await BookTexts.shared.known(found.words.map(\.expression), with: character, in: ids)
                 try Task.checkCancellation()
                 links[key] = Links(rows: renderer.rows(found, known: known), isComplete: true)

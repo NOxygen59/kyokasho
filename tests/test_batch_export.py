@@ -35,7 +35,7 @@ class BatchExportTests(unittest.TestCase):
         self.assertIn("while taken.contains(unique.lowercased())", prepare)
         # Lectures de la base hors du fil principal ; livre vide et iPad plein refusés avant d'écrire ; titre « .. » neutralisé.
         self.assertLess(prepare.index("Task.detached"), prepare.index("ExportReads.annotations("))
-        self.assertLess(prepare.index("try Self.check(source"), prepare.index("DocumentExport.folder()"))
+        self.assertLess(prepare.index("try Self.check(source"), prepare.index("switch format"))
         self.assertIn('title.hasPrefix(".")', prepare)
         # Changer de format efface les fichiers qui ne seront plus proposés.
         self.assertIn("Button { discard(files); format = choice;", sheet)

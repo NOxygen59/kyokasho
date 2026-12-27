@@ -139,11 +139,11 @@ struct BatchExportSheet: View {
             }
             var folder: URL?
             let outcome = Result<URL, Error> {
-                try Self.check(source, pages: document.pageCount, format)
                 let made = try DocumentExport.folder(), title = DocumentExport.baseName(document.title)
                 // « .. » désignerait le dossier commun des exports, « .x » un fichier caché.
                 let name = title.hasPrefix(".") ? "_" + title : title
                 folder = made
+                try Self.check(source, pages: document.pageCount, format, in: made)
                 var url: URL
                 switch format {
                 case .original:
@@ -192,12 +192,11 @@ struct BatchExportSheet: View {
     }
 
     /// Livre vide ou effacé entre-temps, iPad presque plein : dit avant d'écrire quoi que ce soit.
-    nonisolated private static func check(_ source: URL, pages: Int, _ format: DocumentExport.Format) throws {
+    nonisolated private static func check(_ source: URL, pages: Int, _ format: DocumentExport.Format, in folder: URL) throws {
         guard pages > 0, let size = try source.resourceValues(forKeys: [.fileSizeKey]).fileSize else { throw CocoaError(.fileReadNoSuchFile) }
         // shortcut: large estimation (images et zip coexistent, 3 Mo par page chacun) plus 500 Mo laissés libres, à affiner si un export est refusé à tort.
         let needed = 500_000_000 + Int64(format == .images ? pages * 6_000_000 : size * 2)
-        let free = try FileManager.default.temporaryDirectory
-            .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
+        let free = try folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
         if let free, free < needed { throw CocoaError(.fileWriteOutOfSpace) }
     }
 
