@@ -290,8 +290,12 @@ public struct StudyFolder: Sendable {
         _ = try self.progress(settingAside: failure) // hors de portée : rien n'est ajouté
         let here = Set(try bookIds()), known = Set(try self.attempts().map(\.id))
         let books = try ids.map { id -> (version: Version, isRepair: Bool) in
-            let theirs = (book: try other.book(id), choices: try other.choices(id)), mine = here.contains(id) ? try intact(id) : nil
-            return (mine.map { joined($0, theirs, correcting) } ?? (theirs.book, theirs.book.reserving(theirs.choices)), mine == nil)
+            var theirs = (book: try other.book(id), choices: try other.choices(id))
+            if let mine = try intact(id) { return (joined(mine, theirs, correcting), false) }
+            // Abîmé ici : son français suit le texte, il reste ; ses choix, eux, ne savent plus à quelles phrases ils vont.
+            let kept = try remains(of: id)
+            theirs.book.french = kept.french.merging(theirs.book.french) { _, new in new }
+            return ((theirs.book, theirs.book.reserving(theirs.choices)), kept.isDamaged)
         }
         for item in books { try save(item.version.book, item.version.choices, isRepair: item.isRepair) }
         var out = Imported(added: ids.filter { !here.contains($0) }.count, merged: ids.filter(here.contains).count, progress: progress)

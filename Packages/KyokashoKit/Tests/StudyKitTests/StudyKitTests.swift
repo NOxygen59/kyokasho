@@ -442,6 +442,7 @@ final class StudyKitTests: XCTestCase {
             try pad.save(Self.book(5), choices)
             try pad.save(progress)
             try pad.export(to: zip)
+            try pad.save(french: ["a": "traduit ici"], for: "livre")
             try Data("{".utf8).write(to: pad.root.appendingPathComponent(name))
             try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
             var failures = 0
@@ -450,6 +451,7 @@ final class StudyKitTests: XCTestCase {
             XCTAssertEqual(added.progress, progress)
             XCTAssertEqual(try pad.book("livre").sentences.count, 5, name)
             XCTAssertEqual(try pad.choices("livre").rejected, ["l#4"], name)
+            XCTAssertEqual(try pad.french("livre"), ["a": "traduit ici"], name)
             XCTAssertEqual(try pad.bookIds(), ["livre"])
             let kept = try FileManager.default.contentsOfDirectory(atPath: (step == 0 ? pad.root : pad.root.appendingPathComponent("livres")).path).filter { $0.contains("illisible") }
             XCTAssertEqual(kept.count, 1, name)
