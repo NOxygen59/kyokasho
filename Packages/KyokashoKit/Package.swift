@@ -17,6 +17,7 @@ let package = Package(
         .library(name: "ONNXOCRKit", targets: ["ONNXOCRKit"]),
         .library(name: "MorphologyKit", targets: ["MorphologyKit"]),
         .library(name: "GrammarKit", targets: ["GrammarKit"]),
+        .library(name: "StudyKit", targets: ["StudyKit"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.11.1"),
@@ -72,6 +73,8 @@ let package = Package(
         .target(name: "MorphologyKit", dependencies: ["MeCabC"]),
         // Fiches de grammaire (contenu original) et repérage dans un texte découpé par MeCab.
         .target(name: "GrammarKit", dependencies: ["MorphologyKit"], resources: [.process("Resources")]),
+        // Manuels analysés → leçons, phrases vérifiées et questions d'examen, rangés dans un kit lisible sans l'app.
+        .target(name: "StudyKit", dependencies: ["GrammarKit", "MorphologyKit", .product(name: "ZIPFoundation", package: "ZIPFoundation")]),
         .testTarget(name: "ReaderCoreTests", dependencies: ["ReaderCore", "DiagnosticKit", "OCRKit", "ReviewKit"]),
         .testTarget(name: "DiagnosticKitTests", dependencies: ["DiagnosticKit"]),
         // Compile le vrai orchestrateur App via un lien, avec des adaptateurs Mac sans interface.
@@ -83,6 +86,7 @@ let package = Package(
         .testTarget(name: "ONNXOCRKitTests", dependencies: ["ONNXOCRKit"]),
         .testTarget(name: "MorphologyKitTests", dependencies: ["MorphologyKit"]),
         .testTarget(name: "GrammarKitTests", dependencies: ["GrammarKit", "MorphologyKit", "OCRKit"]),
+        .testTarget(name: "StudyKitTests", dependencies: ["StudyKit", "GrammarKit", "MorphologyKit", "DictionaryKit"]),
         .testTarget(name: "BackupIntegrationTests", dependencies: ["ReaderCore", "ReviewKit", "DictionaryKit"]),
     ],
     cxxLanguageStandard: .cxx14

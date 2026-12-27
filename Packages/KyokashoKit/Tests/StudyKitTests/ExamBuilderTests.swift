@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import XCTest
+@testable import StudyKit
+
+/// Phrases écrites pour ces tests : aucun texte de manuel dans le dépôt.
+final class ExamBuilderTests: XCTestCase {
+    private static let noun = "名詞-普通名詞-サ変可能"
+    /// « <nom>を<verbe>るために<nom>へ行く » : un mot, une tournure, quatre morceaux.
+    private static func sentence(_ index: Int, noun: String, reading: String, lesson: String, pattern: String, meaning: String) -> ExamSentence {
+        let ja = "妹の\(noun)を見る\(pattern)町へ行く。"
+        let a = noun.count, p = 5 + a, q = p + pattern.count
+        return ExamSentence(key: "livre/\(lesson)#\(index)", book: "livre", page: index, lesson: lesson, title: lesson, meaning: meaning, level: "N2", ja: ja, translation: "",
+                            rubies: [.init(start: 2, end: 2 + a, reading: reading)], mark: p..<q,
+                            words: [StudyWord(start: 2, end: 2 + a, tail: 2 + a, base: noun, reading: reading, isSure: true, kind: Self.noun, form: ""),
+                                    StudyWord(start: 3 + a, end: 5 + a, tail: 5 + a, base: "見る", reading: "みる", isSure: true, kind: "動詞-一般", form: "連体形-一般")],
+                            cuts: [0, 2, 3 + a, q, q + 2])
+    }
+    private static let nouns = [("練習", "れんしゅう"), ("試験", "しけん"), ("旅行", "りょこう"), ("発表", "はっぴょう"), ("運動", "うんどう"), ("工事", "こうじ")]
+    private static let patterns = [("つもりで", "intention"), ("ために", "purpose"), ("前に", "before"), ("ところで", "while"), ("おかげで", "thanks to"), ("たびに", "every time")]
+    private static let known: [ExamSentence] = patterns.enumerated().flatMap { l, pattern in
+        nouns.enumerated().map { n, noun in sentence(n, noun: noun.0, reading: noun.1, lesson: pattern.0, pattern: pattern.0, meaning: pattern.1) }
+    }
+    private static let pool: [ExamSentence] = patterns.enumerated().flatMap { l, pattern in
+        [sentence(50, noun: "練習", reading: "れんしゅう", lesson: pattern.0, pattern: pattern.0, meaning: pattern.1), sentence(51, noun: "試験", reading: "しけん", lesson: pattern.0, pattern: pattern.0, meaning: pattern.1)]
+    }
+    private static let sounds: [Character: [String]] = ["練": ["れん"], "習": ["しゅう", "じゅ"], "試": ["し"], "験": ["けん", "げん"]]
+    private static let lookups = ExamLookups(readings: { word in
+        // 連習 est donné comme une autre façon d'écrire れんしゅう : à ne jamais proposer.
+        ["練習": ["れんしゅう"], "連習": ["れんしゅう"], "試験": ["しけん"], "見る": ["みる"]][word] ?? []
+    }, sounds: { sounds[$0] ?? [] }, lookalikes: { ["練": ["連", "錬", "棟"], "習": ["翌", "翁"], "試": ["誠", "式"], "験": ["険", "検", "剣"], "見": ["貝", "具", "児"]][$0] ?? [] })
+
+    func testEveryQuestionIsARealSentence() {
+        let builder = ExamBuilder(known: Self.known, lookups: Self.lookups)
+        for seed in 0..<40 {
+            var random = SeededRandom(UInt64(seed))
+            let questions = builder.questions([.reading: 2, .writing: 2, .word: 2, .form: 2, .order: 2], from: Self.pool, using: &random)
+            XCTAssertEqual(questions.count, 10)
+            XCTAssertEqual(Set(questions.map(\.sentence.key)).count, 10, "une phrase sert une fois")
+            for question in questions {
+                let text = Array(question.sentence.ja)
+                XCTAssertTrue(Self.pool.contains { $0.key == question.sentence.key && $0.ja == question.sentence.ja })
+                XCTAssertEqual(Set(question.choices).count, 4)
+                switch question.part {
+                case .reading: XCTAssertTrue(["れんしゅう", "しけん", "みる"].contains(question.choices[question.answer]))
+                case .order:
+                    XCTAssertEqual(question.order.map { question.choices[$0] }.joined(), String(text[question.zone]), "les morceaux redonnent la phrase")
+                    XCTAssertEqual(question.answer, question.order[ExamQuestion.star])
+                default: XCTAssertEqual(question.choices[question.answer], String(text[question.zone]))
+                }
+                XCTAssertFalse(question.choices.contains("連習"), "une autre écriture du même mot serait juste aussi")
+            }
+        }
+    }
+
+    func testKnownReadingIsNeverAWrongAnswer() {
+        let twice = ExamLookups(readings: { $0 == "試験" ? ["しけん", "しげん"] : [] }, sounds: Self.lookups.sounds, lookalikes: Self.lookups.lookalikes)
+        let builder = ExamBuilder(known: Self.known, lookups: twice)
+        for seed in 0..<40 {
+            var random = SeededRandom(UInt64(seed))
+            for sentence in Self.pool { if let question = builder.question(.reading, sentence, using: &random) { XCTAssertFalse(question.choices.contains("しげん")) } }
+        }
+    }
+
+    func testCloseMeaningsAreKeptApart() {
+        let twin = (0..<6).map { Self.sentence($0, noun: "練習", reading: "れんしゅう", lesson: "べく", pattern: "べく", meaning: "for the purpose of") }
+        let builder = ExamBuilder(known: Self.known + twin, lookups: nil)
+        let target = Self.pool.first { $0.lesson == "ために" }!
+        for seed in 0..<60 {
+            var random = SeededRandom(UInt64(seed))
+            XCTAssertFalse(builder.question(.form, target, using: &random)!.choices.contains("べく"))
+        }
+        XCTAssertEqual(ExamBuilder.keywords("because; for the sake of ~"), ["because", "sake"])
+    }
+
+    func testAlsoRightIsNeverAskedAgain() {
+        let target = Self.pool.first { $0.lesson == "ために" }!
+        let builder = ExamBuilder(known: Self.known, lookups: nil, alsoRight: ["form:\(target.key)": ["前に"], "order:\(target.key)": [""]])
+        for seed in 0..<60 {
+            var random = SeededRandom(UInt64(seed))
+            XCTAssertFalse(builder.question(.form, target, using: &random)!.choices.contains("前に"))
+            XCTAssertNil(builder.question(.order, target, using: &random))
+        }
+    }
+
+    func testNeverAskedComesFirst() {
+        let builder = ExamBuilder(known: Self.known, lookups: nil), old = Self.pool.dropLast(3).reduce(into: [String: Date]()) { $0[$1.key] = Date() }
+        var random = SeededRandom(3)
+        let questions = builder.questions([.form: 3], from: Self.pool, asked: old, using: &random)
+        XCTAssertEqual(Set(questions.map(\.sentence.key)), Set(Self.pool.suffix(3).map(\.key)))
+    }
+
+    func testSmallBaseGivesAShorterExam() {
+        var random = SeededRandom(3)
+        let builder = ExamBuilder(known: Self.known, lookups: nil)
+        let questions = builder.questions([.reading: 5, .word: 5, .form: 5], from: Array(Self.pool.prefix(4)), using: &random)
+        XCTAssertEqual(questions.count, 4)
+        XCTAssertFalse(questions.contains { $0.part == .reading }, "sans dictionnaire, pas de question de lecture")
+        XCTAssertEqual(builder.capacity(of: Self.pool)[.reading], 0)
+        XCTAssertEqual(builder.capacity(of: Self.pool)[.form], Self.pool.count)
+    }
+
+    func testScore() {
+        var random = SeededRandom(1)
+        let questions = ExamBuilder(known: Self.known, lookups: nil).questions([.form: 4], from: Self.pool, using: &random)
+        var attempt = ExamAttempt(level: "N2", mode: .exam, limit: nil, questions: questions)
+        attempt.answers = [questions[0].answer, (questions[1].answer + 1) % 4, nil, questions[3].answer]
+        XCTAssertEqual([attempt.right, attempt.answered], [2, 3])
+        attempt.accepted = [1]
+        XCTAssertEqual(attempt.right, 3)
+        XCTAssertEqual(attempt.byPart.map(\.total), [4])
+    }
+}

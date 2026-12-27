@@ -18,6 +18,7 @@ public struct KanjiDrawings: Sendable {
     }
 
     private let data: Data
+    var raw: Data { data }
 
     public init(_ data: Data) { self.data = data }
 

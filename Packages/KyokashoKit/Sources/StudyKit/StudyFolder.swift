@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import Foundation
+import ZIPFoundation
+
+/// Le kit sur disque : un dossier par manuel, en texte lisible sans l'app, et le suivi (examens, leçons vues) à côté.
+///
+///     LISEZ-MOI.md
+///     suivi.json                 leçons vues, phrases déjà posées, réponses acceptées en plus
+///     examens/<date>.json        un examen passé par fichier
+///     livres/<identifiant>/      livre.json, pages.json, lecons.jsonl, phrases.jsonl, choix.json
+///
+/// `lecons.jsonl` et `phrases.jsonl` se refont en relisant le manuel ; `choix.json`, `suivi.json` et `examens/` non : ce sont les
+/// choix de NOxygen59, jamais réécrits par une relecture.
+public struct StudyFolder: Sendable {
+    public let root: URL
+    public init(_ root: URL) { self.root = root }
+
+    private var books: URL { root.appendingPathComponent("livres", isDirectory: true) }
+    private var exams: URL { root.appendingPathComponent("examens", isDirectory: true) }
+    private func folder(_ id: String) -> URL { books.appendingPathComponent(id, isDirectory: true) }
+
+    private struct Cover: Codable { let id, title, level: String; let layout: String?; let version: Int; let hasWords: Bool }
+
+    private static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }()
+    private static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+
+    // MARK: - Livres
+
+    /// Identifiants des livres rangés.
+    public func bookIds() throws -> [String] {
+        do {
+            return try FileManager.default.contentsOfDirectory(atPath: books.path).filter(Self.isSafe).sorted()
+        } catch CocoaError.fileReadNoSuchFile { return [] }
+    }
+
+    public func book(_ id: String) throws -> StudyBook {
+        let folder = folder(id)
+        let cover: Cover = try read(folder.appendingPathComponent("livre.json"))
+        return StudyBook(id: id, title: cover.title, level: cover.level, layout: cover.layout, version: cover.version, hasWords: cover.hasWords,
+                         pages: try read(folder.appendingPathComponent("pages.json")), lessons: try readLines(folder.appendingPathComponent("lecons.jsonl")),
+                         sentences: try readLines(folder.appendingPathComponent("phrases.jsonl")))
+    }
+
+    /// Absent : aucun choix encore. Illisible : erreur, pour ne jamais écrire des choix vides par-dessus.
+    public func choices(_ id: String) throws -> StudyChoices {
+        do { return try read(folder(id).appendingPathComponent("choix.json")) } catch CocoaError.fileReadNoSuchFile { return StudyChoices() }
+    }
+
+    /// `pages.json` en dernier : interrompue avant, l'écriture est refaite à la prochaine ouverture, puisque les empreintes diffèrent.
+    public func save(_ book: StudyBook) throws {
+        guard Self.isSafe(book.id) else { throw CocoaError(.fileWriteInvalidFileName) }
+        let folder = folder(book.id)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try writeReadme()
+        try write(lines(book.lessons), folder.appendingPathComponent("lecons.jsonl"))
+        try write(lines(book.sentences), folder.appendingPathComponent("phrases.jsonl"))
+        try write(Self.encoder.encode(Cover(id: book.id, title: book.title, level: book.level, layout: book.layout, version: book.version, hasWords: book.hasWords)),
+                  folder.appendingPathComponent("livre.json"))
+        try write(Self.encoder.encode(book.pages), folder.appendingPathComponent("pages.json"))
+    }
+
+    public func save(_ choices: StudyChoices, for id: String) throws {
+        guard Self.isSafe(id) else { throw CocoaError(.fileWriteInvalidFileName) }
+        try FileManager.default.createDirectory(at: folder(id), withIntermediateDirectories: true)
+        // Triés : le fichier ne change que si les choix changent.
+        try write(Self.encoder.encode(Sorted(choices)), folder(id).appendingPathComponent("choix.json"))
+    }
+
+    private struct Sorted: Encodable {
+        let reserved, approved, rejected: [String], corrected: [String: StudyChoices.Correction]
+        init(_ choices: StudyChoices) {
+            (reserved, approved, rejected, corrected) = (choices.reserved.sorted(), choices.approved.sorted(), choices.rejected.sorted(), choices.corrected)
+        }
+    }
+
+    public func remove(_ id: String) throws {
+        guard Self.isSafe(id) else { throw CocoaError(.fileWriteInvalidFileName) }
+        try FileManager.default.removeItem(at: folder(id))
+    }
+
+    /// Le livre a changé d'identifiant (pages ajoutées ou retirées) : ses choix le suivent.
+    public func move(from old: String, to new: String) throws {
+        guard Self.isSafe(old), Self.isSafe(new), old != new, FileManager.default.fileExists(atPath: folder(old).path) else { return }
+        guard FileManager.default.fileExists(atPath: folder(new).path) else { return try FileManager.default.moveItem(at: folder(old), to: folder(new)) }
+        var choices = try choices(new)
+        choices.merge(try self.choices(old))
+        try save(choices, for: new)
+        try remove(old)
+    }
+
+    /// Un identifiant devient un nom de dossier : ni « .. », ni « / », même dans une base importée.
+    static func isSafe(_ id: String) -> Bool { id.range(of: "^[A-Za-z0-9_-]{1,80}$", options: .regularExpression) != nil }
+
+    // MARK: - Suivi et examens
+
+    public func progress() throws -> StudyProgress {
+        do { return try read(root.appendingPathComponent("suivi.json")) } catch CocoaError.fileReadNoSuchFile { return StudyProgress() }
+    }
+
+    public func save(_ progress: StudyProgress) throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try write(Self.encoder.encode(progress), root.appendingPathComponent("suivi.json"))
+    }
+
+    /// Examens passés, le plus récent d'abord. Un fichier illisible est passé, et signalé à `failure`.
+    public func attempts(failure: (Error) -> Void = { _ in }) throws -> [ExamAttempt] {
+        let names: [String]
+        do { names = try FileManager.default.contentsOfDirectory(atPath: exams.path) } catch CocoaError.fileReadNoSuchFile { return [] }
+        return names.filter { $0.hasSuffix(".json") && $0 != Self.draftName }.compactMap { name in
+            do { return try read(exams.appendingPathComponent(name)) as ExamAttempt } catch { failure(error); return nil }
+        }.sorted { $0.started > $1.started }
+    }
+
+    private static let draftName = "en-cours.json"
+    public func save(_ attempt: ExamAttempt) throws {
+        try FileManager.default.createDirectory(at: exams, withIntermediateDirectories: true)
+        try write(Self.encoder.encode(attempt), exams.appendingPathComponent("\(attempt.id.uuidString).json"))
+    }
+
+    /// L'examen commencé, retrouvé si l'app est fermée au milieu. `nil` l'efface.
+    public func saveDraft(_ attempt: ExamAttempt?) throws {
+        let url = exams.appendingPathComponent(Self.draftName)
+        guard let attempt else {
+            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            return
+        }
+        try FileManager.default.createDirectory(at: exams, withIntermediateDirectories: true)
+        try write(Self.encoder.encode(attempt), url)
+    }
+
+    public func draft() throws -> ExamAttempt? {
+        do { return try read(exams.appendingPathComponent(Self.draftName)) } catch CocoaError.fileReadNoSuchFile { return nil }
+    }
+
+    // MARK: - Emporter, reprendre
+
+    /// Toute la base dans un fichier `.zip`.
+    public func export(to url: URL) throws {
+        try writeReadme()
+        try FileManager.default.zipItem(at: root, to: url, shouldKeepParent: false, compressionMethod: .deflate)
+    }
+
+    public struct Imported: Equatable, Sendable { public var added = 0, merged = 0, exams = 0 }
+
+    /// Ajoute une base exportée à celle-ci, sans doublon : un livre déjà là garde sa lecture et reçoit les choix qu'il n'avait pas.
+    /// Tout est lu et vérifié avant la première écriture. `work` : dossier vide, effacé par l'appelant.
+    public func add(contentsOf archive: URL, work: URL) throws -> Imported {
+        try Self.unzip(archive, to: work)
+        let other = StudyFolder(work)
+        let ids = try other.bookIds()
+        let progress = try other.progress(), attempts = try other.attempts { _ in }
+        guard !ids.isEmpty || !attempts.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        let incoming = try ids.map { (book: try other.book($0), choices: try other.choices($0)) }
+        let here = Set(try bookIds()), mine = try self.progress(), known = Set(try self.attempts().map(\.id))
+        let merged = try incoming.filter { here.contains($0.book.id) }.map { item in
+            var choices = try self.choices(item.book.id)
+            choices.merge(item.choices)
+            return (id: item.book.id, choices: choices)
+        }
+        var out = Imported()
+        for item in incoming where !here.contains(item.book.id) {
+            try save(item.choices, for: item.book.id)
+            try save(item.book)
+            out.added += 1
+        }
+        for item in merged { try save(item.choices, for: item.id); out.merged += 1 }
+        for attempt in attempts where !known.contains(attempt.id) { try save(attempt); out.exams += 1 }
+        try save(mine.merging(progress))
+        return out
+    }
+
+    /// Décompression bornée : ni chemin qui sort du dossier, ni archive qui remplirait l'iPad.
+    private static func unzip(_ url: URL, to folder: URL) throws {
+        let archive = try Archive(url: url, accessMode: .read)
+        var total: UInt64 = 0, count = 0
+        for entry in archive where entry.type == .file {
+            let parts = entry.path.split(separator: "/", omittingEmptySubsequences: false)
+            guard !parts.contains(".."), !entry.path.hasPrefix("/") else { throw CocoaError(.fileReadInvalidFileName) }
+            // Le Mac ajoute ses propres fichiers en recompressant un dossier.
+            if parts.first == "__MACOSX" || parts.last == ".DS_Store" { continue }
+            total += entry.uncompressedSize
+            count += 1
+            guard total <= 500_000_000, count <= 20_000 else { throw CocoaError(.fileReadTooLarge) }
+            let target = folder.appendingPathComponent(entry.path)
+            try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            _ = try archive.extract(entry, to: target)
+        }
+    }
+
+    // MARK: - Lecture, écriture
+
+    private func read<Value: Decodable>(_ url: URL) throws -> Value { try Self.decoder.decode(Value.self, from: Data(contentsOf: url)) }
+    private func readLines<Value: Decodable>(_ url: URL) throws -> [Value] {
+        try Data(contentsOf: url).split(separator: 0x0A).map { try Self.decoder.decode(Value.self, from: $0) }
+    }
+    private func lines<Value: Encodable>(_ values: [Value]) throws -> Data {
+        try values.reduce(into: Data()) { $0.append(try Self.encoder.encode($1)); $0.append(0x0A) }
+    }
+    private func write(_ data: Data, _ url: URL) throws { try data.write(to: url, options: .atomic) }
+
+    private func writeReadme() throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let url = root.appendingPathComponent("LISEZ-MOI.md"), text = Data(Self.readme.utf8)
+        if (try? Data(contentsOf: url)) != text { try write(text, url) } // absent ou ancien : réécrit
+    }
+
+    static let readme = """
+    # Ma base de japonais (Kyōkasho)
+
+    Leçons et phrases tirées des manuels de NOxygen59, lus par l'app. Rien n'est inventé : chaque phrase vient d'une page.
+    Usage personnel : ces textes appartiennent à leurs éditeurs, ils ne se publient pas.
+
+    ## Fichiers
+
+    - `livres/<identifiant>/livre.json` : titre, niveau, mise en page reconnue (`layout`), version du lecteur.
+    - `livres/<identifiant>/lecons.jsonl` : une leçon par ligne. `id` (titre, stable), `number`, `title`, `reading`, `page`
+      (à partir de 0), `meaning`, `forms` (constructions), `notes`.
+    - `livres/<identifiant>/phrases.jsonl` : une phrase par ligne. `id` = `<leçon>#<numéro>`, `ja`, `reading` (ligne de lecture du
+      livre), `translation`, `page`, `rubies` (furigana), `mark` (place de la tournure), `words`, `cuts` (où la phrase se coupe).
+      `state` : `sure` (la lecture du livre confirme la phrase), `plausible` (bonne pour le cours, une lecture inhabituelle),
+      `doubtful` (les deux lignes se contredisent), `incomplete` (il manque une ligne).
+    - `livres/<identifiant>/choix.json` : les choix faits à la main. `reserved` = phrases gardées pour l'examen, jamais montrées dans
+      le cours ; `approved`, `rejected`, `corrected`.
+    - `livres/<identifiant>/pages.json` : empreinte du texte de chaque page, pour ne relire que ce qui change.
+    - `suivi.json` et `examens/` : leçons vues, phrases déjà posées, examens passés.
+
+    Les positions (`start`, `end`, `mark`, `cuts`) comptent des caractères, à partir de 0, fin exclue.
+
+    ## Entretien
+
+    - `lecons.jsonl` et `phrases.jsonl` se refont depuis les pages : ne pas les corriger à la main, passer par « Ma base ».
+    - `choix.json`, `suivi.json` et `examens/` sont uniques : les sauvegarder.
+    - Un nouveau type de manuel demande un lecteur de plus dans `StudyKit/ManualReader.swift`.
+    """
+}
