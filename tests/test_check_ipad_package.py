@@ -20,6 +20,7 @@ class CheckIPadPackageTests(unittest.TestCase):
         (app / "lexique-interieur-en.zip").touch()
         (app / "grammaire-ninjal.json").touch()
         (app / "fiches-ninjal.json").touch()
+        (app / "kanjivg.tsv").touch()
         with (app / "Info.plist").open("wb") as target:
             plistlib.dump({"CFBundleLocalizations": ["fr", "en"]}, target)
         return app
@@ -42,7 +43,8 @@ class CheckIPadPackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             app = self.make_app(Path(folder))
             (app / "lexique-interieur-en.zip").unlink()
-            self.assertEqual(problems(app), ["Lexique absent : lexique-interieur-en.zip"])
+            (app / "kanjivg.tsv").unlink()
+            self.assertEqual(problems(app), ["Lexique absent : lexique-interieur-en.zip", "Tracés des kanji absents : kanjivg.tsv"])
 
 
 if __name__ == "__main__":

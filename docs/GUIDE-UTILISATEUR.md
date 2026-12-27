@@ -59,6 +59,8 @@ Dans « Étudier » → « Texte », le menu de lecture propose « Relire avec l
 
 **Dictionnaires** : les ajouter dans Réglages → Japonais et révision → Dictionnaires. Toucher « 辞 » puis un mot ouvre sa fenêtre, à onglets : « Mot », un par kanji, « Formes » et « Exemples ». « Traduire » propose une version française des sens anglais.
 
+L'onglet « Mot » montre aussi les kanjis du mot (toucher pour ouvrir leur onglet), les mots proches et « Dans tes livres » : une phrase où le mot apparaît, « Suivante » pour une autre, « Ouvrir la p. X » pour y aller, puis un bouton pour revenir. Seules les pages lues par l'IA sont cherchées. L'onglet d'un kanji montre l'ordre des traits, les parties du kanji, un mot pour chaque lecture et d'autres mots, ceux de tes livres d'abord.
+
 **Lexique** (accueil) : le dictionnaire présenté comme un cahier. Filtres « Tous », « Courants », « Mes mots » ; flèches pour tourner les pages ; recherche en kana ou en kanji. À ne pas confondre avec Réglages → Japonais et révision → Lexique personnel, pour tes termes à toi.
 
 **Grammaire** (accueil) : des fiches de N5 à N1. « Dans mes livres » montre les tournures trouvées dans les pages déjà lues ; « Toutes les fiches » montre tout. On filtre par niveau et par état (à apprendre, en révision, je connais). Une fiche montre les pages où la tournure apparaît. « À réviser » en fait une carte ; « Je connais déjà » la met de côté. Certaines fiches ont en bas « Explication officielle · en japonais », repliée, tirée de la base du NINJAL. Dans le lecteur : « … » → « Cette page » → « Grammaire de la page ».

@@ -46,3 +46,17 @@ marquage `edited` restent inchangés. [Preuves et limites](QA02-CORRECTIONS-OCR-
 
 « Garder tel quel » dans l'analyse accepte désormais explicitement le texte de base dans le cache OCR
 avant de clôturer le désaccord, selon les mêmes contrôles que choisir une autre variante.
+
+## Fiches reliées du dictionnaire
+
+Fenêtre d'un mot ou d'un kanji (`LookupPopup`), depuis le lecteur, le Dictionnaire, le Lexique, le Traducteur et la Grammaire.
+
+- **Contenu.** `CardLinks` (DictionaryKit) lit la base : kanjis du mot et leur lecture (`KanjiReadings`, rien si le partage n'est pas unique), mots proches de
+  Jitendex, mots d'un kanji. `KanjiDrawings` lit `kanjivg.tsv`, produit par `tools/build_kanji_strokes.py` et exigé par
+  `tools/check_ipad_package.py`. `GlossaryRendererLinks` en fait du HTML, sans jamais de `<button>` : `FrenchRow.script` le prendrait pour une traduction.
+- **Affichage.** `LookupSession.loadLinks` s'exécute par page (`linksKey`) et s'arrête avec elle. Le résultat est posé dans la page (`kyoFR`) sans la
+  recharger : d'abord la base, puis les livres, une fois la page regardée un instant.
+- **Livres.** `BookTexts` garde deux minutes les textes lus par l'IA ou corrigés, hors corbeille et hors mangas, le livre ouvert d'abord. `WordExamples.place`
+  reconnaît un mot conjugué et refuse un mot très court pris dans un plus long.
+- **Aller à la page.** `BookShelf.open` passe par `CardTrip`, comme une carte ; origine `.home` depuis l'accueil.
+- **Erreurs.** `fiche_liens_lecture` et `kanji_traces_lecture`, sans titre, mot ni chemin.

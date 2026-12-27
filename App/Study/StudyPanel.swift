@@ -70,7 +70,8 @@ struct StudyPanel: View {
                 switch tab {
                 case .text: StudyTextTab(reader: reader, openLineEditor: openLineEditor, openDocumentSettings: openDocumentSettings)
                 case .vocab:
-                    DictionarySearchView(dictionary: model.dictionary, added: model.review.keys, compact: true) { term in
+                    DictionarySearchView(dictionary: model.dictionary, added: model.review.keys, compact: true,
+                                         books: BookShelf(app: model) { [model] in CardTrip.visit($0, page: $1, in: model) }) { term in
                         let sentence = reader.ocrPage?.lines.first { $0.text.contains(term.matchedText) }?.text
                         return model.review.add(term,
                                          sentence: sentence,

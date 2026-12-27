@@ -79,6 +79,12 @@ final class WordExamplesTests: XCTestCase {
         XCTAssertEqual(WordExamples.sentences(in: "箱に入れる。\n部屋に入って見る。", with: "入る"), ["部屋に入って見る。"])
         XCTAssertEqual(WordExamples.sentences(in: "壁を白く塗れば明るい。", with: "塗る"), ["壁を白く塗れば明るい。"])
         XCTAssertEqual(WordExamples.sentences(in: "これはすぐに終わる。", with: "すぐ"), ["これはすぐに終わる。"])
+        // Un mot très court ne se reconnaît pas dans un plus long.
+        XCTAssertEqual(WordExamples.sentences(in: "広い部屋と全部の壁。\nこの部は別にする。", with: "部"), ["この部は別にする。"])
+        XCTAssertEqual(WordExamples.sentences(in: "サービスのよい店。\n木のイスを置く。", with: "イス"), ["木のイスを置く。"])
+        XCTAssertEqual(WordExamples.sentences(in: "ガラスブロックの壁。", with: "ガラスブロック"), ["ガラスブロックの壁。"])
+        XCTAssertFalse(WordExamples.canBeFound("もか"))
+        XCTAssertTrue(WordExamples.canBeFound("ゆっくり") && WordExamples.canBeFound("塗る"))
     }
 
     func testShortNames() {

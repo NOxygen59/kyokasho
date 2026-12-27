@@ -62,6 +62,8 @@ public struct GlossaryRenderer: Sendable {
         guard let first = terms.first else { return page(terms: terms, dictionaries: dictionaries, query: query) }
         var body = "<article class=\"term\"><div class=\"headword big\" lang=\"ja\" style=\"--n:\(first.expression.count)\">\(headword(first))</div>"
             + Self.frenchPlace + inflection(first) + definitions(first, index: 0, source: source)
+        // Ses kanjis, puis ses phrases dans les livres, puis ses mots proches : posés par l'app (`rows`).
+        body += (0...2).map { Self.linkPlace($0) }.joined()
         let marks = details(first)
         if !marks.isEmpty { body += "<div class=\"marks\">\(marks)</div>" }
         body += "</article>"
@@ -115,23 +117,32 @@ public struct GlossaryRenderer: Sendable {
         return document(body: "<table class=\"forms\">\(head)\(rows)</table><div class=\"hint\">\(String(localized: "En gris : la forme polie.", bundle: .main))</div>", dictionaries: [])
     }
 
+    /// Fiche d'un kanji (maquette du 27/12/2026) : son sens en grand, français s'il existe, puis ses traits, ses composants, ses
+    /// lectures et ses mots, que l'app complète (`rows`). Les autres sens suivent, une ligne par dictionnaire.
     public func page(kanji: KanjiResult) -> String {
+        func unique(_ values: [String]) -> [String] { values.reduce(into: []) { if !$0.contains($1) { $0.append($1) } } }
+        let senses = (kanji.entries.filter { EnglishSenses.isFrench(title: $0.dictionaryTitle) } + kanji.entries.filter { !EnglishSenses.isFrench(title: $0.dictionaryTitle) })
+            .filter { !$0.meanings.isEmpty }.map { (title: $0.dictionaryTitle, text: $0.meanings.joined(separator: ", ")) }
         var html = "<article class=\"kanji\"><div class=\"kanji-glyph\">\(escape(kanji.character))</div>"
-        let facts = KanjiFacts.useful(in: kanji.entries.map(\.stats))
-        if !facts.isEmpty { html += "<div class=\"freqs facts\">" + facts.map { "<span class=\"freq\"><b>\(escape($0.name))</b> \(escape($0.value))</span>" }.joined() + "</div>" }
-        html += Self.frenchPlace
+        if let first = senses.first { html += "<div class=\"meaning\">\(escape(first.text))</div>" }
+        let facts = KanjiFacts.line(in: kanji.entries.map(\.stats))
+        if !facts.isEmpty { html += "<div class=\"facts\">\(escape(facts))</div>" }
+        html += Self.frenchPlace + Self.linkPlace(0)
+        // Montrées tout de suite ; la même liste, avec un mot pour chacune, les remplace.
+        func list(_ label: String, _ name: String, _ readings: [String]) -> String {
+            readings.isEmpty ? "" : "<div class=\"readings\"><span class=\"label\">\(label)</span>\(readings.map { "<span class=\"\(name)\">\(reading($0))</span>" }.joined())</div>"
+        }
+        html += Self.linkPlace(1, "<div class=\"plain\">" + list("音", "on", unique(kanji.entries.flatMap(\.onyomi))) + list("訓", "kun", unique(kanji.entries.flatMap(\.kunyomi))) + "</div>")
+        html += Self.linkPlace(2)
+        // Deux versions du même dictionnaire disent la même chose : une seule ligne.
+        var said: Set<String> = Set(senses.prefix(1).map(\.text))
+        for sense in senses.dropFirst() where said.insert(sense.text).inserted {
+            html += "<section class=\"dict\"><div class=\"dict-title\">\(escape(DictionaryCatalog.shortName(sense.title)))</div>\(escape(sense.text))</section>"
+        }
         if !kanji.frequencies.isEmpty {
             html += "<div class=\"freqs\">" + kanji.frequencies.map { "<span class=\"freq\"><b>\(escape($0.dictionaryTitle))</b> \(escape($0.display))</span>" }.joined() + "</div>"
         }
-        for e in kanji.entries {
-            html += "<section class=\"dict\"><div class=\"dict-title\">\(escape(e.dictionaryTitle))</div>"
-            if !e.onyomi.isEmpty { html += "<div class=\"readings\"><span class=\"label\">音</span>\(e.onyomi.map { "<span class=\"on\">\(escape($0))</span>" }.joined())</div>" }
-            if !e.kunyomi.isEmpty { html += "<div class=\"readings\"><span class=\"label\">訓</span>\(e.kunyomi.map { "<span class=\"kun\">\(escape($0))</span>" }.joined())</div>" }
-            if !e.meanings.isEmpty { html += "<ol class=\"gloss\">" + e.meanings.map { "<li>\(escape($0))</li>" }.joined() + "</ol>" }
-            html += "</section>"
-        }
-        html += "<div class=\"hint\">\(String(localized: "Ordre des traits : non fourni par les dictionnaires de kanji habituels.", bundle: .main))</div></article>"
-        return document(body: html, dictionaries: [])
+        return document(body: html + "</article>", dictionaries: [])
     }
 
     /// Où l'app pose les traductions locales (`kyoFR`) : avant les explications.
@@ -177,7 +188,7 @@ public struct GlossaryRenderer: Sendable {
 
     /// `source` : seulement ce dictionnaire, sans son nom ni ses exemples ; les rangs restent ceux du mot (`data-def`).
     private func definitions(_ t: TermResult, index: Int, source: String?) -> String {
-        var h = "", lastDictionary = ""
+        var h = "", lastDictionary = "", lastLine = ""
         for (rank, d) in t.definitions.enumerated() where source == nil || d.dictionaryTitle == source {
             if d.dictionaryTitle != lastDictionary {
                 if !lastDictionary.isEmpty { h += "</section>" }
@@ -187,16 +198,31 @@ public struct GlossaryRenderer: Sendable {
             }
             h += "<div class=\"definition\" data-def=\"\(index)-\(rank)\">"
             if options.showTags {
-                let tags = (d.tags + d.termTags).filter { !$0.name.isEmpty }
+                var tags = (d.tags + d.termTags).filter { !$0.name.isEmpty }
+                if source != nil {
+                    // Une ligne en français, dite une seule fois ; il ne reste en étiquettes que les codes qu'elle ne connaît pas.
+                    let line = WordTags.line(tags)
+                    if !line.text.isEmpty, line.text != lastLine { h += "<div class=\"kind\">\(escape(line.text))</div>" }
+                    (tags, lastLine) = (line.others, line.text)
+                }
                 if !tags.isEmpty {
                     h += "<div class=\"tags\">" + tags.map { "<span class=\"tag cat-\(attr($0.category))\" title=\"\(attr($0.notes))\">\(escape($0.name))</span>" }.joined() + "</div>"
                 }
             }
-            h += glossaryHTML(source == nil ? d.glossaryJSON : WordExamples.removing(from: d.glossaryJSON), dictionaryId: d.dictionaryId)
+            h += source == nil ? glossaryHTML(d.glossaryJSON, dictionaryId: d.dictionaryId)
+                : shortGlosses(d.glossaryJSON) ?? glossaryHTML(WordExamples.removing(from: d.glossaryJSON), dictionaryId: d.dictionaryId)
             h += "</div>"
         }
         if !lastDictionary.isEmpty { h += "</section>" }
         return h
+    }
+
+    /// Traductions en quelques mots (JMdict français : « chambre », « pièce », « salle ») : en grand, sur une ligne. `nil` pour une
+    /// définition rédigée ou mise en forme.
+    private func shortGlosses(_ json: String) -> String? {
+        guard let items = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String], !items.isEmpty,
+              items.allSatisfy({ !$0.isEmpty && $0.count <= 60 && !$0.contains("\n") }) else { return nil }
+        return "<div class=\"gloss short\">\(items.map(escape).joined(separator: ", "))</div>"
     }
 
     func headword(_ t: TermResult) -> String {
@@ -520,7 +546,8 @@ public struct GlossaryRenderer: Sendable {
         .headword .reading{font-size:.6em;color:var(--fg2);margin-left:10px}
         a.k{color:inherit;text-decoration:none;border-bottom:1px dotted var(--fg3)}
         .headword.big{font-size:min(5.5em,30vh,calc(84vw/var(--n)));line-height:1.35;text-align:center;margin:0 0 8px;overflow-wrap:anywhere} .headword.big rt{font-size:.2em} .headword.big a.k{border:none}
-        .facts{justify-content:center}
+        .facts,.meaning{text-align:center} .facts,.kind{font-size:.85em;color:var(--fg2)} .kind{margin-bottom:2px}
+        .meaning,.gloss.short{font-size:1.35em;line-height:1.35} .gloss.short{margin:2px 0 6px}
         table.forms{width:100%;border-collapse:collapse;table-layout:fixed} .forms th{width:27%;text-align:left;font:600 13px -apple-system,sans-serif;color:var(--fg2);padding:8px 6px;vertical-align:top}
         .forms tr:first-child th:not(:first-child){width:auto} .forms td{font-size:1.15em;line-height:1.9;padding:4px 6px;overflow-wrap:anywhere;vertical-align:top} .forms tr+tr{border-top:1px solid var(--line)}
         .forms small{display:block;font-size:.72em;font-weight:400;color:var(--fg2)} .forms .read{background:color-mix(in srgb,var(--read) 14%,transparent);border-radius:8px} .forms em{display:block;font:600 11px/1.6 -apple-system,sans-serif;color:var(--read)}
@@ -568,7 +595,7 @@ public struct GlossaryRenderer: Sendable {
         .hint{font-size:.72em;color:var(--fg3);margin-top:14px}
         .empty{color:var(--fg2);padding:20px 0;text-align:center}
         .tapped{background:rgba(255,97,84,.35);border-radius:3px}
-        """
+        """ + linksCSS
 
     /// Toucher un mot dans une définition → nouvelle recherche (popup imbriqué) ; kanji → fiche ;
     /// ▶︎ → audio ; ＋ → carte.
@@ -589,6 +616,8 @@ public struct GlossaryRenderer: Sendable {
           while(out.length<max){const n=walker.nextNode();if(!n||n.tagName==='BR')break;if(n.nodeType!==3)continue;if(n.parentElement.closest('.reading')&&!node.parentElement.closest('.reading'))break;if(blockOf(n.parentElement)!==block&&out.length>0)break;out+=n.textContent}
           return out.slice(0,max);
         }
+        // Le dessin des traits se joue dès qu'il s'ouvre : il doit être visible, même dans le panneau étroit.
+        document.addEventListener('toggle',function(e){if(e.target.open&&e.target.matches('.drawing'))e.target.scrollIntoView({block:'nearest'})},true);
         document.addEventListener('click',function(e){
           const t=e.target;
           const audio=t.closest('.audio');if(audio){post({type:'audio',term:audio.dataset.term,reading:audio.dataset.reading});audio.classList.add('playing');setTimeout(()=>audio.classList.remove('playing'),900);return}
@@ -596,7 +625,10 @@ public struct GlossaryRenderer: Sendable {
           const card=t.closest('.btn.card,.btn.done');if(card){post({type:'card',index:parseInt(card.dataset.index)});
             // ✓ vient de `kyoFR`, une fois la carte créée. D'ici là, un second toucher serait compté comme doublon.
             card.classList.add('playing');card.disabled=true;setTimeout(()=>{card.classList.remove('playing');card.disabled=false},1500);return}
-          if(t.closest('.forms'))return;
+          const page=t.closest('[data-page]');if(page){post({type:'page',rank:parseInt(page.dataset.page)});return}
+          const next=t.closest('.next');if(next){const one=next.closest('.quote'),all=[...one.parentElement.children];one.hidden=true;all[(all.indexOf(one)+1)%all.length].hidden=false;return}
+          const strokes=t.closest('.strokes');if(strokes){strokes.replaceWith(strokes.cloneNode(true));return}
+          if(t.closest('.forms,.tool,.dict-title'))return;
           const big=t.closest('.headword.big ruby'), under=big?big.querySelectorAll('[data-kanji]'):[];
           // Toute la case du grand mot compte, sa lecture comprise, quand elle ne surmonte qu'un kanji.
           const k=t.closest('[data-kanji]')||(under.length===1?under[0]:null);if(k){post({type:'kanji',character:k.dataset.kanji});return}

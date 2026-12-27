@@ -103,6 +103,17 @@ enum DocumentAITextStore {
                                      leftover: { Diagnostics.failure("traduction_effacement", zone: .analyse, error: $0, documentId: documentId) })
     }
 
+    /// Pages qui ont une lecture IA ou une correction, dans l'ordre : un seul parcours du dossier, pas une ouverture de fichier par page.
+    static func readPages(documentId: String) -> [Int] {
+        // Dossier absent : aucune page lue.
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent(documentId, isDirectory: true).path)) ?? []
+        return Set(names.compactMap { name -> Int? in
+            guard name.hasSuffix(".md"), let dash = name.lastIndex(of: "-"),
+                  [ModelSpec.ovisocr2.id, correctedReader].contains(String(name[..<dash])) else { return nil }
+            return Int(name[name.index(after: dash)...].dropLast(3))
+        }).sorted()
+    }
+
     static func read(documentId: String, reader: String, page: Int) -> String? {
         if reader == ModelSpec.ovisocr2.id,
            let corrected = try? String(contentsOf: url(documentId: documentId, reader: correctedReader, page: page), encoding: .utf8) {

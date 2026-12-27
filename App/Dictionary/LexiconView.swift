@@ -28,6 +28,7 @@ struct LexiconView: View {
     @FocusState private var searching: Bool
     /// Ajoute une carte depuis la fiche ; renvoie un court message (doublon, erreur) ou `nil`.
     var onAddCard: ((TermResult) -> String?)?
+    var shelf: BookShelf?
     @State private var feed = LexiconFeed()
     @State private var loadError: String?
     /// Lecture de la page suivante demandée par le défilement ; annulée si l'écran se ferme.
@@ -41,9 +42,10 @@ struct LexiconView: View {
     /// Mots étoilés depuis l'ouverture et absents du cahier : chacun le fait ranger de nouveau.
     @State private var lateStars = 0
 
-    init(dictionary: DictionaryModel, onAddCard: ((TermResult) -> String?)? = nil) {
+    init(dictionary: DictionaryModel, shelf: BookShelf? = nil, onAddCard: ((TermResult) -> String?)? = nil) {
         _session = StateObject(wrappedValue: LookupSession(dictionary: dictionary))
         self.onAddCard = onAddCard
+        self.shelf = shelf
     }
 
     var body: some View {
@@ -120,7 +122,7 @@ struct LexiconView: View {
             review.loadKeys(session.currentTerms.map(\.id))
         }
         .sheet(isPresented: $showEntry, onDismiss: { session.clear() }) {
-            LookupPopup(session: session, added: review.keys, onAddCard: onAddCard, close: { showEntry = false })
+            LookupPopup(session: session, added: review.keys, onAddCard: onAddCard, shelf: shelf, close: { showEntry = false })
                 .padding(Atelier.gap)
                 .environmentObject(dictionaryModel).environmentObject(review)
                 .preferredColorScheme(Theme.current.colorScheme)

@@ -8,7 +8,7 @@ import ZIPFoundation
 
 /// Petit dictionnaire factice au format Yomitan v3 (contenu écrit pour les tests).
 enum FakeDictionary {
-    static func make(title: String = "Test JMdict", revision: String = "1", terms: [[Any]]? = nil) throws -> URL {
+    static func make(title: String = "Test JMdict", revision: String = "1", terms: [[Any]]? = nil, kanji: [[Any]]? = nil) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".zip")
         let archive = try Archive(url: url, accessMode: .create)
         func add(_ path: String, _ object: Any) throws {
@@ -43,7 +43,7 @@ enum FakeDictionary {
             ["照明", "pitch", ["reading": "しょうめい", "pitches": [["position": 0]]]],
             ["食べる", "pitch", ["reading": "たべる", "pitches": [["position": 2]]]],
         ])
-        try add("kanji_bank_1.json", [["照", "ショウ", "て.る て.らす", "jouyou", ["illuminer", "briller"], ["strokes": "13", "grade": "4"]]])
+        try add("kanji_bank_1.json", kanji ?? [["照", "ショウ", "て.る て.らす", "jouyou", ["illuminer", "briller"], ["strokes": "13", "grade": "4"]]])
         try add("kanji_meta_bank_1.json", [["照", "freq", 812]])
         try addText("styles.css", "div[data-sc-content=\"glossary\"] { color: red; }\n@media (x) { a { b: c } }")
         return url
@@ -260,7 +260,7 @@ final class DictionaryKitTests: XCTestCase {
         XCTAssertTrue(html.contains("data-query=\"照らす\""), "lien interne Yomitan → recherche")
         XCTAssertTrue(html.contains("font-weight:bold"))
         XCTAssertTrue(html.contains("[data-dictionary=\"Test JMdict\"] div[data-sc-content=\"glossary\"]"), "CSS du dictionnaire limité à ses définitions")
-        XCTAssertFalse(html.contains("@media"), "règles @ ignorées")
+        XCTAssertFalse(html.contains("@media (x)"), "règles @ ignorées")
         XCTAssertTrue(html.contains("<svg"), "graphique d'accent")
         // Échappement : pas d'injection depuis un dictionnaire.
         XCTAssertEqual(renderer.escape("<script>"), "&lt;script&gt;")

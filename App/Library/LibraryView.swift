@@ -241,6 +241,18 @@ struct LibraryView: View {
     private var usesSession: Bool { false }
     #endif
 
+    /// Phrases des livres dans les fiches ouvertes d'ici : aller à une page ferme d'abord l'écran qui la montre.
+    private var shelf: BookShelf {
+        BookShelf(app: model) { documentId, page in
+            CardTrip.shared.start(documentId: documentId, page: page, from: .home)
+            (showLexicon, showDictionary, showTranslator) = (false, false, false)
+        }
+    }
+
+    private func openVisitedPage() {
+        if let id = CardTrip.shared.trip?.documentId { model.openDocumentId = id }
+    }
+
     private var screen: some View {
         GeometryReader { geo in
             let landscape = geo.size.width > geo.size.height
@@ -344,9 +356,9 @@ struct LibraryView: View {
         .sheet(isPresented: $showDrive) {
             DriveBrowserView().environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }
-        .fullScreenCover(isPresented: $showDictionary) {
+        .fullScreenCover(isPresented: $showDictionary, onDismiss: openVisitedPage) {
             NavigationStack {
-                DictionarySearchView(dictionary: model.dictionary, added: model.review.keys) { term in
+                DictionarySearchView(dictionary: model.dictionary, added: model.review.keys, books: shelf) { term in
                     model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
                                      dictionary: model.dictionary)
                 }
@@ -383,15 +395,15 @@ struct LibraryView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             model.refreshNotesToReview()
         }
-        .fullScreenCover(isPresented: $showLexicon) {
-            LexiconView(dictionary: model.dictionary) { term in
+        .fullScreenCover(isPresented: $showLexicon, onDismiss: openVisitedPage) {
+            LexiconView(dictionary: model.dictionary, shelf: shelf) { term in
                 model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
                                  dictionary: model.dictionary)
             }
             .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }
-        .fullScreenCover(isPresented: $showTranslator) {
-            TranslatorView(dictionary: model.dictionary) { term in
+        .fullScreenCover(isPresented: $showTranslator, onDismiss: openVisitedPage) {
+            TranslatorView(dictionary: model.dictionary, shelf: shelf) { term in
                 model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
                                  dictionary: model.dictionary)
             }
@@ -401,7 +413,7 @@ struct LibraryView: View {
             if reviewsGrammar {
                 reviewsGrammar = false
                 reviewing = .grammar
-            } else if let id = CardTrip.shared.trip?.documentId { model.openDocumentId = id }
+            } else { openVisitedPage() }
         }) {
             GrammarView(onReview: { reviewsGrammar = true; showGrammar = false }, onOpenPage: { sighting in
                 CardTrip.shared.start(documentId: sighting.documentId, page: sighting.page, from: .grammar)

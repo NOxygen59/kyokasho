@@ -338,7 +338,7 @@ final class ThemeManager: ObservableObject {
     @Published private(set) var theme: Theme
     @Published private(set) var effectiveTheme: Theme
     @Published private(set) var appearance = ThemeAppearance.stored
-    /// Nuit affichée. « Comme l'iPad » la change seulement sur un écran sans livre ni feuille (`applyAppearanceIfIdle`).
+    /// Nuit affichée. « Comme l'iPad » la change seulement sur un écran sans livre ni feuille (`applyTextSizeIfIdle`).
     @Published private(set) var night = false
     @Published private var spacePalettes: [LibrarySpace: String] = [:]
     private var librarySpace: LibrarySpace

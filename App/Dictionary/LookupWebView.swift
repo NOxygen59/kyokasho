@@ -14,6 +14,8 @@ enum LookupMessage {
     case card(index: Int)
     /// Autre mot trouvé, touché sous la définition.
     case open(term: String, reading: String)
+    /// Page d'un livre, par rang parmi les phrases posées.
+    case page(rank: Int)
     /// Bouton posé par `FrenchRow.script` : étiquette des traductions du mot, ou phrase d'exemple.
     case translate(row: String?)
 }
@@ -110,6 +112,7 @@ struct LookupWebView: UIViewRepresentable {
             case "audio": onMessage(.audio(term: body["term"] as? String ?? "", reading: body["reading"] as? String ?? ""))
             case "card": if let i = body["index"] as? Int { onMessage(.card(index: i)) }
             case "open": onMessage(.open(term: body["term"] as? String ?? "", reading: body["reading"] as? String ?? ""))
+            case "page": if let rank = body["rank"] as? Int { onMessage(.page(rank: rank)) }
             case "translate": onMessage(.translate(row: body["row"] as? String))
             case "opened": scroll.note(opened: body["ranks"] as? [Int] ?? [])
             default: break

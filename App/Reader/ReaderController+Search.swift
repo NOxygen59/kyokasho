@@ -105,18 +105,8 @@ extension ReaderController {
     /// extrait, sauf `skipping` (déjà trouvées dans l'OCR). Mêmes règles de comparaison que la recherche OCR.
     nonisolated static func aiTextHits(_ query: String, documentId: String, pageCount: Int,
                                        skipping: Set<Int>) -> [(page: Int, context: String)] {
-        // Seulement les pages qui ont une lecture IA ou une correction (un seul parcours du dossier, pas une ouverture
-        // de fichier par page).
-        let folder = DocumentAITextStore.folder.appendingPathComponent(documentId, isDirectory: true)
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        let readers = [ModelSpec.ovisocr2.id, DocumentAITextStore.correctedReader]
-        let pages = Set(names.compactMap { name -> Int? in
-            guard name.hasSuffix(".md"), let dash = name.lastIndex(of: "-"),
-                  readers.contains(String(name[..<dash])) else { return nil }
-            return Int(name[name.index(after: dash)...].dropLast(3))
-        })
         var results: [(Int, String)] = []
-        for page in pages.sorted() where page < pageCount && !skipping.contains(page) {
+        for page in DocumentAITextStore.readPages(documentId: documentId) where page < pageCount && !skipping.contains(page) {
             guard let text = DocumentAITextStore.read(documentId: documentId, reader: ModelSpec.ovisocr2.id, page: page),
                   let range = text.range(of: query, options: [.caseInsensitive, .widthInsensitive, .diacriticInsensitive])
             else { continue }

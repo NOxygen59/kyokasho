@@ -46,6 +46,8 @@ final class LookupSession: ObservableObject {
     }
 
     let dictionary: DictionaryModel
+    /// Ce qui relie chaque page au reste, par `linksKey` ; hors de `shown`, dont chaque changement recharge la page.
+    @Published var links: [String: Links] = [:]
     @Published private(set) var stack: [Page] = [] {
         didSet {
             let page = trail.current
@@ -457,6 +459,7 @@ final class LookupSession: ObservableObject {
     /// Dictionnaire ajouté depuis la fiche vide : même mot, même lecture, traduction gardée.
     func refreshAfterInstall() {
         shown.kanji = [:]
+        links = [:]
         kanjiRound += 1
         if case .kanji(let character) = tab { loadKanji(character) }
         guard !canGoBack else { return }
@@ -502,6 +505,7 @@ final class LookupSession: ObservableObject {
         #endif
         stack = []
         shown = Shown()
+        links = [:]
         push(text, preferredReading: preferredReading)
     }
 
@@ -573,6 +577,7 @@ final class LookupSession: ObservableObject {
         #endif
         stack = []
         shown = Shown()
+        links = [:]
         kanjiRound += 1
         match = nil
     }
@@ -614,6 +619,8 @@ struct LookupPopup: View {
     var onAddCard: ((TermResult) -> String?)? = nil
     /// Lecteur : cartes et livres, pour montrer la carte déjà faite d'un mot (iPad). Absent de Dictionnaire et du Lexique.
     var library: AppModel? = nil
+    /// Livres où chercher les phrases du mot, hors du lecteur (accueil, Lexique…) ; dans le lecteur, `library` suffit.
+    var shelf: BookShelf? = nil
     /// Bulle de la fenêtre OCR : ouvre la même fiche en grand.
     var expand: (() -> Void)? = nil
     var close: () -> Void
@@ -654,7 +661,9 @@ struct LookupPopup: View {
         return term
     }
 
-    /// Posé dans la page sans la recharger : les traductions locales du mot, avant ses explications (demander et choisir se
+    private var bookShelf: BookShelf? { shelf ?? library.map { library in BookShelf(app: library) { CardTrip.visit($0, page: $1, in: library) } } }
+
+    /// Posé dans la page sans la recharger : les liens de la fiche ; les traductions locales du mot, avant ses explications (demander et choisir se
     /// fait dans le menu) ; dans les exemples, la traduction de l'IA ou de quoi la demander.
     private var rows: [String: String] {
         #if os(iOS) && !targetEnvironment(macCatalyst)
@@ -671,7 +680,9 @@ struct LookupPopup: View {
         }
         let byHand = texts.isEmpty && words.allSatisfy { word in !word.choices.contains { $0.text == word.text } }
         let shown = words.map(\.text).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        return FrenchRow.box(words: shown, texts: texts, byHand: byHand).map { [session.rowID("fr-0-0"): $0] } ?? [:]
+        var rows = Dictionary(uniqueKeysWithValues: (session.linksKey.flatMap { session.links[$0]?.rows } ?? [:]).map { (session.rowID($0.key), $0.value) })
+        rows[session.rowID("fr-0-0")] = FrenchRow.box(words: shown, texts: texts, byHand: byHand)
+        return rows
         #else
         [:]
         #endif
@@ -803,6 +814,7 @@ struct LookupPopup: View {
             if let term = session.currentTerms.first { loadCard(term) }
         }
         .onChange(of: catalog || importer || manage) { session.presenting = $0 }
+        .task(id: session.linksKey.map { "\($0)|\(dictionaryModel.dictionaries.map { "\($0.id ?? 0):\($0.enabled):\($0.priority)" }.joined())" }) { await session.loadLinks(from: bookShelf) }
         .task(id: session.tab == .examples ? session.currentTerms.first?.expression : nil) { await loadBookExamples() }
         .sheet(isPresented: $manage) {
             NavigationStack {
@@ -1183,17 +1195,10 @@ struct LookupPopup: View {
     /// Feuille fermée : la fiche se ferme, puis le livre va à la page.
     private func leaveCard() {
         session.presenting = false
-        guard let library, let target = cardPage, let current = library.openDocumentId else { return }
+        guard let library, let target = cardPage, library.openDocumentId != nil else { return }
         cardPage = nil
         close()
-        CardTrip.shared.start(documentId: target.documentId, page: target.page, from: .book(current))
-        guard current != target.documentId else { return }
-        // La fiche agrandie est elle-même une feuille : elle finit de partir avant que son lecteur soit remplacé.
-        let serial = library.openRequestSerial
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            if library.openRequestSerial == serial, library.openDocumentId == current { library.openDocumentId = target.documentId }
-            else if library.openDocumentId != target.documentId { CardTrip.shared.opened(library.openDocumentId) }
-        }
+        CardTrip.visit(target.documentId, page: target.page, in: library)
     }
     #endif
 
@@ -1203,7 +1208,8 @@ struct LookupPopup: View {
         if case .loading? = session.current { return }
         switch message {
         case .lookup(let text): session.push(text)
-        case .kanji(let c): session.pushKanji(c)
+        // Un kanji du mot a déjà son onglet.
+        case .kanji(let c): if session.tab == .word, session.availableTabs.contains(.kanji(c)) { session.select(.kanji(c)) } else { session.pushKanji(c) }
         case .open(let term, let reading): session.push(term, preferredReading: reading)
         // Ne capture que le modèle et le message : une lecture audio lente ne garde ni le popup ni le lecteur (revue R2 Codex).
         case .audio(let term, let reading):
@@ -1212,6 +1218,12 @@ struct LookupPopup: View {
                 // Le mot est nommé : la réponse peut arriver sur la fiche suivante.
                 await Self.show(String(localized: "Pas d’audio pour « \(term) »."), in: toast)
             }
+        case .page(let rank):
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            guard let shelf = bookShelf, let found = session.linksKey.flatMap({ session.links[$0]?.sightings }), found.indices.contains(rank) else { return }
+            close()
+            shelf.open(found[rank].documentId, found[rank].page)
+            #endif
         // Bouton d'une phrase d'exemple, sinon étiquette des traductions du mot.
         case .translate(let row):
             #if os(iOS) && !targetEnvironment(macCatalyst)

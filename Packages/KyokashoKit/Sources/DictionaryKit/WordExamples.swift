@@ -71,10 +71,22 @@ public enum WordExamples {
         line.contains("、") || line.contains("を") || line.last.map { "はがをにでとのもへやて".contains($0) } == true
     }
 
-    /// `word` est dans la phrase, tel quel ou conjugué : 塗った pour 塗る, 高く pour 高い.
-    static func has(_ word: String, in sentence: String) -> Bool {
-        if sentence.contains(word) { return true }
-        guard let ending = word.last, isKana(ending), word.contains(where: JapaneseText.isKanji) else { return false }
+    public static func has(_ word: String, in sentence: String) -> Bool { place(of: word, in: sentence) != nil }
+
+    /// Faux pour un mot de moins de quatre hiragana : rien ne le sépare de ses voisins (« もか » dans 何年もかける).
+    public static func canBeFound(_ word: String) -> Bool { word.count > 3 || !word.allSatisfy(isKana) }
+
+    /// Où `word` est dans la phrase, tel quel ou conjugué : 塗った pour 塗る, 高く pour 高い.
+    public static func place(of word: String, in sentence: String) -> Range<String.Index>? {
+        // Trop court pour être reconnu dans un mot plus long : ni 部 dans 部屋, ni イス dans サービス.
+        let isNeighbour: ((Character) -> Bool)? = word.count == 1 && word.allSatisfy(JapaneseText.isKanji) ? JapaneseText.isKanji
+            : word.count < 4 && word.allSatisfy(isKatakana) ? isKatakana : nil
+        var ahead = sentence[...]
+        while let range = ahead.range(of: word) {
+            guard let isNeighbour, sentence[..<range.lowerBound].last.map(isNeighbour) == true || sentence[range.upperBound...].first.map(isNeighbour) == true else { return range }
+            ahead = sentence[range.upperBound...]
+        }
+        guard let ending = word.last, isKana(ending), word.contains(where: JapaneseText.isKanji) else { return nil }
         let stem = String(word.dropLast())
         // « 付ける » serait aussi « pouvoir 付く » : c'est presque toujours l'autre verbe de la paire. « 付けば » reste à 付く.
         let other = !paired.contains(where: word.hasSuffix) ? nil : zip("くぐすつぬぶむるう", "けげせてねべめれえ").first { $0.0 == ending }?.1
@@ -85,13 +97,16 @@ public enum WordExamples {
             let tail = inside ? "" : sentence[found.upperBound...].prefix(8).prefix(while: isKana)
             let isOther = other != nil && tail.first == other && tail.dropFirst().first != "ば"
             for length in stride(from: isOther ? 0 : tail.count, to: 0, by: -1)
-            where LanguageTransformer.japanese.transform(stem + tail.prefix(length)).contains(where: { $0.text == word }) { return true }
+            where LanguageTransformer.japanese.transform(stem + tail.prefix(length)).contains(where: { $0.text == word }) {
+                return found.lowerBound..<sentence.index(found.upperBound, offsetBy: length)
+            }
             rest = sentence[found.upperBound...]
         }
-        return false
+        return nil
     }
 
     private static func isKana(_ character: Character) -> Bool { ("\u{3041}"..."\u{309F}").contains(character) }
+    private static func isKatakana(_ character: Character) -> Bool { ("\u{30A1}"..."\u{30FC}").contains(character) && character != "・" }
 
     /// Phrases d'un texte lu par l'IA (Markdown) qui ont `word` : ni titre, ni case de tableau, ni phrase trop longue.
     public static func sentences(in markdown: String, with word: String) -> [String] {

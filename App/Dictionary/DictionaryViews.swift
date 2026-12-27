@@ -27,11 +27,14 @@ struct DictionarySearchView: View {
     var onAddCard: ((TermResult) -> String?)?
     var added: Set<String> = []
     var compact = false
+    /// Livres où chercher les phrases d'un mot (`shelf` est déjà le rayon choisi).
+    var books: BookShelf?
 
-    init(dictionary: DictionaryModel, added: Set<String> = [], compact: Bool = false,
+    init(dictionary: DictionaryModel, added: Set<String> = [], compact: Bool = false, books: BookShelf? = nil,
          onAddCard: ((TermResult) -> String?)? = nil) {
         self.added = added
         self.compact = compact
+        self.books = books
         _session = StateObject(wrappedValue: LookupSession(dictionary: dictionary))
         self.onAddCard = onAddCard
     }
@@ -65,7 +68,7 @@ struct DictionarySearchView: View {
                 }
             }
             if session.current != nil {
-                LookupPopup(session: session, added: added.union(review.keys), onAddCard: onAddCard,
+                LookupPopup(session: session, added: added.union(review.keys), onAddCard: onAddCard, shelf: books,
                             close: { session.clear() })
                     .frame(maxHeight: .infinity)
             } else {

@@ -77,6 +77,9 @@ python3 "$ROOT/tools/build_official_grammar.py" --links "$ROOT/packaging/grammai
   --source "$NINJAL/nihongo_bunkei_database20260126.zip" \
   --points "$NINJAL/fiches-ninjal.json" --points-sha256 "$(<"$ROOT/packaging/grammaire-fiches-attendues.txt")" \
   --out "$BUILD/Payload/Kyokasho.app/grammaire-ninjal.json"
+# Tracés et composants des kanji (KanjiVG, CC BY-SA 3.0) : même règle, l'archive reste hors du dépôt.
+KANJIVG="${KYOKASHO_KANJIVG:-$ROOT/../dictionnaires-construits/kanjivg/kanjivg-20260714.xml.gz}"
+python3 -I "$ROOT/tools/build_kanji_strokes.py" --source "$KANJIVG" --out "$BUILD/Payload/Kyokasho.app/kanjivg.tsv"
 
 # Pas de chinois sur iPad (décision de NOxygen59, 04/11/2026) : le catalogue commun le produit, le paquet le retire.
 find "$BUILD/Payload/Kyokasho.app" -type d -name 'zh-Hans.lproj' -prune -print0 | xargs -0 -r trash

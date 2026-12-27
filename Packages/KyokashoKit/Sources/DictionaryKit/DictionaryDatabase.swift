@@ -318,6 +318,19 @@ public final class DictionaryDatabase: @unchecked Sendable {
         }
     }
 
+    /// Mots d'un dictionnaire qui contiennent ce texte, les mieux notés d'abord. Aucun index ne sert à chercher au milieu d'un mot :
+    /// toutes les entrées de ce dictionnaire sont lues (5 ms pour JMdict français, 0,3 s pour Jitendex, sur Mac).
+    public func words(containing text: String, dictionaryId: Int64, limit: Int) throws -> [TermRow] {
+        try writer.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT id, expression, reading, definitionTags, rules, score, glossary, sequence, termTags FROM term INDEXED BY term_dictionary
+                WHERE dictionaryId = ? AND instr(expression, ?) > 0 ORDER BY score DESC, id LIMIT ?
+                """, arguments: [dictionaryId, text, limit])
+                .map { TermRow(id: $0[0], dictionaryId: dictionaryId, expression: $0[1], reading: $0[2], definitionTags: $0[3], rules: $0[4],
+                               score: $0[5], glossary: $0[6], sequence: $0[7], termTags: $0[8]) }
+        }
+    }
+
     public func kanji(_ character: String, dictionaryIds: Set<Int64>) throws -> [KanjiRow] {
         try writer.read { db in
             try Row.fetchAll(db, sql: "SELECT dictionaryId, character, onyomi, kunyomi, tags, meanings, stats FROM kanji WHERE character = ?",

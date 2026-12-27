@@ -76,7 +76,7 @@ struct DiagnosticExportJournal {
         "correction_effacement", "corrections_resultat_illisible", "dictionnaire_activation_non_enregistree",
         "dictionnaire_audio_lecteur", "dictionnaire_audio_local_lecture", "dictionnaire_audio_telechargement",
         "dictionnaire_base_ouverture", "dictionnaire_carnet_illisible", "dictionnaire_carnet_non_enregistre",
-        "dictionnaire_decoupage", "dictionnaire_dossier_audio", "dictionnaire_kanji_lecture",
+        "dictionnaire_decoupage", "dictionnaire_dossier_audio", "dictionnaire_kanji_lecture", "fiche_liens_lecture", "kanji_traces_lecture",
         "grammaire_officielle_lecture", "grammaire_fiches_lecture", "grammaire_carte", "grammaire_livres", "grammaire_page", "grammaire_phrase", "grammaire_traduction", "grammaire_traduction_arret",
         "grammaire_traduction_modele", "grammaire_traduction_simulateur", "grammaire_traduction_vide",
         "cahier_ouverture", "cahier_livre_lecture", "cahier_page_lecture",

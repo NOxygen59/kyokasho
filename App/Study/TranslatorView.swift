@@ -22,10 +22,12 @@ struct TranslatorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     var onAddCard: ((TermResult) -> String?)?
+    var shelf: BookShelf?
 
-    init(dictionary: DictionaryModel, onAddCard: ((TermResult) -> String?)? = nil) {
+    init(dictionary: DictionaryModel, shelf: BookShelf? = nil, onAddCard: ((TermResult) -> String?)? = nil) {
         _session = StateObject(wrappedValue: LookupSession(dictionary: dictionary))
         self.onAddCard = onAddCard
+        self.shelf = shelf
     }
 
     var body: some View {
@@ -48,7 +50,7 @@ struct TranslatorView: View {
         .onDisappear { translator.stop() }
         .task(id: session.currentTerms.map(\.id).joined(separator: ";")) { review.loadKeys(session.currentTerms.map(\.id)) }
         .sheet(isPresented: $showEntry, onDismiss: { session.clear() }) {
-            LookupPopup(session: session, added: review.keys, onAddCard: onAddCard, close: { showEntry = false })
+            LookupPopup(session: session, added: review.keys, onAddCard: onAddCard, shelf: shelf, close: { showEntry = false })
                 .padding(Atelier.gap)
                 .environmentObject(dictionary).environmentObject(review)
                 .preferredColorScheme(Theme.current.colorScheme)

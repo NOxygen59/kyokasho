@@ -15,7 +15,7 @@ import SwiftUI
 final class CardTrip: ObservableObject {
     static let shared = CardTrip()
 
-    enum Origin: Equatable { case review, grammar, book(String) }
+    enum Origin: Equatable { case review, grammar, home, book(String) }
     struct Trip: Equatable { let documentId: String, page: Int, origin: Origin }
 
     @Published private(set) var trip: Trip?
@@ -49,6 +49,19 @@ final class CardTrip: ObservableObject {
         trip = Trip(documentId: documentId, page: page, origin: trip?.origin ?? origin)
     }
 
+    /// Depuis une fiche ouverte dans le lecteur, déjà en train de se fermer.
+    static func visit(_ documentId: String, page: Int, in library: AppModel) {
+        guard let current = library.openDocumentId else { return }
+        shared.start(documentId: documentId, page: page, from: .book(current))
+        guard current != documentId else { return }
+        // La fiche agrandie est elle-même une feuille : elle finit de partir avant que son lecteur soit remplacé.
+        let serial = library.openRequestSerial
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            if library.openRequestSerial == serial, library.openDocumentId == current { library.openDocumentId = documentId }
+            else if library.openDocumentId != documentId { shared.opened(library.openDocumentId) }
+        }
+    }
+
     /// Livre affiché changé (onglet, fermeture) : le trajet ne vaut que pour le livre visité.
     func opened(_ documentId: String?) {
         guard trip?.documentId != documentId else { return }
@@ -60,7 +73,7 @@ final class CardTrip: ObservableObject {
     /// Un onglet fermé entre-temps n'est pas rouvert.
     func canReturn(in model: AppModel) -> Bool {
         switch trip?.origin {
-        case .review?, .grammar?: return true
+        case .review?, .grammar?, .home?: return true
         case .book(let id)?: return model.tabs.ids.contains(id) && model.documents.contains { $0.id == id }
         case nil: return false
         }
@@ -75,6 +88,8 @@ final class CardTrip: ObservableObject {
             model.openDocumentId = nil
         case .grammar:
             reopensGrammar = true
+            model.openDocumentId = nil
+        case .home:
             model.openDocumentId = nil
         case .book(let id) where id == trip.documentId:
             let page = Self.readingPage(of: id, in: model)
@@ -110,7 +125,8 @@ struct CardTripPill: View {
                 if trips.canReturn(in: model) {
                     Button { trips.goBack(reader, model: model) } label: {
                         Label(trip.origin == .review ? String(localized: "Reprendre la révision")
-                              : trip.origin == .grammar ? String(localized: "Revenir à la grammaire") : String(localized: "Revenir à ma page"),
+                              : trip.origin == .grammar ? String(localized: "Revenir à la grammaire")
+                              : trip.origin == .home ? String(localized: "Revenir à l'accueil") : String(localized: "Revenir à ma page"),
                               systemImage: "arrow.uturn.backward")
                             .font(Atelier.font(15, weight: .semibold)).frame(minHeight: 44)
                     }

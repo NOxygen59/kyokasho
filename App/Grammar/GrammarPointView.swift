@@ -87,7 +87,9 @@ struct GrammarPointView: View {
                 .preferredColorScheme(Theme.current.colorScheme)
         }
         .sheet(item: $looking) { word in
-            GrammarLookup(text: word.text, dictionary: dictionary, onAddCard: onAddCard)
+            GrammarLookup(text: word.text, dictionary: dictionary, onAddCard: onAddCard, shelf: onOpenPage.map { open in
+                BookShelf(app: app) { open(GrammarSighting(documentId: $0, page: $1, sentence: "", mark: 0..<0)) }
+            })
                 .environmentObject(dictionary).environmentObject(review)
                 .preferredColorScheme(Theme.current.colorScheme).atelierSheet()
         }
@@ -284,15 +286,17 @@ private struct GrammarLookup: View {
     @Environment(\.dismiss) private var dismiss
     let text: String
     var onAddCard: ((TermResult) -> String?)?
+    let shelf: BookShelf?
 
-    init(text: String, dictionary: DictionaryModel, onAddCard: ((TermResult) -> String?)?) {
+    init(text: String, dictionary: DictionaryModel, onAddCard: ((TermResult) -> String?)?, shelf: BookShelf?) {
+        self.shelf = shelf
         _session = StateObject(wrappedValue: LookupSession(dictionary: dictionary))
         self.text = text
         self.onAddCard = onAddCard
     }
 
     var body: some View {
-        LookupPopup(session: session, added: review.keys, onAddCard: onAddCard, close: { dismiss() })
+        LookupPopup(session: session, added: review.keys, onAddCard: onAddCard, shelf: shelf, close: { dismiss() })
             .padding(Atelier.gap)
             .onAppear { session.start(text) }
             .task(id: session.currentTerms.map(\.id).joined(separator: ";")) { review.loadKeys(session.currentTerms.map(\.id)) }
