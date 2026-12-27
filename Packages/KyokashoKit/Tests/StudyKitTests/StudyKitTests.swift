@@ -604,6 +604,8 @@ final class VocabularyPagesTests: XCTestCase {
         XCTAssertEqual(entries[1].furigana, "みず")
         let other = read("<table><tr><td>1</td><td>(会社)<br>かいしゃ</td><td>「はい」と、うなずいた。</td></tr><tr><td>名</td><td>company</td><td>He nodded yes.</td></tr></table>")
         XCTAssertEqual([other[0].word, other[0].furigana], ["(会社)", "かいしゃ"])
+        let split = read("<table><tr><td>1</td><td>(会社)<br>かい<br>しゃ</td><td>会社です。</td></tr><tr><td>名</td><td>company</td><td>A company.</td></tr></table>")
+        XCTAssertEqual(split[0].word, "(会社)")
         XCTAssertEqual(VocabularyPages.sentence(["「はい」と、うなずいた"]).ja, "「はい」と、うなずいた")
         XCTAssertEqual(VocabularyPages.sentence(["「はい」とうなずいた"]).ja, "「はい」とうなずいた")
     }

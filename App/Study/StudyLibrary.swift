@@ -115,6 +115,9 @@ final class StudyLibrary: ObservableObject {
     private var last: Task<Void, Never>?
     /// Les dernières réponses de l'examen ne sont qu'en mémoire.
     @Published private(set) var isDraftUnsaved = false
+    private var isProgressRead = false
+    /// Déplacements demandés que le disque n'a pas encore notés.
+    private var unnoted: [StudyFolder.Move] = []
     private var refreshing: Task<Void, Never>?
     /// Date du dossier de lectures IA de chaque livre à son dernier contrôle : un livre inchangé n'est pas rouvert.
     private var checked: [String: Date] = [:]
@@ -142,12 +145,19 @@ final class StudyLibrary: ObservableObject {
         await task.value
     }
 
-    /// Le suivi se lit une fois : ensuite, lui seul fait foi en mémoire, et rien d'autre ne l'écrit sur le disque (`update`, `follow`).
+    /// Le suivi se lit une fois, avant tout changement : ensuite, lui seul fait foi en mémoire, et `saveProgress` seul l'écrit.
     private func readProgress() {
+        guard !isProgressRead else { return }
+        isProgressRead = true
         do { progress = try Self.folder.progress() } catch {
             damaged.insert(Self.progressFile)
             Diagnostics.failure("etude_suivi_lecture", zone: .revision, error: error, documentId: nil, once: true)
         }
+    }
+
+    private func saveProgress() throws {
+        // Illisible au départ : ce qui est fait aujourd'hui reste en mémoire, l'ancien fichier n'est pas écrasé.
+        if !damaged.contains(Self.progressFile) { try Self.folder.save(progress) }
     }
 
     private func readFolder() async {
@@ -282,24 +292,32 @@ final class StudyLibrary: ObservableObject {
     /// Le document a changé d'identifiant (pages ajoutées ou retirées) : son livre, ses choix et son suivi le suivent.
     func move(from old: String, to new: String) {
         // Noté tout de suite : l'app peut être arrêtée avant que son tour vienne.
-        let move = StudyFolder.Move(from: old, to: new), isNoted: Bool
-        do { try Self.folder.note(move); isNoted = true } catch {
-            isNoted = false
-            Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: new)
-        }
+        unnoted.append(.init(from: old, to: new))
+        noteMoves()
         _ = enqueue {
             await self.finishMoves()
-            if !isNoted { // fait quand même, sans filet
-                do { try await self.follow(move) } catch { Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: new) }
-            }
             self.checked[old] = nil
             self.checked[new] = nil
             await self.readFolder()
         }
     }
 
-    /// Les déplacements notés, dans l'ordre ; une erreur laisse noté celui qui échoue, et les suivants.
+    /// Une demande que le disque refuse attend ici, et les suivantes derrière elle.
+    private func noteMoves() {
+        do {
+            while let next = unnoted.first {
+                try Self.folder.note(next)
+                unnoted.removeFirst()
+            }
+        } catch { Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: nil) }
+    }
+
+    /// Les déplacements notés, dans l'ordre ; une erreur laisse noté celui qui échoue, et les suivants. Demande pas notée ou suivi
+    /// illisible : rien ne bouge.
     private func finishMoves() async {
+        readProgress()
+        noteMoves()
+        guard unnoted.isEmpty, !damaged.contains(Self.progressFile) else { return }
         do {
             while let move = try Self.folder.nextMove() {
                 try await follow(move)
@@ -313,7 +331,7 @@ final class StudyLibrary: ObservableObject {
         let analyzer = MorphologyService.shared.mecab
         try await Task.detached(priority: .userInitiated) { try Self.folder.move(from: move.old, to: move.new, correcting: Self.correcting(analyzer)) }.value
         progress = progress.renaming(move.old, to: move.new)
-        if !damaged.contains(Self.progressFile) { try Self.folder.save(progress) }
+        try saveProgress()
     }
 
     private nonisolated static func correcting(_ analyzer: MeCab?) -> StudyFolder.Correcting { { ManualReader.applying($1, to: $0, tokens: analyzer.map { $0.tokens }) } }
@@ -381,10 +399,9 @@ final class StudyLibrary: ObservableObject {
     }
 
     private func update(_ change: (inout StudyProgress) -> Void) {
+        readProgress()
         change(&progress)
-        // Illisible au départ : ce qui est fait aujourd'hui reste en mémoire, l'ancien fichier n'est pas écrasé.
-        guard !damaged.contains(Self.progressFile) else { return }
-        do { try Self.folder.save(progress) } catch { Diagnostics.failure("etude_suivi_ecriture", zone: .revision, error: error, documentId: nil) }
+        do { try saveProgress() } catch { Diagnostics.failure("etude_suivi_ecriture", zone: .revision, error: error, documentId: nil) }
     }
 
     // MARK: - Mots et kanjis
@@ -569,7 +586,8 @@ final class StudyLibrary: ObservableObject {
         let analyzer = MorphologyService.shared.mecab
         do {
             let added = try await enqueue {
-                let result = await Task.detached(priority: .userInitiated) { () throws -> StudyFolder.Imported in
+                self.readProgress()
+                var result = await Task.detached(priority: .userInitiated) { () throws -> StudyFolder.Imported in
                     let isScoped = archive.startAccessingSecurityScopedResource()
                     defer { if isScoped { archive.stopAccessingSecurityScopedResource() } }
                     let work = try Self.temporaryFolder()
@@ -578,7 +596,10 @@ final class StudyLibrary: ObservableObject {
                 }.result
                 // Même interrompu, l'import a pu ajouter des livres.
                 self.checked = [:]
-                if case .success(let added) = result { self.update { $0 = $0.merging(added.progress) } }
+                if case .success(let added) = result {
+                    self.progress = self.progress.merging(added.progress)
+                    do { try self.saveProgress() } catch { result = .failure(error) } // à refaire : l'import ne double rien
+                }
                 await self.readFolder()
                 return result
             }.value.get()

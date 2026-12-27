@@ -187,7 +187,7 @@ enum VocabularyPages {
             if let first = lines.first, let last = lines.lastIndex(where: LessonPages.hasJapanese), last > 0, !lines[last].contains(where: { "/／".contains($0) }) {
                 if !first.contains(where: ReadingCheck.isKanji) {
                     lines = [lines[0...last].filter(LessonPages.hasJapanese).joined(separator: " ")] + lines[(last + 1)...]
-                } else if first.hasPrefix("("), last > 1 { lines[0] += " " + lines.remove(at: last) } // la ligne 1 est la lecture de la première
+                } else if first.hasPrefix("("), last > 1, first.last != ")" || first.dropLast().last.map(ReadingCheck.isKanji) != true { lines[0] += " " + lines.remove(at: last) } // la ligne 1 est la lecture de la première
             }
             entries[place].word = (lines.first?.trimmingCharacters(in: CharacterSet(charactersIn: "☐□ ")) ?? "").replacingOccurrences(of: "(?<=[\\u3041-\\u9FFF]{3}|[\\u3400-\\u9FFF]{2})[く<＜]する[〉>＞)）]?$", with: "〈する〉", options: .regularExpression)
             entries[place].furigana = lines.dropFirst().filter { $0.unicodeScalars.contains(where: ReadingCheck.isKana) }.joined(separator: " ")
