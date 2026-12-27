@@ -137,7 +137,10 @@ final class StudyLibrary: ObservableObject {
     /// Lit le kit une fois. Au lancement : les phrases gardées pour l'examen doivent être masquées partout dès le premier mot cherché.
     func load() async {
         if let loading { return await loading.value }
-        let task = enqueue { await self.readFolder() }
+        let task = enqueue {
+            await self.finishMoves()
+            await self.readFolder()
+        }
         loading = task
         await task.value
     }
@@ -151,7 +154,7 @@ final class StudyLibrary: ObservableObject {
                 for id in try Self.folder.bookIds() {
                     do {
                         let book = try Self.folder.book(id)
-                        out.shelf.choices[id] = try Self.folder.choices(id)
+                        out.shelf.choices[id] = book.reserving(try Self.folder.choices(id))
                         out.shelf.books.append(book)
                     } catch { out.damaged.append((id, error)) }
                 }
@@ -203,21 +206,21 @@ final class StudyLibrary: ObservableObject {
         var isChanged = false
         // Un livre à la fois : une correction faite pendant ce temps n'attend que lui.
         for document in app.documents where !trashed.contains(document.id) && !document.isInMangaSpace {
-            let id = document.id, title = document.title
+            let id = document.id, title = document.title, pageCount = document.pageCount
             if onlyNew, book(id) != nil { continue }
-            if await enqueue({ await self.readBook(id, title: title, analyzer) }).value { isChanged = true }
+            if await enqueue({ await self.readBook(id, title: title, pageCount: pageCount, analyzer) }).value { isChanged = true }
         }
         if isChanged { await enqueue { await self.rebuild(self.shelf) }.value }
         isReading = false
     }
 
     /// Vrai : le livre a changé ; les listes se refont une fois tous les livres lus.
-    private func readBook(_ id: String, title: String, _ analyzer: MeCab?) async -> Bool {
+    private func readBook(_ id: String, title: String, pageCount: Int, _ analyzer: MeCab?) async -> Bool {
         let kept = book(id), last = checked[id]
         // Le même dossier, mais MeCab vient d'arriver : à relire quand même.
         let isStale = kept.map { !$0.hasWords && analyzer != nil } ?? false
         do {
-            let found = try await Task.detached(priority: .utility) { try Self.read(id, title: title, kept: kept, analyzer: analyzer, unless: isStale ? nil : last) { Task { @MainActor in self.isReading = true } } }.value
+            let found = try await Task.detached(priority: .utility) { try Self.read(id, title: title, pageCount: pageCount, kept: kept, analyzer: analyzer, unless: isStale ? nil : last) { Task { @MainActor in self.isReading = true } } }.value
             checked[id] = found.date
             guard let read = found.book else { return false }
             damaged.remove(id) // relu depuis ses pages
@@ -234,7 +237,7 @@ final class StudyLibrary: ObservableObject {
     }
 
     /// Un manuel lu et rangé dans le kit ; `nil` si rien n'a changé.
-    private nonisolated static func read(_ id: String, title: String, kept: StudyBook?, analyzer: MeCab?, unless last: Date?,
+    private nonisolated static func read(_ id: String, title: String, pageCount: Int, kept: StudyBook?, analyzer: MeCab?, unless last: Date?,
                                          starting: () -> Void) throws -> (date: Date?, book: (book: StudyBook, choices: StudyChoices)?) {
         let date: Date?
         do {
@@ -246,7 +249,7 @@ final class StudyLibrary: ObservableObject {
         guard !pages.isEmpty else { return (date, nil) }
         let now = ManualReader.fingerprints(pages)
         if var kept, kept.control > 0, kept.pages != now {
-            kept = kept.following(pages: now)
+            kept = kept.following(pages: now, count: pageCount)
             kept.title = title
             let choices = kept.reserving(try folder.choices(id))
             try folder.save(kept, choices)
@@ -281,15 +284,21 @@ final class StudyLibrary: ObservableObject {
 
     /// Le document a changé d'identifiant (pages ajoutées ou retirées) : son livre, ses choix et son suivi le suivent.
     func move(from old: String, to new: String) {
-        let analyzer = MorphologyService.shared.mecab
+        // Noté tout de suite : l'app peut être arrêtée avant que son tour vienne.
+        do { try Self.folder.note(moving: old, to: new) } catch { Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: new) }
         _ = enqueue {
             self.isProgressHeld = true
-            do { try await Task.detached(priority: .userInitiated) { try Self.folder.move(from: old, to: new, correcting: Self.correcting(analyzer)) }.value } catch { Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: new) }
+            await self.finishMoves()
             self.checked[old] = nil
             self.checked[new] = nil
             await self.readFolder { $0.renaming(old, to: new) }
             self.releaseProgress()
         }
+    }
+
+    private func finishMoves() async {
+        let analyzer = MorphologyService.shared.mecab
+        do { try await Task.detached(priority: .userInitiated) { try Self.folder.finishMoves(correcting: Self.correcting(analyzer)) }.value } catch { Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: nil) }
     }
 
     private nonisolated static func correcting(_ analyzer: MeCab?) -> StudyFolder.Correcting { { ManualReader.applying($1, to: $0, tokens: analyzer.map { $0.tokens }) } }

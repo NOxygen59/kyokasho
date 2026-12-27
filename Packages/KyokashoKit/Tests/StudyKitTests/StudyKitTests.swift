@@ -206,7 +206,7 @@ final class StudyKitTests: XCTestCase {
         choices.approved = ["l#3", "l#4", "l#5"]
         choices.corrected = ["l#5": .init(original: "直しだ", ja: "直した", reading: "なおした")]
         let now = choices.following(old, to: new)
-        XCTAssertEqual(now.reserved, ["l#3", "l#4"])
+        XCTAssertEqual(now.reserved, ["l#3"], "la 4 a changé : ce n'est plus la phrase gardée")
         XCTAssertEqual(now.approved, ["l#2", "l#5"], "la 4 a changé : à revérifier")
         XCTAssertEqual(now.corrected, choices.corrected)
         let applied = ManualReader.applying(now, to: new, tokens: nil)
@@ -215,7 +215,7 @@ final class StudyKitTests: XCTestCase {
         // La phrase a changé de leçon : son texte, unique dans le livre, la retrouve.
         let other = StudyBook(id: "b", title: "T", level: "N2", layout: "x", version: 1, hasWords: true, pages: [:], lessons: [],
                               sentences: [StudySentence(id: "m#1", lesson: "m", page: 1, ja: "猫", reading: "", translation: "", state: .sure)])
-        XCTAssertEqual(choices.following(old, to: other).reserved, ["m#1", "l#4"])
+        XCTAssertEqual(choices.following(old, to: other).reserved, ["m#1"])
     }
 
     func testCourseNeverShowsReserved() {
@@ -395,6 +395,9 @@ final class StudyKitTests: XCTestCase {
         long.pages = [0: "a", 1: "b", 2: "c"]
         long.sentences[0].page = 2
         XCTAssertEqual(long.following(pages: [0: "a", 1: "c"]).sentences.map(\.page), [1], "une page retirée emporte ses phrases")
+        long.sentences[1].page = 2
+        XCTAssertEqual(long.following(pages: [0: "a", 1: "b"]).sentences.map(\.page), [1], "la dernière page aussi")
+        XCTAssertEqual(long.following(pages: [0: "a", 1: "b"], count: 3).sentences.map(\.page), [2, 2, 1], "une page dont la lecture manque garde ses phrases")
         // Un déplacement garde aussi la version contrôlée, même si l'app a déjà lu le nouveau document.
         try mac.save(StudyBook(id: "autre", title: "T", level: "N5", layout: "x", version: StudyBook.readerVersion, hasWords: true, pages: [0: "z", 1: "a", 2: "b"], lessons: [], sentences: []))
         try mac.move(from: "livre", to: "autre")
@@ -445,6 +448,37 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(try pad.choices("livre").approved, ["l#1"])
         // Déjà juste dans un livre contrôlé : rien à corriger, l'approbation reste.
         XCTAssertEqual(choices.following(Self.book(3), to: fixed).approved, ["l#1"])
+    }
+
+    /// L'app arrêtée avant ou pendant un déplacement : il est repris, dans l'ordre, et ne laisse rien derrière.
+    func testNotedMovesAreFinishedLater() throws {
+        let folder = StudyFolder(work.appendingPathComponent("base"))
+        try folder.finishMoves()
+        var choices = StudyChoices(), progress = StudyProgress()
+        choices.rejected = ["l#1"]
+        progress.lessons = ["a/l": .init()]
+        try folder.save(Self.book(5, id: "a"), choices)
+        try folder.save(progress)
+        try folder.note(moving: "a", to: "b")
+        try folder.note(moving: "b", to: "c")
+        // Arrêtée après le suivi, avant le livre.
+        try folder.save(progress.renaming("a", to: "b"))
+        try StudyFolder(folder.root).finishMoves()
+        XCTAssertEqual(try folder.bookIds(), ["c"])
+        XCTAssertEqual(try folder.choices("c").rejected, ["l#1"])
+        XCTAssertEqual(Set(try folder.progress().lessons.keys), ["c/l"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.root.appendingPathComponent("deplacements.json").path))
+    }
+
+    func testReserveIsNeverASeenOrDoubledSentence() {
+        var book = Self.book(8), choices = StudyChoices()
+        choices.corrected = ["l#5": .init(original: "x", ja: "犬4", reading: "")]
+        choices.reserved = ["l#5", "l#6", "l#7", "l#8"]
+        book.sentences[6].ja = book.sentences[0].ja
+        book.sentences[7].state = .incomplete
+        let now = book.reserving(choices)
+        XCTAssertTrue(now.reserved.isDisjoint(with: ["l#5", "l#7"]), "corrigée à la main, ou imprimée deux fois")
+        XCTAssertEqual(now.reserved.filter { id in book.sentences.contains { $0.id == id && book.isExamReady($0, now) } }.count, 2, "une phrase douteuse ne compte pas")
     }
 
     func testRenamingMergesBothFollowUps() {

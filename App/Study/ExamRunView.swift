@@ -17,6 +17,8 @@ struct ExamRunView: View {
     @State private var failed = false
     /// Sortie refusée : les réponses n'ont pas pu être gardées.
     @State private var unkept = false
+    /// « Quitter » attend que les réponses soient enregistrées.
+    @State private var isGoing = false
     private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var left: Int? { attempt.limit.map { max(0, $0 - attempt.spent) } }
@@ -28,7 +30,7 @@ struct ExamRunView: View {
                 Text(verbatim: attempt.level + " · " + String(localized: "Examen blanc")).font(Atelier.display(22)).foregroundStyle(Atelier.textPrimary)
                 Spacer()
                 if library.isDraftUnsaved {
-                    NewLayoutPillButton(icon: "exclamationmark.triangle", title: String(localized: "Réponses non enregistrées"), selectable: false) { unkept = !library.keep(attempt) }
+                    NewLayoutPillButton(icon: "exclamationmark.triangle", title: String(localized: "Réponses non enregistrées"), selectable: false) { if !library.keep(attempt) { unkept = true } }
                 }
                 if let left {
                     Label(String(format: "%d:%02d", left / 60, left % 60), systemImage: "timer").font(Atelier.font(18, weight: .semibold).monospacedDigit())
@@ -58,8 +60,8 @@ struct ExamRunView: View {
             Button("Abandonner cet examen", role: .destructive) { library.keep(nil) }
         }
         .alert("Réponses non enregistrées", isPresented: $unkept) {
-            Button("Continuer l'examen", role: .cancel) {}
-            Button("Réessayer") { retry() }
+            Button("Continuer l'examen", role: .cancel) { isGoing = false }
+            Button("Réessayer", action: keep)
         } message: { Text("Libère un peu de place sur l'iPad, puis réessaie. Tes réponses sont encore là.") }
         .alert("Rendre ta copie ?", isPresented: $submitting) {
             Button("Continuer", role: .cancel) {}
@@ -138,10 +140,19 @@ struct ExamRunView: View {
         .background(row == index ? Atelier.surfaceHigh : .clear, in: RoundedRectangle(cornerRadius: Atelier.corner(8), style: .continuous)).contentShape(Rectangle())
     }
 
-    private func leave() { if library.keep(attempt) { library.screen = .study } else { retry() } }
+    private func leave() {
+        isGoing = true
+        keep()
+    }
 
-    /// Une alerte qui se ferme ne peut pas se rouvrir dans le même geste.
-    private func retry() { DispatchQueue.main.async { unkept = !library.keep(attempt) } }
+    private func keep() {
+        guard library.keep(attempt) else {
+            // Une alerte qui se ferme ne peut pas se rouvrir dans le même geste.
+            DispatchQueue.main.async { unkept = true }
+            return
+        }
+        if isGoing { library.screen = .study }
+    }
 
     /// Le brouillon ne s'en va qu'une fois la copie enregistrée.
     private func submit() {

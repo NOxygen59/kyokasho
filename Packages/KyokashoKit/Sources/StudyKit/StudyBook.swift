@@ -185,13 +185,14 @@ public struct StudyChoices: Codable, Equatable, Sendable {
             let twins = known.lazy.compactMap { texts[$0] }.first ?? []
             if let twin = twins.first(where: { $0.lesson == sentence.lesson }) ?? (twins.count == 1 ? twins[0] : nil) { renamed[sentence.id] = twin.id } else { changed.insert(sentence.id) }
         }
-        func moved(_ ids: Set<String>) -> Set<String> { Set(ids.map { renamed[$0] ?? $0 }) }
+        // Un choix dont le texte n'est plus là s'en va : son numéro peut désigner une autre phrase, déjà montrée.
+        let kept = Set(old.sentences.map(\.id)).subtracting(changed)
+        func moved(_ ids: Set<String>) -> Set<String> { Set(ids.intersection(kept).map { renamed[$0] ?? $0 }) }
         var out = StudyChoices()
-        // Une phrase gardée le reste même si son texte change : elle n'a jamais été montrée.
         out.reserved = moved(reserved)
-        out.rejected = moved(rejected.subtracting(changed))
-        out.approved = moved(approved.subtracting(changed))
-        out.corrected = Dictionary(corrected.filter { !changed.contains($0.key) }.map { (renamed[$0.key] ?? $0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
+        out.rejected = moved(rejected)
+        out.approved = moved(approved)
+        out.corrected = Dictionary(corrected.filter { kept.contains($0.key) }.map { (renamed[$0.key] ?? $0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
         return out
     }
 }
@@ -203,7 +204,9 @@ public extension StudyBook {
     }
 
     /// Le livre contrôlé quand ses pages ont changé : ses leçons, ses phrases et ses mots suivent celles qui ont bougé.
-    func following(pages now: [Int: String]) -> StudyBook {
+    /// `count` : pages du document ; sans lui, la dernière page lue est la dernière.
+    func following(pages now: [Int: String], count: Int? = nil) -> StudyBook {
+        let count = count ?? (now.keys.max() ?? -1) + 1
         let places = Dictionary(grouping: now.keys, by: { now[$0] }).filter { $0.value.count == 1 }
         let found = pages.compactMapValues { places[$0]?.first }, taken = Set(found.values)
         /// `nil` : la page a été retirée du document.
@@ -211,7 +214,7 @@ public extension StudyBook {
             if let new = found[page] { return new }
             // Relue depuis : à la même distance de la page connue la plus proche. Une autre page connue y est déjà : celle-ci n'existe plus.
             let near = found.min { (abs($0.key - page), $0.key) < (abs($1.key - page), $1.key) }, new = near.map { page + $0.value - $0.key } ?? page
-            return new < 0 || taken.contains(new) ? nil : new
+            return new < 0 || new >= count || taken.contains(new) ? nil : new
         }
         var book = self
         book.lessons = lessons.map { var lesson = $0; lesson.page = place(lesson.page) ?? lesson.page; return lesson }
@@ -235,13 +238,13 @@ public extension StudyBook {
     /// reste, même si la leçon perd des phrases ; une phrase écartée est remplacée.
     func reserving(_ choices: StudyChoices) -> StudyChoices {
         var choices = choices
-        // La même phrase imprimée deux fois resterait visible à son autre place.
+        // La même phrase imprimée deux fois resterait visible à son autre place ; une phrase corrigée à la main a été vue.
         let copies = Dictionary(grouping: sentences, by: \.ja).mapValues(\.count)
-        choices.reserved.subtract(choices.rejected.union(sentences.filter { copies[$0.ja] != 1 }.map(\.id)))
+        choices.reserved.subtract(choices.rejected.union(choices.corrected.keys).union(sentences.filter { copies[$0.ja] != 1 }.map(\.id)))
         for (_, all) in Dictionary(grouping: sentences, by: \.lesson) {
             let usable = all.filter { isUsable($0, choices) }
             let wanted = usable.count >= 7 ? 2 : usable.count >= 4 ? 1 : 0
-            let missing = wanted - all.filter { choices.reserved.contains($0.id) }.count
+            let missing = wanted - all.filter { choices.reserved.contains($0.id) && isExamReady($0, choices) }.count
             guard missing > 0 else { continue }
             // Les deux premières présentent la tournure : elles restent au cours. Celles où elle est retrouvée servent le mieux.
             // Une phrase corrigée à la main ne ressemble plus au texte de sa page : elle ne pourrait pas y être masquée.

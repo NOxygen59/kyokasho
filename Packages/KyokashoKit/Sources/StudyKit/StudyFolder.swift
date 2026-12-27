@@ -135,12 +135,36 @@ public struct StudyFolder: Sendable {
         let progress = try self.progress(), renamed = progress.renaming(old, to: new)
         if renamed != progress { try save(renamed) }
         guard try bookIds().contains(new) else {
-            if FileManager.default.fileExists(atPath: folder(new).path) { try remove(new) } // une écriture jamais finie
+            if FileManager.default.fileExists(atPath: folder(new).path) { try remove(new) } // un dossier sans livre
             return try FileManager.default.moveItem(at: folder(old), to: folder(new))
         }
         let both = joined((try book(new), try choices(new)), (try book(old), try choices(old)), correcting)
         try save(both.book, both.choices)
         try remove(old)
+    }
+
+    private var moves: URL { root.appendingPathComponent("deplacements.json") }
+    /// Un déplacement peut être noté pendant qu'un autre se termine.
+    private static let movesLock = NSLock()
+
+    /// Note un déplacement avant de le faire : si l'app s'arrête au milieu, `finishMoves` le reprend au lancement suivant.
+    public func note(moving old: String, to new: String) throws {
+        try Self.movesLock.withLock {
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let noted: [[String]] = try optional { try read(moves) } ?? []
+            try write(Self.encoder.encode(noted + [[old, new]]), moves)
+        }
+    }
+
+    /// Fait les déplacements notés, dans l'ordre. Chacun peut être refait sans dommage ; une erreur le laisse noté, ainsi que les suivants.
+    public func finishMoves(correcting: Correcting = { book, _ in book }) throws {
+        while let next = try Self.movesLock.withLock({ () -> [String]? in try optional { try read(moves) as [[String]] }?.first }) {
+            if next.count == 2 { try move(from: next[0], to: next[1], correcting: correcting) }
+            try Self.movesLock.withLock {
+                let left = Array((try read(moves) as [[String]]).dropFirst())
+                if left.isEmpty { try FileManager.default.removeItem(at: moves) } else { try write(Self.encoder.encode(left), moves) }
+            }
+        }
     }
 
     /// Un identifiant devient un nom de dossier : ni « .. », ni « / », même dans une base importée.
@@ -222,8 +246,8 @@ public struct StudyFolder: Sendable {
         guard !ids.isEmpty || !attempts.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
         let here = Set(try bookIds()), mine = try self.progress(), known = Set(try self.attempts().map(\.id))
         let books = try ids.map { id -> Version in
-            let theirs = (try other.book(id), try other.choices(id))
-            return here.contains(id) ? joined((try book(id), try choices(id)), theirs, correcting) : theirs
+            let theirs = (book: try other.book(id), choices: try other.choices(id))
+            return here.contains(id) ? joined((try book(id), try choices(id)), theirs, correcting) : (theirs.book, theirs.book.reserving(theirs.choices))
         }
         for item in books { try save(item.book, item.choices) }
         var out = Imported(added: ids.filter { !here.contains($0) }.count, merged: ids.filter(here.contains).count)
