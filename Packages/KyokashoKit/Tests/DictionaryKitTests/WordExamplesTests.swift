@@ -63,6 +63,7 @@ final class WordExamplesTests: XCTestCase {
         XCTAssertEqual(found("この住宅の広い居間\nの天井は高くする。"), ["この住宅の広い居間の天井は高くする。"])
         for text in ["①から天井を張る。", "①も天井に使う。", "①〜③は天井の図。", "①・②の天井は低い。", "①②とも天井が低い。", "図2に示す天井は白い。"] { XCTAssertEqual(found(text), [text]) }
         XCTAssertEqual(found("吊り戸車\nこの天井は高い。"), ["この天井は高い。"], "l'étiquette ne se colle pas")
+        XCTAssertEqual(found("天井の高い広い居間を南側に設けた最近の住宅\nこの部分は明るい。"), ["天井の高い広い居間を南側に設けた最近の住宅この部分は明るい。"], "longue ligne : la phrase continue")
         XCTAssertEqual(found("① は天井が高い。"), ["① は天井が高い。"])
         XCTAssertEqual(found("一体式は輸送上、\n天井の大きさが\n制限される。"), ["一体式は輸送上、天井の大きさが制限される。"])
     }
@@ -73,6 +74,8 @@ final class WordExamplesTests: XCTestCase {
         XCTAssertEqual(WordExamples.sentences(in: "住宅を見学する。\n上から見た図。", with: "見る"), ["上から見た図。"])
         XCTAssertEqual(WordExamples.sentences(in: "それは出来ない。\n冷温水が来ている。", with: "来る"), ["冷温水が来ている。"])
         XCTAssertEqual(WordExamples.sentences(in: "金具を付ける。\n汚れが付いた。\n色が付けば終わる。", with: "付く"), ["汚れが付いた。", "色が付けば終わる。"], "付ける est un autre verbe")
+        XCTAssertEqual(WordExamples.sentences(in: "この本は読める。", with: "読む"), ["この本は読める。"], "読める n'est que « pouvoir lire »")
+        XCTAssertEqual(WordExamples.sentences(in: "机を片付ける。\n机が片付いた。", with: "片付く"), ["机が片付いた。"], "composés compris")
         XCTAssertEqual(WordExamples.sentences(in: "箱に入れる。\n部屋に入って見る。", with: "入る"), ["部屋に入って見る。"])
         XCTAssertEqual(WordExamples.sentences(in: "壁を白く塗れば明るい。", with: "塗る"), ["壁を白く塗れば明るい。"])
         XCTAssertEqual(WordExamples.sentences(in: "これはすぐに終わる。", with: "すぐ"), ["これはすぐに終わる。"])

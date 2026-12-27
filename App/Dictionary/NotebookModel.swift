@@ -33,6 +33,8 @@ final class NotebookModel: ObservableObject {
     /// Mot demandé (réouverture, recherche) : la page se retrouve d'après lui si le nombre de mots par page change ensuite. Partir
     /// du premier mot de la page reculait d'une double page à chaque ouverture.
     private var wanted: Int?
+    /// Lecture où rouvrir « Mes mots » quand les mots des livres arriveront ; `nil` dès que l'utilisateur va ailleurs.
+    private var reopening: String?
     private var database: DictionaryDatabase?
 
     /// Mots à montrer, et pages pour les montrer.
@@ -53,10 +55,14 @@ final class NotebookModel: ObservableObject {
         failure = nil
         let kept: String?
         do {
-            let saved = Self.starredWords(dictionary)
-            let work = Task.detached(priority: .userInitiated) { try database.notebookIndex(dictionaryIds: ids, starred: saved) }
-            let index = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
-            try Task.checkCancellation()
+            var saved: [(expression: String, reading: String)], index: NotebookIndex
+            repeat {
+                saved = Self.starredWords(dictionary)
+                let work = Task.detached(priority: .userInitiated) { [saved] in try database.notebookIndex(dictionaryIds: ids, starred: saved) }
+                index = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+                try Task.checkCancellation()
+                // Nom propre étoilé pendant ce temps : il manquerait au cahier. Un tour de plus l'y met.
+            } while Self.starredWords(dictionary).contains { word in !saved.contains { $0 == word } && index.words([word]).isEmpty }
             kept = self.index == nil ? UserDefaults.standard.string(forKey: "notebook.reading") : sheets[page]?.first?.reading
             self.index = index
             inBooks = nil
@@ -64,6 +70,7 @@ final class NotebookModel: ObservableObject {
             if scope == .common, index.common.isEmpty { scope = .all }
             arrange()
             if let kept { go(to: kept) }
+            reopening = kept
             journey.succeed("cahier_ouverture")
         } catch is CancellationError {
             journey.cancel("cahier_ouverture")
@@ -76,10 +83,9 @@ final class NotebookModel: ObservableObject {
         await readBooks(app)
         // Ouverture remplacée pendant la lecture des livres : c'est la suivante qui range.
         guard scope == .mine, !Task.isCancelled else { return }
-        // Jusqu'ici, seules les étoiles étaient là : la dernière page se retrouve maintenant, sauf si l'on a déjà tourné.
-        let moved = page > 0
+        // Jusqu'ici, seules les étoiles étaient là : la dernière page se retrouve maintenant, sauf si l'on est allé ailleurs.
         arrange()
-        if !moved, let kept { go(to: kept) }
+        if let reopening { go(to: reopening) }
     }
 
     private func readStarred(_ dictionary: DictionaryModel) {
@@ -144,6 +150,7 @@ final class NotebookModel: ObservableObject {
     func choose(_ scope: Scope, dictionary: DictionaryModel) {
         guard scope != self.scope else { return }
         self.scope = scope
+        reopening = nil
         UserDefaults.standard.set(scope.rawValue, forKey: "notebook.scope")
         readStarred(dictionary)
         arrange()
@@ -192,6 +199,11 @@ final class NotebookModel: ObservableObject {
     }
 
     func go(toPage target: Int) {
+        reopening = nil
+        move(toPage: target)
+    }
+
+    private func move(toPage target: Int) {
         wanted = nil
         let last = max(0, pageCount - 1)
         page = min(max(0, target), last) / step * step
@@ -208,6 +220,7 @@ final class NotebookModel: ObservableObject {
 
     /// Ouvre à la page de ce mot, ou là où il serait s'il n'est pas dans le choix en cours.
     func show(expression: String, reading: String) {
+        reopening = nil
         if let word = index?.words([(expression, reading)]).first { show(Int(word)) }
     }
 
@@ -221,7 +234,7 @@ final class NotebookModel: ObservableObject {
             }
             position = low
         }
-        go(toPage: min(position, max(0, count - 1)) / perPage)
+        move(toPage: min(position, max(0, count - 1)) / perPage)
         wanted = word
     }
 

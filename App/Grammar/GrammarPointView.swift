@@ -163,7 +163,9 @@ struct GrammarPointView: View {
                     link(showsAllExamples ? String(localized: "Voir moins d'exemples") : String(localized: "Voir les autres exemples")) { showsAllExamples.toggle() }
                 }
                 note(String(localized: "V : verbe · i-A : adjectif en い · na-A : adjectif en な · N : nom"))
-                note(String(localized: "Source : 日本語文型データベース, Pardeshi et Sunakawa, NINJAL, CC BY 4.0 (extraits)."))
+                Link(destination: URL(string: "https://doi.org/10.15084/0002000610")!) {
+                    note(String(localized: "Source : 日本語文型データベース, Pardeshi et Sunakawa, NINJAL, CC BY 4.0 (extraits).")).underline().multilineTextAlignment(.leading)
+                }
             }
         }
     }
@@ -255,8 +257,10 @@ struct GrammarPointView: View {
         Text(verbatim: value).font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
     }
 
+    /// « Ｖ~~ます~~＋たい » : ます est barré, il tombe devant たい.
     private func tag(_ value: String) -> some View {
-        Text(verbatim: value).font(Atelier.font(15)).foregroundStyle(Atelier.textPrimary).padding(.horizontal, 12).padding(.vertical, 6)
+        value.components(separatedBy: "~~").enumerated().reduce(Text(verbatim: "")) { $0 + Text(verbatim: $1.element).strikethrough($1.offset % 2 == 1) }
+            .font(Atelier.font(15)).foregroundStyle(Atelier.textPrimary).padding(.horizontal, 12).padding(.vertical, 6)
             .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(10), style: .continuous))
     }
 }

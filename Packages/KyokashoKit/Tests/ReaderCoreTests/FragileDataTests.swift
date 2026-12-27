@@ -66,6 +66,14 @@ final class FragileDataTests: XCTestCase {
         try Data([9, 9]).write(to: folder.appendingPathComponent(names[0]))
         try protect()
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: safety.path).count, 2, "la base a changé : elle est copiée")
+        // Copie abîmée, même taille et même date que l'original : elle ne dispense pas d'en faire une bonne.
+        for copy in try fm.contentsOfDirectory(at: safety, includingPropertiesForKeys: nil) {
+            let file = copy.appendingPathComponent(names[1]), date = try fm.attributesOfItem(atPath: file.path)[.modificationDate]
+            try Data([8]).write(to: file)
+            try fm.setAttributes([.modificationDate: XCTUnwrap(date)], ofItemAtPath: file.path)
+        }
+        try protect()
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: safety.path).count, 3, "copie abîmée : une nouvelle est faite")
     }
 
     func testDraftReadFailureIsNotAnEmptyDocument() throws {

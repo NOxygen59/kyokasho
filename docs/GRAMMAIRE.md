@@ -27,7 +27,7 @@ Ligne repliable en bas de 234 fiches (maquette acceptée le 26/12/2026) : sens, 
 NINJAL, en japonais. `packaging/grammaire-officielle-liens.json` dit quel sens de quel fichier va avec quelle fiche (association faite
 par une IA parmi des candidats, un à trois sens ; 93 fiches n'en ont pas et ne montrent rien). `build_ipa.sh` appelle
 `tools/build_official_grammar.py`, qui range `grammaire-ninjal.json` dans l'app ; l'archive, au contenu vérifié par son empreinte, reste dans
-`dictionnaires-construits/grammaire-ninjal`. Une compilation sans ce fichier marche : la ligne n'apparaît pas. Les furigana sont ceux de
+`dictionnaires-construits/grammaire-ninjal`. Une compilation sans ce fichier marche : la ligne n'apparaît pas. Dans les constructions, `~~ます~~` note la partie qui tombe, barrée à l'écran. Les furigana sont ceux de
 l'app ; la traduction passe par l'IA de l'iPad.
 
 ## Dans l'app (`App/Grammar`)

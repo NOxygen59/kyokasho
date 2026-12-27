@@ -27,31 +27,27 @@ public enum BackupDatabaseGuard {
         }
         // Une restauration refusée puis relancée ne refait pas la même copie.
         guard !files.isEmpty, !isCopied(files, in: safety) else { return }
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         do {
-            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
             for file in files { try fm.copyItem(at: file, to: folder.appendingPathComponent(file.lastPathComponent)) }
         } catch {
             // Copie incomplète, faite à l'instant : elle ne vaut rien. L'erreur qui compte est celle de la copie.
-            try? fm.removeItem(at: folder)
+            do { try fm.removeItem(at: folder) } catch {
+                LibraryBackupHousekeeping.fallback("sauvegarde_temporaire_non_efface", error, filter: nil, report: LibraryBackupHousekeeping.emitToCenter)
+            }
             throw error
         }
     }
 
-    /// Un dossier a déjà ces fichiers, et eux seuls, avec la même taille et la même date (gardées par la copie).
+    /// Un dossier a déjà ces fichiers, et eux seuls, octet pour octet : une copie abîmée ne compte pas.
     private static func isCopied(_ files: [URL], in safety: URL) -> Bool {
-        func state(_ files: [URL]) -> [String: [String]]? {
-            var found: [String: [String]] = [:]
-            for file in files {
-                guard let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]), let size = values.fileSize,
-                      let date = values.contentModificationDate else { return nil }
-                found[file.lastPathComponent] = ["\(size)", "\(date.timeIntervalSince1970)"]
-            }
-            return found
-        }
-        guard let wanted = state(files), let folders = try? FileManager.default.contentsOfDirectory(at: safety, includingPropertiesForKeys: nil) else { return false }
+        let fm = FileManager.default, names = Set(files.map(\.lastPathComponent))
+        // Dossier absent ou illisible : une copie de plus, jamais une de moins.
+        guard let folders = try? fm.contentsOfDirectory(at: safety, includingPropertiesForKeys: nil) else { return false }
         return folders.contains { folder in
-            UUID(uuidString: folder.lastPathComponent) != nil
-                && (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)).flatMap(state) == wanted
+            guard UUID(uuidString: folder.lastPathComponent) != nil, let kept = try? fm.contentsOfDirectory(atPath: folder.path) else { return false }
+            return Set(kept) == names
+                && files.allSatisfy { fm.contentsEqual(atPath: $0.path, andPath: folder.appendingPathComponent($0.lastPathComponent).path) }
         }
     }
 }

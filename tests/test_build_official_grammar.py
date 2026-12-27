@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-from build_official_grammar import build  # noqa: E402
+from build_official_grammar import build, form  # noqa: E402
 
 XML = """<Entry><SentencePattern>～おかげで</SentencePattern>
 <Sense><Usage>autre</Usage></Sense>
@@ -32,6 +32,10 @@ class BuildOfficialGrammarTests(unittest.TestCase):
                                                   "forms": [{"form": "Vおかげで", "examples": ["晴れた｛おかげで｝"]}]}])
             with self.assertRaises(ValueError):
                 build(path, {})
+
+    def test_dropped_part_stays_marked(self):
+        self.assertEqual(form("Ｖ<s>ます</s>＋たい"), "Ｖ~~ます~~＋たい")
+        self.assertEqual(form("V<s>ます</s/>＋ようがない"), "V~~ます~~＋ようがない")  # balise mal fermée dans la base
 
     def test_links_only_name_existing_points(self):
         points = {p["id"] for p in json.loads((ROOT / "Packages/KyokashoKit/Sources/GrammarKit/Resources/points.json").read_text())}

@@ -25,6 +25,11 @@ def plain(text):
     return re.sub(r"〓([^〔〓]*)〔[^〕]*〕", r"\1", text or "").replace("～", "〜").strip()
 
 
+def form(text):
+    """Construction : « Ｖ<s>ます</s>＋たい », la partie qui tombe, devient « Ｖ~~ます~~＋たい », que l'app barre."""
+    return re.sub(r"</?s/?>", "~~", plain(text))
+
+
 def sense(entry, rank):
     node = entry.findall("Sense")[rank]
     forms = []
@@ -32,7 +37,7 @@ def sense(entry, rank):
         examples = [plain(e.findtext("Example")) for e in connection.findall("ExampleSet")]
         # ｛…｝ entoure la tournure ; un exemple sans elle ne montrerait rien.
         examples = [e for e in examples if "｛" in e][:EXAMPLES]
-        forms.append({"form": plain(connection.findtext("ConnectionType")), "examples": examples})
+        forms.append({"form": form(connection.findtext("ConnectionType")), "examples": examples})
     return {"title": plain(entry.findtext("SentencePattern")), "usage": plain(node.findtext("Usage")), "notes": plain(node.findtext("UsageNotes")),
             "style": plain(node.findtext("Style")), "forms": forms}
 

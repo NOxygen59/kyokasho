@@ -51,8 +51,19 @@ public enum WordExamples {
     /// Puce, numéro ou début de légende. « 2.4m » et « -5℃ » sont des mesures ; « ①は最も安全 » parle du numéro lui-même.
     private static let itemStart = #"^([*•・※]\s*|-\s+|\d+[.)](?!\d)\s*|([①-⑳]|[(（][0-9A-Za-zア-ン]{1,2}[)）])\s*+(?![はがをのとにでも、・〜～①-⑳（(）)]|から)|(?=(図|表|写真)\s*\d))"#
 
-    /// Fin d'une ligne qui ressemble à une étiquette ; un caractère qu'aucun texte lu ne contient.
-    private static let labelEnd = "\u{1}"
+    /// Fin d'une ligne coupée sans point : étiquette de figure, ou longue ligne d'un paragraphe. Des caractères qu'aucun texte lu
+    /// ne contient.
+    private static let labelEnd = "\u{1}", lineEnd = "\u{2}"
+
+    /// Une étiquette est courte, ou commence par 図, 表 ou 写真.
+    private static func isLabel(_ line: String) -> Bool {
+        line.count <= 12 || ["図", "表", "写真"].contains(where: line.hasPrefix)
+    }
+
+    /// Verbes dont la forme « pouvoir… » est aussi un autre verbe courant (付ける : attacher). Les composés suivent (片付く, 近付く).
+    private static let paired = ["付く", "着く", "開く", "空く", "続く", "届く", "向く", "傾く", "近づく", "傷つく", "焼く", "抜く", "解く", "欠く", "砕く", "裂く", "剥く",
+                                 "脱ぐ", "剥ぐ", "育つ", "立つ", "建つ", "並ぶ", "進む", "緩む", "沈む", "縮む", "傷む", "痛む", "止む", "込む", "入る", "切る", "割る",
+                                 "折る", "取る", "売る", "破る", "釣る", "揃う", "整う", "違う", "添う", "従う", "叶う"]
 
     /// Une ligne sans point est la suite d'une phrase si elle a une virgule ou finit par un kana (particule, verbe).
     /// Sinon c'est une étiquette de figure (« 吊り戸車 ») : elle ne se colle pas à la phrase d'après.
@@ -66,14 +77,14 @@ public enum WordExamples {
         guard let ending = word.last, isKana(ending), word.contains(where: JapaneseText.isKanji) else { return false }
         let stem = String(word.dropLast())
         // « 付ける » serait aussi « pouvoir 付く » : c'est presque toujours l'autre verbe de la paire. « 付けば » reste à 付く.
-        let other = zip("くぐすつぬぶむるう", "けげせてねべめれえ").first { $0.0 == ending }?.1
+        let other = !paired.contains(where: word.hasSuffix) ? nil : zip("くぐすつぬぶむるう", "けげせてねべめれえ").first { $0.0 == ending }?.1
         var rest = sentence[...]
         while let found = rest.range(of: stem) {
             // Un kana après le radical, pas de kanji avant : ni 塗装 pour 塗る, ni 出来ない pour 来る.
             let inside = sentence[..<found.lowerBound].last.map(JapaneseText.isKanji) == true
             let tail = inside ? "" : sentence[found.upperBound...].prefix(8).prefix(while: isKana)
-            let paired = other != nil && tail.first == other && tail.dropFirst().first != "ば"
-            for length in stride(from: paired ? 0 : tail.count, to: 0, by: -1)
+            let isOther = other != nil && tail.first == other && tail.dropFirst().first != "ば"
+            for length in stride(from: isOther ? 0 : tail.count, to: 0, by: -1)
             where LanguageTransformer.japanese.transform(stem + tail.prefix(length)).contains(where: { $0.text == word }) { return true }
             rest = sentence[found.upperBound...]
         }
@@ -90,10 +101,12 @@ public enum WordExamples {
         let lines = markdown.components(separatedBy: "\n").map { line -> String in
             let line = line.replacingOccurrences(of: "**", with: "").trimmingCharacters(in: .whitespaces)
             if line.isEmpty || line.hasPrefix("#") || line.hasPrefix("|") || line.contains("<") { return "\n" }
-            return line.replacingOccurrences(of: itemStart, with: "\n", options: .regularExpression) + (continues(line) ? "" : labelEnd)
+            return line.replacingOccurrences(of: itemStart, with: "\n", options: .regularExpression)
+                + (continues(line) ? "" : isLabel(line) ? labelEnd : lineEnd)
         }
-        // « 広い居間⏎の天井 » : une ligne qui commence par un hiragana est une suite, sauf un mot qui ouvre une phrase.
-        let text = lines.joined().replacingOccurrences(of: labelEnd + "(?=[ぁ-ん])(?!こ[のれこう]|そ[のれこう]|また|まず|なお|ただし|しかし|さらに)", with: "", options: .regularExpression).replacingOccurrences(of: labelEnd, with: "\n")
+        // « 広い居間⏎の天井 » : une ligne qui commence par un hiragana est une suite, sauf un mot qui ouvre une phrase après une étiquette.
+        let text = lines.joined().replacingOccurrences(of: "(\(lineEnd)|\(labelEnd)(?!こ[のれこう]|そ[のれこう]|また|まず|なお|ただし|しかし|さらに))(?=[ぁ-ん])", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "[\(labelEnd)\(lineEnd)]", with: "\n", options: .regularExpression)
         return text.components(separatedBy: "\n").flatMap { paragraph -> [String] in
             var sentences: [String] = [], current = ""
             for character in paragraph {
