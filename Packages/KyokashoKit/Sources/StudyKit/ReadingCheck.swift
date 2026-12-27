@@ -50,6 +50,8 @@ public enum ReadingCheck {
             let text = String(characters[run.range])
             if let range, text.contains(where: { $0.isASCII && $0.isLowercase }), text.lowercased().filter({ !$0.isWhitespace }) != String(sound[range]).lowercased() { return nil }
         }
+        // Une « lecture » qui contient encore un kanji recopie la phrase : elle ne confirme rien.
+        guard !zip(runs, found).contains(where: { run, range in run.kana == nil && range.map { sound[$0].contains(where: isKanji) } ?? false }) else { return nil }
         return zip(runs, found).compactMap { run, range in
             guard var range else { return nil }
             var start = run.range.lowerBound

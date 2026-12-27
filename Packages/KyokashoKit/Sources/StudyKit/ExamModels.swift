@@ -72,6 +72,12 @@ public struct ExamQuestion: Codable, Identifiable, Hashable, Sendable {
     public let order: [Int]
     /// Place de l'étoile dans `order`.
     public static let star = 2
+
+    /// Faux : un fichier abîmé ou écrit ailleurs, qui ferait sortir l'écran de la phrase ou des réponses.
+    var isWellFormed: Bool {
+        zone.lowerBound >= 0 && !zone.isEmpty && zone.upperBound <= sentence.ja.count && choices.count == 4 && choices.indices.contains(answer)
+            && (part == .order ? order.sorted() == Array(choices.indices) : order.isEmpty)
+    }
 }
 
 /// Un examen, en cours ou rendu. Les questions y sont copiées : il reste lisible si le livre s'en va.
@@ -97,6 +103,11 @@ public struct ExamAttempt: Codable, Identifiable, Sendable {
     public init(level: String, mode: Mode, limit: Int?, questions: [ExamQuestion], started: Date = Date()) {
         (id, self.started, self.level, self.mode, self.limit, self.questions) = (UUID(), started, level, mode, limit, questions)
         answers = Array(repeating: nil, count: questions.count)
+    }
+
+    var isWellFormed: Bool {
+        !questions.isEmpty && answers.count == questions.count && questions.allSatisfy(\.isWellFormed) && answers.allSatisfy { $0.map((0..<4).contains) ?? true }
+            && flagged.union(accepted).allSatisfy(questions.indices.contains)
     }
 
     public func isRight(_ index: Int) -> Bool { answers[index] == questions[index].answer || accepted.contains(index) }
@@ -130,6 +141,19 @@ public struct StudyProgress: Codable, Equatable, Sendable {
     /// Réponses refusées qui marchaient aussi, par question : plus jamais proposées ensemble.
     public var alsoRight: [String: Set<String>] = [:]
     public init() {}
+
+    /// Le livre `old` s'appelle désormais `new` : ce qui a été vu et posé le suit.
+    func renaming(_ old: String, to new: String) -> StudyProgress {
+        func renamed<Value>(_ values: [String: Value], _ marker: String = "") -> [String: Value] {
+            Dictionary(values.map { key, value in
+                guard let range = key.range(of: marker + old + "/"), marker.isEmpty ? range.lowerBound == key.startIndex : true else { return (key, value) }
+                return (key.replacingCharacters(in: range, with: marker + new + "/"), value)
+            }, uniquingKeysWith: { first, _ in first })
+        }
+        var out = self
+        (out.lessons, out.asked, out.alsoRight) = (renamed(lessons), renamed(asked), renamed(alsoRight, ":"))
+        return out
+    }
 
     func merging(_ other: StudyProgress) -> StudyProgress {
         var out = self

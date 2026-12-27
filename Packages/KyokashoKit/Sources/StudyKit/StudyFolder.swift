@@ -37,19 +37,23 @@ public struct StudyFolder: Sendable {
 
     // MARK: - Livres
 
-    /// Identifiants des livres rangés.
+    /// Identifiants des livres rangés. `pages.json` est écrit en dernier : sans lui, l'écriture d'un livre n'est pas finie, il n'est pas là.
     public func bookIds() throws -> [String] {
         do {
-            return try FileManager.default.contentsOfDirectory(atPath: books.path).filter(Self.isSafe).sorted()
+            return try FileManager.default.contentsOfDirectory(atPath: books.path).filter { Self.isSafe($0) && FileManager.default.fileExists(atPath: folder($0).appendingPathComponent("pages.json").path) }.sorted()
         } catch CocoaError.fileReadNoSuchFile { return [] }
     }
 
     public func book(_ id: String) throws -> StudyBook {
         let folder = folder(id)
         let cover: Cover = try read(folder.appendingPathComponent("livre.json"))
-        return StudyBook(id: id, title: cover.title, level: cover.level, layout: cover.layout, version: cover.version, hasWords: cover.hasWords,
+        let book = StudyBook(id: id, title: cover.title, level: cover.level, layout: cover.layout, version: cover.version, hasWords: cover.hasWords,
                          pages: try read(folder.appendingPathComponent("pages.json")), lessons: try readLines(folder.appendingPathComponent("lecons.jsonl")),
                          sentences: try readLines(folder.appendingPathComponent("phrases.jsonl")))
+        guard book.sentences.allSatisfy(\.isWellFormed), Set(book.sentences.map(\.id)).count == book.sentences.count, Set(book.lessons.map(\.id)).count == book.lessons.count else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return book
     }
 
     /// Absent : aucun choix encore. Illisible : erreur, pour ne jamais écrire des choix vides par-dessus.
@@ -89,9 +93,12 @@ public struct StudyFolder: Sendable {
         try FileManager.default.removeItem(at: folder(id))
     }
 
-    /// Le livre a changé d'identifiant (pages ajoutées ou retirées) : ses choix le suivent.
+    /// Le livre a changé d'identifiant (pages ajoutées ou retirées) : ses choix et son suivi le suivent.
     public func move(from old: String, to new: String) throws {
-        guard Self.isSafe(old), Self.isSafe(new), old != new, FileManager.default.fileExists(atPath: folder(old).path) else { return }
+        // Sur un disque qui confond majuscules et minuscules, ce serait le même dossier : le retirer perdrait tout.
+        guard Self.isSafe(old), Self.isSafe(new), old.lowercased() != new.lowercased(), FileManager.default.fileExists(atPath: folder(old).path) else { return }
+        let progress = try self.progress(), renamed = progress.renaming(old, to: new)
+        if renamed != progress { try save(renamed) }
         guard FileManager.default.fileExists(atPath: folder(new).path) else { return try FileManager.default.moveItem(at: folder(old), to: folder(new)) }
         var choices = try choices(new)
         choices.merge(try self.choices(old))
@@ -118,8 +125,14 @@ public struct StudyFolder: Sendable {
         let names: [String]
         do { names = try FileManager.default.contentsOfDirectory(atPath: exams.path) } catch CocoaError.fileReadNoSuchFile { return [] }
         return names.filter { $0.hasSuffix(".json") && $0 != Self.draftName }.compactMap { name in
-            do { return try read(exams.appendingPathComponent(name)) as ExamAttempt } catch { failure(error); return nil }
+            do { return try attempt(name) } catch { failure(error); return nil }
         }.sorted { $0.started > $1.started }
+    }
+
+    private func attempt(_ name: String) throws -> ExamAttempt {
+        let attempt: ExamAttempt = try read(exams.appendingPathComponent(name))
+        guard attempt.isWellFormed else { throw CocoaError(.fileReadCorruptFile) }
+        return attempt
     }
 
     private static let draftName = "en-cours.json"
@@ -140,7 +153,7 @@ public struct StudyFolder: Sendable {
     }
 
     public func draft() throws -> ExamAttempt? {
-        do { return try read(exams.appendingPathComponent(Self.draftName)) } catch CocoaError.fileReadNoSuchFile { return nil }
+        do { return try attempt(Self.draftName) } catch CocoaError.fileReadNoSuchFile { return nil }
     }
 
     // MARK: - Emporter, reprendre
@@ -155,11 +168,12 @@ public struct StudyFolder: Sendable {
 
     /// Ajoute une base exportée à celle-ci, sans doublon : un livre déjà là garde sa lecture et reçoit les choix qu'il n'avait pas.
     /// Tout est lu et vérifié avant la première écriture. `work` : dossier vide, effacé par l'appelant.
-    public func add(contentsOf archive: URL, work: URL) throws -> Imported {
+    /// Un examen illisible est passé, et signalé à `failure`.
+    public func add(contentsOf archive: URL, work: URL, failure: (Error) -> Void = { _ in }) throws -> Imported {
         try Self.unzip(archive, to: work)
         let other = StudyFolder(work)
         let ids = try other.bookIds()
-        let progress = try other.progress(), attempts = try other.attempts { _ in }
+        let progress = try other.progress(), attempts = try other.attempts(failure: failure)
         guard !ids.isEmpty || !attempts.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
         let incoming = try ids.map { (book: try other.book($0), choices: try other.choices($0)) }
         let here = Set(try bookIds()), mine = try self.progress(), known = Set(try self.attempts().map(\.id))
@@ -170,7 +184,10 @@ public struct StudyFolder: Sendable {
         }
         var out = Imported()
         for item in incoming where !here.contains(item.book.id) {
-            try save(item.choices, for: item.book.id)
+            // Des choix sans leur livre : un import interrompu, repris ici sans les perdre.
+            var choices = try self.choices(item.book.id)
+            choices.merge(item.choices)
+            try save(choices, for: item.book.id)
             try save(item.book)
             out.added += 1
         }
@@ -191,10 +208,13 @@ public struct StudyFolder: Sendable {
             if parts.first == "__MACOSX" || parts.last == ".DS_Store" { continue }
             total += entry.uncompressedSize
             count += 1
-            guard total <= 500_000_000, count <= 20_000 else { throw CocoaError(.fileReadTooLarge) }
+            guard total <= 300_000_000, count <= 20_000 else { throw CocoaError(.fileReadTooLarge) }
             let target = folder.appendingPathComponent(entry.path)
             try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             _ = try archive.extract(entry, to: target)
+            // La taille annoncée peut mentir.
+            let size = try target.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard UInt64(size) <= entry.uncompressedSize else { throw CocoaError(.fileReadCorruptFile) }
         }
     }
 

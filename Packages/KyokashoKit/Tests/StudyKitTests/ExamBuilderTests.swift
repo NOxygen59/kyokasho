@@ -8,8 +8,8 @@ import XCTest
 final class ExamBuilderTests: XCTestCase {
     private static let noun = "名詞-普通名詞-サ変可能"
     /// « <nom>を<verbe>るために<nom>へ行く » : un mot, une tournure, quatre morceaux.
-    private static func sentence(_ index: Int, noun: String, reading: String, lesson: String, pattern: String, meaning: String) -> ExamSentence {
-        let ja = "妹の\(noun)を見る\(pattern)町へ行く。"
+    private static func sentence(_ index: Int, noun: String, reading: String, lesson: String, pattern: String, meaning: String, owner: String = "妹") -> ExamSentence {
+        let ja = "\(owner)の\(noun)を見る\(pattern)町へ行く。"
         let a = noun.count, p = 5 + a, q = p + pattern.count
         return ExamSentence(key: "livre/\(lesson)#\(index)", book: "livre", page: index, lesson: lesson, title: lesson, meaning: meaning, level: "N2", ja: ja, translation: "",
                             rubies: [.init(start: 2, end: 2 + a, reading: reading)], mark: p..<q,
@@ -20,7 +20,7 @@ final class ExamBuilderTests: XCTestCase {
     private static let nouns = [("練習", "れんしゅう"), ("試験", "しけん"), ("旅行", "りょこう"), ("発表", "はっぴょう"), ("運動", "うんどう"), ("工事", "こうじ")]
     private static let patterns = [("つもりで", "intention"), ("ために", "purpose"), ("前に", "before"), ("ところで", "while"), ("おかげで", "thanks to"), ("たびに", "every time")]
     private static let known: [ExamSentence] = patterns.enumerated().flatMap { l, pattern in
-        nouns.enumerated().map { n, noun in sentence(n, noun: noun.0, reading: noun.1, lesson: pattern.0, pattern: pattern.0, meaning: pattern.1) }
+        nouns.enumerated().map { n, noun in sentence(n, noun: noun.0, reading: noun.1, lesson: pattern.0, pattern: pattern.0, meaning: pattern.1, owner: "兄") }
     }
     private static let pool: [ExamSentence] = patterns.enumerated().flatMap { l, pattern in
         [sentence(50, noun: "練習", reading: "れんしゅう", lesson: pattern.0, pattern: pattern.0, meaning: pattern.1), sentence(51, noun: "試験", reading: "しけん", lesson: pattern.0, pattern: pattern.0, meaning: pattern.1)]
@@ -60,6 +60,15 @@ final class ExamBuilderTests: XCTestCase {
         for seed in 0..<40 {
             var random = SeededRandom(UInt64(seed))
             for sentence in Self.pool { if let question = builder.question(.reading, sentence, using: &random) { XCTAssertFalse(question.choices.contains("しげん")) } }
+        }
+    }
+
+    /// Le cours dit aussi « 妹の旅行を… » : 旅行 serait juste à la place de 練習.
+    func testWordReadInTheSamePlaceIsNeverAWrongAnswer() {
+        let builder = ExamBuilder(known: Self.nouns.enumerated().map { Self.sentence($0, noun: $1.0, reading: $1.1, lesson: "ために", pattern: "ために", meaning: "purpose") }, lookups: nil)
+        for seed in 0..<40 {
+            var random = SeededRandom(UInt64(seed))
+            XCTAssertNil(builder.question(.word, Self.pool[0], using: &random), "tous les noms du cours sont lus à cette place")
         }
     }
 

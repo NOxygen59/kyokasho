@@ -34,6 +34,13 @@ public struct StudySentence: Codable, Identifiable, Hashable, Sendable {
     public var words: [StudyWord] = []
     /// Où la phrase peut se couper : début de chaque groupe de mots.
     public var cuts: [Int] = []
+
+    /// Faux : une place tombe hors de la phrase. Un kit écrit ailleurs n'est pas cru sur parole.
+    var isWellFormed: Bool {
+        let count = ja.count
+        return rubies.allSatisfy { $0.start >= 0 && $0.start < $0.end && $0.end <= count } && mark.map { $0.lowerBound >= 0 && !$0.isEmpty && $0.upperBound <= count } ?? true
+            && words.allSatisfy { $0.start >= 0 && $0.start < $0.end && $0.end <= $0.tail && $0.tail <= count } && cuts.allSatisfy { (0..<count).contains($0) }
+    }
 }
 
 /// Un mot d'une phrase : sa place, sa forme de dictionnaire et sa lecture, confirmée par la ligne de lecture du livre.
@@ -71,7 +78,7 @@ public struct StudyLesson: Codable, Identifiable, Hashable, Sendable {
 /// Un manuel lu : ce que l'app en a compris. Les choix faits à la main sont à part, dans `StudyChoices`.
 public struct StudyBook: Codable, Identifiable, Sendable {
     /// Change quand la lecture des pages change : les livres sont alors relus.
-    static let readerVersion = 1
+    public static let readerVersion = 1
 
     public let id: String
     public var title: String
@@ -90,7 +97,11 @@ public struct StudyBook: Codable, Identifiable, Sendable {
 
 /// Les choix de NOxygen59 et les phrases gardées pour l'examen. Une relecture du livre n'y touche pas.
 public struct StudyChoices: Codable, Equatable, Sendable {
-    public struct Correction: Codable, Equatable, Sendable { public let ja, reading: String }
+    public struct Correction: Codable, Equatable, Sendable {
+        /// Phrase telle que lue par l'IA : la correction ne vaut que pour elle.
+        public let original, ja, reading: String
+        public init(original: String, ja: String, reading: String) { (self.original, self.ja, self.reading) = (original, ja, reading) }
+    }
     /// Gardées hors du cours, pour l'examen seulement.
     public var reserved: Set<String> = []
     /// Vérifiées à la main.
@@ -107,9 +118,33 @@ public struct StudyChoices: Codable, Equatable, Sendable {
         rejected.formUnion(other.rejected.subtracting(approved))
         corrected.merge(other.corrected) { mine, _ in mine }
     }
+
+    /// Les mêmes choix après une relecture du livre. Deux exemples de même numéro peuvent échanger leur identifiant : c'est le texte
+    /// qui dit quelle phrase avait été choisie. Un texte qui a changé n'a plus été vérifié par personne.
+    public func following(_ old: StudyBook, to new: StudyBook) -> StudyChoices {
+        let now = Dictionary(new.sentences.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), lessons = Dictionary(grouping: new.sentences, by: \.lesson)
+        var renamed: [String: String] = [:], changed: Set<String> = []
+        for sentence in old.sentences {
+            let text = corrected[sentence.id]?.original ?? sentence.ja
+            guard now[sentence.id]?.ja != text else { continue }
+            if let twin = lessons[sentence.lesson]?.first(where: { $0.ja == text }) { renamed[sentence.id] = twin.id } else { changed.insert(sentence.id) }
+        }
+        func moved(_ ids: Set<String>) -> Set<String> { Set(ids.map { renamed[$0] ?? $0 }) }
+        var out = StudyChoices()
+        out.reserved = moved(reserved)
+        out.rejected = moved(rejected)
+        out.approved = moved(approved.subtracting(changed))
+        out.corrected = Dictionary(corrected.filter { !changed.contains($0.key) }.map { (renamed[$0.key] ?? $0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
+        return out
+    }
 }
 
 public extension StudyBook {
+    /// Faux : une page a changé, l'app lit mieux qu'avant, ou l'analyseur japonais est arrivé depuis.
+    func isCurrent(pages now: [Int: String], hasAnalyzer: Bool) -> Bool {
+        version == Self.readerVersion && (hasWords || !hasAnalyzer) && pages == now
+    }
+
     /// Confirmée par le livre, ou validée à la main, et pas écartée : le cours ne montre que ces phrases.
     func isUsable(_ sentence: StudySentence, _ choices: StudyChoices) -> Bool {
         !choices.rejected.contains(sentence.id) && (sentence.state == .sure || sentence.state == .plausible || choices.approved.contains(sentence.id))
@@ -131,7 +166,8 @@ public extension StudyBook {
             let missing = wanted - all.filter { choices.reserved.contains($0.id) }.count
             guard missing > 0 else { continue }
             // Les deux premières présentent la tournure : elles restent au cours. Celles où elle est retrouvée servent le mieux.
-            let free = usable.dropFirst(2).filter { !choices.reserved.contains($0.id) && isExamReady($0, choices) }
+            // Une phrase corrigée à la main ne ressemble plus au texte de sa page : elle ne pourrait pas y être masquée.
+            let free = usable.dropFirst(2).filter { !choices.reserved.contains($0.id) && choices.corrected[$0.id] == nil && isExamReady($0, choices) }
             let best = free.sorted { ($0.mark == nil ? 1 : 0, Self.fingerprint($0.id)) < ($1.mark == nil ? 1 : 0, Self.fingerprint($1.id)) }
             choices.reserved.formUnion(best.prefix(missing).map(\.id))
         }

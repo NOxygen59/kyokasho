@@ -30,6 +30,11 @@ final class StudyKitTests: XCTestCase {
         XCTAssertFalse(LessonPages.isLatinReading("He runs in the park every single day."))
     }
 
+    func testCopiedSentenceIsNotAReading() {
+        XCTAssertNil(ReadingCheck.rubies("猫がここにいます。", reading: "猫がここにいます。"))
+        XCTAssertNotNil(ReadingCheck.rubies("第3回です。", reading: "だい3かいです。"))
+    }
+
     /// Une longue phrase fautive ne doit pas prendre un temps exponentiel.
     func testHopelessLineEndsQuickly() {
         let sentence = String(repeating: "山のの川", count: 40) + "だ", reading = String(repeating: "の", count: 300)
@@ -102,6 +107,8 @@ final class StudyKitTests: XCTestCase {
         XCTAssertNil(book.layout)
         XCTAssertTrue(book.lessons.isEmpty && book.sentences.isEmpty)
         XCTAssertEqual(book.level, "N3")
+        let words = Dictionary(uniqueKeysWithValues: ["猫", "犬", "鳥", "魚"].enumerated().map { ($0, "# \($1)\n\n## Meaning\n\nan animal") })
+        XCTAssertNil(try ManualReader.read(id: "x", title: "Lexique", pages: words, tokens: nil).layout, "un lexique n'est pas un manuel de grammaire")
         XCTAssertEqual(ManualReader.level(title: "Ｎ１ 文法", pages: []), "N1")
         XCTAssertEqual(ManualReader.level(title: "N20 truc", pages: []), "")
     }
@@ -176,6 +183,26 @@ final class StudyKitTests: XCTestCase {
         XCTAssertTrue(Self.book(8, state: .doubtful).reserving(StudyChoices()).reserved.isEmpty)
     }
 
+    func testChoicesFollowTheTextNotTheNumber() {
+        func book(_ texts: [(String, String)]) -> StudyBook {
+            StudyBook(id: "b", title: "T", level: "N2", layout: "x", version: 1, hasWords: true, pages: [:], lessons: [],
+                      sentences: texts.map { StudySentence(id: $0.0, lesson: "l", page: 1, ja: $0.1, reading: "", translation: "", state: .sure) })
+        }
+        // Deux exemples portaient le numéro 3 ; à la relecture, le premier a repris son vrai numéro.
+        let old = book([("l#3", "犬"), ("l#103", "猫"), ("l#4", "鳥が飛ぶ"), ("l#5", "直した")]), new = book([("l#2", "犬"), ("l#3", "猫"), ("l#4", "鳥が飛んだ"), ("l#5", "直しだ")])
+        var choices = StudyChoices()
+        choices.reserved = ["l#103", "l#4"]
+        choices.approved = ["l#3", "l#4", "l#5"]
+        choices.corrected = ["l#5": .init(original: "直しだ", ja: "直した", reading: "なおした")]
+        let now = choices.following(old, to: new)
+        XCTAssertEqual(now.reserved, ["l#3", "l#4"])
+        XCTAssertEqual(now.approved, ["l#2", "l#5"], "la 4 a changé : à revérifier")
+        XCTAssertEqual(now.corrected, choices.corrected)
+        let applied = ManualReader.applying(now, to: new, tokens: nil)
+        XCTAssertEqual(applied.sentences.map(\.ja), ["犬", "猫", "鳥が飛んだ", "直した"], "la correction est remise")
+        XCTAssertEqual(now.following(new, to: new), now, "une relecture sans changement ne change aucun choix")
+    }
+
     func testCourseNeverShowsReserved() {
         let book = Self.book(9), choices = book.reserving(StudyChoices())
         let course = Set(book.examSentences(choices, reserved: false).map(\.key)), exam = Set(book.examSentences(choices, reserved: true).map(\.key))
@@ -184,7 +211,78 @@ final class StudyKitTests: XCTestCase {
         XCTAssertTrue(course.isDisjoint(with: exam))
     }
 
+    // MARK: - Ce qui sort du cours
+
+    func testReservedSentenceLeavesThePageText() throws {
+        let book = try ManualReader.read(id: "livre", title: "Démo", pages: Self.pages, tokens: nil)
+        var choices = StudyChoices()
+        choices.reserved = ["つもりで#2", "つもりで#3"]
+        let hidden = ReservedText(book, choices)
+        let third = hidden.hiding(in: Self.pages[3]!, page: 3), fourth = hidden.hiding(in: Self.pages[4]!, page: 4)
+        // La 2 est un dialogue sur deux lignes : elles s'en vont toutes les deux, avec la lecture et la traduction.
+        for gone in ["山へ行くの", "登るつもりで", "やまへいくの", "going to the mountain"] { XCTAssertFalse(third.contains(gone), gone) }
+        for kept in ["走るつもりで靴", "くつをかった", "Often used", "# つもりで"] { XCTAssertTrue(third.contains(kept), kept) }
+        XCTAssertFalse(fourth.contains("泊まる") || fourth.contains("とまる") || fourth.contains("brought my bags"))
+        XCTAssertTrue(fourth.contains("泳ぐつもりで"))
+        XCTAssertEqual(hidden.hiding(in: Self.pages[6]!, page: 6), Self.pages[6]!, "une autre page n'est pas touchée")
+    }
+
+    func testBookIsReadAgainOnlyWhenNeeded() throws {
+        let book = try ManualReader.read(id: "livre", title: "Démo", pages: Self.pages, tokens: nil), now = ManualReader.fingerprints(Self.pages)
+        XCTAssertTrue(book.isCurrent(pages: now, hasAnalyzer: false))
+        XCTAssertFalse(book.isCurrent(pages: now, hasAnalyzer: true), "lu sans mots : à relire quand l'analyseur arrive")
+        XCTAssertFalse(book.isCurrent(pages: now.merging([5: "x"]) { $1 }, hasAnalyzer: false))
+    }
+
+    func testIndexLinksWordsKanjiAndLessons() {
+        func word(_ start: Int, _ end: Int, _ base: String, _ reading: String, kind: String = "名詞-普通名詞-一般", sure: Bool = true) -> StudyWord {
+            StudyWord(start: start, end: end, tail: end, base: base, reading: reading, isSure: sure, kind: kind, form: "")
+        }
+        func sentence(_ id: String, _ lesson: String, _ ja: String, _ words: [StudyWord]) -> StudySentence {
+            StudySentence(id: id, lesson: lesson, page: 1, ja: ja, reading: "", translation: "", state: .sure, words: words)
+        }
+        let book = StudyBook(id: "b", title: "T", level: "N2", layout: "x", version: 1, hasWords: true, pages: [:], lessons: [], sentences: [
+            sentence("a#1", "a", "会社で給料を払った", [word(0, 2, "会社", "かいしゃ"), word(3, 5, "給料", "きゅうりょう"), word(6, 8, "払う", "はらっ", kind: "動詞-一般")]),
+            sentence("b#1", "b", "会社の三人と山田", [word(0, 2, "会社", "かいしゃ"), word(3, 5, "三人", "さんにん", kind: "名詞-数詞"), word(6, 8, "山田", "やまだ", kind: "名詞-固有名詞-人名")]),
+            sentence("b#2", "b", "秘密の試験", [word(0, 2, "秘密", "ひみつ")]), sentence("b#3", "b", "上手", [word(0, 2, "上手", "うわて", sure: false)]),
+        ])
+        var choices = StudyChoices()
+        choices.reserved = ["b#2"]
+        let index = StudyIndex([(book, choices)])
+        XCTAssertEqual(index.words.map(\.base), ["会社", "給料", "払う"], "les plus croisés d'abord ; ni nombre, ni nom propre, ni lecture douteuse, ni phrase gardée")
+        XCTAssertEqual(index.word("払う")?.reading, "はらう")
+        XCTAssertEqual(index.word("会社")?.lessons, ["b/a", "b/b"])
+        XCTAssertEqual(index.words(ofLesson: "b/a").map(\.base), ["会社", "給料", "払う"])
+        XCTAssertEqual(index.kanji("会")?.lessons, ["b/a", "b/b"])
+        XCTAssertEqual(index.kanji("料")?.words, ["給料"])
+        XCTAssertNil(index.kanji("秘"))
+    }
+
+    func testConstructionWordsInFrench() {
+        XCTAssertEqual(FormTerms.french("Verb (dictionary form)"), "verbe (forme du dictionnaire)")
+        XCTAssertEqual(FormTerms.french("Verb ます (stem form)"), "verbe (radical ます)")
+        XCTAssertEqual(FormTerms.french("Verb (ない form)"), "verbe (forme en ない)")
+        XCTAssertEqual(FormTerms.french("い-adjective (casual, non-past)"), "い-adjectif (forme neutre, non passé)")
+        XCTAssertEqual(FormTerms.french("以上（は）"), "以上（は）")
+    }
+
+    func testCardKeepsItsLastExampleForTheExam() throws {
+        for point in GrammarBook.shared.points { XCTAssertNil(point.reservedExample, "les fiches écrites pour l'app gardent tout") }
+        let example = { (ja: String) in "{\"ja\":\"\(ja)\",\"fr\":\"x\",\"mark\":[0,2]}" }
+        let json = "{\"id\":\"nj-demo\",\"title\":\"t\",\"level\":\"N3\",\"meaning\":\"m\",\"construction\":\"\",\"explanation\":\"\",\"trap\":\"\",\"close\":[],\"examples\":[\(example("一つ目")),\(example("二つ目")),\(example("三つ目"))],\"patterns\":[],\"avoided\":[]}"
+        let point = try JSONDecoder().decode(GrammarPoint.self, from: Data(json.utf8))
+        XCTAssertEqual(point.reservedExample?.ja, "三つ目")
+        XCTAssertEqual(point.shownExamples.map(\.ja), ["一つ目", "二つ目"])
+        XCTAssertEqual(point.examSentences(reserved: true, tokens: nil).map(\.key), ["fiche/nj-demo#3"])
+        XCTAssertEqual(point.examSentences(reserved: false, tokens: nil).map(\.key), ["fiche/nj-demo#1", "fiche/nj-demo#2"])
+    }
+
     // MARK: - Disque
+
+    static func attempt(limit: Int? = nil) -> ExamAttempt {
+        let sentence = ExamSentence(key: "k", book: nil, page: nil, lesson: "l", title: "l", meaning: "", level: "N2", ja: "犬だ", translation: "", rubies: [], mark: nil, words: [], cuts: [])
+        return ExamAttempt(level: "N2", mode: .exam, limit: limit, questions: [ExamQuestion(part: .form, sentence: sentence, zone: 0..<1, choices: ["犬", "b", "c", "d"], answer: 0, order: [])])
+    }
 
     private var work = URL(fileURLWithPath: "/")
     override func setUpWithError() throws {
@@ -220,11 +318,54 @@ final class StudyKitTests: XCTestCase {
         try folder.save(old, for: "ancien")
         try folder.save(Self.book(5, id: "nouveau"))
         try folder.save(new, for: "nouveau")
+        var progress = StudyProgress()
+        progress.lessons = ["ancien/l": .init(), "autre/l": .init()]
+        progress.asked = ["ancien/l#3": Date(timeIntervalSince1970: 0)]
+        progress.alsoRight = ["form:ancien/l#3": ["x"]]
+        try folder.save(progress)
         try folder.move(from: "ancien", to: "nouveau")
+        let moved = try folder.progress()
+        XCTAssertEqual(Set(moved.lessons.keys), ["nouveau/l", "autre/l"])
+        XCTAssertEqual(Array(moved.asked.keys), ["nouveau/l#3"])
+        XCTAssertEqual(moved.alsoRight, ["form:nouveau/l#3": ["x"]])
         XCTAssertEqual(try folder.bookIds(), ["nouveau"])
         XCTAssertEqual(try folder.choices("nouveau").rejected, ["a#1"])
         XCTAssertEqual(try folder.choices("nouveau").reserved, ["b#3"])
         try folder.move(from: "absent", to: "nouveau")
+    }
+
+    func testUnfinishedImportIsTakenUpAgain() throws {
+        let mine = StudyFolder(work.appendingPathComponent("a")), other = StudyFolder(work.appendingPathComponent("b"))
+        try mine.save(Self.book(5))
+        let zip = work.appendingPathComponent("base.zip"), out = work.appendingPathComponent("w")
+        try mine.export(to: zip)
+        // Seuls les choix ont eu le temps d'être écrits.
+        var choices = StudyChoices()
+        choices.rejected = ["l#4"]
+        try other.save(choices, for: "livre")
+        XCTAssertEqual(try other.bookIds(), [])
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        XCTAssertEqual(try other.add(contentsOf: zip, work: out).added, 1)
+        XCTAssertEqual(try other.book("livre").sentences.count, 5)
+        XCTAssertEqual(try other.choices("livre").rejected, ["l#4"])
+    }
+
+    func testMoveNeverErasesTheSameFolder() throws {
+        let folder = StudyFolder(work.appendingPathComponent("base"))
+        try folder.save(Self.book(5, id: "livre"))
+        try folder.move(from: "Livre", to: "livre")
+        XCTAssertEqual(try folder.book("livre").sentences.count, 5)
+    }
+
+    func testDamagedKitIsRefused() throws {
+        let folder = StudyFolder(work.appendingPathComponent("base"))
+        var book = Self.book(5)
+        book.sentences[0].mark = 0..<9
+        try folder.save(book)
+        XCTAssertThrowsError(try folder.book("livre"))
+        let sentence = ExamSentence(key: "k", book: nil, page: nil, lesson: "l", title: "l", meaning: "", level: "N2", ja: "犬", translation: "", rubies: [], mark: nil, words: [], cuts: [])
+        try folder.saveDraft(ExamAttempt(level: "N2", mode: .exam, limit: nil, questions: [ExamQuestion(part: .form, sentence: sentence, zone: 0..<3, choices: ["a", "b", "c", "d"], answer: 0, order: [])]))
+        XCTAssertThrowsError(try folder.draft())
     }
 
     func testExportThenImportAddsNothingTwice() throws {
@@ -233,7 +374,7 @@ final class StudyKitTests: XCTestCase {
         var choices = StudyChoices()
         choices.rejected = ["l#2"]
         try mine.save(choices, for: "livre")
-        try mine.save(ExamAttempt(level: "N2", mode: .exam, limit: nil, questions: []))
+        try mine.save(Self.attempt())
         var progress = StudyProgress()
         progress.lessons["livre/l"] = .init()
         progress.lessons["livre/l"]?.known = true
@@ -268,7 +409,7 @@ final class StudyKitTests: XCTestCase {
     func testDraftIsNotAnAttempt() throws {
         let folder = StudyFolder(work.appendingPathComponent("base"))
         XCTAssertNil(try folder.draft())
-        try folder.saveDraft(ExamAttempt(level: "N2", mode: .exam, limit: 60, questions: []))
+        try folder.saveDraft(Self.attempt(limit: 60))
         XCTAssertEqual(try folder.attempts().count, 0)
         XCTAssertEqual(try folder.draft()?.limit, 60)
         try folder.saveDraft(nil)

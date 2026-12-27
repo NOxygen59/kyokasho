@@ -22,33 +22,38 @@ public struct ExamLookups: Sendable {
 /// connue irait aussi n'est pas posée.
 public struct ExamBuilder {
     /// Une façon d'écrire la tournure d'une leçon, relevée dans une de ses phrases.
-    private struct Form { let lesson: String, text: String, meaning: Set<String>, joints: Set<Character> }
+    private struct Form { let lesson: String, text: String, meaning: Set<String>, joints: Set<Character>, isCard: Bool }
 
     private let lookups: ExamLookups?
     private let alsoRight: [String: Set<String>]
     private let forms: [Form]
     private let words: [String: [(sentence: ExamSentence, word: StudyWord)]]
     private let uses: [String: Int]
+    /// Mots lus dans le cours entre les mêmes caractères : « 水を飲みます » et « 水を買います » sont justes tous les deux.
+    private let contexts: [String: Set<String>]
 
     /// `known` : toutes les phrases du cours du même niveau. Elles ne sont jamais posées : elles fournissent les mauvaises réponses.
     public init(known: [ExamSentence], lookups: ExamLookups?, alsoRight: [String: Set<String>] = [:]) {
         self.lookups = lookups
         self.alsoRight = alsoRight
-        var words: [String: [(ExamSentence, StudyWord)]] = [:], uses: [String: Int] = [:]
+        var words: [String: [(ExamSentence, StudyWord)]] = [:], uses: [String: Int] = [:], contexts: [String: Set<String>] = [:]
         for sentence in known {
+            let text = Array(sentence.ja)
             for word in sentence.words {
+                contexts[Self.context(word, in: text), default: []].insert(word.base)
                 uses[word.base, default: 0] += 1
                 words[Self.slot(word), default: []].append((sentence, word))
             }
         }
         self.words = words
         self.uses = uses
+        self.contexts = contexts
         forms = Dictionary(grouping: known.filter { $0.mark != nil }, by: { "\($0.book ?? "")/\($0.lesson)" }).values.flatMap { sentences -> [Form] in
             let all = sentences.compactMap { sentence in sentence.mark.map { (text: String(Array(sentence.ja)[$0]), joint: Self.joint(sentence.ja, $0.lowerBound)) } }
             guard let first = sentences.first else { return [] }
             // L'écriture la plus fréquente de la leçon.
             guard let text = Dictionary(grouping: all, by: \.text).max(by: { ($0.value.count, $1.key) < ($1.value.count, $0.key) })?.key else { return [] }
-            return [Form(lesson: first.title, text: text, meaning: Self.keywords(first.meaning), joints: Set(all.map(\.joint)))]
+            return [Form(lesson: first.title, text: text, meaning: Self.keywords(first.meaning), joints: Set(all.map(\.joint)), isCard: first.book == nil)]
         }.sorted { ($0.lesson, $0.text) < ($1.lesson, $1.text) }
     }
 
@@ -211,14 +216,18 @@ public struct ExamBuilder {
     /// Même place dans une phrase : même catégorie, même conjugaison, même longueur à peu près.
     private static func slot(_ word: StudyWord) -> String { "\(word.kind)|\(word.form)" }
 
+    /// Les deux caractères d'avant et celui d'après.
+    private static func context(_ word: StudyWord, in text: [Character]) -> String {
+        "\(String(text[max(0, word.start - 2)..<word.start]))|\(word.end < text.count ? String(text[word.end]) : "")"
+    }
+
     private func word(_ sentence: ExamSentence, using random: inout some RandomNumberGenerator) -> ExamQuestion? {
         let text = Array(sentence.ja), banned = alsoRight["word:\(sentence.key)"] ?? []
         // Un verbe ou un nom d'action n'accepte que peu de sujets et de compléments ; un nom simple se remplace trop facilement.
         let ranked = targets(sentence).shuffled(using: &random).sorted { (Self.isPlainNoun($0) ? 1 : 0, uses[$0.base, default: 0]) < (Self.isPlainNoun($1) ? 1 : 0, uses[$1.base, default: 0]) }
         for target in ranked {
             let tail = target.tail > target.end ? String(text[target.end..<target.tail]) : ""
-            let here = Set(sentence.words.map(\.base))
-            var bases = here, wrong: [String] = []
+            var bases = Set(sentence.words.map(\.base)).union(contexts[Self.context(target, in: text)] ?? []), wrong: [String] = []
             for (other, word) in (words[Self.slot(target)] ?? []).shuffled(using: &random) where wrong.count < 3 {
                 let source = Array(other.ja), surface = String(source[word.range])
                 let ending = word.tail > word.end ? source[word.end] : nil
@@ -253,7 +262,8 @@ public struct ExamBuilder {
         let banned = alsoRight["form:\(sentence.key)"] ?? []
         let others = forms.filter { form in
             // Ni la même tournure, ni une plus courte ou plus longue, ni un sens voisin : elles iraient aussi.
-            form.lesson != sentence.title && !banned.contains(form.text) && !form.text.contains(right) && !right.contains(form.text) && meaning.isDisjoint(with: form.meaning)
+            // Une fiche est en français, un manuel en anglais : leurs sens ne se comparent pas, donc ils ne se mélangent pas.
+            form.isCard == (sentence.book == nil) && form.lesson != sentence.title && !banned.contains(form.text) && !form.text.contains(right) && !right.contains(form.text) && meaning.isDisjoint(with: form.meaning)
         }.shuffled(using: &random)
         // D'abord celles qui s'accrochent au même genre de mot : les autres se voient tout de suite.
         var wrong: [String] = []

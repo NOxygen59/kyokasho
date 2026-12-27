@@ -12,7 +12,8 @@ public enum ManualReader {
     public static func read(id: String, title: String, pages: [Int: String], tokens: ((String) -> [MeCab.Token])?) throws -> StudyBook {
         let numbers = pages.keys.sorted()
         let found = LessonPages.read(numbers.map { ($0, pages[$0] ?? "") })
-        let recognized = found.count >= 3
+        // Un lexique a aussi des titres et des sens : ce sont les phrases numérotées et lues qui font un manuel de grammaire.
+        let recognized = found.filter { draft in draft.examples.contains { !$0.reading.isEmpty } }.count >= 3
         var sentences: [StudySentence] = [], lessons: [StudyLesson] = [], seen: [String: Int] = [:], drafts: [SentenceDraft] = [], heard = HeardReadings()
         if recognized {
             for (index, draft) in found.enumerated() {
@@ -47,6 +48,18 @@ public enum ManualReader {
         var heard = HeardReadings()
         for word in book.sentences.flatMap({ sentence in sentence.words.filter(\.isSure).map { (String(Array(sentence.ja)[$0.range]), $0.reading) } }) { heard.hear(word.0, word.1) }
         return SentenceDraft(sentence, LessonPattern(lesson, tokens: tokens), tokens).settled(heard)
+    }
+
+    /// Remet les corrections faites à la main sur un livre relu. `choices` a déjà suivi le livre (`StudyChoices.following`).
+    public static func applying(_ choices: StudyChoices, to book: StudyBook, tokens: ((String) -> [MeCab.Token])?) -> StudyBook {
+        var book = book
+        for index in book.sentences.indices {
+            guard let correction = choices.corrected[book.sentences[index].id], correction.original == book.sentences[index].ja else { continue }
+            var sentence = book.sentences[index]
+            (sentence.ja, sentence.reading) = (correction.ja, correction.reading)
+            book.sentences[index] = checked(sentence, in: book, tokens: tokens)
+        }
+        return book
     }
 
     public static func fingerprints(_ pages: [Int: String]) -> [Int: String] { pages.mapValues(StudyBook.fingerprint) }
