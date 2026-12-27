@@ -128,12 +128,11 @@ public struct StudyFolder: Sendable {
         return (book, book.reserving(choices))
     }
 
-    /// Le livre a changé d'identifiant (pages ajoutées ou retirées) : ses choix et son suivi le suivent.
+    /// Le livre a changé d'identifiant (pages ajoutées ou retirées) : ses choix le suivent. Son suivi, c'est l'appelant qui l'écrit.
+    /// Refait, il ne change plus rien.
     public func move(from old: String, to new: String, correcting: Correcting = { book, _ in book }) throws {
         // Sur un disque qui confond majuscules et minuscules, ce serait le même dossier : le retirer perdrait tout.
         guard Self.isSafe(old), Self.isSafe(new), old.lowercased() != new.lowercased(), FileManager.default.fileExists(atPath: folder(old).path) else { return }
-        let progress = try self.progress(), renamed = progress.renaming(old, to: new)
-        if renamed != progress { try save(renamed) }
         guard try bookIds().contains(new) else {
             if FileManager.default.fileExists(atPath: folder(new).path) { try remove(new) } // un dossier sans livre
             return try FileManager.default.moveItem(at: folder(old), to: folder(new))
@@ -143,27 +142,30 @@ public struct StudyFolder: Sendable {
         try remove(old)
     }
 
+    public struct Move: Codable, Equatable, Sendable {
+        public let old, new: String
+        public init(from old: String, to new: String) { (self.old, self.new) = (old, new) }
+    }
     private var moves: URL { root.appendingPathComponent("deplacements.json") }
     /// Un déplacement peut être noté pendant qu'un autre se termine.
     private static let movesLock = NSLock()
 
-    /// Note un déplacement avant de le faire : si l'app s'arrête au milieu, `finishMoves` le reprend au lancement suivant.
-    public func note(moving old: String, to new: String) throws {
+    /// Note un déplacement avant de le faire : si l'app s'arrête au milieu, il est repris au lancement suivant.
+    public func note(_ move: Move) throws {
         try Self.movesLock.withLock {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            let noted: [[String]] = try optional { try read(moves) } ?? []
-            try write(Self.encoder.encode(noted + [[old, new]]), moves)
+            let noted: [Move] = try optional { try read(moves) } ?? []
+            try write(Self.encoder.encode(noted + [move]), moves)
         }
     }
 
-    /// Fait les déplacements notés, dans l'ordre. Chacun peut être refait sans dommage ; une erreur le laisse noté, ainsi que les suivants.
-    public func finishMoves(correcting: Correcting = { book, _ in book }) throws {
-        while let next = try Self.movesLock.withLock({ () -> [String]? in try optional { try read(moves) as [[String]] }?.first }) {
-            if next.count == 2 { try move(from: next[0], to: next[1], correcting: correcting) }
-            try Self.movesLock.withLock {
-                let left = Array((try read(moves) as [[String]]).dropFirst())
-                if left.isEmpty { try FileManager.default.removeItem(at: moves) } else { try write(Self.encoder.encode(left), moves) }
-            }
+    /// Le plus ancien déplacement noté : à faire, puis à oublier une fois le livre et le suivi écrits.
+    public func nextMove() throws -> Move? { try Self.movesLock.withLock { try optional { try read(moves) as [Move] }?.first } }
+
+    public func forgetMove() throws {
+        try Self.movesLock.withLock {
+            let left = Array((try read(moves) as [Move]).dropFirst())
+            if left.isEmpty { try FileManager.default.removeItem(at: moves) } else { try write(Self.encoder.encode(left), moves) }
         }
     }
 
@@ -232,7 +234,8 @@ public struct StudyFolder: Sendable {
         try FileManager.default.zipItem(at: root, to: url, shouldKeepParent: false, compressionMethod: .deflate)
     }
 
-    public struct Imported: Equatable, Sendable { public var added = 0, merged = 0, exams = 0 }
+    /// `progress` : le suivi de la base ajoutée, que l'appelant réunit au sien.
+    public struct Imported: Equatable, Sendable { public var added = 0, merged = 0, exams = 0, progress = StudyProgress() }
 
     /// Ajoute une base exportée à celle-ci, sans doublon : un livre déjà là garde sa lecture et reçoit les choix qu'il n'avait pas ; un livre
     /// contrôlé à la main remplace la lecture de l'app.
@@ -244,15 +247,15 @@ public struct StudyFolder: Sendable {
         let ids = try other.bookIds()
         let progress = try other.progress(), attempts = try other.attempts(failure: failure)
         guard !ids.isEmpty || !attempts.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
-        let here = Set(try bookIds()), mine = try self.progress(), known = Set(try self.attempts().map(\.id))
+        _ = try self.progress() // un suivi illisible ici : rien n'est ajouté
+        let here = Set(try bookIds()), known = Set(try self.attempts().map(\.id))
         let books = try ids.map { id -> Version in
             let theirs = (book: try other.book(id), choices: try other.choices(id))
             return here.contains(id) ? joined((try book(id), try choices(id)), theirs, correcting) : (theirs.book, theirs.book.reserving(theirs.choices))
         }
         for item in books { try save(item.book, item.choices) }
-        var out = Imported(added: ids.filter { !here.contains($0) }.count, merged: ids.filter(here.contains).count)
+        var out = Imported(added: ids.filter { !here.contains($0) }.count, merged: ids.filter(here.contains).count, progress: progress)
         for attempt in attempts where !known.contains(attempt.id) { try save(attempt); out.exams += 1 }
-        try save(mine.merging(progress))
         return out
     }
 

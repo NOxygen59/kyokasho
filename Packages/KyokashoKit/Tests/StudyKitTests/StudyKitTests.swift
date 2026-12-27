@@ -337,9 +337,8 @@ final class StudyKitTests: XCTestCase {
         progress.lessons = ["ancien/l": .init(), "autre/l": .init()]
         progress.asked = ["ancien/l#3": Date(timeIntervalSince1970: 0)]
         progress.alsoRight = ["form:ancien/l#3": ["x"]]
-        try folder.save(progress)
         try folder.move(from: "ancien", to: "nouveau")
-        let moved = try folder.progress()
+        let moved = progress.renaming("ancien", to: "nouveau")
         XCTAssertEqual(Set(moved.lessons.keys), ["nouveau/l", "autre/l"])
         XCTAssertEqual(Array(moved.asked.keys), ["nouveau/l#3"])
         XCTAssertEqual(moved.alsoRight, ["form:nouveau/l#3": ["x"]])
@@ -396,8 +395,9 @@ final class StudyKitTests: XCTestCase {
         long.sentences[0].page = 2
         XCTAssertEqual(long.following(pages: [0: "a", 1: "c"]).sentences.map(\.page), [1], "une page retirée emporte ses phrases")
         long.sentences[1].page = 2
-        XCTAssertEqual(long.following(pages: [0: "a", 1: "b"]).sentences.map(\.page), [1], "la dernière page aussi")
-        XCTAssertEqual(long.following(pages: [0: "a", 1: "b"], count: 3).sentences.map(\.page), [2, 2, 1], "une page dont la lecture manque garde ses phrases")
+        XCTAssertEqual(long.following(pages: [0: "a", 1: "b"], count: 2).sentences.map(\.page), [1], "la dernière page aussi")
+        XCTAssertEqual([long.lastPage, long.following(pages: [0: "a", 1: "b"], count: 2).lastPage], [2, 1])
+        XCTAssertEqual(long.following(pages: [0: "a", 1: "b"]).sentences.map(\.page), [2, 2, 1], "une page dont la lecture manque garde ses phrases")
         // Un déplacement garde aussi la version contrôlée, même si l'app a déjà lu le nouveau document.
         try mac.save(StudyBook(id: "autre", title: "T", level: "N5", layout: "x", version: StudyBook.readerVersion, hasWords: true, pages: [0: "z", 1: "a", 2: "b"], lessons: [], sentences: []))
         try mac.move(from: "livre", to: "autre")
@@ -453,20 +453,21 @@ final class StudyKitTests: XCTestCase {
     /// L'app arrêtée avant ou pendant un déplacement : il est repris, dans l'ordre, et ne laisse rien derrière.
     func testNotedMovesAreFinishedLater() throws {
         let folder = StudyFolder(work.appendingPathComponent("base"))
-        try folder.finishMoves()
-        var choices = StudyChoices(), progress = StudyProgress()
+        XCTAssertNil(try folder.nextMove())
+        var choices = StudyChoices()
         choices.rejected = ["l#1"]
-        progress.lessons = ["a/l": .init()]
         try folder.save(Self.book(5, id: "a"), choices)
-        try folder.save(progress)
-        try folder.note(moving: "a", to: "b")
-        try folder.note(moving: "b", to: "c")
-        // Arrêtée après le suivi, avant le livre.
-        try folder.save(progress.renaming("a", to: "b"))
-        try StudyFolder(folder.root).finishMoves()
+        try folder.note(.init(from: "a", to: "b"))
+        try folder.note(.init(from: "b", to: "c"))
+        // Arrêtée après le livre, avant de l'oublier : refait, il ne change rien.
+        try folder.move(from: "a", to: "b")
+        let later = StudyFolder(folder.root)
+        while let move = try later.nextMove() {
+            try later.move(from: move.old, to: move.new)
+            try later.forgetMove()
+        }
         XCTAssertEqual(try folder.bookIds(), ["c"])
         XCTAssertEqual(try folder.choices("c").rejected, ["l#1"])
-        XCTAssertEqual(Set(try folder.progress().lessons.keys), ["c/l"])
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.root.appendingPathComponent("deplacements.json").path))
     }
 
@@ -529,12 +530,13 @@ final class StudyKitTests: XCTestCase {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             return try other.add(contentsOf: zip, work: folder)
         }
-        XCTAssertEqual(try add("w1"), .init(added: 1, merged: 0, exams: 1))
-        XCTAssertEqual(try add("w2"), .init(added: 0, merged: 1, exams: 0))
+        XCTAssertEqual(try add("w1"), .init(added: 1, merged: 0, exams: 1, progress: progress))
+        XCTAssertEqual(try add("w2"), .init(added: 0, merged: 1, exams: 0, progress: progress))
         XCTAssertEqual(try other.bookIds(), ["livre"])
         XCTAssertEqual(try other.choices("livre").rejected, ["l#2"])
         XCTAssertEqual(try other.attempts().count, 1)
-        XCTAssertTrue(try other.progress().lessons["livre/l"]?.known == true)
+        // Le suivi, c'est l'app qui le réunit au sien : ici, rien n'est écrit.
+        XCTAssertEqual(try other.progress(), StudyProgress())
     }
 
     func testImportRefusesPathsThatEscape() throws {
@@ -600,6 +602,10 @@ final class VocabularyPagesTests: XCTestCase {
         XCTAssertEqual(entries.map(\.meaning), ["quiet", "to spill", "I am going out"])
         XCTAssertEqual(entries[0].ja, "静かが好きだ。静かな町だ。")
         XCTAssertEqual(entries[1].furigana, "みず")
+        let other = read("<table><tr><td>1</td><td>(会社)<br>かいしゃ</td><td>「はい」と、うなずいた。</td></tr><tr><td>名</td><td>company</td><td>He nodded yes.</td></tr></table>")
+        XCTAssertEqual([other[0].word, other[0].furigana], ["(会社)", "かいしゃ"])
+        XCTAssertEqual(VocabularyPages.sentence(["「はい」と、うなずいた"]).ja, "「はい」と、うなずいた")
+        XCTAssertEqual(VocabularyPages.sentence(["「はい」とうなずいた"]).ja, "「はい」とうなずいた")
     }
 
     /// « 9 » lu pour 3, puis un numéro répété : chacun reprend sa place, sans décaler la suite.

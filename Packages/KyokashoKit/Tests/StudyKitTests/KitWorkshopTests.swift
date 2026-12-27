@@ -41,7 +41,9 @@ struct WordCorrections {
                 guard cells.count == 7, let number = id.first else { XCTFail("ligne illisible"); continue }
                 let rank = id.count > 1 ? id[1] : 0
                 last = number
-                let place = out.firstIndex { $0.number == number && $0.rank == rank }
+                // Le numéro peut être répété ailleurs : celui de la page d'abord ; une page redonnée ne touche qu'à elle.
+                let same = out.indices.filter { out[$0].number == number && out[$0].rank == rank }
+                let place = same.first { out[$0].page == block.page } ?? (block.isWhole ? nil : same.first)
                 guard place != nil || block.page != nil else { XCTFail("mot \(cells[0]) absent"); continue }
                 var draft = place.map { out[$0] } ?? VocabularyPages.Draft(number: number, page: block.page ?? 0, section: Self.section(block.page ?? 0, sections), rank: rank)
                 func set(_ value: String, _ path: WritableKeyPath<VocabularyPages.Draft, String>) { if !value.isEmpty { draft[keyPath: path] = value == "-" ? "" : value } }

@@ -184,10 +184,10 @@ enum VocabularyPages {
             // « 勉強くする) » : l'IA lit く pour 〈.
             var lines = lines
             // Un mot sur deux lignes : « (会社が », sa lecture, puis « つぶれる » ; ou « これから » puis « おせわに なります », sans kanji à lire.
-            if let first = lines.first, let last = lines.lastIndex(where: LessonPages.hasJapanese), last > 0 {
-                if first.hasPrefix("("), !first.dropLast().contains(")") { lines[0] += " " + lines.remove(at: last) } else if !first.contains(where: ReadingCheck.isKanji), lines[last].range(of: "[/／]", options: .regularExpression) == nil {
+            if let first = lines.first, let last = lines.lastIndex(where: LessonPages.hasJapanese), last > 0, !lines[last].contains(where: { "/／".contains($0) }) {
+                if !first.contains(where: ReadingCheck.isKanji) {
                     lines = [lines[0...last].filter(LessonPages.hasJapanese).joined(separator: " ")] + lines[(last + 1)...]
-                }
+                } else if first.hasPrefix("("), last > 1 { lines[0] += " " + lines.remove(at: last) } // la ligne 1 est la lecture de la première
             }
             entries[place].word = (lines.first?.trimmingCharacters(in: CharacterSet(charactersIn: "☐□ ")) ?? "").replacingOccurrences(of: "(?<=[\\u3041-\\u9FFF]{3}|[\\u3400-\\u9FFF]{2})[く<＜]する[〉>＞)）]?$", with: "〈する〉", options: .regularExpression)
             entries[place].furigana = lines.dropFirst().filter { $0.unicodeScalars.contains(where: ReadingCheck.isKana) }.joined(separator: " ")
@@ -241,7 +241,7 @@ enum VocabularyPages {
             if isReading { furigana.append(line); continue }
             // « …広いです。いま まえ ひろ » : ce qui suit la dernière phrase est sa lecture.
             if let end = line.lastIndex(where: { "。？！」".contains($0) }), case let rest = line[line.index(after: end)...], !rest.isEmpty,
-               LessonPages.hasJapanese(String(rest)), !rest.contains(where: ReadingCheck.isKanji) {
+               LessonPages.hasJapanese(String(rest)), !rest.contains(where: { ReadingCheck.isKanji($0) || $0 == "、" }), !(line[end] == "」" && rest.hasPrefix("と")) {
                 ja += line[...end]
                 furigana.append(String(rest))
             } else { ja += line }

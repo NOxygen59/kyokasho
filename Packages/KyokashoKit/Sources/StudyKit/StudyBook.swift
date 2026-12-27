@@ -203,10 +203,12 @@ public extension StudyBook {
         pages == now && (control > 0 || version == Self.readerVersion && (hasWords || !hasAnalyzer))
     }
 
+    /// Dernière page qui porte une phrase ou un mot.
+    var lastPage: Int { max(sentences.map(\.page).max() ?? -1, entries.map(\.page).max() ?? -1) }
+
     /// Le livre contrôlé quand ses pages ont changé : ses leçons, ses phrases et ses mots suivent celles qui ont bougé.
-    /// `count` : pages du document ; sans lui, la dernière page lue est la dernière.
+    /// `count` : pages du document ; sans lui, une page pas encore lue n'est pas une page retirée.
     func following(pages now: [Int: String], count: Int? = nil) -> StudyBook {
-        let count = count ?? (now.keys.max() ?? -1) + 1
         let places = Dictionary(grouping: now.keys, by: { now[$0] }).filter { $0.value.count == 1 }
         let found = pages.compactMapValues { places[$0]?.first }, taken = Set(found.values)
         /// `nil` : la page a été retirée du document.
@@ -214,7 +216,7 @@ public extension StudyBook {
             if let new = found[page] { return new }
             // Relue depuis : à la même distance de la page connue la plus proche. Une autre page connue y est déjà : celle-ci n'existe plus.
             let near = found.min { (abs($0.key - page), $0.key) < (abs($1.key - page), $1.key) }, new = near.map { page + $0.value - $0.key } ?? page
-            return new < 0 || new >= count || taken.contains(new) ? nil : new
+            return new < 0 || new >= count ?? .max || taken.contains(new) ? nil : new
         }
         var book = self
         book.lessons = lessons.map { var lesson = $0; lesson.page = place(lesson.page) ?? lesson.page; return lesson }

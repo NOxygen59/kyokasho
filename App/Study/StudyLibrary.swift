@@ -113,10 +113,6 @@ final class StudyLibrary: ObservableObject {
     private var loading: Task<Void, Never>?
     /// Dernier travail demandé sur le kit.
     private var last: Task<Void, Never>?
-    /// Le suivi change aussi sur le disque (import, livre renommé) : il attend en mémoire, puis les deux sont réunis.
-    private var isProgressHeld = false
-    /// « Je connais déjà » touché pendant ce temps : ce dernier choix l'emporte sur les deux.
-    private var toggled = StudyProgress()
     /// Les dernières réponses de l'examen ne sont qu'en mémoire.
     @Published private(set) var isDraftUnsaved = false
     private var refreshing: Task<Void, Never>?
@@ -138,6 +134,7 @@ final class StudyLibrary: ObservableObject {
     func load() async {
         if let loading { return await loading.value }
         let task = enqueue {
+            self.readProgress()
             await self.finishMoves()
             await self.readFolder()
         }
@@ -145,8 +142,15 @@ final class StudyLibrary: ObservableObject {
         await task.value
     }
 
-    /// `adapting` : ce qui a été fait dans l'app pendant que le kit changeait sur le disque, à réunir avec lui.
-    private func readFolder(adapting: ((StudyProgress) -> StudyProgress)? = nil) async {
+    /// Le suivi se lit une fois : ensuite, lui seul fait foi en mémoire, et rien d'autre ne l'écrit sur le disque (`update`, `follow`).
+    private func readProgress() {
+        do { progress = try Self.folder.progress() } catch {
+            damaged.insert(Self.progressFile)
+            Diagnostics.failure("etude_suivi_lecture", zone: .revision, error: error, documentId: nil, once: true)
+        }
+    }
+
+    private func readFolder() async {
         typealias Read = (shelf: Shelf, damaged: [(String, Error)])
         let read = await Task.detached(priority: .userInitiated) { () -> Read in
             var out: Read = (Shelf(), [])
@@ -162,17 +166,9 @@ final class StudyLibrary: ObservableObject {
             out.shelf = out.shelf.rebuilt()
             return out
         }.value
-        damaged = Set(read.damaged.map(\.0))
+        damaged = Set(read.damaged.map(\.0)).union(damaged.intersection([Self.progressFile]))
         for (id, error) in read.damaged { Diagnostics.failure("etude_livre_lecture", zone: .revision, error: error, documentId: id.isEmpty ? nil : id, once: true) }
         shelf = read.shelf
-        do {
-            let disk = try Self.folder.progress()
-            progress = adapting.map { disk.merging($0(progress)) } ?? disk
-            for (id, lesson) in adapting?(toggled).lessons ?? [:] { progress.lessons[id, default: .init()].known = lesson.known }
-        } catch {
-            damaged.insert(Self.progressFile)
-            Diagnostics.failure("etude_suivi_lecture", zone: .revision, error: error, documentId: nil, once: true)
-        }
         do {
             attempts = try Self.folder.attempts { Diagnostics.failure("etude_examens_lecture", zone: .revision, error: $0, documentId: nil, once: true) }
         } catch { Diagnostics.failure("etude_examens_lecture", zone: .revision, error: error, documentId: nil, once: true) }
@@ -248,8 +244,8 @@ final class StudyLibrary: ObservableObject {
         for page in try DocumentAITextStore.readPages(documentId: id) { pages[page] = try DocumentAITextStore.ovisReadForExport(documentId: id, page: page) }
         guard !pages.isEmpty else { return (date, nil) }
         let now = ManualReader.fingerprints(pages)
-        if var kept, kept.control > 0, kept.pages != now {
-            kept = kept.following(pages: now, count: pageCount)
+        if var kept, kept.control > 0, kept.pages != now || pageCount > 0 && kept.lastPage >= pageCount {
+            kept = kept.following(pages: now, count: pageCount > 0 ? pageCount : nil)
             kept.title = title
             let choices = kept.reserving(try folder.choices(id))
             try folder.save(kept, choices)
@@ -260,8 +256,9 @@ final class StudyLibrary: ObservableObject {
         if var kept, kept.isCurrent(pages: now, hasAnalyzer: analyzer != nil) {
             guard kept.title != title else { return (date, nil) }
             kept.title = title
-            try folder.save(kept)
-            return (date, (kept, try folder.choices(id)))
+            let choices = kept.reserving(try folder.choices(id))
+            try folder.save(kept, choices)
+            return (date, (kept, choices))
         }
         starting()
         let journey = DiagnosticJourney(.revision, "etude_livre", ref: DiagnosticCenter.shared.ref(id))
@@ -285,20 +282,38 @@ final class StudyLibrary: ObservableObject {
     /// Le document a changé d'identifiant (pages ajoutées ou retirées) : son livre, ses choix et son suivi le suivent.
     func move(from old: String, to new: String) {
         // Noté tout de suite : l'app peut être arrêtée avant que son tour vienne.
-        do { try Self.folder.note(moving: old, to: new) } catch { Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: new) }
+        let move = StudyFolder.Move(from: old, to: new), isNoted: Bool
+        do { try Self.folder.note(move); isNoted = true } catch {
+            isNoted = false
+            Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: new)
+        }
         _ = enqueue {
-            self.isProgressHeld = true
             await self.finishMoves()
+            if !isNoted { // fait quand même, sans filet
+                do { try await self.follow(move) } catch { Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: new) }
+            }
             self.checked[old] = nil
             self.checked[new] = nil
-            await self.readFolder { $0.renaming(old, to: new) }
-            self.releaseProgress()
+            await self.readFolder()
         }
     }
 
+    /// Les déplacements notés, dans l'ordre ; une erreur laisse noté celui qui échoue, et les suivants.
     private func finishMoves() async {
+        do {
+            while let move = try Self.folder.nextMove() {
+                try await follow(move)
+                try Self.folder.forgetMove()
+            }
+        } catch { Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: nil) }
+    }
+
+    /// Le livre d'abord, puis le suivi : interrompu entre les deux, tout peut être refait.
+    private func follow(_ move: StudyFolder.Move) async throws {
         let analyzer = MorphologyService.shared.mecab
-        do { try await Task.detached(priority: .userInitiated) { try Self.folder.finishMoves(correcting: Self.correcting(analyzer)) }.value } catch { Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: nil) }
+        try await Task.detached(priority: .userInitiated) { try Self.folder.move(from: move.old, to: move.new, correcting: Self.correcting(analyzer)) }.value
+        progress = progress.renaming(move.old, to: move.new)
+        if !damaged.contains(Self.progressFile) { try Self.folder.save(progress) }
     }
 
     private nonisolated static func correcting(_ analyzer: MeCab?) -> StudyFolder.Correcting { { ManualReader.applying($1, to: $0, tokens: analyzer.map { $0.tokens }) } }
@@ -355,7 +370,6 @@ final class StudyLibrary: ObservableObject {
     func toggleKnown(_ item: StudyItem, _ grammar: GrammarModel) {
         let known = !isKnown(item, grammar)
         update { $0.lessons[item.id, default: .init()].known = known }
-        if isProgressHeld { toggled.lessons[item.id, default: .init()].known = known }
         for point in item.points where grammar.known.contains(point.id) != known { grammar.toggleKnown(point.id) }
     }
 
@@ -369,13 +383,8 @@ final class StudyLibrary: ObservableObject {
     private func update(_ change: (inout StudyProgress) -> Void) {
         change(&progress)
         // Illisible au départ : ce qui est fait aujourd'hui reste en mémoire, l'ancien fichier n'est pas écrasé.
-        guard !isProgressHeld, !damaged.contains(Self.progressFile) else { return }
+        guard !damaged.contains(Self.progressFile) else { return }
         do { try Self.folder.save(progress) } catch { Diagnostics.failure("etude_suivi_ecriture", zone: .revision, error: error, documentId: nil) }
-    }
-
-    private func releaseProgress() {
-        (isProgressHeld, toggled) = (false, StudyProgress())
-        update { _ in }
     }
 
     // MARK: - Mots et kanjis
@@ -560,7 +569,6 @@ final class StudyLibrary: ObservableObject {
         let analyzer = MorphologyService.shared.mecab
         do {
             let added = try await enqueue {
-                self.isProgressHeld = true
                 let result = await Task.detached(priority: .userInitiated) { () throws -> StudyFolder.Imported in
                     let isScoped = archive.startAccessingSecurityScopedResource()
                     defer { if isScoped { archive.stopAccessingSecurityScopedResource() } }
@@ -570,8 +578,8 @@ final class StudyLibrary: ObservableObject {
                 }.result
                 // Même interrompu, l'import a pu ajouter des livres.
                 self.checked = [:]
-                await self.readFolder { $0 }
-                self.releaseProgress()
+                if case .success(let added) = result { self.update { $0 = $0.merging(added.progress) } }
+                await self.readFolder()
                 return result
             }.value.get()
             _ = journey.succeed("etude_import")
