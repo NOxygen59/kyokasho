@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Ta base vient de changer : relance l'examen.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta base vient de changer : relance l'examen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your study base just changed: start the exam again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的资料库刚刚更新：请重新开始考试。"
+          }
+        }
+      }
+    },
     "Réponses non enregistrées": {
       "localizations": {
         "fr": {

@@ -27,6 +27,9 @@ struct ExamRunView: View {
                 NewLayoutRoundButton(icon: "xmark", label: String(localized: "Quitter")) { leaving = true }
                 Text(verbatim: attempt.level + " · " + String(localized: "Examen blanc")).font(Atelier.display(22)).foregroundStyle(Atelier.textPrimary)
                 Spacer()
+                if library.isDraftUnsaved {
+                    NewLayoutPillButton(icon: "exclamationmark.triangle", title: String(localized: "Réponses non enregistrées"), selectable: false) { unkept = !library.keep(attempt) }
+                }
                 if let left {
                     Label(String(format: "%d:%02d", left / 60, left % 60), systemImage: "timer").font(Atelier.font(18, weight: .semibold).monospacedDigit())
                         .foregroundStyle(left < 60 ? Atelier.Tint.japanese : Atelier.textPrimary)
@@ -56,7 +59,7 @@ struct ExamRunView: View {
         }
         .alert("Réponses non enregistrées", isPresented: $unkept) {
             Button("Continuer l'examen", role: .cancel) {}
-            Button("Réessayer", action: leave)
+            Button("Réessayer") { retry() }
         } message: { Text("Libère un peu de place sur l'iPad, puis réessaie. Tes réponses sont encore là.") }
         .alert("Rendre ta copie ?", isPresented: $submitting) {
             Button("Continuer", role: .cancel) {}
@@ -135,10 +138,10 @@ struct ExamRunView: View {
         .background(row == index ? Atelier.surfaceHigh : .clear, in: RoundedRectangle(cornerRadius: Atelier.corner(8), style: .continuous)).contentShape(Rectangle())
     }
 
-    private func leave() {
-        // Une alerte qui se ferme ne peut pas se rouvrir dans le même geste.
-        if library.keep(attempt) { library.screen = .study } else { DispatchQueue.main.async { unkept = true } }
-    }
+    private func leave() { if library.keep(attempt) { library.screen = .study } else { retry() } }
+
+    /// Une alerte qui se ferme ne peut pas se rouvrir dans le même geste.
+    private func retry() { DispatchQueue.main.async { unkept = !library.keep(attempt) } }
 
     /// Le brouillon ne s'en va qu'une fois la copie enregistrée.
     private func submit() {

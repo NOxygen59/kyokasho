@@ -37,7 +37,7 @@ public struct StudyFolder: Sendable {
 
     // MARK: - Livres
 
-    /// Identifiants des livres rangés. `pages.json` est écrit en dernier : sans lui, l'écriture d'un livre n'est pas finie, il n'est pas là.
+    /// Identifiants des livres rangés. Sans `pages.json`, l'écriture d'un livre n'est pas finie : il n'est pas là.
     public func bookIds() throws -> [String] {
         do {
             return try FileManager.default.contentsOfDirectory(atPath: books.path).filter { Self.isSafe($0) && FileManager.default.fileExists(atPath: folder($0).appendingPathComponent("pages.json").path) }.sorted()
@@ -74,24 +74,30 @@ public struct StudyFolder: Sendable {
     /// `nil` : pas de fichier. Illisible : erreur.
     private func optional<Value>(_ body: () throws -> Value) throws -> Value? { do { return try body() } catch CocoaError.fileReadNoSuchFile { return nil } }
 
-    /// `pages.json` en dernier : interrompue avant, l'écriture est refaite à la prochaine ouverture, puisque les empreintes diffèrent.
-    public func save(_ book: StudyBook) throws {
+    /// Le livre, ses choix et son français d'un seul geste : préparés à côté, puis échangés avec l'ancien dossier. Interrompu, l'ancien
+    /// reste entier. Sans `choices`, ceux du disque restent ; le français du disque est complété, jamais perdu.
+    public func save(_ book: StudyBook, _ choices: StudyChoices? = nil) throws {
         guard Self.isSafe(book.id) else { throw CocoaError(.fileWriteInvalidFileName) }
-        let folder = folder(book.id)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let choices = try choices ?? self.choices(book.id), french = try self.french(book.id).merging(book.french) { _, new in new }
+        let target = self.folder(book.id), folder = books.appendingPathComponent(".en-cours-" + book.id, isDirectory: true)
         try writeReadme()
+        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try write(lines(book.lessons), folder.appendingPathComponent("lecons.jsonl"))
         try write(lines(book.sentences), folder.appendingPathComponent("phrases.jsonl"))
         if book.isWordList { try write(lines(book.entries), folder.appendingPathComponent("mots.jsonl")) }
         try write(Self.encoder.encode(Cover(id: book.id, title: book.title, level: book.level, layout: book.layout, version: book.version, hasWords: book.hasWords, control: book.control > 0 ? book.control : nil)),
                   folder.appendingPathComponent("livre.json"))
+        // Triés : le fichier ne change que si les choix changent.
+        if choices != StudyChoices() { try write(Self.encoder.encode(Sorted(choices)), folder.appendingPathComponent("choix.json")) }
+        if !french.isEmpty { try write(Self.encoder.encode(french), folder.appendingPathComponent("francais.json")) }
         try write(Self.encoder.encode(book.pages), folder.appendingPathComponent("pages.json"))
+        if FileManager.default.fileExists(atPath: target.path) { _ = try FileManager.default.replaceItemAt(target, withItemAt: folder) } else { try FileManager.default.moveItem(at: folder, to: target) }
     }
 
     public func save(_ choices: StudyChoices, for id: String) throws {
         guard Self.isSafe(id) else { throw CocoaError(.fileWriteInvalidFileName) }
         try FileManager.default.createDirectory(at: folder(id), withIntermediateDirectories: true)
-        // Triés : le fichier ne change que si les choix changent.
         try write(Self.encoder.encode(Sorted(choices)), folder(id).appendingPathComponent("choix.json"))
     }
 
@@ -107,24 +113,34 @@ public struct StudyFolder: Sendable {
         try FileManager.default.removeItem(at: folder(id))
     }
 
+    private typealias Version = (book: StudyBook, choices: StudyChoices)
+    /// Remet sur un livre les corrections faites à la main ; donné par l'appelant, qui a l'analyseur japonais.
+    public typealias Correcting = (StudyBook, StudyChoices) -> StudyBook
+
+    /// Deux lectures d'un même livre : la mieux contrôlée reste, avec les choix des deux, qui suivent le texte de leurs phrases.
+    private func joined(_ mine: Version, _ other: Version, _ correcting: Correcting) -> Version {
+        var book = other.book.control > mine.book.control ? other.book.following(pages: mine.book.pages) : mine.book
+        book.id = mine.book.id
+        book.french = mine.book.french.merging(other.book.french) { _, new in new } // une base refaite sur le Mac apporte ses corrections
+        var choices = mine.choices.following(mine.book, to: book)
+        choices.merge(other.choices.following(other.book, to: book))
+        book = correcting(book, choices)
+        return (book, book.reserving(choices))
+    }
+
     /// Le livre a changé d'identifiant (pages ajoutées ou retirées) : ses choix et son suivi le suivent.
-    public func move(from old: String, to new: String) throws {
+    public func move(from old: String, to new: String, correcting: Correcting = { book, _ in book }) throws {
         // Sur un disque qui confond majuscules et minuscules, ce serait le même dossier : le retirer perdrait tout.
         guard Self.isSafe(old), Self.isSafe(new), old.lowercased() != new.lowercased(), FileManager.default.fileExists(atPath: folder(old).path) else { return }
         let progress = try self.progress(), renamed = progress.renaming(old, to: new)
         if renamed != progress { try save(renamed) }
-        guard FileManager.default.fileExists(atPath: folder(new).path) else { return try FileManager.default.moveItem(at: folder(old), to: folder(new)) }
-        var choices = try choices(new)
-        choices.merge(try following(self.choices(old), of: { try self.book(old) }, to: new))
-        try save(choices, for: new)
-        try add(try french(old), to: new)
+        guard try bookIds().contains(new) else {
+            if FileManager.default.fileExists(atPath: folder(new).path) { try remove(new) } // une écriture jamais finie
+            return try FileManager.default.moveItem(at: folder(old), to: folder(new))
+        }
+        let both = joined((try book(new), try choices(new)), (try book(old), try choices(old)), correcting)
+        try save(both.book, both.choices)
         try remove(old)
-    }
-
-    /// Les choix faits sur une autre lecture du même livre : c'est le texte de la phrase qui compte, son numéro a pu changer.
-    private func following(_ choices: StudyChoices, of book: () throws -> StudyBook, to id: String) throws -> StudyChoices {
-        guard choices != StudyChoices(), try bookIds().contains(id) else { return choices }
-        return choices.following(try book(), to: try self.book(id))
     }
 
     /// Un identifiant devient un nom de dossier : ni « .. », ni « / », même dans une base importée.
@@ -194,59 +210,26 @@ public struct StudyFolder: Sendable {
 
     public struct Imported: Equatable, Sendable { public var added = 0, merged = 0, exams = 0 }
 
-    /// Ajoute une base exportée à celle-ci, sans doublon : un livre déjà là garde sa lecture et reçoit les choix qu'il n'avait pas. Un livre
-    /// contrôlé à la main remplace la lecture de l'app ; `correcting` y remet les corrections faites ici.
+    /// Ajoute une base exportée à celle-ci, sans doublon : un livre déjà là garde sa lecture et reçoit les choix qu'il n'avait pas ; un livre
+    /// contrôlé à la main remplace la lecture de l'app.
     /// Tout est lu et vérifié avant la première écriture. `work` : dossier vide, effacé par l'appelant.
     /// Un examen illisible est passé, et signalé à `failure`.
-    public func add(contentsOf archive: URL, work: URL, correcting: (StudyBook, StudyChoices) -> StudyBook = { book, _ in book }, failure: (Error) -> Void = { _ in }) throws -> Imported {
+    public func add(contentsOf archive: URL, work: URL, correcting: Correcting = { book, _ in book }, failure: (Error) -> Void = { _ in }) throws -> Imported {
         try Self.unzip(archive, to: work)
         let other = StudyFolder(work)
         let ids = try other.bookIds()
         let progress = try other.progress(), attempts = try other.attempts(failure: failure)
         guard !ids.isEmpty || !attempts.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
-        let incoming = try ids.map { (book: try other.book($0), choices: try other.choices($0)) }
         let here = Set(try bookIds()), mine = try self.progress(), known = Set(try self.attempts().map(\.id))
-        let merged = try incoming.filter { here.contains($0.book.id) }.map { item in
-            var choices = try self.choices(item.book.id)
-            choices.merge(try following(item.choices, of: { item.book }, to: item.book.id))
-            return (id: item.book.id, choices: choices)
+        let books = try ids.map { id -> Version in
+            let theirs = (try other.book(id), try other.choices(id))
+            return here.contains(id) ? joined((try book(id), try choices(id)), theirs, correcting) : theirs
         }
-        var out = Imported()
-        for item in incoming where !here.contains(item.book.id) {
-            // Des choix sans leur livre : un import interrompu, repris ici sans les perdre.
-            var choices = try self.choices(item.book.id)
-            choices.merge(item.choices)
-            try save(choices, for: item.book.id)
-            try add(item.book.french, to: item.book.id)
-            try save(item.book)
-            out.added += 1
-        }
-        for item in merged {
-            if let book = incoming.first(where: { $0.book.id == item.id })?.book, case let old = try self.book(item.id), book.control > old.control {
-                // Interrompu ici, le livre n'est plus là : il est relu, ou réimporté.
-                try FileManager.default.removeItem(at: folder(item.id).appendingPathComponent("pages.json"))
-                var choices = try self.choices(item.id).following(old, to: book)
-                choices.merge(try other.choices(item.id))
-                choices = book.reserving(choices)
-                try save(choices, for: item.id)
-                try add(book.french, to: item.id)
-                try save(correcting(book.pages == old.pages ? book : book.following(pages: old.pages), choices))
-                out.merged += 1
-                continue
-            }
-            try save(item.choices, for: item.id)
-            try add(incoming.first { $0.book.id == item.id }?.book.french ?? [:], to: item.id)
-            out.merged += 1
-        }
+        for item in books { try save(item.book, item.choices) }
+        var out = Imported(added: ids.filter { !here.contains($0) }.count, merged: ids.filter(here.contains).count)
         for attempt in attempts where !known.contains(attempt.id) { try save(attempt); out.exams += 1 }
         try save(mine.merging(progress))
         return out
-    }
-
-    /// Le français reçu complète celui qui est là et le remplace : une base refaite sur le Mac apporte ses corrections.
-    private func add(_ french: [String: String], to id: String) throws {
-        guard !french.isEmpty else { return }
-        try save(french: try self.french(id).merging(french) { _, new in new }, for: id)
     }
 
     /// Décompression bornée : ni chemin qui sort du dossier, ni archive qui remplirait l'iPad.

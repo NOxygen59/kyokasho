@@ -135,6 +135,14 @@ public struct StudyProgress: Codable, Equatable, Sendable {
         public var known = false
         public init() {}
         public var isDone: Bool { known || (outOf > 0 && Double(best) >= 0.8 * Double(outOf)) }
+
+        func merging(_ other: Lesson) -> Lesson {
+            var lesson = self
+            lesson.opened = [opened, other.opened].compactMap { $0 }.min()
+            lesson.known = known || other.known
+            if Double(other.best) / Double(max(1, other.outOf)) > Double(best) / Double(max(1, outOf)) { (lesson.best, lesson.outOf) = (other.best, other.outOf) }
+            return lesson
+        }
     }
     /// Par `<livre>/<leçon>`, ou `fiche/<fiche>`.
     public var lessons: [String: Lesson] = [:]
@@ -146,26 +154,20 @@ public struct StudyProgress: Codable, Equatable, Sendable {
 
     /// Le livre `old` s'appelle désormais `new` : ce qui a été vu et posé le suit.
     public func renaming(_ old: String, to new: String) -> StudyProgress {
-        func renamed<Value>(_ values: [String: Value], _ marker: String = "") -> [String: Value] {
+        func renamed<Value>(_ values: [String: Value], _ marker: String = "", _ both: (Value, Value) -> Value) -> [String: Value] {
             Dictionary(values.map { key, value in
                 guard let range = key.range(of: marker + old + "/"), marker.isEmpty ? range.lowerBound == key.startIndex : true else { return (key, value) }
                 return (key.replacingCharacters(in: range, with: marker + new + "/"), value)
-            }, uniquingKeysWith: { first, _ in first })
+            }, uniquingKeysWith: both)
         }
         var out = self
-        (out.lessons, out.asked, out.alsoRight) = (renamed(lessons), renamed(asked), renamed(alsoRight, ":"))
+        (out.lessons, out.asked, out.alsoRight) = (renamed(lessons) { $0.merging($1) }, renamed(asked, "", max), renamed(alsoRight, ":") { $0.union($1) })
         return out
     }
 
     public func merging(_ other: StudyProgress) -> StudyProgress {
         var out = self
-        out.lessons.merge(other.lessons) { mine, theirs in
-            var lesson = mine
-            lesson.opened = [mine.opened, theirs.opened].compactMap { $0 }.min()
-            lesson.known = mine.known || theirs.known
-            if Double(theirs.best) / Double(max(1, theirs.outOf)) > Double(mine.best) / Double(max(1, mine.outOf)) { (lesson.best, lesson.outOf) = (theirs.best, theirs.outOf) }
-            return lesson
-        }
+        out.lessons.merge(other.lessons) { $0.merging($1) }
         out.asked.merge(other.asked, uniquingKeysWith: max)
         out.alsoRight.merge(other.alsoRight) { $0.union($1) }
         return out

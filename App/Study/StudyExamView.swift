@@ -240,11 +240,13 @@ private struct ExamSetupView: StudyPage {
         if mode == .mistakes { return onDrill(ExamAttempt(level: level, mode: .mistakes, limit: nil, questions: Array(mistakes.prefix(20)))) }
         // Figés au toucher : l'examen est celui de la convocation.
         let level = level, mode = mode, isTimed = isTimed, isExam = mode == .exam, wanted = isExam ? planned.filter { $0.value > 0 } : Self.trainingMix
-        let source = StudyExams.Pool(known: pool.known, asked: isExam ? pool.reserved : trainingPool)
+        let source = StudyExams.Pool(known: pool.known, asked: isExam ? pool.reserved : trainingPool), revision = library.shelf.revision
         making = Task {
             defer { making = nil }
             let made = await StudyExams.questions(wanted, from: source, dictionary)
             guard !Task.isCancelled else { return }
+            // Une phrase corrigée ou écartée pendant ce temps est peut-être dans ces questions.
+            guard library.shelf.revision == revision else { message = String(localized: "Ta base vient de changer : relance l'examen."); return }
             guard !made.isEmpty else { message = String(localized: "Aucune question sûre n'a pu être faite avec ces phrases."); return }
             let attempt = ExamAttempt(level: level, mode: mode, limit: isExam && isTimed ? max(60, made.count * 45) : nil, questions: made)
             if isExam { library.keep(attempt) } else { onDrill(attempt) }

@@ -327,8 +327,8 @@ final class StudyKitTests: XCTestCase {
     func testMoveKeepsChoices() throws {
         let folder = StudyFolder(work.appendingPathComponent("base"))
         var old = StudyChoices(), new = StudyChoices()
-        old.rejected = ["a#1"]
-        new.reserved = ["b#3"]
+        old.rejected = ["l#1"]
+        new.reserved = ["l#3"]
         try folder.save(Self.book(5, id: "ancien"))
         try folder.save(old, for: "ancien")
         try folder.save(Self.book(5, id: "nouveau"))
@@ -344,8 +344,8 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(Array(moved.asked.keys), ["nouveau/l#3"])
         XCTAssertEqual(moved.alsoRight, ["form:nouveau/l#3": ["x"]])
         XCTAssertEqual(try folder.bookIds(), ["nouveau"])
-        XCTAssertEqual(try folder.choices("nouveau").rejected, ["a#1"])
-        XCTAssertEqual(try folder.choices("nouveau").reserved, ["b#3"])
+        XCTAssertEqual(try folder.choices("nouveau").rejected, ["l#1"])
+        XCTAssertEqual(try folder.choices("nouveau").reserved, ["l#3"])
         try folder.move(from: "absent", to: "nouveau")
     }
 
@@ -390,22 +390,72 @@ final class StudyKitTests: XCTestCase {
         XCTAssertTrue(now.isCurrent(pages: [0: "a", 1: "b"], hasAnalyzer: true))
         XCTAssertFalse(book(["猫"]).isCurrent(pages: [0: "b"], hasAnalyzer: true))
         XCTAssertEqual(now.following(pages: [0: "z", 1: "a", 2: "b"]).sentences[0].page, 2, "une page ajoutée devant décale le livre")
+        XCTAssertEqual(now.following(pages: [0: "a", 1: "relue"]).sentences.map(\.page), [1, 1, 1], "une page relue reste à sa place")
+        var long = now
+        long.pages = [0: "a", 1: "b", 2: "c"]
+        long.sentences[0].page = 2
+        XCTAssertEqual(long.following(pages: [0: "a", 1: "c"]).sentences.map(\.page), [1], "une page retirée emporte ses phrases")
+        // Un déplacement garde aussi la version contrôlée, même si l'app a déjà lu le nouveau document.
+        try mac.save(StudyBook(id: "autre", title: "T", level: "N5", layout: "x", version: StudyBook.readerVersion, hasWords: true, pages: [0: "z", 1: "a", 2: "b"], lessons: [], sentences: []))
+        try mac.move(from: "livre", to: "autre")
+        XCTAssertEqual(try mac.bookIds(), ["autre"])
+        XCTAssertEqual(try mac.book("autre").control, 1)
+        XCTAssertEqual(try mac.book("autre").sentences.map(\.page), [2, 2, 2])
     }
 
-    func testUnfinishedImportIsTakenUpAgain() throws {
+    /// Un livre s'écrit à côté, puis prend la place de l'ancien : un reste d'écriture interrompue ne compte pas et ne gêne pas la suivante.
+    func testUnfinishedWriteLeavesTheOldBook() throws {
         let mine = StudyFolder(work.appendingPathComponent("a")), other = StudyFolder(work.appendingPathComponent("b"))
-        try mine.save(Self.book(5))
-        let zip = work.appendingPathComponent("base.zip"), out = work.appendingPathComponent("w")
-        try mine.export(to: zip)
-        // Seuls les choix ont eu le temps d'être écrits.
         var choices = StudyChoices()
         choices.rejected = ["l#4"]
-        try other.save(choices, for: "livre")
+        try mine.save(Self.book(5), choices)
+        let zip = work.appendingPathComponent("base.zip"), out = work.appendingPathComponent("w")
+        try mine.export(to: zip)
+        let half = other.root.appendingPathComponent("livres/.en-cours-livre", isDirectory: true)
+        try FileManager.default.createDirectory(at: half, withIntermediateDirectories: true)
+        try Data("{".utf8).write(to: half.appendingPathComponent("livre.json"))
         XCTAssertEqual(try other.bookIds(), [])
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         XCTAssertEqual(try other.add(contentsOf: zip, work: out).added, 1)
         XCTAssertEqual(try other.book("livre").sentences.count, 5)
         XCTAssertEqual(try other.choices("livre").rejected, ["l#4"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: half.path))
+        // Le livre récrit garde les choix et le français déjà là.
+        try other.save(french: ["a": "b"], for: "livre")
+        try other.save(Self.book(6))
+        XCTAssertEqual(try other.choices("livre").rejected, ["l#4"])
+        XCTAssertEqual(try other.book("livre").french, ["a": "b"])
+    }
+
+    /// Une phrase douteuse corrigée ailleurs arrive corrigée : son approbation ne vaut pas pour le texte mal lu.
+    func testImportedCorrectionComesWithItsText() throws {
+        let mac = StudyFolder(work.appendingPathComponent("a")), pad = StudyFolder(work.appendingPathComponent("b"))
+        var fixed = Self.book(3), choices = StudyChoices()
+        let read = fixed.sentences[0].ja
+        fixed.sentences[0].ja = "corrigée"
+        choices.approved = ["l#1"]
+        choices.corrected = ["l#1": .init(original: read, ja: "corrigée", reading: "")]
+        try mac.save(fixed, choices)
+        try pad.save(Self.book(3))
+        let zip = work.appendingPathComponent("base.zip"), folder = work.appendingPathComponent("w")
+        try mac.export(to: zip)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        _ = try pad.add(contentsOf: zip, work: folder, correcting: { ManualReader.applying($1, to: $0, tokens: nil) })
+        XCTAssertEqual(try pad.book("livre").sentences[0].ja, "corrigée")
+        XCTAssertEqual(try pad.choices("livre").approved, ["l#1"])
+        // Déjà juste dans un livre contrôlé : rien à corriger, l'approbation reste.
+        XCTAssertEqual(choices.following(Self.book(3), to: fixed).approved, ["l#1"])
+    }
+
+    func testRenamingMergesBothFollowUps() {
+        var progress = StudyProgress(), seen = StudyProgress.Lesson(), known = StudyProgress.Lesson()
+        (seen.best, seen.outOf, known.known) = (4, 5, true)
+        progress.lessons = ["a/l": seen, "b/l": known]
+        progress.asked = ["a/l#1": Date(timeIntervalSince1970: 5), "b/l#1": Date(timeIntervalSince1970: 9)]
+        let now = progress.renaming("a", to: "b")
+        XCTAssertEqual(now.lessons["b/l"]?.best, 4)
+        XCTAssertEqual(now.lessons["b/l"]?.known, true)
+        XCTAssertEqual(now.asked, ["b/l#1": Date(timeIntervalSince1970: 9)])
     }
 
     func testMoveNeverErasesTheSameFolder() throws {

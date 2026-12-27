@@ -122,7 +122,7 @@ public struct StudyBook: Codable, Identifiable, Sendable {
     /// Change quand la lecture des pages change : les livres sont alors relus.
     public static let readerVersion = 1
 
-    public let id: String
+    public internal(set) var id: String
     public var title: String
     /// N5 à N1, ou vide.
     public let level: String
@@ -178,16 +178,18 @@ public struct StudyChoices: Codable, Equatable, Sendable {
         let now = Dictionary(new.sentences.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), texts = Dictionary(grouping: new.sentences, by: \.ja)
         var renamed: [String: String] = [:], changed: Set<String> = []
         for sentence in old.sentences {
-            let text = corrected[sentence.id]?.original ?? sentence.ja
-            guard now[sentence.id]?.ja != text else { continue }
+            // Corrigée ici, elle peut être telle que lue, ou déjà corrigée dans l'autre livre.
+            let known = [corrected[sentence.id]?.original, sentence.ja, corrected[sentence.id]?.ja].compactMap { $0 }
+            if let text = now[sentence.id]?.ja, known.contains(text) { continue }
             // Dans sa leçon d'abord ; ailleurs, seulement si aucune autre phrase ne porte ce texte.
-            let twins = texts[text] ?? []
+            let twins = known.lazy.compactMap { texts[$0] }.first ?? []
             if let twin = twins.first(where: { $0.lesson == sentence.lesson }) ?? (twins.count == 1 ? twins[0] : nil) { renamed[sentence.id] = twin.id } else { changed.insert(sentence.id) }
         }
         func moved(_ ids: Set<String>) -> Set<String> { Set(ids.map { renamed[$0] ?? $0 }) }
         var out = StudyChoices()
+        // Une phrase gardée le reste même si son texte change : elle n'a jamais été montrée.
         out.reserved = moved(reserved)
-        out.rejected = moved(rejected)
+        out.rejected = moved(rejected.subtracting(changed))
         out.approved = moved(approved.subtracting(changed))
         out.corrected = Dictionary(corrected.filter { !changed.contains($0.key) }.map { (renamed[$0.key] ?? $0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
         return out
@@ -203,11 +205,18 @@ public extension StudyBook {
     /// Le livre contrôlé quand ses pages ont changé : ses leçons, ses phrases et ses mots suivent celles qui ont bougé.
     func following(pages now: [Int: String]) -> StudyBook {
         let places = Dictionary(grouping: now.keys, by: { now[$0] }).filter { $0.value.count == 1 }
-        func place(_ page: Int) -> Int { pages[page].flatMap { places[$0]?.first } ?? page }
+        let found = pages.compactMapValues { places[$0]?.first }, taken = Set(found.values)
+        /// `nil` : la page a été retirée du document.
+        func place(_ page: Int) -> Int? {
+            if let new = found[page] { return new }
+            // Relue depuis : à la même distance de la page connue la plus proche. Une autre page connue y est déjà : celle-ci n'existe plus.
+            let near = found.min { (abs($0.key - page), $0.key) < (abs($1.key - page), $1.key) }, new = near.map { page + $0.value - $0.key } ?? page
+            return new < 0 || taken.contains(new) ? nil : new
+        }
         var book = self
-        for index in book.lessons.indices { book.lessons[index].page = place(book.lessons[index].page) }
-        for index in book.sentences.indices { book.sentences[index].page = place(book.sentences[index].page) }
-        for index in book.entries.indices { book.entries[index].page = place(book.entries[index].page) }
+        book.lessons = lessons.map { var lesson = $0; lesson.page = place(lesson.page) ?? lesson.page; return lesson }
+        book.sentences = sentences.compactMap { sentence in place(sentence.page).map { var sentence = sentence; sentence.page = $0; return sentence } }
+        book.entries = entries.compactMap { entry in place(entry.page).map { var entry = entry; entry.page = $0; return entry } }
         book.pages = now
         return book
     }
@@ -226,9 +235,9 @@ public extension StudyBook {
     /// reste, même si la leçon perd des phrases ; une phrase écartée est remplacée.
     func reserving(_ choices: StudyChoices) -> StudyChoices {
         var choices = choices
-        choices.reserved.subtract(choices.rejected)
         // La même phrase imprimée deux fois resterait visible à son autre place.
         let copies = Dictionary(grouping: sentences, by: \.ja).mapValues(\.count)
+        choices.reserved.subtract(choices.rejected.union(sentences.filter { copies[$0.ja] != 1 }.map(\.id)))
         for (_, all) in Dictionary(grouping: sentences, by: \.lesson) {
             let usable = all.filter { isUsable($0, choices) }
             let wanted = usable.count >= 7 ? 2 : usable.count >= 4 ? 1 : 0

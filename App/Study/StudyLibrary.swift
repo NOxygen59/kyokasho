@@ -115,8 +115,10 @@ final class StudyLibrary: ObservableObject {
     private var last: Task<Void, Never>?
     /// Le suivi change aussi sur le disque (import, livre renommé) : il attend en mémoire, puis les deux sont réunis.
     private var isProgressHeld = false
+    /// « Je connais déjà » touché pendant ce temps : ce dernier choix l'emporte sur les deux.
+    private var toggled = StudyProgress()
     /// Les dernières réponses de l'examen ne sont qu'en mémoire.
-    private var isDraftUnsaved = false
+    @Published private(set) var isDraftUnsaved = false
     private var refreshing: Task<Void, Never>?
     /// Date du dossier de lectures IA de chaque livre à son dernier contrôle : un livre inchangé n'est pas rouvert.
     private var checked: [String: Date] = [:]
@@ -163,6 +165,7 @@ final class StudyLibrary: ObservableObject {
         do {
             let disk = try Self.folder.progress()
             progress = adapting.map { disk.merging($0(progress)) } ?? disk
+            for (id, lesson) in adapting?(toggled).lessons ?? [:] { progress.lessons[id, default: .init()].known = lesson.known }
         } catch {
             damaged.insert(Self.progressFile)
             Diagnostics.failure("etude_suivi_lecture", zone: .revision, error: error, documentId: nil, once: true)
@@ -245,8 +248,11 @@ final class StudyLibrary: ObservableObject {
         if var kept, kept.control > 0, kept.pages != now {
             kept = kept.following(pages: now)
             kept.title = title
-            try folder.save(kept)
-            return (date, (kept, try folder.choices(id)))
+            let choices = kept.reserving(try folder.choices(id))
+            try folder.save(kept, choices)
+            // Ses phrases ont changé de page : le masque aussi, avant que la liste ne se refasse.
+            ReservedSentences.shared.set(ReservedText(kept, choices), for: id)
+            return (date, (kept, choices))
         }
         if var kept, kept.isCurrent(pages: now, hasAnalyzer: analyzer != nil) {
             guard kept.title != title else { return (date, nil) }
@@ -260,10 +266,10 @@ final class StudyLibrary: ObservableObject {
             let read = try ManualReader.read(id: id, title: title, pages: pages, tokens: analyzer.map { $0.tokens })
             var choices = try folder.choices(id)
             if let kept { choices = choices.following(kept, to: read) }
-            let book = ManualReader.applying(choices, to: read, tokens: analyzer.map { $0.tokens })
+            var book = ManualReader.applying(choices, to: read, tokens: analyzer.map { $0.tokens })
+            book.french = try folder.french(id)
             choices = book.reserving(choices)
-            try folder.save(choices, for: id)
-            try folder.save(book)
+            try folder.save(book, choices)
             ReservedSentences.shared.set(ReservedText(book, choices), for: id)
             _ = journey.succeed("etude_livre")
             return (date, (book, choices))
@@ -275,15 +281,18 @@ final class StudyLibrary: ObservableObject {
 
     /// Le document a changé d'identifiant (pages ajoutées ou retirées) : son livre, ses choix et son suivi le suivent.
     func move(from old: String, to new: String) {
+        let analyzer = MorphologyService.shared.mecab
         _ = enqueue {
             self.isProgressHeld = true
-            do { try await Task.detached(priority: .userInitiated) { try Self.folder.move(from: old, to: new) }.value } catch { Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: new) }
+            do { try await Task.detached(priority: .userInitiated) { try Self.folder.move(from: old, to: new, correcting: Self.correcting(analyzer)) }.value } catch { Diagnostics.failure("etude_deplacement", zone: .revision, error: error, documentId: new) }
             self.checked[old] = nil
             self.checked[new] = nil
             await self.readFolder { $0.renaming(old, to: new) }
             self.releaseProgress()
         }
     }
+
+    private nonisolated static func correcting(_ analyzer: MeCab?) -> StudyFolder.Correcting { { ManualReader.applying($1, to: $0, tokens: analyzer.map { $0.tokens }) } }
 
     // MARK: - Leçons
 
@@ -337,6 +346,7 @@ final class StudyLibrary: ObservableObject {
     func toggleKnown(_ item: StudyItem, _ grammar: GrammarModel) {
         let known = !isKnown(item, grammar)
         update { $0.lessons[item.id, default: .init()].known = known }
+        if isProgressHeld { toggled.lessons[item.id, default: .init()].known = known }
         for point in item.points where grammar.known.contains(point.id) != known { grammar.toggleKnown(point.id) }
     }
 
@@ -355,7 +365,7 @@ final class StudyLibrary: ObservableObject {
     }
 
     private func releaseProgress() {
-        isProgressHeld = false
+        (isProgressHeld, toggled) = (false, StudyProgress())
         update { _ in }
     }
 
@@ -489,8 +499,7 @@ final class StudyLibrary: ObservableObject {
         }
         choices = changed.books[place].reserving(choices)
         do {
-            try Self.folder.save(choices, for: id)
-            if case .corrected = verdict { try Self.folder.save(changed.books[place]) }
+            if case .corrected = verdict { try Self.folder.save(changed.books[place], choices) } else { try Self.folder.save(choices, for: id) }
         } catch {
             Diagnostics.failure("etude_choix_ecriture", zone: .revision, error: error, documentId: id)
             return false
@@ -548,7 +557,7 @@ final class StudyLibrary: ObservableObject {
                     defer { if isScoped { archive.stopAccessingSecurityScopedResource() } }
                     let work = try Self.temporaryFolder()
                     defer { Self.erase(work) }
-                    return try Self.folder.add(contentsOf: archive, work: work, correcting: { ManualReader.applying($1, to: $0, tokens: analyzer.map { $0.tokens }) }) { Diagnostics.failure("etude_examens_lecture", zone: .revision, error: $0, documentId: nil, once: true) }
+                    return try Self.folder.add(contentsOf: archive, work: work, correcting: Self.correcting(analyzer)) { Diagnostics.failure("etude_examens_lecture", zone: .revision, error: $0, documentId: nil, once: true) }
                 }.result
                 // Même interrompu, l'import a pu ajouter des livres.
                 self.checked = [:]
