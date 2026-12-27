@@ -8,6 +8,9 @@ import MorphologyKit
 public struct GrammarPoint: Codable, Identifiable, Hashable, Sendable {
     public struct Example: Codable, Hashable, Sendable {
         public let ja, fr: String
+        /// Début et fin de la tournure, en caractères, quand la fiche les donne ; sinon l'app la retrouve par ses motifs.
+        private let mark: [Int]?
+        public var marked: Range<Int>? { mark.flatMap { $0.count == 2 && $0[0] >= 0 && $0[0] < $0[1] && $0[1] <= ja.count ? $0[0]..<$0[1] : nil } }
     }
 
     public let id: String
@@ -26,6 +29,9 @@ public struct GrammarPoint: Codable, Identifiable, Hashable, Sendable {
     let avoided: [String]
     /// Faux pour une fiche qui se lit sans être cherchée dans les livres (deux sens écrits pareil).
     public var isSearched: Bool { !patterns.isEmpty }
+    static let translatedPrefix = "nj-"
+    /// Fiche traduite et adaptée de la base du NINJAL : sa licence demande de le dire.
+    public var isTranslated: Bool { id.hasPrefix(Self.translatedPrefix) }
 }
 
 /// Le recueil embarqué et son repérage.
@@ -38,8 +44,16 @@ public struct GrammarBook: Sendable {
     }
 
     public static let levels = ["N5", "N4", "N3", "N2", "N1"]
-    /// Une fiche mal écrite est arrêtée par les tests ; le recueil fait partie de l'app.
-    public static let shared = GrammarBook(points: Self.load())
+    /// Le recueil écrit pour l'app, puis les fiches traduites du NINJAL. Celles-ci sont rangées dans le paquet par `build_ipa.sh`, jamais
+    /// dans le dépôt : sans elles, `loadError` reste vide et le recueil est plus court ; illisibles, l'app le signale.
+    public static let shared = GrammarBook(points: Self.load() + translated.points)
+    public static var loadError: Error? { translated.error }
+    private static let translated: (points: [GrammarPoint], error: Error?) = {
+        guard let url = Bundle.main.url(forResource: "fiches-ninjal", withExtension: "json") else { return ([], nil) }
+        do { return (try read(Data(contentsOf: url)), nil) } catch { return ([], error) }
+    }()
+
+    static func read(_ data: Data) throws -> [GrammarPoint] { try JSONDecoder().decode([GrammarPoint].self, from: data) }
 
     public let points: [GrammarPoint]
     private let byId: [String: GrammarPoint]
@@ -53,7 +67,7 @@ public struct GrammarBook: Sendable {
 
     private static func load() -> [GrammarPoint] {
         guard let url = Bundle.module.url(forResource: "points", withExtension: "json"), let data = try? Data(contentsOf: url) else { return [] }
-        return (try? JSONDecoder().decode([GrammarPoint].self, from: data)) ?? []
+        return (try? read(data)) ?? []
     }
 
     public func point(_ id: String) -> GrammarPoint? { byId[id] }

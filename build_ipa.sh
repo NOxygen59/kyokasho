@@ -71,9 +71,11 @@ LEXIQUE="${KYOKASHO_LEXIQUE:-$ROOT/../dictionnaires-construits/lexique-interieur
 python3 "$ROOT/tools/copy_bundled_lexicons.py" --source "${LEXIQUE:h}" \
   --french "$LEXIQUE" --app "$BUILD/Payload/Kyokasho.app" --platform ios \
   --expected "$(<"$ROOT/packaging/lexique-attendu.txt")"
-# Explications officielles des fiches de grammaire (NINJAL, CC BY 4.0) : même règle, l'archive reste hors du dépôt.
+# Explications officielles et fiches traduites (NINJAL, CC BY 4.0) : même règle, les deux fichiers restent hors du dépôt.
+NINJAL="${KYOKASHO_NINJAL:-$ROOT/../dictionnaires-construits/grammaire-ninjal}"
 python3 "$ROOT/tools/build_official_grammar.py" --links "$ROOT/packaging/grammaire-officielle-liens.json" \
-  --source "${KYOKASHO_NINJAL:-$ROOT/../dictionnaires-construits/grammaire-ninjal/nihongo_bunkei_database20260126.zip}" \
+  --source "$NINJAL/nihongo_bunkei_database20260126.zip" \
+  --points "$NINJAL/fiches-ninjal.json" --points-sha256 "$(<"$ROOT/packaging/grammaire-fiches-attendues.txt")" \
   --out "$BUILD/Payload/Kyokasho.app/grammaire-ninjal.json"
 
 # Pas de chinois sur iPad (décision de NOxygen59, 04/11/2026) : le catalogue commun le produit, le paquet le retire.

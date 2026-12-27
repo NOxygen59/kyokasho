@@ -1,6 +1,116 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "L'app ne sait pas repérer cette tournure de façon sûre : elle ne la cherche pas dans tes livres.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'app ne sait pas repérer cette tournure de façon sûre : elle ne la cherche pas dans tes livres."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app cannot spot this pattern reliably, so it does not look for it in your books."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 无法可靠地识别这个句型，因此不会在你的书中查找。"
+          }
+        }
+      }
+    },
+    "Fiche traduite et adaptée en français par une IA, d'après la base 日本語文型データベース de Pardeshi et Sunakawa (NINJAL).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fiche traduite et adaptée en français par une IA, d'après la base 日本語文型データベース de Pardeshi et Sunakawa (NINJAL)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entry translated and adapted into French by an AI, from the 日本語文型データベース database by Pardeshi and Sunakawa (NINJAL)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本条由 AI 根据 Pardeshi 与 Sunakawa（NINJAL）的「日本語文型データベース」翻译并改编为法语。"
+          }
+        }
+      }
+    },
+    "Extraits de la base 日本語文型データベース de Pardeshi et Sunakawa (NINJAL).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extraits de la base 日本語文型データベース de Pardeshi et Sunakawa (NINJAL)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excerpts from the 日本語文型データベース database by Pardeshi and Sunakawa (NINJAL)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摘自 Pardeshi 与 Sunakawa（NINJAL）的「日本語文型データベース」。"
+          }
+        }
+      }
+    },
+    "Voir la source": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir la source"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See the source"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看来源"
+          }
+        }
+      }
+    },
+    "Licence CC BY 4.0": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licence CC BY 4.0"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC BY 4.0 licence"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CC BY 4.0 许可"
+          }
+        }
+      }
+    },
     "Grammaire : « Explication officielle » en bas de 234 fiches, en japonais avec furigana, tirée de la base du NINJAL. Tu peux la faire traduire par l'IA.": {
       "localizations": {
         "fr": {
@@ -415,28 +525,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "V：动词 · i-A：い形容词 · na-A：な形容词 · N：名词"
-          }
-        }
-      }
-    },
-    "Source : 日本語文型データベース, Pardeshi et Sunakawa, NINJAL, CC BY 4.0 (extraits).": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Source : 日本語文型データベース, Pardeshi et Sunakawa, NINJAL, CC BY 4.0 (extraits)."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Source: 日本語文型データベース, Pardeshi and Sunakawa, NINJAL, CC BY 4.0 (excerpts)."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "来源：日本語文型データベース，Pardeshi 与 Sunakawa，NINJAL，CC BY 4.0（节选）。"
           }
         }
       }
@@ -1251,28 +1339,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "约 %@"
-          }
-        }
-      }
-    },
-    "Deux sens s'écrivent pareil : l'app ne cherche pas cette tournure dans tes livres.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deux sens s'écrivent pareil : l'app ne cherche pas cette tournure dans tes livres."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Two meanings are written the same way: the app does not look for this pattern in your books."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "两种意思写法相同：应用不会在你的书中查找这个句型。"
           }
         }
       }

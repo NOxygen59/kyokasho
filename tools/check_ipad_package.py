@@ -15,8 +15,9 @@ def problems(app):
     for name in ("lexique-interieur.zip", "lexique-interieur-en.zip"):
         if not (app / name).is_file():
             found.append(f"Lexique absent : {name}")
-    if not (app / "grammaire-ninjal.json").is_file():
-        found.append("Explications de grammaire absentes : grammaire-ninjal.json")
+    for name in ("grammaire-ninjal.json", "fiches-ninjal.json"):
+        if not (app / name).is_file():
+            found.append(f"Grammaire absente : {name}")
     with (app / "Info.plist").open("rb") as source:
         info = plistlib.load(source)
     if "zh-Hans" in info.get("CFBundleLocalizations", []):

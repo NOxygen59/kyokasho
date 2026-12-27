@@ -19,6 +19,7 @@ class CheckIPadPackageTests(unittest.TestCase):
         (app / "lexique-interieur.zip").touch()
         (app / "lexique-interieur-en.zip").touch()
         (app / "grammaire-ninjal.json").touch()
+        (app / "fiches-ninjal.json").touch()
         with (app / "Info.plist").open("wb") as target:
             plistlib.dump({"CFBundleLocalizations": ["fr", "en"]}, target)
         return app

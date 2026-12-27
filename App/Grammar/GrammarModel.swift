@@ -53,6 +53,10 @@ final class GrammarModel: ObservableObject {
         }
     }()
 
+    private init() {
+        if let error = GrammarBook.loadError { Diagnostics.failure("grammaire_fiches_lecture", zone: .dictionnaire, error: error, documentId: nil, once: true) }
+    }
+
     private static let knownKey = "grammar.known", flaggedKey = "grammar.flagged"
     private var translation: Task<Void, Never>?
     private struct PageKey: Hashable, Sendable { let document: String, page: Int }
@@ -241,7 +245,7 @@ final class GrammarModel: ObservableObject {
             }
             var sentences: [GrammarCard.Sentence] = []
             for example in point.examples {
-                sentences.append(.init(ja: await Self.cardSentence(example.ja, Self.mark(point.id, in: example.ja), dictionary), translation: GrammarCard.escape(example.fr)))
+                sentences.append(.init(ja: await Self.cardSentence(example.ja, example.marked ?? Self.mark(point.id, in: example.ja), dictionary), translation: GrammarCard.escape(example.fr)))
             }
             let fields = GrammarCard.fields(title: point.title, meaning: point.meaning, construction: point.construction,
                                             explanation: point.explanation, trap: point.trap, sentences: sentences)

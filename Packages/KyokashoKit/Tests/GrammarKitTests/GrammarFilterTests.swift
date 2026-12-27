@@ -45,4 +45,10 @@ final class GrammarFilterTests: XCTestCase {
         XCTAssertEqual(kana.count, points.count)
         XCTAssertLessThan(kana.firstIndex(of: "ga-mais")!, kana.firstIndex(of: "gachi")!, "« mais » est une note, pas une lecture")
     }
+
+    func testIdentifiersReadAsKana() {
+        for (id, kana) in ["te-kudasai": "てください", "ga-mais": "が", "nj-tara-ta-2": "たらた", "nj-ikannikakawarazu": "いかんにかかわらず"] {
+            XCTAssertEqual(GrammarFilter.reading(id), kana, id)
+        }
+    }
 }

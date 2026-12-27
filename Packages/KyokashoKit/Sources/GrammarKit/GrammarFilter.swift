@@ -43,13 +43,17 @@ public struct GrammarFilter: Hashable, Sendable {
     }
 
     /// L'identifiant est la lecture en lettres latines (`te-kudasai`) : il donne l'ordre あいうえお sans champ de plus.
-    /// Un mot français en fin d'identifiant distingue deux emplois (`ga-mais`) : il ne se lit pas.
+    /// Un mot français ou un numéro en fin d'identifiant distingue deux emplois (`ga-mais`, `nj-tara-2`) : il ne se lit pas.
     private static let kanaRanks: [String: Int] = {
-        let notes: Set<Substring> = ["cours", "etat", "mais", "but", "interdit", "indirect", "cause", "critique", "regle"]
-        let kana = GrammarBook.shared.points.map { point in
-            (id: point.id, reading: point.id.split(separator: "-").filter { !notes.contains($0) }.joined().applyingTransform(.latinToHiragana, reverse: false) ?? point.id)
-        }
+        let kana = GrammarBook.shared.points.map { (id: $0.id, reading: reading($0.id)) }
         let sorted = kana.sorted { $0.reading.compare($1.reading, locale: Locale(identifier: "ja_JP")) == .orderedAscending }
         return Dictionary(uniqueKeysWithValues: sorted.enumerated().map { ($1.id, $0) })
     }()
+
+    static func reading(_ id: String) -> String {
+        let notes: Set<Substring> = ["nj", "cours", "etat", "mais", "but", "interdit", "indirect", "cause", "critique", "regle"]
+        // « nn » est ん devant な, に, ぬ, ね ou の ; sans l'apostrophe, il serait lu っ.
+        let latin = id.split(separator: "-").filter { !notes.contains($0) && Int($0) == nil }.joined().replacingOccurrences(of: "nn", with: "n'n")
+        return latin.applyingTransform(.latinToHiragana, reverse: false) ?? id
+    }
 }

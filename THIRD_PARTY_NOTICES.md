@@ -162,6 +162,7 @@ PERFORMANCE OF THIS SOFTWARE.
 
 - Prashant Pardeshi et Yuriko Sunakawa, NINJAL, version 2026.01 : <https://doi.org/10.15084/0002000610>
 - Licence : [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- Usage : contrôle des fiches de grammaire de l'app, dont les remarques ont été reformulées en français, et « Explication officielle »
-  de 234 fiches. L'app contient des extraits : sens, remarques, constructions et trois exemples au plus par construction, sans les
+- Modifications : 586 fiches de l'app sont des sens de cette base **traduits et adaptés en français** par une IA (exemples compris).
+- Usage : ces fiches, le contrôle des autres, dont les remarques ont été reformulées en français, et « Explication officielle »
+  de 826 fiches. L'app contient des extraits : sens, remarques, constructions et trois exemples au plus par construction, sans les
   lectures ni la mise en forme d'origine. La base n'est pas dans le dépôt : `tools/build_official_grammar.py` la lit au moment de construire l'app.

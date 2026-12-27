@@ -44,16 +44,16 @@ struct GrammarPointView: View {
             }
             Text(verbatim: point.meaning).font(Atelier.font(19)).foregroundStyle(Atelier.textPrimary).padding(.top, 2)
             if let sighting { book(sighting) } else if !point.isSearched {
-                note(String(localized: "Deux sens s'écrivent pareil : l'app ne cherche pas cette tournure dans tes livres."))
+                note(String(localized: "L'app ne sait pas repérer cette tournure de façon sûre : elle ne la cherche pas dans tes livres."))
             }
             section(String(localized: "Construction")) { tag(point.construction) }
             section(String(localized: "Explication")) { text(point.explanation) }
-            section(String(localized: "Piège")) { text(point.trap) }
+            if !point.trap.isEmpty { section(String(localized: "Piège")) { text(point.trap) } }
             section(String(localized: "Exemples")) {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(point.examples, id: \.ja) { example in
                         VStack(alignment: .leading, spacing: 0) {
-                            japanese(example.ja, GrammarModel.mark(point.id, in: example.ja))
+                            japanese(example.ja, example.marked ?? GrammarModel.mark(point.id, in: example.ja))
                             Text(verbatim: example.fr).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary)
                         }
                     }
@@ -73,6 +73,7 @@ struct GrammarPointView: View {
                 }
             }
             official
+            if point.isTranslated { credits }
             buttons.padding(.top, 22)
             if let error { note(error) }
         }
@@ -163,10 +164,21 @@ struct GrammarPointView: View {
                     link(showsAllExamples ? String(localized: "Voir moins d'exemples") : String(localized: "Voir les autres exemples")) { showsAllExamples.toggle() }
                 }
                 note(String(localized: "V : verbe · i-A : adjectif en い · na-A : adjectif en な · N : nom"))
-                Link(destination: URL(string: "https://doi.org/10.15084/0002000610")!) {
-                    note(String(localized: "Source : 日本語文型データベース, Pardeshi et Sunakawa, NINJAL, CC BY 4.0 (extraits).")).underline().multilineTextAlignment(.leading)
-                }
+                if !point.isTranslated { credits }
             }
+        }
+    }
+
+    /// Mention demandée par la licence CC BY 4.0 : auteurs, source, licence et ce qui a été changé.
+    private var credits: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            note(point.isTranslated ? String(localized: "Fiche traduite et adaptée en français par une IA, d'après la base 日本語文型データベース de Pardeshi et Sunakawa (NINJAL).")
+                                    : String(localized: "Extraits de la base 日本語文型データベース de Pardeshi et Sunakawa (NINJAL)."))
+            HStack(spacing: 18) {
+                Link("Voir la source", destination: URL(string: "https://doi.org/10.15084/0002000610")!)
+                Link("Licence CC BY 4.0", destination: URL(string: "https://creativecommons.org/licenses/by/4.0/deed.fr")!)
+            }
+            .font(Atelier.font(14, weight: .semibold)).foregroundStyle(Atelier.Tint.japanese).frame(minHeight: 44)
         }
     }
 

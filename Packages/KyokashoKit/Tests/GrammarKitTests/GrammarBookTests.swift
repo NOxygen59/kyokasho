@@ -57,6 +57,44 @@ final class GrammarBookTests: XCTestCase {
         XCTAssertEqual(Set(published).subtracting(points.map(\.id)), [])
     }
 
+    func testTranslatedEntriesCarryTheirMark() throws {
+        let entry = { (mark: String) in
+            Data("""
+                [{"id":"nj-okageka","title":"〜おかげか","level":"N2","meaning":"grâce à","construction":"c","explanation":"e","trap":"","close":[],
+                "examples":[{"ja":"薬のおかげか治った。","fr":"f"\(mark)}],"patterns":[],"avoided":[]}]
+                """.utf8)
+        }
+        let point = try XCTUnwrap(GrammarBook.read(entry(#","mark":[2,6]"#)).first)
+        XCTAssertTrue(point.isTranslated)
+        XCTAssertFalse(point.isSearched)
+        XCTAssertEqual(point.examples[0].marked, 2..<6)
+        for bad in ["", #","mark":[6,2]"#, #","mark":[2]"#, #","mark":[2,60]"#] { XCTAssertNil(try GrammarBook.read(entry(bad))[0].examples[0].marked, bad) }
+        XCTAssertFalse(points.contains(where: \.isTranslated), "les fiches traduites ne sont pas dans le dépôt")
+        XCTAssertNil(GrammarBook.loadError)
+    }
+
+    /// Fiches traduites du NINJAL, hors du dépôt : `KYOKASHO_FICHES` donne leur fichier.
+    func testTranslatedEntriesAreCompleteAndFound() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let path = environment["KYOKASHO_FICHES"] else { throw XCTSkip("fiches traduites absentes") }
+        let translated = try GrammarBook.read(Data(contentsOf: URL(fileURLWithPath: path)))
+        let book = GrammarBook(points: points + translated)
+        XCTAssertEqual(Set(book.points.map(\.id)).count, points.count + translated.count, "identifiants uniques")
+        for point in translated {
+            XCTAssertTrue(point.isTranslated && GrammarBook.levels.contains(point.level), point.id)
+            XCTAssertFalse([point.title, point.meaning, point.construction, point.explanation].contains(""), point.id)
+            XCTAssertGreaterThanOrEqual(point.examples.count, 2, point.id)
+            for example in point.examples { XCTAssertNotNil(example.marked, "\(point.id) : \(example.ja)"); XCTAssertFalse(example.fr.isEmpty, point.id) }
+            for pattern in point.patterns { XCTAssertNotNil(GrammarPattern(pattern), "\(point.id) : \(pattern)") }
+        }
+        guard let unidic = environment["KYOKASHO_UNIDIC"] else { return }
+        let mecab = try MeCab(dictionary: URL(fileURLWithPath: unidic))
+        for point in translated where point.isSearched {
+            let found = point.examples.filter { example in book.matches(in: example.ja, mecab.tokens).contains { $0.point == point.id } }
+            XCTAssertFalse(found.isEmpty, "\(point.id) : aucun de ses exemples n'est trouvé")
+        }
+    }
+
     func testPatternsRejectWhatTheyCannotRead() {
         for bad in ["", "{動詞", "(て", "!て", "(て)", "て}"] { XCTAssertNil(GrammarPattern(bad), bad) }
     }

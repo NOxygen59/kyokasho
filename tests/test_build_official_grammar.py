@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-from build_official_grammar import build, form  # noqa: E402
+from build_official_grammar import build, form, translated  # noqa: E402
 
 XML = """<Entry><SentencePattern>～おかげで</SentencePattern>
 <Sense><Usage>autre</Usage></Sense>
@@ -40,8 +40,28 @@ class BuildOfficialGrammarTests(unittest.TestCase):
     def test_links_only_name_existing_points(self):
         points = {p["id"] for p in json.loads((ROOT / "Packages/KyokashoKit/Sources/GrammarKit/Resources/points.json").read_text())}
         links = json.loads((ROOT / "packaging/grammaire-officielle-liens.json").read_text())
-        self.assertLessEqual(set(links), points)
-        self.assertTrue(all(1 <= len(v) <= 3 for v in links.values()))
+        ours = {point for point in links if not point.startswith("nj-")}
+        self.assertLessEqual(ours, points)
+        self.assertTrue(all(1 <= len(links[point]) <= 5 for point in ours))
+
+    def test_translated_identifiers_never_change(self):
+        """Des cartes de révision s'y rattachent. En ajouter change l'empreinte : vérifier alors qu'aucune ligne n'a disparu."""
+        links = json.loads((ROOT / "packaging/grammaire-officielle-liens.json").read_text())
+        lines = sorted(f"{point} {refs[0]}" for point, refs in links.items() if point.startswith("nj-"))
+        self.assertEqual(len(lines), 586)
+        self.assertTrue(all(len(refs) == 1 for point, refs in links.items() if point.startswith("nj-")))
+        self.assertEqual(hashlib.sha256("\n".join(lines).encode()).hexdigest(), "9422281b0bf882297a660189cc09f32b3cd5de444674c2ca9309339615a4c457")
+
+    def test_translated_entries_must_be_the_reviewed_ones(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "f.json"
+            path.write_text('[{"id": "nj-a"}]')
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(translated(path, {"nj-a": [], "tai": []}, digest), path.read_bytes())
+            with self.assertRaises(ValueError):
+                translated(path, {"nj-a": []}, "autre")
+            with self.assertRaises(ValueError):
+                translated(path, {"nj-a": [], "nj-b": []}, digest)
 
     def test_package_carries_it(self):
         self.assertIn("tools/build_official_grammar.py", (ROOT / "build_ipa.sh").read_text())
