@@ -591,6 +591,17 @@ final class VocabularyPagesTests: XCTestCase {
         XCTAssertEqual(read("<table><tr><td>1</td><td>よくする</td><td>よくします。</td></tr></table>")[0].word, "よくする")
     }
 
+    /// Un mot nom et adjectif, un mot sur deux lignes, et la marque de l'emploi après chaque phrase.
+    func testTwoKindsAndTwoLines() {
+        let entries = read("<table><tr><td>1</td><td>静か〈な〉<br>しず</td><td>静かが好きだ。(名)<br>しず す<br>静かな町だ。（ナ形）<br>しず ま2ち</td></tr><tr><td>名<br>大形</td><td>quiet</td><td>I like quiet.</td></tr>"
+            + "<tr><td>2</td><td>(水が<br>みず<br>こぼれる</td><td>水がこぼれた。</td></tr><tr><td>動</td><td>to spill</td><td>The water spilled.</td></tr>"
+            + "<tr><td>3</td><td>これから<br>でかけます</td><td>これから でかけます。</td></tr><tr><td></td><td>I am going out</td><td>I am going out now.</td></tr></table>")
+        XCTAssertEqual(entries.map(\.word), ["静か〈な〉", "(水が こぼれる", "これから でかけます"])
+        XCTAssertEqual(entries.map(\.meaning), ["quiet", "to spill", "I am going out"])
+        XCTAssertEqual(entries[0].ja, "静かが好きだ。静かな町だ。")
+        XCTAssertEqual(entries[1].furigana, "みず")
+    }
+
     /// « 9 » lu pour 3, puis un numéro répété : chacun reprend sa place, sans décaler la suite.
     func testNumbersFollowEachOther() {
         let rows = zip([1, 2, 9, 4, 4, 5], ["ア", "イ", "ウ", "エ", "オ", "カ"]).map { "<tr><td>\($0)</td><td>\($1)ん</td><td>\($1)んです。</td></tr>" }.joined()

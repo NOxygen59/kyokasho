@@ -110,7 +110,8 @@ enum VocabularyPages {
                 var cells = row
                 if head.isEmpty || VocabularyPages.numbered(head)?.1.isEmpty == true { cells.removeFirst() } else if let (kind, rest) = VocabularyPages.kind(first[0]) {
                     entries[last].kind = kind
-                    let left = (rest.isEmpty ? [] : [rest]) + first.dropFirst()
+                    // « 名 », puis « ナ形 » dessous : le mot a deux emplois, et un seul sens imprimé à côté.
+                    let left = ([rest] + first.dropFirst()).filter { !$0.isEmpty && VocabularyPages.kind($0)?.rest.isEmpty != true }
                     if left.isEmpty { cells.removeFirst() } else { cells[0] = left }
                 }
                 entries[last].meaning = cells.first.map(VocabularyPages.english) ?? ""
@@ -181,6 +182,13 @@ enum VocabularyPages {
 
         private mutating func setWord(_ lines: [String], _ place: Int) {
             // « 勉強くする) » : l'IA lit く pour 〈.
+            var lines = lines
+            // Un mot sur deux lignes : « (会社が », sa lecture, puis « つぶれる » ; ou « これから » puis « おせわに なります », sans kanji à lire.
+            if let first = lines.first, let last = lines.lastIndex(where: LessonPages.hasJapanese), last > 0 {
+                if first.hasPrefix("("), !first.dropLast().contains(")") { lines[0] += " " + lines.remove(at: last) } else if !first.contains(where: ReadingCheck.isKanji), lines[last].range(of: "[/／]", options: .regularExpression) == nil {
+                    lines = [lines[0...last].filter(LessonPages.hasJapanese).joined(separator: " ")] + lines[(last + 1)...]
+                }
+            }
             entries[place].word = (lines.first?.trimmingCharacters(in: CharacterSet(charactersIn: "☐□ ")) ?? "").replacingOccurrences(of: "(?<=[\\u3041-\\u9FFF]{3}|[\\u3400-\\u9FFF]{2})[く<＜]する[〉>＞)）]?$", with: "〈する〉", options: .regularExpression)
             entries[place].furigana = lines.dropFirst().filter { $0.unicodeScalars.contains(where: ReadingCheck.isKana) }.joined(separator: " ")
         }
@@ -224,12 +232,16 @@ enum VocabularyPages {
     /// La phrase, et les furigana imprimés sous ses kanjis, que l'IA a lus sur la ligne suivante ou collés à la fin.
     static func sentence(_ lines: [String]) -> (ja: String, furigana: String) {
         var ja = "", furigana: [String] = []
-        for line in lines where LessonPages.hasJapanese(line) && !isNeighbour(line) {
-            let isReading = !ja.isEmpty && line.unicodeScalars.allSatisfy { ReadingCheck.isKana($0) || $0 == " " || $0 == "　" }
+        for raw in lines where LessonPages.hasJapanese(raw) && !isNeighbour(raw) {
+            // « …進んだ。(名) » : l'emploi du mot, pas la phrase.
+            let line = raw.replacingOccurrences(of: "\\s*[（(]\\s*(?:名|動|副|自|他|感|接続?|[イナ才大]\\s*形)\\s*[)）]", with: "", options: .regularExpression)
+            // Après une phrase finie, une ligne sans kanji ni ponctuation est sa lecture, même abîmée (« このうり2くしけん »).
+            let isReading = !ja.isEmpty && (line.unicodeScalars.allSatisfy { ReadingCheck.isKana($0) || $0 == " " || $0 == "　" }
+                || ja.last.map { "。？！」".contains($0) } == true && !line.contains { ReadingCheck.isKanji($0) || "。？！「」、".contains($0) })
             if isReading { furigana.append(line); continue }
             // « …広いです。いま まえ ひろ » : ce qui suit la dernière phrase est sa lecture.
             if let end = line.lastIndex(where: { "。？！」".contains($0) }), case let rest = line[line.index(after: end)...], !rest.isEmpty,
-               rest.unicodeScalars.allSatisfy({ ReadingCheck.isKana($0) || $0 == " " || $0 == "　" }) {
+               LessonPages.hasJapanese(String(rest)), !rest.contains(where: ReadingCheck.isKanji) {
                 ja += line[...end]
                 furigana.append(String(rest))
             } else { ja += line }
@@ -272,10 +284,10 @@ enum VocabularyPages {
     }
     private static let onset = "ngh|ng|nh|ch|gh|kh|ph|qu|th|tr|b|c|d|g|h|k|l|m|n|p|r|s|t|v|x"
 
-    /// « 名 », « イ形 » : la catégorie, et ce qui la suit dans la même case. L'IA confond 副 avec 客, ナ形 avec 才形.
+    /// « 名 », « イ形 » : la catégorie, et ce qui la suit dans la même case. L'IA confond 副 avec 客, ナ形 avec 才形 ou 大形.
     static func kind(_ text: String) -> (kind: String, rest: String)? {
-        guard let match = text.range(of: "^(?:名|動|副|客|[イナ才]?\\s*形|連体?|接続?|感|句|他|自)(?:[・、,/ ]*(?:名|動|副|[イナ才]?形))?(?![\\u3041-\\u30FC\\u3400-\\u9FFF])", options: .regularExpression) else { return nil }
-        let kind = text[match].filter { !$0.isWhitespace }.replacingOccurrences(of: "客", with: "副").replacingOccurrences(of: "才", with: "ナ")
+        guard let match = text.range(of: "^(?:名|動|副|客|[イナ才大]?\\s*形|連体?|接続?|感|句|他|自)(?:[・、,/ ]*(?:名|動|副|[イナ才]?形))?(?![\\u3041-\\u30FC\\u3400-\\u9FFF])", options: .regularExpression) else { return nil }
+        let kind = text[match].filter { !$0.isWhitespace }.replacingOccurrences(of: "客", with: "副").replacingOccurrences(of: "[才大]", with: "ナ", options: .regularExpression)
         return (kind, text[match.upperBound...].trimmingCharacters(in: .whitespaces))
     }
 
