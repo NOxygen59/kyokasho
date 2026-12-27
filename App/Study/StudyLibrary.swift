@@ -151,21 +151,27 @@ final class StudyLibrary: ObservableObject {
     private func readProgress() {
         guard !isProgressRead else { return }
         isProgressRead = true
-        do {
-            // Abîmé : mis de côté, un nouveau suivi commence ; la base exportée rendra l'ancien.
-            progress = try Self.folder.progress { error in
-                setAside += 1
-                Diagnostics.failure("etude_suivi_lecture", zone: .revision, error: error, documentId: nil, once: true)
-            }
-        } catch {
+        do { progress = try storedProgress() } catch {
             damaged.insert(Self.progressFile)
             Diagnostics.failure("etude_suivi_lecture", zone: .revision, error: error, documentId: nil, once: true)
         }
     }
 
+    /// Abîmé : mis de côté, un nouveau suivi commence ; la base exportée rendra l'ancien.
+    private func storedProgress() throws -> StudyProgress {
+        try Self.folder.progress { error in
+            setAside += 1
+            Diagnostics.failure("etude_suivi_lecture", zone: .revision, error: error, documentId: nil, once: true)
+        }
+    }
+
     private func saveProgress() throws {
-        // Hors de portée au départ : ce qui est fait aujourd'hui reste en mémoire, l'ancien fichier n'est pas écrasé.
-        if !damaged.contains(Self.progressFile) { try Self.folder.save(progress) }
+        // Hors de portée au départ : relu, et réuni à ce qui a été fait depuis. Toujours hors de portée : erreur, rien n'est écrasé.
+        if damaged.contains(Self.progressFile) {
+            progress = try storedProgress().merging(progress)
+            damaged.remove(Self.progressFile)
+        }
+        try Self.folder.save(progress)
     }
 
     private func readFolder() async {
@@ -237,7 +243,8 @@ final class StudyLibrary: ObservableObject {
             let found = try await Task.detached(priority: .utility) { try Self.read(id, title: title, pageCount: pageCount, kept: kept, analyzer: analyzer, unless: isStale ? nil : last) { Task { @MainActor in self.isReading = true } } }.value
             checked[id] = found.date
             guard let read = found.book else { return false }
-            if damaged.remove(id) != nil { setAside += 1 } // relu depuis ses pages, l'ancien est gardé à côté
+            damaged.remove(id)
+            if read.isRepair { setAside += 1 } // relu depuis ses pages, l'ancien est gardé à côté
             var changed = shelf
             changed.books.removeAll { $0.id == id }
             changed.books.append(read.book)
@@ -252,7 +259,9 @@ final class StudyLibrary: ObservableObject {
 
     /// Un manuel lu et rangé dans le kit ; `nil` si rien n'a changé.
     private nonisolated static func read(_ id: String, title: String, pageCount: Int, kept: StudyBook?, analyzer: MeCab?, unless last: Date?,
-                                         starting: () -> Void) throws -> (date: Date?, book: (book: StudyBook, choices: StudyChoices)?) {
+                                         starting: () -> Void) throws -> (date: Date?, book: (book: StudyBook, choices: StudyChoices, isRepair: Bool)?) {
+        // Hors de portée à l'ouverture, lisible maintenant : il revient tel quel, jamais remplacé par une relecture.
+        if kept == nil, let back = try folder.intact(id) { return (nil, (back.book, back.book.reserving(back.choices), false)) }
         let date: Date?
         do {
             date = try DocumentAITextStore.folder.appendingPathComponent(id, isDirectory: true).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
@@ -269,14 +278,14 @@ final class StudyLibrary: ObservableObject {
             try folder.save(kept, choices)
             // Ses phrases ont changé de page : le masque aussi, avant que la liste ne se refasse.
             ReservedSentences.shared.set(ReservedText(kept, choices), for: id)
-            return (date, (kept, choices))
+            return (date, (kept, choices, false))
         }
         if var kept, kept.isCurrent(pages: now, hasAnalyzer: analyzer != nil) {
             guard kept.title != title else { return (date, nil) }
             kept.title = title
             let choices = kept.reserving(try folder.choices(id))
             try folder.save(kept, choices)
-            return (date, (kept, choices))
+            return (date, (kept, choices, false))
         }
         starting()
         let journey = DiagnosticJourney(.revision, "etude_livre", ref: DiagnosticCenter.shared.ref(id))
@@ -288,10 +297,10 @@ final class StudyLibrary: ObservableObject {
             var book = ManualReader.applying(choices, to: read, tokens: analyzer.map { $0.tokens })
             book.french = remains.french
             choices = book.reserving(choices)
-            try folder.save(book, choices)
+            try folder.save(book, choices, isRepair: remains.isDamaged)
             ReservedSentences.shared.set(ReservedText(book, choices), for: id)
             _ = journey.succeed("etude_livre")
-            return (date, (book, choices))
+            return (date, (book, choices, remains.isDamaged))
         } catch {
             _ = journey.fail("etude_livre", error)
             throw error

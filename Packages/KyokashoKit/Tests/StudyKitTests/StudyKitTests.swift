@@ -459,9 +459,24 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(try folder.remains(of: "livre").choices.rejected, ["l#4"])
         XCTAssertEqual(try folder.bookIds(), ["livre"], "un livre sain reste en place")
         try Data("{".utf8).write(to: folder.root.appendingPathComponent("livres/livre/livre.json"))
-        XCTAssertEqual(try folder.remains(of: "livre").choices.rejected, ["l#4"], "ses choix se lisent encore")
-        XCTAssertEqual(try folder.bookIds(), [])
-        XCTAssertEqual(try folder.remains(of: "livre").choices, StudyChoices(), "rien à garder d'un livre absent")
+        let kept = try folder.remains(of: "livre")
+        XCTAssertEqual(kept.choices.rejected, ["l#4"], "ses choix se lisent encore")
+        XCTAssertTrue(kept.isDamaged)
+        XCTAssertNil(try folder.intact("livre"))
+        try folder.save(Self.book(6), kept.choices, isRepair: true)
+        XCTAssertEqual(try folder.intact("livre")?.book.sentences.count, 6)
+        XCTAssertEqual(try folder.choices("livre").rejected, ["l#4"])
+        XCTAssertEqual(try folder.remains(of: "absent").isDamaged, false)
+        // Sans `pages.json`, ce n'est plus un livre, mais ses choix restent quelque part.
+        try FileManager.default.removeItem(at: folder.root.appendingPathComponent("livres/livre/pages.json"))
+        var other = Self.book(5)
+        other.id = "autre"
+        try folder.save(other)
+        try folder.move(from: "autre", to: "livre")
+        XCTAssertEqual(try folder.bookIds(), ["livre"])
+        let aside = try FileManager.default.contentsOfDirectory(atPath: folder.root.appendingPathComponent("livres").path).filter { $0.hasPrefix("illisible.livre.") }
+        XCTAssertEqual(aside.count, 2, "deux dossiers abîmés, deux gardés")
+        for name in aside { XCTAssertTrue(FileManager.default.fileExists(atPath: folder.root.appendingPathComponent("livres/\(name)/choix.json").path)) }
     }
 
     /// Une phrase douteuse corrigée ailleurs arrive corrigée : son approbation ne vaut pas pour le texte mal lu.

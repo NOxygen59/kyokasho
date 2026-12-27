@@ -76,9 +76,10 @@ public struct StudyFolder: Sendable {
 
     /// Le livre, ses choix et son français d'un seul geste : préparés à côté, puis échangés avec l'ancien dossier. Interrompu, l'ancien
     /// reste entier. Sans `choices`, ceux du disque restent ; le français du disque est complété, jamais perdu.
-    public func save(_ book: StudyBook, _ choices: StudyChoices? = nil) throws {
+    /// `isRepair` : l'ancien dossier, abîmé, n'est pas lu ; il est gardé à côté, dans le même geste.
+    public func save(_ book: StudyBook, _ choices: StudyChoices? = nil, isRepair: Bool = false) throws {
         guard Self.isSafe(book.id) else { throw CocoaError(.fileWriteInvalidFileName) }
-        let choices = try choices ?? self.choices(book.id), french = try self.french(book.id).merging(book.french) { _, new in new }
+        let choices = try choices ?? self.choices(book.id), french = isRepair ? book.french : try self.french(book.id).merging(book.french) { _, new in new }
         let target = self.folder(book.id), folder = books.appendingPathComponent(".en-cours-" + book.id, isDirectory: true)
         try writeReadme()
         if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
@@ -92,7 +93,8 @@ public struct StudyFolder: Sendable {
         if choices != StudyChoices() { try write(Self.encoder.encode(Sorted(choices)), folder.appendingPathComponent("choix.json")) }
         if !french.isEmpty { try write(Self.encoder.encode(french), folder.appendingPathComponent("francais.json")) }
         try write(Self.encoder.encode(book.pages), folder.appendingPathComponent("pages.json"))
-        if FileManager.default.fileExists(atPath: target.path) { _ = try FileManager.default.replaceItemAt(target, withItemAt: folder) } else { try FileManager.default.moveItem(at: folder, to: target) }
+        guard FileManager.default.fileExists(atPath: target.path) else { return try FileManager.default.moveItem(at: folder, to: target) }
+        _ = try isRepair ? FileManager.default.replaceItemAt(target, withItemAt: folder, backupItemName: Self.asideName(book.id), options: .withoutDeletingBackupItem) : FileManager.default.replaceItemAt(target, withItemAt: folder)
     }
 
     public func save(_ choices: StudyChoices, for id: String) throws {
@@ -118,28 +120,30 @@ public struct StudyFolder: Sendable {
     /// Abîmé pour de bon, et pas seulement hors de portée en ce moment.
     static func isBroken(_ error: Error) -> Bool { error is DecodingError || [.fileReadCorruptFile, .fileReadNoSuchFile].contains((error as? CocoaError)?.code) }
 
-    /// Le livre et ses choix ; `nil` s'il ne se lit plus.
-    private func intact(_ id: String) throws -> Version? { do { return (try book(id), try choices(id)) } catch where Self.isBroken(error) { return nil } }
+    /// Le livre et ses choix ; `nil` s'il ne se lit plus, ou s'il n'est pas là.
+    public func intact(_ id: String) throws -> (book: StudyBook, choices: StudyChoices)? { do { return (try book(id), try choices(id)) } catch where Self.isBroken(error) { return nil } }
 
-    /// Gardé à côté sous un nom qui n'est pas celui d'un livre : jamais effacé, jamais écrasé.
+    /// Un nom qui n'est pas celui d'un livre : l'app ne le lit pas.
+    private static func asideName(_ id: String) -> String { "illisible.\(id).\(UUID().uuidString)" }
+
+    /// Gardé à côté : jamais effacé, jamais écrasé.
     private func setAside(_ id: String) throws {
         guard FileManager.default.fileExists(atPath: folder(id).path) else { return }
-        try FileManager.default.moveItem(at: folder(id), to: books.appendingPathComponent("illisible.\(id).\(UUID().uuidString)", isDirectory: true))
+        try FileManager.default.moveItem(at: folder(id), to: books.appendingPathComponent(Self.asideName(id), isDirectory: true))
     }
 
-    /// Ce qui reste d'un livre à relire depuis ses pages : ses choix et son français. S'il est abîmé, il est d'abord mis de côté.
-    public func remains(of id: String) throws -> (choices: StudyChoices, french: [String: String]) {
-        guard try bookIds().contains(id), try intact(id) == nil else { return (try choices(id), try french(id)) }
-        let kept = ((try? choices(id)) ?? StudyChoices(), (try? french(id)) ?? [:]) // abîmés eux aussi : ils restent dans le dossier mis de côté
-        try setAside(id)
-        return kept
+    /// Ce qui reste d'un livre à relire depuis ses pages : ses choix et son français. `isDamaged` : à écrire avec `isRepair`, qui garde l'ancien.
+    public func remains(of id: String) throws -> (choices: StudyChoices, french: [String: String], isDamaged: Bool) {
+        if let book = try intact(id) { return (book.choices, book.book.french, false) }
+        func readable<Value>(_ none: Value, _ body: () throws -> Value) throws -> Value { do { return try body() } catch where Self.isBroken(error) { return none } }
+        return (try readable(StudyChoices()) { try choices(id) }, try readable([:]) { try french(id) }, FileManager.default.fileExists(atPath: folder(id).path))
     }
 
     /// Le suivi, s'il se lit. Abîmé : mis de côté, signalé à `failure`, et un nouveau commence. Hors de portée : erreur, rien ne bouge.
     public func progress(settingAside failure: (Error) -> Void) throws -> StudyProgress {
         do { return try progress() } catch where Self.isBroken(error) {
-            failure(error)
             try FileManager.default.moveItem(at: root.appendingPathComponent("suivi.json"), to: root.appendingPathComponent("suivi-illisible-\(UUID().uuidString).txt"))
+            failure(error)
             return StudyProgress()
         }
     }
@@ -165,7 +169,7 @@ public struct StudyFolder: Sendable {
         // Sur un disque qui confond majuscules et minuscules, ce serait le même dossier : le retirer perdrait tout.
         guard Self.isSafe(old), Self.isSafe(new), old.lowercased() != new.lowercased(), FileManager.default.fileExists(atPath: folder(old).path) else { return }
         guard try bookIds().contains(new) else {
-            if FileManager.default.fileExists(atPath: folder(new).path) { try remove(new) } // un dossier sans livre
+            try setAside(new) // un dossier sans livre peut encore contenir des choix
             return try FileManager.default.moveItem(at: folder(old), to: folder(new))
         }
         guard let moved = try intact(old) else { return try setAside(old) }
@@ -287,12 +291,9 @@ public struct StudyFolder: Sendable {
         let here = Set(try bookIds()), known = Set(try self.attempts().map(\.id))
         let books = try ids.map { id -> (version: Version, isRepair: Bool) in
             let theirs = (book: try other.book(id), choices: try other.choices(id)), mine = here.contains(id) ? try intact(id) : nil
-            return (mine.map { joined($0, theirs, correcting) } ?? (theirs.book, theirs.book.reserving(theirs.choices)), here.contains(id) && mine == nil)
+            return (mine.map { joined($0, theirs, correcting) } ?? (theirs.book, theirs.book.reserving(theirs.choices)), mine == nil)
         }
-        for item in books {
-            if item.isRepair { try setAside(item.version.book.id) }
-            try save(item.version.book, item.version.choices)
-        }
+        for item in books { try save(item.version.book, item.version.choices, isRepair: item.isRepair) }
         var out = Imported(added: ids.filter { !here.contains($0) }.count, merged: ids.filter(here.contains).count, progress: progress)
         for attempt in attempts where !known.contains(attempt.id) { try save(attempt); out.exams += 1 }
         return out
@@ -314,7 +315,7 @@ public struct StudyFolder: Sendable {
             try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             guard FileManager.default.createFile(atPath: target.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
             let file = try FileHandle(forWritingTo: target)
-            defer { try? file.close() } // fermé sans erreur utile : le contenu est relu et vérifié ensuite
+            defer { try? file.close() } // après une erreur seulement : sinon déjà fermé plus bas
             // La taille annoncée peut mentir : comptée au fur et à mesure.
             var size: UInt64 = 0
             _ = try archive.extract(entry) { chunk in
@@ -322,6 +323,7 @@ public struct StudyFolder: Sendable {
                 guard size <= entry.uncompressedSize else { throw CocoaError(.fileReadCorruptFile) }
                 try file.write(contentsOf: chunk)
             }
+            try file.close()
         }
     }
 

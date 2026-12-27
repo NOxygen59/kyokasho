@@ -293,8 +293,16 @@ public struct ExamBuilder {
     /// Mots porteurs d'un sens écrit en anglais ou en français : deux tournures qui en partagent un sont trop proches.
     static func keywords(_ meaning: String) -> Set<String> {
         let plain = meaning.lowercased().folding(options: .diacriticInsensitive, locale: nil)
-        return Set(plain.components(separatedBy: CharacterSet.letters.inverted).filter { $0.count > 2 && !common.contains($0) })
+        return Set(plain.components(separatedBy: CharacterSet.letters.inverted).filter { $0.count > 2 && !common.contains($0) }.map { group[$0] ?? $0 })
     }
+    /// « since » et « because » se remplacent : un seul mot pour chaque famille de sens.
+    private static let group: [String: String] = Dictionary([
+        "because since due reason cause owing thanks parce puisque raison grace", "but although though however despite spite even nevertheless yet mais malgre pourtant quoique cependant",
+        "must should need ought supposed faut doit devoir falloir", "seem seems look looks appear appears apparently heard semble parait",
+        "might may maybe perhaps possible possibility possibly probably chance peut probablement", "only just merely nothing seulement juste seul", "when while during whenever quand lorsque pendant",
+        "unless provided supposing case condition cas", "cannot unable impossible incapable", "soon immediately moment instant aussitot", "extremely completely totally tres extremement",
+        "regardless matter whether irrespective",
+    ].flatMap { family in let words = family.components(separatedBy: " "); return words.map { ($0, words[0]) } }, uniquingKeysWith: { first, _ in first })
     private static let common: Set<String> = ["the", "and", "for", "with", "that", "this", "one", "from", "into", "are", "was", "has", "have", "can", "will", "would", "etc", "something", "someone",
                                               "used", "very", "les", "des", "une", "que", "qui", "pas", "pour", "dans", "par", "est", "sur", "quelque", "chose", "faire", "etre", "avec", "plus"]
 

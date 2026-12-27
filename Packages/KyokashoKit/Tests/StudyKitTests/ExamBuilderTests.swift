@@ -87,10 +87,11 @@ final class ExamBuilderTests: XCTestCase {
         let known = Self.known + [sentence("せいで", "because of", "because of")]
         let builder = ExamBuilder(known: known, lookups: nil)
         func offered(_ origin: String?) -> Bool {
-            let asked = sentence("ために", "à cause de", origin)
+            let asked = sentence("ために", "par la faute de", origin)
             return (0..<40).contains { seed in var random = SeededRandom(UInt64(seed)); return builder.question(.form, asked, using: &random)?.choices.contains("せいで") ?? false }
         }
         XCTAssertFalse(offered("because of"))
+        XCTAssertFalse(offered("since"), "« since » et « because » disent la même chose")
         XCTAssertTrue(offered(nil), "sans le sens d'origine, rien ne les rapproche")
     }
 
