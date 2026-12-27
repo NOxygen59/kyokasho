@@ -104,9 +104,11 @@ enum DocumentAITextStore {
     }
 
     /// Pages qui ont une lecture IA ou une correction, dans l'ordre : un seul parcours du dossier, pas une ouverture de fichier par page.
-    static func readPages(documentId: String) -> [Int] {
-        // Dossier absent : aucune page lue.
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent(documentId, isDirectory: true).path)) ?? []
+    static func readPages(documentId: String) throws -> [Int] {
+        let names: [String]
+        do { names = try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent(documentId, isDirectory: true).path) } catch CocoaError.fileReadNoSuchFile {
+            return [] // aucune page lue
+        }
         return Set(names.compactMap { name -> Int? in
             guard name.hasSuffix(".md"), let dash = name.lastIndex(of: "-"),
                   [ModelSpec.ovisocr2.id, correctedReader].contains(String(name[..<dash])) else { return nil }

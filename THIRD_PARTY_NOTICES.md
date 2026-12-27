@@ -171,7 +171,7 @@ PERFORMANCE OF THIS SOFTWARE.
 
 - © 2009-2026 Ulrich Apel, version 20260714 : <https://kanjivg.tagaini.net>, <https://github.com/KanjiVG/kanjivg>
 - Licence : [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
-- Usage : ordre des traits et « Fait de » dans la fiche d'un kanji. Le crédit est écrit sous chaque dessin.
+- Usage : ordre des traits et « Fait de » dans la fiche d'un kanji. Le crédit est écrit sous « Fait de », toujours visible.
 - Modifications : l'app contient un extrait (`kanjivg.tsv`) : tracés et premiers composants de 6 431 kanji, sans les variantes
   d'écriture ni les numéros. **Cet extrait reste sous CC BY-SA 3.0**, comme sa première ligne le dit ; le code qui le lit n'en dépend pas.
   L'archive n'est pas dans le dépôt : `tools/build_kanji_strokes.py` la lit au moment de construire l'app.

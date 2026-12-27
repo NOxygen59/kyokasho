@@ -55,7 +55,7 @@ class DictionaryCardTests(unittest.TestCase):
 
     def test_opening_the_menu_starts_nothing(self):
         popup = read("App/Dictionary/LookupPopup.swift")
-        opened = popup.split("@Published var menuOpen = true {", 1)[1].split("\n", 1)[0]
+        opened = popup.split("@Published var menuOpen = false {", 1)[1].split("\n", 1)[0]
         row = popup.split("private var translateRow", 1)[1].split("private var translateMenu", 1)[0]
         writing = popup.split("private func stopWriting()", 1)[1].split("\n    }\n", 1)[0]
         for part in (opened, row, writing):

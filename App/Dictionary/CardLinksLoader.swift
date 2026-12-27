@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import DictionaryKit
-import Foundation
 import GLMOCRKit
 import OCRKit
 import ReaderCore
+import UIKit
 
 /// Les livres, vus d'une fiche du dictionnaire : où chercher ses phrases, et comment aller à une page.
 struct BookShelf {
@@ -21,25 +22,59 @@ struct WordSighting: Sendable {
 }
 
 /// Textes des livres déjà lus par l'IA (ou corrigés à la main), gardés deux minutes : passer d'un mot à l'autre ne rouvre pas des
-/// milliers de fichiers. Les pages qui n'ont qu'un OCR n'y sont pas, comme dans l'onglet « Exemples ».
+/// milliers de fichiers. Au-delà de `limit`, un livre est lu sans être gardé : la mémoire reste bornée. Les pages qui n'ont qu'un OCR n'y sont pas, comme dans l'onglet « Exemples ».
 actor BookTexts {
     static let shared = BookTexts()
     static let lifetime: TimeInterval = 120
+    /// Octets de texte gardés, tous livres réunis (une page : 2 à 4 Ko).
+    static let limit = 24_000_000
 
     private struct Page { let number: Int, text: String }
-    private var books: [String: (read: Date, pages: [Page])] = [:]
+    private var books: [String: (read: Date, changed: Date?, size: Int, pages: [Page])] = [:]
     private var cleaning: Task<Void, Never>?
 
-    private func pages(of id: String) -> [Page] {
-        if let kept = books[id], kept.read.timeIntervalSinceNow > -Self.lifetime { return kept.pages }
-        let pages = DocumentAITextStore.readPages(documentId: id).compactMap { number in
-            DocumentAITextStore.read(documentId: id, reader: ModelSpec.ovisocr2.id, page: number).map { Page(number: number, text: $0) }
+    private init() {
+        Task {
+            for await _ in NotificationCenter.default.notifications(named: UIApplication.didReceiveMemoryWarningNotification) { await self.forget() }
         }
-        books[id] = (Date(), pages)
+    }
+
+    private func forget() { books = [:] }
+
+    /// Un livre n'est gardé que lu en entier, et tant qu'aucune page n'est lue, corrigée ou effacée depuis (date de son dossier).
+    private func pages(of id: String) throws -> [Page] {
+        try Task.checkCancellation()
+        let numbers: [Int], changed: Date?
+        do {
+            changed = try DocumentAITextStore.folder.appendingPathComponent(id, isDirectory: true)
+                .resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            if let kept = books[id], kept.changed == changed, kept.read.timeIntervalSinceNow > -Self.lifetime { return kept.pages }
+            books[id] = nil
+            numbers = try DocumentAITextStore.readPages(documentId: id)
+        } catch where DiagnosticFileError.isMissing(error) {
+            return [] // aucune page lue par l'IA
+        } catch {
+            Diagnostics.failure("lectures_ia_liste", zone: .dictionnaire, error: error, documentId: id, once: true)
+            return []
+        }
+        var pages: [Page] = [], size = 0, isWhole = true
+        for number in numbers {
+            try Task.checkCancellation()
+            do {
+                guard let text = try DocumentAITextStore.ovisReadForExport(documentId: id, page: number) else { continue }
+                pages.append(Page(number: number, text: text))
+                size += text.utf8.count
+            } catch {
+                Diagnostics.failure("lectures_ia_liste", zone: .dictionnaire, error: error, documentId: id, once: true)
+                isWhole = false
+            }
+        }
+        guard isWhole, books.values.reduce(size, { $0 + $1.size }) <= Self.limit else { return pages }
+        books[id] = (Date(), changed, size, pages)
         cleaning?.cancel()
         cleaning = Task {
             do { try await Task.sleep(nanoseconds: UInt64(Self.lifetime * 1e9)) } catch { return } // seule erreur : l'annulation
-            books = [:]
+            forget()
         }
         return pages
     }
@@ -48,7 +83,7 @@ actor BookTexts {
     func sightings(of word: String, in ids: [String]) throws -> (pages: Int, sightings: [WordSighting]) {
         var count = 0, found: [WordSighting] = []
         for id in ids {
-            for page in pages(of: id) {
+            for page in try pages(of: id) {
                 try Task.checkCancellation()
                 guard WordExamples.has(word, in: page.text) else { continue }
                 count += 1
@@ -64,7 +99,7 @@ actor BookTexts {
     func known(_ words: [String], with kanji: Character, in ids: [String]) throws -> Set<String> {
         var around: Set<Substring> = []
         for id in ids {
-            for page in pages(of: id) {
+            for page in try pages(of: id) {
                 try Task.checkCancellation()
                 var rest = page.text[...]
                 while let place = rest.firstIndex(of: kanji) {
@@ -135,8 +170,10 @@ extension LookupSession {
                 links[key] = Links(rows: rows.merging(renderer.row(quotes, pages: found.pages)) { $1 }, sightings: found.sightings, isComplete: true)
             case .kanji(let kanji):
                 let found = try await Self.reading { try maker.links(of: kanji, drawing: Self.drawings?.drawing(of: kanji.character)) }
-                links[key] = Links(rows: renderer.rows(found))
-                guard let character = kanji.character.first, !ids.isEmpty, !found.words.isEmpty, await dwelled() else { return }
+                // La liste des mots attend les livres : posée avant, elle changerait d'ordre sous le doigt.
+                let waits = !ids.isEmpty && !found.words.isEmpty
+                links[key] = Links(rows: renderer.rows(found, known: waits ? nil : []))
+                guard waits, let character = kanji.character.first, await dwelled() else { return }
                 let known = try await BookTexts.shared.known(found.words.map(\.expression), with: character, in: ids)
                 try Task.checkCancellation()
                 links[key] = Links(rows: renderer.rows(found, known: known), isComplete: true)

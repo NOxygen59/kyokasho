@@ -57,6 +57,34 @@ final class GlossaryTouchTests: XCTestCase {
         }
     }
 
+    /// Le toucher dit de quelle fiche il vient : arrivé après un changement de page, il est ignoré.
+    func testBookPageComesWithItsCard() async throws {
+        let sent = try await touch("Ouvrir", in: "<div class='w-fr' data-row='4.l-1-0'><a class='act' data-page='2'>Ouvrir la p. 16</a></div>")
+        XCTAssertEqual(sent["type"] as? String, "page")
+        XCTAssertEqual(sent["row"] as? String, "4.l-1-0")
+        XCTAssertEqual(sent["rank"] as? Int, 2)
+    }
+
+    /// Le dessin des traits rouvert par un retour sur la fiche ne la fait pas défiler ; ouvert du doigt, il se montre.
+    func testOnlyATouchBringsTheDrawingIntoView() async throws {
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 400))
+        view.loadHTMLString("<html><body><div style='height:380px'></div><details class='drawing'><summary class='tool'>traits</summary><div style='height:300px'></div></details>"
+            + "<div style='height:2000px'></div><script>\(GlossaryRenderer.script)</script></body></html>", baseURL: nil)
+        let end = Date().addingTimeInterval(20)
+        while Date() < end, (try? await view.evaluateJavaScript("document.readyState==='complete'&&!!document.querySelector('.drawing')")) as? Bool != true { try await Task.sleep(nanoseconds: 20_000_000) }
+        _ = try await view.evaluateJavaScript("document.querySelector('details').open=true;1")
+        try await Task.sleep(nanoseconds: 300_000_000)
+        let restored = try await view.evaluateJavaScript("scrollY") as? Double
+        XCTAssertEqual(restored, 0)
+        _ = try await view.evaluateJavaScript("document.querySelector('details').open=false;document.querySelector('summary').click();1")
+        var touched = 0.0
+        while Date() < end, touched == 0 {
+            try await Task.sleep(nanoseconds: 20_000_000)
+            touched = try await view.evaluateJavaScript("scrollY") as? Double ?? 0
+        }
+        XCTAssertGreaterThan(touched, 0)
+    }
+
     /// Traductions du mot : posées avant les explications, retirées quand il n'y en a plus. L'étiquette ouvre le menu ; un mot
     /// français se cherche (recette 1.8.6 (141) : il n'était pas sélectionnable).
     func testTranslationsComeFirstAndTheirWordsAreLookedUp() async throws {

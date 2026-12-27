@@ -22,13 +22,13 @@ extension GlossaryRenderer {
         return rows
     }
 
-    /// `known` : mots déjà lus dans un livre ; ils passent devant.
-    public func rows(_ links: CardLinks.KanjiLinks, known: Set<String> = []) -> [String: String] {
+    /// `known` : mots déjà lus dans un livre ; ils passent devant. `nil` : les livres ne sont pas encore lus, pas de liste.
+    public func rows(_ links: CardLinks.KanjiLinks, known: Set<String>? = []) -> [String: String] {
         var rows: [String: String] = [:]
         let parts = links.parts.isEmpty ? "" : title(String(localized: "Fait de", bundle: .main)) + tiles(links.parts)
-        if !(links.strokes.isEmpty && parts.isEmpty) { rows["l-0-0"] = drawing(links.strokes) + parts }
+        if !(links.strokes.isEmpty && parts.isEmpty) { rows["l-0-0"] = drawing(links.strokes) + parts + Self.drawingCredit }
         if links.readings.contains(where: { $0.word != nil }) { rows["l-1-0"] = readings(links.readings) }
-        if !links.words.isEmpty {
+        if let known, !links.words.isEmpty {
             let words = links.words.filter { known.contains($0.expression) } + links.words.filter { !known.contains($0.expression) }
             let lines = words.map { line($0, note: known.contains($0.expression) ? String(localized: "dans tes livres", bundle: .main) : nil) }
             let rest = lines.dropFirst(8)
@@ -72,8 +72,11 @@ extension GlossaryRenderer {
         let ghost = strokes.map { "<path class=\"ghost\" d=\"\(attr($0))\"/>" }.joined()
         let ink = strokes.enumerated().map { "<path pathLength=\"1\" style=\"animation-delay:\(String(format: "%.2f", Double($0) * 0.55))s\" d=\"\(attr($1))\"/>" }.joined()
         return "<details class=\"drawing\"><summary class=\"tool\">\(String(localized: "Voir l'ordre des traits", bundle: .main))</summary>"
-            + "<svg class=\"strokes\" viewBox=\"0 0 109 109\">\(ghost)\(ink)</svg><small>\(String(localized: "Touche le dessin pour recommencer.", bundle: .main)) <a href=\"https://kanjivg.tagaini.net\">KanjiVG</a> © Ulrich Apel, <a href=\"https://creativecommons.org/licenses/by-sa/3.0/\">CC BY-SA 3.0</a></small></details>"
+            + "<svg class=\"strokes\" viewBox=\"0 0 109 109\">\(ghost)\(ink)</svg><small>\(String(localized: "Touche le dessin pour recommencer.", bundle: .main))</small></details>"
     }
+
+    /// CC BY-SA : visible sans ouvrir le dessin, car « Fait de » en vient aussi.
+    static let drawingCredit = "<small class=\"credit\"><a href=\"https://kanjivg.tagaini.net\">KanjiVG</a> © Ulrich Apel, <a href=\"https://creativecommons.org/licenses/by-sa/3.0/\">CC BY-SA 3.0</a></small>"
 
     /// Lectures qui ont un mot, chacune avec le sien ; les autres ensuite, sur une ligne.
     private func readings(_ readings: [CardLinks.KanjiLinks.Reading]) -> String {
@@ -101,7 +104,7 @@ extension GlossaryRenderer {
         .tile b{font:400 2em/1.2 "Hiragino Mincho ProN",serif} .tile span{font-size:.85em;color:var(--fg2);max-width:11em} .tile i{display:block;font-size:1.05em!important;color:var(--fg)!important;margin:0!important}
         a.other,a.tile,a.act{text-decoration:none;cursor:pointer} .other small{font-size:11px;color:var(--read);white-space:nowrap}
         .other .on,.other .kun{min-width:4.2em;color:var(--jp)} .other .kun{color:var(--read)} .oku{opacity:.6} .links .rest{font-size:.85em;color:var(--fg2);padding-top:6px}
-        .quote p{font-size:1.1em;line-height:1.7;margin:2px 0} .quote em{font-style:normal;color:var(--jp);font-weight:600} .quote small,.drawing small{font-size:11px;color:var(--fg2)}
+        .quote p{font-size:1.1em;line-height:1.7;margin:2px 0} .quote em{font-style:normal;color:var(--jp);font-weight:600} .quote small,.drawing small,.credit{font-size:11px;color:var(--fg2)} .credit{display:block;margin-top:8px}
         .acts{display:flex;gap:20px} .act,.tool{display:inline-flex;align-items:center;min-height:44px;font:600 14px -apple-system,sans-serif;color:var(--ai)!important}
         .drawing{text-align:center} .drawing small{display:block} .tool{cursor:pointer} .strokes{display:block;width:min(240px,60vw);margin:0 auto;border-radius:12px;background:var(--bg2);cursor:pointer}
         .strokes path{fill:none;stroke:var(--fg);stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:kyo-draw .5s ease-in-out forwards}

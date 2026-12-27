@@ -55,8 +55,6 @@ extension Theme {
         "genko": Night(canvas: 0x171A15, surface: 0x20241D, surfaceHigh: 0x2D332A, ink: 0xF0EBDC, read: 0x88CBA4, annotate: 0xDDB966, japanese: 0xF0957F, ai: 0xB3AFF2, cloud: 0x88BEE2),
     ]
 
-    var hasNight: Bool { Self.nights[id] != nil }
-
     /// Le même thème, fonds sombres. Texte sur une couleur pleine : la teinte du fond.
     var atNight: Theme {
         guard let night = Self.nights[id] else { return self }

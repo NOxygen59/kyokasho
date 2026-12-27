@@ -106,7 +106,12 @@ extension ReaderController {
     nonisolated static func aiTextHits(_ query: String, documentId: String, pageCount: Int,
                                        skipping: Set<Int>) -> [(page: Int, context: String)] {
         var results: [(Int, String)] = []
-        for page in DocumentAITextStore.readPages(documentId: documentId) where page < pageCount && !skipping.contains(page) {
+        let pages: [Int]
+        do { pages = try DocumentAITextStore.readPages(documentId: documentId) } catch {
+            Diagnostics.failure("lectures_ia_liste", zone: .lecteur, error: error, documentId: documentId, once: true)
+            return []
+        }
+        for page in pages where page < pageCount && !skipping.contains(page) {
             guard let text = DocumentAITextStore.read(documentId: documentId, reader: ModelSpec.ovisocr2.id, page: page),
                   let range = text.range(of: query, options: [.caseInsensitive, .widthInsensitive, .diacriticInsensitive])
             else { continue }

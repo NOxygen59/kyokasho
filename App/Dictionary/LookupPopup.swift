@@ -101,8 +101,8 @@ final class LookupSession: ObservableObject {
     /// Catalogue ou sélecteur de fichiers ouvert depuis la fiche : ni le survol ni Maj ne la ferment ou ne changent son
     /// mot. Posé dès le bouton, avant l'ouverture. Seul un changement de page la ferme.
     @Published var presenting = false
-    /// Menu « Traduire » ouvert au départ (maquette du 25/12/2026), puis comme NOxygen59 le laisse. L'ouvrir ne lance rien.
-    @Published var menuOpen = true { didSet { if !menuOpen { stopWriting() } } }
+    /// Menu « Traduire » replié au départ (demande de NOxygen59 du 27/12/2026), puis comme NOxygen59 le laisse. L'ouvrir ne lance rien.
+    @Published var menuOpen = false { didSet { if !menuOpen { stopWriting() } } }
 
     /// Un autre mot, un autre onglet ou le menu replié : les saisies en cours se ferment.
     private func stopWriting() {
@@ -1218,9 +1218,9 @@ struct LookupPopup: View {
                 // Le mot est nommé : la réponse peut arriver sur la fiche suivante.
                 await Self.show(String(localized: "Pas d’audio pour « \(term) »."), in: toast)
             }
-        case .page(let rank):
+        case .page(let row, let rank):
             #if os(iOS) && !targetEnvironment(macCatalyst)
-            guard let shelf = bookShelf, let found = session.linksKey.flatMap({ session.links[$0]?.sightings }), found.indices.contains(rank) else { return }
+            guard row == session.rowID("l-1-0"), let shelf = bookShelf, let found = session.linksKey.flatMap({ session.links[$0]?.sightings }), found.indices.contains(rank) else { return }
             close()
             shelf.open(found[rank].documentId, found[rank].page)
             #endif

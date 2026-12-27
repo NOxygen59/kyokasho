@@ -56,7 +56,8 @@ Fenêtre d'un mot ou d'un kanji (`LookupPopup`), depuis le lecteur, le Dictionna
   `tools/check_ipad_package.py`. `GlossaryRendererLinks` en fait du HTML, sans jamais de `<button>` : `FrenchRow.script` le prendrait pour une traduction.
 - **Affichage.** `LookupSession.loadLinks` s'exécute par page (`linksKey`) et s'arrête avec elle. Le résultat est posé dans la page (`kyoFR`) sans la
   recharger : d'abord la base, puis les livres, une fois la page regardée un instant.
-- **Livres.** `BookTexts` garde deux minutes les textes lus par l'IA ou corrigés, hors corbeille et hors mangas, le livre ouvert d'abord. `WordExamples.place`
+- **Livres.** `BookTexts` garde deux minutes les textes lus par l'IA ou corrigés, hors corbeille et hors mangas, le livre ouvert d'abord. Un livre n'est gardé que lu en
+  entier, tant que la date de son dossier ne change pas et dans la limite de 24 Mo ; tout est rendu si la mémoire manque. `WordExamples.place`
   reconnaît un mot conjugué et refuse un mot très court pris dans un plus long.
 - **Aller à la page.** `BookShelf.open` passe par `CardTrip`, comme une carte ; origine `.home` depuis l'accueil.
-- **Erreurs.** `fiche_liens_lecture` et `kanji_traces_lecture`, sans titre, mot ni chemin.
+- **Erreurs.** `fiche_liens_lecture`, `kanji_traces_lecture` et `lectures_ia_liste`, sans titre, mot ni chemin.

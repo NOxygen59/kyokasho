@@ -57,7 +57,7 @@ Dans « Étudier » → « Texte », le menu de lecture propose « Relire avec l
 
 ## 7. Dictionnaire, Lexique, grammaire et cartes
 
-**Dictionnaires** : les ajouter dans Réglages → Japonais et révision → Dictionnaires. Toucher « 辞 » puis un mot ouvre sa fenêtre, à onglets : « Mot », un par kanji, « Formes » et « Exemples ». « Traduire » propose une version française des sens anglais.
+**Dictionnaires** : les ajouter dans Réglages → Japonais et révision → Dictionnaires. Toucher « 辞 » puis un mot ouvre sa fenêtre, à onglets : « Mot », un par kanji, « Formes » et « Exemples ». « Traduire », replié au départ, propose une version française des sens anglais.
 
 L'onglet « Mot » montre aussi les kanjis du mot (toucher pour ouvrir leur onglet), les mots proches et « Dans tes livres » : une phrase où le mot apparaît, « Suivante » pour une autre, « Ouvrir la p. X » pour y aller, puis un bouton pour revenir. Seules les pages lues par l'IA sont cherchées. L'onglet d'un kanji montre l'ordre des traits, les parties du kanji, un mot pour chaque lecture et d'autres mots, ceux de tes livres d'abord.
 
@@ -87,7 +87,7 @@ Si l'app se ferme toute seule, noter le modèle, la page et ce que tu faisais ; 
 
 ## 10. Exporter, sauvegarder et demander de l'aide
 
-Appui long sur le livre → Exporter → « Exporter… » : « PDF d'origine », « PDF annoté », « Texte (Markdown) », « Images PNG (zip) » ou « Cartes Anki (.apkg) ». Ouvrir le fichier créé pour le vérifier. Un export ne remplace pas une sauvegarde.
+Pour plusieurs livres à la fois : « Sélectionner », les toucher, puis « Exporter » (un fichier par livre). Pour un seul : appui long sur le livre → Exporter → « Exporter… » : « PDF d'origine », « PDF annoté », « Texte (Markdown) », « Images PNG (zip) » ou « Cartes Anki (.apkg) ». Ouvrir le fichier créé pour le vérifier. Un export ne remplace pas une sauvegarde.
 
 **Sauvegarde** : Réglages → Données → Sauvegarde. Choisir une fois un dossier dans Fichiers, puis « Sauvegarder maintenant ». Le fichier contient les documents, notes, textes lus, cartes, lexique, dictionnaires et réglages, mais pas les modèles d'IA. Les 10 dernières sont gardées. « Restaurer une sauvegarde… » vérifie d'abord, demande confirmation, fait une sauvegarde de sécurité, puis restaure quand tu fermes et rouvres l'app.
 

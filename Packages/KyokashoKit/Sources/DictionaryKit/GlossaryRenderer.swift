@@ -616,8 +616,6 @@ public struct GlossaryRenderer: Sendable {
           while(out.length<max){const n=walker.nextNode();if(!n||n.tagName==='BR')break;if(n.nodeType!==3)continue;if(n.parentElement.closest('.reading')&&!node.parentElement.closest('.reading'))break;if(blockOf(n.parentElement)!==block&&out.length>0)break;out+=n.textContent}
           return out.slice(0,max);
         }
-        // Le dessin des traits se joue dès qu'il s'ouvre : il doit être visible, même dans le panneau étroit.
-        document.addEventListener('toggle',function(e){if(e.target.open&&e.target.matches('.drawing'))e.target.scrollIntoView({block:'nearest'})},true);
         document.addEventListener('click',function(e){
           const t=e.target;
           const audio=t.closest('.audio');if(audio){post({type:'audio',term:audio.dataset.term,reading:audio.dataset.reading});audio.classList.add('playing');setTimeout(()=>audio.classList.remove('playing'),900);return}
@@ -625,9 +623,12 @@ public struct GlossaryRenderer: Sendable {
           const card=t.closest('.btn.card,.btn.done');if(card){post({type:'card',index:parseInt(card.dataset.index)});
             // ✓ vient de `kyoFR`, une fois la carte créée. D'ici là, un second toucher serait compté comme doublon.
             card.classList.add('playing');card.disabled=true;setTimeout(()=>{card.classList.remove('playing');card.disabled=false},1500);return}
-          const page=t.closest('[data-page]');if(page){post({type:'page',rank:parseInt(page.dataset.page)});return}
+          const page=t.closest('[data-page]');if(page){post({type:'page',row:page.closest('.w-fr').dataset.row,rank:parseInt(page.dataset.page)});return}
           const next=t.closest('.next');if(next){const one=next.closest('.quote'),all=[...one.parentElement.children];one.hidden=true;all[(all.indexOf(one)+1)%all.length].hidden=false;return}
           const strokes=t.closest('.strokes');if(strokes){strokes.replaceWith(strokes.cloneNode(true));return}
+          // Le dessin des traits se joue dès qu'il s'ouvre : il doit être visible, même dans le panneau étroit. Au toucher seulement :
+          // rouvert par un retour sur la page, il ne doit pas la faire défiler (`PageScroll`).
+          const sheet=t.closest('.drawing>summary');if(sheet)setTimeout(()=>{const d=sheet.parentElement;if(d.open)d.scrollIntoView({block:'nearest'})},0);
           if(t.closest('.forms,.tool,.dict-title'))return;
           const big=t.closest('.headword.big ruby'), under=big?big.querySelectorAll('[data-kanji]'):[];
           // Toute la case du grand mot compte, sa lecture comprise, quand elle ne surmonte qu'un kanji.

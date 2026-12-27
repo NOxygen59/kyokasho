@@ -30,6 +30,8 @@ struct LibraryView: View {
     @State private var showTrash = false
     @State private var analyzing: LibraryDocument?
     @State private var exporting: LibraryDocument?
+    /// Documents choisis avec « Sélectionner », à exporter ensemble.
+    @State private var exportingBatch: ExportBatch?
     /// P-28 : lectures OvisOCR2 du livre, à côté d'« Exporter… » (venait de Réglages › Diagnostic).
     @State private var exportingOvis: LibraryDocument?
     @State private var addingPages: LibraryDocument?
@@ -494,6 +496,10 @@ struct LibraryView: View {
         .sheet(item: $exporting) { document in
             DocumentExportSheet(document: document)
                 .environmentObject(model).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+        }
+        .sheet(item: $exportingBatch) { batch in
+            BatchExportSheet(documents: batch.documents)
+                .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
         }
         .sheet(item: $exportingOvis) { document in
             OvisReadingExportSheet(document: document).preferredColorScheme(Theme.current.colorScheme)
@@ -1483,7 +1489,7 @@ struct LibraryView: View {
             .accessibilityLabel(on ? String(localized: "Sélectionné") : String(localized: "Non sélectionné"))
     }
 
-    /// Barre de la sélection : tout sélectionner, supprimer (première des deux confirmations).
+    /// Barre de la sélection : déplacer, exporter, tout sélectionner, supprimer (première des deux confirmations).
     private var selectionBar: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) { selectionCount; Spacer(); selectionActions }
@@ -1529,6 +1535,13 @@ struct LibraryView: View {
                 .background(Atelier.Tint.read, in: RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous))
         }
         .disabled(batch.selected.isEmpty)
+        Button {
+            let chosen = exportableSelection
+            // Un seul document : sa feuille habituelle, avec le choix des pages.
+            if chosen.count == 1 { exporting = chosen[0] } else { exportingBatch = ExportBatch(documents: chosen) }
+        } label: { Label("Exporter", systemImage: "square.and.arrow.up") }
+            .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
+            .disabled(exportableSelection.isEmpty)
         Button("Tout sélectionner") {
             let comics = DocumentImporter.conversionOrder(visibleDocuments)
             batch.selectAll(comics.map(\.id) + visibleDocuments.filter { !$0.isComicArchive }.map(\.id))
@@ -1540,6 +1553,11 @@ struct LibraryView: View {
         } label: { Label("Supprimer", systemImage: "trash") }
             .buttonStyle(AtelierButtonStyle(tint: .red))
             .disabled(batch.selected.isEmpty)
+    }
+
+    /// Documents choisis qu'on peut exporter, dans l'ordre affiché.
+    private var exportableSelection: [LibraryDocument] {
+        visibleDocuments.filter { batch.selected.contains($0.id) && $0.capabilities.export }
     }
 
     /// Titres des documents choisis (au plus 5), pour les deux questions.
