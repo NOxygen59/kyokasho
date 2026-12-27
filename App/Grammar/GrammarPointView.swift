@@ -10,7 +10,7 @@ import StudyKit
 import SwiftUI
 
 /// La fiche d'un point : la phrase du livre d'abord, puis le sens, la construction, l'explication, le piège et les exemples.
-struct GrammarPointView: View {
+struct GrammarPointView: StudyPage {
     let point: GrammarPoint
     let sightings: [GrammarSighting]
     /// `nil` : on est déjà dans le livre.
@@ -27,10 +27,9 @@ struct GrammarPointView: View {
     @State private var showsOfficial = false
     @State private var showsAllExamples = false
     @State private var checking: GrammarSighting?
-    @State private var looking: LookedUp?
+    @State private var looking: StudyLookup.Word?
     @State private var busy = false
     @State private var error: String?
-    private struct LookedUp: Identifiable { let id = UUID(), text: String }
 
     private var flagged: Bool { grammar.flagged.contains(point.id) }
     private var inReview: Bool { review.keys.contains(GrammarCard.key(point.id)) }
@@ -63,13 +62,7 @@ struct GrammarPointView: View {
             if !point.close.isEmpty {
                 section(String(localized: "Proche")) {
                     HStack(spacing: 8) {
-                        ForEach(point.close.compactMap(GrammarBook.shared.point)) { other in
-                            Button { onOpenPoint(other.id) } label: {
-                                Text(verbatim: other.title).font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
-                                    .padding(.horizontal, 14).frame(minHeight: 44).background(Atelier.surfaceHigh, in: Capsule()).contentShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        }
+                        ForEach(point.close.compactMap(GrammarBook.shared.point)) { other in chip(other.title) { onOpenPoint(other.id) } }
                     }
                 }
             }
@@ -88,7 +81,7 @@ struct GrammarPointView: View {
                 .preferredColorScheme(Theme.current.colorScheme)
         }
         .sheet(item: $looking) { word in
-            GrammarLookup(text: word.text, dictionary: dictionary, onAddCard: onAddCard, shelf: onOpenPage.map { open in
+            StudyLookup(text: word.text, dictionary: dictionary, onAddCard: onAddCard, shelf: onOpenPage.map { open in
                 BookShelf(app: app) { open(GrammarSighting(documentId: $0, page: $1, sentence: "", mark: 0..<0)) }
             })
                 .environmentObject(dictionary).environmentObject(review)
@@ -134,13 +127,6 @@ struct GrammarPointView: View {
             Image(systemName: icon).font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.textPrimary).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityLabel(label)
-    }
-
-    private func link(_ title: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(verbatim: title).font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.Tint.japanese).frame(minHeight: 44).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 
     // MARK: - Explication officielle
@@ -206,20 +192,7 @@ struct GrammarPointView: View {
     private func translatable(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(text.components(separatedBy: "\n"), id: \.self) { japanese($0, nil, size: 18) }
-            translation(of: text)
-        }
-    }
-
-    /// Traduction à la demande par l'IA de l'iPad : le résultat, l'attente, ou le bouton et la raison d'un refus.
-    @ViewBuilder
-    private func translation(of text: String) -> some View {
-        if let translation = grammar.translations[text] {
-            Text("\(translation) (traduction de l'IA)").font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).textSelection(.enabled)
-        } else if grammar.translating == text {
-            HStack(spacing: 8) { ProgressView().controlSize(.small); link(String(localized: "Arrêter")) { grammar.stopTranslation() } }
-        } else {
-            if let note = grammar.translationNote, note.sentence == text { self.note(note.text) }
-            link(String(localized: "Traduire")) { grammar.translate(text) }
+            OnDeviceTranslation(source: text)
         }
     }
 
@@ -243,66 +216,13 @@ struct GrammarPointView: View {
         busy = true
         error = nil
         Task {
-            do { try await grammar.addCard(point, dictionary, review) } catch { self.error = String(localized: "Ajout impossible : \(error.localizedDescription)") }
+            do { try await grammar.addCard(StudyItem(point), dictionary, review) } catch { self.error = String(localized: "Ajout impossible : \(error.localizedDescription)") }
             busy = false
         }
     }
 
-    // MARK: - Morceaux
-
     private func japanese(_ text: String, _ mark: Range<Int>?, size: Int = 20) -> some View {
-        FuriganaTextView(page: OCRPage(engine: "", lines: [OCRLine(text: text, box: NormBox(x: 0, y: 0, w: 1, h: 1), charBoxes: [], measuredCharBoxes: false,
-                                                                   vertical: false, confidence: 1)], durationMs: 0),
-                         formatted: false, fontSize: size, marked: mark) { event in
-            if case .open(let word, _, false) = event { looking = LookedUp(text: word) }
-        }
-    }
-
-    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: title).font(Atelier.font(13, weight: .semibold)).foregroundStyle(Atelier.textSecondary)
-            content()
-        }
-        .padding(.top, 18).frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func text(_ value: String) -> some View {
-        Text(verbatim: value).font(Atelier.font(17)).foregroundStyle(Atelier.textPrimary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func note(_ value: String) -> some View {
-        Text(verbatim: value).font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
-    }
-
-    /// « Ｖ~~ます~~＋たい » : ます est barré, il tombe devant たい.
-    private func tag(_ value: String) -> some View {
-        value.components(separatedBy: "~~").enumerated().reduce(Text(verbatim: "")) { $0 + Text(verbatim: $1.element).strikethrough($1.offset % 2 == 1) }
-            .font(Atelier.font(15)).foregroundStyle(Atelier.textPrimary).padding(.horizontal, 12).padding(.vertical, 6)
-            .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(10), style: .continuous))
-    }
-}
-
-/// La fiche d'un mot touché dans une phrase.
-private struct GrammarLookup: View {
-    @StateObject private var session: LookupSession
-    @EnvironmentObject private var review: ReviewModel
-    @Environment(\.dismiss) private var dismiss
-    let text: String
-    var onAddCard: ((TermResult) -> String?)?
-    let shelf: BookShelf?
-
-    init(text: String, dictionary: DictionaryModel, onAddCard: ((TermResult) -> String?)?, shelf: BookShelf?) {
-        self.shelf = shelf
-        _session = StateObject(wrappedValue: LookupSession(dictionary: dictionary))
-        self.text = text
-        self.onAddCard = onAddCard
-    }
-
-    var body: some View {
-        LookupPopup(session: session, added: review.keys, onAddCard: onAddCard, shelf: shelf, close: { dismiss() })
-            .padding(Atelier.gap)
-            .onAppear { session.start(text) }
-            .task(id: session.currentTerms.map(\.id).joined(separator: ";")) { review.loadKeys(session.currentTerms.map(\.id)) }
+        StudySentenceText(text: text, mark: mark, size: size) { looking = .init(text: $0) }
     }
 }
 

@@ -1,0 +1,384 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import DictionaryKit
+import GrammarKit
+import ReaderCore
+import ReviewKit
+import StudyKit
+import SwiftUI
+
+/// « Étudier » (maquette acceptée par NOxygen59 le 27/12/2026) : les leçons de ses manuels, leurs mots et leurs kanjis à gauche, la fiche à
+/// droite. Examen et « Ma base » s'ouvrent à la place.
+struct StudyView: View {
+    private enum Kind: String { case lessons, words, kanji }
+
+    @EnvironmentObject private var app: AppModel
+    @EnvironmentObject private var dictionary: DictionaryModel
+    @EnvironmentObject private var review: ReviewModel
+    @ObservedObject private var library = StudyLibrary.shared
+    @ObservedObject private var grammar = GrammarModel.shared
+    @ObservedObject private var words = StudyWords.shared
+    // Gardés d'une ouverture à l'autre.
+    @AppStorage("study.kind") private var kind = Kind.lessons
+    @AppStorage("study.level") private var level = "N5"
+    @AppStorage("study.status") private var status = StudyFilter.Status.all
+    @AppStorage("study.order") private var order = StudyFilter.Order.book
+    @AppStorage("study.inBooks") private var isInBooks = false
+    @State private var query = ""
+    @FocusState private var isTyping: Bool
+    @Environment(\.dismiss) private var dismiss
+    /// Réviser, ou aller voir une page : l'accueil s'en charge une fois cet écran fermé.
+    let onReview: (_ grammarOnly: Bool) -> Void
+    let onOpenPage: (_ book: String, _ page: Int) -> Void
+    let onAddCard: ((TermResult) -> String?)?
+
+    var body: some View {
+        Group {
+            switch library.screen {
+            case .study: study
+            case .exam: StudyExamView(level: $level, onOpenPage: onOpenPage)
+            case .base: StudyBaseView(onOpenPage: onOpenPage)
+            }
+        }
+        .padding(Atelier.gap)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background { GridBackground() }
+        .ignoresSafeArea(.keyboard)
+        .task(id: MorphologyService.shared.state == .ready) {
+            await library.refresh(app)
+            await grammar.readBooks(app)
+        }
+        .task(id: "\(StudyWords.key(dictionary))|\(library.shelf.index.values.reduce(0) { $0 + $1.words.count })") {
+            await words.load(Array(library.shelf.index.values), dictionary)
+            review.loadKeys(library.shelf.items.values.joined().map(\.cardKey) + words.words.keys.map { words.key($0) } + words.kanji.keys.map { words.key($0) })
+        }
+    }
+
+    private var study: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            HStack(alignment: .top, spacing: Atelier.gap) {
+                list.frame(width: 330)
+                panel
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            NewLayoutRoundButton(icon: "books.vertical", label: String(localized: "Bibliothèque")) { dismiss() }
+            chip(String(localized: "Leçons"), isOn: kind == .lessons && !isSearching) { kind = .lessons; endSearch() }
+            chip(String(localized: "Mots"), isOn: kind == .words && !isSearching) { kind = .words; endSearch() }
+            chip(String(localized: "Kanji"), isOn: kind == .kanji && !isSearching) { kind = .kanji; endSearch() }
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textSecondary)
+                TextField(String(localized: "Tournure, mot, sens"), text: $query).focused($isTyping).autocorrectionDisabled().textInputAutocapitalization(.never)
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Atelier.textTertiary).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("Effacer")
+                }
+            }
+            .font(Atelier.font(16)).padding(.leading, 14).padding(.trailing, query.isEmpty ? 14 : 0).frame(height: 48).frame(maxWidth: 320).atelierPanel(radius: 24)
+            Spacer(minLength: 0)
+            NewLayoutPillButton(icon: "tray.full", title: String(localized: "Ma base"), selectable: false) { library.screen = .base }
+            Button(library.draft == nil ? String(localized: "Passer un examen") : String(localized: "Reprendre l'examen")) { library.screen = .exam }
+                .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
+        }
+    }
+
+    private func chip(_ title: String, isOn: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(verbatim: title).font(Atelier.font(15, weight: .semibold))
+                .padding(.horizontal, 16).frame(minHeight: 44)
+                .foregroundStyle(isOn ? Atelier.onAccentInk.opacity(0.85) : Atelier.textSecondary)
+                .background(isOn ? Atelier.Tint.japanese : Atelier.surfaceHigh, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private func endSearch() { query = ""; isTyping = false }
+
+    // MARK: - Fiche
+
+    /// La fiche ouverte, ou la prochaine leçon à faire : montrée d'office, elle ne compte pas comme ouverte.
+    private var place: StudyPlace? { library.path.last ?? library.next(level, grammar).map { .item($0.id) } }
+
+    private var panel: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                if library.path.count > 1 {
+                    Button { library.path.removeLast() } label: {
+                        Label(name(library.path[library.path.count - 2]), systemImage: "chevron.left").font(Atelier.font(15, weight: .semibold)).foregroundStyle(Atelier.Tint.japanese)
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                if let place { fiche(place) } else {
+                    Text("Choisis une leçon à gauche.").foregroundStyle(Atelier.textSecondary).frame(maxWidth: .infinity, minHeight: 300)
+                }
+            }
+            .padding(20)
+        }
+        .id(place).atelierPanel()
+    }
+
+    private func name(_ place: StudyPlace) -> String {
+        switch place {
+        case .item(let id): return library.item(id)?.title ?? ""
+        case .point(let id): return GrammarBook.shared.point(id)?.title ?? ""
+        case .word(let base): return base
+        case .kanji(let character): return String(character)
+        }
+    }
+
+    @ViewBuilder private func fiche(_ place: StudyPlace) -> some View {
+        switch place {
+        case .item(let id):
+            if let item = library.item(id) {
+                if let lesson = item.lesson { StudyLessonView(item: item, lesson: lesson, onOpenPage: onOpenPage, onAddCard: onAddCard) } else if let point = item.points.first { fiche(point) }
+            } else { Text("Cette leçon n'est plus dans ta base.").foregroundStyle(Atelier.textSecondary) }
+        case .point(let id): if let point = GrammarBook.shared.point(id) { fiche(point) }
+        case .word(let base): StudyWordView(subject: .word(base), onOpenPage: onOpenPage, onAddCard: onAddCard)
+        case .kanji(let character): StudyWordView(subject: .kanji(character), onOpenPage: onOpenPage, onAddCard: onAddCard)
+        }
+    }
+
+    private func fiche(_ point: GrammarPoint) -> some View {
+        GrammarPointView(point: point, sightings: grammar.flagged.contains(point.id) ? [] : grammar.sightings[point.id] ?? [],
+                         onOpenPage: { onOpenPage($0.documentId, $0.page) }, onAddCard: onAddCard, onOpenPoint: { library.go(to: .point($0)) })
+    }
+
+    // MARK: - Liste
+
+    private var isSearching: Bool { !search.isEmpty }
+    private var search: String { query.trimmingCharacters(in: .whitespaces) }
+    private var filter: StudyFilter { StudyFilter(status: status, order: order, isInBooks: isInBooks) }
+    private var items: [StudyItem] { library.shelf.items[level] ?? [] }
+    private var index: StudyIndex { library.shelf.index[level] ?? StudyIndex() }
+    /// Une fiche signalée ne montre pas ses pages : elles ne la font pas remonter non plus.
+    private var pages: [String: Int] { grammar.pageCounts.filter { !grammar.flagged.contains($0.key) } }
+
+    private func isInReview(_ item: StudyItem) -> Bool { review.keys.contains(item.cardKey) }
+    private func isShown(_ key: String) -> Bool { status == .all || status == .known || review.keys.contains(key) == (status == .inReview) }
+
+    private var list: some View {
+        VStack(spacing: 0) {
+            if !isSearching {
+                choices
+                Rectangle().fill(Atelier.hairline).frame(height: 1)
+            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if isSearching { results } else {
+                        notes
+                        switch kind {
+                        case .lessons: lessons
+                        case .words: ForEach(sorted(index.words.filter { isShown(words.key($0.base)) })) { row($0) }
+                        case .kanji: ForEach(index.kanji.filter { isShown(words.key($0.character)) }) { row($0) }
+                        }
+                    }
+                }
+                .padding(.horizontal, 10).padding(.vertical, 8)
+            }
+            // Un autre choix repart du haut de la liste.
+            .id([level, kind.rawValue, status.rawValue, order.rawValue, "\(isInBooks)", "\(isSearching)"])
+            Rectangle().fill(Atelier.hairline).frame(height: 1)
+            today
+        }
+        .atelierPanel()
+    }
+
+    private func sorted(_ list: [StudyIndex.Word]) -> [StudyIndex.Word] {
+        guard order == .kana else { return list }
+        let locale = Locale(identifier: "ja_JP")
+        return list.map { (word: $0, kana: words.words[$0.base]?.reading ?? $0.reading) }.sorted { $0.kana.compare($1.kana, locale: locale) == .orderedAscending }.map(\.word)
+    }
+
+    private var choices: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                ForEach(GrammarBook.levels, id: \.self) { value in
+                    Button { level = value; library.path = [] } label: {
+                        Text(verbatim: value).font(Atelier.font(15, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(value == level ? Atelier.onAccentInk.opacity(0.85) : Atelier.textSecondary)
+                            .background(value == level ? Atelier.Tint.japanese : Atelier.surfaceHigh, in: Capsule()).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain).accessibilityAddTraits(value == level ? .isSelected : [])
+                }
+            }
+            HStack {
+                Text(verbatim: summary).font(Atelier.font(13).monospacedDigit()).foregroundStyle(Atelier.textSecondary).lineLimit(1)
+                Spacer(minLength: 6)
+                filters
+            }
+        }
+        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 2)
+    }
+
+    private var summary: String {
+        switch kind {
+        case .words: return String(localized: "\(index.words.count) mots de tes leçons \(level)")
+        case .kanji: return String(localized: "\(index.kanji.count) kanjis de tes leçons \(level)")
+        case .lessons:
+            let books = library.shelf.books.filter { $0.level == level && !$0.lessons.isEmpty }
+            if books.isEmpty { return String(localized: "\(items.count) fiches de l'app") }
+            return String(localized: "\(books.reduce(0) { $0 + $1.lessons.count }) leçons") + " · " + (books.count == 1 ? books[0].title : String(localized: "\(books.count) manuels"))
+        }
+    }
+
+    private var filters: some View {
+        Menu {
+            Picker("État", selection: $status) {
+                Text("Toutes").tag(StudyFilter.Status.all)
+                Text("À apprendre").tag(StudyFilter.Status.toLearn)
+                Text("En révision").tag(StudyFilter.Status.inReview)
+                if kind == .lessons { Text("Je connais").tag(StudyFilter.Status.known) }
+            }
+            if kind != .kanji {
+                Picker("Ordre", selection: $order) {
+                    if kind == .lessons { Text("Ordre du manuel").tag(StudyFilter.Order.book) }
+                    Text("Plus fréquentes").tag(StudyFilter.Order.frequent)
+                    Text(verbatim: "あいうえお").tag(StudyFilter.Order.kana)
+                }
+            }
+            if kind == .lessons { Toggle("Vues dans mes livres", isOn: $isInBooks) }
+        } label: {
+            Image(systemName: filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle").font(Atelier.font(20))
+                .foregroundStyle(filter.isActive ? Atelier.Tint.japanese : Atelier.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel("Filtrer et trier")
+    }
+
+    /// Ce qui manque pour remplir la liste, et ce qui est en train de se lire.
+    @ViewBuilder private var notes: some View {
+        if library.isReading || grammar.progress != nil {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(library.isReading ? String(localized: "Lecture de tes manuels…") : String(localized: "Lecture de tes livres… \(Int((grammar.progress ?? 0) * 100)) %"))
+                    .font(Atelier.font(13).monospacedDigit()).foregroundStyle(Atelier.textSecondary)
+            }
+            .padding(8)
+        }
+        if grammar.analyzerMissing {
+            hint(String(localized: "Pour trouver les mots de tes manuels, installe l'analyseur japonais (Réglages → IA et texte des pages → Comprendre le japonais → MeCab + UniDic)."))
+        } else if kind != .lessons, index.words.isEmpty {
+            hint(String(localized: "Les mots et les kanjis viennent de tes manuels : importe un manuel \(level) déjà analysé, ou lance sa lecture."))
+        }
+    }
+
+    @ViewBuilder private var lessons: some View {
+        let shown = filter.apply(to: items, pages: pages, isKnown: { library.isKnown($0, grammar) }, inReview: isInReview)
+        if shown.isEmpty { hint(String(localized: "Aucune fiche ne correspond.")) } else if order != .book { ForEach(shown) { row($0) } } else {
+            ForEach(library.shelf.books.filter { $0.level == level }) { book in
+                let own = shown.filter { $0.book == book.id }
+                if !own.isEmpty {
+                    title(book.title)
+                    ForEach(own) { row($0) }
+                }
+            }
+            let others = shown.filter { $0.book == nil }
+            if !others.isEmpty {
+                if others.count < shown.count { title(String(localized: "Autres fiches")) }
+                ForEach(others) { row($0) }
+            }
+        }
+    }
+
+    /// Tous niveaux, dans les trois listes à la fois.
+    @ViewBuilder private var results: some View {
+        let text = search, all = GrammarBook.levels.reversed()
+        let lessons = all.flatMap { library.shelf.items[$0] ?? [] }.filter { item in
+            ([item.title, item.meaning, item.lesson?.meaning ?? "", item.lesson?.reading ?? ""] + item.points.flatMap { [$0.title, $0.meaning] }).contains { $0.localizedStandardContains(text) }
+        }
+        let found = all.compactMap { library.shelf.index[$0] }, bases = Set(found.flatMap(\.words).filter {
+            $0.base.localizedStandardContains(text) || (words.words[$0.base].map { $0.reading.localizedStandardContains(text) || $0.meaning.localizedStandardContains(text) } ?? $0.reading.localizedStandardContains(text))
+        }.map(\.base))
+        let characters = Set(found.flatMap(\.kanji).map(\.character).filter { text.contains($0) || words.kanji[$0]?.meaning.localizedStandardContains(text) == true })
+        if lessons.isEmpty, bases.isEmpty, characters.isEmpty { hint(String(localized: "Rien ne correspond.")) }
+        if !lessons.isEmpty { title(String(localized: "Leçons")); ForEach(lessons.prefix(60)) { row($0) } }
+        if !bases.isEmpty {
+            title(String(localized: "Mots"))
+            // Les plus courts d'abord : le mot cherché passe avant ses composés.
+            ForEach(bases.sorted { ($0.count, $0) < ($1.count, $1) }.prefix(60), id: \.self) { base in row(.word(base), base, words.short(base), "", dot: nil) }
+        }
+        if !characters.isEmpty {
+            title(String(localized: "Kanji"))
+            ForEach(characters.sorted().prefix(30), id: \.self) { row(.kanji($0), String($0), words.kanji[$0]?.meaning ?? "", "", dot: nil) }
+        }
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(verbatim: text).font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).fixedSize(horizontal: false, vertical: true).padding(8)
+    }
+
+    private func title(_ text: String) -> some View {
+        Text(verbatim: text).font(Atelier.font(13, weight: .semibold)).foregroundStyle(Atelier.textSecondary).lineLimit(1).padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 4)
+    }
+
+    private func row(_ item: StudyItem) -> some View {
+        let count = item.points.compactMap { pages[$0.id] }.max() ?? 0
+        return row(.item(item.id), item.title, item.meaning, count > 0 ? String(localized: "\(count) p.") : "", dot: library.status(item, grammar), isInReview: isInReview(item),
+                   isFlagged: item.points.contains { grammar.flagged.contains($0.id) })
+    }
+
+    private func row(_ word: StudyIndex.Word) -> some View {
+        row(.word(word.base), word.base, words.words[word.base] == nil ? word.reading : words.short(word.base), "\(word.lessons.count)", dot: nil, isInReview: review.keys.contains(words.key(word.base)))
+    }
+
+    private func row(_ kanji: StudyIndex.Kanji) -> some View {
+        row(.kanji(kanji.character), String(kanji.character), words.kanji[kanji.character]?.meaning ?? "", "\(kanji.words.count)", dot: nil, isInReview: review.keys.contains(words.key(kanji.character)))
+    }
+
+    private func row(_ target: StudyPlace, _ title: String, _ detail: String, _ count: String, dot: StudyLibrary.Status?, isInReview: Bool = false, isFlagged: Bool = false) -> some View {
+        let isOn = place == target || library.path.first == target
+        return Button { isTyping = false; library.go(to: target, fresh: true) } label: {
+            HStack(spacing: 10) {
+                if let dot {
+                    Image(systemName: dot == .done ? "circle.fill" : dot == .started ? "circle.lefthalf.filled" : "circle").font(Atelier.font(11))
+                        .foregroundStyle(dot == .new ? Atelier.textTertiary : Atelier.Tint.japanese)
+                        .accessibilityLabel(dot == .done ? "Faite" : dot == .started ? "Commencée" : "Pas commencée")
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: title).font(.custom("HiraMinProN-W6", size: 18)).foregroundStyle(Atelier.textPrimary).lineLimit(1)
+                    if !detail.isEmpty { Text(verbatim: detail).font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).lineLimit(1) }
+                }
+                Spacer(minLength: 4)
+                if isFlagged { Image(systemName: "flag.fill").font(Atelier.font(12)).foregroundStyle(Atelier.textSecondary).accessibilityLabel("Signalée") }
+                if isInReview { Image(systemName: "rectangle.stack.fill").font(Atelier.font(12)).foregroundStyle(Atelier.Tint.japanese).accessibilityLabel("En révision") }
+                if !count.isEmpty { Text(verbatim: count).font(Atelier.font(13).monospacedDigit()).foregroundStyle(Atelier.textSecondary) }
+            }
+            .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+            .background(isOn ? Atelier.Tint.japanese.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: Atelier.corner(10), style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    // MARK: - Aujourd'hui
+
+    /// Un seul bouton : les révisions du jour s'il y en a, sinon la leçon suivante. Appui long : choisir.
+    private var today: some View {
+        let due = review.counts.total, next = library.next(level, grammar)
+        return HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Aujourd'hui").font(Atelier.font(12)).foregroundStyle(Atelier.textSecondary)
+                Text(verbatim: [due > 0 ? String(localized: "\(due) à revoir") : "", next?.title ?? ""].filter { !$0.isEmpty }.joined(separator: String(localized: ", puis ")))
+                    .font(Atelier.font(14, weight: .semibold).monospacedDigit()).foregroundStyle(Atelier.textPrimary).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button("Continuer") { if due > 0 { onReview(false) } else if let next { library.go(to: .item(next.id), fresh: true) } }
+                .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
+                .disabled(due == 0 && next == nil).opacity(due == 0 && next == nil ? 0.5 : 1)
+                .contextMenu {
+                    Button("Réviser tout") { onReview(false) }.disabled(due == 0)
+                    Button("Réviser la grammaire seulement") { onReview(true) }
+                    if let next { Button("Leçon suivante : \(next.title)") { library.go(to: .item(next.id), fresh: true) } }
+                }
+        }
+        .padding(14)
+    }
+}

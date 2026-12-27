@@ -40,9 +40,9 @@ struct LibraryView: View {
     /// Catégorie « Lexique » (PLAN-LEX-001, E2) : Livres & Manuels seulement, comme le dictionnaire.
     @State private var showLexicon = false
     @State private var showTranslator = false
-    @State private var showGrammar = false
-    /// Séance demandée depuis la section Grammaire : ouverte une fois la section fermée.
-    @State private var reviewsGrammar = false
+    @State private var showStudy = false
+    /// Séance demandée depuis « Étudier » : ouverte une fois cet écran fermé.
+    @State private var nextReview: Reviewing?
     @State private var showDashboard = false
     /// Mode propriétaire (PLAN-MODLOC-001, E1) : rafale de touchers sur « Temps de lecture ».
     @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
@@ -55,8 +55,8 @@ struct LibraryView: View {
     @EnvironmentObject private var review: ReviewModel
     @EnvironmentObject private var themes: ThemeManager
     @ObservedObject private var readingTime = ReadingTimeTracker.shared
-    /// Séance ouverte : toutes les cartes, ou celles de grammaire seulement.
-    private enum Reviewing: Identifiable { case all, grammar; var id: Self { self } }
+    /// Séance ouverte : toutes les cartes depuis l'accueil ou depuis « Étudier », ou celles de grammaire seulement.
+    private enum Reviewing: Identifiable { case all, study, grammar; var id: Self { self } }
     @State private var reviewing: Reviewing?
     @State private var settingPageOne: LibraryDocument?
     @State private var pageOneText = ""
@@ -378,11 +378,11 @@ struct LibraryView: View {
             CardTrip.shared.opened($0)
             if $0 == nil, CardTrip.shared.reopensReview {
                 CardTrip.shared.reopensReview = false
-                reviewing = CardTrip.shared.session?.grammarOnly == true ? .grammar : .all
+                reviewing = CardTrip.shared.session?.grammarOnly == true ? .grammar : CardTrip.shared.session?.isFromStudy == true ? .study : .all
             }
-            if $0 == nil, CardTrip.shared.reopensGrammar {
-                CardTrip.shared.reopensGrammar = false
-                showGrammar = true
+            if $0 == nil, CardTrip.shared.reopensStudy {
+                CardTrip.shared.reopensStudy = false
+                showStudy = true
             }
             #endif
             if $0 == nil {
@@ -411,15 +411,15 @@ struct LibraryView: View {
             }
             .environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }
-        .fullScreenCover(isPresented: $showGrammar, onDismiss: {
-            if reviewsGrammar {
-                reviewsGrammar = false
-                reviewing = .grammar
+        .fullScreenCover(isPresented: $showStudy, onDismiss: {
+            if let next = nextReview {
+                nextReview = nil
+                reviewing = next
             } else { openVisitedPage() }
         }) {
-            GrammarView(onReview: { reviewsGrammar = true; showGrammar = false }, onOpenPage: { sighting in
-                CardTrip.shared.start(documentId: sighting.documentId, page: sighting.page, from: .grammar)
-                showGrammar = false
+            StudyView(onReview: { nextReview = $0 ? .grammar : .study; showStudy = false }, onOpenPage: { documentId, page in
+                CardTrip.shared.start(documentId: documentId, page: page, from: .study)
+                showStudy = false
             }, onAddCard: { term in
                 model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil, dictionary: model.dictionary)
             })
@@ -459,13 +459,13 @@ struct LibraryView: View {
         .fullScreenCover(item: $reviewing, onDismiss: {
             review.refresh()
             #if os(iOS) && !targetEnvironment(macCatalyst)
-            if let id = CardTrip.shared.trip?.documentId { model.openDocumentId = id } else if CardTrip.shared.reopensGrammar {
-                CardTrip.shared.reopensGrammar = false
-                showGrammar = true
+            if let id = CardTrip.shared.trip?.documentId { model.openDocumentId = id } else if CardTrip.shared.reopensStudy {
+                CardTrip.shared.reopensStudy = false
+                showStudy = true
             }
             #endif
         }) { kind in
-            ReviewScreen(grammarOnly: kind == .grammar).environmentObject(model).environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
+            ReviewScreen(grammarOnly: kind == .grammar, isFromStudy: kind != .all).environmentObject(model).environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
         }
         .onAppear { review.refresh(); takeIncomingPackage(); RetiredModelCleanup.run() }
         // Un manuel arrive déjà analysé par le Mac : ses leçons sont prêtes sans ouvrir « Étudier ».
@@ -997,7 +997,7 @@ struct LibraryView: View {
             full: search.isEmpty, dashboardIcon: dashboardIcon, readToday: ReadingClock.format(readToday(at: Date())),
             review: { reviewing = .all }, dictionary: { showDictionary = true },
             lexicon: space == .study ? { showLexicon = true } : nil,
-            translator: space == .study ? { showTranslator = true } : nil, grammar: space == .study ? { showGrammar = true } : nil, notes: { ChatWindow.shared.notes = true },
+            translator: space == .study ? { showTranslator = true } : nil, study: space == .study ? { showStudy = true } : nil, notes: { ChatWindow.shared.notes = true },
             conversations: ownerUnlocked ? { ChatWindow.shared.listing = true } : nil,
             dashboard: { statsTapped() }, dashboardGone: { cancelStatsBurst() },
             trash: { showTrash = true }, settings: { showSettings = true }, show: { showSpace($0) },

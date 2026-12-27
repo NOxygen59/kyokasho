@@ -106,7 +106,7 @@ public enum ReadingCheck {
     }
     private static let vowels: [Character: Character] = ["a": "あ", "i": "い", "u": "う", "e": "え", "o": "お"]
 
-    static func hiragana(_ text: String) -> String {
+    public static func hiragana(_ text: String) -> String {
         String(String.UnicodeScalarView(text.unicodeScalars.map { (0x30A1...0x30F4).contains($0.value) ? Unicode.Scalar($0.value - 0x60)! : $0 }))
     }
 

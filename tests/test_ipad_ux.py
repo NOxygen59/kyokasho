@@ -312,10 +312,10 @@ class IPadUXTests(unittest.TestCase):
         # Une séance de grammaire quittée pour un livre, puis abandonnée, ne limite pas « Révisions » à la grammaire.
         self.assertIn("guard session.grammarOnly == grammarOnly else { return false }", review.split("func resumeSession()", 1)[1])
         self.assertIn("review.store.next(grammarOnly: grammarOnly,", review)
-        self.assertNotIn("dismiss() }", review, "fermer passe par `leave`, qui ramène à la grammaire")
+        self.assertNotIn("dismiss() }", review, "fermer passe par `leave`, qui ramène à « Étudier »")
         library = (ROOT / "App/Library/LibraryView.swift").read_text()
-        self.assertIn("CardTrip.shared.session?.grammarOnly == true ? .grammar : .all", library)
-        self.assertIn("ReviewScreen(grammarOnly: kind == .grammar)", library)
+        self.assertIn("CardTrip.shared.session?.grammarOnly == true ? .grammar : CardTrip.shared.session?.isFromStudy == true ? .study : .all", library)
+        self.assertIn("ReviewScreen(grammarOnly: kind == .grammar, isFromStudy: kind != .all)", library)
 
     def test_a_book_sentence_is_checked_before_it_enters_a_card(self):
         view = (ROOT / "App/Grammar/GrammarPointView.swift").read_text()

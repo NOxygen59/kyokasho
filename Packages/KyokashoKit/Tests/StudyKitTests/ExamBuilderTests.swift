@@ -44,6 +44,9 @@ final class ExamBuilderTests: XCTestCase {
                 XCTAssertEqual(Set(question.choices).count, 4)
                 switch question.part {
                 case .reading: XCTAssertTrue(["れんしゅう", "しけん", "みる"].contains(question.choices[question.answer]))
+                case .writing:
+                    XCTAssertEqual(question.choices[question.answer], String(text[question.zone]))
+                    XCTAssertTrue(["れんしゅう", "しけん", "みる"].contains(question.kana), "la question montre le mot en kana, jamais en kanji")
                 case .order:
                     XCTAssertEqual(question.order.map { question.choices[$0] }.joined(), String(text[question.zone]), "les morceaux redonnent la phrase")
                     XCTAssertEqual(question.answer, question.order[ExamQuestion.star])

@@ -70,6 +70,8 @@ public struct ExamQuestion: Codable, Identifiable, Hashable, Sendable {
     public let answer: Int
     /// 文の組み立て : place de chaque morceau (indices de `choices` dans le bon ordre). Vide pour les autres parties.
     public let order: [Int]
+    /// 表記 : le mot en kana, montré à la place de celui en kanji.
+    public var kana: String? = nil
     /// Place de l'étoile dans `order`.
     public static let star = 2
 

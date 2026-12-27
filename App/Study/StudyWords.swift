@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import DiagnosticKit
+import DictionaryKit
+import Foundation
+import ReviewKit
+import StudyKit
+
+/// Ce que les dictionnaires de l'iPad disent des mots et des kanjis des leçons, lu en une fois : une liste de mille mots ne les rouvre pas
+/// ligne par ligne. Rien n'est gardé sur le disque.
+@MainActor
+final class StudyWords: ObservableObject {
+    static let shared = StudyWords()
+
+    struct Word: Sendable {
+        let reading: String, meaning: String
+    }
+    struct Kanji: Sendable {
+        let meaning: String, on: [String], kun: [String]
+        /// « シ・ため » : une carte de kanji s'y reconnaît.
+        var readings: String { (on.prefix(2) + kun.prefix(2)).joined(separator: "・") }
+    }
+
+    @Published private(set) var words: [String: Word] = [:]
+    @Published private(set) var kanji: [Character: Kanji] = [:]
+    private var loaded = ""
+    private var lookups: (key: String, value: ExamLookups)?
+
+    /// Les dictionnaires consultés : change quand l'un d'eux arrive, part ou est mis à jour.
+    static func key(_ dictionary: DictionaryModel) -> String {
+        dictionary.dictionaries.filter { $0.enabled && !dictionary.lookupOptions.excludedDictionaryIds.contains($0.id ?? -1) }.map { "\($0.id ?? 0):\($0.termCount):\($0.kanjiCount)" }.joined(separator: ",")
+    }
+
+    private static func kanjiDictionaries(_ dictionary: DictionaryModel) -> [Int64] {
+        dictionary.dictionaries.filter { $0.enabled && $0.kanjiCount > 0 && !dictionary.lookupOptions.excludedDictionaryIds.contains($0.id ?? -1) }
+            .sorted { (EnglishSenses.isFrench(title: $0.title) ? 0 : 1, $0.priority) < (EnglishSenses.isFrench(title: $1.title) ? 0 : 1, $1.priority) }.compactMap(\.id)
+    }
+
+    func load(_ indexes: [StudyIndex], _ dictionary: DictionaryModel) async {
+        let key = Self.key(dictionary) + "|\(indexes.reduce(0) { $0 + $1.words.count })"
+        guard key != loaded, let database = dictionary.database else { return }
+        let ids = dictionary.activeTermDictionaryIds, kanjiIds = Self.kanjiDictionaries(dictionary)
+        let wanted = indexes.flatMap(\.words).map { (expression: $0.base, readingHint: $0.reading) }, characters = Set(indexes.flatMap(\.kanji).map(\.character))
+        // Le mot français choisi par NOxygen59 passe avant celui des dictionnaires.
+        let kept = Dictionary(FrenchWords.shared.words.values.map { ($0.sense.expression, $0.text) }, uniquingKeysWith: { first, _ in first })
+        let work = Task.detached(priority: .userInitiated) { () throws -> ([String: Word], [Character: Kanji]) in
+            let words = try database.lexiconWords(dictionaryIds: ids, expressions: wanted).mapValues { Word(reading: $0.sortReading, meaning: kept[$0.expression] ?? $0.summary(.french) ?? $0.summary(.english) ?? "") }
+            var kanji: [Character: Kanji] = [:]
+            for character in characters {
+                try Task.checkCancellation()
+                let rows = try database.kanji(String(character), dictionaryIds: Set(kanjiIds)).sorted { (kanjiIds.firstIndex(of: $0.dictionaryId) ?? 0) < (kanjiIds.firstIndex(of: $1.dictionaryId) ?? 0) }
+                guard let first = rows.first else { continue }
+                func list(_ text: String) -> [String] { text.split(separator: " ").map(String.init) }
+                kanji[character] = Kanji(meaning: (rows.first { !$0.meanings.isEmpty }?.meanings.prefix(3) ?? []).joined(separator: ", "), on: list(first.onyomi), kun: list(first.kunyomi))
+            }
+            return (words, kanji)
+        }
+        do {
+            (words, kanji) = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+            loaded = key
+        } catch is CancellationError { return } catch { Diagnostics.failure("etude_mots", zone: .dictionnaire, error: error, documentId: nil, once: true) }
+    }
+
+    /// Ce qu'il faut aux questions sur les kanjis ; `nil` sans dictionnaire de kanji.
+    func examLookups(_ dictionary: DictionaryModel) async -> ExamLookups? {
+        let key = Self.key(dictionary)
+        if let lookups, lookups.key == key { return lookups.value }
+        guard let database = dictionary.database else { return nil }
+        let ids = dictionary.activeTermDictionaryIds, kanjiIds = Set(Self.kanjiDictionaries(dictionary))
+        do {
+            let near = try await Task.detached(priority: .userInitiated) { try KanjiNeighbours(database: database, dictionaryIds: kanjiIds, drawings: LookupSession.drawings) }.value
+            guard !near.isEmpty else { return nil }
+            let value = ExamLookups(readings: { word in
+                do {
+                    return Set(try database.terms(matching: [word], dictionaryIds: ids, withGlossary: false).filter { $0.expression == word }.map { ReadingCheck.hiragana($0.reading.isEmpty ? $0.expression : $0.reading) })
+                } catch {
+                    // Mot tenu pour inconnu : aucune question n'est posée dessus.
+                    Diagnostics.failure("etude_mots", zone: .dictionnaire, error: error, documentId: nil, once: true)
+                    return []
+                }
+            }, sounds: { near.sounds($0) }, lookalikes: { near.lookalikes($0) })
+            lookups = (key, value)
+            return value
+        } catch {
+            Diagnostics.failure("etude_mots", zone: .dictionnaire, error: error, documentId: nil, once: true)
+            return nil
+        }
+    }
+
+    /// Lecture et premier sens, pour une pilule.
+    func short(_ base: String) -> String {
+        guard let word = words[base] else { return "" }
+        let meaning = word.meaning.split(whereSeparator: { ",;，；".contains($0) }).first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
+        return [word.reading == base ? "" : word.reading, String(meaning.prefix(28))].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    // MARK: - Cartes
+
+    private struct Place: Hashable { let book: String, page: Int }
+
+    func key(_ word: String) -> String { StudyCard.key(expression: word, reading: words[word]?.reading ?? "") }
+    func key(_ character: Character) -> String { StudyCard.key(expression: String(character), reading: kanji[character]?.readings ?? "") }
+
+    /// Une carte par mot, avec sa phrase du manuel. Renvoie le nombre de cartes créées ; un mot absent des dictionnaires n'en a pas.
+    func addCards(_ bases: [String], from lesson: String?, _ app: AppModel, _ review: ReviewModel) async throws -> Int {
+        let journey = DiagnosticJourney(.cartes, "etude_cartes")
+        do {
+            var byPage: [Place: [[String: String]]] = [:]
+            for base in bases {
+                guard let known = words[base], let term = await app.dictionary.lookup(base).first(where: { $0.expression == base && $0.reading == known.reading }),
+                      let example = StudyLibrary.shared.sentences(with: base, in: lesson, limit: 1).first else { continue }
+                byPage[Place(book: example.book.id, page: example.sentence.page), default: []].append(
+                    CardFields.make(term: EnglishSenses.term(term, withFrench: FrenchWords.shared.french(for: term)), sentence: example.sentence.ja, source: app.source(example.book, page: example.sentence.page)))
+            }
+            var added = 0
+            for (place, fields) in byPage { added += try await review.addPageCards(fields, documentId: place.book, page: place.page) }
+            _ = journey.succeed("etude_cartes")
+            return added
+        } catch {
+            _ = journey.fail("etude_cartes", error)
+            throw error
+        }
+    }
+
+    func addCard(_ character: Character, _ app: AppModel, _ review: ReviewModel) async throws {
+        guard let known = kanji[character] else { return }
+        let journey = DiagnosticJourney(.cartes, "etude_cartes")
+        do {
+            let word = StudyLibrary.shared.kanji(character)?.words.first, example = word.flatMap { StudyLibrary.shared.sentences(with: $0, limit: 1).first }
+            let fields = CardFields.lexicon(expression: String(character), reading: known.readings, meaning: known.meaning, sentence: example?.sentence.ja ?? "",
+                                            source: example.map { app.source($0.book, page: $0.sentence.page) } ?? "")
+            _ = try await review.addPageCards([fields], documentId: example?.book.id ?? "", page: example?.sentence.page ?? 0)
+            _ = journey.succeed("etude_cartes")
+        } catch {
+            _ = journey.fail("etude_cartes", error)
+            throw error
+        }
+    }
+}
+
+extension AppModel {
+    /// « JLPT N2 · p. 74 » ; un livre retiré de la bibliothèque garde son titre et le numéro de sa page.
+    func source(_ book: StudyBook, page: Int) -> String { "\(book.title) · p. \(pageLabel(page, of: book.id))" }
+    func pageLabel(_ page: Int, of book: String) -> String { documents.first { $0.id == book }?.pageLabel(page) ?? "\(page + 1)" }
+}

@@ -26,18 +26,10 @@ final class ReservedSentences: @unchecked Sendable {
     }
 }
 
-/// Une ligne d'« Étudier » : la leçon d'un manuel avec les fiches de l'app qui l'expliquent, ou une fiche seule.
-struct StudyItem: Identifiable, Sendable {
-    /// `<livre>/<leçon>`, ou `fiche/<fiche>` : la clé du suivi.
-    let id: String
-    let title: String
-    /// En français dès qu'une fiche l'explique, sinon dans la langue du manuel.
-    let meaning: String
-    let level: String
-    let book: String?
-    let lesson: StudyLesson?
-    let points: [GrammarPoint]
-}
+/// Une fiche d'« Étudier » : leçon ou fiche de la liste, fiche complète d'une tournure, mot, kanji.
+enum StudyPlace: Hashable { case item(String), point(String), word(String), kanji(Character) }
+enum StudyScreen { case study, exam, base }
+enum LessonTab: String, CaseIterable { case understand, words, practice }
 
 /// « Étudier » : les manuels analysés, lus en leçons et rangés dans le kit « Ma base », et ce que NOxygen59 en a fait. Le kit est la seule
 /// copie : ni base de données, ni préférences. Un fichier illisible n'est jamais remplacé par un fichier vide.
@@ -65,12 +57,11 @@ final class StudyLibrary: ObservableObject {
                 for lesson in book.lessons {
                     let points = link.cards(for: lesson, level: book.level)
                     linked.formUnion(points.filter { $0.level == book.level }.map(\.id))
-                    items[book.level, default: []].append(StudyItem(id: StudyIndex.key(book: book.id, lesson: lesson.id), title: lesson.title, meaning: points.first?.meaning ?? lesson.meaning,
-                                                                    level: book.level, book: book.id, lesson: lesson, points: points))
+                    items[book.level, default: []].append(StudyItem(lesson, of: book, points: points))
                 }
             }
             for point in GrammarBook.shared.points where !linked.contains(point.id) {
-                items[point.level, default: []].append(StudyItem(id: StudyItem.id(point), title: point.title, meaning: point.meaning, level: point.level, book: nil, lesson: nil, points: [point]))
+                items[point.level, default: []].append(StudyItem(point))
             }
             shelf.items = items
             shelf.places = Dictionary(items.values.flatMap { $0 }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -89,6 +80,16 @@ final class StudyLibrary: ObservableObject {
     @Published private(set) var damaged: Set<String> = []
     /// Livres analysés dont la mise en page n'est pas reconnue : aucune leçon devinée.
     var unknownLayouts: [StudyBook] { shelf.books.filter { $0.layout == nil } }
+
+    // Où l'on en était, gardé le temps d'aller voir une page ou de réviser.
+    @Published var screen = StudyScreen.study
+    /// Fiches ouvertes l'une depuis l'autre ; vide : l'écran propose la prochaine leçon.
+    @Published var path: [StudyPlace] = []
+    @Published var tabs: [String: LessonTab] = [:]
+    /// Leçons dont toutes les phrases sont montrées.
+    @Published var unfolded: Set<String> = []
+    /// Résultat d'examen affiché.
+    @Published var shownAttempt: UUID?
 
     private var loading: Task<Void, Never>?
     private var refreshing: Task<Void, Never>?
@@ -266,7 +267,20 @@ final class StudyLibrary: ObservableObject {
         return progress.lessons[item.id]?.opened == nil ? .new : .started
     }
 
-    func open(_ item: StudyItem) {
+    /// `fresh` : choisi dans la liste, pas depuis une autre fiche.
+    func go(to place: StudyPlace, fresh: Bool = false) {
+        screen = .study
+        if fresh { path = [place] } else if path.last != place { path.append(place) }
+        if case .item(let id) = place, let item = item(id) { open(item) }
+    }
+
+    /// Première leçon pas encore faite, dans l'ordre des livres.
+    func next(_ level: String, after: String? = nil, _ grammar: GrammarModel) -> StudyItem? {
+        let items = shelf.items[level] ?? [], start = after.flatMap { id in items.firstIndex { $0.id == id } }.map { $0 + 1 } ?? 0
+        return (items[start...] + items[..<start]).first { status($0, grammar) != .done && $0.id != after }
+    }
+
+    private func open(_ item: StudyItem) {
         guard progress.lessons[item.id]?.opened == nil else { return }
         update { $0.lessons[item.id, default: .init()].opened = Date() }
     }
@@ -292,13 +306,59 @@ final class StudyLibrary: ObservableObject {
         do { try Self.folder.save(progress) } catch { Diagnostics.failure("etude_suivi_ecriture", zone: .revision, error: error, documentId: nil) }
     }
 
+    // MARK: - Mots et kanjis
+
+    func kanji(_ character: Character) -> (words: [String], lessons: [StudyItem])? {
+        let found = Self.levels.compactMap { shelf.index[$0]?.kanji(character) }
+        guard !found.isEmpty else { return nil }
+        return (Self.unique(found.flatMap(\.words)), found.flatMap(\.lessons).compactMap(item))
+    }
+
+    /// Lecture déduite du livre, et les leçons où le mot est croisé, tous niveaux.
+    func word(_ base: String) -> (reading: String, lessons: [StudyItem])? {
+        let found = Self.levels.compactMap { shelf.index[$0]?.word(base) }
+        return found.first.map { ($0.reading, found.flatMap(\.lessons).compactMap(item)) }
+    }
+
+    /// Phrases du cours où ce mot est lu, dans une leçon ou partout ; jamais une phrase gardée pour l'examen.
+    func sentences(with base: String, in lesson: String? = nil, limit: Int) -> [(book: StudyBook, sentence: StudySentence, mark: Range<Int>)] {
+        var out: [(book: StudyBook, sentence: StudySentence, mark: Range<Int>)] = []
+        for book in shelf.books {
+            let choices = choices(book.id)
+            for sentence in book.sentences where lesson == nil || lesson == StudyIndex.key(book: book.id, lesson: sentence.lesson) {
+                guard let word = sentence.words.first(where: { $0.base == base }), book.isUsable(sentence, choices), !choices.reserved.contains(sentence.id) else { continue }
+                out.append((book, sentence, word.start..<max(word.end, word.tail)))
+                if out.count == limit { return out }
+            }
+        }
+        return out
+    }
+
+    /// Kanjis de ces mots, dans l'ordre, une fois chacun.
+    static func characters(_ words: [String]) -> [Character] {
+        var seen: Set<Character> = []
+        return words.joined().filter { ReaderCore.Furigana.isKanji($0) && $0 != "々" && seen.insert($0).inserted }.map { $0 }
+    }
+
+    private static let levels = GrammarBook.levels
+    private static func unique(_ words: [String]) -> [String] {
+        var seen: Set<String> = []
+        return words.filter { seen.insert($0).inserted }
+    }
+
     // MARK: - Examens
 
-    /// Phrases d'un niveau : celles du cours, ou celles gardées pour l'examen. `cards` : avec celles des fiches du NINJAL.
-    func examSentences(_ level: String, reserved: Bool, cards: Bool) -> [ExamSentence] {
-        let tokens = MorphologyService.shared.mecab.map { $0.tokens }
-        let books = shelf.books.filter { $0.level == level }.flatMap { $0.examSentences(choices($0.id), reserved: reserved) }
-        return books + (cards ? GrammarBook.shared.points.filter { $0.level == level }.flatMap { $0.examSentences(reserved: reserved, tokens: tokens) } : [])
+    /// Phrases d'un niveau : `known`, celles du cours, et `reserved`, celles gardées pour l'examen. `cards` : avec celles des fiches de l'app.
+    func examSentences(_ level: String, cards: Bool) async -> (known: [ExamSentence], reserved: [ExamSentence]) {
+        let analyzer = MorphologyService.shared.mecab, shelf = shelf
+        return await Task.detached(priority: .userInitiated) {
+            let points = cards ? GrammarBook.shared.points.filter { $0.level == level } : []
+            func all(_ reserved: Bool) -> [ExamSentence] {
+                shelf.books.filter { $0.level == level }.flatMap { $0.examSentences(shelf.choices[$0.id] ?? StudyChoices(), reserved: reserved) }
+                    + points.flatMap { $0.examSentences(reserved: reserved, tokens: analyzer.map { $0.tokens }) }
+            }
+            return (all(false), all(true))
+        }.value
     }
 
     /// L'examen commencé, gardé à chaque réponse : l'app peut être fermée au milieu.
@@ -432,8 +492,4 @@ final class StudyLibrary: ObservableObject {
     nonisolated static func erase(_ folder: URL) {
         do { try FileManager.default.removeItem(at: folder) } catch { Diagnostics.failure("etude_temporaire_non_efface", zone: .revision, error: error, documentId: nil) }
     }
-}
-
-extension StudyItem {
-    static func id(_ point: GrammarPoint) -> String { "fiche/\(point.id)" }
 }

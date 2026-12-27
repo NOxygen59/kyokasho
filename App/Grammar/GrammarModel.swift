@@ -188,14 +188,15 @@ final class GrammarModel: ObservableObject {
         UserDefaults.standard.set(flagged.sorted(), forKey: Self.flaggedKey)
     }
 
-    // MARK: - Traduction d'une phrase du livre
+    // MARK: - Traduction d'une phrase
 
     func stopTranslation() {
         translation?.cancel()
         translating = nil
     }
 
-    func translate(_ sentence: String) {
+    /// `language` : celle de la phrase ; un manuel traduit ses exemples en anglais.
+    func translate(_ sentence: String, from language: String = "ja") {
         stopTranslation()
         translationNote = nil
         let journey = DiagnosticJourney(.traduction, "grammaire_traduction")
@@ -203,7 +204,7 @@ final class GrammarModel: ObservableObject {
         _ = journey.refuse("grammaire_traduction_simulateur")
         translationNote = (sentence, String(localized: "Le simulateur ne peut pas exécuter l’IA locale. Essaie sur un appareil compatible."))
         #else
-        guard let translator = PageTranslator.current, let japanese = SpokenLanguage.find("ja"), let french = SpokenLanguage.find("fr") else {
+        guard let translator = PageTranslator.current, let source = SpokenLanguage.find(language), let french = SpokenLanguage.find("fr") else {
             _ = journey.refuse("grammaire_traduction_modele", cause: .introuvable)
             translationNote = (sentence, String(localized: "Aucun traducteur installé. Tu peux en télécharger un dans Réglages → IA et texte des pages."))
             return
@@ -214,7 +215,7 @@ final class GrammarModel: ObservableObject {
             // Le modèle encore pris par la demande arrêtée passerait pour occupé.
             await previous?.value
             do {
-                let answer = try await translator.translate(sentence, from: japanese, into: french) { _ in }
+                let answer = try await translator.translate(sentence, from: source, into: french) { _ in }
                 try Task.checkCancellation()
                 guard let self else { return }
                 translating = nil
@@ -237,25 +238,34 @@ final class GrammarModel: ObservableObject {
 
     // MARK: - Cartes
 
-    /// Crée la carte d'un point avec les exemples de sa fiche, ou ne fait rien si elle existe : jamais d'échéance remise à zéro.
-    func addCard(_ point: GrammarPoint, _ dictionary: DictionaryModel, _ review: ReviewModel) async throws {
+    /// Crée la carte d'une leçon avec les phrases du manuel, ou celle d'une fiche avec ses exemples. Ne fait rien si elle existe : jamais
+    /// d'échéance remise à zéro.
+    func addCard(_ item: StudyItem, source: String = "", _ dictionary: DictionaryModel, _ review: ReviewModel) async throws {
         let journey = DiagnosticJourney(.cartes, "grammaire_carte")
         do {
             guard let deckId = review.defaultDeckId else {
                 throw NSError(domain: "Kyokasho.Cartes", code: 1,
                               userInfo: [NSLocalizedDescriptionKey: String(localized: "Choisis un paquet et un modèle dans les réglages des cartes.")])
             }
-            var sentences: [GrammarCard.Sentence] = []
-            for example in point.shownExamples {
-                sentences.append(.init(ja: await Self.cardSentence(example.ja, example.marked ?? Self.mark(point.id, in: example.ja), dictionary), translation: GrammarCard.escape(example.fr)))
+            let point = item.points.first, course = StudyLibrary.shared.sentences(item).prefix(3)
+            var sentences = course.map {
+                GrammarCard.Sentence(ja: GrammarCard.markup($0.ja, rubies: $0.rubies.map { ($0.range, $0.reading) }, mark: $0.mark), translation: GrammarCard.escape(translations[$0.translation] ?? $0.translation))
             }
-            let fields = GrammarCard.fields(title: point.title, meaning: point.meaning, construction: point.construction,
-                                            explanation: point.explanation, trap: point.trap, sentences: sentences)
+            // Une fiche seule, ou une leçon sans phrase sûre : les exemples de l'app.
+            if sentences.isEmpty, let point {
+                for example in point.shownExamples {
+                    sentences.append(.init(ja: await Self.cardSentence(example.ja, example.marked ?? Self.mark(point.id, in: example.ja), dictionary), translation: GrammarCard.escape(example.fr)))
+                }
+            }
+            let forms = (item.lesson?.forms ?? []).map { FormTerms.french($0.joined(separator: " + ")) }.joined(separator: "　／　")
+            let fields = GrammarCard.fields(title: item.title, meaning: item.meaning, construction: point?.construction ?? forms,
+                                            explanation: point?.explanation ?? "", trap: point?.trap ?? "", sentences: sentences, source: course.isEmpty ? "" : source)
             let template = NoteTemplate.japaneseGrammar
             // Reconnu à ses champs : son nom et sa mise en forme peuvent être changés dans l'app.
             let templateId = try review.store.templates().first { $0.fieldNames == template.fieldNames }?.id ?? review.store.save(template).id
             guard let templateId else { throw CocoaError(.fileWriteUnknown) }
-            let card = StudyCard(deckId: deckId, templateId: templateId, key: GrammarCard.key(point.id), fields: fields, tags: ["kyokasho", "grammaire"])
+            let card = StudyCard(deckId: deckId, templateId: templateId, key: item.cardKey, fields: fields, tags: ["kyokasho", "grammaire"],
+                                 sourceDocumentId: course.isEmpty ? nil : item.book, sourcePage: course.first?.page)
             _ = try review.store.addMissing([card])
             review.loadKeys([card.key])
             review.refresh()
@@ -269,7 +279,7 @@ final class GrammarModel: ObservableObject {
     /// Met une phrase relue en tête de la carte, créée au besoin. `mark` : la tournure, retrouvée si la phrase a été corrigée.
     func addSentence(_ sentence: String, translation: String, of point: GrammarPoint, from sighting: GrammarSighting, source: String,
                      _ dictionary: DictionaryModel, _ review: ReviewModel) async throws {
-        if !review.keys.contains(GrammarCard.key(point.id)) { try await addCard(point, dictionary, review) }
+        if !review.keys.contains(GrammarCard.key(point.id)) { try await addCard(StudyItem(point), dictionary, review) }
         let journey = DiagnosticJourney(.cartes, "grammaire_phrase", ref: DiagnosticCenter.shared.ref(sighting.documentId))
         do {
             let mark = sentence == sighting.sentence ? sighting.mark : Self.mark(point.id, in: sentence)
@@ -288,4 +298,9 @@ final class GrammarModel: ObservableObject {
     private static func cardSentence(_ text: String, _ mark: Range<Int>?, _ dictionary: DictionaryModel) async -> String {
         GrammarCard.markup(text, rubies: TextFurigana.rubies(text, segments: await dictionary.segment(text)), mark: mark)
     }
+}
+
+extension StudyItem {
+    /// Une leçon expliquée par une fiche partage sa carte : la tournure n'est jamais révisée deux fois.
+    var cardKey: String { GrammarCard.key(points.first?.id ?? "manuel-\(level)-\(title)") }
 }

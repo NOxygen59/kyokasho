@@ -23,8 +23,10 @@ struct ReviewScreen: View {
     @State private var again = 0
     @State private var error: String?
     @State private var showBrowser = false
-    /// Séance ouverte depuis la section Grammaire : ses cartes seulement.
+    /// Les cartes de grammaire seulement.
     var grammarOnly = false
+    /// Séance ouverte depuis « Étudier » : elle y ramène.
+    var isFromStudy = false
 
     var body: some View {
         GeometryReader { geo in
@@ -164,7 +166,7 @@ struct ReviewScreen: View {
                     .font(Atelier.mono).foregroundStyle(Atelier.textSecondary)
             }
             Button { leave() } label: {
-                if grammarOnly { Label("Revenir à la grammaire", systemImage: "puzzlepiece") } else { Label("Retour à la bibliothèque", systemImage: "books.vertical") }
+                if isFromStudy { Label("Revenir à Étudier", systemImage: "graduationcap") } else { Label("Retour à la bibliothèque", systemImage: "books.vertical") }
             }
                 .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
                 .padding(.top, 8)
@@ -262,10 +264,9 @@ struct ReviewScreen: View {
         #endif
     }
 
-    /// Une séance ouverte depuis la grammaire y ramène.
     private func leave() {
         #if os(iOS) && !targetEnvironment(macCatalyst)
-        CardTrip.shared.reopensGrammar = grammarOnly
+        CardTrip.shared.reopensStudy = isFromStudy
         #endif
         dismiss()
     }
@@ -273,7 +274,7 @@ struct ReviewScreen: View {
     #if os(iOS) && !targetEnvironment(macCatalyst)
     /// L'accueil ouvre le livre une fois cet écran fermé.
     private func visit(_ card: StudyCard, _ documentId: String, _ page: Int) {
-        CardTrip.shared.session = ReviewSession(card: card, showAnswer: showAnswer, undoStack: undoStack, reviewed: reviewed, again: again, grammarOnly: grammarOnly)
+        CardTrip.shared.session = ReviewSession(card: card, showAnswer: showAnswer, undoStack: undoStack, reviewed: reviewed, again: again, grammarOnly: grammarOnly, isFromStudy: isFromStudy)
         CardTrip.shared.start(documentId: documentId, page: page, from: .review)
         dismiss()
     }

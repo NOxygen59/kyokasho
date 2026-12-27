@@ -243,7 +243,7 @@ struct HomeContent {
     /// `nil` : commande absente de cet espace ou de ce mode.
     let lexicon: (() -> Void)?
     let translator: (() -> Void)?
-    let grammar: (() -> Void)?
+    let study: (() -> Void)?
     let notes: () -> Void
     let conversations: (() -> Void)?
     let dashboard: () -> Void
@@ -400,7 +400,7 @@ struct HomeBar: View {
     }
 }
 
-/// Révisions, Dictionnaire, Lexique, Traducteur, Grammaire, Notes ; en Manga, Notes seulement.
+/// Révisions, Dictionnaire, Lexique, Traducteur, Étudier, Notes ; en Manga, Notes seulement.
 private struct HomeTabs: View {
     let content: HomeContent
     let skin: HomeSkin
@@ -414,7 +414,7 @@ private struct HomeTabs: View {
                 tab("character.book.closed.ja", String(localized: "Dictionnaire"), 0, content.dictionary)
                 tab("text.book.closed", String(localized: "Lexique"), 0, content.lexicon ?? {})
                 tab("character.bubble", String(localized: "Traducteur"), 0, content.translator ?? {})
-                tab("puzzlepiece", String(localized: "Grammaire"), 0, content.grammar ?? {})
+                tab("graduationcap", String(localized: "Étudier"), 0, content.study ?? {})
             }
             tab("note.text", String(localized: "Notes"), content.notesCount, content.notes)
                 .overlay(alignment: .topTrailing) { content.notesMark.scaleEffect(0.75).allowsHitTesting(false) }

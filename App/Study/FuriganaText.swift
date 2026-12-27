@@ -4,6 +4,7 @@
 import DictionaryKit
 import OCRKit
 import ReaderCore
+import StudyKit
 import SwiftUI
 import WebKit
 
@@ -77,6 +78,8 @@ struct FuriganaTextView: View {
     var fontSize = 17
     /// Caractères surlignés de chaque ligne (texte brut seulement) : la tournure d'une phrase de grammaire.
     var marked: Range<Int>? = nil
+    /// Lectures données (texte brut d'une seule ligne) au lieu de celles que l'app déduit.
+    var readings: [ReadingCheck.Ruby]? = nil
     var onLookup: (PanelLookupEvent) -> Void
     @EnvironmentObject private var dictionary: DictionaryModel
     @State private var html = ""
@@ -112,7 +115,7 @@ struct FuriganaTextView: View {
         RubyWebView(html: html, height: $height, hoverReset: hoverReset, onLookup: onLookup)
             .frame(height: height)
             .modifier(OCRScrollDiagnostics())
-            .task(id: "\(page.hashValue)|\(formatted)|\(regions.hashValue)|\(tint.rawValue)|\(morphology.state == .ready)|\(marked.map { "\($0)" } ?? "")") { await build() }
+            .task(id: "\(page.hashValue)|\(formatted)|\(regions.hashValue)|\(tint.rawValue)|\(morphology.state == .ready)|\(marked.map { "\($0)" } ?? "")|\(readings.hashValue)") { await build() }
     }
 
     private func build() async {
@@ -123,7 +126,7 @@ struct FuriganaTextView: View {
             // Brut : une unité = une ligne OCR, ses caractères douteux sont soulignés.
             let doubt = formatted ? [] : Set(page.lines[u].doubt ?? [])
             let segments = await dictionary.segment(unit.text, cancellable: true)
-            let rubies = TextFurigana.rubies(unit.text, segments: segments)
+            let rubies = readings.map { $0.filter { Array(unit.text)[$0.range].contains(where: Furigana.isKanji) }.map { ($0.range, $0.reading) } } ?? TextFurigana.rubies(unit.text, segments: segments)
             let inner = Self.markup(unit.text, rubies: rubies, wordStarts: Self.wordStarts(unit.text, segments: segments), doubt: doubt, marked: formatted ? nil : marked)
             if unit.tag == "td" {
                 if openRow != unit.row { body += (openRow == nil ? "<table>" : "</tr>") + "<tr>"; openRow = unit.row }

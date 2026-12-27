@@ -125,7 +125,7 @@ extension LookupSession {
     }
 
     /// Tracés et composants (KanjiVG) rangés dans le paquet ; `nil` dans une compilation qui ne les a pas.
-    nonisolated private static let drawings: KanjiDrawings? = {
+    nonisolated static let drawings: KanjiDrawings? = {
         guard let url = Bundle.main.url(forResource: "kanjivg", withExtension: "tsv") else { return nil }
         do { return KanjiDrawings(try Data(contentsOf: url, options: .mappedIfSafe)) } catch {
             Diagnostics.failure("kanji_traces_lecture", zone: .dictionnaire, error: error, documentId: nil, once: true)

@@ -82,3 +82,30 @@ struct GrammarPageSheet: View {
         journey.succeed("grammaire_page")
     }
 }
+
+/// Une ligne de la liste : tournure, sens, niveau, pages.
+struct GrammarRow: View {
+    let point: GrammarPoint
+    let pages: Int?
+    let inReview: Bool
+    let known: Bool
+    let flagged: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: point.title).font(.custom("HiraginoSans-W6", size: 17)).foregroundStyle(Atelier.textPrimary)
+                Text(verbatim: point.meaning).font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if flagged { Image(systemName: "flag.fill").font(Atelier.font(12)).foregroundStyle(Atelier.textSecondary).accessibilityLabel("Signalée") }
+            if inReview { Image(systemName: "rectangle.stack.fill").font(Atelier.font(12)).foregroundStyle(Atelier.Tint.japanese).accessibilityLabel("En révision") }
+            if known { Image(systemName: "checkmark").font(Atelier.font(12, weight: .bold)).foregroundStyle(Atelier.Tint.japanese).accessibilityLabel("Connu") }
+            Group {
+                if let pages { Text("\(point.level) · \(pages) p.") } else { Text(verbatim: point.level) }
+            }
+            .font(Atelier.font(13).monospacedDigit()).foregroundStyle(Atelier.textSecondary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+    }
+}

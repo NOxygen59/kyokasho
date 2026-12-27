@@ -206,7 +206,9 @@ public struct ExamBuilder {
                 }
             }
             guard wrong.count == 3 else { continue }
-            return question(.writing, sentence, item.word.start..<max(item.word.end, item.word.tail), right: item.kanji + item.ending, wrong: wrong.map { $0 + item.ending }, using: &random)
+            var made = question(.writing, sentence, item.word.start..<max(item.word.end, item.word.tail), right: item.kanji + item.ending, wrong: wrong.map { $0 + item.ending }, using: &random)
+            made?.kana = item.sound + item.ending
+            return made
         }
         return nil
     }
