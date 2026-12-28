@@ -164,7 +164,7 @@ public enum EnglishSenses {
         }
         items.forEach(search)
         if nodes.isEmpty {
-            let glosses = GlossaryText.items(glossaryJSON)
+            let glosses = GlossaryText.items(glossaryJSON, links: true)
             let all = glosses.joined(separator: "; ")
             let short = glosses.filter { $0.count <= 80 }.prefix(4).joined(separator: "; ")
             return [(all, short.isEmpty ? all : short)]

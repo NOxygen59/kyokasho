@@ -114,4 +114,13 @@ final class NotebookTests: XCTestCase {
         XCTAssertEqual(words.map(\.forms), [["固定して", "固定しない"], [], ["高くて", "高くない"], [], ["塗って", "塗らない"]])
         XCTAssertEqual(words[0].senses, ["one; two", "three"], "un numéro par sens")
     }
+
+    /// Un dictionnaire japonais : sa définition, ni ses liens ni son exemple.
+    func testAJapaneseSenseStaysAlone() throws {
+        let gloss = #"[{"type":"structured-content","content":[{"tag":"ol","data":{"content":"glosses"},"content":[{"tag":"li","content":[{"tag":"div","content":["親しい交わり。",{"tag":"details","data":{"content":"details-entry-examples"},"content":"1 例"}]}]}]},{"tag":"div","data":{"content":"backlink"},"content":"Wiktionary | Kaikki"}]}]"#
+        let id = try dictionary("wty-ja-ja", [("親交", "しんこう", "", "", gloss, ""), ("しんこう", "しんこう", "", "", #"[["親交",["transliteration"]]]"#, "")])
+        let index = try db.notebookIndex(dictionaryIds: [id])
+        let words = try db.notebookWords(Array(0..<2), in: index, languages: [.french])
+        XCTAssertEqual(Set(words.flatMap(\.senses)), ["親しい交わり。", "→ 親交"])
+    }
 }

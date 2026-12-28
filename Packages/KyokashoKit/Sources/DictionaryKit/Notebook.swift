@@ -282,7 +282,10 @@ extension NotebookWord {
         for language in languages + [.unknown] where senses.isEmpty {
             let mine = term.definitions.filter { LexiconLanguage.forDictionary(title: $0.dictionaryTitle) == language }
             for id in mine.map(\.dictionaryId) where senses.isEmpty {
-                senses = mine.filter { $0.dictionaryId == id }.flatMap { EnglishSenses.texts($0.glossaryJSON) }.map(\.question)
+                senses = mine.filter { $0.dictionaryId == id }.flatMap {
+                    // Un dictionnaire japonais colle ses exemples et ses liens à la définition.
+                    language == .unknown ? JapaneseExplanation.senses($0.glossaryJSON) : EnglishSenses.texts($0.glossaryJSON).map(\.question)
+                }
                     .filter { !$0.isEmpty }.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
             }
         }
