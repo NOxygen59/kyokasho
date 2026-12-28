@@ -75,7 +75,9 @@ struct SentenceWords {
         }
         // « ごみ袋 » : chaque mot reçoit sa part, « ごみ » et « ぶくろ ».
         groups = groups.flatMap { group -> [Group] in
-            guard group.words.count > 1, let shares = JoinedReadings.split(group.book, group.words.map { .init(surface: $0.token.surface, reading: Self.reading($0.token), isVerb: $0.token.pos.first == "動詞") }) else { return [group] }
+            let start = group.range.lowerBound, listed = start > 1 && "、，,・〜～~".contains(characters[start - 1]) ? String(characters[start - 2]) : ""
+            let words = group.words.map { JoinedReadings.Word(surface: $0.token.surface, reading: Self.reading($0.token), isVerb: $0.token.pos.first == "動詞") }
+            guard words.count > 1, let shares = JoinedReadings.split(group.book, words) ?? (listed.isEmpty ? nil : JoinedReadings.split(group.book, words, listed: listed)) else { return [group] }
             rubies.removeAll { $0.range.overlaps(group.range) }
             return zip(group.words.indices, shares).map { index, share in
                 let word = group.words[index]

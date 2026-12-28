@@ -221,11 +221,16 @@ final class StudyKitTests: XCTestCase {
             let parts = (tens == 0 ? [] : [((tens == 1 ? "" : kanji[tens]) + "十", ten)]) + (unit == 0 ? [] : [(kanji[unit], units[unit])])
             for number in [parts, [(parts.map(\.0).joined(), ten + units[unit])], [("\(day)", "\(day)")]] {
                 XCTAssertEqual(split(heard, number + [("日", "にち")])?.joined(), heard, "\(number.map(\.0)) 日")
+                let isShort = heard.hasSuffix("か"), wrong = String(heard.dropLast(isShort ? 1 : 2)) + (isShort ? "にち" : "か")
+                XCTAssertNil(split(wrong, number + [("日", isShort ? "にち" : "か")]), "\(number.map(\.0)) 日 : \(wrong)")
+                if isShort { for end in ["か", "にち"] { XCTAssertNil(split(ten + units[unit] + end, number + [("日", end)]), "\(number.map(\.0)) 日 : \(end)") } }
             }
         }
         XCTAssertEqual(split("じゅうよっか", [("十", "じゅう"), ("四", "よん"), ("日", "にち")]), ["じゅう", "よっ", "か"])
         XCTAssertNil(split("じゅうよんか", [("十", "じゅう"), ("四", "よん"), ("日", "か")]))
         XCTAssertNil(split("よっにん", [("四", "よん"), ("人", "にん")]))
+        XCTAssertNil(split("よっひゃくえん", [("400", "400"), ("円", "えん")]))
+        XCTAssertEqual(split("8か", [("8", "8"), ("日", "にち")]), ["8", "か"], "un chiffre laissé tel quel")
         XCTAssertNil(split("にん", [("四", "よん"), ("人", "にん")]), "un kanji se lit toujours")
         XCTAssertNil(split(String(repeating: "にほん", count: 40) + "ん", Array(repeating: ("日本", "にほん"), count: 40)), "une longue suite fautive se refuse aussitôt")
         XCTAssertEqual(ReadingCheck.rubies("①朝、②手を洗う。", reading: "あさ、てをあらう。")?.map(\.reading), ["あさ", "て", "あら"], "un numéro ne se lit pas")
@@ -239,6 +244,12 @@ final class StudyKitTests: XCTestCase {
         words.settle(heard)
         XCTAssertEqual(words.rubies.map(\.reading), ["きんよう", "び"])
         XCTAssertFalse(words.isUnusual)
+        // « 2、3日 », deux ou trois jours, n'est pas une date ; le 2 et le 3 du mois restent justes, une faute reste refusée.
+        for (text, day, ending) in [("2、3日", "さん", "にち"), ("2～3日", "さん", "にち"), ("2、3日", "みっ", "か"), ("2、3日", "さん", nil), ("2日、3日", "みっ", "か")] {
+            let at = text.utf16.count - 2, number = token("3", "さん", noun, at: at), last = token("日", "にち", noun, at: at + 1), heard = day + (ending ?? "か")
+            let words = SentenceWords(text, [token("2", "に", noun, at: 0), number, last], rubies: [.init(start: 0, end: 1, reading: "に"), .init(start: at, end: at + 2, reading: heard)])
+            XCTAssertEqual(words.rubies.map(\.reading), ["に", ending ?? heard], "\(text) \(heard) : un chiffre n'a pas de furigana")
+        }
     }
 
     func testOneLetterApart() {

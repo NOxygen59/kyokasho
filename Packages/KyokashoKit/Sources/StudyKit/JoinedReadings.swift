@@ -9,8 +9,8 @@ import Foundation
 enum JoinedReadings {
     struct Word { let surface, reading: String; let isVerb: Bool }
 
-    /// `nil` : la lecture ne s'explique pas par ces mots.
-    static func split(_ text: String, _ words: [Word]) -> [String]? {
+    /// `nil` : la lecture ne s'explique pas par ces mots. `listed` : le nombre d'avant la virgule, dans « 2、3日 » (deux ou trois jours).
+    static func split(_ text: String, _ words: [Word], listed: String = "") -> [String]? {
         let text = Array(text)
         // Places déjà essayées sans succès : une longue suite de mots ne fait pas exploser la recherche.
         var failed: Set<Int> = []
@@ -18,7 +18,7 @@ enum JoinedReadings {
             guard index < words.count else { return start == text.count ? [] : nil }
             let key = index * (text.count + 1) + start
             guard !failed.contains(key) else { return nil }
-            for reading in variants(words, index, text, start) where text[start...].starts(with: reading) {
+            for reading in variants(words, index, text, start, listed) where text[start...].starts(with: reading) {
                 if let tail = rest(index + 1, start + reading.count) { return [reading] + tail }
             }
             failed.insert(key)
@@ -27,21 +27,22 @@ enum JoinedReadings {
         return rest(0, 0)
     }
 
-    private static func variants(_ words: [Word], _ index: Int, _ text: [Character], _ start: Int) -> [String] {
+    private static func variants(_ words: [Word], _ index: Int, _ text: [Character], _ start: Int, _ listed: String) -> [String] {
         let word = words[index], previous = index > 0 ? words[index - 1].surface : "", before = start > 0 ? text[start - 1] : nil
         // Un chiffre se lit (« さんじゅっ »), reste un chiffre, ou manque dans la ligne de lecture ; un kanji se lit toujours.
         if let number = value(ofNumber: word.surface) {
-            let isDate = index + 1 < words.count && words[index + 1].surface == "日"
-            let read = (1...24).prefix(text.count - start).map { String(text[start..<(start + $0)]) }.filter { value(ofReading: $0) == number && (isDate || !$0.hasSuffix("よっ")) }
-            // « ふつか », « とおか » : devant 日, dix nombres ont leur lecture à eux. Après un autre nombre, seul 四 la garde : « じゅうよっか », mais « じゅうごにち ».
-            let day = isDate && (number == 4 || value(ofNumber: previous) == nil) ? days[number] : nil
-            if word.surface.contains(where: ReadingCheck.isKanji) { return day.map { [$0] } ?? [word.reading] + read }
-            return [word.reading] + (day.map { [$0] } ?? []) + read + [""]
+            var all = [word.reading] + (1...24).prefix(text.count - start).map { String(text[start..<(start + $0)]) }.filter { value(ofReading: $0) == number }
+            if index + 1 < words.count, words[index + 1].surface == "日", let ending = dayEnding(words, index, listed) {
+                all = days[number] == ending ? [ending] : all.filter { $0.hasSuffix(ending) }
+            } else {
+                all.removeAll { $0.contains("よっ") }
+            }
+            return word.surface.contains(where: ReadingCheck.isKanji) ? all : all + [word.surface, ""]
         }
         if word.surface == "日", index > 0 {
             if previous.hasSuffix("曜") { return ["び"] }
-            if let day = value(ofNumber: previous).flatMap({ days[$0] }), String(text[..<start]).hasSuffix(day) { return ["か"] }
-            return [word.reading, "び", "にち", "じつ"] + (value(ofNumber: previous) == nil ? [] : ["か"]) + (before == "っ" ? ["ぴ"] : [])
+            if value(ofNumber: previous) != nil { return [dayEnding(words, index - 1, listed) == nil ? "にち" : "か"] }
+            return [word.reading, "び", "にち", "じつ"] + (before == "っ" ? ["ぴ"] : [])
         }
         var all = [word.reading] + (alone[word.surface] ?? []).filter { index == 0 || $0 != "ひと" } + (joined[word.surface] ?? [])
         // Un nom collé change de premier son (« ごみぶくろ ») ; un verbe à la suite ou un mot d'origine chinoise, non : « こんごぶえる », « こじんでき » sont des fautes.
@@ -50,6 +51,13 @@ enum JoinedReadings {
         }
         if index < words.count - 1, let last = word.reading.last, "きくちつ".contains(last), word.reading.count > 1 { all.append(word.reading.dropLast() + "っ") }
         return all
+    }
+
+    /// La fin de lecture que 日 impose au nombre placé devant : « ふつか », « じゅうよっか ». `nil` : lecture ordinaire, et 日 « にち » (十五日, 2、3日).
+    private static func dayEnding(_ words: [Word], _ index: Int, _ listed: String) -> String? {
+        guard let number = value(ofNumber: words[index].surface) else { return nil }
+        if number % 10 == 4 { return days[4] }
+        return value(ofNumber: index > 0 ? words[index - 1].surface : listed) == nil ? days[number] : nil
     }
 
     /// Une autre lecture juste, que l'analyseur ne choisit pas : 私 « わたし », là où il dit « わたくし ».
