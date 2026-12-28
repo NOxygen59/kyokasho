@@ -909,7 +909,7 @@ final class StudyIndexEntriesTests: XCTestCase {
         let unified = StudySpelling.unified(books)
         XCTAssertEqual(unified[0].sentences[0].words.map(\.base), ["分かる", "こと", "こと", "こと", "こと", "よる", "よる", "つく"])
         XCTAssertEqual(unified[0].entries.map { [$0.word, $0.base] }, [["わかる", "分かる"]])
-        XCTAssertEqual(StudyIndex(unified.map { ($0, StudyChoices()) }).word("分かる")?.isAlsoKana, true, "une carte déjà faite pour « わかる » se retrouve")
+        XCTAssertEqual(StudyIndex(unified.map { ($0, StudyChoices()) }).word("分かる")?.kana, ["わかる"], "une carte déjà faite pour « わかる » se retrouve")
         XCTAssertEqual(StudySpelling.unified(unified).flatMap(\.sentences), unified.flatMap(\.sentences))
         // Un livre de mots apprend « よる » sans phrase : 夜 ou 寄る, il reste en kana. Une phrase qui dit autre chose garde aussi le kana.
         (draft.word, draft.reading, draft.meaning) = ("よる", "よる", "nuit")

@@ -82,8 +82,8 @@ public struct StudyIndex: Sendable {
         private(set) var senses: [Sense] = []
         /// Vrai si ces sens sont en français ; sinon, ils sont dans la langue du manuel.
         public private(set) var isFrench = false
-        /// Un livre au moins l'écrit en kana (« わかる » pour 分かる) : une carte faite avant la réunion des deux écritures est à ce nom.
-        public fileprivate(set) var isAlsoKana = false
+        /// Ses écritures en kana dans les livres (« わかる » pour 分かる) : une carte faite avant la réunion des deux écritures est à ce nom.
+        public fileprivate(set) var kana: Set<String> = []
         /// Clés `<livre>/<leçon>`, dans l'ordre des livres.
         public fileprivate(set) var lessons: [String]
         /// Un sens d'une autre lecture la montre : « 人気 », にんき, « popularité ; ひとけ : présence humaine ».
@@ -126,7 +126,7 @@ public struct StudyIndex: Sendable {
             for other in words.dropFirst() {
                 for sense in other.senses { word.learn(sense, isFrench: other.isFrench) }
                 word.lessons += other.lessons
-                word.isAlsoKana = word.isAlsoKana || other.isAlsoKana
+                word.kana.formUnion(other.kana)
             }
             return word
         }
@@ -163,7 +163,7 @@ public struct StudyIndex: Sendable {
             for entry in book.entries {
                 let place = place(entry.base, entry.reading, Self.key(book: book.id, lesson: entry.lesson))
                 if entry.isSure && words[place].senses.isEmpty { words[place].reading = entry.reading }
-                if entry.base.contains(where: ReadingCheck.isKanji), !entry.word.contains(where: ReadingCheck.isKanji) { words[place].isAlsoKana = true }
+                if entry.base.contains(where: ReadingCheck.isKanji), !entry.word.contains(where: ReadingCheck.isKanji) { words[place].kana.insert(StudyEntry.base(entry.word)) }
                 let french = book.french(entry)
                 words[place].learn(StudyIndex.Word.Sense(text: french ?? entry.meaning, reading: entry.reading.isEmpty ? words[place].reading : entry.reading), isFrench: french != nil)
             }
@@ -171,7 +171,7 @@ public struct StudyIndex: Sendable {
                 let text = Array(sentence.ja), lesson = Self.key(book: book.id, lesson: sentence.lesson)
                 for word in sentence.words where Self.isWorthLearning(word, listed) {
                     let place = place(word.base, word.kana ?? Self.reading(of: word, in: text), lesson)
-                    if word.kana != nil { words[place].isAlsoKana = true }
+                    if let kana = word.kana { words[place].kana.insert(kana) }
                 }
             }
         }
