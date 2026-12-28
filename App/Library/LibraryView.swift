@@ -1838,8 +1838,7 @@ struct DocumentCard: View {
             case nil: standard
             }
         }
-        .onAppear(perform: load)
-        .onChange(of: document.id) { _ in load() }
+        .modifier(CoverLoading(id: document.id, image: $image))
     }
 
     /// Ligne des accueils en liste.
@@ -1899,15 +1898,6 @@ struct DocumentCard: View {
             }
             AnalysisProgressLine(documentId: document.id)
         }
-    }
-
-    private func load() {
-        if let cached = model.thumbnails.cached(documentId: document.id, page: 0, width: 400) {
-            image = cached
-            return
-        }
-        model.thumbnails.thumbnail(documentId: document.id, fileURL: model.storage.url(for: document.id),
-                                   page: 0, width: 400) { image = $0 }
     }
 }
 
@@ -2090,16 +2080,6 @@ private struct FolderCover: View {
                 RoundedRectangle(cornerRadius: Atelier.corner(6), style: .continuous).fill(Atelier.surface)
             }
         }
-        .onAppear(perform: load)
-        .onChange(of: document.id) { _ in load() }
-    }
-
-    private func load() {
-        if let cached = model.thumbnails.cached(documentId: document.id, page: 0, width: 400) {
-            image = cached
-            return
-        }
-        model.thumbnails.thumbnail(documentId: document.id, fileURL: model.storage.url(for: document.id),
-                                   page: 0, width: 400) { image = $0 }
+        .modifier(CoverLoading(id: document.id, image: $image))
     }
 }

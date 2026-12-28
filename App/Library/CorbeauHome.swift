@@ -230,8 +230,8 @@ struct CorbeauRow: View {
                     .font(Atelier.font(12, weight: .semibold).monospacedDigit()).foregroundStyle(Corbeau.ink).frame(minWidth: 44, alignment: .leading)
             }
             .padding(.leading, 12)
-            // Place du repère « Ouvert » ou « Dans Reprendre », en haut à droite (relecture Codex de e94a686).
-            .padding(.trailing, 32)
+            // Place du repère « Ouvert » ou « Dans Reprendre » et du rond de sélection, en haut à droite (relecture Codex de e94a686).
+            .padding(.trailing, 44)
         }
         .padding(.vertical, 8).frame(height: 74)
         .overlay(alignment: .bottom) { Rectangle().fill(Corbeau.ink).frame(height: 2) }

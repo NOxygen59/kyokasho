@@ -232,8 +232,8 @@ struct AquarelleRow: View {
                     .font(Atelier.font(12, weight: .semibold).monospacedDigit()).foregroundStyle(Aquarelle.ink)
             }
             .frame(width: 244)
-            // Place du repère « Ouvert » ou « Dans Reprendre », en haut à droite (relecture Codex de e94a686).
-            .padding(.trailing, 32)
+            // Place du repère « Ouvert » ou « Dans Reprendre » et du rond de sélection, en haut à droite (relecture Codex de e94a686).
+            .padding(.trailing, 44)
         }
         .padding(.vertical, 9).frame(minHeight: 76)
         .overlay(alignment: .top) { Rectangle().fill(Aquarelle.ink.opacity(0.2)).frame(height: 1) }

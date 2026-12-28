@@ -191,6 +191,29 @@ struct ResumeCloseButton: View {
     }
 }
 
+/// Charge la couverture d'un livre, puis celle du suivant quand la vue change de livre.
+struct CoverLoading: ViewModifier {
+    @EnvironmentObject private var model: AppModel
+    let id: String
+    @Binding var image: UIImage?
+    @State private var wanted = ""
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { load(id) }
+            // Dans `onChange`, la vue est encore l'ancienne : seul le paramètre donne le nouveau livre.
+            .onChange(of: id) { new in
+                image = nil
+                load(new)
+            }
+    }
+
+    private func load(_ id: String) {
+        wanted = id
+        model.thumbnails.thumbnail(documentId: id, fileURL: model.storage.url(for: id), page: 0, width: 400) { if wanted == id { image = $0 } }
+    }
+}
+
 /// Même vignette pour Reprendre et les en-têtes de conversations.
 struct ResumeCover: View {
     @EnvironmentObject private var model: AppModel
@@ -213,17 +236,7 @@ struct ResumeCover: View {
             .overlay(alignment: .topTrailing) {
                 if marksOpen, model.tabs.ids.contains(document.id) { ResumeOpenDot().offset(x: 3, y: -3) }
             }
-            .onAppear(perform: load)
-            .onChange(of: document.id) { _ in load() }
-    }
-
-    private func load() {
-        if let cached = model.thumbnails.cached(documentId: document.id, page: 0, width: 400) {
-            image = cached
-            return
-        }
-        model.thumbnails.thumbnail(documentId: document.id, fileURL: model.storage.url(for: document.id),
-                                   page: 0, width: 400) { image = $0 }
+            .modifier(CoverLoading(id: document.id, image: $image))
     }
 }
 
