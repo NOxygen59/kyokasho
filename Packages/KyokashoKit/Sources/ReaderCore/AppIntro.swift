@@ -153,9 +153,9 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
             String(localized: "Ma base : tes manuels déjà lus, contrôlés et en français, dans un seul fichier à importer ou à exporter. Une phrase douteuse se vérifie avec sa page.", bundle: .main),
             String(localized: "Grammaire : 913 fiches, dont 586 tirées de la base du NINJAL et traduites en français. L'explication officielle reste en bas de la fiche.", bundle: .main),
             String(localized: "Mots et kanjis : leurs fiches sont reliées entre elles, aux leçons et aux pages de tes livres.", bundle: .main),
-            String(localized: "Thèmes : Clair, Sombre ou Comme l'iPad.", bundle: .main),
+            String(localized: "Thèmes clairs : Clair, Sombre ou Comme l'iPad.", bundle: .main),
             String(localized: "Bibliothèque : « Sélectionner » puis « Exporter » enregistre plusieurs documents d'un coup.", bundle: .main),
-            String(localized: "Texte de la page : la traduction est repliée au départ. Touche-la pour l'ouvrir.", bundle: .main),
+            String(localized: "Fiche d'un mot : « Traduire » est replié au départ. Touche-le pour l'ouvrir.", bundle: .main),
         ], fixed: [
             String(localized: "Lecture des pages : une page que l'IA refusait à chaque essai est relue à une autre taille.", bundle: .main),
             String(localized: "Cahier et cartes : plus de liens ni de code interne collés aux sens.", bundle: .main),

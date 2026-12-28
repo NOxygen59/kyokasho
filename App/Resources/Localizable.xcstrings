@@ -133,24 +133,24 @@
         }
       }
     },
-    "Thèmes : Clair, Sombre ou Comme l'iPad.": {
+    "Thèmes clairs : Clair, Sombre ou Comme l'iPad.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thèmes : Clair, Sombre ou Comme l'iPad."
+            "value": "Thèmes clairs : Clair, Sombre ou Comme l'iPad."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Themes: Light, Dark or Same as iPad."
+            "value": "Light themes: Light, Dark or Same as iPad."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "主题：浅色、深色或跟随 iPad。"
+            "value": "浅色主题：浅色、深色或跟随 iPad。"
           }
         }
       }
@@ -177,24 +177,24 @@
         }
       }
     },
-    "Texte de la page : la traduction est repliée au départ. Touche-la pour l'ouvrir.": {
+    "Fiche d'un mot : « Traduire » est replié au départ. Touche-le pour l'ouvrir.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Texte de la page : la traduction est repliée au départ. Touche-la pour l'ouvrir."
+            "value": "Fiche d'un mot : « Traduire » est replié au départ. Touche-le pour l'ouvrir."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Page text: the translation is folded at first. Tap it to open it."
+            "value": "Word card: “Translate” is folded at first. Tap it to open it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "页面文字：译文默认折叠，点一下即可展开。"
+            "value": "单词卡片：「翻译」默认折叠，点一下即可展开。"
           }
         }
       }

@@ -53,9 +53,9 @@ l'app ; la traduction passe par l'IA de l'iPad.
 - `GrammarModel.readBooks` cherche les points dans le texte **déjà lu** des livres : lecture IA d'abord, sinon OCR préféré. Il ne
   lance jamais de lecture, travaille hors du fil principal et garde en mémoire les pages dont le texte n'a pas changé. L'écran dit
   combien de pages ont été lues, car « pas trouvé » ne veut pas dire « absent du livre ».
-- `GrammarFilter` (dans `GrammarKit`, testé) choisit les fiches montrées : niveaux (plusieurs à la fois, aucun = tous), état
-  (toutes, à apprendre, en révision, je connais) et ordre (plus fréquentes, par niveau, あいうえお, tiré de l'identifiant). Les choix
-  restent d'une ouverture à l'autre ; chaque onglet garde son ordre. La recherche passe aussi par les filtres.
+- Depuis la 1.9, les fiches se lisent dans « Étudier » (`App/Study/StudyView.swift`), mêlées aux leçons des manuels. `StudyFilter` (dans
+  `StudyKit`, testé) choisit ce que la liste montre : un niveau, un état (tout, à apprendre, en révision, je connais), un ordre (manuel,
+  fréquence, あいうえお) et, si on veut, seulement ce qui est dans les livres. La recherche regarde tous les niveaux.
 - Avant de lire une phrase mot à mot, `GrammarPattern.canMatch` écarte les motifs dont un mot obligatoire manque.
 - « Je connais déjà » et « Signaler une erreur » sont dans UserDefaults (`grammar.known`, `grammar.flagged`), pris par la
   sauvegarde complète. Une fiche signalée n'est plus cherchée ni proposée en carte.
