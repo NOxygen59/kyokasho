@@ -91,6 +91,32 @@ extension StudySentence {
     }
 }
 
+/// Les lectures d'une phrase, relues à la main : elles remplacent celles de l'analyseur. `bases`, « place du mot : 入る », quand il a pris un mot pour un autre ;
+/// `translation`, quand la page n'a pas donné la sienne.
+struct ReadSentence: Decodable {
+    struct Ruby: Decodable { let start, end: Int; let reading: String }
+    let ja: String, rubies: [Ruby], bases: [String: String]?, translation: String?
+
+    func applied(to sentence: StudySentence, tokens: (String) -> [MeCab.Token]) -> StudySentence {
+        let old = sentence
+        var sentence = StudySentence(id: old.id, lesson: old.lesson, page: old.page, ja: old.ja, reading: old.reading, translation: translation ?? old.translation, state: old.state)
+        (sentence.cuts, sentence.mark) = (old.cuts, old.mark)
+        let characters = Array(ja), rubies = rubies.map { ReadingCheck.Ruby(start: $0.start, end: $0.end, reading: $0.reading) }
+        func line(_ rubies: [ReadingCheck.Ruby]) -> String? { SentenceWords.reading(of: characters.indices, characters, rubies) }
+        guard sentence.ja == ja, let kana = line(rubies) else { XCTFail("lecture à refaire : \(sentence.id)"); return sentence }
+        // La ligne du livre reste si elle dit la même chose.
+        if ReadingCheck.rubies(ja, reading: sentence.reading).flatMap(line) != kana { sentence.reading = kana }
+        var words = SentenceWords(ja, tokens(ja), rubies: rubies), heard = HeardReadings()
+        for _ in 1...2 { words.tell(&heard) }
+        words.settle(heard)
+        sentence.rubies = rubies
+        sentence.words = words.words.map { StudyWord(start: $0.start, end: $0.end, tail: $0.tail, base: bases?["\($0.start)"] ?? $0.base, lemma: bases?["\($0.start)"] == nil ? $0.lemma : nil,
+                                                      reading: SentenceWords.reading(of: $0.range, characters, rubies) ?? $0.reading, isSure: true, kind: $0.kind, form: $0.form) }
+        sentence.state = sentence.translation.isEmpty ? .incomplete : .sure
+        return sentence
+    }
+}
+
 final class KitWorkshopTests: XCTestCase {
     private struct Cover: Decodable { let id, title: String; let control: Int? }
 
@@ -120,8 +146,16 @@ final class KitWorkshopTests: XCTestCase {
             for (lesson, card) in try data("fiches.json").map({ try JSONDecoder().decode([String: String].self, from: $0) }) ?? [:] {
                 book.lessons[try XCTUnwrap(book.lessons.firstIndex { $0.id == lesson }, lesson)].card = card
             }
-            let choices = try data("choix.json").map { try JSONDecoder().decode(StudyChoices.self, from: $0) } ?? StudyChoices()
+            var choices = try data("choix.json").map { try JSONDecoder().decode(StudyChoices.self, from: $0) } ?? StudyChoices()
             book = ManualReader.applying(choices, to: book, tokens: mecab.tokens)
+            // `lectures.json`, « phrase : son texte et ses lectures ».
+            for (id, read) in try data("lectures.json").map({ try JSONDecoder().decode([String: ReadSentence].self, from: $0) }) ?? [:] {
+                let index = try XCTUnwrap(book.sentences.firstIndex { $0.id == id }, id)
+                book.sentences[index] = read.applied(to: book.sentences[index], tokens: mecab.tokens)
+                choices.approved.insert(id)
+                // Une correction qui ne change que la lecture serait recalculée sur l'iPad, et la relecture perdue.
+                if choices.corrected[id]?.original == read.ja { choices.corrected[id] = nil }
+            }
             // `graphies.json`, « entrée : 春 » : les kanjis d'une entrée en kana, vérifiés à la main sur son sens.
             for (id, base) in try data("graphies.json").map({ try JSONDecoder().decode([String: String].self, from: $0) }) ?? [:] {
                 let entry = try XCTUnwrap(book.entries.firstIndex { $0.id == id }, id), kana = book.entries[entry].base
