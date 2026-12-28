@@ -451,11 +451,11 @@ final class StudyLibrary: ObservableObject {
         // Le livre le plus facile d'abord, et le livre de mots avant les autres : sa phrase est faite pour ce mot.
         for book in shelf.unified.sorted(by: { ($1.level, $0.isWordList ? 0 : 1) < ($0.level, $1.isWordList ? 0 : 1) }) {
             // Un livre de mots écrit souvent sa phrase tout en kana : l'analyseur n'y retrouve pas toujours le mot, le livre si.
-            let choices = choices(book.id), own = Set(book.entries.filter { $0.base == base }.map(\.sentence))
+            let choices = choices(book.id), own = Dictionary(book.entries.filter { $0.base == base }.map { ($0.sentence, $0.reading) }, uniquingKeysWith: { first, _ in first })
             for sentence in book.sentences where lesson == nil || lesson == StudyIndex.key(book: book.id, lesson: sentence.lesson) {
                 let word = sentence.words.first { $0.base == base }
-                guard own.contains(sentence.id) || word != nil && !StudySpelling.tools.contains(base), book.isUsable(sentence, choices), !choices.reserved.contains(sentence.id) else { continue }
-                out.append((book, sentence, word.map { $0.start..<max($0.end, $0.tail) }))
+                guard own[sentence.id] != nil || word != nil && !StudySpelling.tools.contains(base), book.isUsable(sentence, choices), !choices.reserved.contains(sentence.id) else { continue }
+                out.append((book, sentence, word.map { $0.start..<max($0.end, $0.tail) } ?? own[sentence.id].flatMap { StudySpelling.place(of: base, reading: $0, in: sentence.ja) }))
                 if out.count == limit { return out }
             }
         }

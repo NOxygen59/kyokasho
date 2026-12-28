@@ -52,11 +52,13 @@ final class StudyWords: ObservableObject {
         let kept = Dictionary(FrenchWords.shared.words.values.map { ($0.sense.expression, $0.text) }, uniquingKeysWith: { first, _ in first })
         let work = Task.detached(priority: .userInitiated) { () throws -> ([String: Word], [Character: Kanji], [String: Int]) in
             let own = Dictionary(grouping: listed, by: \.base).compactMapValues(StudyIndex.Word.merged).filter { !$0.value.meaning.isEmpty }
-            let words = try database.lexiconWords(dictionaryIds: ids, expressions: wanted).mapValues { term in
+            var words = try database.lexiconWords(dictionaryIds: ids, expressions: wanted).mapValues { term in
                 // Le sens du livre de mots d'abord : c'est celui qu'il apprend.
                 let book = own[term.expression]
                 return Word(reading: term.sortReading, meaning: kept[term.expression] ?? (book?.isFrench == true ? book?.meaning : nil) ?? term.summary(.french) ?? book?.meaning ?? term.summary(.english) ?? "")
             }
+            // Un mot que les dictionnaires n'ont pas s'apprend aussi : lecture et sens viennent du livre.
+            for (base, word) in own where words[base] == nil { words[base] = Word(reading: word.reading, meaning: word.meaning) }
             var kanji: [Character: Kanji] = [:]
             for character in characters {
                 try Task.checkCancellation()
@@ -117,16 +119,19 @@ final class StudyWords: ObservableObject {
     func key(_ word: String) -> String { StudyCard.key(expression: word, reading: words[word]?.reading ?? "") }
     func key(_ character: Character) -> String { StudyCard.key(expression: String(character), reading: kanji[character]?.readings ?? "") }
 
-    /// Une carte par mot, avec sa phrase du manuel. Renvoie le nombre de cartes créées ; un mot absent des dictionnaires n'en a pas.
+    /// Une carte par mot, avec sa phrase du manuel. Renvoie le nombre de cartes créées ; un mot absent des dictionnaires prend le sens du livre, un mot sans phrase n'en montre pas.
     func addCards(_ bases: [String], from lesson: String?, _ app: AppModel, _ review: ReviewModel) async throws -> Int {
         let journey = DiagnosticJourney(.cartes, "etude_cartes")
         do {
             var byPage: [Place: [[String: String]]] = [:]
             for base in bases {
-                guard let known = words[base], let term = await app.dictionary.lookup(base).first(where: { $0.expression == base && $0.reading == known.reading }),
-                      let example = StudyLibrary.shared.sentences(with: base, in: lesson, limit: 1).first else { continue }
-                byPage[Place(book: example.book.id, page: example.sentence.page), default: []].append(
-                    CardFields.make(term: EnglishSenses.term(term, withFrench: FrenchWords.shared.french(for: term)), sentence: example.sentence.ja, source: app.source(example.book, page: example.sentence.page)))
+                guard let known = words[base] else { continue }
+                let term = await app.dictionary.lookup(base).first { $0.expression == base && $0.reading == known.reading }
+                let example = StudyLibrary.shared.sentences(with: base, in: lesson, limit: 1).first
+                let sentence = example?.sentence.ja ?? "", source = example.map { app.source($0.book, page: $0.sentence.page) } ?? ""
+                byPage[Place(book: example?.book.id ?? "", page: example?.sentence.page ?? 0), default: []].append(
+                    term.map { CardFields.make(term: EnglishSenses.term($0, withFrench: FrenchWords.shared.french(for: $0)), sentence: sentence, source: source) }
+                        ?? CardFields.lexicon(expression: base, reading: known.reading, meaning: known.meaning, sentence: sentence, source: source))
             }
             var added = 0
             for (place, fields) in byPage { added += try await review.addPageCards(fields, documentId: place.book, page: place.page) }

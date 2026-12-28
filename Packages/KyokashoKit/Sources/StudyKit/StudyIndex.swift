@@ -9,6 +9,15 @@ public enum StudySpelling {
     /// d'une liste (« ため », même âge).
     public static let tools: Set<String> = ["いう", "もの", "もん", "こと", "とき", "ほう", "ふう", "よう", "ところ", "わけ", "ため", "まま", "うち"]
 
+    /// Place d'un mot que l'analyseur n'a pas reconnu dans la phrase de son livre : tel quel, ou sans sa dernière lettre, celle qui se conjugue.
+    public static func place(of base: String, reading: String, in text: String) -> Range<Int>? {
+        for form in [base, reading].flatMap({ [$0, String($0.dropLast())] }) where form.count > 1 {
+            let parts = text.components(separatedBy: form)
+            if parts.count == 2 { return parts[0].count..<(parts[0].count + form.count) }
+        }
+        return nil
+    }
+
     /// Un mot écrit en kana prend la forme en kanjis des livres, si c'est presque le seul mot lu ainsi (« しごと », 仕事) et s'il s'y écrit souvent
     /// en kanjis. « すむ », habiter ou finir, reste en kana : l'analyseur s'y trompe.
     public static func unified(_ books: [StudyBook]) -> [StudyBook] {

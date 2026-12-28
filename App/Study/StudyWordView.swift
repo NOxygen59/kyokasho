@@ -50,15 +50,18 @@ struct StudyWordView: StudyPage {
                 FlowLayout { ForEach(characters, id: \.self) { character in chip(String(character), words.kanji[character]?.meaning ?? "") { library.go(to: .kanji(character)) } } }
             }
         }
-        section(String(localized: "Dans tes manuels")) {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(library.sentences(with: base, limit: 3), id: \.sentence.id) { found in
-                    VStack(alignment: .leading, spacing: 0) {
-                        StudySentenceText(text: found.sentence.ja, mark: found.mark, readings: found.sentence.rubies) { looking = .init(text: $0) }
-                        Text(verbatim: found.book.inFrench(found.sentence.translation)).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).textSelection(.enabled)
-                        if app.documents.contains(where: { $0.id == found.book.id }) {
-                            link(app.source(found.book, page: found.sentence.page)) { onOpenPage(found.book.id, found.sentence.page) }
-                        } else { note(app.source(found.book, page: found.sentence.page)) }
+        let sentences = library.sentences(with: base, limit: 3)
+        if !sentences.isEmpty {
+            section(String(localized: "Dans tes manuels")) {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(sentences, id: \.sentence.id) { found in
+                        VStack(alignment: .leading, spacing: 0) {
+                            StudySentenceText(text: found.sentence.ja, mark: found.mark, readings: found.sentence.rubies) { looking = .init(text: $0) }
+                            Text(verbatim: found.book.inFrench(found.sentence.translation)).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).textSelection(.enabled)
+                            if app.documents.contains(where: { $0.id == found.book.id }) {
+                                link(app.source(found.book, page: found.sentence.page)) { onOpenPage(found.book.id, found.sentence.page) }
+                            } else { note(app.source(found.book, page: found.sentence.page)) }
+                        }
                     }
                 }
             }

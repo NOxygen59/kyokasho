@@ -129,6 +129,14 @@ final class StudyKitTests: XCTestCase {
         MeCab.Token(surface: surface, range: NSRange(location: start, length: surface.utf16.count), reading: reading, lemma: lemma ?? surface, pos: pos, form: form)
     }
 
+    /// « めがねを かけます » montre かける même si l'analyseur n'y voit pas ce mot ; au moindre doute, rien n'est surligné.
+    func testAWordIsFoundInItsOwnSentence() {
+        XCTAssertEqual(StudySpelling.place(of: "かける", reading: "かける", in: "めがねを かけます。"), 5..<7)
+        XCTAssertEqual(StudySpelling.place(of: "法律", reading: "ほうりつ", in: "大学でほうりつを学ぶ"), 3..<7)
+        XCTAssertNil(StudySpelling.place(of: "差す", reading: "さす", in: "かさを さしています。"))
+        XCTAssertNil(StudySpelling.place(of: "いす", reading: "いす", in: "いすと いす"))
+    }
+
     /// « 食べすぎる », « 遅すぎる » et « 降りそう » ne se coupent jamais en deux morceaux ; « 本を | 食べる » se coupe.
     func testAStemKeepsItsEnding() {
         let verb = ["動詞", "非自立可能"], end = token("すぎる", "すぎる", verb, at: 2)
