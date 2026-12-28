@@ -110,7 +110,7 @@ public final class MeCab: @unchecked Sendable {
     static func written(_ base: String, conjugation: String, reading: String, lemma: String) -> String {
         if conjugation == "サ行変格", base.hasSuffix("ずる"), base.count > 2 { return base.dropLast(2) + "じる" }
         // « 遅かれ早かれ » : l'ancienne forme 遅し se cherche à 遅い.
-        if conjugation.hasPrefix("文語形容詞"), base.hasSuffix("し"), base.count > 1 { return base.dropLast() + "い" }
+        if conjugation.hasPrefix("文語形容詞"), base.hasSuffix("し"), base.count > 1 { return (conjugation.hasSuffix("シク") ? base : String(base.dropLast())) + "い" }
         // Une forme potentielle : 話せる (ハナセル) face à 話す (ハナス). 取れる (トレル) a son propre lemme.
         guard base.hasSuffix("る"), base.count > 2, reading.count == lemma.count + 1, reading.dropLast(2) == lemma.dropLast(), let end = lemma.last else { return base }
         return base.dropLast(2) + (String(end).applyingTransform(.hiraganaToKatakana, reverse: true) ?? "")

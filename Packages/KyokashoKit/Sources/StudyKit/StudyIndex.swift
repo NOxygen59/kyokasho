@@ -3,6 +3,56 @@
 
 import Foundation
 
+/// « わかる » et « 分かる » sont un seul mot : les livres faciles l'écrivent en kana, les autres en kanjis. Sans ça, il aurait deux fiches et deux cartes.
+public enum StudySpelling {
+    /// Dans « という », « ものだ » ou « 食べたほうがいい », ces mots sont de la grammaire : ils restent en kana.
+    private static let tools: Set<String> = ["いう", "もの", "もん", "こと", "とき", "ほう", "ふう", "よう", "ところ", "わけ", "ため", "まま"]
+
+    /// Un mot écrit en kana prend la forme en kanjis des livres, si elle y est courante ou si un livre de mots l'apprend ainsi.
+    public static func unified(_ books: [StudyBook]) -> [StudyBook] {
+        var written: [String: [String: Int]] = [:], readings: [String: [String: Int]] = [:]
+        for sentence in books.lazy.flatMap(\.sentences) {
+            let text = Array(sentence.ja)
+            for word in sentence.words where word.kana == nil {
+                written[word.lemma ?? word.base, default: [:]][word.base, default: 0] += 1
+                if word.base.contains(where: ReadingCheck.isKanji) { readings[word.base, default: [:]][StudyIndex.reading(of: word, in: text), default: 0] += 1 }
+            }
+        }
+        let entries = books.flatMap(\.entries), listed = Set(entries.map(\.base))
+        for entry in entries where readings[entry.base] == nil { readings[entry.base] = [entry.reading: 1] }
+        /// La lecture habituelle seulement : « つく » n'est pas « 吐く », lu はく dans les livres.
+        func isRead(_ base: String, _ kana: String) -> Bool { readings[base]?.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key == kana }
+        var targets: [String: [String: String]] = [:]
+        for (lemma, forms) in written {
+            for (form, count) in forms where !tools.contains(form) && form.allSatisfy({ ("ぁ"..."ゖ").contains($0) || $0 == "ー" }) {
+                // La plus écrite ; à défaut, le rangement de l'analyseur, si un livre de mots l'écrit ainsi.
+                let kanji = forms.filter { $0.key.contains(where: ReadingCheck.isKanji) && isRead($0.key, form) }.max { ($0.value, $1.key) < ($1.value, $0.key) }
+                guard let best = kanji ?? (listed.contains(lemma) && lemma != form && isRead(lemma, form) ? (key: lemma, value: 0) : nil),
+                      best.value * 3 >= count || listed.contains(best.key) && !listed.contains(form) else { continue }
+                targets[form, default: [:]][lemma] = best.key
+            }
+        }
+        guard !targets.isEmpty else { return books }
+        return books.map { book in
+            var book = book, own: [String: String] = [:]
+            for i in book.sentences.indices {
+                for j in book.sentences[i].words.indices {
+                    let word = book.sentences[i].words[j]
+                    guard let target = targets[word.base]?[word.lemma ?? word.base] else { continue }
+                    own["\(book.sentences[i].id)\t\(word.base)"] = target
+                    (book.sentences[i].words[j].base, book.sentences[i].words[j].kana) = (target, word.base)
+                }
+            }
+            for i in book.entries.indices {
+                // Le mot de sa phrase d'abord ; sans phrase, seulement s'il n'y a qu'un choix (« よる » : 夜 ou 寄る).
+                let base = book.entries[i].base, choices = Set((targets[base] ?? [:]).values)
+                if let target = own["\(book.entries[i].sentence)\t\(base)"] ?? (choices.count == 1 ? choices.first : nil) { book.entries[i].base = target }
+            }
+            return book
+        }
+    }
+}
+
 /// Mots et kanjis des leçons et des livres de mots, et les leçons où chacun revient : ce qui relie les trois. Construit sur les phrases du cours
 /// seulement : une phrase gardée pour l'examen n'y laisse pas de trace.
 public struct StudyIndex: Sendable {
@@ -56,7 +106,7 @@ public struct StudyIndex: Sendable {
             for sentence in book.sentences where book.isUsable(sentence, choices) && !choices.reserved.contains(sentence.id) {
                 let text = Array(sentence.ja), lesson = Self.key(book: book.id, lesson: sentence.lesson)
                 for word in sentence.words where Self.isWorthLearning(word, listed) {
-                    _ = place(word.base, Self.reading(of: word, in: text), lesson)
+                    _ = place(word.base, word.kana ?? Self.reading(of: word, in: text), lesson)
                 }
             }
         }
@@ -105,7 +155,7 @@ public struct StudyIndex: Sendable {
 public enum FormTerms {
     private static let terms: [(String, String)] = [
         ("dictionary form|dicationary|dictionary|dict\\. form|standard form", "forme du dictionnaire"), ("casual form|casual|plain form|plain", "forme neutre"), ("polite form|polite", "forme polie"),
-        ("non-past", "non passé"), ("past", "passé"), ("ま[すず] \\(stem form\\)", "(radical ます)"), ("ます stem|stem form|stem", "radical ます"), ("ない root|ない radical ます", "radical ない"),
+        ("non-past", "non passé"), ("past", "passé"), ("(?:~~)?ま[すず](?:~~)? \\((?:stem form|sterm form|stem)\\)", "(radical ます)"), ("ます stem|stem form|stem", "radical ます"), ("ない root|ない radical ます", "radical ない"),
         ("(て|た|ない|ば|ても|う|よう) (?:conditional form|conditional|form)", "forme en $1"), ("volitional form|volitional", "forme en う／よう"), ("potential form|potential", "forme potentielle"),
         ("time unit", "durée"), ("adjective|adj\\.?", "adjectif"), ("adverb", "adverbe"), ("particle", "particule"), ("phrase|clause", "proposition"), ("sentence", "phrase"),
         ("verb", "verbe"), ("noun", "nom"), ("number", "nombre"), ("exception", "exception"), ("same", "même"), ("spoken", "à l'oral"), ("or", "ou"), ("and", "et"),

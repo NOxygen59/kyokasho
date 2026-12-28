@@ -149,7 +149,7 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
     public static let current = ReleaseNotes("1.9.0", "2026-12-28", published: false, String(localized: "Étudier, passer un examen, garder sa base", bundle: .main), added: [
             String(localized: "Étudier : tes manuels de grammaire et de mots deviennent un cours, de N5 à N1. Chaque leçon montre le sens, la construction, les phrases de ton livre, ses mots et ses kanjis, puis quelques questions.", bundle: .main),
-            String(localized: "Examen : un examen blanc par niveau, fait seulement avec des phrases de tes manuels. Une phrase par leçon est gardée exprès : elle n'apparaît nulle part dans le cours.", bundle: .main),
+            String(localized: "Examen : un examen blanc par niveau, fait seulement avec des phrases de tes manuels. Des phrases sont gardées exprès : elles n'apparaissent nulle part dans le cours.", bundle: .main),
             String(localized: "Ma base : tes manuels déjà lus, contrôlés et en français, dans un seul fichier à importer ou à exporter. Une phrase douteuse se vérifie avec sa page.", bundle: .main),
             String(localized: "Grammaire : 913 fiches, dont 586 tirées de la base du NINJAL et traduites en français. L'explication officielle reste en bas de la fiche.", bundle: .main),
             String(localized: "Mots et kanjis : leurs fiches sont reliées entre elles, aux leçons et aux pages de tes livres.", bundle: .main),

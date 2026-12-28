@@ -45,24 +45,24 @@
         }
       }
     },
-    "Examen : un examen blanc par niveau, fait seulement avec des phrases de tes manuels. Une phrase par leçon est gardée exprès : elle n'apparaît nulle part dans le cours.": {
+    "Examen : un examen blanc par niveau, fait seulement avec des phrases de tes manuels. Des phrases sont gardées exprès : elles n'apparaissent nulle part dans le cours.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Examen : un examen blanc par niveau, fait seulement avec des phrases de tes manuels. Une phrase par leçon est gardée exprès : elle n'apparaît nulle part dans le cours."
+            "value": "Examen : un examen blanc par niveau, fait seulement avec des phrases de tes manuels. Des phrases sont gardées exprès : elles n'apparaissent nulle part dans le cours."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exam: a mock exam for each level, made only with sentences from your textbooks. One sentence per lesson is set aside on purpose: it never appears in the course."
+            "value": "Exam: a mock exam for each level, made only with sentences from your textbooks. Some sentences are set aside on purpose: they never appear in the course."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "考试：每个级别都有模拟考试，只用你教材里的句子。每课特意留出一句，课程中不会出现。"
+            "value": "考试：每个级别都有模拟考试，只用你教材里的句子。有些句子特意留出，课程中不会出现。"
           }
         }
       }

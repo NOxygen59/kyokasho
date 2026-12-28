@@ -58,6 +58,7 @@ final class StudyLibrary: ObservableObject {
         /// Les phrases gardées pour l'examen sont masquées avant tout le reste : la liste peut attendre une seconde, pas elles.
         nonisolated func rebuilt() -> Shelf {
             var shelf = self
+            shelf.books = StudySpelling.unified(shelf.books)
             ReservedSentences.shared.set(Dictionary(shelf.books.map { ($0.id, ReservedText($0, shelf.choices[$0.id] ?? StudyChoices())) }, uniquingKeysWith: { first, _ in first }))
             shelf.revision = UUID()
             let link = LessonLink(GrammarBook.shared.points)

@@ -50,7 +50,11 @@ public struct StudyWord: Codable, Hashable, Sendable {
     /// Fin de la conjugaison : « 払っ » puis « て ». Égal à `end` pour un nom.
     public let tail: Int
     /// Forme de dictionnaire.
-    public let base: String
+    public internal(set) var base: String
+    /// Rangement de l'analyseur, s'il diffère de `base` : le même pour « わかる » et « 分かる ». Voir `StudySpelling`.
+    public internal(set) var lemma: String?
+    /// Le mot est écrit en kana ici, et `base` en kanjis : sa forme de dictionnaire en kana.
+    public internal(set) var kana: String?
     /// Lecture de la forme écrite ici.
     public let reading: String
     /// Le livre et l'analyseur sont d'accord sur cette lecture, ou le livre l'imprime plusieurs fois. Sinon, pas de question dessus.
@@ -59,7 +63,7 @@ public struct StudyWord: Codable, Hashable, Sendable {
     public let kind, form: String
     public var range: Range<Int> { start..<end }
     /// Le même mot, sans question sur sa lecture.
-    var unsure: StudyWord { StudyWord(start: start, end: end, tail: tail, base: base, reading: reading, isSure: false, kind: kind, form: form) }
+    var unsure: StudyWord { StudyWord(start: start, end: end, tail: tail, base: base, lemma: lemma, kana: kana, reading: reading, isSure: false, kind: kind, form: form) }
 }
 
 /// Un mot d'un livre de mots, tel qu'imprimé, avec son numéro.
@@ -72,7 +76,7 @@ public struct StudyEntry: Codable, Identifiable, Hashable, Sendable {
     /// « 勉強〈する〉 », « [お]見合い ».
     public let word: String
     /// Forme à chercher : « 勉強 », « 見合い ».
-    public let base: String
+    public internal(set) var base: String
     /// En hiragana.
     public let reading: String
     /// 名, 動, イ形… ; vide si le livre n'en dit rien.

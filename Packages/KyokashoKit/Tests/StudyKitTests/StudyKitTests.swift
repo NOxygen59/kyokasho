@@ -278,6 +278,9 @@ final class StudyKitTests: XCTestCase {
     func testConstructionWordsInFrench() {
         XCTAssertEqual(FormTerms.french("Verb (dictionary form)"), "verbe (forme du dictionnaire)")
         XCTAssertEqual(FormTerms.french("Verb ます (stem form)"), "verbe (radical ます)")
+        // Barré dans le livre : ます tombe, い aussi.
+        XCTAssertEqual(FormTerms.french("Verb ~~ます~~ (stem form)"), "verbe (radical ます)")
+        XCTAssertEqual(FormTerms.french("い-adjective + ~~い~~くて"), "い-adjectif + ~~い~~くて")
         XCTAssertEqual(FormTerms.french("Verb (ない form)"), "verbe (forme en ない)")
         XCTAssertEqual(FormTerms.french("い-adjective (casual, non-past)"), "い-adjectif (forme neutre, non passé)")
         XCTAssertEqual(FormTerms.french("以上（は）"), "以上（は）")
@@ -786,5 +789,28 @@ final class StudyIndexEntriesTests: XCTestCase {
         let kana = StudyIndex([(book("cours", LessonPages.name, [sentence]), StudyChoices()), (words, StudyChoices())])
         XCTAssertEqual(kana.word("いす")?.lessons.count, 2)
         XCTAssertNil(kana.word("もの"))
+    }
+
+    /// « わからない » et « 分からない » : une fiche, une carte. « こと » reste en kana, « よる » garde ses deux sens, et « つく » n'est pas 吐く, lu はく.
+    func testKanaAndKanjiMakeOneWord() {
+        func book(_ id: String, _ words: [(String, String?, String)]) -> StudyBook {
+            var sentence = StudySentence(id: "a#1", lesson: "a", page: 0, ja: words.map(\.2).joined(), reading: "", translation: "", state: .sure), start = 0
+            sentence.words = words.map { base, lemma, text in
+                defer { start += text.count }
+                return StudyWord(start: start, end: start + text.count, tail: start + text.count, base: base, lemma: lemma, reading: ["分から": "わから", "事": "こと", "夜": "よる", "寄る": "よる", "吐く": "はく"][text] ?? text, isSure: true, kind: "動詞", form: "")
+            }
+            return StudyBook(id: id, title: id, level: "N4", layout: LessonPages.name, version: 1, hasWords: true, pages: [:], lessons: [], sentences: [sentence])
+        }
+        let kana = book("facile", [("わかる", "分かる", "わから"), ("こと", "事", "こと"), ("こと", "事", "こと"), ("こと", "事", "こと"), ("こと", "事", "こと"), ("よる", "夜", "よる"), ("よる", "寄る", "よる"), ("つく", "吐く", "つく")])
+        var books = [kana, book("suite", [("分かる", nil, "分から"), ("事", nil, "事"), ("夜", nil, "夜"), ("寄る", nil, "寄る"), ("吐く", nil, "吐く")])]
+        var draft = VocabularyPages.Draft(number: 1, page: 0, section: 0)
+        (draft.word, draft.reading, draft.meaning) = ("わかる", "わかる", "comprendre")
+        books[0].entries = [StudyEntry(draft, lesson: "a", nil)]
+        let unified = StudySpelling.unified(books)
+        XCTAssertEqual(unified[0].sentences[0].words.map(\.base), ["分かる", "こと", "こと", "こと", "こと", "夜", "寄る", "つく"])
+        XCTAssertEqual(unified[0].entries.map { [$0.word, $0.base] }, [["わかる", "分かる"]])
+        XCTAssertEqual(StudySpelling.unified(unified).flatMap(\.sentences), unified.flatMap(\.sentences))
+        let word = StudyIndex(unified.map { ($0, StudyChoices()) }).word("分かる")
+        XCTAssertEqual(word.map { [$0.reading, $0.meaning, "\($0.lessons.count)"] }, ["わかる", "comprendre", "2"])
     }
 }

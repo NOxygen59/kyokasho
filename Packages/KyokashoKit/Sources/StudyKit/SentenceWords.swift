@@ -63,7 +63,9 @@ struct SentenceWords {
             for word in group.words {
                 guard let candidate = PageWordCandidates.words([word.token]).first else { continue }
                 let token = word.token
-                words.append(StudyWord(start: word.range.lowerBound, end: word.range.upperBound, tail: token.form.isEmpty ? word.range.upperBound : tail(after: word.range), base: token.form.isEmpty ? token.surface : token.written.isEmpty ? candidate.expression : token.written,
+                let base = token.form.isEmpty ? token.surface : token.written.isEmpty ? candidate.expression : token.written
+                words.append(StudyWord(start: word.range.lowerBound, end: word.range.upperBound, tail: token.form.isEmpty ? word.range.upperBound : tail(after: word.range),
+                                       base: base, lemma: token.lemma.isEmpty || token.lemma == base ? nil : token.lemma,
                                        reading: usual && group.words.count == 1 ? group.book : Self.reading(token), isSure: agreed || usual,
                                        kind: token.pos.prefix(3).filter { $0 != "*" }.joined(separator: "-"), form: token.form))
             }

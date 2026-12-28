@@ -26,6 +26,7 @@ final class MeCabTests: XCTestCase {
         XCTAssertEqual(MeCab.written("感じる", conjugation: "上一段-ザ行", reading: "カンジル", lemma: "カンズル"), "感じる")
         XCTAssertEqual(MeCab.written("引きずる", conjugation: "五段-ラ行", reading: "ヒキズル", lemma: "ヒキズル"), "引きずる")
         XCTAssertEqual(MeCab.written("遅し", conjugation: "文語形容詞-ク", reading: "オソシ", lemma: "オソイ"), "遅い")
+        XCTAssertEqual(MeCab.written("美し", conjugation: "文語形容詞-シク", reading: "ウツクシ", lemma: "ウツクシイ"), "美しい")
         XCTAssertEqual(MeCab.written("", conjugation: "", reading: "", lemma: ""), "")
     }
 

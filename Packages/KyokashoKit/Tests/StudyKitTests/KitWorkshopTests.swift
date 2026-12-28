@@ -138,7 +138,9 @@ final class KitWorkshopTests: XCTestCase {
         for id in try extra.bookIds() { try kit.save(try extra.book(id), try extra.choices(id)) }
         try kit.export(to: out.appendingPathComponent("Ma base.zip"))
         // Mots croisés dans les phrases sans sens donné par un livre de mots : ce qui manque aux listes.
-        let books = try kit.bookIds().map { (book: try kit.book($0), choices: StudyChoices()) }
+        let books = StudySpelling.unified(try kit.bookIds().map(kit.book)).map { (book: $0, choices: StudyChoices()) }
+        let joined = Dictionary(books.flatMap(\.book.sentences).flatMap(\.words).compactMap { word in word.kana.map { ("\($0)\t\(word.base)", 1) } }, uniquingKeysWith: +)
+        try joined.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n").write(to: out.appendingPathComponent("graphies.txt"), atomically: true, encoding: .utf8)
         try StudyIndex(books).words.map { "\($0.base)\t\($0.reading)\t\($0.meaning)\t\($0.lessons.count)\t\($0.lessons.first ?? "")" }.joined(separator: "\n")
             .write(to: out.appendingPathComponent("index.txt"), atomically: true, encoding: .utf8)
     }
