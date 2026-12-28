@@ -209,6 +209,8 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(split("ふつかまえ", [("二", "ふた"), ("日", "か"), ("前", "まえ")]), ["ふつ", "か", "まえ"])
         XCTAssertEqual(split("とおか", [("10", "10"), ("日", "か")]), ["とお", "か"])
         XCTAssertNil(split("ふたか", [("二", "ふた"), ("日", "か")]))
+        XCTAssertNil(split("ふつにち", [("二", "ふた"), ("日", "か")]))
+        XCTAssertEqual(split("じゅうごにち", [("十", "じゅう"), ("五", "ご"), ("日", "にち")]), ["じゅう", "ご", "にち"])
         XCTAssertNil(split("にん", [("四", "よん"), ("人", "にん")]), "un kanji se lit toujours")
         XCTAssertNil(split(String(repeating: "にほん", count: 40) + "ん", Array(repeating: ("日本", "にほん"), count: 40)), "une longue suite fautive se refuse aussitôt")
         XCTAssertEqual(ReadingCheck.rubies("①朝、②手を洗う。", reading: "あさ、てをあらう。")?.map(\.reading), ["あさ", "て", "あら"], "un numéro ne se lit pas")

@@ -32,13 +32,14 @@ enum JoinedReadings {
         // Un chiffre se lit (« さんじゅっ »), reste un chiffre, ou manque dans la ligne de lecture ; un kanji se lit toujours.
         if let number = value(ofNumber: word.surface) {
             let read = (1...24).prefix(text.count - start).map { String(text[start..<(start + $0)]) }.filter { value(ofReading: $0) == number }
-            // « ふつか », « とおか » : devant 日, dix nombres ont leur lecture à eux.
-            let day = index + 1 < words.count && words[index + 1].surface == "日" ? days[number] : nil
+            // « ふつか », « とおか » : devant 日, dix nombres ont leur lecture à eux. Pas le 五 de 十五日.
+            let day = index + 1 < words.count && words[index + 1].surface == "日" && value(ofNumber: previous) == nil ? days[number] : nil
             if word.surface.contains(where: ReadingCheck.isKanji) { return day.map { [$0] } ?? [word.reading] + read }
             return [word.reading] + (day.map { [$0] } ?? []) + read + [""]
         }
         if word.surface == "日", index > 0 {
             if previous.hasSuffix("曜") { return ["び"] }
+            if let day = value(ofNumber: previous).flatMap({ days[$0] }), String(text[..<start]).hasSuffix(day) { return ["か"] }
             return [word.reading, "び", "にち", "じつ"] + (value(ofNumber: previous) == nil ? [] : ["か"]) + (before == "っ" ? ["ぴ"] : [])
         }
         var all = [word.reading] + (alone[word.surface] ?? []).filter { index == 0 || $0 != "ひと" } + (joined[word.surface] ?? [])
