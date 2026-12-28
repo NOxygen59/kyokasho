@@ -3,6 +3,7 @@
 
 import MorphologyKit
 import XCTest
+import GrammarKit
 @testable import StudyKit
 
 /// Corrections d'un livre de mots, écrites à la main d'après l'image de ses pages. Une ligne par mot :
@@ -115,6 +116,10 @@ final class KitWorkshopTests: XCTestCase {
             var book = try ManualReader.read(id: cover.id, title: cover.title, pages: pages, tokens: mecab.tokens) { sections, entries in corrections.reduce(entries) { $1.applied(to: $0, sections: sections) } }
             book.control = cover.control ?? (corrections.isEmpty ? 0 : 1)
             book.french = try data("francais.json").map { try JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+            // `fiches.json`, « leçon : fiche » : la fiche de l'app qui a le sens de la leçon, choisie à la main.
+            for (lesson, card) in try data("fiches.json").map({ try JSONDecoder().decode([String: String].self, from: $0) }) ?? [:] {
+                book.lessons[try XCTUnwrap(book.lessons.firstIndex { $0.id == lesson }, lesson)].card = card
+            }
             let choices = try data("choix.json").map { try JSONDecoder().decode(StudyChoices.self, from: $0) } ?? StudyChoices()
             book = ManualReader.applying(choices, to: book, tokens: mecab.tokens)
             book.sentences = book.sentences.map { $0.joining(whole) }
@@ -139,6 +144,14 @@ final class KitWorkshopTests: XCTestCase {
         try kit.export(to: out.appendingPathComponent("Ma base.zip"))
         // Mots croisés dans les phrases sans sens donné par un livre de mots : ce qui manque aux listes.
         let books = StudySpelling.unified(try kit.bookIds().map(kit.book)).map { (book: $0, choices: StudyChoices()) }
+        // Fiches de l'app liées à chaque leçon, avec leurs deux sens : un faux lien se voit à la relecture. Les fiches traduites sont hors du dépôt.
+        let points = root.appendingPathComponent("fiches-ninjal.json")
+        let link = LessonLink(try GrammarBook.shared.points + (FileManager.default.fileExists(atPath: points.path) ? JSONDecoder().decode([GrammarPoint].self, from: Data(contentsOf: points)) : []))
+        try books.map(\.book).flatMap { book in
+            book.lessons.map { lesson in
+                ([book.level, lesson.id, book.inFrench(lesson.meaning)] + link.cards(for: lesson, level: book.level).map { "\($0.id) \($0.level) \($0.title) = \($0.meaning)" }).joined(separator: "\t")
+            }
+        }.joined(separator: "\n").write(to: out.appendingPathComponent("liens.txt"), atomically: true, encoding: .utf8)
         let joined = Dictionary(books.flatMap(\.book.sentences).flatMap(\.words).compactMap { word in word.kana.map { ("\($0)\t\(word.base)", 1) } }, uniquingKeysWith: +)
         try joined.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n").write(to: out.appendingPathComponent("graphies.txt"), atomically: true, encoding: .utf8)
         try StudyIndex(books).words.map { "\($0.base)\t\($0.reading)\t\($0.meaning)\t\($0.lessons.count)\t\($0.lessons.first ?? "")" }.joined(separator: "\n")

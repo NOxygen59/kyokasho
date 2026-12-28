@@ -290,7 +290,7 @@ struct StudyView: View {
     @ViewBuilder private var results: some View {
         let text = search, all = GrammarBook.levels.reversed()
         let lessons = all.flatMap { library.shelf.items[$0] ?? [] }.filter { item in
-            ([item.title, item.meaning, item.lesson?.meaning ?? "", item.lesson?.reading ?? ""] + item.points.flatMap { [$0.title, $0.meaning] }).contains { $0.localizedStandardContains(text) }
+            ([item.title, item.meaning, item.lesson?.meaning ?? "", item.lesson?.reading ?? ""] + (item.explained.map { [$0.title, $0.meaning] } ?? [])).contains { $0.localizedStandardContains(text) }
         }
         let found = all.compactMap { library.shelf.index[$0] }, bases = Set(found.flatMap(\.words).filter {
             $0.base.localizedStandardContains(text) || (words.words[$0.base].map { $0.reading.localizedStandardContains(text) || $0.meaning.localizedStandardContains(text) } ?? ($0.reading.localizedStandardContains(text) || $0.meaning.localizedStandardContains(text)))
@@ -318,9 +318,9 @@ struct StudyView: View {
     }
 
     private func row(_ item: StudyItem) -> some View {
-        let count = item.points.compactMap { pages[$0.id] }.max() ?? 0
+        let count = item.explained.flatMap { pages[$0.id] } ?? 0
         return row(.item(item.id), item.title, item.meaning, count > 0 ? String(localized: "\(count) p.") : "", dot: library.status(item, grammar), isInReview: isInReview(item),
-                   isFlagged: item.points.contains { grammar.flagged.contains($0.id) })
+                   isFlagged: item.explained.map { grammar.flagged.contains($0.id) } == true)
     }
 
     private func row(_ word: StudyIndex.Word) -> some View {

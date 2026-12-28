@@ -15,14 +15,18 @@ public struct StudyItem: Identifiable, Sendable {
     public let book: String?
     public let lesson: StudyLesson?
     public let points: [GrammarPoint]
+    /// La fiche qui explique la leçon : celle choisie à la relecture, sinon la seule liée. Entre plusieurs sens, l'app ne devine pas.
+    public let explained: GrammarPoint?
 
     public init(_ lesson: StudyLesson, of book: StudyBook, points: [GrammarPoint]) {
         (id, title, level) = (StudyIndex.key(book: book.id, lesson: lesson.id), lesson.title, book.level)
-        (self.book, self.lesson, self.points, meaning) = (book.id, lesson, points, points.first?.meaning ?? book.inFrench(lesson.meaning))
+        (self.book, self.lesson, self.points) = (book.id, lesson, points)
+        explained = lesson.card.map { card in points.first { $0.id == card } } ?? (points.count == 1 ? points.first : nil)
+        meaning = book.french[lesson.meaning] ?? explained?.meaning ?? lesson.meaning
     }
     public init(_ point: GrammarPoint) {
         (id, title, level, meaning) = (Self.id(point), point.title, point.level, point.meaning)
-        (book, lesson, points) = (nil, nil, [point])
+        (book, lesson, points, explained) = (nil, nil, [point], point)
     }
     public static func id(_ point: GrammarPoint) -> String { "fiche/\(point.id)" }
 
@@ -49,7 +53,7 @@ public struct StudyFilter: Equatable, Sendable {
 
     /// À égalité, l'ordre reçu est gardé (celui du livre). `pages` : pages où chaque fiche a été lue.
     public func apply(to items: [StudyItem], pages: [String: Int], isKnown: (StudyItem) -> Bool, inReview: (StudyItem) -> Bool) -> [StudyItem] {
-        func count(_ item: StudyItem) -> Int { item.points.map { pages[$0.id, default: 0] }.max() ?? 0 }
+        func count(_ item: StudyItem) -> Int { item.explained.map { pages[$0.id, default: 0] } ?? 0 }
         let kept = items.filter { item in
             guard !isInBooks || count(item) > 0 else { return false }
             switch status {

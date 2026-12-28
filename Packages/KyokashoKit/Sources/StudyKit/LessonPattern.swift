@@ -94,14 +94,18 @@ public struct LessonPattern: Sendable {
     /// です et だ sont la même tournure, plus ou moins polie.
     private static func lemma(_ token: MeCab.Token) -> String { token.lemma == "です" ? "だ" : token.lemma }
 
-    /// Un titre peut réunir plusieurs écritures : « ようが / ようと », « 以上（は） », « 何も〜ない ».
-    static func variants(_ title: String) -> [String] {
-        let parts = title.components(separatedBy: CharacterSet(charactersIn: "/／・、,;；")).flatMap { part -> [String] in
+    /// Chaque écriture d'un titre, avec puis sans ce qui est entre parenthèses.
+    static func pieces(_ title: String) -> [String] {
+        title.components(separatedBy: CharacterSet(charactersIn: "/／・、,;；")).flatMap { part -> [String] in
             let part = part.filter { !$0.isWhitespace }.replacingOccurrences(of: "(", with: "（").replacingOccurrences(of: ")", with: "）")
             return [part.replacingOccurrences(of: "[（）]", with: "", options: .regularExpression), part.replacingOccurrences(of: "（[^）]*）", with: "", options: .regularExpression)]
         }
+    }
+
+    /// Un titre peut réunir plusieurs écritures : « ようが / ようと », « 以上（は） », « 何も〜ない ».
+    static func variants(_ title: String) -> [String] {
         // Des deux côtés d'un 〜, le morceau le plus long porte la tournure.
-        let longest = parts.compactMap { part in part.components(separatedBy: CharacterSet(charactersIn: "〜～~…")).max { $0.count < $1.count } }
+        let longest = pieces(title).compactMap { part in part.components(separatedBy: CharacterSet(charactersIn: "〜～~…")).max { $0.count < $1.count } }
         return unique(longest.map { $0.trimmingCharacters(in: .punctuationCharacters) }.filter(LessonPages.hasJapanese))
     }
 
@@ -142,5 +146,10 @@ public struct LessonLink: Sendable {
     }
 
     private static func rank(_ level: String) -> Int { GrammarBook.levels.firstIndex(of: level) ?? 2 }
-    private static func forms(_ title: String) -> [String] { LessonPattern.variants(title).map(ReadingCheck.hiragana) }
+
+    /// La tournure entière, trous compris : « あまり〜ない » n'est pas « 〜あまり », ni « も » « 〜も〜ば〜も ».
+    private static func forms(_ title: String) -> [String] {
+        let title = title.replacingOccurrences(of: "[～~…]+", with: "〜", options: .regularExpression)
+        return Set(LessonPattern.pieces(title).map { ReadingCheck.hiragana($0.trimmingCharacters(in: CharacterSet(charactersIn: "〜").union(.punctuationCharacters))) }.filter(LessonPages.hasJapanese)).sorted()
+    }
 }

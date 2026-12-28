@@ -168,6 +168,25 @@ final class StudyKitTests: XCTestCase {
         XCTAssertTrue(link.cards(for: lesson("ぴょんぴょん"), level: "N3").isEmpty)
         // Une particule de N5 n'explique pas une leçon de N1 du même nom.
         XCTAssertTrue(link.cards(for: lesson("に"), level: "N1").allSatisfy { ["N1", "N2"].contains($0.level) })
+        // La tournure entière : « あまり〜ない » n'est pas « 〜あまり » (à force de).
+        XCTAssertTrue(link.cards(for: lesson("あまり～ない"), level: "N2").isEmpty)
+        XCTAssertFalse(link.cards(for: lesson("あまり"), level: "N2").isEmpty)
+    }
+
+    /// Une fiche au même titre n'explique la leçon que si elle est seule ou choisie : « のに » est « bien que » ou « pour ».
+    func testCardThatExplainsALesson() throws {
+        let points = GrammarBook.shared.points.filter { ["noni", "no-ni-usage"].contains($0.id) }
+        var lesson = StudyLesson(id: "のに-2", number: 2, title: "のに", reading: "", page: 1, meaning: "in order to", forms: [], notes: []), book = Self.book(1)
+        XCTAssertNil(StudyItem(lesson, of: book, points: points).explained)
+        XCTAssertEqual(StudyItem(lesson, of: book, points: [points[0]]).explained, points[0])
+        XCTAssertEqual(StudyItem(lesson, of: book, points: points).meaning, "in order to")
+        lesson.card = "no-ni-usage"
+        XCTAssertEqual(StudyItem(lesson, of: book, points: points).explained?.id, "no-ni-usage")
+        lesson.card = ""
+        XCTAssertNil(StudyItem(lesson, of: book, points: [points[0]]).explained)
+        // Le sens du manuel traduit passe avant celui de la fiche.
+        book.french = ["in order to": "pour"]
+        XCTAssertEqual(StudyItem(lesson, of: book, points: points).meaning, "pour")
     }
 
     // MARK: - Phrases gardées

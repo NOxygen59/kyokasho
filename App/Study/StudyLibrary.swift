@@ -66,9 +66,10 @@ final class StudyLibrary: ObservableObject {
             shelf.books.sort { ($0.title, $0.id) < ($1.title, $1.id) }
             for book in shelf.books where !book.isWordList {
                 for lesson in book.lessons {
-                    let points = link.cards(for: lesson, level: book.level)
-                    linked.formUnion(points.filter { $0.level == book.level }.map(\.id))
-                    items[book.level, default: []].append(StudyItem(lesson, of: book, points: points))
+                    let item = StudyItem(lesson, of: book, points: link.cards(for: lesson, level: book.level))
+                    // Les autres sens gardent leur ligne : le manuel ne les explique pas.
+                    if let point = item.explained, point.level == book.level { linked.insert(point.id) }
+                    items[book.level, default: []].append(item)
                 }
             }
             for point in GrammarBook.shared.points where !linked.contains(point.id) {
@@ -377,7 +378,7 @@ final class StudyLibrary: ObservableObject {
     enum Status { case new, started, done }
 
     func isKnown(_ item: StudyItem, _ grammar: GrammarModel) -> Bool {
-        progress.lessons[item.id]?.known == true || (!item.points.isEmpty && item.points.allSatisfy { grammar.known.contains($0.id) })
+        progress.lessons[item.id]?.known == true || item.explained.map { grammar.known.contains($0.id) } == true
     }
 
     func status(_ item: StudyItem, _ grammar: GrammarModel) -> Status {
@@ -403,11 +404,11 @@ final class StudyLibrary: ObservableObject {
         update { $0.lessons[item.id, default: .init()].opened = Date() }
     }
 
-    /// « Je connais déjà » : la leçon et les fiches qui l'expliquent, d'un seul geste.
+    /// « Je connais déjà » : la leçon et la fiche qui l'explique, d'un seul geste.
     func toggleKnown(_ item: StudyItem, _ grammar: GrammarModel) {
         let known = !isKnown(item, grammar)
         update { $0.lessons[item.id, default: .init()].known = known }
-        for point in item.points where grammar.known.contains(point.id) != known { grammar.toggleKnown(point.id) }
+        if let point = item.explained, grammar.known.contains(point.id) != known { grammar.toggleKnown(point.id) }
     }
 
     /// Résultat des questions d'une leçon ; seul le meilleur est gardé.

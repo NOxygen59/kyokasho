@@ -123,6 +123,8 @@ public struct StudyLesson: Codable, Identifiable, Hashable, Sendable {
     public let forms: [[String]]
     /// Remarques du manuel.
     public let notes: [String]
+    /// La fiche de l'app qui a le même sens, choisie à la relecture : « そうだ » est « on dirait » ou « on dit que ». Vide : aucune. `nil` : pas relu.
+    public internal(set) var card: String?
 }
 
 /// Un manuel lu : ce que l'app en a compris. Les choix faits à la main sont à part, dans `StudyChoices`.

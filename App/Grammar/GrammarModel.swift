@@ -247,7 +247,7 @@ final class GrammarModel: ObservableObject {
                 throw NSError(domain: "Kyokasho.Cartes", code: 1,
                               userInfo: [NSLocalizedDescriptionKey: String(localized: "Choisis un paquet et un modèle dans les réglages des cartes.")])
             }
-            let point = item.points.first, course = StudyLibrary.shared.sentences(item).prefix(3)
+            let point = item.explained, course = StudyLibrary.shared.sentences(item).prefix(3)
             var sentences = course.map {
                 GrammarCard.Sentence(ja: GrammarCard.markup($0.ja, rubies: $0.rubies.map { ($0.range, $0.reading) }, mark: $0.mark), translation: GrammarCard.escape(translations[$0.translation] ?? $0.translation))
             }
@@ -301,6 +301,7 @@ final class GrammarModel: ObservableObject {
 }
 
 extension StudyItem {
-    /// Une leçon expliquée par une fiche partage sa carte : la tournure n'est jamais révisée deux fois.
-    var cardKey: String { GrammarCard.key(points.first?.id ?? "manuel-\(level)-\(title)") }
+    /// Une leçon expliquée par une fiche partage sa carte : la tournure n'est jamais révisée deux fois. Sinon l'identifiant de la leçon, pas
+    /// son titre : les deux leçons « そうだ » ont chacune leur carte.
+    var cardKey: String { GrammarCard.key(explained?.id ?? "manuel-\(level)-\(lesson?.id ?? title)") }
 }

@@ -39,7 +39,7 @@ struct StudyLessonView: StudyPage {
                 tag(String(localized: "\(item.level) · leçon \(lesson.number)"))
             }
             Text(verbatim: item.meaning).font(Atelier.font(19)).foregroundStyle(Atelier.textPrimary).padding(.top, 2)
-            if item.points.isEmpty, !item.meaning.isEmpty, french(lesson.meaning) == nil { OnDeviceTranslation(source: item.meaning, from: "en", label: String(localized: "En français")) }
+            if item.explained == nil, !item.meaning.isEmpty, french(lesson.meaning) == nil { OnDeviceTranslation(source: item.meaning, from: "en", label: String(localized: "En français")) }
             NewLayoutTabs(items: [(LessonTab.understand, String(localized: "Comprendre")), (.words, String(localized: "Mots et kanjis")), (.practice, String(localized: "S'entraîner"))],
                           selection: Binding(get: { tab }, set: { library.tabs[item.id] = $0; message = nil }))
                 .frame(maxWidth: 520).padding(.top, 14)
@@ -67,8 +67,8 @@ struct StudyLessonView: StudyPage {
             section(String(localized: "Construction")) {
                 FlowLayout { ForEach(lesson.forms, id: \.self) { tag(FormTerms.french($0.joined(separator: " + "))) } }
             }
-        } else if let point = item.points.first { section(String(localized: "Construction")) { tag(point.construction) } }
-        if let point = item.points.first {
+        } else if let point = item.explained { section(String(localized: "Construction")) { tag(point.construction) } }
+        if let point = item.explained {
             section(String(localized: "Explication")) { text(point.explanation) }
             if !point.trap.isEmpty { section(String(localized: "Piège")) { text(point.trap) } }
         }
