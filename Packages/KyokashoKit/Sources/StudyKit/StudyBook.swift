@@ -156,6 +156,9 @@ public struct StudyBook: Codable, Identifiable, Sendable {
     public var isWordList: Bool { layout == VocabularyPages.name }
     /// Le texte du manuel en français s'il est traduit, sinon tel quel.
     public func inFrench(_ text: String) -> String { french[text] ?? text }
+    /// Sens français d'un mot de liste. Un même mot anglais sert à plusieurs mots (« park » : un parc, se garer) : le sien, rangé sous
+    /// « mot, tabulation, sens », passe avant celui du texte seul.
+    public func french(_ entry: StudyEntry) -> String? { french["\(entry.word)\t\(entry.meaning)"] ?? french[entry.meaning] }
 }
 
 /// Les choix de NOxygen59 et les phrases gardées pour l'examen. Une relecture du livre n'y touche pas.
@@ -288,7 +291,7 @@ public extension StudyBook {
                   lesson == nil || sentence.lesson == lesson, let owner = lessons[sentence.lesson] else { return nil }
             // Dans un livre de mots, la correction rappelle le mot, pas la partie du livre.
             let entry = entries[sentence.id]
-            return ExamSentence(key: "\(id)/\(sentence.id)", book: id, page: sentence.page, lesson: owner.id, title: entry?.word ?? owner.title, meaning: inFrench(entry?.meaning ?? owner.meaning), origin: owner.meaning, level: level,
+            return ExamSentence(key: "\(id)/\(sentence.id)", book: id, page: sentence.page, lesson: owner.id, title: entry?.word ?? owner.title, meaning: entry.map { french($0) ?? $0.meaning } ?? inFrench(owner.meaning), origin: owner.meaning, level: level,
                                 ja: sentence.ja, translation: inFrench(sentence.translation), rubies: sentence.rubies, mark: sentence.mark, words: sentence.words, cuts: sentence.cuts)
         }
     }

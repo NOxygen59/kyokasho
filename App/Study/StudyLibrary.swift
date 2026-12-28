@@ -44,6 +44,8 @@ final class StudyLibrary: ObservableObject {
     struct Shelf: Sendable {
         var books: [StudyBook] = []
         var choices: [String: StudyChoices] = [:]
+        /// Les mêmes livres, « わかる » et « 分かる » réunis : pour afficher et interroger. Jamais enregistrés : la réunion dépend des livres présents.
+        fileprivate(set) var unified: [StudyBook] = []
         /// Par niveau : les leçons, dans l'ordre des livres, puis les fiches qu'aucune ne reprend.
         fileprivate(set) var items: [String: [StudyItem]] = [:]
         fileprivate(set) var index: [String: StudyIndex] = [:]
@@ -58,12 +60,12 @@ final class StudyLibrary: ObservableObject {
         /// Les phrases gardées pour l'examen sont masquées avant tout le reste : la liste peut attendre une seconde, pas elles.
         nonisolated func rebuilt() -> Shelf {
             var shelf = self
-            shelf.books = StudySpelling.unified(shelf.books)
             ReservedSentences.shared.set(Dictionary(shelf.books.map { ($0.id, ReservedText($0, shelf.choices[$0.id] ?? StudyChoices())) }, uniquingKeysWith: { first, _ in first }))
             shelf.revision = UUID()
             let link = LessonLink(GrammarBook.shared.points)
             var items: [String: [StudyItem]] = [:], linked: Set<String> = []
             shelf.books.sort { ($0.title, $0.id) < ($1.title, $1.id) }
+            shelf.unified = StudySpelling.unified(shelf.books)
             for book in shelf.books where !book.isWordList {
                 for lesson in book.lessons {
                     let item = StudyItem(lesson, of: book, points: link.cards(for: lesson, level: book.level))
@@ -77,7 +79,7 @@ final class StudyLibrary: ObservableObject {
             }
             shelf.items = items
             shelf.places = Dictionary(items.values.flatMap { $0 }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            shelf.index = Dictionary(grouping: shelf.books, by: \.level).mapValues { StudyIndex($0.map { ($0, shelf.choices[$0.id] ?? StudyChoices()) }) }
+            shelf.index = Dictionary(grouping: shelf.unified, by: \.level).mapValues { StudyIndex($0.map { ($0, shelf.choices[$0.id] ?? StudyChoices()) }) }
             shelf.toCheck = shelf.books.flatMap { book -> [(book: StudyBook, sentence: StudySentence)] in
                 let choices = shelf.choices[book.id] ?? StudyChoices()
                 return book.sentences.filter { [.doubtful, .incomplete].contains($0.state) && !choices.approved.contains($0.id) && !choices.rejected.contains($0.id) }.map { (book, $0) }
@@ -364,7 +366,7 @@ final class StudyLibrary: ObservableObject {
 
     /// Phrases du cours d'une leçon ; les gardées et les écartées n'y sont pas.
     func sentences(_ item: StudyItem) -> [StudySentence] {
-        guard let book = item.book.flatMap(book), let lesson = item.lesson else { return [] }
+        guard let book = shelf.unified.first(where: { $0.id == item.book }), let lesson = item.lesson else { return [] }
         let choices = choices(book.id)
         return book.sentences.filter { $0.lesson == lesson.id && book.isUsable($0, choices) && !choices.reserved.contains($0.id) }
     }
@@ -448,7 +450,7 @@ final class StudyLibrary: ObservableObject {
     func sentences(with base: String, in lesson: String? = nil, limit: Int) -> [(book: StudyBook, sentence: StudySentence, mark: Range<Int>?)] {
         var out: [(book: StudyBook, sentence: StudySentence, mark: Range<Int>?)] = []
         // Le livre le plus facile d'abord, et le livre de mots avant les autres : sa phrase est faite pour ce mot.
-        for book in shelf.books.sorted(by: { ($1.level, $0.isWordList ? 0 : 1) < ($0.level, $1.isWordList ? 0 : 1) }) {
+        for book in shelf.unified.sorted(by: { ($1.level, $0.isWordList ? 0 : 1) < ($0.level, $1.isWordList ? 0 : 1) }) {
             // Un livre de mots écrit souvent sa phrase tout en kana : l'analyseur n'y retrouve pas toujours le mot, le livre si.
             let choices = choices(book.id), own = Set(book.entries.filter { $0.base == base }.map(\.sentence))
             for sentence in book.sentences where lesson == nil || lesson == StudyIndex.key(book: book.id, lesson: sentence.lesson) {
@@ -481,10 +483,10 @@ final class StudyLibrary: ObservableObject {
         return await Task.detached(priority: .userInitiated) {
             let points = cards ? GrammarBook.shared.points.filter { $0.level == level } : []
             func all(_ reserved: Bool) -> [ExamSentence] {
-                shelf.books.filter { $0.level == level }.flatMap { $0.examSentences(shelf.choices[$0.id] ?? StudyChoices(), reserved: reserved) }
+                shelf.unified.filter { $0.level == level }.flatMap { $0.examSentences(shelf.choices[$0.id] ?? StudyChoices(), reserved: reserved) }
                     + points.flatMap { $0.examSentences(reserved: reserved, tokens: analyzer.map { $0.tokens }) }
             }
-            let shown = StudyBook.shown(shelf.books.map { ($0, shelf.choices[$0.id] ?? StudyChoices()) })
+            let shown = StudyBook.shown(shelf.unified.map { ($0, shelf.choices[$0.id] ?? StudyChoices()) })
             return (all(false), all(true).filter { !shown.contains($0.ja) })
         }.value
     }

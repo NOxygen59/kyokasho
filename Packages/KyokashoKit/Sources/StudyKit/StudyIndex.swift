@@ -8,46 +8,48 @@ public enum StudySpelling {
     /// Dans « という », « ものだ » ou « 食べたほうがいい », ces mots sont de la grammaire : ils restent en kana.
     private static let tools: Set<String> = ["いう", "もの", "もん", "こと", "とき", "ほう", "ふう", "よう", "ところ", "わけ", "ため", "まま"]
 
-    /// Un mot écrit en kana prend la forme en kanjis des livres, si elle y est courante ou si un livre de mots l'apprend ainsi.
+    /// Un mot écrit en kana prend la forme en kanjis des livres, si c'est presque le seul mot lu ainsi (« しごと », 仕事) et s'il s'y écrit souvent
+    /// en kanjis. « すむ », habiter ou finir, reste en kana : l'analyseur s'y trompe.
     public static func unified(_ books: [StudyBook]) -> [StudyBook] {
-        var written: [String: [String: Int]] = [:], readings: [String: [String: Int]] = [:]
+        /// Par écriture en kanjis, son rangement et ses lectures ; par écriture en kana, ses rangements.
+        var lemmas: [String: String] = [:], readings: [String: [String: Int]] = [:], kana: [String: [String: Int]] = [:]
         for sentence in books.lazy.flatMap(\.sentences) {
             let text = Array(sentence.ja)
             for word in sentence.words where word.kana == nil {
-                written[word.lemma ?? word.base, default: [:]][word.base, default: 0] += 1
-                if word.base.contains(where: ReadingCheck.isKanji) { readings[word.base, default: [:]][StudyIndex.reading(of: word, in: text), default: 0] += 1 }
+                if word.base.contains(where: ReadingCheck.isKanji) {
+                    lemmas[word.base] = word.lemma ?? word.base
+                    readings[word.base, default: [:]][StudyIndex.reading(of: word, in: text), default: 0] += 1
+                } else if !tools.contains(word.base), word.base.allSatisfy({ ("ぁ"..."ゖ").contains($0) || $0 == "ー" }) {
+                    kana[word.base, default: [:]][word.lemma ?? word.base, default: 0] += 1
+                }
             }
         }
         let entries = books.flatMap(\.entries), listed = Set(entries.map(\.base))
-        for entry in entries where readings[entry.base] == nil { readings[entry.base] = [entry.reading: 1] }
-        /// La lecture habituelle seulement : « つく » n'est pas « 吐く », lu はく dans les livres.
-        func isRead(_ base: String, _ kana: String) -> Bool { readings[base]?.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key == kana }
-        var targets: [String: [String: String]] = [:]
-        for (lemma, forms) in written {
-            for (form, count) in forms where !tools.contains(form) && form.allSatisfy({ ("ぁ"..."ゖ").contains($0) || $0 == "ー" }) {
-                // La plus écrite ; à défaut, le rangement de l'analyseur, si un livre de mots l'écrit ainsi.
-                let kanji = forms.filter { $0.key.contains(where: ReadingCheck.isKanji) && isRead($0.key, form) }.max { ($0.value, $1.key) < ($1.value, $0.key) }
-                guard let best = kanji ?? (listed.contains(lemma) && lemma != form && isRead(lemma, form) ? (key: lemma, value: 0) : nil),
-                      best.value * 3 >= count || listed.contains(best.key) && !listed.contains(form) else { continue }
-                targets[form, default: [:]][lemma] = best.key
-            }
+        for entry in entries where entry.base.contains(where: ReadingCheck.isKanji) { readings[entry.base, default: [:]][entry.reading, default: 0] += 1 }
+        func most(_ counts: [String: Int]) -> (key: String, value: Int)? { counts.max { ($0.value, $1.key) < ($1.value, $0.key) } }
+        /// Lecture habituelle, puis rangement, puis écriture.
+        var sounds: [String: [String: [String: Int]]] = [:]
+        for (base, found) in readings { sounds[most(found)!.key, default: [:]][lemmas[base] ?? base, default: [:]][base] = found.values.reduce(0, +) }
+        var targets: [String: (lemma: String, kanji: String)] = [:]
+        for (form, found) in kana {
+            let words = (sounds[form] ?? [:]).mapValues { $0.values.reduce(0, +) }
+            guard let word = most(words), word.value * 10 >= words.values.reduce(0, +) * 9, let count = found[word.key], let kanji = most(sounds[form]![word.key]!),
+                  kanji.value * 3 >= count || listed.contains(kanji.key) && !listed.contains(form) else { continue }
+            targets[form] = (word.key, kanji.key)
         }
         guard !targets.isEmpty else { return books }
         return books.map { book in
-            var book = book, own: [String: String] = [:]
+            var book = book, read: [String: Set<String>] = [:]
             for i in book.sentences.indices {
                 for j in book.sentences[i].words.indices {
                     let word = book.sentences[i].words[j]
-                    guard let target = targets[word.base]?[word.lemma ?? word.base] else { continue }
-                    own["\(book.sentences[i].id)\t\(word.base)"] = target
-                    (book.sentences[i].words[j].base, book.sentences[i].words[j].kana) = (target, word.base)
+                    guard let target = targets[word.base], target.lemma == word.lemma ?? word.base else { continue }
+                    read[book.sentences[i].id, default: []].insert(word.base)
+                    (book.sentences[i].words[j].base, book.sentences[i].words[j].kana) = (target.kanji, word.base)
                 }
             }
-            for i in book.entries.indices {
-                // Le mot de sa phrase d'abord ; sans phrase, seulement s'il n'y a qu'un choix (« よる » : 夜 ou 寄る).
-                let base = book.entries[i].base, choices = Set((targets[base] ?? [:]).values)
-                if let target = own["\(book.entries[i].sentence)\t\(base)"] ?? (choices.count == 1 ? choices.first : nil) { book.entries[i].base = target }
-            }
+            // Un mot de liste suit sa phrase : seul, « はる » ne dit pas s'il est le printemps.
+            for i in book.entries.indices where read[book.entries[i].sentence]?.contains(book.entries[i].base) == true { book.entries[i].base = targets[book.entries[i].base]!.kanji }
             return book
         }
     }
@@ -101,7 +103,7 @@ public struct StudyIndex: Sendable {
             for entry in book.entries {
                 let place = place(entry.base, entry.reading, Self.key(book: book.id, lesson: entry.lesson))
                 if entry.isSure { words[place].reading = entry.reading }
-                if words[place].meaning.isEmpty { (words[place].meaning, words[place].isFrench) = (book.inFrench(entry.meaning), book.french[entry.meaning] != nil) }
+                if words[place].meaning.isEmpty { (words[place].meaning, words[place].isFrench) = (book.french(entry) ?? entry.meaning, book.french(entry) != nil) }
             }
             for sentence in book.sentences where book.isUsable(sentence, choices) && !choices.reserved.contains(sentence.id) {
                 let text = Array(sentence.ja), lesson = Self.key(book: book.id, lesson: sentence.lesson)

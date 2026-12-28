@@ -308,8 +308,19 @@ public struct ExamBuilder {
 
     // MARK: - 文の組み立て
 
+    /// La tournure avec le verbe où elle s'accroche : « ならなそうだった » ou « 食べながら » est un seul morceau, jamais « なら | なそうだった ».
+    /// Après un nom ou un verbe complet (« 買い物の | たびに »), elle reste seule.
+    static func whole(_ sentence: ExamSentence) -> Range<Int>? {
+        guard let mark = sentence.mark else { return nil }
+        let isAttached = "てたばずっ".contains(Array(sentence.ja)[mark.lowerBound]) || sentence.words.contains { word in
+            word.start < mark.lowerBound && (word.tail > mark.lowerBound || word.end == mark.lowerBound && ["未然形", "連用形", "仮定形", "語幹", "意志推量形"].contains { word.form.hasPrefix($0) })
+        }
+        let start = isAttached ? sentence.cuts.last { $0 <= mark.lowerBound } ?? 0 : mark.lowerBound
+        return start..<(sentence.words.first { $0.start < mark.upperBound && $0.tail > mark.upperBound }?.tail ?? mark.upperBound)
+    }
+
     private func order(_ sentence: ExamSentence, using random: inout some RandomNumberGenerator) -> ExamQuestion? {
-        guard let mark = sentence.mark, alsoRight["order:\(sentence.key)"] == nil,
+        guard let mark = Self.whole(sentence), alsoRight["order:\(sentence.key)"] == nil,
               // Un adverbe (« あえて ») se met presque partout.
               !sentence.words.contains(where: { $0.kind.hasPrefix("副詞") && $0.range.overlaps(mark) }) else { return nil }
         let text = Array(sentence.ja)

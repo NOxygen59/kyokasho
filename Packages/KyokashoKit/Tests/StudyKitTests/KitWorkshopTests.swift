@@ -116,6 +116,13 @@ final class KitWorkshopTests: XCTestCase {
             var book = try ManualReader.read(id: cover.id, title: cover.title, pages: pages, tokens: mecab.tokens) { sections, entries in corrections.reduce(entries) { $1.applied(to: $0, sections: sections) } }
             book.control = cover.control ?? (corrections.isEmpty ? 0 : 1)
             book.french = try data("francais.json").map { try JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+            // `graphies.json`, « entrée : 春 » : les kanjis d'une entrée en kana, vérifiés à la main sur son sens.
+            for (id, base) in try data("graphies.json").map({ try JSONDecoder().decode([String: String].self, from: $0) }) ?? [:] {
+                let entry = try XCTUnwrap(book.entries.firstIndex { $0.id == id }, id), kana = book.entries[entry].base
+                book.entries[entry].base = base
+                guard let i = book.sentences.firstIndex(where: { $0.id == book.entries[entry].sentence }) else { continue }
+                for j in book.sentences[i].words.indices where book.sentences[i].words[j].base == kana { (book.sentences[i].words[j].base, book.sentences[i].words[j].kana) = (base, kana) }
+            }
             // `fiches.json`, « leçon : fiche » : la fiche de l'app qui a le sens de la leçon, choisie à la main.
             for (lesson, card) in try data("fiches.json").map({ try JSONDecoder().decode([String: String].self, from: $0) }) ?? [:] {
                 book.lessons[try XCTUnwrap(book.lessons.firstIndex { $0.id == lesson }, lesson)].card = card
@@ -152,6 +159,10 @@ final class KitWorkshopTests: XCTestCase {
                 ([book.level, lesson.id, book.inFrench(lesson.meaning)] + link.cards(for: lesson, level: book.level).map { "\($0.id) \($0.level) \($0.title) = \($0.meaning)" }).joined(separator: "\t")
             }
         }.joined(separator: "\n").write(to: out.appendingPathComponent("liens.txt"), atomically: true, encoding: .utf8)
+        // Entrées en kana rangées sous leurs kanjis : un homophone se voit à son sens.
+        let raw = try kit.bookIds().map(kit.book)
+        try zip(raw, books).flatMap { old, new in zip(old.entries, new.book.entries).filter { $0.base != $1.base }.map { "\($0.base)\t\($1.base)\t\(old.french($0) ?? $0.meaning)\t\(old.title)\t\($0.id)" } }.joined(separator: "\n")
+            .write(to: out.appendingPathComponent("entrees.txt"), atomically: true, encoding: .utf8)
         let joined = Dictionary(books.flatMap(\.book.sentences).flatMap(\.words).compactMap { word in word.kana.map { ("\($0)\t\(word.base)", 1) } }, uniquingKeysWith: +)
         try joined.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n").write(to: out.appendingPathComponent("graphies.txt"), atomically: true, encoding: .utf8)
         try StudyIndex(books).words.map { "\($0.base)\t\($0.reading)\t\($0.meaning)\t\($0.lessons.count)\t\($0.lessons.first ?? "")" }.joined(separator: "\n")

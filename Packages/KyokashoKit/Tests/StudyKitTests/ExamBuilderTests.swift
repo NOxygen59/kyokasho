@@ -125,6 +125,20 @@ final class ExamBuilderTests: XCTestCase {
         }
     }
 
+    /// « なら | なそうだった » : une tournure qui commence au milieu d'un verbe prend tout le verbe.
+    func testOrderNeverCutsAVerb() {
+        func whole(_ ja: String, _ mark: Range<Int>, _ word: StudyWord, _ cuts: [Int]) -> String? {
+            let sentence = ExamSentence(key: "l/1", book: "l", page: 1, lesson: "l", title: "l", meaning: "", level: "N4", ja: ja, translation: "", rubies: [], mark: mark, words: [word], cuts: cuts)
+            return ExamBuilder.whole(sentence).map { String(Array(ja)[$0]) }
+        }
+        func word(_ start: Int, _ end: Int, _ tail: Int, _ form: String) -> StudyWord { StudyWord(start: start, end: end, tail: tail, base: "x", reading: "x", isSure: true, kind: "動詞", form: form) }
+        XCTAssertEqual(whole("暑くならなそうだったから", 4..<10, word(2, 4, 10, "未然形-一般"), [0, 2]), "ならなそうだった")
+        XCTAssertEqual(whole("答えづらい質問", 2..<5, word(0, 2, 2, "連用形-一般"), [0, 5]), "答えづらい")
+        XCTAssertEqual(whole("壊れてしまえばそれまでだ", 6..<12, word(0, 2, 2, "連用形-一般"), [0]), "壊れてしまえばそれまでだ")
+        XCTAssertEqual(whole("走るたびに転ぶ", 2..<5, word(0, 2, 2, "連体形-一般"), [0, 2, 5]), "たびに")
+        XCTAssertEqual(whole("見せてあげたかった", 3..<6, word(3, 5, 9, "連用形-一般"), [0]), "あげたかった")
+    }
+
     func testNeverAskedComesFirst() {
         let builder = ExamBuilder(known: Self.known, lookups: nil), old = Self.pool.dropLast(3).reduce(into: [String: Date]()) { $0[$1.key] = Date() }
         var random = SeededRandom(3)
