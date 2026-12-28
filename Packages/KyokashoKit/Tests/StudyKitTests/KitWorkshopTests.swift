@@ -66,7 +66,7 @@ struct WordCorrections {
 /// L'atelier du kit : fabrique « Ma base.zip » sur le Mac, avec les corrections faites à la main et les textes en français. Rien n'est
 /// dans le dépôt : `KYOKASHO_ATELIER` désigne un dossier qui contient un dossier par livre, avec `livre.json` (`id`, `title`, et `control`, à
 /// augmenter pour que la nouvelle version remplace celle de l'iPad), les pages lues
-/// par l'IA (`ovisocr2-N.md`) et, s'il y en a, `corrections*.txt`, `francais.json` et `choix.json` ; `KYOKASHO_UNIDIC`, l'analyseur.
+/// par l'IA (`ovisocr2-N.md`) et, s'il y en a, `corrections*.txt`, `francais.json`, `choix.json` et `lectures.json` (lectures relues à la main) ; `KYOKASHO_UNIDIC`, l'analyseur.
 /// Le résultat va à côté, dans `sortie/`.
 extension StudySentence {
     /// « 自転 » suivi de « 車 » devient « 自転車 » si ce mot est connu. Rien ne change si le mot connu finit au milieu d'un mot de la phrase
@@ -153,8 +153,12 @@ final class KitWorkshopTests: XCTestCase {
                 let index = try XCTUnwrap(book.sentences.firstIndex { $0.id == id }, id)
                 book.sentences[index] = read.applied(to: book.sentences[index], tokens: mecab.tokens)
                 choices.approved.insert(id)
-                // Une correction qui ne change que la lecture serait recalculée sur l'iPad, et la relecture perdue.
-                if choices.corrected[id]?.original == read.ja { choices.corrected[id] = nil }
+            }
+            XCTAssertTrue(choices.approved.isDisjoint(with: choices.rejected), "\(folder.lastPathComponent) : phrase validée et écartée")
+            // Une correction qui ne change que la lecture serait recalculée sur l'iPad, sans la relecture ni les mots entiers : la phrase est déjà juste.
+            for sentence in book.sentences where choices.corrected[sentence.id]?.original == sentence.ja && !choices.rejected.contains(sentence.id) {
+                choices.corrected[sentence.id] = nil
+                choices.approved.insert(sentence.id)
             }
             // `graphies.json`, « entrée : 春 » : les kanjis d'une entrée en kana, vérifiés à la main sur son sens.
             for (id, base) in try data("graphies.json").map({ try JSONDecoder().decode([String: String].self, from: $0) }) ?? [:] {
