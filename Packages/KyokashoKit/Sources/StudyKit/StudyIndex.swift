@@ -95,8 +95,13 @@ public struct StudyIndex: Sendable {
             if isFrench && !self.isFrench { (senses, self.isFrench) = ([], true) }
             guard !senses.isEmpty else { return senses = [sense] }
             let parts = Self.parts(sense), same = senses.filter { $0.reading == sense.reading }
-            if Set(same.flatMap(Self.parts)).isSuperset(of: parts) { return }
-            if let shorter = senses.firstIndex(where: { $0.reading == sense.reading && parts.isSuperset(of: Self.parts($0)) }) { senses[shorter] = sense } else { senses.append(sense) }
+            let known = Set(same.flatMap(Self.parts))
+            if known.isSuperset(of: parts) { return }
+            if let shorter = senses.firstIndex(where: { $0.reading == sense.reading && parts.isSuperset(of: Self.parts($0)) }) { return senses[shorter] = sense }
+            // « visite guidée, guider », puis « guider, renseignements » : seul « renseignements » est nouveau.
+            let isPlain = sense.text.rangeOfCharacter(from: CharacterSet(charactersIn: "(（;；①②③④⑤⑥⑦⑧⑨")) == nil
+            let fresh = sense.text.components(separatedBy: ", ").filter { !known.contains($0.trimmingCharacters(in: .whitespaces).lowercased()) }.joined(separator: ", ")
+            senses.append(isPlain ? Sense(text: fresh, reading: sense.reading) : sense)
         }
 
         private static func parts(_ sense: Sense) -> Set<String> {

@@ -861,6 +861,8 @@ final class StudyIndexEntriesTests: XCTestCase {
         XCTAssertEqual(merged.meaning, "bleu, azur (ciel) ; ① immature ② vert")
         XCTAssertEqual(merged.lessons, ["N5/0", "N5/1", "N5/2", "N3/0", "N1/0", "N1/1", "N1/2"])
         XCTAssertEqual(StudyIndex.Word.merged([words[1], words[0]])?.meaning, "bleu, azur (ciel)")
+        let guide = try [index("N5", ["tour"], ["tour": "visite, guider"]), index("N4", ["guide"], ["guide": "guider, renseigner"])].map { try XCTUnwrap($0.word("青い")) }
+        XCTAssertEqual(StudyIndex.Word.merged(guide)?.meaning, "visite, guider ; renseigner", "« guider » n'est pas dit deux fois")
 
         var book = StudyBook(id: "m", title: "m", level: "N3", layout: VocabularyPages.name, version: 1, hasWords: false, pages: [:], lessons: [], sentences: [])
         book.entries = [("にんき", "popularité"), ("ひとけ", "présence humaine"), ("にんき", "popularité")].enumerated().map { number, word in
