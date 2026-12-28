@@ -50,8 +50,13 @@ enum JoinedReadings {
     /// Une autre lecture juste, que l'analyseur ne choisit pas : 私 « わたし », là où il dit « わたくし ».
     static func isKnown(_ surface: String, _ reading: String) -> Bool { alone[surface]?.contains(reading) ?? false }
 
-    /// 20分 : « にじゅっぷん », 15分 : « じゅうごふん ». L'IA voit souvent « ぶん », que le livre n'imprime jamais après un nombre.
-    static func minutes(after surface: String) -> String? { value(ofNumber: surface).map { [2, 5, 7, 9].contains($0 % 10) ? "ふん" : "ぷん" } }
+    /// 分 après un nombre : 20分 « にじゅっぷん », 15分 « じゅうごふん », 3分の1 « さんぶんのいち ». L'IA confond ces trois lectures, la langue non ;
+    /// seuls 4分 et 8分 en ont deux. `nil` : `number` n'est pas un nombre.
+    static func minutes(after number: String, heard: String, before next: Substring) -> String? {
+        guard let value = value(ofNumber: number) else { return nil }
+        if next.first == "の", next.dropFirst().first?.isNumber == true { return "ぶん" }
+        return [2, 5, 7, 9].contains(value % 10) || [4, 8].contains(value % 10) && heard == "ふん" ? "ふん" : "ぷん"
+    }
 
     private static func isVoiced(_ surface: String) -> Bool {
         surface.contains { !ReadingCheck.isKanji($0) } || surface.count == 1 && !"的性感半化者館機品費室式店点線席後".contains(surface)

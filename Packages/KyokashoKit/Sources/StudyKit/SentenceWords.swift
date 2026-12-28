@@ -83,10 +83,10 @@ struct SentenceWords {
                 return Group(words: group.words[index...index], range: word.range, book: share, analyzed: Self.reading(word.token), isShared: true)
             }
         }
-        for index in groups.indices where groups[index].words.count == 1 && groups[index].book == "ぶん" {
+        for index in groups.indices where groups[index].words.count == 1 && ["ふん", "ぷん", "ぶん"].contains(groups[index].book) {
             let range = groups[index].range, word = groups[index].words.startIndex
-            guard characters[range] == ["分"], word > 0, placed[word - 1].range.upperBound == range.lowerBound, !characters[range.upperBound...].starts(with: "の"),
-                  let reading = JoinedReadings.minutes(after: placed[word - 1].token.surface) else { continue }
+            guard characters[range] == ["分"], word > 0, placed[word - 1].range.upperBound == range.lowerBound,
+                  let reading = JoinedReadings.minutes(after: placed[word - 1].token.surface, heard: groups[index].book, before: Substring(String(characters[range.upperBound...]))) else { continue }
             rubies.removeAll { $0.range.overlaps(range) }
             rubies.append(.init(start: range.lowerBound, end: range.upperBound, reading: reading))
             groups[index].book = reading

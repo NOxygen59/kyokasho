@@ -210,7 +210,9 @@ final class StudyKitTests: XCTestCase {
         XCTAssertNil(split(String(repeating: "にほん", count: 40) + "ん", Array(repeating: ("日本", "にほん"), count: 40)), "une longue suite fautive se refuse aussitôt")
         XCTAssertEqual(ReadingCheck.rubies("①朝、②手を洗う。", reading: "あさ、てをあらう。")?.map(\.reading), ["あさ", "て", "あら"], "un numéro ne se lit pas")
         XCTAssertTrue(JoinedReadings.isKnown("依存", "いぞん"))
-        XCTAssertEqual(["10", "15", "20", "分"].map(JoinedReadings.minutes), ["ぷん", "ふん", "ぷん", nil])
+        func minutes(_ number: String, _ heard: String, _ next: Substring = "") -> String? { JoinedReadings.minutes(after: number, heard: heard, before: next) }
+        XCTAssertEqual([minutes("5", "ぷん"), minutes("20", "ぶん"), minutes("8", "ふん"), minutes("8", "ぶん"), minutes("何", "ぷん")], ["ふん", "ぷん", "ふん", "ぷん", nil])
+        XCTAssertEqual([minutes("3", "ぷん", "の1"), minutes("5", "ぶん", "の休憩")], ["ぶん", "ふん"], "une fraction, une durée")
         let sentence = "金曜日", noun = ["名詞", "普通名詞", "一般"]
         var words = SentenceWords(sentence, [token("金曜", "きんよう", noun, at: 0), token("日", "ひ", noun, at: 2)], rubies: [.init(start: 0, end: 3, reading: "きんようび")]), heard = HeardReadings()
         words.tell(&heard)
