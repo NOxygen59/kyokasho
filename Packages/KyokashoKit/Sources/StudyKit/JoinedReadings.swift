@@ -12,6 +12,8 @@ enum JoinedReadings {
     /// `nil` : la lecture ne s'explique pas par ces mots. `listed` : le nombre d'avant la virgule, dans « 2、3日 » (deux ou trois jours).
     static func split(_ text: String, _ words: [Word], listed: String = "") -> [String]? {
         let text = Array(text)
+        // Un petit « っ » ne se dit pas devant ces sons : « じゅっよっか » n'est la lecture de rien.
+        guard !zip(text, text.dropFirst()).contains(where: { $0 == "っ" && "あいうえおなにぬねのまみむめもやゆよらりるれろわをん".contains($1) }) else { return nil }
         // Places déjà essayées sans succès : une longue suite de mots ne fait pas exploser la recherche.
         var failed: Set<Int> = []
         func rest(_ index: Int, _ start: Int) -> [String]? {
@@ -37,6 +39,8 @@ enum JoinedReadings {
             } else {
                 all.removeAll { $0.contains("よっ") }
             }
+            // « じゅっかい », mais « じゅうご » : devant une unité, dix et cent ne se raccourcissent pas.
+            if number > 9, index + 1 < words.count, let unit = value(ofNumber: words[index + 1].surface), unit < 10 { all.removeAll { $0.hasSuffix("っ") } }
             return word.surface.contains(where: ReadingCheck.isKanji) ? all : all + [word.surface, ""]
         }
         if word.surface == "日", index > 0 {
@@ -102,6 +106,7 @@ enum JoinedReadings {
             guard let sound = sounds.first(where: { rest.hasPrefix($0.sound) }) else { return nil }
             numbers.append(sound.value)
             rest = rest.dropFirst(sound.sound.count)
+            if sound.value > 9, sound.sound.hasSuffix("っ"), !rest.isEmpty { return nil }
         }
         return total(numbers)
     }

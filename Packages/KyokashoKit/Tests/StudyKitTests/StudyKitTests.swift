@@ -223,6 +223,7 @@ final class StudyKitTests: XCTestCase {
                 XCTAssertEqual(split(heard, number + [("日", "にち")])?.joined(), heard, "\(number.map(\.0)) 日")
                 let isShort = heard.hasSuffix("か"), wrong = String(heard.dropLast(isShort ? 1 : 2)) + (isShort ? "にち" : "か")
                 XCTAssertNil(split(wrong, number + [("日", isShort ? "にち" : "か")]), "\(number.map(\.0)) 日 : \(wrong)")
+                if heard.contains("じゅう") { XCTAssertNil(split(heard.replacingOccurrences(of: "じゅう", with: "じゅっ"), number + [("日", "にち")]), "\(number.map(\.0)) 日 : じゅっ") }
                 if isShort { for end in ["か", "にち"] { XCTAssertNil(split(ten + units[unit] + end, number + [("日", end)]), "\(number.map(\.0)) 日 : \(end)") } }
             }
         }
