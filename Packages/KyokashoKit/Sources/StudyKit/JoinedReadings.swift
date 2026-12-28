@@ -31,9 +31,10 @@ enum JoinedReadings {
         let word = words[index], previous = index > 0 ? words[index - 1].surface : "", before = start > 0 ? text[start - 1] : nil
         // Un chiffre se lit (« さんじゅっ »), reste un chiffre, ou manque dans la ligne de lecture ; un kanji se lit toujours.
         if let number = value(ofNumber: word.surface) {
-            let read = (1...24).prefix(text.count - start).map { String(text[start..<(start + $0)]) }.filter { value(ofReading: $0) == number }
-            // « ふつか », « とおか » : devant 日, dix nombres ont leur lecture à eux. Pas le 五 de 十五日.
-            let day = index + 1 < words.count && words[index + 1].surface == "日" && value(ofNumber: previous) == nil ? days[number] : nil
+            let isDate = index + 1 < words.count && words[index + 1].surface == "日"
+            let read = (1...24).prefix(text.count - start).map { String(text[start..<(start + $0)]) }.filter { value(ofReading: $0) == number && (isDate || !$0.hasSuffix("よっ")) }
+            // « ふつか », « とおか » : devant 日, dix nombres ont leur lecture à eux. Après un autre nombre, seul 四 la garde : « じゅうよっか », mais « じゅうごにち ».
+            let day = isDate && (number == 4 || value(ofNumber: previous) == nil) ? days[number] : nil
             if word.surface.contains(where: ReadingCheck.isKanji) { return day.map { [$0] } ?? [word.reading] + read }
             return [word.reading] + (day.map { [$0] } ?? []) + read + [""]
         }
@@ -111,7 +112,7 @@ enum JoinedReadings {
 
     /// Le plus long d'abord : « しち » avant « し ».
     private static let sounds: [(sound: String, value: Int)] = [
-        ("れい", 0), ("ぜろ", 0), ("いち", 1), ("いっ", 1), ("ひと", 1), ("ふた", 2), ("さん", 3), ("よん", 4), ("ろく", 6), ("ろっ", 6), ("なな", 7), ("しち", 7), ("はち", 8), ("はっ", 8), ("きゅう", 9),
+        ("れい", 0), ("ぜろ", 0), ("いち", 1), ("いっ", 1), ("ひと", 1), ("ふた", 2), ("さん", 3), ("よん", 4), ("よっ", 4), ("ろく", 6), ("ろっ", 6), ("なな", 7), ("しち", 7), ("はち", 8), ("はっ", 8), ("きゅう", 9),
         ("じゅう", 10), ("じゅっ", 10), ("じっ", 10), ("ひゃく", 100), ("びゃく", 100), ("ぴゃく", 100), ("ひゃっ", 100), ("せん", 1000), ("ぜん", 1000), ("まん", 10_000),
         ("に", 2), ("よ", 4), ("し", 4), ("ご", 5), ("く", 9)]
 }

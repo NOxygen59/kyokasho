@@ -211,6 +211,21 @@ final class StudyKitTests: XCTestCase {
         XCTAssertNil(split("ふたか", [("二", "ふた"), ("日", "か")]))
         XCTAssertNil(split("ふつにち", [("二", "ふた"), ("日", "か")]))
         XCTAssertEqual(split("じゅうごにち", [("十", "じゅう"), ("五", "ご"), ("日", "にち")]), ["じゅう", "ご", "にち"])
+        // Chaque jour du mois, en kanji coupés, en un seul nombre et en chiffres, quoi qu'en dise l'analyseur.
+        let kanji = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"], units = ["", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう"]
+        let dates = [2: "ふつか", 3: "みっか", 4: "よっか", 5: "いつか", 6: "むいか", 7: "なのか", 8: "ようか", 9: "ここのか", 10: "とおか", 14: "じゅうよっか", 17: "じゅうしちにち", 19: "じゅうくにち", 20: "はつか", 24: "にじゅうよっか",
+                     27: "にじゅうしちにち", 29: "にじゅうくにち"]
+        for day in 2...31 {
+            let (tens, unit) = (day / 10, day % 10), ten = tens == 0 ? "" : (tens == 1 ? "" : units[tens]) + "じゅう"
+            let heard = dates[day] ?? ten + units[unit] + "にち"
+            let parts = (tens == 0 ? [] : [((tens == 1 ? "" : kanji[tens]) + "十", ten)]) + (unit == 0 ? [] : [(kanji[unit], units[unit])])
+            for number in [parts, [(parts.map(\.0).joined(), ten + units[unit])], [("\(day)", "\(day)")]] {
+                XCTAssertEqual(split(heard, number + [("日", "にち")])?.joined(), heard, "\(number.map(\.0)) 日")
+            }
+        }
+        XCTAssertEqual(split("じゅうよっか", [("十", "じゅう"), ("四", "よん"), ("日", "にち")]), ["じゅう", "よっ", "か"])
+        XCTAssertNil(split("じゅうよんか", [("十", "じゅう"), ("四", "よん"), ("日", "か")]))
+        XCTAssertNil(split("よっにん", [("四", "よん"), ("人", "にん")]))
         XCTAssertNil(split("にん", [("四", "よん"), ("人", "にん")]), "un kanji se lit toujours")
         XCTAssertNil(split(String(repeating: "にほん", count: 40) + "ん", Array(repeating: ("日本", "にほん"), count: 40)), "une longue suite fautive se refuse aussitôt")
         XCTAssertEqual(ReadingCheck.rubies("①朝、②手を洗う。", reading: "あさ、てをあらう。")?.map(\.reading), ["あさ", "て", "あら"], "un numéro ne se lit pas")
