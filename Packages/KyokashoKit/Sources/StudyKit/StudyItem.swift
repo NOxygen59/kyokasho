@@ -84,3 +84,27 @@ public struct StudyFilter: Equatable, Sendable {
         return latin.applyingTransform(.latinToHiragana, reverse: false) ?? id
     }
 }
+
+/// Recherche d'Étudier dans un titre, une lecture ou un sens.
+public enum StudySearch {
+    /// 0 : le mot entier ; 1 : le début d'un mot ; `nil` : rien. « pendant » ne trouve ni « cependant » ni « indépendant ». Le japonais n'a pas
+    /// d'espaces : il suffit que le texte y soit.
+    public static func rank(_ text: String, in fields: [String]) -> Int? {
+        guard let first = text.first else { return nil }
+        let isLatin = Self.isLatin(first)
+        var best: Int?
+        for field in fields {
+            var from = field.startIndex
+            while let found = field.range(of: text, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], range: from..<field.endIndex) {
+                let isStart = found.lowerBound == field.startIndex || isLatin && !Self.isLatin(field[field.index(before: found.lowerBound)])
+                let isEnd = found.upperBound == field.endIndex || isLatin && !Self.isLatin(field[found.upperBound])
+                if isStart && isEnd { return 0 }
+                if isStart || !isLatin { best = 1 }
+                from = found.upperBound
+            }
+        }
+        return best
+    }
+
+    private static func isLatin(_ character: Character) -> Bool { character.isLetter && (character.unicodeScalars.first?.value ?? .max) < 0x250 }
+}

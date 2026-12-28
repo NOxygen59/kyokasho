@@ -924,4 +924,13 @@ final class StudyIndexEntriesTests: XCTestCase {
         let word = StudyIndex(unified.map { ($0, StudyChoices()) }).word("分かる")
         XCTAssertEqual(word.map { [$0.reading, $0.meaning, "\($0.lessons.count)"] }, ["わかる", "comprendre", "2"])
     }
+
+    func testSearchFindsWordsNotPiecesOfWords() {
+        XCTAssertEqual(StudySearch.rank("pendant", in: ["cependant ; mais", "pendant que ; entre"]), 0)
+        XCTAssertNil(StudySearch.rank("pendant", in: ["cependant", "soins aux personnes dépendantes", "indépendant"]))
+        XCTAssertEqual(StudySearch.rank("etud", in: ["l'étude"]), 1, "sans accent, après une apostrophe, début du mot")
+        XCTAssertEqual(StudySearch.rank("青", in: ["真っ青な"]), 1)
+        XCTAssertEqual(StudySearch.rank("あおい", in: ["青い", "あおい"]), 0)
+        XCTAssertNil(StudySearch.rank("", in: ["青い"]))
+    }
 }

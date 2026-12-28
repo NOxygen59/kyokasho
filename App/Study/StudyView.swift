@@ -287,27 +287,43 @@ struct StudyView: View {
         }
     }
 
-    /// Tous niveaux, dans les trois listes à la fois.
+    /// Tous niveaux, du plus facile au plus difficile, dans les trois listes à la fois ; ce qui dit exactement le texte cherché passe devant.
     @ViewBuilder private var results: some View {
-        let text = search, all = GrammarBook.levels.reversed()
-        let lessons = all.flatMap { library.shelf.items[$0] ?? [] }.filter { item in
-            ([item.title, item.meaning, item.lesson?.meaning ?? "", item.lesson?.reading ?? ""] + (item.explained.map { [$0.title, $0.meaning] } ?? [])).contains { $0.localizedStandardContains(text) }
-        }
-        let found = all.compactMap { library.shelf.index[$0] }, bases = Set(found.flatMap(\.words).filter {
-            $0.base.localizedStandardContains(text) || (words.words[$0.base].map { $0.reading.localizedStandardContains(text) || $0.meaning.localizedStandardContains(text) } ?? ($0.reading.localizedStandardContains(text) || $0.meaning.localizedStandardContains(text)))
-        }.map(\.base))
-        let characters = Set(found.flatMap(\.kanji).map(\.character).filter { text.contains($0) || words.kanji[$0]?.meaning.localizedStandardContains(text) == true })
+        let text = search, all = GrammarBook.levels
+        let lessons = foundLessons(text), found = all.compactMap { library.shelf.index[$0] }, bases = foundWords(text, found)
+        let characters = Set(found.flatMap(\.kanji).map(\.character).filter { text.contains($0) || StudySearch.rank(text, in: [words.kanji[$0]?.meaning ?? ""]) != nil })
         if lessons.isEmpty, bases.isEmpty, characters.isEmpty { hint(String(localized: "Rien ne correspond.")) }
         if !lessons.isEmpty { title(String(localized: "Leçons")); ForEach(lessons.prefix(60)) { row($0) } }
         if !bases.isEmpty {
             title(String(localized: "Mots"))
-            // Les plus courts d'abord : le mot cherché passe avant ses composés.
-            ForEach(bases.sorted { ($0.count, $0) < ($1.count, $1) }.prefix(60), id: \.self) { base in row(.word(base), base, words.short(base), "", dot: nil) }
+            ForEach(bases.prefix(60), id: \.self) { base in row(.word(base), base, words.short(base), "", dot: nil) }
         }
         if !characters.isEmpty {
             title(String(localized: "Kanji"))
             ForEach(characters.sorted().prefix(30), id: \.self) { row(.kanji($0), String($0), words.kanji[$0]?.meaning ?? "", "", dot: nil) }
         }
+    }
+
+    private func foundLessons(_ text: String) -> [StudyItem] {
+        var ranked: [[StudyItem]] = [[], []]
+        for item in GrammarBook.levels.flatMap({ library.shelf.items[$0] ?? [] }) {
+            var fields = [item.title, item.meaning]
+            if let lesson = item.lesson { fields += [lesson.meaning, lesson.reading] }
+            if let point = item.explained { fields += [point.title, point.meaning] }
+            if let rank = StudySearch.rank(text, in: fields) { ranked[rank].append(item) }
+        }
+        return ranked[0] + ranked[1]
+    }
+
+    /// Puis les plus courts : le mot cherché passe avant ses composés.
+    private func foundWords(_ text: String, _ found: [StudyIndex]) -> [String] {
+        var ranks: [String: Int] = [:]
+        for word in found.flatMap(\.words) where ranks[word.base] != 0 {
+            let known = words.words[word.base]
+            guard let rank = StudySearch.rank(text, in: [word.base, known?.reading ?? word.reading, known?.meaning ?? word.meaning]) else { continue }
+            ranks[word.base] = min(rank, ranks[word.base] ?? rank)
+        }
+        return ranks.sorted { ($0.value, $0.key.count, $0.key) < ($1.value, $1.key.count, $1.key) }.map(\.key)
     }
 
     private func hint(_ text: String) -> some View {
