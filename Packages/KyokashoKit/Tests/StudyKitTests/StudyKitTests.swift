@@ -21,6 +21,14 @@ final class StudyKitTests: XCTestCase {
         XCTAssertNil(ReadingCheck.rubies("sameに赤い", reading: "ちなみにあかい"), "un mot latin en minuscules ne cache pas des kana")
     }
 
+    /// Deux mots en kanjis de part et d'autre d'une virgule : 来月 ne se lit pas « ら ».
+    func testACommaSharesTheReading() {
+        XCTAssertEqual(ReadingCheck.rubies("来月、町に行く。", reading: "らいげつ、まちにいく。")?.map(\.reading), ["らいげつ", "まち", "い"])
+        XCTAssertEqual(ReadingCheck.rubies("昨日、私は寝た。", reading: "kinou, watashi wa neta.")?.map(\.reading), ["きのう", "わたし", "ね"])
+        XCTAssertEqual(ReadingCheck.rubies("昨日、私は寝た。", reading: "kinou watashi wa neta.")?.map(\.reading), ["きのう", "わたし", "ね"])
+        XCTAssertEqual(ReadingCheck.rubies("来月、町に行く。", reading: "らいげつまちにいく")?.map(\.reading), ["い"], "rien ne dit où finit 来月 : pas de furigana")
+    }
+
     func testLatinReadingLine() {
         XCTAssertEqual(ReadingCheck.rubies("私は新車を買った。", reading: "watashi wa shinsha o katta.")?.map(\.reading), ["わたし", "しんしゃ", "か"])
         XCTAssertEqual(ReadingCheck.rubies("大きなケーキと女の人", reading: "ookina keeki to onna no hito")?.map(\.reading), ["おお", "おんな", "ひと"])

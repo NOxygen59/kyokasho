@@ -18,9 +18,18 @@ public enum ReadingCheck {
     /// `nil` : les deux lignes ne disent pas la même chose. `reading` : en kana, ou en lettres latines comme dans certains manuels.
     public static func rubies(_ sentence: String, reading: String) -> [Ruby]? {
         let latin = !reading.unicodeScalars.contains { isKana($0) }
-        let sound = Array(simplified(latin ? kana(fromLatin: reading) : reading, latin: latin))
+        var sound: [Character] = [], stops: Set<Int> = [], gaps: Set<Int> = []
+        for part in reading.components(separatedBy: pauses) {
+            for word in part.components(separatedBy: .whitespacesAndNewlines) {
+                sound += Array(simplified(latin ? kana(fromLatin: word) : word, latin: latin, after: sound.last))
+                gaps.insert(sound.count)
+            }
+            stops.insert(sound.count)
+        }
         guard !sound.isEmpty else { return nil }
         let runs = runs(sentence, latin: latin)
+        // « 来月、国に帰る » : sans kana entre eux, seule la virgule de la ligne de lecture, ou à défaut un espace, dit où finit 来月.
+        func meetsNext(_ index: Int) -> Bool { index + 1 < runs.count && runs[index].kana == nil && runs[index + 1].kana == nil }
         // Positions déjà essayées sans succès : une phrase fautive ne fait pas exploser la recherche.
         var failed: Set<Int> = [], found: [Range<Int>?] = Array(repeating: nil, count: runs.count)
         func place(_ index: Int, _ start: Int) -> Bool {
@@ -34,7 +43,9 @@ public enum ReadingCheck {
                 // Aucun caractère ne se lit en plus de huit kana ; au-delà, la ligne a sauté un morceau.
                 let longest = min(sound.count - start, (run.range.count) * 8)
                 if longest > 0 {
-                    for length in 1...longest where place(index + 1, start + length) {
+                    let all = Array(1...longest)
+                    let lengths = meetsNext(index) ? all.filter { stops.contains(start + $0) } + all.filter { gaps.contains(start + $0) } + all : all
+                    for length in lengths where place(index + 1, start + length) {
                         found[index] = start..<(start + length)
                         return true
                     }
@@ -52,8 +63,10 @@ public enum ReadingCheck {
         }
         // Une « lecture » qui contient encore un kanji recopie la phrase : elle ne confirme rien.
         guard !zip(runs, found).contains(where: { run, range in run.kana == nil && range.map { sound[$0].contains(where: isKanji) } ?? false }) else { return nil }
-        return zip(runs, found).compactMap { run, range in
-            guard var range else { return nil }
+        let unsure = Set(runs.indices.filter { index in meetsNext(index) && found[index].map { !gaps.contains($0.upperBound) } ?? true }.flatMap { [$0, $0 + 1] })
+        return runs.indices.compactMap { index in
+            let run = runs[index]
+            guard !unsure.contains(index), var range = found[index] else { return nil }
             var start = run.range.lowerBound
             // « 4年 » se lit « 4ねん » : le furigana ne va que sur 年.
             while start < run.range.upperBound, !range.isEmpty, !isKanji(characters[start]), characters[start].lowercased() == sound[range.lowerBound].lowercased() {
@@ -104,6 +117,7 @@ public enum ReadingCheck {
         }
         return out
     }
+    private static let pauses = CharacterSet(charactersIn: "、，,。．.！!？?・「」『』“”\"（）()…")
     private static let vowels: [Character: Character] = ["a": "あ", "i": "い", "u": "う", "e": "え", "o": "お"]
 
     public static func hiragana(_ text: String) -> String {

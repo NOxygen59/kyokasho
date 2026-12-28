@@ -149,7 +149,7 @@ struct StudyView: View {
 
     private func fiche(_ point: GrammarPoint) -> some View {
         GrammarPointView(point: point, sightings: grammar.flagged.contains(point.id) ? [] : grammar.sightings[point.id] ?? [],
-                         onOpenPage: { onOpenPage($0.documentId, $0.page) }, onAddCard: onAddCard, onOpenPoint: { library.go(to: .point($0)) })
+                         onOpenPage: { onOpenPage($0.documentId, $0.page) }, onAddCard: onAddCard, onOpenPoint: { library.go(to: .point($0), from: place) })
     }
 
     // MARK: - Liste

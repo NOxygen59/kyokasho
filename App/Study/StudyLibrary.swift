@@ -389,9 +389,11 @@ final class StudyLibrary: ObservableObject {
     }
 
     /// `fresh` : choisi dans la liste, pas depuis une autre fiche.
-    func go(to place: StudyPlace, fresh: Bool = false) {
+    /// `origin` : la leçon montrée d'office n'est pas dans le chemin ; sans elle, pas de bouton pour y revenir.
+    func go(to place: StudyPlace, fresh: Bool = false, from origin: StudyPlace? = nil) {
         screen = .study
-        if fresh { path = [place] } else if path.last != place { path.append(place) }
+        if fresh { path = [] } else if path.isEmpty, let origin { path = [origin] }
+        if path.last != place { path.append(place) }
         if case .item(let id) = place, let item = item(id) { open(item) }
     }
 

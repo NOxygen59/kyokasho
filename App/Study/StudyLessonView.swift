@@ -112,7 +112,7 @@ struct StudyLessonView: StudyPage {
         if !item.points.isEmpty {
             section(String(localized: "Fiches de l'app")) {
                 FlowLayout {
-                    ForEach(item.points) { point in chip(point.title, detail(point)) { library.go(to: .point(point.id)) } }
+                    ForEach(item.points) { point in chip(point.title, detail(point)) { library.go(to: .point(point.id), from: .item(item.id)) } }
                 }
             }
         }
@@ -148,10 +148,10 @@ struct StudyLessonView: StudyPage {
                  : String(localized: "Aucun mot sûr dans cette leçon."))
         } else {
             section(String(localized: "Mots de cette leçon")) {
-                FlowLayout { ForEach(list) { word in chip((review.keys.contains(words.key(word.base)) ? "✓ " : "") + word.base, words.short(word.base)) { library.go(to: .word(word.base)) } } }
+                FlowLayout { ForEach(list) { word in chip((review.keys.contains(words.key(word.base)) ? "✓ " : "") + word.base, words.short(word.base)) { library.go(to: .word(word.base), from: .item(item.id)) } } }
             }
             section(String(localized: "Kanjis de cette leçon")) {
-                FlowLayout { ForEach(characters, id: \.self) { character in chip(String(character), words.kanji[character]?.meaning ?? "") { library.go(to: .kanji(character)) } } }
+                FlowLayout { ForEach(characters, id: \.self) { character in chip(String(character), words.kanji[character]?.meaning ?? "") { library.go(to: .kanji(character), from: .item(item.id)) } } }
             }
             HStack(spacing: 14) {
                 if !fresh.isEmpty {
