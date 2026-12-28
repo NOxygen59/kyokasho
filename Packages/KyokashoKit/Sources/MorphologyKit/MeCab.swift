@@ -58,6 +58,14 @@ public final class MeCab: @unchecked Sendable {
         mecab_model_destroy(model)
     }
 
+    /// « ①朝 » : l'analyseur prend le numéro d'une phrase pour un nombre, et 朝 pour ce qu'il compte (« ちょう »). Il voit « 。 » à la place,
+    /// sur autant d'octets : les positions ne bougent pas.
+    static func withoutMarkers(_ utf8: [UInt8]) -> [UInt8] {
+        var out = utf8
+        for index in utf8.indices.dropLast(2) where utf8[index] == 0xE2 && utf8[index + 1] == 0x91 && (0xA0...0xB3).contains(utf8[index + 2]) { out.replaceSubrange(index...(index + 2), with: [0xE3, 0x80, 0x82]) }
+        return out
+    }
+
     public func tokens(_ text: String) -> [Token] {
         guard !text.isEmpty else { return [] }
         let utf8 = Array(text.utf8)
@@ -75,7 +83,7 @@ public final class MeCab: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         var out: [Token] = []
-        utf8.withUnsafeBufferPointer { buffer in
+        Self.withoutMarkers(utf8).withUnsafeBufferPointer { buffer in
             buffer.withMemoryRebound(to: CChar.self) { chars in
                 guard let base = chars.baseAddress else { return }
                 mecab_lattice_set_sentence2(lattice, base, utf8.count)

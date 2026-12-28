@@ -359,7 +359,7 @@ enum PrintedReading {
     /// Suites de kanjis, avec les chiffres et les lettres qui les touchent : « 3日前 » se lit d'un bloc.
     private static func readRuns(_ characters: [Character]) -> [Range<Int>] {
         var out: [Range<Int>] = []
-        for (index, character) in characters.enumerated() where ReadingCheck.isKanji(character) || character.isNumber || character.isUppercase {
+        for (index, character) in characters.enumerated() where ReadingCheck.isKanji(character) || character.isNumber && !character.unicodeScalars.contains(where: ReadingCheck.isMarker) || character.isUppercase {
             if let last = out.last, last.upperBound == index { out[out.count - 1] = last.lowerBound..<(index + 1) } else { out.append(index..<(index + 1)) }
         }
         return out

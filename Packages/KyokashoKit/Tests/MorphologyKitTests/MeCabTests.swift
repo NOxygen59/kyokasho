@@ -16,6 +16,12 @@ final class MeCabTests: XCTestCase {
         XCTAssertEqual(MeCab.csv("a,\"b,c\",d"), ["a", "b,c", "d"])
     }
 
+    /// Un numéro de phrase devient un point, sur autant d'octets.
+    func testMarkersAreNotNumbers() {
+        XCTAssertEqual(String(decoding: MeCab.withoutMarkers(Array("①朝、⑳手 1日 ’②".utf8)), as: UTF8.self), "。朝、。手 1日 ’。")
+        XCTAssertEqual(MeCab.withoutMarkers([0xE2, 0x91]), [0xE2, 0x91])
+    }
+
     /// La forme de base garde l'écriture du texte ; une forme potentielle revient à son verbe.
     func testWrittenForm() {
         XCTAssertEqual(MeCab.written("見つかる", conjugation: "五段-ラ行", reading: "ミツカル", lemma: "ミツカル"), "見つかる")

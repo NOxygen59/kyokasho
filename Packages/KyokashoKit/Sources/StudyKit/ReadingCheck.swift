@@ -160,5 +160,7 @@ public enum ReadingCheck {
     }
     static func isKanji(_ character: Character) -> Bool { character.unicodeScalars.contains(where: isKanji) }
     /// Ce qui se lit sans être un kana : kanjis, chiffres, lettres (pleine chasse comprise).
-    private static func isWord(_ scalar: Unicode.Scalar) -> Bool { isKanji(scalar) || scalar.properties.isAlphabetic || scalar.properties.numericType != nil }
+    private static func isWord(_ scalar: Unicode.Scalar) -> Bool { isKanji(scalar) || (scalar.properties.isAlphabetic || scalar.properties.numericType != nil) && !isMarker(scalar) }
+    /// « ① », « ② » : le numéro d'une phrase ne se lit pas, et ne tient pas au mot qui le suit.
+    static func isMarker(_ scalar: Unicode.Scalar) -> Bool { (0x2460...0x2473).contains(scalar.value) }
 }

@@ -83,6 +83,14 @@ struct SentenceWords {
                 return Group(words: group.words[index...index], range: word.range, book: share, analyzed: Self.reading(word.token), isShared: true)
             }
         }
+        for index in groups.indices where groups[index].words.count == 1 && groups[index].book == "ぶん" {
+            let range = groups[index].range, word = groups[index].words.startIndex
+            guard characters[range] == ["分"], word > 0, placed[word - 1].range.upperBound == range.lowerBound, !characters[range.upperBound...].starts(with: "の"),
+                  let reading = JoinedReadings.minutes(after: placed[word - 1].token.surface) else { continue }
+            rubies.removeAll { $0.range.overlaps(range) }
+            rubies.append(.init(start: range.lowerBound, end: range.upperBound, reading: reading))
+            groups[index].book = reading
+        }
         rubies.sort { $0.start < $1.start }
     }
 
@@ -92,7 +100,7 @@ struct SentenceWords {
     /// Tranche entre les deux lectures. Le livre l'emporte s'il se répète ; une lettre d'écart isolée est une faute de l'IA.
     mutating func settle(_ heard: HeardReadings) {
         for group in groups {
-            let agreed = group.isShared || group.book == group.analyzed, usual = !group.isShared && !isSlip(group) && (JoinedReadings.isKnown(String(characters[group.range]), group.book) || heard.isUsual(String(characters[group.range]), group.book))
+            let agreed = group.isShared || group.book == group.analyzed, usual = !group.isShared && (JoinedReadings.isKnown(String(characters[group.range]), group.book) || !isSlip(group) && heard.isUsual(String(characters[group.range]), group.book))
             if !agreed, !usual {
                 guard !group.analyzed.isEmpty, Self.isOneLetterApart(group.book, group.analyzed) else {
                     // Pas de furigana plutôt qu'un furigana peut-être faux.
