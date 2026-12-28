@@ -33,6 +33,15 @@ public enum ReadingCheck {
         let runs = runs(sentence, latin: latin)
         // « 来月、国に帰る » : sans kana entre eux, seule la virgule de la ligne de lecture, ou à défaut un espace, dit où finit 来月.
         func meetsNext(_ index: Int) -> Bool { index + 1 < runs.count && runs[index].kana == nil && runs[index + 1].kana == nil }
+        // « 90 » écrit « 90 » dans la ligne de lecture ne peut être que lui : 大阪 ne prend pas sa place.
+        let characters = Array(sentence)
+        func isSame(_ a: Character, _ b: Character) -> Bool { a.lowercased() == b.lowercased() }
+        let literals = runs.map { run -> [Character]? in
+            let text = characters[run.range].filter { !$0.isWhitespace }
+            return run.kana == nil && !text.isEmpty && text.allSatisfy(\.isASCII) && sound.indices.contains { sound[$0...].starts(with: text, by: isSame) } ? text : nil
+        }
+        // En kana, « お » n'est pas « を » : 顔を lu « かおを » ne perd pas son お. Une ligne qui écrit « ふくそうお » se lit au second essai.
+        var isLoose = latin
         // Positions déjà essayées sans succès : une phrase fautive ne fait pas exploser la recherche.
         var failed: Set<Int> = [], found: [Range<Int>?] = Array(repeating: nil, count: runs.count)
         func place(_ index: Int, _ start: Int) -> Bool {
@@ -41,14 +50,21 @@ public enum ReadingCheck {
             guard !failed.contains(key) else { return false }
             let run = runs[index]
             if let kana = run.kana {
-                if sound[start...].starts(with: kana, by: same), place(index + 1, start + kana.count) { return true }
+                if sound[start...].starts(with: kana, by: { $0 == $1 || isLoose && same($0, $1) }), place(index + 1, start + kana.count) { return true }
+            } else if let text = literals[index] {
+                if sound[start...].starts(with: text, by: isSame), place(index + 1, start + text.count) {
+                    found[index] = start..<(start + text.count)
+                    return true
+                }
             } else {
+                // « 400字 » ne se lit pas seulement « 400 ».
+                let hasKanji = characters[run.range].contains(where: isKanji)
                 // Aucun caractère ne se lit en plus de huit kana ; au-delà, la ligne a sauté un morceau.
                 let longest = min(sound.count - start, (run.range.count) * 8)
                 if longest > 0 {
                     let all = Array(1...longest)
-                    let lengths = meetsNext(index) ? all.filter { stops.contains(start + $0) } + all.filter { gaps.contains(start + $0) } + all : all
-                    for length in lengths where place(index + 1, start + length) {
+                    let lengths = (meetsNext(index) ? all.filter { stops.contains(start + $0) } : []) + (latin || meetsNext(index) ? all.filter { gaps.contains(start + $0) } : []) + all
+                    for length in lengths where !(hasKanji && sound[start..<(start + length)].allSatisfy(\.isASCII)) && place(index + 1, start + length) {
                         found[index] = start..<(start + length)
                         return true
                     }
@@ -57,8 +73,11 @@ public enum ReadingCheck {
             failed.insert(key)
             return false
         }
-        guard place(0, 0) else { return nil }
-        let characters = Array(sentence)
+        if !place(0, 0) {
+            guard !isLoose else { return nil }
+            (isLoose, failed) = (true, [])
+            guard place(0, 0) else { return nil }
+        }
         // « sameに » lu « ちなみに » : un mot en minuscules latines se lit tel quel, ou c'est une faute de l'IA.
         for (run, range) in zip(runs, found) {
             let text = String(characters[run.range])
@@ -104,7 +123,7 @@ public enum ReadingCheck {
     }
 
     /// Deux kana qui s'écrivent autrement mais se lisent pareil dans une ligne en lettres latines (particules は, へ, を ; づ, ぢ).
-    private static func same(_ a: Character, _ b: Character) -> Bool {
+    static func same(_ a: Character, _ b: Character) -> Bool {
         a == b || twins.contains { $0.contains(a) && $0.contains(b) }
     }
     private static let twins: [Set<Character>] = [["は", "わ"], ["へ", "え"], ["を", "お"], ["づ", "ず"], ["ぢ", "じ"]]
@@ -130,8 +149,8 @@ public enum ReadingCheck {
     /// « ijou wa » → « いじょうわ ». Mot par mot : collés, « shinseihin o » donnerait « しんせいひの ».
     static func kana(fromLatin text: String) -> String {
         text.lowercased().components(separatedBy: CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzāīūēō0123456789'").inverted)
-            // « nn » : ん devant な ; sans l'apostrophe, il serait lu っ.
-            .map { $0.replacingOccurrences(of: "nn", with: "n'n").applyingTransform(.latinToHiragana, reverse: false) ?? $0 }.joined()
+            // « nn » : ん devant な ; sans l'apostrophe, il serait lu っ. « tu » : つ, comme « tsu ».
+            .map { $0.replacingOccurrences(of: "nn", with: "n'n").replacingOccurrences(of: "tu", with: "tsu").applyingTransform(.latinToHiragana, reverse: false) ?? $0 }.joined()
     }
 
     /// Sans ヵ ni ヶ, qui se lisent « か » : « 6ヶ月 » est traité comme un groupe de kanjis.

@@ -106,5 +106,18 @@ public enum StudySearch {
         return best
     }
 
+    /// Un mot entier d'abord, puis du niveau le plus facile au plus difficile, puis le plus court. `levels` : ce qui porte chaque nom, un niveau
+    /// après l'autre ; un nom vu à plusieurs niveaux garde sa meilleure place.
+    public static func best(_ text: String, _ levels: [[(name: String, fields: [String])]]) -> [String] {
+        var places: [String: (rank: Int, level: Int)] = [:]
+        for (level, items) in levels.enumerated() {
+            for item in items where places[item.name]?.rank != 0 {
+                guard let rank = rank(text, in: item.fields), rank < places[item.name]?.rank ?? .max else { continue }
+                places[item.name] = (rank, level)
+            }
+        }
+        return places.sorted { ($0.value.rank, $0.value.level, $0.key.count, $0.key) < ($1.value.rank, $1.value.level, $1.key.count, $1.key) }.map(\.key)
+    }
+
     private static func isLatin(_ character: Character) -> Bool { character.isLetter && (character.unicodeScalars.first?.value ?? .max) < 0x250 }
 }

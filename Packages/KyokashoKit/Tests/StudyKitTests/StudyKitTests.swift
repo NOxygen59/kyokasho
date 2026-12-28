@@ -25,9 +25,12 @@ final class StudyKitTests: XCTestCase {
     func testACommaSharesTheReading() {
         XCTAssertEqual(ReadingCheck.rubies("来月、町に行く。", reading: "らいげつ、まちにいく。")?.map(\.reading), ["らいげつ", "まち", "い"])
         XCTAssertEqual(ReadingCheck.rubies("昨日、私は寝た。", reading: "kinou, watashi wa neta.")?.map(\.reading), ["きのう", "わたし", "ね"])
+        XCTAssertEqual(ReadingCheck.rubies("服を作って", reading: "fuku o tukutte")?.map(\.reading), ["ふく", "つく"])
         XCTAssertEqual(ReadingCheck.rubies("昨日、私は寝た。", reading: "kinou watashi wa neta.")?.map(\.reading), ["きのう", "わたし", "ね"])
         XCTAssertEqual(ReadingCheck.rubies("来月、町に行く。", reading: "らいげつまちにいく")?.map(\.reading), ["い"], "rien ne dit où finit 来月 : pas de furigana")
         XCTAssertEqual(ReadingCheck.rubies("A 町から 90 円", reading: "A まちから 90 えん")?.map(\.reading), ["まち", "えん"], "une lettre ou un chiffre se lit tel quel")
+        XCTAssertEqual(ReadingCheck.rubies("400字、書く", reading: "400 じ かく")?.map(\.reading), [], "書 n'est jamais lu « じか »")
+        XCTAssertEqual(ReadingCheck.rubies("東京 大阪 90 円", reading: "とうきょう おおさか 90 えん")?.map(\.reading), ["えん"], "大阪 ne prend pas la place de 90")
         XCTAssertEqual(ReadingCheck.rubies("来月、町に行く。", reading: "らい げつ まち に いく")?.map(\.reading), ["い"], "un espace peut tomber au milieu d'un mot")
     }
 
@@ -169,9 +172,40 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(settled("ざっねん", heard: 1).rubies.map(\.reading), ["ざんねん"], "une lettre d'écart, vue une fois : faute de l'IA")
         XCTAssertEqual(settled("ざっねん", heard: 1).words.map(\.isSure), [false])
         XCTAssertEqual(settled("ざんねん", heard: 1).words.map(\.isSure), [true])
+        XCTAssertEqual(settled("ざんれん", heard: 3).rubies.map(\.reading), ["ざんねん"], "la même faute répétée reste une faute")
         XCTAssertEqual(settled("ほとけ", heard: 3).words.map(\.reading), ["ほとけ"], "une lecture que le livre répète est la bonne")
         let odd = settled("ほとけ", heard: 1)
         XCTAssertTrue(odd.isUnusual && odd.words.isEmpty && odd.rubies.isEmpty, "pas de furigana peut-être faux")
+    }
+
+    /// « くににかえる » : le に de la particule n'est pas la fin de くに, même si le livre répète la phrase.
+    func testAParticleDoesNotTakeTheEndOfAWord() throws {
+        let sentence = "国に帰る", noun = ["名詞", "普通名詞", "一般"]
+        let tokens = [token("国", "くに", noun, at: 0), token("に", "に", ["助詞"], at: 1), token("帰る", "かえる", ["動詞", "一般"], at: 2, form: "終止形-一般")]
+        var words = SentenceWords(sentence, tokens, rubies: try XCTUnwrap(ReadingCheck.rubies(sentence, reading: "くににかえる"))), heard = HeardReadings()
+        for _ in 0..<3 { words.tell(&heard) }
+        words.settle(heard)
+        XCTAssertEqual(words.rubies.map(\.reading), ["くに", "かえ"])
+        XCTAssertEqual(words.words.map(\.reading), ["くに", "かえる"])
+        XCTAssertTrue(words.words.allSatisfy(\.isSure))
+    }
+
+    /// L'analyseur lit chaque mot seul ; le livre lit la suite, et chaque mot garde sa part.
+    func testJoinedWordsShareTheirReading() {
+        func split(_ text: String, _ words: [(String, String)], isVerb: Bool = false) -> [String]? { JoinedReadings.split(text, words.map { .init(surface: $0.0, reading: $0.1, isVerb: isVerb) }) }
+        XCTAssertEqual(split("きんようび", [("金曜", "きんよう"), ("日", "ひ")]), ["きんよう", "び"])
+        XCTAssertEqual(split("かいものぶくろ", [("買い物", "かいもの"), ("袋", "ふくろ")]), ["かいもの", "ぶくろ"])
+        XCTAssertEqual(split("いっしゅうかん", [("一", "いち"), ("週間", "しゅうかん")]), ["いっ", "しゅうかん"])
+        XCTAssertEqual(split("さんじゅっぷん", [("30", "30"), ("分", "ふん")]), ["さんじゅっ", "ぷん"])
+        XCTAssertEqual(split("がつ", [("4", "4"), ("月", "がつ")]), ["", "がつ"])
+        XCTAssertNil(split("こんごぶえる", [("今後", "こんご"), ("増える", "ふえる")], isVerb: true), "un verbe ne change pas de premier son")
+        XCTAssertNil(split("こじんでき", [("個人", "こじん"), ("的", "てき")]))
+        let sentence = "金曜日", noun = ["名詞", "普通名詞", "一般"]
+        var words = SentenceWords(sentence, [token("金曜", "きんよう", noun, at: 0), token("日", "ひ", noun, at: 2)], rubies: [.init(start: 0, end: 3, reading: "きんようび")]), heard = HeardReadings()
+        words.tell(&heard)
+        words.settle(heard)
+        XCTAssertEqual(words.rubies.map(\.reading), ["きんよう", "び"])
+        XCTAssertFalse(words.isUnusual)
     }
 
     func testOneLetterApart() {
@@ -867,6 +901,8 @@ final class StudyIndexEntriesTests: XCTestCase {
         XCTAssertEqual(StudyIndex.Word.merged(guide)?.meaning, "visite, guider ; renseigner", "« guider » n'est pas dit deux fois")
         let back = try [index("N5", ["back"], ["back": "derrière"]), index("N3", ["rear"], ["rear": "fond, arrière, derrière"])].map { try XCTUnwrap($0.word("青い")) }
         XCTAssertEqual(StudyIndex.Word.merged(back)?.meaning, "derrière, fond, arrière", "le mot du livre facile reste devant")
+        let twice = try [index("N5", ["back"], ["back": "derrière"]), index("N4", ["rear"], ["rear": "arrière"]), index("N3", ["all"], ["all": "fond, arrière, derrière"])].map { try XCTUnwrap($0.word("青い")) }
+        XCTAssertEqual(StudyIndex.Word.merged(twice)?.meaning, "derrière, fond ; arrière", "« arrière » n'est pas dit deux fois")
         let wear = try [index("N5", ["wear"], ["wear": "mettre (des lunettes)"]), index("N4", ["spend"], ["spend": "mettre (du temps, de l'argent)"]), index("N3", ["put"], ["put": "mettre"])]
             .map { try XCTUnwrap($0.word("青い")) }
         XCTAssertEqual(StudyIndex.Word.merged(wear)?.meaning, "mettre (des lunettes) ; mettre (du temps, de l'argent)", "deux précisions, deux sens")
@@ -946,5 +982,8 @@ final class StudyIndexEntriesTests: XCTestCase {
         XCTAssertEqual(StudySearch.rank("青", in: ["真っ青な"]), 1)
         XCTAssertEqual(StudySearch.rank("あおい", in: ["青い", "あおい"]), 0)
         XCTAssertNil(StudySearch.rank("", in: ["青い"]))
+        let easy = [(name: "家庭", fields: ["maison ; foyer"]), (name: "毎日", fields: ["maisonnée"])], hard = [(name: "家", fields: ["maison"]), (name: "毎日", fields: ["maison"]), (name: "山", fields: ["montagne"])]
+        XCTAssertEqual(StudySearch.best("maison", [easy, hard]), ["家庭", "家", "毎日"], "le plus facile, puis le plus court")
+        XCTAssertEqual(StudySearch.best("maiso", [easy, hard]), ["家庭", "毎日", "家"])
     }
 }

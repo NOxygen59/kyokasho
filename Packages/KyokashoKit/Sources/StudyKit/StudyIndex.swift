@@ -104,7 +104,7 @@ public struct StudyIndex: Sendable {
             if let shorter = senses.firstIndex(where: { $0.reading == sense.reading && Self.parts($0).allSatisfy { covers(parts, $0) } }) {
                 // « derrière », puis « fond, arrière, derrière » : le mot du livre le plus facile reste devant.
                 let first = Self.parts(senses[shorter]), isSame = isPlain(sense) && isPlain(senses[shorter]) && first.allSatisfy { old in parts.contains { $0.full == old.full } }
-                let rest = parts.filter { part in !first.contains { $0.full == part.full } }
+                let rest = parts.filter { !covers(known, $0) }
                 return senses[shorter] = isSame ? Sense(text: (first + rest).map(\.text).joined(separator: ", "), reading: sense.reading) : sense
             }
             // « visite guidée, guider », puis « guider, renseignements » : seul « renseignements » est nouveau.

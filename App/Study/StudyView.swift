@@ -290,8 +290,7 @@ struct StudyView: View {
     /// Tous niveaux, du plus facile au plus difficile, dans les trois listes à la fois ; ce qui dit exactement le texte cherché passe devant.
     @ViewBuilder private var results: some View {
         let text = search, all = GrammarBook.levels
-        let lessons = foundLessons(text), found = all.compactMap { library.shelf.index[$0] }, bases = foundWords(text, found)
-        let characters = Set(found.flatMap(\.kanji).map(\.character).filter { text.contains($0) || StudySearch.rank(text, in: [words.kanji[$0]?.meaning ?? ""]) != nil })
+        let lessons = foundLessons(text), found = all.compactMap { library.shelf.index[$0] }, bases = foundWords(text, found), characters = foundKanji(text, found).compactMap(\.first)
         if lessons.isEmpty, bases.isEmpty, characters.isEmpty { hint(String(localized: "Rien ne correspond.")) }
         if !lessons.isEmpty { title(String(localized: "Leçons")); ForEach(lessons.prefix(60)) { row($0) } }
         if !bases.isEmpty {
@@ -300,7 +299,7 @@ struct StudyView: View {
         }
         if !characters.isEmpty {
             title(String(localized: "Kanji"))
-            ForEach(characters.sorted().prefix(30), id: \.self) { row(.kanji($0), String($0), words.kanji[$0]?.meaning ?? "", "", dot: nil) }
+            ForEach(characters.prefix(30), id: \.self) { row(.kanji($0), String($0), words.kanji[$0]?.meaning ?? "", "", dot: nil) }
         }
     }
 
@@ -315,15 +314,20 @@ struct StudyView: View {
         return ranked[0] + ranked[1]
     }
 
-    /// Puis les plus courts : le mot cherché passe avant ses composés.
     private func foundWords(_ text: String, _ found: [StudyIndex]) -> [String] {
-        var ranks: [String: Int] = [:]
-        for word in found.flatMap(\.words) where ranks[word.base] != 0 {
-            let known = words.words[word.base]
-            guard let rank = StudySearch.rank(text, in: [word.base, known?.reading ?? word.reading, known?.meaning ?? word.meaning]) else { continue }
-            ranks[word.base] = min(rank, ranks[word.base] ?? rank)
-        }
-        return ranks.sorted { ($0.value, $0.key.count, $0.key) < ($1.value, $1.key.count, $1.key) }.map(\.key)
+        StudySearch.best(text, found.map { index in
+            index.words.map { word in
+                let known = words.words[word.base]
+                return (name: word.base, fields: [word.base, known?.reading ?? word.reading, known?.meaning ?? word.meaning])
+            }
+        })
+    }
+
+    /// Un kanji écrit dans le texte cherché est trouvé tout de suite.
+    private func foundKanji(_ text: String, _ found: [StudyIndex]) -> [String] {
+        StudySearch.best(text, found.map { index in
+            index.kanji.map { (name: String($0.character), fields: [words.kanji[$0.character]?.meaning ?? "", text.contains($0.character) ? text : ""]) }
+        })
     }
 
     private func hint(_ text: String) -> some View {

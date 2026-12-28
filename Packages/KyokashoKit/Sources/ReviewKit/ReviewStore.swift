@@ -64,7 +64,9 @@ public final class ReviewStore: @unchecked Sendable {
             try db.execute(sql: "UPDATE card SET sourceDocumentId = ? WHERE sourceDocumentId = ?", arguments: [newId, oldId])
             let moved = db.changesCount
             let old = GrammarCard.lessonPrefix(oldId), new = GrammarCard.lessonPrefix(newId)
-            try db.execute(sql: "UPDATE card SET key = ? || substr(key, ?) WHERE substr(key, 1, ?) = ?", arguments: [new, old.count + 1, old.count, old])
+            // Les deux versions du manuel avaient chacune leur carte : l'ancienne garde sa clé, deux cartes n'ont jamais la même.
+            try db.execute(sql: "UPDATE card SET key = ?1 || substr(key, ?2) WHERE substr(key, 1, ?2 - 1) = ?3 AND NOT EXISTS (SELECT 1 FROM card AS other WHERE other.key = ?1 || substr(card.key, ?2))",
+                           arguments: [new, old.count + 1, old])
             return moved
         }
     }

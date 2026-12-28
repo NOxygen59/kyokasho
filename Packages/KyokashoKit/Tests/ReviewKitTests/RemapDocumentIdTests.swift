@@ -60,6 +60,10 @@ final class RemapDocumentIdTests: XCTestCase {
         for _ in 0..<2 { try store.remapDocumentId(from: "old", to: "new") }
         XCTAssertEqual(try [lesson, longer, point].map { try store.card(id: $0)?.key },
                        [GrammarCard.key(lesson: "new/そうだ (2)"), GrammarCard.key(lesson: "older/そうだ"), GrammarCard.key("old")])
+        // La nouvelle version avait déjà sa carte : aucune n'est perdue, et jamais deux sous la même clé.
+        let twin = try add(GrammarCard.key(lesson: "old/そうだ (2)"))
+        try store.remapDocumentId(from: "old", to: "new")
+        XCTAssertEqual(try [lesson, twin].map { try store.card(id: $0)?.key }, [GrammarCard.key(lesson: "new/そうだ (2)"), GrammarCard.key(lesson: "old/そうだ (2)")])
     }
 
     /// Une reprise de bascule interrompue rejoue le remplacement : aucun double effet ni erreur.

@@ -45,7 +45,7 @@ final class StudyWords: ObservableObject {
     func load(_ indexes: [StudyIndex], _ dictionary: DictionaryModel) async {
         let listed = indexes.flatMap(\.words)
         var content = Hasher()
-        for word in listed { content.combine([word.base, word.reading, word.meaning]) }
+        for word in listed { content.combine([word.base, word.reading, word.meaning]); content.combine(word.kana) }
         let key = Self.key(dictionary) + "|\(content.finalize())"
         guard key != loaded, let database = dictionary.database else { return }
         let ids = dictionary.activeTermDictionaryIds, kanjiIds = Self.kanjiDictionaries(dictionary)

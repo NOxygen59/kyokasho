@@ -14,9 +14,9 @@ public struct HeardReadings: Sendable {
 
 /// Compare la lecture du livre et celle de l'analyseur, groupe de mots par groupe de mots.
 struct SentenceWords {
-    /// Des mots qui se partagent une même suite de kanjis (« 日本語教師 » : 日本, 語, 教師), ou un mot seul.
-    private struct Group { let words: ArraySlice<(token: MeCab.Token, range: Range<Int>)>, range: Range<Int>, book: String, analyzed: String }
-    private let groups: [Group]
+    /// Des mots qui se partagent une même suite de kanjis (« 日本語教師 » : 日本, 語, 教師), ou un mot seul. `isShared` : un mot d'une telle suite, avec sa part.
+    private struct Group { let words: ArraySlice<(token: MeCab.Token, range: Range<Int>)>, range: Range<Int>; var book: String; let analyzed: String; var isShared = false }
+    private var groups: [Group]
     private let characters: [Character]
     private let placed: [(token: MeCab.Token, range: Range<Int>)]
     private(set) var rubies: [ReadingCheck.Ruby]
@@ -41,14 +41,58 @@ struct SentenceWords {
             index = end
         }
         self.groups = groups
+        align()
     }
 
-    func tell(_ heard: inout HeardReadings) { for group in groups { heard.hear(String(characters[group.range]), group.book) } }
+    /// Ce que le livre dit bien, mais que la coupe ou les lettres latines cachent.
+    private mutating func align() {
+        // « tsuzuku » ne dit pas si c'est つづく ou つずく, ni « honya » si c'est ほんや ou ほにゃ.
+        func latin(_ text: String) -> String? { text.replacingOccurrences(of: "っ", with: "?").applyingTransform(.latinToHiragana, reverse: true)?.replacingOccurrences(of: "'", with: "") }
+        for index in groups.indices where groups[index].book != groups[index].analyzed
+            && (groups[index].book.count == groups[index].analyzed.count && groups[index].book.starts(with: groups[index].analyzed, by: ReadingCheck.same) || latin(groups[index].book) == latin(groups[index].analyzed)) {
+            correct(groups[index])
+            groups[index].book = groups[index].analyzed
+        }
+        // « 国に帰る », « くににかえる » : les mêmes sons se coupent aussi « く, に, にかえる ». Ce qui manque à la fin d'un mot est au début du suivant.
+        for first in groups.indices where groups[first].analyzed.count > groups[first].book.count && groups[first].analyzed.hasPrefix(groups[first].book) {
+            var middle = ""
+            for next in groups.indices[(first + 1)...] {
+                guard groups[next - 1].range.upperBound == groups[next].range.lowerBound else { break }
+                guard groups[next].book != groups[next].analyzed else { middle += groups[next].book; continue }
+                let sound = groups[first].book + middle + groups[next].book, start = groups[first].analyzed + middle
+                guard sound.count > start.count, sound.starts(with: start, by: ReadingCheck.same) else { break }
+                let readings = [(first, groups[first].analyzed), (next, String(sound.dropFirst(start.count)))]
+                let fixed = readings.compactMap { index, reading in ReadingCheck.rubies(String(characters[groups[index].range]), reading: reading).map { (index: index, reading: reading, rubies: $0) } }
+                guard fixed.count == 2 else { break }
+                for group in fixed {
+                    let range = groups[group.index].range
+                    rubies.removeAll { $0.range.overlaps(range) }
+                    rubies += group.rubies.map { .init(start: $0.start + range.lowerBound, end: $0.end + range.lowerBound, reading: $0.reading) }
+                    groups[group.index].book = group.reading
+                }
+                break
+            }
+        }
+        // « ごみ袋 » : chaque mot reçoit sa part, « ごみ » et « ぶくろ ».
+        groups = groups.flatMap { group -> [Group] in
+            guard group.words.count > 1, let shares = JoinedReadings.split(group.book, group.words.map { .init(surface: $0.token.surface, reading: Self.reading($0.token), isVerb: $0.token.pos.first == "動詞") }) else { return [group] }
+            rubies.removeAll { $0.range.overlaps(group.range) }
+            return zip(group.words.indices, shares).map { index, share in
+                let word = group.words[index]
+                rubies += (ReadingCheck.rubies(String(characters[word.range]), reading: share) ?? []).map { .init(start: $0.start + word.range.lowerBound, end: $0.end + word.range.lowerBound, reading: $0.reading) }
+                return Group(words: group.words[index...index], range: word.range, book: share, analyzed: Self.reading(word.token), isShared: true)
+            }
+        }
+        rubies.sort { $0.start < $1.start }
+    }
+
+    /// Un mot collé à un autre n'apprend rien sur sa lecture seul.
+    func tell(_ heard: inout HeardReadings) { for group in groups where !group.isShared { heard.hear(String(characters[group.range]), group.book) } }
 
     /// Tranche entre les deux lectures. Le livre l'emporte s'il se répète ; une lettre d'écart isolée est une faute de l'IA.
     mutating func settle(_ heard: HeardReadings) {
         for group in groups {
-            let agreed = group.book == group.analyzed, usual = heard.isUsual(String(characters[group.range]), group.book)
+            let agreed = group.isShared || group.book == group.analyzed, usual = !group.isShared && !isSlip(group) && (JoinedReadings.isKnown(String(characters[group.range]), group.book) || heard.isUsual(String(characters[group.range]), group.book))
             if !agreed, !usual {
                 guard !group.analyzed.isEmpty, Self.isOneLetterApart(group.book, group.analyzed) else {
                     // Pas de furigana plutôt qu'un furigana peut-être faux.
@@ -70,6 +114,13 @@ struct SentenceWords {
                                        kind: token.pos.prefix(3).filter { $0 != "*" }.joined(separator: "-"), form: token.form))
             }
         }
+    }
+
+    /// Une faute que l'IA répète dans tout un livre : 結婚 lu « けっこう », 父 lu « ち ». Un kanji seul peut vraiment se lire de deux façons (いち, いっ),
+    /// et un mot collé à un autre change son premier kana (時計, « どけい »).
+    private func isSlip(_ group: Group) -> Bool {
+        guard group.words.count == 1, group.book.first == group.analyzed.first, Self.isOneLetterApart(group.book, group.analyzed) else { return false }
+        return characters[group.range].filter(ReadingCheck.isKanji).count > 1 || group.analyzed == group.book + group.book.suffix(1)
     }
 
     private func tail(after range: Range<Int>) -> Int {
