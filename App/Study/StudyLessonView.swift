@@ -141,14 +141,14 @@ struct StudyLessonView: StudyPage {
 
     @ViewBuilder private var vocabulary: some View {
         let list = library.shelf.index[item.level]?.words(ofLesson: item.id) ?? []
-        let fresh = list.map(\.base).filter { words.words[$0] != nil && !review.keys.contains(words.key($0)) }
+        let fresh = list.map(\.base).filter { words.words[$0] != nil && !review.keys.contains(words.key($0, in: review.keys)) }
         let characters = StudyLibrary.characters(list.map(\.base))
         if list.isEmpty {
             note(MorphologyService.shared.mecab == nil ? String(localized: "Pour trouver les mots des leçons, installe l'analyseur japonais (Réglages → IA et texte des pages → Comprendre le japonais → MeCab + UniDic).")
                  : String(localized: "Aucun mot sûr dans cette leçon."))
         } else {
             section(String(localized: "Mots de cette leçon")) {
-                FlowLayout { ForEach(list) { word in chip((review.keys.contains(words.key(word.base)) ? "✓ " : "") + word.base, words.short(word.base)) { library.go(to: .word(word.base), from: .item(item.id)) } } }
+                FlowLayout { ForEach(list) { word in chip((review.keys.contains(words.key(word.base, in: review.keys)) ? "✓ " : "") + word.base, words.short(word.base)) { library.go(to: .word(word.base), from: .item(item.id)) } } }
             }
             section(String(localized: "Kanjis de cette leçon")) {
                 FlowLayout { ForEach(characters, id: \.self) { character in chip(String(character), words.kanji[character]?.meaning ?? "") { library.go(to: .kanji(character), from: .item(item.id)) } } }

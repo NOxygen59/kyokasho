@@ -22,7 +22,8 @@ public enum ReadingCheck {
         for part in reading.components(separatedBy: pauses) {
             for word in part.components(separatedBy: .whitespacesAndNewlines) {
                 sound += Array(simplified(latin ? kana(fromLatin: word) : word, latin: latin, after: sound.last))
-                gaps.insert(sound.count)
+                // Une ligne en kana met aussi des espaces au milieu des mots (« らい げつ ») ; en lettres latines, un espace sépare deux mots.
+                if latin { gaps.insert(sound.count) }
             }
             stops.insert(sound.count)
         }
@@ -63,7 +64,7 @@ public enum ReadingCheck {
         }
         // Une « lecture » qui contient encore un kanji recopie la phrase : elle ne confirme rien.
         guard !zip(runs, found).contains(where: { run, range in run.kana == nil && range.map { sound[$0].contains(where: isKanji) } ?? false }) else { return nil }
-        let unsure = Set(runs.indices.filter { index in meetsNext(index) && found[index].map { !gaps.contains($0.upperBound) } ?? true }.flatMap { [$0, $0 + 1] })
+        let unsure = Set(runs.indices.filter { index in meetsNext(index) && found[index].map { !gaps.contains($0.upperBound) && !stops.contains($0.upperBound) } ?? true }.flatMap { [$0, $0 + 1] })
         return runs.indices.compactMap { index in
             let run = runs[index]
             guard !unsure.contains(index), var range = found[index] else { return nil }

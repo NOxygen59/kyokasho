@@ -194,7 +194,7 @@ struct ExamResultView: StudyPage {
     /// Pour les phrases d'un livre de mots, c'est le mot qui se révise.
     private var wordsToReview: [String] {
         var seen: Set<String> = []
-        return wrong.compactMap { entry(attempt.questions[$0])?.base }.filter { seen.insert($0).inserted && words.words[$0] != nil && !review.keys.contains(words.key($0)) }
+        return wrong.compactMap { entry(attempt.questions[$0])?.base }.filter { seen.insert($0).inserted && words.words[$0] != nil && !review.keys.contains(words.key($0, in: review.keys)) }
     }
 
     var body: some View {

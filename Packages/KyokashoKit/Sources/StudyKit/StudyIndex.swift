@@ -82,6 +82,8 @@ public struct StudyIndex: Sendable {
         private(set) var senses: [Sense] = []
         /// Vrai si ces sens sont en français ; sinon, ils sont dans la langue du manuel.
         public private(set) var isFrench = false
+        /// Un livre au moins l'écrit en kana (« わかる » pour 分かる) : une carte faite avant la réunion des deux écritures est à ce nom.
+        public fileprivate(set) var isAlsoKana = false
         /// Clés `<livre>/<leçon>`, dans l'ordre des livres.
         public fileprivate(set) var lessons: [String]
         /// Un sens d'une autre lecture la montre : « 人気 », にんき, « popularité ; ひとけ : présence humaine ».
@@ -94,20 +96,28 @@ public struct StudyIndex: Sendable {
             guard !sense.text.isEmpty, isFrench || !self.isFrench else { return }
             if isFrench && !self.isFrench { (senses, self.isFrench) = ([], true) }
             guard !senses.isEmpty else { return senses = [sense] }
-            let parts = Self.parts(sense), same = senses.filter { $0.reading == sense.reading }
-            let known = Set(same.flatMap(Self.parts))
-            if known.isSuperset(of: parts) { return }
-            if let shorter = senses.firstIndex(where: { $0.reading == sense.reading && parts.isSuperset(of: Self.parts($0)) }) { return senses[shorter] = sense }
+            func covers(_ parts: [Part], _ part: Part) -> Bool { parts.contains { $0.bare == part.bare && ($0.full == part.full || part.full == part.bare) } }
+            let parts = Self.parts(sense)
+            let known = senses.filter { $0.reading == sense.reading }.flatMap(Self.parts)
+            if parts.allSatisfy({ covers(known, $0) }) { return }
+            if let shorter = senses.firstIndex(where: { $0.reading == sense.reading && Self.parts($0).allSatisfy { covers(parts, $0) } }) { return senses[shorter] = sense }
             // « visite guidée, guider », puis « guider, renseignements » : seul « renseignements » est nouveau.
-            let isPlain = sense.text.rangeOfCharacter(from: CharacterSet(charactersIn: "(（;；①②③④⑤⑥⑦⑧⑨")) == nil
-            let fresh = sense.text.components(separatedBy: ", ").filter { !known.contains($0.trimmingCharacters(in: .whitespaces).lowercased()) }.joined(separator: ", ")
-            senses.append(isPlain ? Sense(text: fresh, reading: sense.reading) : sense)
+            let isPlain = sense.text.rangeOfCharacter(from: CharacterSet(charactersIn: ";；①②③④⑤⑥⑦⑧⑨")) == nil
+            senses.append(isPlain ? Sense(text: parts.filter { !covers(known, $0) }.map(\.text).joined(separator: ", "), reading: sense.reading) : sense)
         }
 
-        private static func parts(_ sense: Sense) -> Set<String> {
-            let parts = sense.text.replacingOccurrences(of: "[(（][^)）]*[)）]", with: "", options: .regularExpression).lowercased()
-                .split { ",;，；①②③④⑤⑥⑦⑧⑨".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            return parts.isEmpty ? [sense.text] : Set(parts)
+        /// Un morceau de sens : « mettre (des lunettes) », et « mettre » sans sa précision.
+        private struct Part { let text, full, bare: String }
+        private static func parts(_ sense: Sense) -> [Part] {
+            var pieces = [""], depth = 0
+            for character in sense.text {
+                if "(（".contains(character) { depth += 1 } else if ")）".contains(character) { depth -= 1 }
+                if depth <= 0, ",;，；①②③④⑤⑥⑦⑧⑨".contains(character) { pieces.append("") } else { pieces[pieces.count - 1].append(character) }
+            }
+            return pieces.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.map { piece in
+                let bare = piece.replacingOccurrences(of: "\\s*[(（][^)）]*[)）]", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces).lowercased()
+                return Part(text: piece, full: piece.lowercased(), bare: bare.isEmpty ? piece.lowercased() : bare)
+            }
         }
 
         /// Le même mot dans les listes de plusieurs niveaux, la plus facile d'abord.
@@ -116,6 +126,7 @@ public struct StudyIndex: Sendable {
             for other in words.dropFirst() {
                 for sense in other.senses { word.learn(sense, isFrench: other.isFrench) }
                 word.lessons += other.lessons
+                word.isAlsoKana = word.isAlsoKana || other.isAlsoKana
             }
             return word
         }
@@ -152,13 +163,15 @@ public struct StudyIndex: Sendable {
             for entry in book.entries {
                 let place = place(entry.base, entry.reading, Self.key(book: book.id, lesson: entry.lesson))
                 if entry.isSure && words[place].senses.isEmpty { words[place].reading = entry.reading }
+                if entry.base.contains(where: ReadingCheck.isKanji), !entry.word.contains(where: ReadingCheck.isKanji) { words[place].isAlsoKana = true }
                 let french = book.french(entry)
                 words[place].learn(StudyIndex.Word.Sense(text: french ?? entry.meaning, reading: entry.reading.isEmpty ? words[place].reading : entry.reading), isFrench: french != nil)
             }
             for sentence in book.sentences where book.isUsable(sentence, choices) && !choices.reserved.contains(sentence.id) {
                 let text = Array(sentence.ja), lesson = Self.key(book: book.id, lesson: sentence.lesson)
                 for word in sentence.words where Self.isWorthLearning(word, listed) {
-                    _ = place(word.base, word.kana ?? Self.reading(of: word, in: text), lesson)
+                    let place = place(word.base, word.kana ?? Self.reading(of: word, in: text), lesson)
+                    if word.kana != nil { words[place].isAlsoKana = true }
                 }
             }
         }

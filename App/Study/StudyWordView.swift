@@ -54,7 +54,7 @@ struct StudyWordView: StudyPage {
         if !sentences.isEmpty {
             section(String(localized: "Dans tes manuels")) {
                 VStack(alignment: .leading, spacing: 12) {
-                    ForEach(sentences, id: \.sentence.id) { found in
+                    ForEach(Array(sentences.enumerated()), id: \.offset) { _, found in
                         VStack(alignment: .leading, spacing: 0) {
                             StudySentenceText(text: found.sentence.ja, mark: found.mark, readings: found.sentence.rubies) { looking = .init(text: $0) }
                             Text(verbatim: found.book.inFrench(found.sentence.translation)).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).textSelection(.enabled)
@@ -68,7 +68,7 @@ struct StudyWordView: StudyPage {
         }
         lessons(place?.lessons ?? [])
         HStack(spacing: 14) {
-            add(words.key(base), isPossible: known != nil) { _ = try await words.addCards([base], from: nil, app, review) }
+            add(words.key(base, in: review.keys), isPossible: known != nil) { _ = try await words.addCards([base], from: nil, app, review) }
             link(String(localized: "Fiche complète du dictionnaire")) { looking = .init(text: base) }
         }
         .padding(.top, 22)

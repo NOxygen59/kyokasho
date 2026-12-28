@@ -51,7 +51,8 @@ struct StudyView: View {
         }
         .task(id: "\(StudyWords.key(dictionary))|\(library.shelf.revision)") {
             await words.load(GrammarBook.levels.compactMap { library.shelf.index[$0] }, dictionary)
-            review.loadKeys(library.shelf.items.values.joined().map(\.cardKey) + words.words.keys.map { words.key($0) } + words.kanji.keys.map { words.key($0) })
+            guard !Task.isCancelled else { return }
+            review.loadKeys(library.shelf.items.values.joined().map(\.cardKey) + words.cardKeys)
         }
     }
 
@@ -177,7 +178,7 @@ struct StudyView: View {
                         notes
                         switch kind {
                         case .lessons: lessons
-                        case .words: ForEach(sorted(index.words.filter { isShown(words.key($0.base)) })) { row($0) }
+                        case .words: ForEach(sorted(index.words.filter { isShown(words.key($0.base, in: review.keys)) })) { row($0) }
                         case .kanji: ForEach(index.kanji.filter { isShown(words.key($0.character)) }) { row($0) }
                         }
                     }
@@ -324,7 +325,7 @@ struct StudyView: View {
     }
 
     private func row(_ word: StudyIndex.Word) -> some View {
-        row(.word(word.base), word.base, words.short(word.base), "\(word.lessons.count)", dot: nil, isInReview: review.keys.contains(words.key(word.base)))
+        row(.word(word.base), word.base, words.short(word.base), "\(word.lessons.count)", dot: nil, isInReview: review.keys.contains(words.key(word.base, in: review.keys)))
     }
 
     private func row(_ kanji: StudyIndex.Kanji) -> some View {

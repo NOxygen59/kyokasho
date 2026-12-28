@@ -27,6 +27,7 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(ReadingCheck.rubies("昨日、私は寝た。", reading: "kinou, watashi wa neta.")?.map(\.reading), ["きのう", "わたし", "ね"])
         XCTAssertEqual(ReadingCheck.rubies("昨日、私は寝た。", reading: "kinou watashi wa neta.")?.map(\.reading), ["きのう", "わたし", "ね"])
         XCTAssertEqual(ReadingCheck.rubies("来月、町に行く。", reading: "らいげつまちにいく")?.map(\.reading), ["い"], "rien ne dit où finit 来月 : pas de furigana")
+        XCTAssertEqual(ReadingCheck.rubies("来月、町に行く。", reading: "らい げつ まち に いく")?.map(\.reading), ["い"], "un espace peut tomber au milieu d'un mot")
     }
 
     func testLatinReadingLine() {
@@ -863,6 +864,9 @@ final class StudyIndexEntriesTests: XCTestCase {
         XCTAssertEqual(StudyIndex.Word.merged([words[1], words[0]])?.meaning, "bleu, azur (ciel)")
         let guide = try [index("N5", ["tour"], ["tour": "visite, guider"]), index("N4", ["guide"], ["guide": "guider, renseigner"])].map { try XCTUnwrap($0.word("青い")) }
         XCTAssertEqual(StudyIndex.Word.merged(guide)?.meaning, "visite, guider ; renseigner", "« guider » n'est pas dit deux fois")
+        let wear = try [index("N5", ["wear"], ["wear": "mettre (des lunettes)"]), index("N4", ["spend"], ["spend": "mettre (du temps, de l'argent)"]), index("N3", ["put"], ["put": "mettre"])]
+            .map { try XCTUnwrap($0.word("青い")) }
+        XCTAssertEqual(StudyIndex.Word.merged(wear)?.meaning, "mettre (des lunettes) ; mettre (du temps, de l'argent)", "deux précisions, deux sens")
 
         var book = StudyBook(id: "m", title: "m", level: "N3", layout: VocabularyPages.name, version: 1, hasWords: false, pages: [:], lessons: [], sentences: [])
         book.entries = [("にんき", "popularité"), ("ひとけ", "présence humaine"), ("にんき", "popularité")].enumerated().map { number, word in
@@ -905,6 +909,7 @@ final class StudyIndexEntriesTests: XCTestCase {
         let unified = StudySpelling.unified(books)
         XCTAssertEqual(unified[0].sentences[0].words.map(\.base), ["分かる", "こと", "こと", "こと", "こと", "よる", "よる", "つく"])
         XCTAssertEqual(unified[0].entries.map { [$0.word, $0.base] }, [["わかる", "分かる"]])
+        XCTAssertEqual(StudyIndex(unified.map { ($0, StudyChoices()) }).word("分かる")?.isAlsoKana, true, "une carte déjà faite pour « わかる » se retrouve")
         XCTAssertEqual(StudySpelling.unified(unified).flatMap(\.sentences), unified.flatMap(\.sentences))
         // Un livre de mots apprend « よる » sans phrase : 夜 ou 寄る, il reste en kana. Une phrase qui dit autre chose garde aussi le kana.
         (draft.word, draft.reading, draft.meaning) = ("よる", "よる", "nuit")

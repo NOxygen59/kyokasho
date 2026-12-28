@@ -26,6 +26,8 @@ final class StudyWords: ObservableObject {
     @Published private(set) var kanji: [Character: Kanji] = [:]
     /// Place de chaque mot dans l'ordre des kana.
     private(set) var ranks: [String: Int] = [:]
+    /// Clés d'une carte faite quand ce mot n'était connu qu'en kana.
+    private var kanaKeys: [String: [String]] = [:]
     private var loaded = ""
     private var lookups: (key: String, value: ExamLookups)?
 
@@ -72,7 +74,11 @@ final class StudyWords: ObservableObject {
         }
         do {
             let found = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+            // Un calcul abandonné ne remplace pas celui qui l'a suivi.
+            guard !Task.isCancelled else { return }
             (ranks, words, kanji) = (found.2, found.0, found.1)
+            kanaKeys = Dictionary(listed.filter(\.isAlsoKana).map { word in (word.base, [word.reading, ""].map { StudyCard.key(expression: word.reading, reading: $0) }) },
+                                  uniquingKeysWith: { $0 + $1 })
             loaded = key
         } catch is CancellationError { return } catch { Diagnostics.failure("etude_mots", zone: .dictionnaire, error: error, documentId: nil, once: true) }
     }
@@ -117,6 +123,13 @@ final class StudyWords: ObservableObject {
     private struct Place: Hashable { let book: String, page: Int }
 
     func key(_ word: String) -> String { StudyCard.key(expression: word, reading: words[word]?.reading ?? "") }
+    /// La carte qui existe déjà pour ce mot, faite en kana avant l'arrivée d'un livre qui l'écrit en kanjis ; sinon celle à créer.
+    func key(_ word: String, in keys: Set<String>) -> String {
+        let key = key(word)
+        return keys.contains(key) ? key : kanaKeys[word]?.first(where: keys.contains) ?? key
+    }
+    /// Toutes les clés à chercher dans les révisions.
+    var cardKeys: [String] { words.keys.map { key($0) } + kanaKeys.values.joined() + kanji.keys.map { key($0) } }
     func key(_ character: Character) -> String { StudyCard.key(expression: String(character), reading: kanji[character]?.readings ?? "") }
 
     /// Une carte par mot, avec sa phrase du manuel. Renvoie le nombre de cartes créées ; un mot absent des dictionnaires prend le sens du livre, un mot sans phrase n'en montre pas.
