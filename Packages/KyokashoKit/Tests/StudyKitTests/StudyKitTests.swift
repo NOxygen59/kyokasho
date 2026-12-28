@@ -810,6 +810,35 @@ final class StudyIndexEntriesTests: XCTestCase {
         XCTAssertNil(kana.word("もの"))
     }
 
+    /// « 青い » : bleu au N5, immature au N1. Les deux se lisent, le plus facile d'abord ; un sens déjà dit ne se répète pas, une autre lecture se montre.
+    func testEverySenseOfAWord() throws {
+        func index(_ level: String, _ meanings: [String], _ french: [String: String]) -> StudyIndex {
+            var book = StudyBook(id: level, title: level, level: level, layout: VocabularyPages.name, version: 1, hasWords: false, pages: [:], lessons: [], sentences: [])
+            book.entries = meanings.enumerated().map { number, meaning in
+                var draft = VocabularyPages.Draft(number: number, page: 0, section: 0)
+                (draft.word, draft.reading, draft.meaning) = ("青い", "あおい", meaning)
+                return StudyEntry(draft, lesson: "\(number)", nil)
+            }
+            book.french = french
+            return StudyIndex([(book, StudyChoices())])
+        }
+        let french = ["blue": "bleu, azur (ciel)", "azure": "azur", "green": "① immature ② vert", "raw": "vert"]
+        let words = try [index("N5", ["azure", "blue", "untranslated"], french), index("N3", ["pale"], [:]), index("N1", ["green", "blue", "raw"], french)].map { try XCTUnwrap($0.word("青い")) }
+        XCTAssertEqual(words.map { $0.senses.map(\.text) }, [["bleu, azur (ciel)"], ["pale"], ["① immature ② vert", "bleu, azur (ciel)"]])
+        let merged = try XCTUnwrap(StudyIndex.Word.merged(words))
+        XCTAssertEqual(merged.meaning, "bleu, azur (ciel) ; ① immature ② vert")
+        XCTAssertEqual(merged.lessons, ["N5/0", "N5/1", "N5/2", "N3/0", "N1/0", "N1/1", "N1/2"])
+        XCTAssertEqual(StudyIndex.Word.merged([words[1], words[0]])?.meaning, "bleu, azur (ciel)")
+
+        var book = StudyBook(id: "m", title: "m", level: "N3", layout: VocabularyPages.name, version: 1, hasWords: false, pages: [:], lessons: [], sentences: [])
+        book.entries = [("にんき", "popularité"), ("ひとけ", "présence humaine"), ("にんき", "popularité")].enumerated().map { number, word in
+            var draft = VocabularyPages.Draft(number: number, page: 0, section: 0)
+            (draft.word, draft.reading, draft.meaning) = ("人気", word.0, word.1)
+            return StudyEntry(draft, lesson: "a", nil)
+        }
+        XCTAssertEqual(StudyIndex([(book, StudyChoices())]).word("人気").map { [$0.reading, $0.meaning] }, ["にんき", "popularité ; ひとけ : présence humaine"])
+    }
+
     /// Deux mots partagent le même sens anglais : chacun garde son français.
     func testEachWordKeepsItsOwnFrench() {
         var book = StudyBook(id: "mots", title: "mots", level: "N5", layout: VocabularyPages.name, version: 1, hasWords: false, pages: [:], lessons: [], sentences: [])

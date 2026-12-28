@@ -312,11 +312,18 @@ public struct ExamBuilder {
     /// Après un nom ou un verbe complet (« 買い物の | たびに »), elle reste seule.
     static func whole(_ sentence: ExamSentence) -> Range<Int>? {
         guard let mark = sentence.mark else { return nil }
-        let isAttached = "てたばずっ".contains(Array(sentence.ja)[mark.lowerBound]) || sentence.words.contains { word in
-            word.start < mark.lowerBound && (word.tail > mark.lowerBound || word.end == mark.lowerBound && ["未然形", "連用形", "仮定形", "語幹", "意志推量形"].contains { word.form.hasPrefix($0) })
-        }
+        let text = Array(sentence.ja)
+        let isAttached = "てたばずっ".contains(text[mark.lowerBound]) || sentence.words.contains { word in
+            word.start < mark.lowerBound && (word.tail > mark.lowerBound || word.end == mark.lowerBound && ["未然形", "連用形", "仮定形", "命令形", "語幹", "意志推量形"].contains { word.form.hasPrefix($0) })
+        } || !sentence.words.contains { $0.start < mark.lowerBound && $0.tail == mark.lowerBound } && endsLikeAStem(text[..<mark.lowerBound], before: text[mark.lowerBound])
         let start = isAttached ? sentence.cuts.last { $0 <= mark.lowerBound } ?? 0 : mark.lowerBound
         return start..<(sentence.words.first { $0.start < mark.upperBound && $0.tail > mark.upperBound }?.tail ?? mark.upperBound)
+    }
+
+    /// できる, する, みる ou いる ne sont pas dans les mots d'une phrase : « 聞いてみ | ないことには » se voit à la dernière lettre.
+    private static func endsLikeAStem(_ text: ArraySlice<Character>, before next: Character) -> Bool {
+        guard let last = text.last else { return false }
+        return "きしちにひみりぎじびぴけせてねめれげぜでべえ".contains(last) || last == "い" && "てで".contains(text.dropLast().last ?? " ") || ReadingCheck.isKanji(last) && "なよやずま".contains(next)
     }
 
     private func order(_ sentence: ExamSentence, using random: inout some RandomNumberGenerator) -> ExamQuestion? {

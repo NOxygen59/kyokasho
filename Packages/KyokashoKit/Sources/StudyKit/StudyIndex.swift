@@ -64,12 +64,46 @@ public struct StudyIndex: Sendable {
         public let base: String
         /// Lecture déduite de la forme écrite dans le livre. Un verbe irrégulier s'y trompe : le dictionnaire a le dernier mot.
         public fileprivate(set) var reading: String
-        /// Sens donné par un livre de mots ; vide pour un mot croisé seulement dans des phrases.
-        public fileprivate(set) var meaning = ""
-        /// Vrai si ce sens est en français ; sinon, il est dans la langue du manuel.
-        public fileprivate(set) var isFrench = false
+        struct Sense: Hashable, Sendable {
+            let text, reading: String
+        }
+
+        /// Sens donnés par les livres de mots, dans leur ordre (« bleu », puis « immature ») ; vide pour un mot croisé seulement dans des phrases.
+        private(set) var senses: [Sense] = []
+        /// Vrai si ces sens sont en français ; sinon, ils sont dans la langue du manuel.
+        public private(set) var isFrench = false
         /// Clés `<livre>/<leçon>`, dans l'ordre des livres.
         public fileprivate(set) var lessons: [String]
+        /// Un sens d'une autre lecture la montre : « 人気 », にんき, « popularité ; ひとけ : présence humaine ».
+        public var meaning: String { senses.map { $0.reading == reading ? $0.text : "\($0.reading) : \($0.text)" }.joined(separator: " ; ") }
+
+        fileprivate init(base: String, reading: String, lessons: [String]) { (self.base, self.reading, self.lessons) = (base, reading, lessons) }
+
+        /// Un sens de plus, s'il apprend quelque chose : « voir » n'ajoute rien à « rencontrer, voir (quelqu'un) ». Le français remplace l'anglais.
+        fileprivate mutating func learn(_ sense: Sense, isFrench: Bool) {
+            guard !sense.text.isEmpty, isFrench || !self.isFrench else { return }
+            if isFrench && !self.isFrench { (senses, self.isFrench) = ([], true) }
+            guard !senses.isEmpty else { return senses = [sense] }
+            let parts = Self.parts(sense), same = senses.filter { $0.reading == sense.reading }
+            if Set(same.flatMap(Self.parts)).isSuperset(of: parts) { return }
+            if let shorter = senses.firstIndex(where: { $0.reading == sense.reading && parts.isSuperset(of: Self.parts($0)) }) { senses[shorter] = sense } else { senses.append(sense) }
+        }
+
+        private static func parts(_ sense: Sense) -> Set<String> {
+            let parts = sense.text.replacingOccurrences(of: "[(（][^)）]*[)）]", with: "", options: .regularExpression).lowercased()
+                .split { ",;，；①②③④⑤⑥⑦⑧⑨".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            return parts.isEmpty ? [sense.text] : Set(parts)
+        }
+
+        /// Le même mot dans les listes de plusieurs niveaux, la plus facile d'abord.
+        public static func merged(_ words: [Word]) -> Word? {
+            guard var word = words.first else { return nil }
+            for other in words.dropFirst() {
+                for sense in other.senses { word.learn(sense, isFrench: other.isFrench) }
+                word.lessons += other.lessons
+            }
+            return word
+        }
     }
     public struct Kanji: Identifiable, Hashable, Sendable {
         public var id: Character { character }
@@ -102,8 +136,9 @@ public struct StudyIndex: Sendable {
         for (book, choices) in books {
             for entry in book.entries {
                 let place = place(entry.base, entry.reading, Self.key(book: book.id, lesson: entry.lesson))
-                if entry.isSure { words[place].reading = entry.reading }
-                if words[place].meaning.isEmpty { (words[place].meaning, words[place].isFrench) = (book.french(entry) ?? entry.meaning, book.french(entry) != nil) }
+                if entry.isSure && words[place].senses.isEmpty { words[place].reading = entry.reading }
+                let french = book.french(entry)
+                words[place].learn(StudyIndex.Word.Sense(text: french ?? entry.meaning, reading: entry.reading.isEmpty ? words[place].reading : entry.reading), isFrench: french != nil)
             }
             for sentence in book.sentences where book.isUsable(sentence, choices) && !choices.reserved.contains(sentence.id) {
                 let text = Array(sentence.ja), lesson = Self.key(book: book.id, lesson: sentence.lesson)

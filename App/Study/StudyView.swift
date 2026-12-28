@@ -50,7 +50,7 @@ struct StudyView: View {
             await grammar.readBooks(app)
         }
         .task(id: "\(StudyWords.key(dictionary))|\(library.shelf.revision)") {
-            await words.load(Array(library.shelf.index.values), dictionary)
+            await words.load(GrammarBook.levels.compactMap { library.shelf.index[$0] }, dictionary)
             review.loadKeys(library.shelf.items.values.joined().map(\.cardKey) + words.words.keys.map { words.key($0) } + words.kanji.keys.map { words.key($0) })
         }
     }

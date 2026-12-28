@@ -39,6 +39,7 @@ final class StudyWords: ObservableObject {
             .sorted { (EnglishSenses.isFrench(title: $0.title) ? 0 : 1, $0.priority) < (EnglishSenses.isFrench(title: $1.title) ? 0 : 1, $1.priority) }.compactMap(\.id)
     }
 
+    /// `indexes` : du niveau le plus facile au plus difficile, comme les sens d'un mot.
     func load(_ indexes: [StudyIndex], _ dictionary: DictionaryModel) async {
         let listed = indexes.flatMap(\.words)
         var content = Hasher()
@@ -49,7 +50,7 @@ final class StudyWords: ObservableObject {
         let wanted = listed.map { (expression: $0.base, readingHint: $0.reading) }, characters = Set(indexes.flatMap(\.kanji).map(\.character))
         // Le mot français choisi par NOxygen59 passe avant celui des dictionnaires.
         let kept = Dictionary(FrenchWords.shared.words.values.map { ($0.sense.expression, $0.text) }, uniquingKeysWith: { first, _ in first })
-        let own = Dictionary(listed.filter { !$0.meaning.isEmpty }.map { ($0.base, $0) }, uniquingKeysWith: { $0.isFrench || !$1.isFrench ? $0 : $1 })
+        let own = Dictionary(grouping: listed.filter { !$0.meaning.isEmpty }, by: \.base).compactMapValues(StudyIndex.Word.merged)
         let work = Task.detached(priority: .userInitiated) { () throws -> ([String: Word], [Character: Kanji], [String: Int]) in
             let words = try database.lexiconWords(dictionaryIds: ids, expressions: wanted).mapValues { term in
                 // Le sens du livre de mots d'abord : c'est celui qu'il apprend.

@@ -116,6 +116,12 @@ final class KitWorkshopTests: XCTestCase {
             var book = try ManualReader.read(id: cover.id, title: cover.title, pages: pages, tokens: mecab.tokens) { sections, entries in corrections.reduce(entries) { $1.applied(to: $0, sections: sections) } }
             book.control = cover.control ?? (corrections.isEmpty ? 0 : 1)
             book.french = try data("francais.json").map { try JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+            // `fiches.json`, « leçon : fiche » : la fiche de l'app qui a le sens de la leçon, choisie à la main.
+            for (lesson, card) in try data("fiches.json").map({ try JSONDecoder().decode([String: String].self, from: $0) }) ?? [:] {
+                book.lessons[try XCTUnwrap(book.lessons.firstIndex { $0.id == lesson }, lesson)].card = card
+            }
+            let choices = try data("choix.json").map { try JSONDecoder().decode(StudyChoices.self, from: $0) } ?? StudyChoices()
+            book = ManualReader.applying(choices, to: book, tokens: mecab.tokens)
             // `graphies.json`, « entrée : 春 » : les kanjis d'une entrée en kana, vérifiés à la main sur son sens.
             for (id, base) in try data("graphies.json").map({ try JSONDecoder().decode([String: String].self, from: $0) }) ?? [:] {
                 let entry = try XCTUnwrap(book.entries.firstIndex { $0.id == id }, id), kana = book.entries[entry].base
@@ -123,12 +129,6 @@ final class KitWorkshopTests: XCTestCase {
                 guard let i = book.sentences.firstIndex(where: { $0.id == book.entries[entry].sentence }) else { continue }
                 for j in book.sentences[i].words.indices where book.sentences[i].words[j].base == kana { (book.sentences[i].words[j].base, book.sentences[i].words[j].kana) = (base, kana) }
             }
-            // `fiches.json`, « leçon : fiche » : la fiche de l'app qui a le sens de la leçon, choisie à la main.
-            for (lesson, card) in try data("fiches.json").map({ try JSONDecoder().decode([String: String].self, from: $0) }) ?? [:] {
-                book.lessons[try XCTUnwrap(book.lessons.firstIndex { $0.id == lesson }, lesson)].card = card
-            }
-            let choices = try data("choix.json").map { try JSONDecoder().decode(StudyChoices.self, from: $0) } ?? StudyChoices()
-            book = ManualReader.applying(choices, to: book, tokens: mecab.tokens)
             book.sentences = book.sentences.map { $0.joining(whole) }
             try kit.save(book, book.reserving(choices))
             let again = try kit.book(cover.id)

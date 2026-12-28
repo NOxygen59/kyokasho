@@ -136,7 +136,14 @@ final class ExamBuilderTests: XCTestCase {
         XCTAssertEqual(whole("答えづらい質問", 2..<5, word(0, 2, 2, "連用形-一般"), [0, 5]), "答えづらい")
         XCTAssertEqual(whole("壊れてしまえばそれまでだ", 6..<12, word(0, 2, 2, "連用形-一般"), [0]), "壊れてしまえばそれまでだ")
         XCTAssertEqual(whole("走るたびに転ぶ", 2..<5, word(0, 2, 2, "連体形-一般"), [0, 2, 5]), "たびに")
-        XCTAssertEqual(whole("見せてあげたかった", 3..<6, word(3, 5, 9, "連用形-一般"), [0]), "あげたかった")
+        XCTAssertEqual(whole("見せてあげたかった", 3..<6, word(3, 5, 9, "連用形-一般"), [0]), "見せてあげたかった")
+        // Le verbe d'appui n'est pas dans les mots.
+        XCTAssertEqual(whole("聞いてみないことには", 4..<10, word(0, 2, 3, "連用形-イ音便"), [0]), "聞いてみないことには")
+        XCTAssertEqual(whole("本を見ようによっては", 3..<10, word(0, 1, 1, ""), [0, 2]), "見ようによっては")
+        XCTAssertEqual(whole("水も飲めやしない", 4..<8, word(2, 4, 4, "命令形"), [0, 2]), "飲めやしない")
+        XCTAssertEqual(whole("知っていながら", 4..<7, word(0, 2, 3, "連用形-促音便"), [0]), "知っていながら")
+        XCTAssertEqual(whole("便利なだけに", 3..<6, word(0, 2, 2, ""), [0]), "だけに")
+        XCTAssertEqual(whole("ながらく", 0..<4, word(0, 4, 4, ""), [0]), "ながらく")
     }
 
     func testNeverAskedComesFirst() {

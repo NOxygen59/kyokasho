@@ -442,8 +442,7 @@ final class StudyLibrary: ObservableObject {
 
     /// Lecture et sens selon les livres, et les leçons où le mot est croisé, tous niveaux.
     func word(_ base: String) -> (reading: String, meaning: String, lessons: [StudyItem])? {
-        let found = Self.levels.compactMap { shelf.index[$0]?.word(base) }
-        return found.first.map { ($0.reading, found.first { !$0.meaning.isEmpty }?.meaning ?? "", found.flatMap(\.lessons).compactMap(item)) }
+        StudyIndex.Word.merged(Self.levels.compactMap { shelf.index[$0]?.word(base) }).map { ($0.reading, $0.meaning, $0.lessons.compactMap(item)) }
     }
 
     /// Phrases du cours où ce mot est lu, dans une leçon ou partout ; jamais une phrase gardée pour l'examen.
