@@ -32,7 +32,10 @@ enum JoinedReadings {
         // Un chiffre se lit (« さんじゅっ »), reste un chiffre, ou manque dans la ligne de lecture ; un kanji se lit toujours.
         if let number = value(ofNumber: word.surface) {
             let read = (1...24).prefix(text.count - start).map { String(text[start..<(start + $0)]) }.filter { value(ofReading: $0) == number }
-            return [word.reading] + read + (word.surface.contains(where: ReadingCheck.isKanji) ? [] : [""])
+            // « ふつか », « とおか » : devant 日, dix nombres ont leur lecture à eux.
+            let day = index + 1 < words.count && words[index + 1].surface == "日" ? days[number] : nil
+            if word.surface.contains(where: ReadingCheck.isKanji) { return day.map { [$0] } ?? [word.reading] + read }
+            return [word.reading] + (day.map { [$0] } ?? []) + read + [""]
         }
         if word.surface == "日", index > 0 {
             if previous.hasSuffix("曜") { return ["び"] }
@@ -64,9 +67,10 @@ enum JoinedReadings {
     }
 
     private static let alone = ["人": ["ひと", "じん", "にん"], "日": ["にち"], "分": ["ふん", "ぷん", "ぶん"], "日本": ["にほん"], "私": ["わたし"], "明日": ["あした"], "今日": ["きょう"], "一日": ["いちにち"], "何": ["なに", "なん"],
-                                "母": ["かあ"], "父": ["とう"], "弟": ["おとうと"], "命": ["いのち"], "意地悪": ["いじわる"], "富士山": ["ふじさん"], "二十歳": ["はたち"],
+                                "母": ["かあ"], "父": ["とう"], "弟": ["おとうと"], "命": ["いのち"], "意地悪": ["いじわる"], "気味": ["ぎみ"], "富士山": ["ふじさん"], "二十歳": ["はたち"],
                                 "依存": ["いぞん", "いそん"], "既存": ["きぞん", "きそん"], "共存": ["きょうぞん", "きょうそん"], "残存": ["ざんぞん", "ざんそん"], "寄贈": ["きぞう", "きそう"],
                                 "情緒": ["じょうちょ", "じょうしょ"], "女王": ["じょおう", "じょうおう"], "洗濯機": ["せんたくき", "せんたっき"], "水族館": ["すいぞくかん", "すいぞっかん"]]
+    private static let days = [2: "ふつ", 3: "みっ", 4: "よっ", 5: "いつ", 6: "むい", 7: "なの", 8: "よう", 9: "ここの", 10: "とお", 20: "はつ"]
     private static let joined = ["中": ["じゅう"], "大": ["おお"], "山": ["さん"]]
     private static let voiced: [Character: [Character]] = ["か": ["が"], "き": ["ぎ"], "く": ["ぐ"], "け": ["げ"], "こ": ["ご"], "さ": ["ざ"], "し": ["じ"], "す": ["ず"], "せ": ["ぜ"], "そ": ["ぞ"],
                                                            "た": ["だ"], "ち": ["ぢ", "じ"], "つ": ["づ", "ず"], "て": ["で"], "と": ["ど"], "は": ["ば", "ぱ"], "ひ": ["び", "ぴ"], "ふ": ["ぶ", "ぷ"],
