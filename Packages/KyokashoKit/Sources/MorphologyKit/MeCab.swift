@@ -20,6 +20,8 @@ public final class MeCab: @unchecked Sendable {
         public let pos: [String]
         /// Forme conjuguée (連体形-一般, 未然形-一般…), vide pour un mot qui ne se conjugue pas.
         public var form = ""
+        /// Forme de dictionnaire telle que le texte l'écrit : 見つかる pour 見つかっ, là où le lemme dit 見付かる. Vide si inconnue.
+        public var written = ""
     }
 
     public enum Failure: LocalizedError {
@@ -93,7 +95,8 @@ public final class MeCab: @unchecked Sendable {
                             out.append(Token(surface: word,
                                              range: NSRange(location: utf16At[start], length: utf16At[end] - utf16At[start]),
                                              reading: kana, lemma: field(7),
-                                             pos: (0..<4).map(field).filter { !$0.isEmpty }, form: field(5)))
+                                             pos: (0..<4).map(field).filter { !$0.isEmpty }, form: field(5),
+                                             written: Self.written(field(10), conjugation: field(4), reading: field(18), lemma: field(6))))
                         }
                     }
                     node = n.next
@@ -101,6 +104,16 @@ public final class MeCab: @unchecked Sendable {
             }
         }
         return out
+    }
+
+    /// Forme de base écrite, sans trois habitudes d'UniDic : « 話せる » y est à part de 話す, 信じる s'y range à 信ずる, et 遅かれ à 遅し. Lectures en katakana.
+    static func written(_ base: String, conjugation: String, reading: String, lemma: String) -> String {
+        if conjugation == "サ行変格", base.hasSuffix("ずる"), base.count > 2 { return base.dropLast(2) + "じる" }
+        // « 遅かれ早かれ » : l'ancienne forme 遅し se cherche à 遅い.
+        if conjugation.hasPrefix("文語形容詞"), base.hasSuffix("し"), base.count > 1 { return base.dropLast() + "い" }
+        // Une forme potentielle : 話せる (ハナセル) face à 話す (ハナス). 取れる (トレル) a son propre lemme.
+        guard base.hasSuffix("る"), base.count > 2, reading.count == lemma.count + 1, reading.dropLast(2) == lemma.dropLast(), let end = lemma.last else { return base }
+        return base.dropLast(2) + (String(end).applyingTransform(.hiraganaToKatakana, reverse: true) ?? "")
     }
 
     /// Champs du trait UniDic (CSV, guillemets possibles autour d'un champ qui contient une virgule).

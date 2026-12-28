@@ -697,8 +697,21 @@ final class VocabularyPagesTests: XCTestCase {
         XCTAssertEqual(PrintedReading.build(text, furigana: "たんご", tokens: tokens)?.missing, [6..<7])
         XCTAssertNil(PrintedReading.build(text, furigana: "たんご", tokens: []))
         XCTAssertEqual(PrintedReading.unglued("単語たんこ", { _ in [token("単語", 0, "たんご")] }).word, "単語")
+        // 生 se lit aussi « い » : le « い » de 生きがい n'est pas une lecture collée.
+        XCTAssertEqual(PrintedReading.unglued("生きがい", { $0 == "生きがい" ? [token("生きがい", 0, "いきがい")] : [token("生", 0, "い"), token("きが", 1, "きが")] }).word, "生きがい")
+        XCTAssertEqual(PrintedReading.unglued("前もってまえ", { $0 == "前もって" ? [token("前もって", 0, "まえもって")] : [token("前", 0, "まえ"), token("もっ", 1, "もっ"), token("てまえ", 3, "てまえ")] }).word, "前もって")
+        XCTAssertEqual(PrintedReading.unglued("昼間ひるま", { $0 == "昼間" ? [token("昼間", 0, "ひるま")] : [token("昼間", 0, "ひるま"), token("ひるま", 2, "ひるま")] }).word, "昼間")
         XCTAssertEqual(StudyEntry.base("[お]見合い〈する〉"), "見合い")
+        // « 純粋な » se range à 純粋 ; « みんな » ne perd rien.
+        var draft = VocabularyPages.Draft(number: 1, page: 0, section: 0)
+        (draft.word, draft.reading, draft.meaning) = ("純粋な", "じゅんすいな", "pur")
+        let na = MeCab.Token(surface: "な", range: NSRange(location: 2, length: 1), reading: "な", lemma: "だ", pos: ["助動詞"])
+        let pure = StudyEntry(draft, lesson: "l") { $0.hasSuffix("な") ? [token("純粋", 0, "じゅんすい"), na] : [token("純粋", 0, "じゅんすい")] }
+        XCTAssertEqual([pure.word, pure.base, pure.reading], ["純粋な", "純粋", "じゅんすい"])
+        (draft.word, draft.reading) = ("みんな", "みんな")
+        XCTAssertEqual(StudyEntry(draft, lesson: "l") { _ in [token("みんな", 0, "みんな")] }.base, "みんな")
         XCTAssertEqual(StudyEntry.base("～さん"), "さん")
+        XCTAssertEqual(StudyEntry.base("はっきり〔と〕〈する〉"), "はっきり")
     }
 
     /// Une phrase gardée pour l'examen part du tableau sans emporter les autres rangées.
@@ -766,5 +779,11 @@ final class StudyIndexEntriesTests: XCTestCase {
         XCTAssertEqual(index.words.map(\.base), ["窓", "机", "いす"])
         XCTAssertEqual(index.word("窓").map { [$0.reading, $0.meaning, "\($0.isFrench)", "\($0.lessons.count)"] }, ["まど", "fenêtre", "true", "2"])
         XCTAssertEqual(index.word("いす").map { [$0.reading, $0.meaning, "\($0.isFrench)"] }, ["いす", "chair", "false"])
+        // Un mot en hiragana compte s'il est dans un livre de mots : « いす », pas « もの » ni le « いる » de 食べている.
+        sentence.ja = "いすともの"
+        sentence.words = [StudyWord(start: 0, end: 2, tail: 2, base: "いす", reading: "いす", isSure: true, kind: "名詞", form: ""), StudyWord(start: 3, end: 5, tail: 5, base: "もの", reading: "もの", isSure: true, kind: "名詞", form: "")]
+        let kana = StudyIndex([(book("cours", LessonPages.name, [sentence]), StudyChoices()), (words, StudyChoices())])
+        XCTAssertEqual(kana.word("いす")?.lessons.count, 2)
+        XCTAssertNil(kana.word("もの"))
     }
 }

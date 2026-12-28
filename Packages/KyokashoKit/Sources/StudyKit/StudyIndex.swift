@@ -46,6 +46,7 @@ public struct StudyIndex: Sendable {
             if byLesson[lesson]?.contains(base) != true { byLesson[lesson, default: []].append(base) }
             return place
         }
+        let listed = Set(books.flatMap { $0.book.entries.map(\.base) })
         for (book, choices) in books {
             for entry in book.entries {
                 let place = place(entry.base, entry.reading, Self.key(book: book.id, lesson: entry.lesson))
@@ -54,7 +55,7 @@ public struct StudyIndex: Sendable {
             }
             for sentence in book.sentences where book.isUsable(sentence, choices) && !choices.reserved.contains(sentence.id) {
                 let text = Array(sentence.ja), lesson = Self.key(book: book.id, lesson: sentence.lesson)
-                for word in sentence.words where Self.isWorthLearning(word) {
+                for word in sentence.words where Self.isWorthLearning(word, listed) {
                     _ = place(word.base, Self.reading(of: word, in: text), lesson)
                 }
             }
@@ -82,10 +83,12 @@ public struct StudyIndex: Sendable {
     /// Dans l'ordre des phrases de la leçon.
     public func words(ofLesson key: String) -> [Word] { (byLesson[key] ?? []).compactMap(word) }
 
-    /// Un mot de sens, écrit avec un kanji ou en katakana. Ni nombre, ni nom propre, ni mot dont la lecture n'est pas sûre.
-    private static func isWorthLearning(_ word: StudyWord) -> Bool {
+    /// Un mot de sens, écrit avec un kanji ou en katakana, ou en hiragana s'il est dans un livre de mots (おいしい). Ni nombre, ni nom propre, ni mot dont
+    /// la lecture n'est pas sûre, ni verbe d'appui en hiragana (« 食べて **いる** »).
+    private static func isWorthLearning(_ word: StudyWord, _ listed: Set<String>) -> Bool {
         guard word.isSure, ["名詞", "動詞", "形容詞", "形状詞", "副詞"].contains(where: word.kind.hasPrefix), !word.kind.contains("数詞"), !word.kind.contains("固有名詞") else { return false }
         return word.base.contains(where: ReadingCheck.isKanji) || word.base.count > 1 && word.base.allSatisfy { ("ァ"..."ヶ").contains($0) || $0 == "ー" }
+            || word.base.count > 1 && listed.contains(word.base) && !word.kind.contains("非自立")
     }
 
     /// « 払っ » lu « はらっ » donne « はらう » pour 払う : la fin en kana change, le début reste.

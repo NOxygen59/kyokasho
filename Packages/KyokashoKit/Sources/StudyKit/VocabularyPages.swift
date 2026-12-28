@@ -344,7 +344,11 @@ enum PrintedReading {
     static func unglued(_ word: String, _ tokens: ((String) -> [MeCab.Token])?) -> (word: String, furigana: String) {
         let characters = Array(word)
         guard let tokens, let last = characters.lastIndex(where: ReadingCheck.isKanji), last + 1 < characters.count else { return (word, "") }
-        for cut in (last + 1..<characters.count).reversed() {
+        // « 生きがい », « 言いにくい » : le « い » final appartient au mot, même si 生 et 言 se lisent aussi « い ». Seul le dernier mot de l'analyseur
+        // compte, et s'il tient au kanji : dans une lecture collée (« 前もってまえ »), il voit aussi des mots (« てまえ »).
+        let final = tokens(word).last.flatMap { token in LessonPattern.characters(token.range, in: word).map { (token: token, range: $0) } }
+        let whole = final.flatMap { $0.range.upperBound == characters.count && ($0.range.contains(last) || $0.token.pos.first == "接尾辞") ? $0.range.lowerBound : nil } ?? characters.count
+        for cut in (last + 1..<characters.count).reversed() where cut <= whole {
             let head = String(characters[..<cut]), tail = String(characters[cut...]), found = tokens(head)
             let hope = readRuns(Array(head)).map { expected($0, Array(head), head, found) }.joined()
             if !hope.isEmpty, loose(hope) == loose(tail.filter { !$0.isWhitespace }) { return (head, tail + " ") }

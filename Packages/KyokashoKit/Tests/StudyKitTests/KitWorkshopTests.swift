@@ -67,6 +67,29 @@ struct WordCorrections {
 /// augmenter pour que la nouvelle version remplace celle de l'iPad), les pages lues
 /// par l'IA (`ovisocr2-N.md`) et, s'il y en a, `corrections*.txt`, `francais.json` et `choix.json` ; `KYOKASHO_UNIDIC`, l'analyseur.
 /// Le résultat va à côté, dans `sortie/`.
+extension StudySentence {
+    /// « 自転 » suivi de « 車 » devient « 自転車 » si ce mot est connu. Rien ne change si le mot connu finit au milieu d'un mot de la phrase
+    /// (« 上空 » dans 地球上空気), ou si sa lecture ne commence pas comme celle du livre.
+    func joining(_ whole: [String: String]) -> StudySentence {
+        guard !whole.isEmpty else { return self }
+        let text = Array(ja)
+        var out = self, end = 0
+        out.words = words.compactMap { word in
+            if word.start < end { return nil }
+            guard word.kind.hasPrefix("名詞") || word.kind.hasPrefix("形状詞"), !word.kind.contains("固有名詞"), word.end < text.count else { return word }
+            for stop in stride(from: min(text.count, word.start + 8), to: word.end, by: -1) where text[word.end..<stop].allSatisfy({ ReadingCheck.isKanji($0) || ("ァ"..."ヺ").contains($0) || $0 == "ー" }) {
+                guard let reading = whole[String(text[word.start..<stop])], reading.hasPrefix(word.reading) else { continue }
+                let inside = words.filter { $0.start >= word.start && $0.start < stop }
+                guard inside.allSatisfy({ $0.end <= stop }) else { continue }
+                end = stop
+                return StudyWord(start: word.start, end: stop, tail: stop, base: String(text[word.start..<stop]), reading: reading, isSure: inside.allSatisfy(\.isSure), kind: word.kind, form: word.form)
+            }
+            return word
+        }
+        return out
+    }
+}
+
 final class KitWorkshopTests: XCTestCase {
     private struct Cover: Decodable { let id, title: String; let control: Int? }
 
@@ -76,6 +99,13 @@ final class KitWorkshopTests: XCTestCase {
         let mecab = try MeCab(dictionary: URL(fileURLWithPath: unidic)), out = root.appendingPathComponent("sortie", isDirectory: true)
         if files.fileExists(atPath: out.path) { try files.trashItem(at: out, resultingItemURL: nil) }
         let kit = StudyFolder(out.appendingPathComponent("kit", isDirectory: true))
+        // `entiers.txt`, « 自転車 <tab> じてんしゃ » : l'analyseur coupe ces mots en deux.
+        var whole: [String: String] = [:]
+        let known = root.appendingPathComponent("entiers.txt")
+        for line in files.fileExists(atPath: known.path) ? try String(contentsOf: known, encoding: .utf8).components(separatedBy: "\n") : [] {
+            let parts = line.components(separatedBy: "\t")
+            if parts.count == 2 { whole[parts[0]] = parts[1] }
+        }
         for folder in try files.contentsOfDirectory(at: root, includingPropertiesForKeys: nil).sorted(by: { $0.path < $1.path }) where files.fileExists(atPath: folder.appendingPathComponent("livre.json").path) {
             func data(_ name: String) throws -> Data? { files.fileExists(atPath: folder.appendingPathComponent(name).path) ? try Data(contentsOf: folder.appendingPathComponent(name)) : nil }
             let cover = try JSONDecoder().decode(Cover.self, from: XCTUnwrap(data("livre.json"))), names = try files.contentsOfDirectory(atPath: folder.path).sorted()
@@ -87,6 +117,7 @@ final class KitWorkshopTests: XCTestCase {
             book.french = try data("francais.json").map { try JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
             let choices = try data("choix.json").map { try JSONDecoder().decode(StudyChoices.self, from: $0) } ?? StudyChoices()
             book = ManualReader.applying(choices, to: book, tokens: mecab.tokens)
+            book.sentences = book.sentences.map { $0.joining(whole) }
             try kit.save(book, book.reserving(choices))
             let again = try kit.book(cover.id)
             XCTAssertEqual(again.entries, book.entries)
@@ -96,8 +127,34 @@ final class KitWorkshopTests: XCTestCase {
             let list = ["== \(folder.lastPathComponent) mots"] + book.entries.map { "\($0.isSure ? "=" : "?") \($0.id) p\($0.page) \($0.word) | \($0.reading) | \($0.kind) | \($0.meaning)" }
                 + ["== \(folder.lastPathComponent)"] + book.sentences.map { "\($0.state) p\($0.page) \($0.id) \($0.ja) | \($0.reading) | \($0.translation)" }
             try list.joined(separator: "\n").write(to: out.appendingPathComponent(folder.lastPathComponent + ".txt"), atomically: true, encoding: .utf8)
+            // Lecture de l'analyseur, seule : elle fait ressortir les furigana mal lus sur la page.
+            let analyzed = book.sentences.map { sentence in
+                "\(sentence.id)\t" + mecab.tokens(sentence.ja).map { ReadingCheck.hiragana($0.surface.contains(where: ReadingCheck.isKanji) ? $0.reading : $0.surface) }.joined()
+            }
+            try analyzed.joined(separator: "\n").write(to: out.appendingPathComponent(folder.lastPathComponent + ".analyse.txt"), atomically: true, encoding: .utf8)
         }
+        // Livres sans PDF, déjà au format du kit : les mots de la grammaire absents des livres de mots.
+        let extra = StudyFolder(root.appendingPathComponent("extra", isDirectory: true))
+        for id in try extra.bookIds() { try kit.save(try extra.book(id), try extra.choices(id)) }
         try kit.export(to: out.appendingPathComponent("Ma base.zip"))
+        // Mots croisés dans les phrases sans sens donné par un livre de mots : ce qui manque aux listes.
+        let books = try kit.bookIds().map { (book: try kit.book($0), choices: StudyChoices()) }
+        try StudyIndex(books).words.map { "\($0.base)\t\($0.reading)\t\($0.meaning)\t\($0.lessons.count)\t\($0.lessons.first ?? "")" }.joined(separator: "\n")
+            .write(to: out.appendingPathComponent("index.txt"), atomically: true, encoding: .utf8)
+    }
+
+    func testWholeWords() {
+        func word(_ start: Int, _ end: Int, _ base: String, _ reading: String, _ kind: String = "名詞-普通名詞-一般") -> StudyWord {
+            StudyWord(start: start, end: end, tail: end, base: base, reading: reading, isSure: true, kind: kind, form: "")
+        }
+        func sentence(_ ja: String, _ words: [StudyWord]) -> StudySentence { StudySentence(id: "a#1", lesson: "a", page: 0, ja: ja, reading: "", translation: "", state: .sure, words: words) }
+        let whole = ["自転車": "じてんしゃ", "上空": "じょうくう", "日本語": "にほんご"]
+        let joined = sentence("自転車で行く。", [word(0, 2, "自転", "じてん"), word(4, 6, "行く", "いく", "動詞-非自立可能")]).joining(whole)
+        XCTAssertEqual(joined.words.map(\.base), ["自転車", "行く"])
+        XCTAssertEqual(joined.words[0].range, 0..<3)
+        XCTAssertEqual(joined.words[0].reading, "じてんしゃ")
+        XCTAssertEqual(sentence("地球上空気", [word(0, 2, "地球", "ちきゅう"), word(2, 3, "上", "じょう"), word(3, 5, "空気", "くうき")]).joining(whole).words.count, 3)
+        XCTAssertEqual(sentence("日本語", [word(0, 2, "日本", "にっぽん")]).joining(whole).words[0].base, "日本")
     }
 
     func testCorrections() {

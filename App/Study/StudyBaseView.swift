@@ -90,12 +90,13 @@ struct StudyBaseView: StudyPage {
                 if !book.level.isEmpty { Text(verbatim: book.level).font(Atelier.font(15, weight: .bold)).foregroundStyle(Atelier.Tint.japanese) }
             }
             if book.layout != nil {
-                Text(verbatim: [book.isWordList ? String(localized: "\(book.entries.count) mots") : String(localized: "\(book.lessons.count) leçons"), String(localized: "\(usable) phrases sûres"), waiting > 0 ? String(localized: "\(waiting) à vérifier") : ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                Text(verbatim: [book.isWordList ? String(localized: "\(book.entries.count) mots") : String(localized: "\(book.lessons.count) leçons"), usable > 0 ? String(localized: "\(usable) phrases sûres") : "", waiting > 0 ? String(localized: "\(waiting) à vérifier") : ""].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(Atelier.font(14).monospacedDigit()).foregroundStyle(Atelier.textSecondary)
             } else { Text("\(book.pages.count) pages lues").font(Atelier.font(14).monospacedDigit()).foregroundStyle(Atelier.textSecondary) }
             if !isHere {
                 HStack(spacing: 14) {
-                    Text("Pas dans ta bibliothèque").font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary)
+                    // Un livre fabriqué avec la base (les mots des phrases de grammaire) n'a pas de PDF à chercher.
+                    if !book.pages.isEmpty { Text("Pas dans ta bibliothèque").font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary) }
                     link(String(localized: "Retirer")) { removed = book }
                 }
             }

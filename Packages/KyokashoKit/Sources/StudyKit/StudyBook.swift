@@ -88,15 +88,19 @@ public struct StudyEntry: Codable, Identifiable, Hashable, Sendable {
         (id, page, self.lesson, kind, meaning) = (draft.rank == 0 ? "\(draft.number)" : "\(draft.number)-\(draft.rank)", draft.page, lesson, draft.kind, draft.meaning)
         let (word, glued) = PrintedReading.unglued(draft.word, tokens)
         self.word = word
-        let base = Self.base(word), printed = PrintedReading.build(base, furigana: glued + draft.furigana, tokens: tokens.map { $0(base) } ?? [])
+        let bare = Self.base(word), last = tokens?(bare).last
+        // « 純粋な » se cherche à « 純粋 », comme dans les phrases et les dictionnaires ; « みんな » et « 大きな » restent entiers.
+        let isNa = bare.count > 1 && last?.surface == "な" && last?.pos.first == "助動詞"
+        let base = isNa ? String(bare.dropLast()) : bare, printed = PrintedReading.build(base, furigana: glued + draft.furigana, tokens: tokens.map { $0(base) } ?? [])
         self.base = base
-        reading = ReadingCheck.hiragana(draft.reading.isEmpty ? printed?.reading ?? "" : draft.reading)
+        let given = ReadingCheck.hiragana(draft.reading)
+        reading = given.isEmpty ? ReadingCheck.hiragana(printed?.reading ?? "") : isNa && given.count > 1 && given.hasSuffix("な") ? String(given.dropLast()) : given
         isSure = !draft.isLoose && !draft.meaning.isEmpty && (!draft.reading.isEmpty || printed.map { $0.missing.isEmpty && $0.different == 0 } ?? false)
     }
 
-    /// Sans les signes du livre : 〈する〉, 〈な〉, [お], ～.
+    /// Sans les signes du livre : 〈する〉, 〈な〉, [お], 〔と〕, ～.
     static func base(_ word: String) -> String {
-        let bare = word.replacingOccurrences(of: "[〈<＜（(\\[［【][^〉>＞）)\\]］】]*[〉>＞）)\\]］】]|[～〜~\\s]", with: "", options: .regularExpression)
+        let bare = word.replacingOccurrences(of: "[〈<＜（(\\[［【〔][^〉>＞）)\\]］】〕]*[〉>＞）)\\]］】〕]|[～〜~\\s]", with: "", options: .regularExpression)
         return bare.isEmpty ? word : bare
     }
 }
