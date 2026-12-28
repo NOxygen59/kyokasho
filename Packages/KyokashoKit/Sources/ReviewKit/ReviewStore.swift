@@ -54,13 +54,18 @@ public final class ReviewStore: @unchecked Sendable {
     /// (`due`, `stability`, …), l'historique et `sourcePage` ne sont pas touchés : la nouvelle version
     /// garde les mêmes numéros de page vus par l'utilisateur du livre, et une révision ratée reste
     /// ratée. Rejouable (une reprise de bascule interrompue peut rappeler la fonction sans double effet).
+    /// La carte d'une leçon a le livre dans sa clé (`GrammarCard.key(lesson:)`) : sa clé suit aussi, sinon la leçon ne serait plus
+    /// « Déjà en révision » et un nouvel appui ferait une seconde carte.
     /// Renvoie le nombre de cartes déplacées (0 si déjà fait ou si rien à faire).
     @discardableResult
     public func remapDocumentId(from oldId: String, to newId: String) throws -> Int {
         guard oldId != newId else { return 0 }
         return try writer.write { db in
             try db.execute(sql: "UPDATE card SET sourceDocumentId = ? WHERE sourceDocumentId = ?", arguments: [newId, oldId])
-            return db.changesCount
+            let moved = db.changesCount
+            let old = GrammarCard.lessonPrefix(oldId), new = GrammarCard.lessonPrefix(newId)
+            try db.execute(sql: "UPDATE card SET key = ? || substr(key, ?) WHERE substr(key, 1, ?) = ?", arguments: [new, old.count + 1, old.count, old])
+            return moved
         }
     }
 

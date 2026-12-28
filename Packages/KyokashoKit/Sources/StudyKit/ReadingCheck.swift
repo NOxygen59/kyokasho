@@ -21,9 +21,11 @@ public enum ReadingCheck {
         var sound: [Character] = [], stops: Set<Int> = [], gaps: Set<Int> = []
         for part in reading.components(separatedBy: pauses) {
             for word in part.components(separatedBy: .whitespacesAndNewlines) {
-                sound += Array(simplified(latin ? kana(fromLatin: word) : word, latin: latin, after: sound.last))
-                // Une ligne en kana met aussi des espaces au milieu des mots (« らい げつ ») ; en lettres latines, un espace sépare deux mots.
-                if latin { gaps.insert(sound.count) }
+                let start = sound.count, added = Array(simplified(latin ? kana(fromLatin: word) : word, latin: latin, after: sound.last))
+                sound += added
+                // Une ligne en kana met aussi des espaces au milieu des mots (« らい げつ ») ; en lettres latines, un espace sépare deux mots,
+                // comme autour d'un chiffre ou d'une lettre, qui se lit tel quel (« A こく »).
+                if latin || (!added.isEmpty && added.allSatisfy(\.isASCII)) { gaps.formUnion([start, sound.count]) }
             }
             stops.insert(sound.count)
         }

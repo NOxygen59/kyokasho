@@ -27,6 +27,7 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(ReadingCheck.rubies("昨日、私は寝た。", reading: "kinou, watashi wa neta.")?.map(\.reading), ["きのう", "わたし", "ね"])
         XCTAssertEqual(ReadingCheck.rubies("昨日、私は寝た。", reading: "kinou watashi wa neta.")?.map(\.reading), ["きのう", "わたし", "ね"])
         XCTAssertEqual(ReadingCheck.rubies("来月、町に行く。", reading: "らいげつまちにいく")?.map(\.reading), ["い"], "rien ne dit où finit 来月 : pas de furigana")
+        XCTAssertEqual(ReadingCheck.rubies("A 町から 90 円", reading: "A まちから 90 えん")?.map(\.reading), ["まち", "えん"], "une lettre ou un chiffre se lit tel quel")
         XCTAssertEqual(ReadingCheck.rubies("来月、町に行く。", reading: "らい げつ まち に いく")?.map(\.reading), ["い"], "un espace peut tomber au milieu d'un mot")
     }
 
@@ -138,9 +139,9 @@ final class StudyKitTests: XCTestCase {
         MeCab.Token(surface: surface, range: NSRange(location: start, length: surface.utf16.count), reading: reading, lemma: lemma ?? surface, pos: pos, form: form)
     }
 
-    /// « めがねを かけます » montre かける même si l'analyseur n'y voit pas ce mot ; au moindre doute, rien n'est surligné.
+    /// « はしごを かけます » montre かける même si l'analyseur n'y voit pas ce mot ; au moindre doute, rien n'est surligné.
     func testAWordIsFoundInItsOwnSentence() {
-        XCTAssertEqual(StudySpelling.place(of: "かける", reading: "かける", in: "めがねを かけます。"), 5..<7)
+        XCTAssertEqual(StudySpelling.place(of: "かける", reading: "かける", in: "はしごを かけます。"), 5..<7)
         XCTAssertEqual(StudySpelling.place(of: "法律", reading: "ほうりつ", in: "大学でほうりつを学ぶ"), 3..<7)
         XCTAssertNil(StudySpelling.place(of: "差す", reading: "さす", in: "かさを さしています。"))
         XCTAssertNil(StudySpelling.place(of: "いす", reading: "いす", in: "いすと いす"))
@@ -864,6 +865,8 @@ final class StudyIndexEntriesTests: XCTestCase {
         XCTAssertEqual(StudyIndex.Word.merged([words[1], words[0]])?.meaning, "bleu, azur (ciel)")
         let guide = try [index("N5", ["tour"], ["tour": "visite, guider"]), index("N4", ["guide"], ["guide": "guider, renseigner"])].map { try XCTUnwrap($0.word("青い")) }
         XCTAssertEqual(StudyIndex.Word.merged(guide)?.meaning, "visite, guider ; renseigner", "« guider » n'est pas dit deux fois")
+        let back = try [index("N5", ["back"], ["back": "derrière"]), index("N3", ["rear"], ["rear": "fond, arrière, derrière"])].map { try XCTUnwrap($0.word("青い")) }
+        XCTAssertEqual(StudyIndex.Word.merged(back)?.meaning, "derrière, fond, arrière", "le mot du livre facile reste devant")
         let wear = try [index("N5", ["wear"], ["wear": "mettre (des lunettes)"]), index("N4", ["spend"], ["spend": "mettre (du temps, de l'argent)"]), index("N3", ["put"], ["put": "mettre"])]
             .map { try XCTUnwrap($0.word("青い")) }
         XCTAssertEqual(StudyIndex.Word.merged(wear)?.meaning, "mettre (des lunettes) ; mettre (du temps, de l'argent)", "deux précisions, deux sens")
@@ -910,6 +913,17 @@ final class StudyIndexEntriesTests: XCTestCase {
         XCTAssertEqual(unified[0].sentences[0].words.map(\.base), ["分かる", "こと", "こと", "こと", "こと", "よる", "よる", "つく"])
         XCTAssertEqual(unified[0].entries.map { [$0.word, $0.base] }, [["わかる", "分かる"]])
         XCTAssertEqual(StudyIndex(unified.map { ($0, StudyChoices()) }).word("分かる")?.kana, ["わかる"], "une carte déjà faite pour « わかる » se retrouve")
+        // Une carte « かみ » ne dit pas si c'est 紙 ou 髪 ; « わかる » n'est que 分かる, même dans deux livres.
+        var paper = unified[0]
+        paper.entries = [("かみ", "紙"), ("かみ", "髪"), ("わかる", "分かる")].map { word, base in
+            (draft.word, draft.reading) = (word, word)
+            var entry = StudyEntry(draft, lesson: "a", nil)
+            entry.base = base
+            return entry
+        }
+        paper.sentences = []
+        let listed = [StudyIndex([(paper, StudyChoices())]), StudyIndex(unified.map { ($0, StudyChoices()) })].flatMap(\.words)
+        XCTAssertEqual(StudyIndex.kanaSpellings(listed), ["分かる": ["わかる"]])
         XCTAssertEqual(StudySpelling.unified(unified).flatMap(\.sentences), unified.flatMap(\.sentences))
         // Un livre de mots apprend « よる » sans phrase : 夜 ou 寄る, il reste en kana. Une phrase qui dit autre chose garde aussi le kana.
         (draft.word, draft.reading, draft.meaning) = ("よる", "よる", "nuit")

@@ -100,10 +100,15 @@ public struct StudyIndex: Sendable {
             let parts = Self.parts(sense)
             let known = senses.filter { $0.reading == sense.reading }.flatMap(Self.parts)
             if parts.allSatisfy({ covers(known, $0) }) { return }
-            if let shorter = senses.firstIndex(where: { $0.reading == sense.reading && Self.parts($0).allSatisfy { covers(parts, $0) } }) { return senses[shorter] = sense }
+            func isPlain(_ sense: Sense) -> Bool { sense.text.rangeOfCharacter(from: CharacterSet(charactersIn: ";；①②③④⑤⑥⑦⑧⑨")) == nil }
+            if let shorter = senses.firstIndex(where: { $0.reading == sense.reading && Self.parts($0).allSatisfy { covers(parts, $0) } }) {
+                // « derrière », puis « fond, arrière, derrière » : le mot du livre le plus facile reste devant.
+                let first = Self.parts(senses[shorter]), isSame = isPlain(sense) && isPlain(senses[shorter]) && first.allSatisfy { old in parts.contains { $0.full == old.full } }
+                let rest = parts.filter { part in !first.contains { $0.full == part.full } }
+                return senses[shorter] = isSame ? Sense(text: (first + rest).map(\.text).joined(separator: ", "), reading: sense.reading) : sense
+            }
             // « visite guidée, guider », puis « guider, renseignements » : seul « renseignements » est nouveau.
-            let isPlain = sense.text.rangeOfCharacter(from: CharacterSet(charactersIn: ";；①②③④⑤⑥⑦⑧⑨")) == nil
-            senses.append(isPlain ? Sense(text: parts.filter { !covers(known, $0) }.map(\.text).joined(separator: ", "), reading: sense.reading) : sense)
+            senses.append(isPlain(sense) ? Sense(text: parts.filter { !covers(known, $0) }.map(\.text).joined(separator: ", "), reading: sense.reading) : sense)
         }
 
         /// Un morceau de sens : « mettre (des lunettes) », et « mettre » sans sa précision.
@@ -131,6 +136,14 @@ public struct StudyIndex: Sendable {
             return word
         }
     }
+    /// Écritures en kana de chaque mot, sans celles que deux mots partagent : « かみ » est 紙 et 髪, une carte à ce nom ne dit pas lequel.
+    public static func kanaSpellings(_ words: [Word]) -> [String: [String]] {
+        var owners: [String: Set<String>] = [:]
+        for word in words { for kana in word.kana.union([word.base]) { owners[kana, default: []].insert(word.base) } }
+        return Dictionary(grouping: owners.filter { $0.value.count == 1 }.flatMap { kana, bases in bases.filter { $0 != kana }.map { (base: $0, kana: kana) } }, by: \.base)
+            .mapValues { $0.map(\.kana).sorted() }
+    }
+
     public struct Kanji: Identifiable, Hashable, Sendable {
         public var id: Character { character }
         public let character: Character

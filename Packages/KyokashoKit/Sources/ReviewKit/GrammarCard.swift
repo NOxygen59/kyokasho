@@ -19,6 +19,11 @@ public enum GrammarCard {
     /// `point` : identifiant de la fiche, jamais réutilisé. Le suffixe laisse la place à d'autres exercices sur le même point.
     public static func key(_ point: String) -> String { keyPrefix + point + ":sens" }
 
+    /// `lesson` : `<livre>/<leçon>`, pour une leçon de manuel sans fiche. Le livre suit un ajout ou un retrait de pages (`ReviewStore.remapDocumentId`).
+    public static func key(lesson: String) -> String { key(lessonMark + lesson) }
+    private static let lessonMark = "manuel-"
+    static func lessonPrefix(_ book: String) -> String { keyPrefix + lessonMark + book + "/" }
+
     public static func isGrammar(_ card: StudyCard) -> Bool { card.key.hasPrefix(keyPrefix) }
 
     static let sentenceFields = [("Phrase", "Traduction"), ("Phrase 2", "Traduction 2"), ("Phrase 3", "Traduction 3")]

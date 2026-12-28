@@ -48,6 +48,20 @@ final class RemapDocumentIdTests: XCTestCase {
                        "l'historique n'est pas touché")
     }
 
+    /// La leçon d'un manuel garde sa carte quand le manuel change : sans quoi elle ne serait plus « Déjà en révision ».
+    func testLessonKeyFollowsTheBook() throws {
+        let store = try ReviewStore.inMemory()
+        let deck = try XCTUnwrap(store.decks().first), template = try XCTUnwrap(store.templates().first)
+        func add(_ key: String) throws -> Int64 {
+            try XCTUnwrap(store.add(StudyCard(deckId: XCTUnwrap(deck.id), templateId: XCTUnwrap(template.id), key: key, fields: ["Phrase": "a"],
+                                              sourceDocumentId: nil, sourcePage: nil, now: Date(timeIntervalSince1970: 1000))).id)
+        }
+        let lesson = try add(GrammarCard.key(lesson: "old/そうだ (2)")), longer = try add(GrammarCard.key(lesson: "older/そうだ")), point = try add(GrammarCard.key("old"))
+        for _ in 0..<2 { try store.remapDocumentId(from: "old", to: "new") }
+        XCTAssertEqual(try [lesson, longer, point].map { try store.card(id: $0)?.key },
+                       [GrammarCard.key(lesson: "new/そうだ (2)"), GrammarCard.key(lesson: "older/そうだ"), GrammarCard.key("old")])
+    }
+
     /// Une reprise de bascule interrompue rejoue le remplacement : aucun double effet ni erreur.
     func testRemapIsReplayable() throws {
         let store = try ReviewStore.inMemory()

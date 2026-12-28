@@ -303,5 +303,5 @@ final class GrammarModel: ObservableObject {
 extension StudyItem {
     /// Une leçon expliquée par une fiche partage sa carte : la tournure n'est jamais révisée deux fois. Sinon le livre et l'identifiant
     /// de la leçon, pas son titre : les deux leçons « そうだ » ont chacune leur carte, comme celles de deux manuels.
-    var cardKey: String { GrammarCard.key(explained?.id ?? "manuel-\(id)") }
+    var cardKey: String { explained.map { GrammarCard.key($0.id) } ?? GrammarCard.key(lesson: id) }
 }

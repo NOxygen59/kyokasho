@@ -77,8 +77,7 @@ final class StudyWords: ObservableObject {
             // Un calcul abandonné ne remplace pas celui qui l'a suivi.
             guard !Task.isCancelled else { return }
             (ranks, words, kanji) = (found.2, found.0, found.1)
-            kanaKeys = Dictionary(listed.filter { !$0.kana.isEmpty }.map { word in (word.base, word.kana.sorted().flatMap { kana in [kana, ""].map { StudyCard.key(expression: kana, reading: $0) } }) },
-                                  uniquingKeysWith: { $0 + $1 })
+            kanaKeys = StudyIndex.kanaSpellings(listed).mapValues { $0.flatMap { kana in [kana, ""].map { StudyCard.key(expression: kana, reading: $0) } } }
             loaded = key
         } catch is CancellationError { return } catch { Diagnostics.failure("etude_mots", zone: .dictionnaire, error: error, documentId: nil, once: true) }
     }
