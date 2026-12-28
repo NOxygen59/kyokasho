@@ -87,9 +87,15 @@ public enum AppTour {
         IntroStep(icon: "text.book.closed", title: "Parcourir le Lexique",
             how: "À l’accueil, touche « Lexique » : les mots de tes dictionnaires y sont rangés comme dans un cahier. Tourne les pages, touche une lettre de あ à わ ou cherche un mot.",
             why: "Tu peux n’y garder que tes mots, ou ceux de tes livres."),
-        IntroStep(icon: "puzzlepiece", title: "Apprendre la grammaire",
-            how: "À l’accueil, touche « Grammaire » : des fiches de N5 à N1, à filtrer par niveau.",
-            why: "L’app montre où chaque tournure apparaît dans tes livres déjà lus. « À réviser » en fait une carte."),
+        IntroStep(icon: "graduationcap", title: "Étudier avec tes manuels",
+            how: "À l’accueil, touche « Étudier » et choisis ton niveau. « Leçons », « Mots » et « Kanji » changent la liste. Dans une leçon, « S’entraîner » pose quelques questions.",
+            why: "Grammaire, mots et kanjis viennent de tes manuels, avec leurs pages. Les fiches de grammaire de l’app complètent les leçons."),
+        IntroStep(icon: "checkmark.seal", title: "Passer un examen",
+            how: "Dans « Étudier », touche « Passer un examen », choisis un niveau puis « Commencer ».",
+            why: "Les questions viennent seulement de tes manuels, avec des phrases gardées hors du cours. À la fin, tu vois quoi revoir."),
+        IntroStep(icon: "tray.full", title: "Ta base",
+            how: "Dans « Étudier », touche « Ma base » puis « Importer » pour ajouter ta base. « Exporter ma base » en garde une copie.",
+            why: "Elle contient tes manuels déjà lus. « À vérifier » montre les phrases douteuses à côté de leur page."),
         IntroStep(icon: "character.bubble", title: "Traduire",
             how: "Dans Réglages → IA et texte des pages, sous « Traduire », installe Qwen ou Hy-MT3. Touche ensuite « Traducteur » à l’accueil.",
             why: "Ces modèles sont facultatifs. Ils traduisent sur l’iPad, sans internet."),
@@ -141,22 +147,19 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.8.7", "2026-12-27", published: false, String(localized: "Grammaire et traducteur", bundle: .main), added: [
-            String(localized: "Grammaire : 327 fiches de N5 à N1, à filtrer par niveau, à apprendre, en révision ou connues. L'app montre où elles apparaissent dans les pages déjà lues de tes livres. « À réviser » en fait une carte.", bundle: .main),
-            String(localized: "Révisions : la grammaire a sa propre limite de nouveautés par jour, et sa propre séance si tu veux.", bundle: .main),
-            String(localized: "Lecteur : « Grammaire de la page » dans le menu, sous « Cette page ».", bundle: .main),
-            String(localized: "Traducteur : jusqu'à 10 000 caractères, traduits par l'IA de l'iPad. Les langues changent selon l'IA choisie ; les mots japonais ont leurs furigana et ouvrent leur fiche.", bundle: .main),
-            String(localized: "Grammaire : « Explication officielle » en bas de 234 fiches, en japonais avec furigana, tirée de la base du NINJAL. Tu peux la faire traduire par l'IA.", bundle: .main),
-            String(localized: "Visite guidée : elle suit l'app actuelle et présente le Lexique, la grammaire et le traducteur.", bundle: .main),
+    public static let current = ReleaseNotes("1.9.0", "2026-12-28", published: false, String(localized: "Étudier, passer un examen, garder sa base", bundle: .main), added: [
+            String(localized: "Étudier : tes manuels de grammaire et de mots deviennent un cours, de N5 à N1. Chaque leçon montre le sens, la construction, les phrases de ton livre, ses mots et ses kanjis, puis quelques questions.", bundle: .main),
+            String(localized: "Examen : un examen blanc par niveau, fait seulement avec des phrases de tes manuels. Une phrase par leçon est gardée exprès : elle n'apparaît nulle part dans le cours.", bundle: .main),
+            String(localized: "Ma base : tes manuels déjà lus, contrôlés et en français, dans un seul fichier à importer ou à exporter. Une phrase douteuse se vérifie avec sa page.", bundle: .main),
+            String(localized: "Grammaire : 913 fiches, dont 586 tirées de la base du NINJAL et traduites en français. L'explication officielle reste en bas de la fiche.", bundle: .main),
+            String(localized: "Mots et kanjis : leurs fiches sont reliées entre elles, aux leçons et aux pages de tes livres.", bundle: .main),
+            String(localized: "Thèmes : Clair, Sombre ou Comme l'iPad.", bundle: .main),
+            String(localized: "Bibliothèque : « Sélectionner » puis « Exporter » enregistre plusieurs documents d'un coup.", bundle: .main),
+            String(localized: "Texte de la page : la traduction est repliée au départ. Touche-la pour l'ouvrir.", bundle: .main),
         ], fixed: [
-            String(localized: "Lexique et dictionnaire : le cahier s'ouvre et les mots se trouvent bien plus vite quand le Wiktionnaire français est installé.", bundle: .main),
-            String(localized: "Lexique : les flèches du clavier tournent les pages ; un nom propre étoilé arrive tout de suite dans « Mes mots ».", bundle: .main),
-            String(localized: "Grammaire : 185 champs corrigés ou précisés d'après la base du NINJAL.", bundle: .main),
-            String(localized: "Lecteur : toucher le bord d'un bouton du haut ne cache plus les barres.", bundle: .main),
-            String(localized: "Texte du livre : la lecture commence à la page où tu es.", bundle: .main),
-            String(localized: "Exemples d'un mot : 付ける n'est plus montré pour 付く, et les étiquettes de figure ne se collent plus aux phrases.", bundle: .main),
-            String(localized: "Révisions : l'écran de fin laissé ouvert affiche les cartes du nouveau jour.", bundle: .main),
-            String(localized: "Messages et aides : les chemins vers les réglages sont de nouveau justes.", bundle: .main),
+            String(localized: "Lecture des pages : une page que l'IA refusait à chaque essai est relue à une autre taille.", bundle: .main),
+            String(localized: "Cahier et cartes : plus de liens ni de code interne collés aux sens.", bundle: .main),
+            String(localized: "Cartes de grammaire : ce qui tombe d'un verbe est barré proprement.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.

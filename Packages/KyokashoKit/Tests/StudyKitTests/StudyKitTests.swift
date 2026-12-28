@@ -701,6 +701,7 @@ final class VocabularyPagesTests: XCTestCase {
         XCTAssertEqual(PrintedReading.unglued("生きがい", { $0 == "生きがい" ? [token("生きがい", 0, "いきがい")] : [token("生", 0, "い"), token("きが", 1, "きが")] }).word, "生きがい")
         XCTAssertEqual(PrintedReading.unglued("前もってまえ", { $0 == "前もって" ? [token("前もって", 0, "まえもって")] : [token("前", 0, "まえ"), token("もっ", 1, "もっ"), token("てまえ", 3, "てまえ")] }).word, "前もって")
         XCTAssertEqual(PrintedReading.unglued("昼間ひるま", { $0 == "昼間" ? [token("昼間", 0, "ひるま")] : [token("昼間", 0, "ひるま"), token("ひるま", 2, "ひるま")] }).word, "昼間")
+        XCTAssertEqual(["$V_{1}$ては", "$$[A] + て$$", "de $20k à $15k", "$$"].map(LessonPages.plain), ["V1ては", "[A] + て", "de $20k à $15k", "$$"])
         XCTAssertEqual(StudyEntry.base("[お]見合い〈する〉"), "見合い")
         // « 純粋な » se range à 純粋 ; « みんな » ne perd rien.
         var draft = VocabularyPages.Draft(number: 1, page: 0, section: 0)

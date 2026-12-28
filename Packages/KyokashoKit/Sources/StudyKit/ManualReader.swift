@@ -273,10 +273,12 @@ enum LessonPages {
         }
     }
 
-    /// Sans gras Markdown ni entités HTML.
+    /// Sans gras Markdown, ni entités HTML, ni signes de formule : l'IA écrit « $V_{1}$ » pour V1. Un prix (« $15 ») ne bouge pas.
     static func plain(_ text: String) -> String {
         [("**", ""), ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&#x27;", "'"), ("&nbsp;", " ")]
-            .reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }.trimmingCharacters(in: .whitespaces)
+            .reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+            .replacingOccurrences(of: #"\$([A-Za-z]+)_\{?(\d+)\}?\$"#, with: "$1$2", options: .regularExpression)
+            .replacingOccurrences(of: #"\$\$([^$]+)\$\$"#, with: "$1", options: .regularExpression).trimmingCharacters(in: .whitespaces)
     }
 
     static func hasJapanese(_ text: String) -> Bool { text.unicodeScalars.contains { ReadingCheck.isKana($0) || ReadingCheck.isKanji($0) } }

@@ -1,6 +1,270 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Étudier, passer un examen, garder sa base": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Étudier, passer un examen, garder sa base"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study, take exams, keep your own base"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学习、考试，建立自己的题库"
+          }
+        }
+      }
+    },
+    "Étudier : tes manuels de grammaire et de mots deviennent un cours, de N5 à N1. Chaque leçon montre le sens, la construction, les phrases de ton livre, ses mots et ses kanjis, puis quelques questions.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Étudier : tes manuels de grammaire et de mots deviennent un cours, de N5 à N1. Chaque leçon montre le sens, la construction, les phrases de ton livre, ses mots et ses kanjis, puis quelques questions."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study: your grammar and vocabulary textbooks become a course, from N5 to N1. Each lesson shows the meaning, the pattern, your book's sentences, its words and kanji, then a few questions."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学习：你的语法书和单词书变成从 N5 到 N1 的课程。每课显示意思、结构、书中的例句、单词和汉字，最后有几道题。"
+          }
+        }
+      }
+    },
+    "Examen : un examen blanc par niveau, fait seulement avec des phrases de tes manuels. Une phrase par leçon est gardée exprès : elle n'apparaît nulle part dans le cours.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Examen : un examen blanc par niveau, fait seulement avec des phrases de tes manuels. Une phrase par leçon est gardée exprès : elle n'apparaît nulle part dans le cours."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exam: a mock exam for each level, made only with sentences from your textbooks. One sentence per lesson is set aside on purpose: it never appears in the course."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "考试：每个级别都有模拟考试，只用你教材里的句子。每课特意留出一句，课程中不会出现。"
+          }
+        }
+      }
+    },
+    "Ma base : tes manuels déjà lus, contrôlés et en français, dans un seul fichier à importer ou à exporter. Une phrase douteuse se vérifie avec sa page.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ma base : tes manuels déjà lus, contrôlés et en français, dans un seul fichier à importer ou à exporter. Une phrase douteuse se vérifie avec sa page."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My base: your textbooks already read, checked and in French, in one file to import or export. A doubtful sentence can be checked against its page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的题库：已读取、核对并译成法语的教材，存为一个可导入或导出的文件。有疑问的句子可以对照原页核对。"
+          }
+        }
+      }
+    },
+    "Grammaire : 913 fiches, dont 586 tirées de la base du NINJAL et traduites en français. L'explication officielle reste en bas de la fiche.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammaire : 913 fiches, dont 586 tirées de la base du NINJAL et traduites en français. L'explication officielle reste en bas de la fiche."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammar: 913 cards, 586 of them taken from the NINJAL database and translated into French. The official explanation stays at the bottom of the card."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语法：913 张卡片，其中 586 张来自 NINJAL 数据库并译成法语。官方说明仍在卡片底部。"
+          }
+        }
+      }
+    },
+    "Mots et kanjis : leurs fiches sont reliées entre elles, aux leçons et aux pages de tes livres.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mots et kanjis : leurs fiches sont reliées entre elles, aux leçons et aux pages de tes livres."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Words and kanji: their cards are linked to each other, to the lessons and to the pages of your books."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单词和汉字：卡片彼此相连，也连到课程和书页。"
+          }
+        }
+      }
+    },
+    "Thèmes : Clair, Sombre ou Comme l'iPad.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thèmes : Clair, Sombre ou Comme l'iPad."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Themes: Light, Dark or Same as iPad."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题：浅色、深色或跟随 iPad。"
+          }
+        }
+      }
+    },
+    "Bibliothèque : « Sélectionner » puis « Exporter » enregistre plusieurs documents d'un coup.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliothèque : « Sélectionner » puis « Exporter » enregistre plusieurs documents d'un coup."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Library: “Select” then “Export” saves several documents at once."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "书库：点「选择」再点「导出」，可一次保存多个文档。"
+          }
+        }
+      }
+    },
+    "Texte de la page : la traduction est repliée au départ. Touche-la pour l'ouvrir.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte de la page : la traduction est repliée au départ. Touche-la pour l'ouvrir."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page text: the translation is folded at first. Tap it to open it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面文字：译文默认折叠，点一下即可展开。"
+          }
+        }
+      }
+    },
+    "Lecture des pages : une page que l'IA refusait à chaque essai est relue à une autre taille.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture des pages : une page que l'IA refusait à chaque essai est relue à une autre taille."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page reading: a page the AI refused every time is read again at another size."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面识别：AI 每次都拒绝的页面会换一个尺寸重新识别。"
+          }
+        }
+      }
+    },
+    "Cahier et cartes : plus de liens ni de code interne collés aux sens.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cahier et cartes : plus de liens ni de code interne collés aux sens."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notebook and cards: no more links or internal code stuck to the meanings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "笔记本和卡片：释义中不再混入链接和内部代码。"
+          }
+        }
+      }
+    },
+    "Cartes de grammaire : ce qui tombe d'un verbe est barré proprement.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartes de grammaire : ce qui tombe d'un verbe est barré proprement."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grammar cards: the part of a verb that drops is properly struck through."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语法卡片：动词去掉的部分正确显示删除线。"
+          }
+        }
+      }
+    },
     "%lld fichier(s) abîmé(s) mis de côté, sans rien effacer. Importe ta dernière base exportée pour retrouver tes choix et ton suivi.": {
       "localizations": {
         "fr": {

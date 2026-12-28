@@ -9,6 +9,24 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidates 1.8.7 (144 et 145), non publiées, livrées le 27/12.
+        ReleaseNotes("1.8.7", "2026-12-27", published: false, String(localized: "Grammaire et traducteur", bundle: .main), added: [
+                String(localized: "Grammaire : 327 fiches de N5 à N1, à filtrer par niveau, à apprendre, en révision ou connues. L'app montre où elles apparaissent dans les pages déjà lues de tes livres. « À réviser » en fait une carte.", bundle: .main),
+                String(localized: "Révisions : la grammaire a sa propre limite de nouveautés par jour, et sa propre séance si tu veux.", bundle: .main),
+                String(localized: "Lecteur : « Grammaire de la page » dans le menu, sous « Cette page ».", bundle: .main),
+                String(localized: "Traducteur : jusqu'à 10 000 caractères, traduits par l'IA de l'iPad. Les langues changent selon l'IA choisie ; les mots japonais ont leurs furigana et ouvrent leur fiche.", bundle: .main),
+                String(localized: "Grammaire : « Explication officielle » en bas de 234 fiches, en japonais avec furigana, tirée de la base du NINJAL. Tu peux la faire traduire par l'IA.", bundle: .main),
+                String(localized: "Visite guidée : elle suit l'app actuelle et présente le Lexique, la grammaire et le traducteur.", bundle: .main),
+            ], fixed: [
+                String(localized: "Lexique et dictionnaire : le cahier s'ouvre et les mots se trouvent bien plus vite quand le Wiktionnaire français est installé.", bundle: .main),
+                String(localized: "Lexique : les flèches du clavier tournent les pages ; un nom propre étoilé arrive tout de suite dans « Mes mots ».", bundle: .main),
+                String(localized: "Grammaire : 185 champs corrigés ou précisés d'après la base du NINJAL.", bundle: .main),
+                String(localized: "Lecteur : toucher le bord d'un bouton du haut ne cache plus les barres.", bundle: .main),
+                String(localized: "Texte du livre : la lecture commence à la page où tu es.", bundle: .main),
+                String(localized: "Exemples d'un mot : 付ける n'est plus montré pour 付く, et les étiquettes de figure ne se collent plus aux phrases.", bundle: .main),
+                String(localized: "Révisions : l'écran de fin laissé ouvert affiche les cartes du nouveau jour.", bundle: .main),
+                String(localized: "Messages et aides : les chemins vers les réglages sont de nouveau justes.", bundle: .main),
+            ]),
         // Candidates 1.8.6 (139 à 143), non publiées. Recettes iPad : 140, 19 OK et 2 problèmes corrigés ; 141, 19 OK ; 143, pas finie.
         ReleaseNotes("1.8.6", "2026-12-26", published: false, String(localized: "Pages papier, dictionnaire en cahier et chats libres", bundle: .main), added: [
                 String(localized: "Lecteur : les pages se tournent comme du papier et suivent ton doigt. Pour l'ancien effet : Réglages, Lecture, Transition « Glissement ».", bundle: .main),
