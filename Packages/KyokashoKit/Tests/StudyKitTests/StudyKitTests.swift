@@ -129,6 +129,16 @@ final class StudyKitTests: XCTestCase {
         MeCab.Token(surface: surface, range: NSRange(location: start, length: surface.utf16.count), reading: reading, lemma: lemma ?? surface, pos: pos, form: form)
     }
 
+    /// « 食べすぎる », « 遅すぎる » et « 降りそう » ne se coupent jamais en deux morceaux ; « 本を | 食べる » se coupe.
+    func testAStemKeepsItsEnding() {
+        let verb = ["動詞", "非自立可能"], end = token("すぎる", "すぎる", verb, at: 2)
+        func cuts(_ text: String, _ tokens: [MeCab.Token]) -> [Int] { SentenceWords(text, tokens, rubies: []).cuts }
+        XCTAssertEqual(cuts("食べすぎる", [token("食べ", "たべ", ["動詞", "一般"], at: 0, form: "連用形-一般"), end]), [0])
+        XCTAssertEqual(cuts("遅すぎる", [token("遅", "おそ", ["形容詞", "一般"], at: 0, form: "語幹-一般"), token("すぎる", "すぎる", verb, at: 1)]), [0])
+        XCTAssertEqual(cuts("降りそう", [token("降り", "ふり", ["動詞", "一般"], at: 0, form: "連用形-一般"), token("そう", "そう", ["形状詞", "助動詞語幹"], at: 2)]), [0])
+        XCTAssertEqual(cuts("本をすぎる", [token("本", "ほん", ["名詞"], at: 0), token("を", "を", ["助詞"], at: 1), end]), [0, 2])
+    }
+
     func testIsolatedMisreadingIsRepaired() {
         let sentence = "残念だ", noun = ["名詞", "普通名詞", "一般"]
         let tokens = [token("残念", "ざんねん", noun, at: 0), token("だ", "だ", ["助動詞"], at: 2)]
@@ -808,6 +818,12 @@ final class StudyIndexEntriesTests: XCTestCase {
         let kana = StudyIndex([(book("cours", LessonPages.name, [sentence]), StudyChoices()), (words, StudyChoices())])
         XCTAssertEqual(kana.word("いす")?.lessons.count, 2)
         XCTAssertNil(kana.word("もの"))
+
+        // « ため » (même âge) : « 雨のため » ne l'illustre pas.
+        words.entries = [StudyEntry(draft(3, "ため", "same age"), lesson: "a", nil)]
+        sentence.ja = "雨のため"
+        sentence.words = [StudyWord(start: 2, end: 4, tail: 4, base: "ため", reading: "ため", isSure: true, kind: "名詞-普通名詞-副詞可能", form: "")]
+        XCTAssertEqual(StudyIndex([(book("cours", LessonPages.name, [sentence]), StudyChoices()), (words, StudyChoices())]).word("ため")?.lessons.count, 1)
     }
 
     /// « 青い » : bleu au N5, immature au N1. Les deux se lisent, le plus facile d'abord ; un sens déjà dit ne se répète pas, une autre lecture se montre.

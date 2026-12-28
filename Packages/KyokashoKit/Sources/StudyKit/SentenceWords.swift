@@ -88,6 +88,8 @@ struct SentenceWords {
             let before = placed[index - 1].token
             // « 食べて | いる » et « 話 | する » ne se coupent pas ; « お | 金 » non plus, ni deux noms collés.
             if pos.contains("非自立可能"), before.surface.hasSuffix("て") || before.surface.hasSuffix("で") || before.pos.contains("サ変可能") { return false }
+            // « 食べ | すぎる », « 遅 | すぎる » et « 美味し | そうな » : un radical garde ce qui le finit.
+            if pos.contains("非自立可能") || pos.contains("助動詞語幹"), before.form.hasPrefix("語幹") || before.pos.first == "動詞" && before.form.hasPrefix("連用形") { return false }
             return before.pos.first != "接頭辞" && !(kind == "名詞" && before.pos.first == "名詞")
         }.map { placed[$0].range.lowerBound }
     }

@@ -5,8 +5,9 @@ import Foundation
 
 /// « わかる » et « 分かる » sont un seul mot : les livres faciles l'écrivent en kana, les autres en kanjis. Sans ça, il aurait deux fiches et deux cartes.
 public enum StudySpelling {
-    /// Dans « という », « ものだ » ou « 食べたほうがいい », ces mots sont de la grammaire : ils restent en kana.
-    private static let tools: Set<String> = ["いう", "もの", "もん", "こと", "とき", "ほう", "ふう", "よう", "ところ", "わけ", "ため", "まま"]
+    /// Dans « という », « ものだ » ou « 食べたほうがいい », ces mots sont de la grammaire : ils restent en kana, et ces phrases n'illustrent pas le mot
+    /// d'une liste (« ため », même âge).
+    public static let tools: Set<String> = ["いう", "もの", "もん", "こと", "とき", "ほう", "ふう", "よう", "ところ", "わけ", "ため", "まま", "うち"]
 
     /// Un mot écrit en kana prend la forme en kanjis des livres, si c'est presque le seul mot lu ainsi (« しごと », 仕事) et s'il s'y écrit souvent
     /// en kanjis. « すむ », habiter ou finir, reste en kana : l'analyseur s'y trompe.
@@ -175,7 +176,7 @@ public struct StudyIndex: Sendable {
     private static func isWorthLearning(_ word: StudyWord, _ listed: Set<String>) -> Bool {
         guard word.isSure, ["名詞", "動詞", "形容詞", "形状詞", "副詞"].contains(where: word.kind.hasPrefix), !word.kind.contains("数詞"), !word.kind.contains("固有名詞") else { return false }
         return word.base.contains(where: ReadingCheck.isKanji) || word.base.count > 1 && word.base.allSatisfy { ("ァ"..."ヶ").contains($0) || $0 == "ー" }
-            || word.base.count > 1 && listed.contains(word.base) && !word.kind.contains("非自立")
+            || word.base.count > 1 && listed.contains(word.base) && !word.kind.contains("非自立") && !StudySpelling.tools.contains(word.base)
     }
 
     /// « 払っ » lu « はらっ » donne « はらう » pour 払う : la fin en kana change, le début reste.

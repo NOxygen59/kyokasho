@@ -454,7 +454,7 @@ final class StudyLibrary: ObservableObject {
             let choices = choices(book.id), own = Set(book.entries.filter { $0.base == base }.map(\.sentence))
             for sentence in book.sentences where lesson == nil || lesson == StudyIndex.key(book: book.id, lesson: sentence.lesson) {
                 let word = sentence.words.first { $0.base == base }
-                guard word != nil || own.contains(sentence.id), book.isUsable(sentence, choices), !choices.reserved.contains(sentence.id) else { continue }
+                guard own.contains(sentence.id) || word != nil && !StudySpelling.tools.contains(base), book.isUsable(sentence, choices), !choices.reserved.contains(sentence.id) else { continue }
                 out.append((book, sentence, word.map { $0.start..<max($0.end, $0.tail) }))
                 if out.count == limit { return out }
             }

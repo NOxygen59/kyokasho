@@ -50,8 +50,8 @@ final class StudyWords: ObservableObject {
         let wanted = listed.map { (expression: $0.base, readingHint: $0.reading) }, characters = Set(indexes.flatMap(\.kanji).map(\.character))
         // Le mot français choisi par NOxygen59 passe avant celui des dictionnaires.
         let kept = Dictionary(FrenchWords.shared.words.values.map { ($0.sense.expression, $0.text) }, uniquingKeysWith: { first, _ in first })
-        let own = Dictionary(grouping: listed.filter { !$0.meaning.isEmpty }, by: \.base).compactMapValues(StudyIndex.Word.merged)
         let work = Task.detached(priority: .userInitiated) { () throws -> ([String: Word], [Character: Kanji], [String: Int]) in
+            let own = Dictionary(grouping: listed, by: \.base).compactMapValues(StudyIndex.Word.merged).filter { !$0.value.meaning.isEmpty }
             let words = try database.lexiconWords(dictionaryIds: ids, expressions: wanted).mapValues { term in
                 // Le sens du livre de mots d'abord : c'est celui qu'il apprend.
                 let book = own[term.expression]
