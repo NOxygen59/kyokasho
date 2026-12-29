@@ -14,6 +14,8 @@ final class MeCabTests: XCTestCase {
 
     func testCSV() {
         XCTAssertEqual(MeCab.csv("a,\"b,c\",d"), ["a", "b,c", "d"])
+        XCTAssertEqual(MeCab.csv("名詞,\"「\"\"」\",,𠮷,*"), ["名詞", "「\"」", "", "𠮷", "*"])
+        XCTAssertEqual(MeCab.csv(""), [""])
     }
 
     /// Un numéro de phrase devient un point, sur autant d'octets.

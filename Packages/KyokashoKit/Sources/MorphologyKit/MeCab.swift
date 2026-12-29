@@ -124,23 +124,25 @@ public final class MeCab: @unchecked Sendable {
         return base.dropLast(2) + (String(end).applyingTransform(.hiraganaToKatakana, reverse: true) ?? "")
     }
 
-    /// Champs du trait UniDic (CSV, guillemets possibles autour d'un champ qui contient une virgule).
+    /// Champs du trait UniDic (CSV, guillemets possibles autour d'un champ qui contient une virgule). Octet par octet : le lire lettre
+    /// par lettre prenait la moitié du temps de tout découpage (mesuré le 29/12/2026 ; 3,7 s à chaque ouverture du Dictionnaire).
     static func csv(_ line: String) -> [String] {
+        let comma = UInt8(ascii: ","), quote = UInt8(ascii: "\"")
         var fields: [String] = []
-        var current = ""
+        var current: [UInt8] = []
         var quoted = false
-        var chars = Array(line)[...]
-        while let c = chars.popFirst() {
-            if c == "\"" {
-                if quoted, chars.first == "\"" { current.append("\""); chars.removeFirst() } else { quoted.toggle() }
-            } else if c == ",", !quoted {
-                fields.append(current)
-                current = ""
+        var bytes = Array(line.utf8)[...]
+        while let byte = bytes.popFirst() {
+            if byte == quote {
+                if quoted, bytes.first == quote { current.append(quote); bytes.removeFirst() } else { quoted.toggle() }
+            } else if byte == comma, !quoted {
+                fields.append(String(decoding: current, as: UTF8.self))
+                current.removeAll(keepingCapacity: true)
             } else {
-                current.append(c)
+                current.append(byte)
             }
         }
-        fields.append(current)
+        fields.append(String(decoding: current, as: UTF8.self))
         return fields
     }
 }

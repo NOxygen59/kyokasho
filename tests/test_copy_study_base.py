@@ -15,13 +15,14 @@ from copy_study_base import copy  # noqa: E402
 
 
 class CopyStudyBaseTests(unittest.TestCase):
-    def make(self, root, books):
+    def make(self, root, books, parts=("pages.json", "lecons.jsonl", "phrases.jsonl")):
         path = Path(root) / "Ma base.zip"
         with zipfile.ZipFile(path, "w") as archive:
             archive.writestr("LISEZ-MOI.md", "x")
             for book in books:
                 archive.writestr(f"livres/{book['id']}/livre.json", json.dumps(book))
-                archive.writestr(f"livres/{book['id']}/phrases.jsonl", "")
+                for part in parts:
+                    archive.writestr(f"livres/{book['id']}/{part}", "")
         return path, hashlib.sha256(path.read_bytes()).hexdigest()
 
     def test_card_lists_the_manuals(self):
@@ -37,6 +38,9 @@ class CopyStudyBaseTests(unittest.TestCase):
             path, digest = self.make(root, [{"id": "a", "title": "A", "level": "N1"}])
             with self.assertRaises(SystemExit):
                 copy(path, "0" * 64, root)
+            path, digest = self.make(root, [{"id": "a", "title": "A", "level": "N1"}], parts=("lecons.jsonl", "phrases.jsonl"))
+            with self.assertRaises(SystemExit):
+                copy(path, digest, root)
             path, digest = self.make(root, [])
             with self.assertRaises(SystemExit):
                 copy(path, digest, root)

@@ -31,6 +31,13 @@ final class ResourceMonitor: ObservableObject {
         var title: String { self == .cpu ? "CPU" : self == .ram ? "RAM" : "FPS" }
         var unit: String { self == .cpu ? "%" : self == .ram ? String(localized: "Mo") : "i/s" }
         func value(_ s: Sample) -> Double { self == .cpu ? s.cpu : self == .ram ? s.ramMB : s.fps }
+        func text(_ s: Sample) -> String {
+            switch self {
+            case .cpu: return String(format: "%.0f %%", s.cpu)
+            case .ram: return String(format: String(localized: "%.0f Mo"), s.ramMB)
+            case .fps: return String(format: "%.0f", s.fps)
+            }
+        }
         /// Gabarit de largeur : le CPU ne dépasse jamais 1000 % (8 cœurs), la RAM 9999 Mo (iPad de 8 Go), le FPS 999.
         var widestValue: String {
             switch self {
@@ -175,7 +182,9 @@ struct ResourceMonitorPanel: View {
     /// Lecteur : la liste garde toujours cette hauteur et défile dedans, pour que le panneau déplié ne grandisse pas
     /// quand des lignes apparaissent (NOxygen59, 18/12/2026 : « une liste déroulante dans la liste déroulante »).
     var fixedActivitiesHeight = false
-    @ObservedObject private var monitor = ResourceMonitor.shared
+    /// Jamais observé ici : le panneau, donc tout l'accueil autour, se recalculait à chaque relevé (140 ms par seconde, app au
+    /// repos, 29/12/2026). Seuls `MonitorValue` et `MonitorChart`, posés dans un cadre qui ne change pas, suivent les mesures.
+    private let monitor = ResourceMonitor.shared
     @AppStorage(ResourceMonitor.shownKey) private var shown = false
     @AppStorage("monitor.detailed") private var detailed = false
     /// La liste « qui prend quoi » se replie seule, graphique gardé (NOxygen59, 18/12/2026). Choix gardé.
@@ -273,11 +282,11 @@ struct ResourceMonitorPanel: View {
         }
         .buttonStyle(.plain)
         if detailed {
-            Chart(monitor.samples) { s in
+            MonitorChart { s in
                 AreaMark(x: .value("t", s.id), y: .value(metric.title, metric.value(s))).foregroundStyle(Atelier.Tint.read.opacity(0.3))
                 LineMark(x: .value("t", s.id), y: .value(metric.title, metric.value(s))).foregroundStyle(Atelier.Tint.read)
             }
-            .chartXAxis(.hidden).chartYAxis { AxisMarks { _ in AxisGridLine() } }
+            .chartYAxis { AxisMarks { _ in AxisGridLine() } }
             .frame(height: 48).padding(.trailing, 8)
             .accessibilityLabel("\(metric.title), 90 dernières secondes")
             .transition(unfoldTransition)
@@ -311,11 +320,7 @@ struct ResourceMonitorPanel: View {
 
     @ViewBuilder
     private func values(stretched: Bool) -> some View {
-        // Avant la première mesure, des tirets aux mêmes places : la capsule ne change pas de largeur à l'arrivée.
-        let s = monitor.last
-        value(.cpu, s.map { String(format: "%.0f %%", $0.cpu) } ?? "–", stretched: stretched)
-        value(.ram, s.map { String(format: String(localized: "%.0f Mo"), $0.ramMB) } ?? "–", stretched: stretched)
-        value(.fps, s.map { String(format: "%.0f", $0.fps) } ?? "–", stretched: stretched)
+        ForEach(ResourceMonitor.Metric.allCases) { value($0, stretched: stretched) }
     }
 
     @ViewBuilder
@@ -340,14 +345,13 @@ struct ResourceMonitorPanel: View {
     }
 
     private var chart: some View {
-        Chart(monitor.samples) { s in
+        MonitorChart { s in
             LineMark(x: .value("t", s.id), y: .value(metric.title, metric.value(s)))
                 .foregroundStyle(Atelier.Tint.read)
                 .interpolationMethod(.monotone)
             AreaMark(x: .value("t", s.id), y: .value(metric.title, metric.value(s)))
                 .foregroundStyle(Atelier.Tint.read.opacity(0.3))
         }
-        .chartXAxis(.hidden)
         .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine(); AxisValueLabel() } }
         .frame(width: fillsWidth ? nil : 260, height: 110)
         .frame(maxWidth: fillsWidth ? .infinity : nil)
@@ -374,13 +378,13 @@ struct ResourceMonitorPanel: View {
 
     /// Valeur de l'en-tête ; en mode détaillé, la toucher choisit la courbe affichée (mesure choisie mise en avant).
     @ViewBuilder
-    private func value(_ m: ResourceMonitor.Metric, _ text: String, stretched: Bool = false) -> some View {
+    private func value(_ m: ResourceMonitor.Metric, stretched: Bool = false) -> some View {
         let label = HStack(spacing: 3) {
             Text(m.title).foregroundStyle(detailed && metric == m ? Atelier.Tint.read : Atelier.textTertiary)
             if stacked || (onArt && detailed) { Spacer(minLength: 4) }
             // Largeur fixe, celle de la plus grande valeur possible (police à chasse fixe) : la barre du lecteur ne
             // bouge plus de gauche à droite quand les chiffres changent (demande de NOxygen59, 08/12/2026).
-            Text(m.widestValue).hidden().overlay(alignment: .trailing) { Text(text) }
+            Text(m.widestValue).hidden().overlay(alignment: .trailing) { MonitorValue(metric: m) }
         }
         .lineLimit(1)
         .fixedSize(horizontal: !stacked && !(onArt && detailed), vertical: true)
@@ -395,6 +399,28 @@ struct ResourceMonitorPanel: View {
         } else {
             label
         }
+    }
+}
+
+/// Chiffre du moniteur, seul à changer chaque seconde. Avant la première mesure, un tiret.
+private struct MonitorValue: View {
+    let metric: ResourceMonitor.Metric
+    @ObservedObject private var monitor = ResourceMonitor.shared
+
+    var body: some View { Text(monitor.last.map(metric.text) ?? "–") }
+}
+
+/// Courbe du moniteur : `Color.clear` donne la place, la courbe se dessine par-dessus sans rien demander à la page.
+private struct MonitorChart<Marks: ChartContent>: View {
+    @ChartContentBuilder let marks: (ResourceMonitor.Sample) -> Marks
+
+    var body: some View { Color.clear.overlay { Live(marks: marks) } }
+
+    private struct Live: View {
+        let marks: (ResourceMonitor.Sample) -> Marks
+        @ObservedObject private var monitor = ResourceMonitor.shared
+
+        var body: some View { Chart(monitor.samples, content: marks).chartXAxis(.hidden) }
     }
 }
 

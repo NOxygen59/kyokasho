@@ -18,6 +18,13 @@ def manuals(archive_path):
     with zipfile.ZipFile(archive_path) as archive:
         names = [name for name in archive.namelist() if PurePosixPath(name).match("livres/*/livre.json")]
         books = [json.loads(archive.read(name)) for name in sorted(names)]
+        # L'app passe sans le dire un manuel sans ses pages : la fiche l'annoncerait, et « Compléter » ne pourrait rien.
+        inside = set(archive.namelist())
+        for name, book in zip(sorted(names), books):
+            folder = name.removesuffix("livre.json")
+            missing = [part for part in ("pages.json", "lecons.jsonl", "phrases.jsonl") if folder + part not in inside]
+            if missing:
+                raise SystemExit(f"Base des manuels incomplète : {book['id'][:8]} sans {', '.join(missing)}")
     if not books:
         raise SystemExit("Base des manuels vide")
     return [{"id": b["id"], "title": b["title"], "level": b["level"], "control": b.get("control", 0)} for b in books]

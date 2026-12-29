@@ -10,10 +10,17 @@ struct ActivityShareSheet: UIViewControllerRepresentable {
     let files: [URL]
     /// Appelé quand une app a pris les fichiers, pas quand la fenêtre est fermée sans choix.
     var onSent: () -> Void = {}
+    var onFailure: (Error) -> Void = { _ in }
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let controller = UIActivityViewController(activityItems: files, applicationActivities: nil)
-        controller.completionWithItemsHandler = { _, isSent, _, _ in if isSent { onSent() } }
+        controller.completionWithItemsHandler = { _, isSent, _, error in
+            // Fenêtre fermée sans choix : ni envoi, ni erreur.
+            if let error {
+                Diagnostics.failure("export_partage", zone: .export, error: error, documentId: nil)
+                onFailure(error)
+            } else if isSent { onSent() }
+        }
         return controller
     }
 

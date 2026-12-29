@@ -31,7 +31,7 @@ struct ExportWindow: View {
                 Text("Exporter").font(Atelier.display(22)).foregroundStyle(Atelier.textPrimary).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { dismiss() } label: { Image(systemName: "xmark").font(Atelier.font(18, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
-                    .buttonStyle(.plain).foregroundStyle(Atelier.textPrimary).accessibilityLabel("Fermer")
+                    .buttonStyle(.plain).foregroundStyle(Atelier.textPrimary).accessibilityLabel("Fermer").disabled(isCopying)
             }
             .padding(.leading, 26).padding(.trailing, 14).padding(.vertical, 8)
             Rectangle().fill(AppStyle.current.edgeColor).frame(height: Atelier.border(1))
@@ -43,7 +43,7 @@ struct ExportWindow: View {
                 HStack(spacing: 12) {
                     Spacer(minLength: 0)
                     if isKept { Button("OK") { dismiss() }.buttonStyle(WindowButtonStyle()).fixedSize() } else {
-                        Button("Annuler") { dismiss() }.buttonStyle(WindowButtonStyle(isCancel: true)).fixedSize()
+                        Button("Annuler") { dismiss() }.buttonStyle(WindowButtonStyle(isCancel: true)).fixedSize().disabled(isCopying)
                         Button("Exporter", action: export).buttonStyle(WindowButtonStyle()).fixedSize().disabled(isCopying)
                     }
                 }
@@ -52,8 +52,10 @@ struct ExportWindow: View {
             .padding(26)
         }
         .frame(width: 600).layerPanel()
+        // Fermée pendant la copie, la fenêtre laissait l'appelant effacer le fichier à copier, et l'échec ne se voyait pas.
+        .appDismissDisabled(isCopying)
         .systemSheet(isPresented: $isSending, onDismiss: { isBack = true }) {
-            ActivityShareSheet(files: files) { isSent = true }
+            ActivityShareSheet(files: files, onSent: { isSent = true }, onFailure: { failure = String(localized: "Le fichier n'a pas pu être envoyé : \($0.localizedDescription)") })
         }
         .onChange(of: isSent && isBack) { if $0 { dismiss() } }
     }

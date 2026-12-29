@@ -16,6 +16,8 @@ import SwiftUI
     fileprivate var action: (() -> Void)?
     /// Vrai : toucher à côté ne ferme pas.
     fileprivate var isLocked = false
+    /// Une fermeture reste à finir (`LayerPresenter.closed`) : elle ne se fait jamais deux fois.
+    fileprivate var isOwed = false
 
     func callAsFunction(then action: (() -> Void)? = nil) {
         guard isShown else { return } // un deuxième toucher pendant la fermeture ne compte pas
@@ -164,6 +166,11 @@ struct LayerPresenter<Window: View>: ViewModifier {
                     .onAppear { LayerStack.shared.count += 1 }.onDisappear { LayerStack.shared.count -= 1 }
             }
             .onAppear { if isPresented, !isAnchored { open() } }
+            .onChange(of: closer.isShown) { isShown in
+                // SwiftUI oublie `onDismiss` quand une autre fenêtre est demandée au même instant (un message d'erreur, par exemple) :
+                // l'appelant se croyait encore ouvert, et la fenêtre ne s'ouvrait plus jusqu'au redémarrage (relecture Opus, 29/12/2026).
+                if !isShown { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if !closer.isShown { closed() } } }
+            }
             .onChange(of: isPresented) { isAsked in
                 if isAsked {
                     if !isAnchored { open() }
@@ -176,12 +183,16 @@ struct LayerPresenter<Window: View>: ViewModifier {
 
     private func open() {
         guard !closer.isShown else { return }
+        closer.isLocked = false
+        closer.isOwed = true
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) { closer.isShown = true }
     }
 
     private func closed() {
+        guard closer.isOwed else { return }
+        closer.isOwed = closer.isShown // déjà rouverte : sa prochaine fermeture compte aussi
         let action = closer.action, wasWithdrawn = isWithdrawn
         closer.action = nil
         isWithdrawn = false
@@ -343,12 +354,10 @@ private struct QuestionWindow<Actions: View, Message: View>: View {
     var body: some View {
         LayerStage(onOutside: isChoice ? { closer?() } : nil) {
             VStack(alignment: .leading, spacing: 0) {
-                title.font(Atelier.display(22)).foregroundStyle(Atelier.textPrimary).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                if Message.self != EmptyView.self {
-                    ViewThatFits(in: .vertical) {
-                        text
-                        ScrollView { text }
-                    }
+                // Le titre reprend parfois celui d'un livre, sans limite : il défile avec le message, jamais les boutons.
+                ViewThatFits(in: .vertical) {
+                    text
+                    ScrollView { text }
                 }
                 QuestionLayout(needsCancel: isChoice) {
                     actions.buttonStyle(QuestionButtonStyle(closer: closer)).textFieldStyle(QuestionFieldStyle())
@@ -362,8 +371,13 @@ private struct QuestionWindow<Actions: View, Message: View>: View {
     }
 
     private var text: some View {
-        message.font(Atelier.font(16)).foregroundStyle(Atelier.textSecondary).fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
+        VStack(alignment: .leading, spacing: 10) {
+            title.font(Atelier.display(22)).foregroundStyle(Atelier.textPrimary).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            if Message.self != EmptyView.self {
+                message.font(Atelier.font(16)).foregroundStyle(Atelier.textSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

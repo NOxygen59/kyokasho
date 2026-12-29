@@ -7,22 +7,34 @@ import Foundation
 ///
 /// Rien n'y est jamais remplacé ni effacé par l'app. Ce dossier n'est pas dans la bibliothèque : une sauvegarde ne le prend pas.
 public enum ExportFolder {
-    /// Copie `files` dans `folder`, créé au besoin ; un nom déjà pris reçoit un numéro. Une copie qui échoue retire celles de cet appel.
+    /// Copie `files` dans `folder`, créé au besoin ; un nom déjà pris reçoit un numéro. Tout est copié à côté, puis déplacé d'un coup :
+    /// une copie interrompue ne laisse rien à moitié, et un fichier arrivé entre-temps sous le même nom n'est jamais touché.
     @discardableResult
     public static func keep(_ files: [URL], in folder: URL) throws -> [URL] {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let staging = FileManager.default.temporaryDirectory.appendingPathComponent("garder-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: staging) } // reste, sinon, dans les fichiers temporaires qu'iPadOS efface
+        let copies = files.indices.map { staging.appendingPathComponent("\($0)") }
+        for (file, copy) in zip(files, copies) { try FileManager.default.copyItem(at: file, to: copy) }
         var kept: [URL] = []
         do {
-            for file in files {
-                let copy = freeURL(for: file.lastPathComponent, in: folder)
-                kept.append(copy)
-                try FileManager.default.copyItem(at: file, to: copy)
-            }
+            for (file, copy) in zip(files, copies) { kept.append(try move(copy, named: file.lastPathComponent, to: folder)) }
         } catch {
             for copy in kept { try? FileManager.default.removeItem(at: copy) }
             throw error
         }
         return kept
+    }
+
+    private static func move(_ copy: URL, named name: String, to folder: URL) throws -> URL {
+        while true {
+            let free = freeURL(for: name, in: folder)
+            do {
+                try FileManager.default.moveItem(at: copy, to: free)
+                return free
+            } catch CocoaError.fileWriteFileExists {} // nom pris à l'instant : le suivant
+        }
     }
 
     private static func freeURL(for name: String, in folder: URL) -> URL {

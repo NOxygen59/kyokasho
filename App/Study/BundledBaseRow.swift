@@ -13,7 +13,7 @@ struct BundledBaseRow: View {
     @State private var failure: String?
 
     var body: some View {
-        if let state = library.bundledState, isFull || state == .new || state == .newer {
+        if let state = library.bundledState, isFull || state == .new || state == .newer || failure != nil {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("Base fournie avec l'app").font(Atelier.display(isFull ? 20 : 16)).foregroundStyle(Atelier.textPrimary)

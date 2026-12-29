@@ -297,6 +297,7 @@ private struct LongPress: ViewModifier {
     let isEnabled: Bool
     let action: () -> Void
     @State private var id = UUID()
+    @State private var isHovered = false
 
     func body(content: Content) -> some View {
         content
@@ -305,7 +306,9 @@ private struct LongPress: ViewModifier {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                 action()
             }, including: isEnabled ? .all : .subviews)
-            .onHover { if $0, isEnabled { SecondaryClick.shared.enter(id, action) } else { SecondaryClick.shared.leave(id) } }
+            .onHover { isHovered = $0 }
+            // La sélection peut commencer ou finir sans que le pointeur quitte la vue.
+            .onChange(of: isHovered && isEnabled) { if $0 { SecondaryClick.shared.enter(id, action) } else { SecondaryClick.shared.leave(id) } }
             .onDisappear { SecondaryClick.shared.leave(id) }
     }
 }

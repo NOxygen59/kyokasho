@@ -117,4 +117,4 @@ Détail au § 2 de la feuille de route.
   compilation iOS générique, contrôle documentaire ; résumé daté `build/verif/RESUME-<date>.md`, sort en erreur si une
   étape échoue). Détail : [`docs/TESTS.md`](docs/TESTS.md).
 - Contrôle documentaire (léger) : `python3 scripts/check_documentation.py`
-- `.tipa` : `./build_ipa.sh` → `dist/Kyokasho-<version>.tipa`
+- `.tipa` : `./build_ipa.sh` → `dist/Kyokasho-<version>-privee.tipa` (avec la base des manuels : ne se publie jamais ; `KYOKASHO_PUBLIC=1` pour un paquet publiable)

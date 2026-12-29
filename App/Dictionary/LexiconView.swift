@@ -250,11 +250,7 @@ struct LexiconView: View {
     }
 
     /// Change quand la liste des dictionnaires consultés change : mêmes identifiants, même nombre de termes.
-    private var reloadKey: String {
-        let active = dictionaryModel.activeTermDictionaryIds
-        return dictionaryModel.dictionaries.filter { active.contains($0.id ?? -1) }
-            .map { "\($0.id ?? 0):\($0.termCount):\($0.revision)" }.joined(separator: ",")
-    }
+    private var reloadKey: String { NotebookModel.contents(of: dictionaryModel) }
 
     private var updating: Bool { dictionaryModel.importState != nil || catalog.working != nil }
 

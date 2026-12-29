@@ -164,7 +164,8 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.
-    public static func notes(for version: String) -> ReleaseNotes? { all.first { $0.version == version } }
+    /// Sans lire l'historique pour la version en cours : traduire toutes ses lignes prenait 0,2 s à chaque lancement.
+    public static func notes(for version: String) -> ReleaseNotes? { version == current.version ? current : all.first { $0.version == version } }
 }
 
 /// Que montrer au lancement.

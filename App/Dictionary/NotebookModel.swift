@@ -37,6 +37,30 @@ final class NotebookModel: ObservableObject {
     private var reopening: String?
     private var database: DictionaryDatabase?
 
+    /// Dernier rangement, gardé pour rouvrir le Dictionnaire sans tout relire tant que rien n'a changé (le refaire prenait la moitié de
+    /// l'attente, et relire les livres plusieurs secondes de calcul). Une vingtaine de Mo, rendus quand l'iPad manque de mémoire.
+    @MainActor private final class Kept {
+        /// Dictionnaires actifs (``contents(of:)``) et mots étoilés dont vient `index`.
+        let source: [String]
+        let index: NotebookIndex
+        /// Empreinte des textes des livres, et rangs de leurs mots.
+        var books: (texts: Int, words: Set<Int32>)?
+
+        init(source: [String], index: NotebookIndex) { self.source = source; self.index = index }
+    }
+    private static var kept: Kept?
+    private static let memoryWarning = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
+                                                                              object: nil, queue: .main) { _ in
+        MainActor.assumeIsolated { kept = nil }
+    }
+
+    /// Ce que valent les dictionnaires actifs : change dès que l'un d'eux est ajouté, retiré, coupé ou mis à jour.
+    static func contents(of dictionary: DictionaryModel) -> String {
+        let active = dictionary.activeTermDictionaryIds
+        return dictionary.dictionaries.filter { active.contains($0.id ?? -1) }
+            .map { "\($0.id ?? 0):\($0.termCount):\($0.revision)" }.joined(separator: ",")
+    }
+
     /// Mots à montrer, et pages pour les montrer.
     var count: Int { list?.count ?? index?.count ?? 0 }
     var pageCount: Int { max(1, (count + perPage - 1) / perPage) }
@@ -50,27 +74,36 @@ final class NotebookModel: ObservableObject {
     func open(_ dictionary: DictionaryModel, app: AppModel) async {
         guard let database = dictionary.database else { return }
         self.database = database
-        let ids = dictionary.activeTermDictionaryIds
+        let ids = dictionary.activeTermDictionaryIds, contents = Self.contents(of: dictionary)
         let journey = DiagnosticJourney(.dictionnaire, "cahier_ouverture")
         failure = nil
-        let kept: String?
+        let place: String?, arranged: Kept
         do {
-            var saved: [(expression: String, reading: String)], index: NotebookIndex
+            var saved: [(expression: String, reading: String)], found: Kept
             repeat {
                 saved = Self.starredWords(dictionary)
-                let work = Task.detached(priority: .userInitiated) { [saved] in try database.notebookIndex(dictionaryIds: ids, starred: saved) }
-                index = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
-                try Task.checkCancellation()
+                let source = [contents] + saved.map { $0.expression + "\u{1}" + $0.reading }
+                if let kept = Self.kept, kept.source == source {
+                    found = kept
+                } else {
+                    let work = Task.detached(priority: .userInitiated) { [saved] in try database.notebookIndex(dictionaryIds: ids, starred: saved) }
+                    let index = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+                    try Task.checkCancellation()
+                    _ = Self.memoryWarning
+                    found = Kept(source: source, index: index)
+                    Self.kept = found
+                }
                 // Nom propre étoilé pendant ce temps : il manquerait au cahier. Un tour de plus l'y met.
-            } while Self.starredWords(dictionary).contains { word in !saved.contains { $0 == word } && index.words([word]).isEmpty }
-            kept = self.index == nil ? UserDefaults.standard.string(forKey: "notebook.reading") : sheets[page]?.first?.reading
-            self.index = index
+            } while Self.starredWords(dictionary).contains { word in !saved.contains { $0 == word } && found.index.words([word]).isEmpty }
+            place = self.index == nil ? UserDefaults.standard.string(forKey: "notebook.reading") : sheets[page]?.first?.reading
+            arranged = found
+            index = found.index
             inBooks = nil
             readStarred(dictionary)
-            if scope == .common, index.common.isEmpty { scope = .all }
+            if scope == .common, found.index.common.isEmpty { scope = .all }
             arrange()
-            if let kept { go(to: kept) }
-            reopening = kept
+            if let place { go(to: place) }
+            reopening = place
             journey.succeed("cahier_ouverture")
         } catch is CancellationError {
             journey.cancel("cahier_ouverture")
@@ -80,7 +113,7 @@ final class NotebookModel: ObservableObject {
             failure = error.localizedDescription
             return
         }
-        await readBooks(app)
+        await readBooks(app, arranged)
         // Ouverture remplacée pendant la lecture des livres : c'est la suivante qui range.
         guard scope == .mine, !Task.isCancelled else { return }
         // Jusqu'ici, seules les étoiles étaient là : la dernière page se retrouve maintenant, sauf si l'on est allé ailleurs.
@@ -97,8 +130,8 @@ final class NotebookModel: ObservableObject {
     }
 
     /// Mots des livres : la lecture IA de chaque page, ou à défaut son OCR, découpés par MeCab (« 塗って » compte pour 塗る).
-    private func readBooks(_ app: AppModel) async {
-        guard let index else { return }
+    private func readBooks(_ app: AppModel, _ arranged: Kept) async {
+        let index = arranged.index
         // Lexique ouvert dès le lancement : MeCab se charge encore, ses mots ne manquent pas pour autant.
         // Trente secondes au plus : une installation annulée laisse ses fichiers sans jamais les charger.
         for _ in 0..<150 where MorphologyService.shared.mecab == nil && MorphologyService.shared.state == .absent && UniDic.isInstalled(at: MorphologyService.directory) {
@@ -108,24 +141,33 @@ final class NotebookModel: ObservableObject {
         let trashed = app.trashedDocumentIds
         let documents = app.documents.filter { !trashed.contains($0.id) }.map { (id: $0.id, pages: $0.pageCount) }
         let database = app.database
-        let work = Task.detached(priority: .utility) { () throws -> [Int32] in
-            var seen: Set<String> = []
-            var words: [(expression: String, reading: String)] = []
+        let known = arranged.books
+        let work = Task.detached(priority: .utility) { () throws -> (texts: Int, words: Set<Int32>) in
+            var texts: [String] = []
             for document in documents {
                 let scanned = Self.scannedText(document.id, database)
                 for page in 0..<document.pages {
                     try Task.checkCancellation()
                     guard let text = DocumentAITextStore.read(documentId: document.id, reader: ModelSpec.ovisocr2.id, page: page) ?? scanned[page] else { continue }
-                    for word in PageWordCandidates.words(mecab.tokens(text)) where seen.insert(word.expression + "\u{1}" + word.readingHint).inserted {
-                        words.append((word.expression, word.readingHint))
-                    }
+                    texts.append(text)
                 }
             }
-            return index.words(writtenAs: words)
+            // Mêmes pages qu'à la dernière ouverture : leurs mots aussi.
+            if let known, known.texts == texts.hashValue { return known }
+            var seen: Set<String> = []
+            var words: [(expression: String, reading: String)] = []
+            for text in texts {
+                try Task.checkCancellation()
+                for word in PageWordCandidates.words(mecab.tokens(text)) where seen.insert(word.expression + "\u{1}" + word.readingHint).inserted {
+                    words.append((word.expression, word.readingHint))
+                }
+            }
+            return (texts.hashValue, Set(index.words(writtenAs: words)))
         }
         guard let found = try? await withTaskCancellationHandler(operation: { try await work.value }, onCancel: { work.cancel() }) else { return } // seule erreur : l'annulation
         guard !Task.isCancelled else { return }
-        inBooks = Set(found)
+        arranged.books = found
+        inBooks = found.words
     }
 
     /// Texte OCR des pages d'un livre, au moteur préféré de la recherche. `text` : comment l'écrire (lignes, ou paragraphes).
@@ -245,18 +287,20 @@ final class NotebookModel: ObservableObject {
         return (index.letter(of: word), index.tab(of: word))
     }
 
-    /// Lit la page visible et ses voisines : une feuille qui tourne montre déjà ses mots.
+    /// Lit les pages ouvertes, puis leurs voisines : une feuille qui tourne montre déjà ses mots. Chaque groupe s'annonce en une
+    /// fois : toute annonce refait les feuilles affichées.
     func loadAround() async {
         guard let index, let database else { return }
-        let epoch = epoch, center = page
-        for target in [center, center + 1, center + 2, center + 3, center - 1, center - 2] where target >= 0 && target < pageCount && sheets[target] == nil {
-            let words = (target * perPage..<min(count, (target + 1) * perPage)).compactMap(word(at:))
-            let languages = Self.languages
+        let epoch = epoch, center = page, languages = Self.languages
+        for group in [Array(center..<center + step), [center + 2, center + 3, center - 1, center - 2, center + 1]] {
+            let wanted = group.filter { $0 >= 0 && $0 < pageCount && sheets[$0] == nil }
+            guard !wanted.isEmpty else { continue }
+            let words = wanted.map { page in (page * perPage..<min(count, (page + 1) * perPage)).compactMap(word(at:)) }
             do {
-                let work = Task.detached(priority: .userInitiated) { try database.notebookWords(words, in: index, languages: languages) }
+                let work = Task.detached(priority: .userInitiated) { try words.map { try database.notebookWords($0, in: index, languages: languages) } }
                 let found = try await work.value
                 guard epoch == self.epoch, !Task.isCancelled else { return }
-                sheets[target] = found
+                sheets = sheets.filter { abs($0.key - center) <= 8 }.merging(zip(wanted, found)) { $1 }
             } catch {
                 Diagnostics.failure("cahier_page_lecture", zone: .dictionnaire, error: error, documentId: nil, once: true)
                 guard epoch == self.epoch else { return }
@@ -264,7 +308,6 @@ final class NotebookModel: ObservableObject {
                 return
             }
         }
-        sheets = sheets.filter { abs($0.key - center) <= 8 }
         remember()
     }
 

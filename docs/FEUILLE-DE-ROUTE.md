@@ -187,7 +187,7 @@ s'il y en a, sinon l'étape suivante non cochée (§ 7 bis puis § 8). Pas de si
 - Sorties filtrées :
   - tests : `cd Packages/KyokashoKit && swift test 2>&1 | grep -E ': error|error:|with [1-9][0-9]* failure' | head -5`
   - app : `xcodegen generate -q && xcodebuild -project Kyokasho.xcodeproj -scheme Kyokasho -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E ' error:|BUILD' | sort -u | head -20`
-  - `.tipa` : `./build_ipa.sh 2>&1 | grep -E 'OK|error' | tail -2` → `dist/Kyokasho-<version>.tipa`
+  - `.tipa` : `./build_ipa.sh 2>&1 | grep -E 'OK|error' | tail -2` → `dist/Kyokasho-<version>-privee.tipa` (ne se publie jamais ; `KYOKASHO_PUBLIC=1` pour un paquet publiable)
 - Visuel : rendu d'essai sur Mac (petit script Swift hors dépôt qui écrit un PNG, puis le regarder). Ex. la mise en
   page IA et les fonds des thèmes ont été vérifiés ainsi.
 - Gros chantier : **faire relire le diff** (deuxième passe critique, ou un autre agent) avant commit : à chaque fois
