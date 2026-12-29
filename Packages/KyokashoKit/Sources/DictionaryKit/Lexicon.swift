@@ -300,7 +300,8 @@ extension DictionaryDatabase {
         }
         let senses = ordered.compactMap { row -> LexiconSense? in
             // Le sens seul : l'étiquette « n », les synonymes et les exemples d'un dictionnaire se collaient devant.
-            let full = JapaneseExplanation.senses(row.glossary).joined(separator: " ; ")
+            // Le JSON lu est rendu mot par mot : sur dix mille mots, il s'entassait jusqu'à 500 Mo avant la fin.
+            let full = autoreleasepool { JapaneseExplanation.senses(row.glossary).joined(separator: " ; ") }
             // Glossaire vide ou `"null"` : pas de sens, mais le mot reste (une autre source peut en donner).
             guard !full.isEmpty else { return nil }
             let title = titles[row.dictionaryId] ?? ""

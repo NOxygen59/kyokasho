@@ -154,7 +154,8 @@ final class StudyLibrary: ObservableObject {
         let task = enqueue {
             self.readProgress()
             await self.finishMoves()
-            await self.readFolder()
+            let unreadable = await self.readFolder()
+            if let unreadable { journey.fail("etude_ouverture", unreadable); return }
             // Chaque livre illisible a déjà sa ligne `etude_livre_lecture`.
             journey.succeed("etude_ouverture", counts: [DiagnosticCount("livres", self.shelf.books.count), DiagnosticCount("illisibles", self.damaged.count)])
         }
@@ -189,7 +190,9 @@ final class StudyLibrary: ObservableObject {
         try Self.folder.save(progress)
     }
 
-    private func readFolder() async {
+    /// L'erreur rendue : le dossier du kit ne se lit pas, donc aucun livre.
+    @discardableResult
+    private func readFolder() async -> Error? {
         typealias Read = (shelf: Shelf, damaged: [(String, Error)])
         let read = await Task.detached(priority: .userInitiated) { () -> Read in
             var out: Read = (Shelf(), [])
@@ -212,11 +215,13 @@ final class StudyLibrary: ObservableObject {
         do {
             attempts = try Self.folder.attempts { Diagnostics.failure("etude_examens_lecture", zone: .revision, error: $0, documentId: nil, once: true) }
         } catch { Diagnostics.failure("etude_examens_lecture", zone: .revision, error: error, documentId: nil, once: true) }
-        guard !isDraftUnsaved else { return }
-        do { draft = try Self.folder.draft() } catch {
-            damaged.insert(Self.draftFile)
-            Diagnostics.failure("etude_examens_lecture", zone: .revision, error: error, documentId: nil, once: true)
+        if !isDraftUnsaved {
+            do { draft = try Self.folder.draft() } catch {
+                damaged.insert(Self.draftFile)
+                Diagnostics.failure("etude_examens_lecture", zone: .revision, error: error, documentId: nil, once: true)
+            }
         }
+        return read.damaged.first { $0.0.isEmpty }?.1
     }
 
     private func rebuild(_ shelf: Shelf) async { self.shelf = await Task.detached(priority: .userInitiated) { shelf.rebuilt() }.value }
@@ -404,22 +409,25 @@ final class StudyLibrary: ObservableObject {
     /// `origin` : la leçon montrée d'office n'est pas dans le chemin ; sans elle, pas de bouton pour y revenir.
     func go(to place: StudyPlace, fresh: Bool = false, from origin: StudyPlace? = nil) {
         screen = .study
-        let before = path.last
+        opening?.journey.cancel("etude_lecon")
+        opening = nil
         if fresh { path = [] } else if path.isEmpty, let origin { path = [origin] }
         if path.last != place { path.append(place) }
         guard case .item(let id) = place, let item = item(id) else { return }
-        if before != place {
-            opening?.cancel("etude_lecon")
-            opening = DiagnosticJourney(.revision, "etude_lecon")
-        }
+        if visible != place { opening = (place, DiagnosticJourney(.revision, "etude_lecon")) }
         open(item)
     }
 
     /// Leçon demandée, pas encore affichée : du toucher à la page dessinée.
-    private var opening: DiagnosticJourney?
+    private var opening: (place: StudyPlace, journey: DiagnosticJourney)?
+    /// Dernière fiche affichée. La leçon proposée d'office l'est sans être dans le chemin : la toucher n'ouvre rien.
+    private var visible: StudyPlace?
 
-    func shown() {
-        opening?.succeed("etude_lecon")
+    func shown(_ place: StudyPlace?) {
+        visible = place
+        if let opening {
+            if opening.place == place { opening.journey.succeed("etude_lecon") } else { opening.journey.cancel("etude_lecon") }
+        }
         opening = nil
     }
 

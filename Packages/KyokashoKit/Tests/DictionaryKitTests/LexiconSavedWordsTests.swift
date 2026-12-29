@@ -83,4 +83,27 @@ final class LexiconSavedWordsTests: XCTestCase {
         XCTAssertEqual(try db.lexiconWords(dictionaryIds: [a], expressions: [("上手", "")])["上手"]?.senses.isEmpty, false)
         XCTAssertTrue(try db.lexiconWords(dictionaryIds: [], expressions: [("床", "")]).isEmpty)
     }
+
+    /// Dix mille mots de leçon portaient l'app à 650 Mo : le JSON de chaque définition attendait la fin de la lecture.
+    func testReadingManyWordsGivesTheirMemoryBack() throws {
+        let sense = #"{"type":"structured-content","content":{"tag":"ol","data":{"content":"glosses"},"content":[{"tag":"li","content":"sens"}]}}"#
+        let glossary = "[" + Array(repeating: sense, count: 60).joined(separator: ",") + "]"
+        let words = (0..<1_500).map { "語\($0)" }
+        let a = try dictionary("A", terms: words.map { ($0, "ご", glossary) })
+        let before = Self.footprint()
+        let found = try db.lexiconWords(dictionaryIds: [a], expressions: words.map { ($0, "") })
+        let grown = (Self.footprint() - before) / 1_048_576
+        XCTAssertEqual(found.count, words.count)
+        XCTAssertLessThan(grown, 60, "mémoire gardée pendant la lecture, en Mo")
+    }
+
+    private static func footprint() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let status = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        XCTAssertEqual(status, KERN_SUCCESS)
+        return Int(info.phys_footprint)
+    }
 }
