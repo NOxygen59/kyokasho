@@ -138,9 +138,9 @@ public struct StudyBook: Codable, Identifiable, Sendable {
     public let level: String
     /// Mise en page reconnue ; `nil` : inconnue, aucune leçon n'est devinée.
     public var layout: String?
-    public let version: Int
+    public internal(set) var version: Int
     /// Faux : lu sans l'analyseur japonais, donc sans mots ; à relire quand il sera là.
-    public let hasWords: Bool
+    public internal(set) var hasWords: Bool
     /// Empreinte du texte de chaque page lue, pour ne relire que si une page change.
     public var pages: [Int: String]
     public var lessons: [StudyLesson]
@@ -250,46 +250,37 @@ public extension StudyBook {
         return book
     }
 
-    /// Une relecture, avec ce que les pages absentes avaient donné avant elle : retirées du document, ou plus lisibles.
-    /// `old` : la lecture d'avant, passée par `following`. Relue, une leçon peut avoir renuméroté ses phrases : c'est le texte qui dit
-    /// ce qui est déjà là.
-    func keeping(missingFrom old: StudyBook, _ choices: StudyChoices) -> StudyBook {
-        func isMissing(_ page: Int) -> Bool { page < 0 || pages[page] == nil }
-        // Les pages retirées des deux lectures ne se confondent pas.
-        let last = min(pages.keys.min() ?? 0, 0)
-        func mark(_ page: Int) -> Int { page < 0 ? page + last : page }
-        func free(_ id: String, _ taken: Set<String>, _ mark: String) -> String {
-            taken.contains(id) ? (2...).lazy.map { "\(id)\(mark)\($0)" }.first { !taken.contains($0) }! : id
-        }
-        var book = self
-        for (page, text) in old.pages where page < 0 { book.pages[mark(page)] = text }
-        var homes: [String: String] = [:], ids = Set(lessons.map(\.id))
-        let owners = Set(old.sentences.filter { isMissing($0.page) }.map(\.lesson) + old.entries.filter { isMissing($0.page) }.map(\.lesson))
-        for var lesson in old.lessons where isMissing(lesson.page) || owners.contains(lesson.id) {
-            if let here = lessons.first(where: { $0.title == lesson.title && (isMissing(lesson.page) ? $0.meaning == lesson.meaning : $0.page == lesson.page) }) {
-                homes[lesson.id] = here.id
-            } else {
-                let id = free(lesson.id, ids, "-")
-                homes[lesson.id] = id
-                ids.insert(id)
-                (lesson.id, lesson.page) = (id, mark(lesson.page))
+    /// Le livre après une relecture. Toutes ses pages sont là : la relecture le remplace. Sinon il reste tel quel, avec ses numéros, car
+    /// le lecteur ne voit plus le titre d'une leçon dont la page est partie ; les leçons et les mots des pages nouvelles s'y ajoutent.
+    /// shortcut: une page corrigée après un retrait ne change plus une leçon déjà connue ; « Ma base » la corrige.
+    func renewed(by read: StudyBook, count: Int? = nil) -> StudyBook {
+        let now = read.present
+        var book = following(pages: now, count: count)
+        let places = book.lessons.map(\.page) + book.sentences.map(\.page) + book.entries.map(\.page)
+        guard places.contains(where: { now[$0] == nil }) || read.lessons.isEmpty && !lessons.isEmpty else { return read }
+        (book.title, book.version, book.hasWords) = (read.title, read.version, read.hasWords)
+        guard read.layout == layout else { return book }
+        let known = Set(pages.values), fresh = Set(now.filter { !known.contains($0.value) }.keys), words = Set(entries.map(\.id))
+        let added = read.entries.filter { fresh.contains($0.page) && !words.contains($0.id) }, examples = Set(added.map(\.sentence)), parts = Set(added.map(\.lesson))
+        var ids = Set(lessons.map(\.id))
+        for var lesson in read.lessons {
+            let here = book.lessons.first { $0.title == lesson.title && (isWordList || $0.meaning == lesson.meaning) }
+            guard isWordList ? parts.contains(lesson.id) : here == nil && fresh.contains(lesson.page) else { continue }
+            let old = lesson.id
+            if let here { lesson = here } else {
+                if ids.contains(old) { lesson.id = (2...).lazy.map { "\(old)-\($0)" }.first { !ids.contains($0) }! }
+                ids.insert(lesson.id)
                 book.lessons.append(lesson)
             }
-        }
-        let words = Set(entries.map(\.id)), texts = Dictionary(grouping: sentences, by: \.lesson).mapValues { Set($0.map(\.ja)) }
-        var numbers = Set(sentences.map(\.id))
-        for var entry in old.entries where isMissing(entry.page) && !words.contains(entry.id) {
-            (entry.lesson, entry.page) = (homes[entry.lesson] ?? entry.lesson, mark(entry.page))
-            book.entries.append(entry)
-        }
-        for var sentence in old.sentences where isMissing(sentence.page) {
-            let home = homes[sentence.lesson] ?? sentence.lesson, there = texts[home] ?? []
-            // La phrase d'un mot porte son numéro : elle suit son mot, relu ou gardé.
-            guard !there.contains(sentence.ja), !there.contains(choices.corrected[sentence.id]?.original ?? sentence.ja),
-                  !isWordList || !numbers.contains(sentence.id) else { continue }
-            (sentence.lesson, sentence.id, sentence.page) = (home, free(sentence.id, numbers, "-"), mark(sentence.page))
-            numbers.insert(sentence.id)
-            book.sentences.append(sentence)
+            for var entry in added where entry.lesson == old {
+                entry.lesson = lesson.id
+                book.entries.append(entry)
+            }
+            for var sentence in read.sentences where sentence.lesson == old && (isWordList ? examples.contains(sentence.id) : fresh.contains(sentence.page)) {
+                sentence.lesson = lesson.id
+                if !isWordList { sentence.id = lesson.id + sentence.id.dropFirst(old.count) }
+                book.sentences.append(sentence)
+            }
         }
         return book
     }

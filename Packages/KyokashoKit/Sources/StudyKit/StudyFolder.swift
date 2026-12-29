@@ -154,8 +154,8 @@ public struct StudyFolder: Sendable {
 
     /// Deux lectures d'un même livre : la mieux contrôlée reste, avec les choix des deux, qui suivent le texte de leurs phrases.
     private func joined(_ mine: Version, _ other: Version, _ correcting: Correcting) -> Version {
-        let followed = other.book.following(pages: mine.book.present)
-        var book = other.book.control > mine.book.control ? followed : mine.book.control > 0 ? mine.book : mine.book.keeping(missingFrom: followed, other.choices)
+        var book = other.book.control > mine.book.control ? other.book.following(pages: mine.book.present)
+            : mine.book.control > 0 ? mine.book : other.book.renewed(by: mine.book)
         book.id = mine.book.id
         book.french = mine.book.french.merging(other.book.french) { _, new in new } // une base refaite sur le Mac apporte ses corrections
         var choices = mine.choices.following(mine.book, to: book)

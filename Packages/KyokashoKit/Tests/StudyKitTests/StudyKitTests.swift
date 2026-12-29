@@ -481,6 +481,42 @@ final class StudyKitTests: XCTestCase {
         try folder.move(from: "absent", to: "nouveau")
     }
 
+    /// Un livre lu par l'app, dont des pages sont retirées : ce qu'il a donné ne bouge plus, et une page nouvelle s'y ajoute.
+    func testRemovedPagesTakeNothingFromTheBase() throws {
+        func lesson(_ id: String, _ page: Int, _ meaning: String) -> StudyLesson { StudyLesson(id: id, number: 1, title: "T", reading: "", page: page, meaning: meaning, forms: [], notes: []) }
+        func sentence(_ id: String, _ page: Int, _ ja: String) -> StudySentence { StudySentence(id: id, lesson: id.hasPrefix("mot#") ? "T" : String(id.split(separator: "#")[0]), page: page, ja: ja, reading: "", translation: "", state: .sure) }
+        func book(_ pages: [Int: String], _ lessons: [StudyLesson], _ sentences: [StudySentence], layout: String? = "x") -> StudyBook {
+            StudyBook(id: "livre", title: "T", level: "N5", layout: layout, version: 1, hasWords: true, pages: pages, lessons: lessons, sentences: sentences)
+        }
+        // La leçon « b » continue sur la page « c » : sans la page « b », le lecteur donne sa suite à « a », et peut reprendre son nom.
+        let whole = book([0: "a", 1: "b", 2: "c"], [lesson("T", 0, "a"), lesson("T-2", 1, "b")], [sentence("T#1", 0, "鳥"), sentence("T-2#1", 1, "猫"), sentence("T-2#2", 2, "虫")])
+        let less = whole.renewed(by: book([0: "a", 1: "c"], [lesson("T", 0, "a")], [sentence("T#1", 0, "鳥"), sentence("T#2", 1, "虫")]), count: 2)
+        XCTAssertEqual(less.sentences.map(\.id), ["T#1", "T-2#1", "T-2#2"])
+        XCTAssertEqual(less.sentences.map(\.page), [0, -1, 1])
+        XCTAssertEqual(less.lessons.map(\.meaning), ["a", "b"])
+        // Une page nouvelle : sa leçon s'ajoute sous un nom libre, une seule fois. Une page connue, lue autrement, n'ajoute rien.
+        let more = book([0: "a", 1: "c", 2: "d"], [lesson("T", 0, "A"), lesson("T-2", 2, "d")], [sentence("T#1", 0, "鳥"), sentence("T#2", 1, "虫"), sentence("T-2#1", 2, "犬")])
+        let grown = less.renewed(by: more, count: 3)
+        XCTAssertEqual(grown.sentences.map(\.id), ["T#1", "T-2#1", "T-2#2", "T-2-2#1"])
+        XCTAssertEqual(grown.sentences.last?.lesson, "T-2-2")
+        XCTAssertEqual(grown.lessons.map(\.meaning), ["a", "b", "d"])
+        XCTAssertEqual(grown.renewed(by: more, count: 3).sentences, grown.sentences)
+        // Le reste n'est plus reconnu comme un manuel : rien ne part. La page revient : la relecture suffit.
+        XCTAssertEqual(whole.renewed(by: book([0: "a", 1: "c"], [], [], layout: nil), count: 2).sentences.count, 3)
+        XCTAssertEqual(less.renewed(by: whole, count: 3).sentences, whole.sentences)
+        // Un livre de mots : deux mots illustrés par la même phrase restent deux.
+        func entry(_ id: String, _ page: Int) throws -> StudyEntry {
+            try JSONDecoder().decode(StudyEntry.self, from: Data(#"{"id":"\#(id)","page":\#(page),"lesson":"T","word":"\#(id)","base":"\#(id)","reading":"","kind":"","meaning":"","isSure":true}"#.utf8))
+        }
+        var words = book([0: "a", 1: "b"], [lesson("T", 0, "")], [sentence("mot#1", 0, "鳥"), sentence("mot#2", 1, "鳥")], layout: VocabularyPages.name), left = words
+        words.entries = [try entry("1", 0), try entry("2", 1)]
+        (left.pages, left.entries, left.sentences) = ([0: "b", 1: "e"], [try entry("2", 0), try entry("3", 1)], [sentence("mot#2", 0, "鳥"), sentence("mot#3", 1, "犬")])
+        let kept = words.renewed(by: left, count: 2)
+        XCTAssertEqual(kept.entries.map(\.id), ["1", "2", "3"])
+        XCTAssertEqual(kept.sentences.map(\.id), ["mot#1", "mot#2", "mot#3"])
+        XCTAssertEqual(kept.lessons.count, 1)
+    }
+
     /// Le même livre, lu autrement des deux côtés : un choix va à la phrase choisie, jamais à celle qui porte son numéro ici.
     func testImportedChoicesFollowTheText() throws {
         func book(_ texts: [String]) -> StudyBook {
@@ -566,30 +602,6 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(none.sentences.map(\.page), [-1, -1, -2])
         XCTAssertEqual(none.following(pages: [0: "a", 1: "b", 2: "c"]).sentences.map(\.page), [2, 2, 1])
         XCTAssertEqual(none.following(pages: [0: "a", 1: "b", 2: "c"]).pages, long.pages)
-        // Un livre relu par l'app garde lui aussi ce qu'une page retirée avait donné, sans doubler le reste.
-        // Seule sur sa page, « 虫 » est renumérotée l#1 : « 鳥 » garde son texte, pas son numéro.
-        var read = less
-        (read.lessons, read.entries, read.sentences) = ([], [], [StudySentence(id: "l#1", lesson: "l", page: 1, ja: "虫", reading: "", translation: "", state: .sure)])
-        let again = read.keeping(missingFrom: less, StudyChoices())
-        XCTAssertEqual(again.sentences.map(\.ja), ["虫", "鳥", "猫"])
-        XCTAssertEqual(again.sentences.map(\.id), ["l#1", "l#1-2", "l#2"])
-        XCTAssertEqual([again.lessons.map(\.id), again.entries.map(\.id)], [["l"], ["1"]])
-        // La page revient : rien en double, même une phrase corrigée à la main entre-temps.
-        var back = long, fixed = again, choices2 = StudyChoices()
-        fixed.sentences[1].ja = "鳥だ"
-        choices2.corrected = ["l#1-2": .init(original: "鳥", ja: "鳥だ", reading: "")]
-        back.pages = long.pages
-        XCTAssertEqual(back.keeping(missingFrom: fixed, choices2).sentences.map(\.ja), ["鳥", "猫", "虫"])
-        XCTAssertEqual([back.keeping(missingFrom: fixed, choices2).lessons.count, back.keeping(missingFrom: fixed, choices2).entries.count], [1, 1])
-        // Deux leçons de même titre : la première retirée ne prête pas ses phrases à l'autre, qui prend son nom.
-        func lesson(_ id: String, _ page: Int, _ meaning: String) -> StudyLesson { StudyLesson(id: id, number: 1, title: "T", reading: "", page: page, meaning: meaning, forms: [], notes: []) }
-        var twice = less, alone = less
-        (twice.lessons, twice.entries, twice.sentences[0].lesson) = ([lesson("T", -1, "a"), lesson("T-2", 1, "b")], [], "T")
-        (alone.lessons, alone.entries, alone.sentences) = ([lesson("T", 1, "b")], [], [])
-        let both = alone.keeping(missingFrom: twice, StudyChoices())
-        XCTAssertEqual(both.lessons.map(\.meaning), ["b", "a"])
-        XCTAssertEqual(both.sentences.first?.lesson, both.lessons[1].id)
-        XCTAssertEqual(Set(both.lessons.map(\.id)).count, 2)
         // Un déplacement garde aussi la version contrôlée, même si l'app a déjà lu le nouveau document.
         try mac.save(StudyBook(id: "autre", title: "T", level: "N5", layout: "x", version: StudyBook.readerVersion, hasWords: true, pages: [0: "z", 1: "a", 2: "b"], lessons: [], sentences: []))
         try mac.move(from: "livre", to: "autre")

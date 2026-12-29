@@ -325,7 +325,7 @@ final class StudyLibrary: ObservableObject {
         do {
             var read = try ManualReader.read(id: id, title: title, pages: pages, tokens: analyzer.map { $0.tokens })
             let remains = try folder.remains(of: id)
-            if let kept { read = read.keeping(missingFrom: kept.following(pages: now, count: pageCount > 0 ? pageCount : nil), remains.choices) }
+            if let kept { read = kept.renewed(by: read, count: pageCount > 0 ? pageCount : nil) }
             var choices = remains.choices
             if let kept { choices = choices.following(kept, to: read) }
             var book = ManualReader.applying(choices, to: read, tokens: analyzer.map { $0.tokens })
