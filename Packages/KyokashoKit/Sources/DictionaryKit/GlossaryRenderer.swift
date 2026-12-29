@@ -177,11 +177,8 @@ public struct GlossaryRenderer: Sendable {
     /// Accents, fréquences et prononciation.
     private func details(_ t: TermResult) -> String {
         var h = ""
-        let pitches = !options.showPitch ? [] : t.pitches.isEmpty ? (accents?(t.expression, t.reading) ?? []).map {
-            TermResult.Pitch(dictionaryTitle: "UniDic · Kanjium", downstep: $0, pattern: nil, tags: [])
-        } : t.pitches
-        if !pitches.isEmpty {
-            h += "<div class=\"pitches\">" + uniquePitches(pitches).map { pitchHTML($0, reading: t.reading.isEmpty ? t.expression : t.reading) }.joined() + "</div>"
+        if options.showPitch, !t.pitches.isEmpty {
+            h += "<div class=\"pitches\">" + uniquePitches(t.pitches).map { pitchHTML($0, reading: t.reading) }.joined() + "</div>"
         }
         if options.showFrequencies, !t.frequencies.isEmpty {
             h += "<div class=\"freqs\">" + t.frequencies.map { "<span class=\"freq\"><b>\(escape($0.dictionaryTitle))</b> \(escape($0.display))</span>" }.joined() + "</div>"
@@ -237,6 +234,13 @@ public struct GlossaryRenderer: Sendable {
                 JapaneseText.isKanji(c) ? "<a class=\"k\" data-kanji=\"\(attr(String(c)))\">\(escape(String(c)))</a>" : escape(String(c))
             }.joined()
         }
+        // Le trait suit chaque kana lu : sans furigana au-dessus d'un kanji, il n'aurait rien à suivre.
+        if let voice = voice(t), options.showFurigana || voice.pieces.allSatisfy(\.reading.isEmpty) {
+            let look = "class=\"voice\"", color = "var(--jp)"
+            return "<span class=\"\(voice.pieces.allSatisfy(\.reading.isEmpty) ? "voiced bare" : "voiced")\">" + voice.pieces.map { piece in
+                "<span>" + (piece.reading.isEmpty ? kanjiLinked(piece.text) : "<ruby>\(kanjiLinked(piece.text))<rt>\(escape(piece.reading))</rt></ruby>") + piece.svg(look, color: color) + "</span>"
+            }.joined() + "<span class=\"after\">&#8203;" + voice.particle.svg(look, color: color) + "</span></span>"
+        }
         guard options.showFurigana, t.reading != t.expression else {
             return "<span class=\"expr\">\(kanjiLinked(t.expression))</span>"
                 + (t.reading != t.expression ? "<span class=\"reading\">\(escape(t.reading))</span>" : "")
@@ -248,6 +252,12 @@ public struct GlossaryRenderer: Sendable {
     }
 
     // MARK: Accent
+
+    /// L'accent le plus courant : celui d'un dictionnaire installé, sinon celui de l'app.
+    private func voice(_ t: TermResult) -> PitchLine? {
+        guard options.showPitch, let downstep = t.pitches.isEmpty ? accents?(t.expression, t.reading).first : t.pitches.lazy.compactMap(\.downstep).first else { return nil }
+        return PitchLine(JapaneseText.distributeFurigana(t.expression, t.reading), downstep: downstep)
+    }
 
     func uniquePitches(_ list: [TermResult.Pitch]) -> [TermResult.Pitch] {
         var seen = Set<String>()
@@ -560,6 +570,9 @@ public struct GlossaryRenderer: Sendable {
         header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
         .headword{font-size:1.75em;line-height:1.5;font-family:"Hiragino Mincho ProN","Hiragino Sans",serif}
         .headword rt{font-size:.42em;color:var(--fg2);font-family:"Hiragino Sans",sans-serif}
+        .voiced>span{position:relative;display:inline-block} .voiced>.after{width:.34em}
+        .voice{position:absolute;left:0;bottom:1.72em;width:100%;height:.14em;overflow:visible;pointer-events:none} .voiced.bare .voice{bottom:1.3em}
+        .headword.big .voice{bottom:1.45em} .headword.big .bare .voice{bottom:1.2em}
         .headword .reading{font-size:.6em;color:var(--fg2);margin-left:10px}
         a.k{color:inherit;text-decoration:none;border-bottom:1px dotted var(--fg3)}
         .headword.big{font-size:min(5.5em,30vh,calc(84vw/var(--n)));line-height:1.35;text-align:center;margin:0 0 8px;overflow-wrap:anywhere} .headword.big rt{font-size:.2em} .headword.big a.k{border:none}

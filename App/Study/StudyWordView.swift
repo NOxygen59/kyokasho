@@ -6,6 +6,7 @@ import GrammarKit
 import ReviewKit
 import StudyKit
 import SwiftUI
+import YomitanKit
 
 /// Un mot des leçons, ou un kanji : ce qu'il veut dire, et tout ce qui y mène.
 struct StudyWordView: StudyPage {
@@ -44,12 +45,18 @@ struct StudyWordView: StudyPage {
     @ViewBuilder private func word(_ base: String) -> some View {
         let place = library.word(base), known = words.words[base], reading = known?.reading ?? place?.reading ?? ""
         let meaning = known?.meaning ?? place?.meaning ?? "", accents = dictionary.downsteps(base, reading)
-        if accents.isEmpty { head(base, size: 54, reading == base ? "" : reading, meaning) } else {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 28) { intonation(base, reading, meaning, accents, isBeside: true) }
-                VStack(alignment: .leading, spacing: 14) { intonation(base, reading, meaning, accents, isBeside: false) }
+        VStack(spacing: 6) {
+            FuriganaWord(base, reading, size: 54, within: 480, dictionary, showsParticle: true)
+            Text(verbatim: meaning).font(Atelier.font(20)).foregroundStyle(Atelier.textPrimary).multilineTextAlignment(.center)
+            if !accents.isEmpty { Text(verbatim: intonation(reading.isEmpty ? base : reading, accents[0])).font(Atelier.font(13)).foregroundStyle(Atelier.textTertiary).multilineTextAlignment(.center) }
+            if accents.count > 1 {
+                HStack(alignment: .lastTextBaseline, spacing: 16) {
+                    Text("Se dit aussi").font(Atelier.font(13)).foregroundStyle(Atelier.textTertiary)
+                    ForEach(accents.dropFirst(), id: \.self) { FuriganaWord(expression: base, segments: JapaneseText.distributeFurigana(base, reading), size: 19, font: "HiraMinProN-W6", accent: $0, showsParticle: true) }
+                }
             }
         }
+        .frame(maxWidth: .infinity)
         let characters = StudyLibrary.characters([base])
         if !characters.isEmpty {
             section(String(localized: "Ses kanjis")) {
@@ -98,15 +105,17 @@ struct StudyWordView: StudyPage {
 
     // MARK: - Morceaux
 
-    /// Le mot, sa courbe, puis son sens et la courbe en mots.
-    @ViewBuilder private func intonation(_ base: String, _ reading: String, _ meaning: String, _ accents: [Int], isBeside: Bool) -> some View {
-        Text(verbatim: base).font(.custom("HiraMinProN-W6", size: 48)).foregroundStyle(Atelier.textPrimary).textSelection(.enabled).fixedSize(horizontal: isBeside, vertical: true)
-        PitchView(reading: reading, downsteps: accents, step: 34)
-        VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: meaning).font(Atelier.font(20)).foregroundStyle(Atelier.textPrimary)
-            Text(verbatim: PitchView.explanation(reading, accents)).font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary)
+    /// L'accent en mots, puis comment le lire.
+    private func intonation(_ reading: String, _ downstep: Int) -> String {
+        let morae = JapaneseText.morae(reading), shape: String
+        guard let start = morae.first, downstep <= morae.count else { return "" }
+        switch downstep {
+        case 0: shape = String(localized: "Commence bas, monte et reste haut, même sur la particule.")
+        case 1: shape = String(localized: "« \(start) » haut, puis ça descend.")
+        case morae.count: shape = String(localized: "Monte après « \(start) », puis redescend sur la particule.")
+        default: shape = String(localized: "Monte après « \(start) », puis redescend après « \(morae[downstep - 1]) ».")
         }
-        .frame(idealWidth: 260, maxWidth: .infinity, alignment: .leading) // sans largeur idéale, la phrase entière ne tiendrait jamais à côté
+        return shape + " " + String(localized: "Accent de Tokyo. Le petit が montre la voix juste après le mot.")
     }
 
     private func head(_ title: String, size: CGFloat, _ reading: String, _ meaning: String) -> some View {

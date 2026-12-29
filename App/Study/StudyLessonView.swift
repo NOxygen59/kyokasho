@@ -6,7 +6,6 @@ import GrammarKit
 import ReviewKit
 import StudyKit
 import SwiftUI
-import YomitanKit
 
 /// Une leçon d'un manuel : la comprendre avec ses vraies phrases, voir ses mots et ses kanjis, puis s'entraîner.
 struct StudyLessonView: StudyPage {
@@ -140,22 +139,19 @@ struct StudyLessonView: StudyPage {
 
     // MARK: - Mots et kanjis
 
-    /// Un mot, sa courbe (sa lecture si l'accent est inconnu) et son sens.
+    /// Un mot avec sa lecture, et son sens.
     private func line(_ base: String) -> some View {
-        let word = words.brief(base), accents = dictionary.downsteps(base, word.reading)
+        let word = words.brief(base)
         return Button { library.go(to: .word(base), from: .item(item.id)) } label: {
-            HStack(spacing: 16) {
-                Text(verbatim: (review.keys.contains(words.key(base, in: review.keys)) ? "✓ " : "") + base).font(.custom("HiraMinProN-W6", size: 22)).foregroundStyle(Atelier.textPrimary)
-                    .frame(width: 150, alignment: .leading)
-                Group {
-                    if accents.isEmpty { Text(verbatim: word.reading == base ? "" : word.reading).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary) } else {
-                        PitchView(reading: word.reading, downsteps: accents, step: min(22, 200 / CGFloat(JapaneseText.moraCount(word.reading) + 1)))
-                    }
+            HStack(alignment: .lastTextBaseline, spacing: 16) {
+                HStack(alignment: .lastTextBaseline, spacing: 4) {
+                    if review.keys.contains(words.key(base, in: review.keys)) { Text(verbatim: "✓").font(.custom("HiraMinProN-W6", size: 22)).foregroundStyle(Atelier.textPrimary) }
+                    FuriganaWord(base, word.reading, size: 22, within: 190, dictionary)
                 }
-                .frame(width: 200, alignment: .leading)
+                .frame(width: 220, alignment: .leading)
                 Text(verbatim: word.meaning).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, 6).frame(minHeight: 54).contentShape(Rectangle())
+            .padding(.vertical, 9).frame(minHeight: 54).contentShape(Rectangle())
             .overlay(alignment: .bottom) { Rectangle().fill(Atelier.hairline).frame(height: 1) }
         }
         .buttonStyle(.plain)

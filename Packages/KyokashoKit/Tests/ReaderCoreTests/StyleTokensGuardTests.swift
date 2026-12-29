@@ -252,8 +252,8 @@ final class StyleTokensGuardTests: XCTestCase {
         XCTAssertEqual(try count(#"\.atelierShadow\("#), ["Design/Atelier.swift": 3, "Design/ThemeArt.swift": 1, "Design/ThemePreview.swift": 1,
                                                               "Library/ArchHome.swift": 1, "Library/AzurHome.swift": 1, "Library/AquarelleHome.swift": 1, "Library/ChromeHome.swift": 1, "Library/CorbeauHome.swift": 1, "Library/EstampeHome.swift": 2, "Library/HerbierHome.swift": 3, "Library/VermillonHome.swift": 2, "Library/LibraryView.swift": 1, "Library/OverdriveHome.swift": 1, "Library/RoseHome.swift": 3, "Library/TokyoHome.swift": 1])
         XCTAssertEqual(try count(#"\.background\(\.[A-Za-z]+Material"#), [:], "Matière en dur : utiliser Atelier.material")
-        // Fond dessiné du thème (motifs), courbe d'intonation et trait posé sur la page : des dessins, pas des bordures.
-        XCTAssertEqual(try count(#"lineWidth: [0-9]"#), ["Design/ThemeBackdrop.swift": 6, "Dictionary/PitchView.swift": 2, "Reader/ReaderScreen.swift": 1],
+        // Fond dessiné du thème (motifs) et trait posé sur la page.
+        XCTAssertEqual(try count(#"lineWidth: [0-9]"#), ["Design/ThemeBackdrop.swift": 6, "Reader/ReaderScreen.swift": 1],
                        "Bordure en dur : utiliser Atelier.border(_:)")
     }
 

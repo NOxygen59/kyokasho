@@ -3,6 +3,7 @@
 
 import XCTest
 @testable import DictionaryKit
+import YomitanKit
 
 /// Accents du paquet (`tools/build_pitch_accents.py`) : cherchés sans tout lire, jamais inventés.
 final class PitchAccentsTests: XCTestCase {
@@ -35,29 +36,41 @@ final class PitchAccentsTests: XCTestCase {
         XCTAssertEqual(PitchAccents(Data("部屋".utf8)).downsteps("部屋", reading: "へや"), [])
     }
 
-    func testCurveShowsTheParticle() {
-        // 端 et 橋 ne se distinguent que par la particule, le dernier point.
-        XCTAssertEqual(PitchCurve(reading: "ハシ", downstep: 0)?.highs, [false, true, true])
-        XCTAssertEqual(PitchCurve(reading: "はし", downstep: 2)?.highs, [false, true, false])
-        XCTAssertEqual(PitchCurve(reading: "はし", downstep: 1)?.highs, [true, false, false])
-        XCTAssertEqual(PitchCurve(reading: "きゃく", downstep: 0)?.morae, ["きゃ", "く"])
-        XCTAssertEqual(PitchCurve(reading: "チョコ", downstep: 1)?.morae, ["チョ", "コ"], "un mot en katakana le reste")
-        XCTAssertNil(PitchCurve(reading: "", downstep: 0))
-        XCTAssertNil(PitchCurve(reading: "はし", downstep: 3), "accent plus loin que le mot")
+    private func line(_ word: String, _ reading: String, _ downstep: Int) -> PitchLine? { PitchLine(JapaneseText.distributeFurigana(word, reading), downstep: downstep) }
+
+    func testTheLineFollowsEveryKanaAndTheParticle() {
+        // 端 et 橋 ne se distinguent que par la particule.
+        XCTAssertEqual(line("端", "はし", 0)?.particle.highs, [true])
+        XCTAssertEqual(line("橋", "はし", 2)?.particle.highs, [false])
+        XCTAssertEqual(line("箸", "はし", 1)?.pieces.map(\.highs), [[true, false]])
+        XCTAssertEqual(line("書き上げる", "かきあげる", 4)?.pieces.map(\.highs), [[false], [true], [true], [true, false]])
+        XCTAssertEqual(line("客", "きゃく", 0)?.pieces.map(\.highs), [[false, false, true]], "きゃ est un seul son")
+        XCTAssertEqual(line("プラン", "", 1)?.pieces.map(\.highs), [[true, false, false]], "un mot en kana n'a pas de furigana")
+        XCTAssertNil(line("橋", "はし", 3), "accent plus loin que le mot")
+        XCTAssertNil(PitchLine([], downstep: 0))
     }
 
-    func testOnlyTheNumbersWrittenByTheAppBecomeCurves() {
-        XCTAssertEqual(PitchCurve.numbers(""), [])
-        XCTAssertEqual(PitchCurve.numbers("[2]"), [2])
-        XCTAssertEqual(PitchCurve.numbers("[0] [3]"), [0, 3])
-        for text in ["1", "1]", "[1", "[1],[2]", "[1]  [2]", "[1] ?", "haut", " "] { XCTAssertNil(PitchCurve.numbers(text), text) }
+    func testPiecesMeetHalfwayBetweenHighAndLow() {
+        let pieces = line("書き上げる", "かきあげる", 4)!.pieces
+        guard case .curve(_, _, let end)? = pieces[0].strokes(high: false).last, case .move(let start)? = pieces[1].strokes(high: true).first else { return XCTFail("montée coupée") }
+        XCTAssertEqual(end, CGPoint(x: 1, y: 0.5))
+        XCTAssertEqual(start, CGPoint(x: 0, y: 0.5))
+        XCTAssertEqual(pieces[0].strokes(high: true), [])
+        XCTAssertEqual(pieces[2].strokes(high: true), [.move(CGPoint(x: 0, y: 0)), .line(CGPoint(x: 1, y: 0))], "あ reste haut entre deux sons hauts")
     }
 
-    func testCardDrawingHasNoSpanAndEscapesTheReading() {
-        let svg = PitchCurve(reading: "へや", downstep: 2)!.svg
-        XCTAssertTrue(svg.hasPrefix("<svg") && svg.hasSuffix("</svg>") && !svg.contains("<span"), "« .meta span » du modèle de carte l'habillerait")
-        XCTAssertEqual(svg.components(separatedBy: "<circle").count, 4)
-        XCTAssertFalse(PitchCurve(reading: "<b>", downstep: 0)!.svg.contains("<b>"))
+    func testOnlyTheNumbersWrittenByTheAppBecomeALine() {
+        XCTAssertEqual(PitchLine.numbers(""), [])
+        XCTAssertEqual(PitchLine.numbers("[2]"), [2])
+        XCTAssertEqual(PitchLine.numbers("[0] [3]"), [0, 3])
+        for text in ["1", "1]", "[1", "[1],[2]", "[1]  [2]", "[1] ?", "haut", " "] { XCTAssertNil(PitchLine.numbers(text), text) }
+    }
+
+    func testCardWordKeepsItsFuriganaAndEscapesTheText() {
+        let html = line("食べる", "たべる", 2)!.html(color: "#ff0000")
+        XCTAssertTrue(html.contains(">た</span>食</span>") && html.contains(">べる</span>"), html)
+        XCTAssertFalse(html.contains("["), "un crochet serait relu comme un furigana d'Anki")
+        XCTAssertFalse(line("<b>", "", 0)!.html(color: "red").contains("<b>"))
     }
 
     func testAWordWithoutInstalledAccentsGetsTheOnesOfTheApp() {
@@ -66,12 +79,14 @@ final class PitchAccentsTests: XCTestCase {
         func term(_ pitches: [TermResult.Pitch]) -> TermResult {
             TermResult(expression: "部屋", reading: "へや", matchedText: "部屋", inflectionRules: [], definitions: [], frequencies: [], pitches: pitches, ipa: [])
         }
-        XCTAssertTrue(renderer.page(terms: [term([])], dictionaries: []).contains("UniDic · Kanjium"))
-        let own = renderer.page(terms: [term([.init(dictionaryTitle: "NHK", downstep: 1, pattern: nil, tags: [])])], dictionaries: [])
-        XCTAssertTrue(own.contains("NHK") && !own.contains("UniDic · Kanjium"), "un dictionnaire d'accents installé garde la main")
+        let page = { (terms: [TermResult]) in renderer.page(terms: terms, dictionaries: []) }, trace = "<svg class=\"voice\"", list = "<div class=\"pitches\">"
+        XCTAssertTrue(page([term([])]).contains(trace) && !page([term([])]).contains(list), "les accents de l'app : un trait sur le mot, rien de plus")
+        let own = page([term([.init(dictionaryTitle: "NHK", downstep: 1, pattern: nil, tags: [])])])
+        XCTAssertTrue(own.contains(trace) && own.contains(list) && own.contains("NHK"), "un dictionnaire d'accents installé garde son dessin")
+        XCTAssertNotEqual(own.components(separatedBy: trace)[1], page([term([])]).components(separatedBy: trace)[1], "et la main sur le trait")
         let kana = TermResult(expression: "スーパー", reading: "", matchedText: "スーパー", inflectionRules: [], definitions: [], frequencies: [], pitches: [], ipa: [])
-        XCTAssertTrue(renderer.page(terms: [kana], dictionaries: []).contains("UniDic · Kanjium"), "un mot sans lecture séparée se dessine aussi")
+        XCTAssertTrue(page([kana]).contains(trace), "un mot sans lecture séparée a son trait aussi")
         renderer.options.showPitch = false
-        XCTAssertFalse(renderer.page(terms: [term([])], dictionaries: []).contains("UniDic · Kanjium"))
+        XCTAssertFalse(renderer.page(terms: [term([])], dictionaries: []).contains(trace))
     }
 }

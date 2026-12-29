@@ -211,12 +211,11 @@ private struct NotebookSheet: View {
             .accessibilityLabel(saved ? String(localized: "Retirer de ma liste") : String(localized: "Enregistrer"))
             Button { open(word) } label: {
                 VStack(alignment: .leading, spacing: 3) {
-                    PitchedWord(reading: word.reading, downsteps: dictionary.downsteps(word.expression, word.reading)) {
-                        HStack(alignment: .lastTextBaseline, spacing: 10) {
-                            FuriganaWord(expression: word.expression, segments: word.furigana, size: word.expression.count > 14 ? 17 : word.expression.count > 8 ? 22 : 31)
-                            if let kind = word.kind {
-                                Text(verbatim: kind.label).font(Atelier.font(13)).foregroundStyle(Atelier.textTertiary).lineLimit(1)
-                            }
+                    HStack(alignment: .lastTextBaseline, spacing: 10) {
+                        FuriganaWord(expression: word.expression, segments: word.furigana, size: word.expression.count > 14 ? 17 : word.expression.count > 8 ? 22 : 31,
+                                     accent: dictionary.downsteps(word.expression, word.reading).first)
+                        if let kind = word.kind {
+                            Text(verbatim: kind.label).font(Atelier.font(13)).foregroundStyle(Atelier.textTertiary).lineLimit(1)
                         }
                     }
                     ForEach(Array(word.senses.prefix(2).enumerated()), id: \.offset) { index, sense in

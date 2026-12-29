@@ -35,18 +35,34 @@ public struct PitchAccents: Sendable {
     }
 }
 
-/// La courbe d'un mot : ses mores, basses ou hautes, puis la particule qui suit. C'est elle qui distingue 端 (reste haut) de 橋 (redescend).
-public struct PitchCurve: Equatable, Sendable {
-    public let morae: [String]
-    /// Une place de plus que `morae` : la particule.
-    public let highs: [Bool]
+/// La voix au-dessus d'un mot : haute ou basse à chaque kana lu, un morceau par furigana, puis sur la particule qui suit. C'est elle qui
+/// distingue 端 (reste haut) de 橋 (redescend).
+public struct PitchLine: Equatable, Sendable {
+    public struct Piece: Equatable, Sendable {
+        public let text, reading: String
+        /// Un par caractère de la lecture, ou du texte s'il n'en a pas.
+        public let highs: [Bool]
+        let before: Bool?, after: Bool?
+    }
+    public enum Stroke: Equatable, Sendable { case move(CGPoint), line(CGPoint), curve(CGPoint, CGPoint, CGPoint) }
+
+    /// Un par morceau de furigana donné, dans le même ordre.
+    public let pieces: [Piece]
+    public let particle: Piece
 
     /// `nil` : pas de lecture, ou une chute plus loin que la fin du mot.
-    public init?(reading: String, downstep: Int) {
-        let morae = JapaneseText.morae(reading)
+    public init?(_ segments: [JapaneseText.FuriganaSegment], downstep: Int) {
+        let kana = segments.map { $0.reading.isEmpty ? $0.text : $0.reading }, morae = JapaneseText.morae(kana.joined())
         guard !morae.isEmpty, (0...morae.count).contains(downstep) else { return nil }
-        self.morae = morae
-        highs = (0...morae.count).map { JapaneseText.isMoraPitchHigh($0, downstep: downstep) }
+        let highs = morae.enumerated().flatMap { mora in mora.element.map { _ in JapaneseText.isMoraPitchHigh(mora.offset, downstep: downstep) } }
+        let last = JapaneseText.isMoraPitchHigh(morae.count, downstep: downstep)
+        var start = 0
+        pieces = zip(segments, kana).map { segment, kana in
+            let end = start + kana.count
+            defer { start = end }
+            return Piece(text: segment.text, reading: segment.reading, highs: Array(highs[start..<end]), before: start > 0 ? highs[start - 1] : nil, after: end < highs.count ? highs[end] : last)
+        }
+        particle = Piece(text: "", reading: "", highs: [last], before: highs[highs.count - 1], after: nil)
     }
 
     /// Les chutes d'un champ de carte écrit par l'app : « [0] [3] », ou vide. `nil` : un texte écrit à la main.
@@ -55,17 +71,49 @@ public struct PitchCurve: Equatable, Sendable {
         return found.map { "[\($0)]" }.joined(separator: " ") == field ? found : nil
     }
 
-    /// Dessin pour une carte, dans la couleur du texte. Tout est en SVG : le modèle de carte habille les `span` à sa façon.
-    public var svg: String {
-        let step = 24.0, top = 7.0, bottom = 23.0, width = Double(highs.count) * step
-        let points = highs.enumerated().map { (x: step * (Double($0.offset) + 0.5), y: $0.element ? top : bottom) }
-        let dots = points.enumerated().map { "<circle cx=\"\($0.element.x)\" cy=\"\($0.element.y)\" r=\"3.5\"\($0.offset == morae.count ? " fill=\"none\"" : "")/>" }
-        let kana = zip(morae, points).map { "<text x=\"\($0.1.x)\" y=\"46\" text-anchor=\"middle\" font-size=\"15\" stroke=\"none\">\(GlossaryRenderer().escape($0.0))</text>" }
-        // Le trait s'arrête au bord du point creux.
-        let last = points[morae.count], before = points[morae.count - 1], length = hypot(last.x - before.x, last.y - before.y)
-        let edge = (x: last.x - (last.x - before.x) * 3.5 / length, y: last.y - (last.y - before.y) * 3.5 / length)
-        let line = (points.dropLast() + [edge]).map { "\($0.x),\($0.y)" }.joined(separator: " ")
-        return "<svg width=\"\(Int(width))\" height=\"50\" viewBox=\"0 0 \(Int(width)) 50\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"1.5\" style=\"vertical-align:middle\">"
-            + "<polyline points=\"\(line)\" fill=\"none\"/>" + dots.joined() + kana.joined() + "</svg>"
+    /// Le mot d'une carte, ses furigana et le trait. Tout est écrit dans les balises : le modèle de carte garde sa propre mise en page.
+    public func html(color: String) -> String {
+        let hasReading = pieces.contains { !$0.reading.isEmpty }, escape = GlossaryRenderer().escape
+        return (pieces + [particle]).map { piece in
+            let kana = hasReading ? "<span style=\"display:block;font-size:.38em;opacity:.7;white-space:nowrap\">\(piece.reading.isEmpty ? "&nbsp;" : escape(piece.reading))</span>" : ""
+            return "<span style=\"display:inline-block;position:relative;padding-top:.26em;min-width:.34em;line-height:1.2;vertical-align:bottom\">"
+                + piece.svg("style=\"position:absolute;left:0;top:0;width:100%;height:.14em;overflow:visible\"", color: color) + kana + (piece.text.isEmpty ? "&nbsp;" : escape(piece.text)) + "</span>"
+        }.joined()
+    }
+}
+
+extension PitchLine.Piece {
+    /// Le trait des kana hauts, ou celui des bas, dans un carré de côté 1 (0 : en haut). Chaque morceau dessine sa moitié d'une montée ou
+    /// d'une descente : les morceaux se touchent sans se connaître.
+    public func strokes(high: Bool) -> [PitchLine.Stroke] {
+        let width = 1 / CGFloat(highs.count), bend = width * 0.22, y: CGFloat = high ? 0 : 1, near = (y + 0.5) / 2
+        var out: [PitchLine.Stroke] = []
+        for (index, level) in highs.enumerated() where level == high {
+            let left = CGFloat(index) * width, right = left + width
+            let previous = index > 0 ? highs[index - 1] : before, next = index + 1 < highs.count ? highs[index + 1] : after
+            if let previous, previous != high {
+                out += [.move(CGPoint(x: left, y: 0.5)), .curve(CGPoint(x: left + bend / 4, y: near), CGPoint(x: left + bend / 2, y: y), CGPoint(x: left + bend, y: y))]
+            } else if index == 0 { out.append(.move(CGPoint(x: left, y: y))) }
+            guard let next, next != high else { out.append(.line(CGPoint(x: right, y: y))); continue }
+            out += [.line(CGPoint(x: right - bend, y: y)), .curve(CGPoint(x: right - bend / 2, y: y), CGPoint(x: right - bend / 4, y: near), CGPoint(x: right, y: 0.5))]
+        }
+        return out
+    }
+
+    /// Effacé exprès : le trait se cherche du regard, il ne l'attire pas.
+    func svg(_ look: String, color: String) -> String {
+        func number(_ point: CGPoint) -> String { String(format: "%.1f %.1f", point.x * 100, point.y * 100) }
+        func path(_ high: Bool, _ ink: String) -> String {
+            let d = strokes(high: high).map { stroke in
+                switch stroke {
+                case .move(let to): return "M" + number(to)
+                case .line(let to): return "L" + number(to)
+                case .curve(let one, let two, let to): return "C" + [one, two, to].map(number).joined(separator: " ")
+                }
+            }.joined()
+            return d.isEmpty ? "" : "<path d=\"\(d)\" fill=\"none\" stroke-width=\"1.3\" vector-effect=\"non-scaling-stroke\" \(ink)/>"
+        }
+        return "<svg \(look) viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\">"
+            + path(true, "stroke=\"\(color)\" stroke-opacity=\".6\"") + path(false, "stroke=\"currentColor\" stroke-opacity=\".25\"") + "</svg>"
     }
 }

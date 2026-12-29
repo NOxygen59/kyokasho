@@ -185,7 +185,7 @@ PERFORMANCE OF THIS SOFTWARE.
 - **UniDic 2.1.2** : © The UniDic Consortium, licence BSD choisie (voir « Analyseur japonais »).
 - Licence du fichier de l'app, `accents.tsv` : [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), comme sa première ligne le dit ; le code
   qui le lit n'en dépend pas.
-- Usage : courbe d'intonation dans les fiches, les listes et les cartes.
+- Usage : trait d'intonation dans les fiches, les listes et les cartes.
 - Modifications : les deux listes sont réunies (284 794 mots) ; lectures en hiragana, sans les noms de personnes, ni les mots où les deux
   sources se contredisent ou dont l'accent dépend de l'emploi. Le fichier n'est pas dans le dépôt : `tools/build_pitch_accents.py` le fabrique.
 

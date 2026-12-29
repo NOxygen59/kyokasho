@@ -269,7 +269,7 @@ struct LexiconView: View {
                                 open(word.expression, word.sortReading)
                                 // Le cahier s'ouvre à ce mot quand on quitte la recherche.
                                 notebook.show(expression: word.expression, reading: word.sortReading)
-                            } label: { LexiconRow(word: word, accents: dictionaryModel.downsteps(word.expression, word.sortReading)) }
+                            } label: { LexiconRow(word: word, accent: dictionaryModel.downsteps(word.expression, word.sortReading).first) }
                                 .buttonStyle(.plain)
                             rowActions(word)
                         }
@@ -354,19 +354,19 @@ struct LexiconView: View {
 /// Une ligne du Lexique : forme japonaise avec sa lecture au-dessus, puis le sens en français et en anglais.
 struct LexiconRow: View {
     let word: LexiconWord
-    var accents: [Int] = []
+    var accent: Int?
 
     var body: some View {
         // Large (paysage) : trois colonnes ; étroit (portrait, Split View) : la forme puis les sens dessous.
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
-                form.frame(width: 220, alignment: .leading)
+                FuriganaWord(expression: word.expression, segments: word.furigana, accent: accent).frame(width: 220, alignment: .leading)
                 sense(.french, tag: "FR").frame(maxWidth: .infinity, alignment: .leading)
                 sense(.english, tag: "EN").frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(minWidth: 620)
             VStack(alignment: .leading, spacing: 4) {
-                form
+                FuriganaWord(expression: word.expression, segments: word.furigana, accent: accent)
                 sense(.french, tag: "FR")
                 sense(.english, tag: "EN")
             }
@@ -377,10 +377,6 @@ struct LexiconRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var form: some View {
-        PitchedWord(reading: word.sortReading, downsteps: accents) { FuriganaWord(expression: word.expression, segments: word.furigana) }
-    }
-
     /// DEC-02 : « — » quand la langue n'a pas de sens pour ce mot ; rien n'est recopié ni traduit.
     private func sense(_ language: LexiconLanguage, tag: String) -> some View {
         let text = word.summary(language)
@@ -389,32 +385,5 @@ struct LexiconRow: View {
             Text(verbatim: text ?? "—").font(.footnote).lineLimit(2)
                 .foregroundStyle(text == nil ? Atelier.textTertiary : Atelier.textSecondary)
         }
-    }
-}
-
-/// Forme japonaise, lecture répartie au-dessus des kanji (`JapaneseText.distributeFurigana`, comme les fiches).
-struct FuriganaWord: View {
-    let expression: String
-    let segments: [JapaneseText.FuriganaSegment]
-    var size: CGFloat = 19
-
-    var body: some View {
-        let hasReading = segments.contains { !$0.reading.isEmpty }
-        HStack(alignment: .bottom, spacing: 0) {
-            ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
-                VStack(spacing: 0) {
-                    // Ligne de lecture gardée vide sous les kana : toutes les formes restent sur la même ligne de base.
-                    if hasReading {
-                        Text(verbatim: segment.reading.isEmpty ? " " : segment.reading)
-                            .font(.custom("HiraginoSans-W3", fixedSize: size * 0.53)).foregroundStyle(Atelier.textTertiary)
-                            .lineLimit(1).fixedSize()
-                    }
-                    Text(verbatim: segment.text).font(.custom("HiraginoSans-W6", fixedSize: size))
-                        .foregroundStyle(Atelier.textPrimary).lineLimit(1).fixedSize()
-                }
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: expression))
     }
 }

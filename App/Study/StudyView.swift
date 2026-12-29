@@ -297,7 +297,7 @@ struct StudyView: View {
         if !lessons.isEmpty { title(String(localized: "Leçons")); ForEach(lessons.prefix(60)) { row($0) } }
         if !bases.isEmpty {
             title(String(localized: "Mots"))
-            ForEach(bases.prefix(60), id: \.self) { base in row(.word(base), base, words.short(base), "", dot: nil) }
+            ForEach(bases.prefix(60), id: \.self) { base in row(.word(base), base, words.brief(base).meaning, "", dot: nil) }
         }
         if !characters.isEmpty {
             title(String(localized: "Kanji"))
@@ -347,22 +347,15 @@ struct StudyView: View {
     }
 
     private func row(_ word: StudyIndex.Word) -> some View {
-        row(.word(word.base), word.base, words.short(word.base), "\(word.lessons.count)", dot: nil, isInReview: review.keys.contains(words.key(word.base, in: review.keys)))
+        row(.word(word.base), word.base, words.brief(word.base).meaning, "\(word.lessons.count)", dot: nil, isInReview: review.keys.contains(words.key(word.base, in: review.keys)))
     }
 
     private func row(_ kanji: StudyIndex.Kanji) -> some View {
         row(.kanji(kanji.character), String(kanji.character), words.kanji[kanji.character]?.meaning ?? "", "\(kanji.words.count)", dot: nil, isInReview: review.keys.contains(words.key(kanji.character)))
     }
 
-    /// Lecture et accents d'un mot ; rien pour une leçon ou un kanji.
-    private func curve(_ target: StudyPlace) -> (reading: String, accents: [Int]) {
-        guard case .word(let base) = target else { return ("", []) }
-        let reading = words.reading(base)
-        return (reading, dictionary.downsteps(base, reading))
-    }
-
     private func row(_ target: StudyPlace, _ title: String, _ detail: String, _ count: String, dot: StudyLibrary.Status?, isInReview: Bool = false, isFlagged: Bool = false) -> some View {
-        let isOn = place == target || library.path.first == target, curve = curve(target)
+        let isOn = place == target || library.path.first == target
         return Button { isTyping = false; library.go(to: target, fresh: true) } label: {
             HStack(spacing: 10) {
                 if let dot {
@@ -371,7 +364,7 @@ struct StudyView: View {
                         .accessibilityLabel(dot == .done ? "Faite" : dot == .started ? "Commencée" : "Pas commencée")
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    PitchedWord(reading: curve.reading, downsteps: curve.accents) {
+                    if case .word(let base) = target { FuriganaWord(base, words.reading(base), size: 18, within: 210, dictionary) } else {
                         Text(verbatim: title).font(.custom("HiraMinProN-W6", size: 18)).foregroundStyle(Atelier.textPrimary).lineLimit(1)
                     }
                     if !detail.isEmpty { Text(verbatim: detail).font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).lineLimit(1) }
@@ -381,7 +374,7 @@ struct StudyView: View {
                 if isInReview { Image(systemName: "rectangle.stack.fill").font(Atelier.font(12)).foregroundStyle(Atelier.Tint.japanese).accessibilityLabel("En révision") }
                 if !count.isEmpty { Text(verbatim: count).font(Atelier.font(13).monospacedDigit()).foregroundStyle(Atelier.textSecondary) }
             }
-            .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+            .padding(.horizontal, 8).padding(.vertical, 5).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
             .background(isOn ? Atelier.Tint.japanese.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: Atelier.corner(10), style: .continuous))
             .contentShape(Rectangle())
         }
