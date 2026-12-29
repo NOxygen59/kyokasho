@@ -509,6 +509,13 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(grown.renewed(by: longer, count: 4).sentences, grown.sentences)
         // Lue en même temps que le titre de « d », cette suite reste aussi douteuse ; la phrase de la page du titre, non.
         XCTAssertEqual(less.renewed(by: longer, count: 4).sentences, grown.sentences)
+        // Deux titres découverts là d'un coup, ou l'un après l'autre : le second est aussi incertain que le premier.
+        var two = more
+        (two.pages[3], two.pages[4]) = ("g", "h")
+        (two.lessons, two.sentences) = (more.lessons + [lesson("U", 3, "u")], more.sentences + [sentence("U#1", 3, "豚"), sentence("U#2", 4, "馬")])
+        XCTAssertFalse(less.renewed(by: two, count: 5).sentences.contains { $0.ja == "馬" })
+        XCTAssertFalse(grown.renewed(by: two, count: 5).sentences.contains { $0.ja == "馬" })
+        XCTAssertTrue(grown.renewed(by: two, count: 5).sentences.contains { $0.ja == "豚" })
         // La page de « b » revient : chaque leçon garde le nom sous lequel son suivi est rangé.
         let full = grown.renewed(by: book([0: "a", 1: "b", 2: "c", 3: "d"], [lesson("T", 0, "a"), lesson("T-2", 1, "b"), lesson("T-3", 3, "d")], whole.sentences + [sentence("T-3#1", 3, "犬")]), count: 4)
         XCTAssertEqual(full.lessons.map(\.id), ["T", "T-2", dog])
@@ -539,6 +546,9 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(next("X#2", 2).last?.id, "X#2")
         XCTAssertEqual(next("X#1", 2).last?.id, "X#101")
         XCTAssertEqual(next("X#9", 1).map(\.ja), found.sentences.map(\.ja))
+        // « C » vient juste après une leçon partie, mais sa place est connue : sa suite est à elle.
+        let middle = start.renewed(by: book([0: "a", 1: "z"], [lesson("A", 0, "a"), lesson("Z", 1, "z")], []), count: 2)
+        XCTAssertEqual(middle.renewed(by: book([0: "a", 1: "z", 2: "zz"], [lesson("A", 0, "a"), lesson("Z", 1, "z")], [sentence("Z#2", 2, "馬")]), count: 3).sentences.last?.id, "Z#2")
         // Lue deux fois sur la même page, une phrase n'entre qu'une fois ; lue sans l'analyseur, elle attend ses mots.
         var twice = book([0: "a", 1: "x", 2: "w", 3: "c"], [lesson("A", 0, "a"), lesson("X", 1, "x"), lesson("C", 3, "c")], [sentence("X#1", 1, "犬"), sentence("X#2", 2, "馬"), sentence("X#102", 2, "馬")])
         twice.hasWords = false

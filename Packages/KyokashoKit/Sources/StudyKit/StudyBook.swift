@@ -125,6 +125,8 @@ public struct StudyLesson: Codable, Identifiable, Hashable, Sendable {
     public let notes: [String]
     /// La fiche de l'app qui a le même sens, choisie à la relecture : « そうだ » est « on dirait » ou « on dit que ». Vide : aucune. `nil` : pas relu.
     public internal(set) var card: String?
+    /// Vrai : découverte à côté d'une leçon partie. Rien ne dit laquelle venait d'abord, ni à qui est une suite sans titre.
+    public internal(set) var isLoose: Bool?
 }
 
 /// Un manuel lu : ce que l'app en a compris. Les choix faits à la main sont à part, dans `StudyChoices`.
@@ -280,17 +282,19 @@ public extension StudyBook {
         let ids = Set(lessons.map(\.id)), words = Set(entries.map(\.id))
         let added = read.entries.filter { fresh.contains($0.page) && !words.contains($0.id) }, examples = Set(added.map(\.sentence)), parts = Set(added.map(\.lesson))
         book.entries += added
-        for (index, lesson) in read.lessons.enumerated() where !ids.contains(lesson.id) && (isWordList ? parts.contains(lesson.id) : fresh.contains(lesson.page)) {
+        for (index, var lesson) in read.lessons.enumerated() where !ids.contains(lesson.id) && (isWordList ? parts.contains(lesson.id) : fresh.contains(lesson.page)) {
             // À sa place dans le livre : après la leçon qui la précède, et après celles qui sont parties de là.
             let before = index == 0 ? nil : book.lessons.lastIndex { $0.id == read.lessons[index - 1].id }
-            let places = (before.map { $0 + 1 } ?? 0)...book.lessons.count
-            book.lessons.insert(lesson, at: places.first { $0 == book.lessons.count || now[book.lessons[$0].page] != nil }!)
+            let next = before.map { $0 + 1 } ?? 0
+            let place = book.lessons[next...].firstIndex { now[$0.page] != nil } ?? book.lessons.count
+            if place > next || before.map({ book.lessons[$0].isLoose == true }) == true { lesson.isLoose = true }
+            book.lessons.insert(lesson, at: place)
         }
         let count = book.sentences.count
         if isWordList { book.sentences += read.sentences.filter { examples.contains($0.id) } } else {
             // À côté d'une leçon partie, une page sans titre peut être sa suite : elle n'est donnée à personne.
-            let gone = book.lessons.map { now[$0.page] == nil }
-            let sure = Set(book.lessons.indices.filter { !gone[max($0 - 1, 0)] && !gone[$0] && !gone[min($0 + 1, gone.count - 1)] }.map { book.lessons[$0].id })
+            let nexts = book.lessons.dropFirst().map { now[$0.page] != nil } + [true]
+            let sure = Set(zip(book.lessons, nexts).filter { $1 && $0.isLoose != true && now[$0.page] != nil }.map(\.0.id))
             let titles = Dictionary(book.lessons.map { ($0.id, $0.page) }, uniquingKeysWith: { first, _ in first })
             var numbers = Set(sentences.map(\.id)), texts = Set(sentences.map { "\($0.lesson) \($0.ja)" })
             for var sentence in read.sentences where fresh.contains(sentence.page) && (sure.contains(sentence.lesson) || titles[sentence.lesson] == sentence.page) {
