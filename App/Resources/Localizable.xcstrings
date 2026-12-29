@@ -3367,6 +3367,28 @@
         }
       }
     },
+    "%lld examen(s) illisible(s) laissé(s) de côté.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld examen(s) illisible(s) laissé(s) de côté."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld unreadable exam(s) left out."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过 %lld 次无法读取的考试。"
+          }
+        }
+      }
+    },
     "%lld manuel(s) ajouté(s), %lld complété(s), %lld examen(s) repris.": {
       "localizations": {
         "fr": {

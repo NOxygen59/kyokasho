@@ -741,6 +741,20 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(try other.progress(), StudyProgress())
     }
 
+    /// Un examen illisible de l'archive est laissé de côté, et compté : le bilan de l'import le dit.
+    func testImportCountsTheExamsItCannotRead() throws {
+        let mine = StudyFolder(work.appendingPathComponent("a")), other = StudyFolder(work.appendingPathComponent("b"))
+        try mine.save(Self.book(5))
+        try mine.save(Self.attempt())
+        try Data("{".utf8).write(to: work.appendingPathComponent("a/examens/abime.json"))
+        let zip = work.appendingPathComponent("base.zip"), folder = work.appendingPathComponent("w")
+        try mine.export(to: zip)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var reported = 0
+        let added = try other.add(contentsOf: zip, work: folder) { _ in reported += 1 }
+        XCTAssertEqual([added.added, added.exams, added.unread, reported], [1, 1, 1, 1])
+    }
+
     /// La base livrée se propose, s'installe, puis ne se propose plus ; un livre mieux contrôlé la repropose, un livre retiré la complète.
     func testBundledBaseIsOfferedUntilItIsHere() throws {
         let mac = StudyFolder(work.appendingPathComponent("a")), pad = StudyFolder(work.appendingPathComponent("b"))

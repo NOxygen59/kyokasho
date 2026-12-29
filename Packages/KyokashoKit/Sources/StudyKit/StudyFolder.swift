@@ -275,17 +275,18 @@ public struct StudyFolder: Sendable {
     }
 
     /// `progress` : le suivi de la base ajoutée, que l'appelant réunit au sien.
-    public struct Imported: Equatable, Sendable { public var added = 0, merged = 0, exams = 0, progress = StudyProgress() }
+    public struct Imported: Equatable, Sendable { public var added = 0, merged = 0, exams = 0, unread = 0, progress = StudyProgress() }
 
     /// Ajoute une base exportée à celle-ci, sans doublon : un livre déjà là garde sa lecture et reçoit les choix qu'il n'avait pas ; un livre
     /// contrôlé à la main remplace la lecture de l'app, et un livre abîmé est mis de côté.
     /// Tout est lu et vérifié avant la première écriture. `work` : dossier vide, effacé par l'appelant.
-    /// Un examen illisible est passé, et signalé à `failure`.
+    /// Un examen illisible est passé, compté dans `unread` et signalé à `failure`.
     public func add(contentsOf archive: URL, work: URL, correcting: Correcting = { book, _ in book }, failure: (Error) -> Void = { _ in }) throws -> Imported {
         try Self.unzip(archive, to: work)
         let other = StudyFolder(work)
         let ids = try other.bookIds()
-        let progress = try other.progress(), attempts = try other.attempts(failure: failure)
+        var unread = 0
+        let progress = try other.progress(), attempts = try other.attempts { unread += 1; failure($0) }
         guard !ids.isEmpty || !attempts.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
         _ = try self.progress(settingAside: failure) // hors de portée : rien n'est ajouté
         let here = Set(try bookIds()), known = Set(try self.attempts().map(\.id))
@@ -298,7 +299,7 @@ public struct StudyFolder: Sendable {
             return ((theirs.book, theirs.book.reserving(theirs.choices)), kept.isDamaged)
         }
         for item in books { try save(item.version.book, item.version.choices, isRepair: item.isRepair) }
-        var out = Imported(added: ids.filter { !here.contains($0) }.count, merged: ids.filter(here.contains).count, progress: progress)
+        var out = Imported(added: ids.filter { !here.contains($0) }.count, merged: ids.filter(here.contains).count, unread: unread, progress: progress)
         for attempt in attempts where !known.contains(attempt.id) { try save(attempt); out.exams += 1 }
         return out
     }

@@ -197,6 +197,7 @@ struct StudyBaseView: StudyPage {
             do {
                 let added = try await library.add(url)
                 message = String(localized: "\(added.added) manuel(s) ajouté(s), \(added.merged) complété(s), \(added.exams) examen(s) repris.")
+                    + (added.unread > 0 ? " " + String(localized: "\(added.unread) examen(s) illisible(s) laissé(s) de côté.") : "")
             } catch { message = String(localized: "Import impossible : \(error.localizedDescription)") }
             busy = false
         }
