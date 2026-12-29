@@ -38,7 +38,7 @@ struct GrammarPointView: StudyPage {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: point.title).font(.custom("HiraMinProN-W6", size: 32)).foregroundStyle(Atelier.textPrimary)
+                headline(point.title)
                 Spacer()
                 tag(String(localized: "environ \(point.level)"))
             }
@@ -62,7 +62,7 @@ struct GrammarPointView: StudyPage {
             if !point.close.isEmpty {
                 section(String(localized: "Proche")) {
                     HStack(spacing: 8) {
-                        ForEach(point.close.compactMap(GrammarBook.shared.point)) { other in chip(other.title) { onOpenPoint(other.id) } }
+                        ForEach(point.close.compactMap(GrammarBook.shared.point)) { other in chip(other.title, reading: "") { onOpenPoint(other.id) } }
                     }
                 }
             }
@@ -175,7 +175,7 @@ struct GrammarPointView: StudyPage {
     private func officialSense(_ sense: OfficialGrammar.Sense, numbered: Bool) -> some View {
         // La fiche reprend les phrases de l'explication : celle gardée pour l'examen se cache aux deux endroits.
         let examples = sense.examples.filter { $0.text != point.reservedExample?.ja }
-        if numbered { Text(verbatim: sense.title).font(.custom("HiraMinProN-W6", size: 22)).foregroundStyle(Atelier.textPrimary).padding(.top, 18) }
+        if numbered { headline(sense.title, size: 22).padding(.top, 18) }
         section(String(localized: "Sens")) { translatable(sense.usage) }
         if !sense.notes.isEmpty { section(String(localized: "À savoir")) { translatable(sense.notes) } }
         if !sense.style.isEmpty { section(String(localized: "Ton")) { japanese(sense.style, nil) } }

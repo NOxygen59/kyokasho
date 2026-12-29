@@ -574,7 +574,7 @@ public struct GlossaryRenderer: Sendable {
         .headword rt{font-size:.42em;color:var(--fg2);font-family:"Hiragino Sans",sans-serif}
         .voiced>span{position:relative;display:inline-block} .voiced>.after{width:.34em;margin-right:-.34em}
         .voice{position:absolute;left:0;bottom:1.72em;width:100%;height:.14em;overflow:visible;pointer-events:none} .voiced.bare .voice{bottom:1.3em}
-        .headword.big .voice{bottom:1.45em} .headword.big .bare .voice{bottom:1.2em}
+        .headword.big .voiced{display:inline-block;padding-top:.1em} .headword.big .voice{bottom:1.45em} .headword.big .bare .voice{bottom:1.2em}
         .headword .reading{font-size:.6em;color:var(--fg2);margin-left:10px}
         a.k{color:inherit;text-decoration:none;border-bottom:1px dotted var(--fg3)}
         .headword.big{font-size:min(5.5em,30vh,calc(84vw/var(--n)));line-height:1.35;text-align:center;margin:0 0 8px;overflow-wrap:anywhere} .headword.big rt{font-size:.2em} .headword.big a.k{border:none}

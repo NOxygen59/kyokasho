@@ -334,6 +334,25 @@ class IPadUXTests(unittest.TestCase):
         self.assertLess(cleared, read.index("await "))
         self.assertLess(read.index("guard await publish(run)"), read.index("MorphologyService.shared.mecab"))
 
+    def test_study_reads_only_new_or_changed_books(self):
+        read = (ROOT / "App/Grammar/GrammarModel.swift").read_text().split("func readBooks(", 1)[1].split("private func publish(", 1)[0]
+        self.assertLess(read.index("BookMatches.saved("), read.index("let changed = documents.filter { cache[$0.id]?.stamp != stamps[$0.id] }"))
+        # Rien de nouveau : ni progression, ni lecture.
+        self.assertLess(read.index("guard !changed.isEmpty else { return }"), read.index("progress = 0"))
+        self.assertIn("for document in changed {", read)
+        self.assertNotIn("for document in documents", read)
+
+    def test_study_titles_show_their_readings(self):
+        lesson, point, words, rows = ((ROOT / path).read_text() for path in (
+            "App/Study/StudyLessonView.swift", "App/Grammar/GrammarPointView.swift", "App/Study/StudyWordView.swift", "App/Study/StudyView.swift"))
+        self.assertIn("headline(item.title, lesson.reading)", lesson)
+        self.assertIn("headline(point.title)", point)
+        self.assertIn('chip(item.title, item.level, reading: item.lesson?.reading ?? "")', words)
+        self.assertIn('row(.item(item.id), item.title, reading: item.lesson?.reading ?? "",', rows)
+        pieces = (ROOT / "App/Study/StudyPieces.swift").read_text()
+        self.assertIn("StudyRubyText(value).appContextMenu", pieces.split("func text(", 1)[1].split("func headline(", 1)[0])
+        self.assertIn("StudyRubyText(value, size: 15)", pieces.split("func tag(", 1)[1].split("func link(", 1)[0])
+
     def test_translator_can_stop_without_text_and_checks_its_languages(self):
         self.assertIn(".disabled(empty && !translator.busy)", (ROOT / "App/Study/TranslatorView.swift").read_text())
         # Un début de traduction ou une traduction trop longue ne remplace jamais le texte de départ.

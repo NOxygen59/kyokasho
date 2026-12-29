@@ -383,14 +383,20 @@ struct FlowLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
+        var x = bounds.minX, y = bounds.minY, row: [(view: LayoutSubview, x: CGFloat, size: CGSize)] = []
+        // Une pilule avec des furigana est plus haute : ses voisines se centrent sur elle.
+        func close() {
+            let height = row.map(\.size.height).max() ?? 0
+            for item in row { item.view.place(at: CGPoint(x: item.x, y: y + (height - item.size.height) / 2), proposal: ProposedViewSize(item.size)) }
+            (x, y, row) = (bounds.minX, y + height + spacing, [])
+        }
         for view in subviews {
             let size = view.sizeThatFits(.unspecified)
-            if x + size.width > bounds.maxX, x > bounds.minX { x = bounds.minX; y += rowHeight + spacing; rowHeight = 0 }
-            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            if x + size.width > bounds.maxX, x > bounds.minX { close() }
+            row.append((view, x, size))
             x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
         }
+        close()
     }
 }
 

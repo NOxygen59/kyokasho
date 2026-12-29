@@ -17,7 +17,7 @@ public enum Furigana {
 
     /// Lectures fausses connues de l'analyseur (mot entier → lecture). 私 : seulement le mot seul, que les deux analyseurs
     /// lisent toujours « わたくし » ; 私立, 私有, 私物… sont pour eux d'autres mots et gardent « し ».
-    static let corrections: [String: String] = ["日本": "にほん", "日本語": "にほんご", "日本人": "にほんじん", "私": "わたし"]
+    static let corrections: [String: String] = ["日本": "にほん", "日本語": "にほんご", "日本人": "にほんじん", "私": "わたし", "言う": "いう"]
 
     /// Analyseur morphologique installé (MeCab + UniDic) : mots (zone UTF-16) et lecture en hiragana selon le
     /// contexte. `nil` : analyseur du système (`CFStringTokenizer`), moins juste.
@@ -76,6 +76,75 @@ public enum Furigana {
             }
         }
         return result
+    }
+
+    /// Bouts entiers que l'analyseur lit mal sans phrase autour (« 〜間に », « 〜末に »…).
+    private static let alone: [String: String] = ["間": "あいだ", "間に": "あいだに", "末": "すえ", "末に": "すえに", "体": "からだ", "者": "もの", "上手": "じょうず",
+                                                  "的": "てき", "術": "すべ", "塗れ": "まみれ", "風に": "ふうに", "瞬": "しゅん", "時": "とき", "方": "かた",
+                                                  "中": "ちゅう", "何": "なに", "分": "ふん", "耐": "た"]
+    /// Les mêmes erreurs au milieu d'un bout.
+    private static let inside: [(String, String)] = [
+        ("日本人", "にほんじん"), ("世界中", "せかいじゅう"), ("年中", "ねんじゅう"), ("受身形", "うけみけい"), ("九時", "くじ"), ("何か", "なにか"), ("何も", "なにも"),
+        ("何を", "なにを"), ("何が", "なにが"), ("何は", "なには"), ("何につけ", "なににつけ"), ("何にも", "なににも"), ("来ること", "くること"), ("来ようが", "こようが"),
+        ("話させる", "はなさせる"), ("出させる", "でさせる"), ("欲しがる", "ほしがる"), ("得がたい", "えがたい"), ("堪える", "たえる"), ("堪えません", "たえません"), ("術がない", "すべがない"), ("畏る", "おそる"),
+    ]
+
+    /// Lectures d'un titre, d'une construction ou d'une explication : chaque bout de japonais est lu seul, le français autour trompe l'analyseur.
+    public static func labelRubies(_ text: String) -> [Ruby] {
+        let chars = Array(text)
+        var out: [Ruby] = [], start = 0
+        while start < chars.count {
+            guard isJapanese(chars[start]) else { start += 1; continue }
+            let end = chars[start...].firstIndex { !isJapanese($0) } ?? chars.count
+            let run = Array(chars[start..<end]), word = String(run.drop { "〜～".contains($0) })
+            var found = rubies(for: String(run)).map { ($0.range, $0.reading) }
+            for (key, reading) in alone[word].map({ [(word, $0)] }) ?? inside {
+                for at in run.indices where run[at...].starts(with: key) {
+                    let zone = at ..< at + key.count
+                    found.removeAll { $0.0.overlaps(zone) }
+                    found += align(key, reading).map { ($0.lowerBound + at ..< $0.upperBound + at, $1) }
+                }
+            }
+            for (range, reading) in found.sorted(by: { $0.0.lowerBound < $1.0.lowerBound }) {
+                let range = range.lowerBound + start ..< range.upperBound + start
+                out.append(Ruby(range: range, utf16: NSRange(location: String(chars[..<range.lowerBound]).utf16.count, length: String(chars[range]).utf16.count), reading: reading))
+            }
+            start = end
+        }
+        return out
+    }
+
+    /// Un morceau de texte et sa lecture, vide sous les kana.
+    public struct Piece: Equatable, Sendable {
+        public var text: String
+        public var reading = ""
+        public var isStruck = false
+    }
+
+    /// Le texte en mots que rien ne coupe, pour passer à la ligne entre eux. Une phrase japonaise n'a pas d'espaces : elle se coupe avant un kanji.
+    /// « ~~ます~~ » : ます est barré.
+    public static func words(_ text: String, _ rubies: [(range: Range<Int>, reading: String)]) -> [[Piece]] {
+        let chars = Array(text), starts = Dictionary(rubies.map { ($0.range.lowerBound, $0) }) { first, _ in first }
+        var words: [[Piece]] = [[]], isStruck = false, isLong = false, i = 0
+        func add(_ value: String) {
+            if let last = words[words.count - 1].last, last.reading.isEmpty, last.isStruck == isStruck {
+                words[words.count - 1][words[words.count - 1].count - 1].text += value
+            } else { words[words.count - 1].append(Piece(text: value, isStruck: isStruck)) }
+        }
+        while i < chars.count {
+            if i == 0 || chars[i - 1].isWhitespace { isLong = chars[i...].prefix { !$0.isWhitespace }.count > 12 }
+            if chars[i] == "~", i + 1 < chars.count, chars[i + 1] == "~" { isStruck.toggle(); i += 2; continue }
+            if let ruby = starts[i], ruby.range.upperBound <= chars.count {
+                if isLong, let last = words[words.count - 1].last, last.reading.isEmpty, let end = last.text.last, !"（「『([«“〜～".contains(end) { words.append([]) }
+                words[words.count - 1].append(Piece(text: String(chars[ruby.range]), reading: ruby.reading, isStruck: isStruck))
+                i = ruby.range.upperBound
+            } else if chars[i].isWhitespace, chars[i] != "\u{00A0}", chars[i] != "\u{202F}" {
+                add("\u{00A0}")
+                words.append([])
+                i += 1
+            } else { add(String(chars[i])); i += 1 }
+        }
+        return words.filter { !$0.isEmpty }
     }
 
     /// Conserve la lecture fournie, sinon propose une lecture locale. Si des kanji restent, renvoie une chaîne vide.
@@ -137,6 +206,10 @@ public enum Furigana {
                 || (0xF900...0xFAFF).contains(s.value) || (0x20000...0x2FA1F).contains(s.value)
                 || s.value == 0x3005 || s.value == 0x3006 || s.value == 0x30F6  // 々 〆 ヶ
         }
+    }
+
+    private static func isJapanese(_ c: Character) -> Bool {
+        isKanji(c) || isKana(c) || "〜～".contains(c) || c.unicodeScalars.allSatisfy { (0x30A1...0x30FA).contains($0.value) }
     }
 
     static func isKana(_ c: Character) -> Bool {

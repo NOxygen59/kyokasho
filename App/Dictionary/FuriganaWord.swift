@@ -3,6 +3,7 @@
 
 import DiagnosticKit
 import DictionaryKit
+import ReaderCore
 import SwiftUI
 import YomitanKit
 
@@ -77,7 +78,10 @@ struct FuriganaWord: View {
 extension FuriganaWord {
     /// Un mot des leçons, avec son accent le plus courant ; plus petit s'il dépasse cette largeur.
     init(_ base: String, _ reading: String, size: CGFloat, within width: CGFloat, _ dictionary: DictionaryModel, showsParticle: Bool = false) {
-        let segments = JapaneseText.distributeFurigana(base, reading)
+        // Mot sans lecture en kana (certains dictionnaires répètent le mot) : celle de l'analyseur, comme dans les phrases. L'accent, lui, ne se devine pas.
+        let isRead = !(reading.isEmpty ? base : reading).contains(where: Furigana.isKanji)
+        let kana = isRead ? reading : Furigana.completeReading(for: base, preferred: nil)
+        let segments = JapaneseText.distributeFurigana(base, kana)
         let letters = segments.reduce(0.62) { $0 + max(CGFloat($1.text.count), CGFloat($1.reading.count) * 0.53) }
         self.init(expression: base, segments: segments, size: min(size, width / letters), font: "HiraMinProN-W6",
                   accent: dictionary.downsteps(base, reading).first, showsParticle: showsParticle)

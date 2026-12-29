@@ -94,7 +94,7 @@ struct GrammarRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: point.title).font(.custom("HiraginoSans-W6", size: 17)).foregroundStyle(Atelier.textPrimary)
+                StudyRubyText(point.title, font: .custom("HiraginoSans-W6", size: 17))
                 Text(verbatim: point.meaning).font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).lineLimit(1)
             }
             Spacer(minLength: 4)

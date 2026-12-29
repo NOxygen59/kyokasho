@@ -94,7 +94,7 @@ struct StudyWordView: StudyPage {
         let place = library.kanji(character), known = words.kanji[character]
         head(String(character), size: 78, [known?.on, known?.kun].compactMap { $0?.joined(separator: "・") }.filter { !$0.isEmpty }.joined(separator: "　／　"), known?.meaning ?? "")
         section(String(localized: "Dans les mots de tes manuels")) {
-            FlowLayout { ForEach((place?.words ?? []).prefix(40), id: \.self) { base in chip(base, words.short(base)) { library.go(to: .word(base)) } } }
+            FlowLayout { ForEach((place?.words ?? []).prefix(40), id: \.self) { base in chip(base, words.brief(base).meaning, reading: words.reading(base)) { library.go(to: .word(base)) } } }
         }
         lessons(place?.lessons ?? [])
         HStack(spacing: 14) {
@@ -131,7 +131,7 @@ struct StudyWordView: StudyPage {
     @ViewBuilder private func lessons(_ items: [StudyItem]) -> some View {
         if !items.isEmpty {
             section(String(localized: "Leçons où tu le croises")) {
-                FlowLayout { ForEach(items.prefix(24)) { item in chip(item.title, item.level) { library.go(to: .item(item.id)) } } }
+                FlowLayout { ForEach(items.prefix(24)) { item in chip(item.title, item.level, reading: item.lesson?.reading ?? "") { library.go(to: .item(item.id)) } } }
             }
             if items.count > 24 { note(String(localized: "et \(items.count - 24) autres leçons")) }
         }

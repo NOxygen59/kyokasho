@@ -370,6 +370,36 @@ final class FuriganaTests: XCTestCase {
         XCTAssertEqual(pairs("ひらがなだけ"), [])
     }
 
+    /// Un titre de leçon ou une construction : le français autour ne change rien, et un kanji seul prend sa lecture de titre.
+    func testLabelReadings() {
+        func label(_ text: String) -> [String] {
+            let chars = Array(text)
+            return Furigana.labelRubies(text).map { ruby in
+                XCTAssertEqual((text as NSString).substring(with: ruby.utf16), String(chars[ruby.range]))
+                return String(chars[ruby.range]) + "=" + ruby.reading
+            }
+        }
+        XCTAssertEqual(label("敢えて"), ["敢=あ"])
+        XCTAssertEqual(label("〜間・〜間に"), ["間=あいだ", "間=あいだ"])
+        XCTAssertEqual(label("nom + の + 末に ou 〜末に"), ["末=すえ", "末=すえ"])
+        XCTAssertEqual(label("〜たる(者)"), ["者=もの"])
+        XCTAssertEqual(label("on emploie 時, pas 場合."), ["時=とき", "場合=ばあい"])
+        XCTAssertEqual(label("ex. 日本人ならば ; 何も"), ["日本人=にほんじん", "何=なに"])
+        XCTAssertEqual(label("oser ; ばこそ"), [])
+    }
+
+    /// Les mots d'une explication ne se coupent pas ; une phrase japonaise se coupe avant un kanji.
+    func testLabelWordsBreakBetweenWords() {
+        func words(_ text: String, _ rubies: [(Range<Int>, String)]) -> [String] {
+            Furigana.words(text, rubies.map { (range: $0.0, reading: $0.1) }).map { word in
+                word.map { ($0.isStruck ? "-" : "") + $0.text.replacingOccurrences(of: "\u{00A0}", with: "_") + ($0.reading.isEmpty ? "" : "[\($0.reading)]") }.joined(separator: "|")
+            }
+        }
+        XCTAssertEqual(words("~~な~~ + 極まる", [(8..<9, "きわ")]), ["-な|_", "+_", "極[きわ]|まる"])
+        XCTAssertEqual(words("母はいつも一人で「行く」と言うよ", [(0..<1, "はは"), (5..<7, "ひとり"), (9..<10, "い"), (13..<14, "い")]),
+                       ["母[はは]|はいつも", "一人[ひとり]|で「|行[い]|く」と", "言[い]|うよ"])
+    }
+
     /// 私 seul se lit わたし ; dans un mot composé, il garde la lecture du mot.
     func testWatashiIsCorrectedOnlyAlone() {
         XCTAssertEqual(pairs("私は学生です"), ["私=わたし", "学生=がくせい"])

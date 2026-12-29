@@ -342,7 +342,7 @@ struct StudyView: View {
 
     private func row(_ item: StudyItem) -> some View {
         let count = item.explained.flatMap { pages[$0.id] } ?? 0
-        return row(.item(item.id), item.title, item.meaning, count > 0 ? String(localized: "\(count) p.") : "", dot: library.status(item, grammar), isInReview: isInReview(item),
+        return row(.item(item.id), item.title, reading: item.lesson?.reading ?? "", item.meaning, count > 0 ? String(localized: "\(count) p.") : "", dot: library.status(item, grammar), isInReview: isInReview(item),
                    isFlagged: item.explained.map { grammar.flagged.contains($0.id) } == true)
     }
 
@@ -354,7 +354,7 @@ struct StudyView: View {
         row(.kanji(kanji.character), String(kanji.character), words.kanji[kanji.character]?.meaning ?? "", "\(kanji.words.count)", dot: nil, isInReview: review.keys.contains(words.key(kanji.character)))
     }
 
-    private func row(_ target: StudyPlace, _ title: String, _ detail: String, _ count: String, dot: StudyLibrary.Status?, isInReview: Bool = false, isFlagged: Bool = false) -> some View {
+    private func row(_ target: StudyPlace, _ title: String, reading: String? = nil, _ detail: String, _ count: String, dot: StudyLibrary.Status?, isInReview: Bool = false, isFlagged: Bool = false) -> some View {
         let isOn = place == target || library.path.first == target
         return Button { isTyping = false; library.go(to: target, fresh: true) } label: {
             HStack(spacing: 10) {
@@ -364,7 +364,9 @@ struct StudyView: View {
                         .accessibilityLabel(dot == .done ? "Faite" : dot == .started ? "Commencée" : "Pas commencée")
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    if case .word(let base) = target { FuriganaWord(base, words.reading(base), size: 18, within: 210, dictionary) } else {
+                    if case .word(let base) = target { FuriganaWord(base, words.reading(base), size: 18, within: 210, dictionary) } else if let reading, title.contains(where: Furigana.isKanji) {
+                        StudyRubyText(title, reading: reading, size: 18, font: .custom("HiraMinProN-W6", size: 18))
+                    } else {
                         Text(verbatim: title).font(.custom("HiraMinProN-W6", size: 18)).foregroundStyle(Atelier.textPrimary).lineLimit(1)
                     }
                     if !detail.isEmpty { Text(verbatim: detail).font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).lineLimit(1) }

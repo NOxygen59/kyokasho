@@ -34,7 +34,7 @@ struct StudyLessonView: StudyPage {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: item.title).font(.custom("HiraMinProN-W6", size: 32)).foregroundStyle(Atelier.textPrimary)
+                headline(item.title, lesson.reading)
                 Spacer()
                 tag(String(localized: "\(item.level) · leçon \(lesson.number)"))
             }
@@ -112,7 +112,7 @@ struct StudyLessonView: StudyPage {
         if !item.points.isEmpty {
             section(String(localized: "Fiches de l'app")) {
                 FlowLayout {
-                    ForEach(item.points) { point in chip(point.title, detail(point)) { library.go(to: .point(point.id), from: .item(item.id)) } }
+                    ForEach(item.points) { point in chip(point.title, detail(point), reading: "") { library.go(to: .point(point.id), from: .item(item.id)) } }
                 }
             }
         }

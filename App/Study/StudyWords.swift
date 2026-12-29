@@ -110,12 +110,6 @@ final class StudyWords: ObservableObject {
         }
     }
 
-    /// Lecture et premier sens, pour une pilule.
-    func short(_ base: String) -> String {
-        let word = brief(base)
-        return [word.reading == base ? "" : word.reading, word.meaning].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
     func reading(_ base: String) -> String { words[base]?.reading ?? StudyLibrary.shared.word(base)?.reading ?? "" }
 
     /// Lecture et premier sens ; d'après le livre si les dictionnaires n'ont pas ce mot.

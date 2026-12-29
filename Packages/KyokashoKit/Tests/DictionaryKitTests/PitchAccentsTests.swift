@@ -92,6 +92,7 @@ final class PitchAccentsTests: XCTestCase {
         XCTAssertTrue(shape.contains(list) && !shape.contains(trace), "un motif garde son seul dessin")
         let big = renderer.page(word: [term([])], source: nil, dictionaries: [])
         XCTAssertTrue(big.contains("--n:2.34") && big.contains(".after{width:.34em;margin-right:-.34em}"), "le bout de trait a sa place, et ne passe jamais seul à la ligne")
+        XCTAssertTrue(big.contains(".headword.big .voiced{display:inline-block;padding-top:.1em}"), "le haut du trait n'est pas coupé")
         renderer.options.showFurigana = false
         let plain = renderer.page(terms: [term([])], dictionaries: [])
         XCTAssertTrue(plain.contains(trace) && !plain.contains("<rt>") && plain.contains("<span class=\"reading\">へや</span>"), "furigana coupés : le trait et la lecture à côté restent")

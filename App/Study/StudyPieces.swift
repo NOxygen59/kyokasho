@@ -8,6 +8,7 @@ import ReaderCore
 import ReviewKit
 import StudyKit
 import SwiftUI
+import YomitanKit
 
 /// Une fiche d'« Étudier » : mêmes titres, mêmes textes, mêmes liens pour une leçon, une tournure, un mot ou un kanji.
 @MainActor
@@ -22,8 +23,17 @@ extension StudyPage {
         .padding(.top, 18).frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    func text(_ value: String) -> some View {
-        Text(verbatim: value).font(Atelier.font(17)).foregroundStyle(Atelier.textPrimary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+    @ViewBuilder func text(_ value: String) -> some View {
+        if value.contains(where: Furigana.isKanji) {
+            StudyRubyText(value).appContextMenu { Button { UIPasteboard.general.string = value } label: { Label("Copier", systemImage: "doc.on.doc") } }
+        } else {
+            Text(verbatim: value).font(Atelier.font(17)).foregroundStyle(Atelier.textPrimary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Le titre d'une fiche. `reading` : celle du manuel, s'il la donne.
+    func headline(_ title: String, _ reading: String = "", size: CGFloat = 32) -> some View {
+        StudyRubyText(title, reading: reading, size: size, font: .custom("HiraMinProN-W6", size: size))
     }
 
     func note(_ value: String) -> some View {
@@ -32,8 +42,7 @@ extension StudyPage {
 
     /// « Ｖ~~ます~~＋たい » : ます est barré, il tombe devant たい.
     func tag(_ value: String) -> some View {
-        value.components(separatedBy: "~~").enumerated().reduce(Text(verbatim: "")) { $0 + Text(verbatim: $1.element).strikethrough($1.offset % 2 == 1) }
-            .font(Atelier.font(15)).foregroundStyle(Atelier.textPrimary).padding(.horizontal, 12).padding(.vertical, 6)
+        StudyRubyText(value, size: 15).padding(.horizontal, 12).padding(.vertical, 6)
             .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(10), style: .continuous))
     }
 
@@ -44,16 +53,100 @@ extension StudyPage {
         .buttonStyle(.plain)
     }
 
-    /// Une autre fiche, en pilule.
-    func chip(_ title: String, _ detail: String = "", _ action: @escaping () -> Void) -> some View {
+    /// Une autre fiche, en pilule. `reading` : `nil` pour un kanji seul, qui a plusieurs lectures ; vide quand l'app la cherche.
+    func chip(_ title: String, _ detail: String = "", reading: String? = nil, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                Text(verbatim: title).font(Atelier.font(16, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
+            HStack(alignment: .lastTextBaseline, spacing: 8) {
+                if let reading { StudyRubyText(title, reading: reading, size: 16, font: Atelier.font(16, weight: .semibold)) } else {
+                    Text(verbatim: title).font(Atelier.font(16, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
+                }
                 if !detail.isEmpty { Text(verbatim: detail).font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).lineLimit(1) }
             }
             .padding(.horizontal, 14).frame(minHeight: 44).background(Atelier.surfaceHigh, in: Capsule()).contentShape(Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Un titre, une construction ou une explication, avec la lecture au-dessus de ses kanjis. Passe à la ligne entre deux mots.
+struct StudyRubyText: View {
+    let text: String
+    /// Lecture donnée par le manuel ou le dictionnaire, plus sûre que celle de l'app.
+    var reading: String
+    let size: CGFloat, font: Font
+    /// L'analyseur se charge au lancement : ses lectures remplacent alors celles du système.
+    @ObservedObject private var morphology = MorphologyService.shared
+
+    init(_ text: String, reading: String = "", size: CGFloat = 17, font: Font? = nil) {
+        (self.text, self.reading, self.size, self.font) = (text, reading, size, font ?? Atelier.font(size))
+    }
+
+    private var rubies: [(range: Range<Int>, reading: String)] {
+        let chars = Array(text)
+        guard chars.contains(where: Furigana.isKanji) else { return [] }
+        if !reading.isEmpty, let given = ReadingCheck.rubies(text, reading: reading) {
+            let kept = given.filter { chars[$0.range].contains(where: Furigana.isKanji) }.map { (range: $0.range, reading: $0.reading) }
+            if chars.indices.allSatisfy({ index in !Furigana.isKanji(chars[index]) || kept.contains { $0.range.contains(index) } }) { return kept }
+        }
+        return Furigana.labelRubies(text).map { ($0.range, $0.reading) }
+    }
+
+    var body: some View {
+        RubyLines {
+            ForEach(Array(Furigana.words(text, rubies).enumerated()), id: \.offset) { _, word in
+                HStack(alignment: .lastTextBaseline, spacing: 0) {
+                    ForEach(Array(word.enumerated()), id: \.offset) { _, piece in
+                        VStack(spacing: 0) {
+                            if !piece.reading.isEmpty {
+                                Text(verbatim: piece.reading).font(.custom("HiraginoSans-W3", fixedSize: max(9, Atelier.scaled(size) * 0.5))).foregroundStyle(Atelier.textTertiary)
+                            }
+                            Text(verbatim: piece.text).strikethrough(piece.isStruck).font(font).foregroundStyle(Atelier.textPrimary)
+                        }
+                    }
+                }
+                .lineLimit(1).fixedSize()
+            }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: text.replacingOccurrences(of: "~~", with: "")))
+    }
+}
+
+/// Des mots à la suite, sur une même ligne d'écriture ; une ligne sans lecture garde sa hauteur normale.
+private struct RubyLines: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { lines(proposal.width ?? .infinity, subviews).size }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, point) in zip(subviews, lines(bounds.width, subviews).points) {
+            view.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: .unspecified)
+        }
+    }
+
+    /// Un texte posé à côté s'aligne sur l'écriture, pas sur le bas des lectures.
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? {
+        let baselines = lines(bounds.width, subviews).baselines
+        return (guide == .firstTextBaseline ? baselines.first : guide == .lastTextBaseline ? baselines.last : nil).map { bounds.minY + $0 }
+    }
+
+    private func lines(_ width: CGFloat, _ subviews: Subviews) -> (points: [CGPoint], baselines: [CGFloat], size: CGSize) {
+        let sizes = subviews.map { $0.dimensions(in: .unspecified) }
+        var points: [CGPoint] = [], baselines: [CGFloat] = [], line: [Int] = [], x: CGFloat = 0, y: CGFloat = 0, widest: CGFloat = 0
+        func close() {
+            let rise = line.map { sizes[$0][.lastTextBaseline] }.max() ?? 0
+            baselines.append(y + rise)
+            for index in line { points[index].y = y + rise - sizes[index][.lastTextBaseline] }
+            y += rise + (line.map { sizes[$0].height - sizes[$0][.lastTextBaseline] }.max() ?? 0)
+            (line, x) = ([], 0)
+        }
+        for index in sizes.indices {
+            // Demi-point : la largeur rendue par le premier calcul revient arrondie.
+            if x > 0, x + sizes[index].width > width + 0.5 { close() }
+            points.append(CGPoint(x: x, y: 0))
+            line.append(index)
+            x += sizes[index].width
+            widest = max(widest, x)
+        }
+        close()
+        return (points, baselines, CGSize(width: widest, height: y))
     }
 }
 
