@@ -357,7 +357,7 @@ struct StudyView: View {
     /// Lecture et accents d'un mot ; rien pour une leçon ou un kanji.
     private func curve(_ target: StudyPlace) -> (reading: String, accents: [Int]) {
         guard case .word(let base) = target else { return ("", []) }
-        let reading = words.brief(base).reading
+        let reading = words.reading(base)
         return (reading, dictionary.downsteps(base, reading))
     }
 

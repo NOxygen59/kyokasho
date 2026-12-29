@@ -6,6 +6,7 @@ import GrammarKit
 import ReviewKit
 import StudyKit
 import SwiftUI
+import YomitanKit
 
 /// Une leçon d'un manuel : la comprendre avec ses vraies phrases, voir ses mots et ses kanjis, puis s'entraîner.
 struct StudyLessonView: StudyPage {
@@ -148,7 +149,7 @@ struct StudyLessonView: StudyPage {
                     .frame(width: 150, alignment: .leading)
                 Group {
                     if accents.isEmpty { Text(verbatim: word.reading == base ? "" : word.reading).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary) } else {
-                        PitchView(reading: word.reading, downsteps: accents)
+                        PitchView(reading: word.reading, downsteps: accents, step: min(22, 200 / CGFloat(JapaneseText.moraCount(word.reading) + 1)))
                     }
                 }
                 .frame(width: 200, alignment: .leading)

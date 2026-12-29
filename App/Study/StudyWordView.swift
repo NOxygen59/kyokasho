@@ -46,8 +46,8 @@ struct StudyWordView: StudyPage {
         let meaning = known?.meaning ?? place?.meaning ?? "", accents = dictionary.downsteps(base, reading)
         if accents.isEmpty { head(base, size: 54, reading == base ? "" : reading, meaning) } else {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 28) { intonation(base, reading, meaning, accents) }
-                VStack(alignment: .leading, spacing: 14) { intonation(base, reading, meaning, accents) }
+                HStack(spacing: 28) { intonation(base, reading, meaning, accents, isBeside: true) }
+                VStack(alignment: .leading, spacing: 14) { intonation(base, reading, meaning, accents, isBeside: false) }
             }
         }
         let characters = StudyLibrary.characters([base])
@@ -99,8 +99,8 @@ struct StudyWordView: StudyPage {
     // MARK: - Morceaux
 
     /// Le mot, sa courbe, puis son sens et la courbe en mots.
-    @ViewBuilder private func intonation(_ base: String, _ reading: String, _ meaning: String, _ accents: [Int]) -> some View {
-        Text(verbatim: base).font(.custom("HiraMinProN-W6", size: 48)).foregroundStyle(Atelier.textPrimary).textSelection(.enabled).fixedSize()
+    @ViewBuilder private func intonation(_ base: String, _ reading: String, _ meaning: String, _ accents: [Int], isBeside: Bool) -> some View {
+        Text(verbatim: base).font(.custom("HiraMinProN-W6", size: 48)).foregroundStyle(Atelier.textPrimary).textSelection(.enabled).fixedSize(horizontal: isBeside, vertical: true)
         PitchView(reading: reading, downsteps: accents, step: 34)
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: meaning).font(Atelier.font(20)).foregroundStyle(Atelier.textPrimary)

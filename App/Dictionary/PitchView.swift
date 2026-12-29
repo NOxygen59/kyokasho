@@ -20,10 +20,14 @@ extension DictionaryModel {
         profile.display.showPitch ? Self.accents?.downsteps(expression, reading: reading) ?? [] : []
     }
 
-    /// Champs d'une carte à l'affichage : la courbe remplace le numéro d'accent, la carte enregistrée ne change pas.
+    /// Champs du dos d'une carte à l'affichage : la courbe remplace les numéros d'accent (« [2] ») de la carte, ou un champ vide. Un texte écrit
+    /// à la main reste ; la carte enregistrée ne change pas.
     func withPitch(_ fields: [String: String]) -> [String: String] {
         let word = fields["Mot"] ?? "", reading = fields["Lecture"] ?? ""
-        let curves = downsteps(word, reading).compactMap { PitchCurve(reading: reading.isEmpty ? word : reading, downstep: $0)?.svg }
+        let own = (fields["Accent"] ?? "").split(separator: " ").map { Int($0.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))) }
+        guard profile.display.showPitch, !own.contains(nil) else { return fields }
+        let accents = own.isEmpty ? downsteps(word, reading) : own.compactMap { $0 }
+        let curves = accents.compactMap { PitchCurve(reading: reading.isEmpty ? word : reading, downstep: $0)?.svg }
         return curves.isEmpty ? fields : fields.merging(["Accent": curves.joined(separator: " ")]) { $1 }
     }
 }
@@ -64,7 +68,7 @@ struct PitchView: View {
             HStack(spacing: step) { drawings(curves) }
             VStack(alignment: .leading, spacing: 4) { drawings(curves) }
         }
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: reading)).accessibilityHidden(!showsKana)
     }
 
     private func drawings(_ curves: [PitchCurve]) -> some View { ForEach(Array(curves.enumerated()), id: \.offset) { drawing($0.element) } }

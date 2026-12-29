@@ -14,6 +14,8 @@ final class PitchAccentsTests: XCTestCase {
         端\tはし\t0
         警察官\tけいさつかん\t4,3
         部屋\tへや\t2
+        鳥\tとり\t0,3
+        鹿\tしか\t2,x
 
         """.utf8))
 
@@ -26,7 +28,7 @@ final class PitchAccentsTests: XCTestCase {
     }
 
     func testAnUnknownAccentStaysUnknown() {
-        for (word, reading) in [("橋", "ばし"), ("橋", ""), ("部", "へ"), ("部屋", "へ"), ("", ""), ("鰯", "いわし"), ("# crédit", "")] {
+        for (word, reading) in [("橋", "ばし"), ("橋", ""), ("部", "へ"), ("部屋", "へ"), ("", ""), ("鰯", "いわし"), ("# crédit", ""), ("鳥", "とり"), ("鹿", "しか")] {
             XCTAssertEqual(accents.downsteps(word, reading: reading), [], word)
         }
         XCTAssertEqual(PitchAccents(Data()).downsteps("部屋", reading: "へや"), [])
@@ -60,6 +62,8 @@ final class PitchAccentsTests: XCTestCase {
         XCTAssertTrue(renderer.page(terms: [term([])], dictionaries: []).contains("UniDic · Kanjium"))
         let own = renderer.page(terms: [term([.init(dictionaryTitle: "NHK", downstep: 1, pattern: nil, tags: [])])], dictionaries: [])
         XCTAssertTrue(own.contains("NHK") && !own.contains("UniDic · Kanjium"), "un dictionnaire d'accents installé garde la main")
+        let kana = TermResult(expression: "スーパー", reading: "", matchedText: "スーパー", inflectionRules: [], definitions: [], frequencies: [], pitches: [], ipa: [])
+        XCTAssertTrue(renderer.page(terms: [kana], dictionaries: []).contains("UniDic · Kanjium"), "un mot sans lecture séparée se dessine aussi")
         renderer.options.showPitch = false
         XCTAssertFalse(renderer.page(terms: [term([])], dictionaries: []).contains("UniDic · Kanjium"))
     }

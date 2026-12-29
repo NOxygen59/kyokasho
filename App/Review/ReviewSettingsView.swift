@@ -158,6 +158,7 @@ struct ReviewSettingsView: View {
 /// Éditeur du modèle : recto, verso, CSS, aperçu en direct sur une vraie carte (ou un exemple).
 struct TemplateEditorView: View {
     @EnvironmentObject private var review: ReviewModel
+    @EnvironmentObject private var dictionary: DictionaryModel
     @Environment(\.dismiss) private var dismiss
     @State var template: NoteTemplate
     @State private var side = 0
@@ -197,7 +198,7 @@ struct TemplateEditorView: View {
             .padding()
             VStack(spacing: 8) {
                 Toggle("Aperçu du verso", isOn: $showBack)
-                let sides = template.render(sample)
+                let sides = template.render(showBack ? dictionary.withPitch(sample) : sample)
                 CardWebView(html: CardHTML.page(css: template.css, body: showBack ? sides.back : sides.front),
                             mediaRoot: review.store.mediaRoot)
                     .clipShape(RoundedRectangle(cornerRadius: Atelier.corner(10)))

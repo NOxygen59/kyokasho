@@ -181,7 +181,7 @@ public struct GlossaryRenderer: Sendable {
             TermResult.Pitch(dictionaryTitle: "UniDic · Kanjium", downstep: $0, pattern: nil, tags: [])
         } : t.pitches
         if !pitches.isEmpty {
-            h += "<div class=\"pitches\">" + uniquePitches(pitches).map { pitchHTML($0, reading: t.reading) }.joined() + "</div>"
+            h += "<div class=\"pitches\">" + uniquePitches(pitches).map { pitchHTML($0, reading: t.reading.isEmpty ? t.expression : t.reading) }.joined() + "</div>"
         }
         if options.showFrequencies, !t.frequencies.isEmpty {
             h += "<div class=\"freqs\">" + t.frequencies.map { "<span class=\"freq\"><b>\(escape($0.dictionaryTitle))</b> \(escape($0.display))</span>" }.joined() + "</div>"

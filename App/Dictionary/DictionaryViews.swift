@@ -70,7 +70,7 @@ struct DictionarySearchView: View {
                     .frame(maxHeight: .infinity)
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
+                    LazyVStack(alignment: .leading, spacing: 14) {
                         switch shelf {
                         case .words: wordShelf
                         case .kanji: kanjiShelf

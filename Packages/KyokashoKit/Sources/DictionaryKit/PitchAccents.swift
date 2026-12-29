@@ -23,7 +23,11 @@ public struct PitchAccents: Sendable {
                 while start > low, bytes[start - 1] != 0x0A { start -= 1 }
                 while end < high, bytes[end] != 0x0A { end += 1 }
                 let line = UnsafeRawBufferPointer(rebasing: bytes[start..<end])
-                if line.starts(with: key) { return String(decoding: line.dropFirst(key.count), as: UTF8.self).split(separator: ",").compactMap { Int($0) } }
+                if line.starts(with: key) {
+                    let places = String(decoding: line.dropFirst(key.count), as: UTF8.self).split(separator: ",", omittingEmptySubsequences: false).map { Int($0) ?? -1 }
+                    // Fichier abîmé : une place illisible ou plus loin que le mot n'est jamais montrée.
+                    return places.allSatisfy((0...JapaneseText.moraCount(kana)).contains) ? places : []
+                }
                 if line.lexicographicallyPrecedes(key) { low = end + 1 } else { high = start }
             }
             return []

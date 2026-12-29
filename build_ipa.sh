@@ -86,8 +86,8 @@ KANJIVG="${KYOKASHO_KANJIVG:-$ROOT/../dictionnaires-construits/kanjivg/kanjivg-2
 python3 -I "$ROOT/tools/build_kanji_strokes.py" --source "$KANJIVG" --out "$BUILD/Payload/Kyokasho.app/kanjivg.tsv"
 # Accents des mots (UniDic et Kanjium, CC BY-SA 4.0), fabriqués par tools/build_pitch_accents.py : hors du dépôt, empreinte versionnée.
 ACCENTS="${KYOKASHO_ACCENTS:-$ROOT/../dictionnaires-construits/accents/accents.tsv}"
-echo "$(<"$ROOT/packaging/accents-attendus.txt")  $ACCENTS" | shasum -a 256 -c - || { echo "Accents absents ou inattendus : $ACCENTS" >&2; exit 1; }
 cp "$ACCENTS" "$BUILD/Payload/Kyokasho.app/accents.tsv"
+echo "$(<"$ROOT/packaging/accents-attendus.txt")  $BUILD/Payload/Kyokasho.app/accents.tsv" | shasum -a 256 -c - || { echo "Accents inattendus : $ACCENTS" >&2; exit 1; }
 
 # Base des manuels de NOxygen59 (29/12/2026 : « fournie avec l'app, comme le lexique ») : hors du dépôt, empreinte attendue versionnée.
 BASE="${KYOKASHO_BASE:-$ROOT/../dictionnaires-construits/base-etude/Ma base.zip}"

@@ -9,7 +9,8 @@ range dans le paquet. Une ligne par mot, triées par octets pour que l'app cherc
     écriture <tab> lecture en hiragana <tab> places de la chute, la plus courante d'abord (« 0 » : pas de chute)
 
 Un accent n'est jamais deviné : rien si les deux sources se contredisent, ni si plusieurs mots s'écrivent pareil avec des accents
-différents, sauf si Kanjium tranche pour une écriture en kanjis (en kana, il ne dit pas lequel des mots il décrit).
+différents, sauf si Kanjium tranche pour une écriture en kanjis (en kana, il ne dit pas lequel des mots il décrit). Quand l'accent
+dépend de l'emploi (多分, nom ou adverbe), il ne reste que celui qui va à tous.
 """
 import argparse
 import csv
@@ -32,9 +33,10 @@ def hiragana(text):
 
 
 def places(text, reading):
-    """« (名;形動)3,0,(副)3 » : 3 puis 0, sans ce qui dépasse le mot."""
+    """« 3,0 » : 3 puis 0, sans ce qui dépasse le mot. « (名)3,0,(副)3 » : 3, le seul bon pour tous les emplois."""
     count = sum(c not in SMALL for c in reading)
-    return list(dict.fromkeys(n for n in map(int, re.findall(r"\d+", re.sub(r"\([^)]*\)", "", text))) if n <= count))
+    uses = [found for part in re.split(r"\([^)]*\)", text) if (found := [int(n) for n in re.findall(r"\d+", part) if int(n) <= count])]
+    return [n for n in dict.fromkeys(uses[0]) if all(n in found for found in uses)] if uses else []
 
 
 def features(data):
@@ -53,18 +55,22 @@ def merge(rows, kanjium):
         reading = hiragana(row[18])
         if found := places(row[23], reading):
             (towns if row[1] == "固有名詞" else words).setdefault((row[10], reading), []).append(found)
-    listed = {}
+    listed, uses = {}, set()
     for line in kanjium.splitlines():
         word, reading, accents = line.split("\t")
         reading = hiragana(reading or word)
+        if "(" in accents:
+            uses.add((word, reading))
         if found := places(accents, reading):
             listed.setdefault((word, reading), found)
     result = {}
     for key in {**towns, **words, **listed}:
         found, other = words.get(key) or towns.get(key) or [], listed.get(key)
-        if len({frozenset(accents) for accents in found}) == 1 and not (other and set(found[0]).isdisjoint(other)):
+        agreed = len({frozenset(accents) for accents in found}) == 1
+        # Un accent qui dépend de l'emploi (多分) : seul Kanjium le dit.
+        if agreed and key not in uses and not (other and set(found[0]).isdisjoint(other)):
             result[key] = found[0]
-        elif other and (not found or len(found) > 1 and hiragana(key[0]) != key[1] and any(set(accents) & set(other) for accents in found)):
+        elif other and (not found or (agreed or hiragana(key[0]) != key[1]) and any(set(accents) & set(other) for accents in found)):
             result[key] = other
     return sorted((f"{word}\t{reading}\t{','.join(map(str, accents))}" for (word, reading), accents in result.items()), key=str.encode)
 

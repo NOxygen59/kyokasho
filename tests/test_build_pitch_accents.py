@@ -25,9 +25,15 @@ class BuildPitchAccentsTests(unittest.TestCase):
 
     def test_unidic_first_then_kanjium(self):
         found = self.merged([row("部屋", "ヘヤ", "2"), row("食べ", "タベル", "9", "動詞", base="食べる"), row("食べる", "タベル", "2", "動詞")],
-                            "部屋\tへや\t2,0\n日本語\tにほんご\t0\nスーパー\t\t1\n大事\tだいじ\t(名;形動)3,0,(副)3\n")
+                            "部屋\tへや\t2,0\n日本語\tにほんご\t0\nスーパー\t\t1\n")
         self.assertEqual(found, {("部屋", "へや"): "2", ("食べる", "たべる"): "2", ("日本語", "にほんご"): "0",
-                                 ("スーパー", "すーぱー"): "1", ("大事", "だいじ"): "3,0"})
+                                 ("スーパー", "すーぱー"): "1"})
+
+    def test_an_accent_that_depends_on_the_use_is_not_mixed(self):
+        # 多分 : 1 pour « peut-être » (adverbe), 0 pour « beaucoup » (nom) ; l'app ne sait pas lequel est lu.
+        rows = [row("多分", "タブン", "0,1"), row("大体", "ダイタイ", "3"), row("大事", "ダイジ", "1,3")]
+        kanjium = "多分\tたぶん\t(名;形動)0,(副)1\n大事\tだいじ\t(名)1,3,(形動)0,3\n大体\tだいたい\t(副)0,(名)0,2\n結構\tけっこう\t(名)0,3,(副)1\n"
+        self.assertEqual(self.merged(rows, kanjium), {("大事", "だいじ"): "3"})
 
     def test_two_words_written_alike_are_not_guessed(self):
         rows = [row("ボタン", "ボタン", "0"), row("ボタン", "ボタン", "1"), row("それ", "ソレ", "0"), row("それ", "ソレ", "1"),
