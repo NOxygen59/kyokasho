@@ -107,9 +107,9 @@ final class StudyLibrary: ObservableObject {
     var unknownLayouts: [StudyBook] { shelf.books.filter { $0.layout == nil } }
 
     // Où l'on en était, gardé le temps d'aller voir une page ou de réviser.
-    @Published var screen = StudyScreen.study
+    @Published var screen = StudyScreen.study { didSet { if screen != .study { cancelOpening() } } }
     /// Fiches ouvertes l'une depuis l'autre ; vide : l'écran propose la prochaine leçon.
-    @Published var path: [StudyPlace] = []
+    @Published var path: [StudyPlace] = [] { didSet { if path.last != opening?.place { cancelOpening() } } }
     @Published var tabs: [String: LessonTab] = [:]
     /// Leçons dont toutes les phrases sont montrées.
     @Published var unfolded: Set<String> = []
@@ -409,8 +409,7 @@ final class StudyLibrary: ObservableObject {
     /// `origin` : la leçon montrée d'office n'est pas dans le chemin ; sans elle, pas de bouton pour y revenir.
     func go(to place: StudyPlace, fresh: Bool = false, from origin: StudyPlace? = nil) {
         screen = .study
-        opening?.journey.cancel("etude_lecon")
-        opening = nil
+        cancelOpening()
         if fresh { path = [] } else if path.isEmpty, let origin { path = [origin] }
         if path.last != place { path.append(place) }
         guard case .item(let id) = place, let item = item(id) else { return }
@@ -428,6 +427,14 @@ final class StudyLibrary: ObservableObject {
         if let opening {
             if opening.place == place { opening.journey.succeed("etude_lecon") } else { opening.journey.cancel("etude_lecon") }
         }
+        opening = nil
+    }
+
+    /// La fiche n'est plus à l'écran : la rouvrir (depuis un examen, ou Étudier rouvert) est une ouverture.
+    func hidden(_ place: StudyPlace?) { if visible == place { visible = nil } }
+
+    private func cancelOpening() {
+        opening?.journey.cancel("etude_lecon")
         opening = nil
     }
 

@@ -85,6 +85,7 @@ final class LexiconSavedWordsTests: XCTestCase {
     }
 
     /// Dix mille mots de leçon portaient l'app à 650 Mo : le JSON de chaque définition attendait la fin de la lecture.
+    /// Contrôle la mémoire encore prise au retour, pas la pointe pendant la lecture.
     func testReadingManyWordsGivesTheirMemoryBack() throws {
         let sense = #"{"type":"structured-content","content":{"tag":"ol","data":{"content":"glosses"},"content":[{"tag":"li","content":"sens"}]}}"#
         let glossary = "[" + Array(repeating: sense, count: 60).joined(separator: ",") + "]"

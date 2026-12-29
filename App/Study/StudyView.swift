@@ -125,7 +125,7 @@ struct StudyView: View {
             .padding(20)
         }
         .id(place).atelierPanel()
-        .task(id: place) { library.shown(place) }
+        .task(id: place) { library.shown(place) }.onDisappear { library.hidden(place) }
     }
 
     private func name(_ place: StudyPlace) -> String {

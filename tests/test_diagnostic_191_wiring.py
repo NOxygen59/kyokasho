@@ -63,12 +63,18 @@ class Diagnostic191WiringTests(unittest.TestCase):
         self.assertIn('journey.succeed("etude_ouverture", counts: [DiagnosticCount("livres", self.shelf.books.count), DiagnosticCount("illisibles", self.damaged.count)])', load)
         go = library.split("    func go(to place: StudyPlace", 1)[1].split("\n    }\n", 1)[0]
         # Toute nouvelle demande ferme la précédente, même vers un mot ou un point ; une fiche déjà à l'écran ne s'ouvre pas.
-        self.assertLess(go.index('opening?.journey.cancel("etude_lecon")'), go.index("guard case .item"))
+        self.assertLess(go.index("cancelOpening()"), go.index("guard case .item"))
+        self.assertIn('opening?.journey.cancel("etude_lecon")', library.split("private func cancelOpening() {", 1)[1].split("}", 1)[0])
+        # Écran quitté ou chemin changé sans passer par `go` : la demande abandonnée est annulée tout de suite.
+        self.assertIn("var screen = StudyScreen.study { didSet { if screen != .study { cancelOpening() } } }", library)
+        self.assertIn("var path: [StudyPlace] = [] { didSet { if path.last != opening?.place { cancelOpening() } } }", library)
+        # Fiche partie de l'écran (examen, Étudier fermé) : y revenir est une ouverture. Une fiche déjà remplacée n'efface pas la nouvelle.
+        self.assertIn("func hidden(_ place: StudyPlace?) { if visible == place { visible = nil } }", library)
         self.assertIn('if visible != place { opening = (place, DiagnosticJourney(.revision, "etude_lecon")) }', go)
         shown = library.split("    func shown(_ place: StudyPlace?) {", 1)[1].split("\n    }\n", 1)[0]
         self.assertIn("visible = place", shown)
         self.assertIn('if opening.place == place { opening.journey.succeed("etude_lecon") } else { opening.journey.cancel("etude_lecon") }', shown)
-        self.assertIn(".task(id: place) { library.shown(place) }", read("App/Study/StudyView.swift"))
+        self.assertIn(".task(id: place) { library.shown(place) }.onDisappear { library.hidden(place) }", read("App/Study/StudyView.swift"))
         words = read("App/Study/StudyWords.swift").split("    func load(", 1)[1].split("\n    }\n", 1)[0]
         self.assertLess(words.index("guard key != loaded"), words.index('DiagnosticJourney(.dictionnaire, "etude_mots")'))
         self.assertEqual(words.count('journey.cancel("etude_mots")'), 2)
