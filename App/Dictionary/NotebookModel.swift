@@ -145,10 +145,8 @@ final class NotebookModel: ObservableObject {
         let work = Task.detached(priority: .utility) { () throws -> (texts: Int, words: Set<Int32>) in
             var texts: [String] = []
             for document in documents {
-                let scanned: [Int: String]
-                do { scanned = try Self.scannedText(document.id, database) } catch {
-                    Diagnostics.failure("cahier_livre_lecture", zone: .dictionnaire, error: error, documentId: document.id, once: true)
-                    scanned = [:]
+                let scanned = Self.scannedText(document.id, database) {
+                    Diagnostics.failure("cahier_livre_lecture", zone: .dictionnaire, error: $0, documentId: document.id, once: true)
                 }
                 for page in 0..<document.pages {
                     try Task.checkCancellation()
@@ -175,14 +173,18 @@ final class NotebookModel: ObservableObject {
     }
 
     /// Texte OCR des pages d'un livre, au moteur préféré de la recherche. `text` : comment l'écrire (lignes, ou paragraphes).
+    /// Une page abîmée est signalée à `failed` et ne fait pas perdre les autres.
     nonisolated static func scannedText(_ id: String, _ database: AppDatabase,
-                                        text: (OCRPage) -> String = { $0.lines.map(\.text).joined(separator: "\n") }) throws -> [Int: String] {
+                                        text: (OCRPage) -> String = { $0.lines.map(\.text).joined(separator: "\n") },
+                                        failed: (Error) -> Void) -> [Int: String] {
         let decoder = JSONDecoder()
         var best: [Int: (rank: Int, text: String)] = [:]
-        for record in try database.ocrResults(documentId: id) {
-            guard let rank = ReaderController.searchEngines.firstIndex(of: record.engine), rank < best[record.pageIndex]?.rank ?? .max else { continue }
-            best[record.pageIndex] = (rank, text(try decoder.decode(OCRPage.self, from: record.json)))
-        }
+        do {
+            for record in try database.ocrResults(documentId: id) {
+                guard let rank = ReaderController.searchEngines.firstIndex(of: record.engine), rank < best[record.pageIndex]?.rank ?? .max else { continue }
+                do { best[record.pageIndex] = (rank, text(try decoder.decode(OCRPage.self, from: record.json))) } catch { failed(error) }
+            }
+        } catch { failed(error) }
         return best.mapValues(\.text)
     }
 

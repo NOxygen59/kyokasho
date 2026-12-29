@@ -345,11 +345,15 @@ class IPadUXTests(unittest.TestCase):
     def test_study_hides_a_changed_book_until_it_is_read_again(self):
         model = (ROOT / "App/Grammar/GrammarModel.swift").read_text()
         read, rest = model.split("func readBooks(", 1)[1].split("private func publish(", 1)
-        # Livre changé : caché avant d'être relu, une de ses phrases est peut-être gardée pour l'examen.
-        hidden = read.index("if isUnshown || !changed.isEmpty { guard await publish(run) else { return } }")
-        self.assertLess(read.index("stamps = found"), hidden)
-        self.assertLess(hidden, read.index("for document in changed {"))
+        # Phrases gardées pour l'examen depuis : leur livre se cache avant toute attente, même si un autre est retiré.
+        dropped = read.index("stamps = stamps.filter { kept[$0.key] == reserved[$0.key] }")
+        self.assertLess(dropped, read.index("if shown.keys.contains(where: { stamps[$0] == nil }) {"))
+        self.assertLess(dropped, read.index("await "))
+        # Livre changé : caché avant d'être relu.
+        before = read.split("stamps = found", 1)[1].split("for document in changed {", 1)[0]
+        self.assertIn("guard await publish(run) else { return }", before)
         self.assertIn("let snapshot = BookMatches.current(cache, stamps: stamps)", rest)
+        self.assertIn("guard now != shown else { return true }", rest)
         # Page illisible : le livre est repris à la prochaine ouverture.
         self.assertIn("if !isWhole { stamps[id] = UUID().uuidString }", read)
         self.assertNotIn("DocumentAITextStore.read(", read)

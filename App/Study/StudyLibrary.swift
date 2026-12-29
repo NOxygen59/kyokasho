@@ -15,17 +15,24 @@ import StudyKit
 final class ReservedSentences: @unchecked Sendable {
     static let shared = ReservedSentences()
     private let lock = NSLock()
-    private var texts: [String: ReservedText] = [:]
+    /// L'empreinte se calcule en rangeant, hors du fil principal : `stamp` répond tout de suite.
+    private var texts: [String: (text: ReservedText, stamp: String)] = [:]
 
-    func set(_ texts: [String: ReservedText]) { lock.withLock { self.texts = texts } }
-    func set(_ text: ReservedText, for id: String) { lock.withLock { texts[id] = text } }
+    func set(_ texts: [String: ReservedText]) {
+        let stamped = texts.mapValues { ($0, $0.fingerprint) }
+        lock.withLock { self.texts = stamped }
+    }
+    func set(_ text: ReservedText, for id: String) {
+        let stamp = text.fingerprint
+        lock.withLock { texts[id] = (text, stamp) }
+    }
 
-    static func stamp(_ documentId: String) -> String { shared.lock.withLock { shared.texts[documentId] }?.fingerprint ?? "" }
+    static func stamp(_ documentId: String) -> String { shared.lock.withLock { shared.texts[documentId] }?.stamp ?? "" }
 
     /// Le texte sans ces phrases. La page du manuel, elle, reste entière.
     static func hide(_ text: String, documentId: String, page: Int) -> String {
         let hidden = shared.lock.withLock { shared.texts[documentId] }
-        return hidden?.hiding(in: text, page: page) ?? text
+        return hidden?.text.hiding(in: text, page: page) ?? text
     }
 }
 

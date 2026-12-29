@@ -64,9 +64,11 @@ final class GrammarModel: ObservableObject {
     private var cache: [String: BookMatches] = [:]
     /// État de chaque livre au dernier relevé. Seul un livre lu en entier dans cet état se montre.
     private var stamps: [String: String] = [:]
+    /// Livres montrés, chacun dans l'état où il l'est.
+    private var shown: [String: String] = [:]
+    /// Ce que chaque livre gardait pour l'examen à la dernière ouverture.
+    private var reserved: [String: String] = [:]
     private var isLoaded = false
-    /// `cache` a changé depuis le dernier affichage : l'écran a pu se fermer avant.
-    private var isUnshown = false
     private nonisolated static let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Grammaire", isDirectory: true)
     /// Une autre version de l'app peut chercher autrement : elle relit les livres une fois.
     private nonisolated static let rules = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
@@ -83,14 +85,15 @@ final class GrammarModel: ObservableObject {
         progress = nil
         let trashed = app.trashedDocumentIds, database = app.database
         let documents = app.documents.filter { !trashed.contains($0.id) && !$0.isInMangaSpace }
-        // Livre retiré depuis la dernière fois : ses phrases s'en vont avant toute attente.
-        let books = Set(documents.map(\.id))
-        isUnshown = isUnshown || cache.keys.contains { !books.contains($0) }
+        let books = Set(documents.map(\.id)), kept = documents.reduce(into: [:]) { $0[$1.id] = ReservedSentences.stamp($1.id) }
         cache = cache.filter { books.contains($0.key) }
+        // Livre retiré, ou phrases gardées pour l'examen depuis la dernière fois : ses phrases s'en vont avant toute attente.
+        stamps = stamps.filter { kept[$0.key] == reserved[$0.key] }
+        reserved = kept
         // Comparé à ce qui est montré, pas à `cache` : l'écran a pu se fermer avant la publication.
-        if pagesRead > 0, books.isEmpty || sightings.values.contains(where: { $0.contains { !books.contains($0.documentId) } }) {
+        if shown.keys.contains(where: { stamps[$0] == nil }) {
             (sightings, pageCounts, pagesRead) = ([:], [:], 0)
-            isUnshown = true
+            shown = [:]
             guard await publish(run) else { return }
         }
         // Écran ouvert dès le lancement : MeCab se charge encore.
@@ -103,15 +106,15 @@ final class GrammarModel: ObservableObject {
             let saved = await onDisk { BookMatches.saved(in: Self.folder, books: books, rules: Self.rules) }
             guard reading == run, !Task.isCancelled else { return }
             cache.merge(saved) { now, _ in now }
-            (isLoaded, isUnshown) = (true, true)
+            isLoaded = true
         }
         // Relevé avant de lire : un texte changé pendant la lecture la fait refaire la fois suivante.
         let found = await Task.detached(priority: .utility) { documents.reduce(into: [:]) { $0[$1.id] = Self.stamp($1.id, pageCount: $1.pageCount, database) } }.value
         guard reading == run, !Task.isCancelled else { return }
         stamps = found
         let changed = documents.filter { cache[$0.id]?.stamp != stamps[$0.id] }
-        // Un livre changé se cache avant d'être relu : une de ses phrases est peut-être gardée pour l'examen depuis.
-        if isUnshown || !changed.isEmpty { guard await publish(run) else { return } }
+        // Un livre changé se cache avant d'être relu.
+        guard await publish(run) else { return }
         guard !changed.isEmpty else { return }
         let journey = DiagnosticJourney(.dictionnaire, "grammaire_livres")
         progress = 0
@@ -121,10 +124,11 @@ final class GrammarModel: ObservableObject {
         for document in changed {
             let id = document.id, known = cache[id]?.pages ?? [:]
             cache[id] = BookMatches(rules: Self.rules, pages: known)
-            let scanned = await Task.detached(priority: .utility) { () -> [Int: String]? in
-                do { return try NotebookModel.scannedText(id, database, text: OCRLayout.plainText) } catch { Self.failed(error, id); return nil }
+            let scanned = await Task.detached(priority: .utility) { () -> (texts: [Int: String], isWhole: Bool) in
+                var isWhole = true
+                return (NotebookModel.scannedText(id, database, text: OCRLayout.plainText) { Self.failed($0, id); isWhole = false }, isWhole)
             }.value
-            var isWhole = scanned != nil
+            var isWhole = scanned.isWhole
             // Par paquets : le pourcentage avance pendant un long livre.
             for start in stride(from: 0, to: document.pageCount, by: 25) {
                 let pages = start..<min(start + 25, document.pageCount)
@@ -133,7 +137,7 @@ final class GrammarModel: ObservableObject {
                     for page in pages {
                         try Task.checkCancellation()
                         let read: String?
-                        do { read = try DocumentAITextStore.ovisReadForExport(documentId: id, page: page).map(AILayout.plainText) ?? scanned?[page] } catch {
+                        do { read = try DocumentAITextStore.ovisReadForExport(documentId: id, page: page).map(AILayout.plainText) ?? scanned.texts[page] } catch {
                             // Illisible pour l'instant : ni une page sans texte, ni une raison d'en prendre un autre.
                             Self.failed(error, id)
                             isWhole = false
@@ -168,7 +172,6 @@ final class GrammarModel: ObservableObject {
             // Une page n'a pas pu être lue : le reste se montre, et le livre est repris à la prochaine ouverture.
             if !isWhole { stamps[id] = UUID().uuidString }
             cache[id]?.stamp = stamps[id]
-            isUnshown = true
             await save(id)
             guard await publish(run) else { journey.cancel("grammaire_livres"); return }
         }
@@ -177,11 +180,12 @@ final class GrammarModel: ObservableObject {
 
     /// Montre les livres de `cache` à jour. Faux : écran refermé, ou lecture plus récente.
     private func publish(_ run: UUID) async -> Bool {
-        let snapshot = BookMatches.current(cache, stamps: stamps)
+        let snapshot = BookMatches.current(cache, stamps: stamps), now = snapshot.compactMapValues(\.stamp)
+        guard now != shown else { return true }
         let list = await Task.detached(priority: .utility) { Self.group(snapshot) }.value
         guard !Task.isCancelled, reading == run else { return false }
         (sightings, pageCounts, pagesRead) = (list.sightings, list.pages, snapshot.values.reduce(0) { $0 + $1.pages.count })
-        isUnshown = false
+        shown = now
         return true
     }
 
