@@ -62,15 +62,15 @@ public struct NoteTemplate: Codable, Identifiable, Hashable, Sendable, Fetchable
     /// pour les conditions, le recto repris au dos et les autres filtres.
     public func render(_ fields: [String: String], voiced: String? = nil) -> (front: String, back: String) {
         let front = (try? CardTemplate(self.front))?.render(fields) ?? self.front
-        guard let voiced else { return (front, (try? CardTemplate(self.back))?.render(fields, extra: ["FrontSide": front]) ?? self.back) }
         // Un caractère de contrôle dans le nom : aucun champ d'un modèle ne peut s'appeler pareil.
-        let source = self.back.replacingOccurrences(of: "{{furigana:Furigana}}", with: "{{\u{1}trait}}")
-        var back = (try? CardTemplate(source))?.render(fields, extra: ["FrontSide": front, "\u{1}trait": voiced]) ?? self.back
-        // Le numéro ne part que si le trait se voit. Deux accents : les numéros restent, le trait ne montre que le premier.
-        if let accent = fields["Accent"], !accent.contains(" "), back.contains(voiced) {
-            back = back.replacingOccurrences(of: "<span class=\"pitch\">\(accent)</span>", with: "")
+        func back(_ source: String) -> String {
+            (try? CardTemplate(source))?.render(fields, extra: ["FrontSide": front, "\u{1}trait": voiced ?? ""]) ?? self.back
         }
-        return (front, back)
+        guard let voiced else { return (front, back(self.back)) }
+        let source = self.back.replacingOccurrences(of: "{{furigana:Furigana}}", with: "{{\u{1}trait}}")
+        // Le numéro ne part que si le trait se voit. Deux accents : les numéros restent, le trait ne montre que le premier.
+        let bare = back(source.replacingOccurrences(of: "<span class=\"pitch\">{{Accent}}</span>", with: ""))
+        return (front, fields["Accent"]?.contains(" ") != true && bare.contains(voiced) ? bare : back(source))
     }
 }
 
