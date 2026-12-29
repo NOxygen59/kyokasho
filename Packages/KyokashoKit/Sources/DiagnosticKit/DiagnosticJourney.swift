@@ -57,11 +57,22 @@ public final class DiagnosticJourney: @unchecked Sendable {
         return provider?()
     }
 
+    // MARK: Dernières durées (moniteur, 1.9.1)
+
+    private static let durationsLock = NSLock()
+    /// Une entrée par nom de parcours, des littéraux du code : la table ne grandit pas avec l'usage.
+    nonisolated(unsafe) private static var durations: [String: Int] = [:]
+
+    /// Durée (ms) du dernier parcours racine **réussi** de ce nom, mode diagnostic allumé ou non ; `nil` : aucun depuis le lancement.
+    public static func lastDurationMs(_ name: String) -> Int? { durationsLock.withLock { durations[name] } }
+
     // MARK: État
 
     public let op: DiagnosticOperation
     public let parent: DiagnosticOperation?
     public let zone: DiagnosticZone
+    /// Étape du début : nom du parcours.
+    private let name: StaticString
     private let ref: DiagnosticDocumentRef?
     private let report: Report
     private let wants: Wants
@@ -95,6 +106,7 @@ public final class DiagnosticJourney: @unchecked Sendable {
         self.op = .new()
         self.parent = parent
         self.zone = zone
+        self.name = step
         self.ref = ref
         self.report = report
         self.wants = wants
@@ -207,16 +219,17 @@ public final class DiagnosticJourney: @unchecked Sendable {
     private func close(_ outcome: DiagnosticOutcome, _ step: StaticString, cause: DiagnosticCause, counts: [DiagnosticCount]) -> Bool {
         let end = now()
         let level: DiagnosticLevel = outcome == .erreur ? .erreur : .info
-        let (op, parent, zone, ref, started) = (self.op, self.parent, self.zone, self.ref, self.started)
+        let elapsed: Int? = end >= started ? Int((end - started) / 1_000_000) : nil   // horloge qui recule : absente
+        let (op, parent, zone, ref) = (self.op, self.parent, self.zone, self.ref)
         let (report, wants, memory, silent) = (self.report, self.wants, self.memory, self.silent)
         return lock.withLock {
             if closed { extra += 1; return false }
             closed = true
+            if outcome == .succes, parent == nil, let elapsed { Self.durationsLock.withLock { Self.durations[name.description] = elapsed } }
             var allCounts = counts
             if silenced > 0 { allCounts.append(DiagnosticCount("enfants_tus", silenced)) }   // bilan photographié ici
             if !silent {
                 delivery.async {
-                    let elapsed: Int? = end >= started ? Int((end - started) / 1_000_000) : nil   // horloge qui recule : absente
                     // Mémoire mesurée seulement si le centre admet ce niveau **à la remise** (photographie : le centre refiltre
                     // ensuite ; la ligne peut encore manquer). Exception E4 assumée à la politique E2b (mémoire détaillée en
                     // mode manuel) : une `erreur` hors mode, ou une `info` en fenêtre automatique, peut porter `mem`.

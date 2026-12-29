@@ -36,6 +36,39 @@ final class DiagnosticJourneyTests: XCTestCase {
 
     override func tearDown() { DiagnosticJourney.resetMemoryProviderForTests() }
 
+    /// Moniteur (1.9.1) : dernière durée d'un parcours **réussi**, même journal coupé ; un échec, un arrêt ou un enfant n'en laissent pas.
+    func testLastDurationIsKeptForSuccessfulRootsOnly() {
+        let clock = Clock()
+        func journey(_ step: StaticString) -> DiagnosticJourney {
+            DiagnosticJourney(.lecteur, step, report: { _, _ in }, wants: { _ in false }, now: clock.now)
+        }
+        XCTAssertNil(DiagnosticJourney.lastDurationMs("essai_duree"))
+        let first = journey("essai_duree")
+        clock.advance(ms: 800)
+        first.succeed("essai_duree_fin")
+        XCTAssertEqual(DiagnosticJourney.lastDurationMs("essai_duree"), 800, "rangée sous le nom du début")
+        XCTAssertNil(DiagnosticJourney.lastDurationMs("essai_duree_fin"))
+        for end in [{ $0.cancel("essai_duree") }, { $0.refuse("essai_duree") },
+                    { $0.fail("essai_duree", cause: .lecture) }] as [(DiagnosticJourney) -> Bool] {
+            let other = journey("essai_duree")
+            clock.advance(ms: 5)
+            XCTAssertTrue(end(other))
+        }
+        let parent = journey("essai_duree_parent"), child = parent.child("essai_duree")
+        clock.advance(ms: 7)
+        child.succeed("essai_duree")
+        XCTAssertEqual(DiagnosticJourney.lastDurationMs("essai_duree"), 800)
+        let late = journey("essai_duree")
+        clock.advance(ms: 45)
+        late.succeed("essai_duree")
+        late.succeed("essai_duree")
+        XCTAssertEqual(DiagnosticJourney.lastDurationMs("essai_duree"), 45, "la dernière remplace")
+        let backwards = journey("essai_duree")
+        clock.back(ms: 10)
+        backwards.succeed("essai_duree")
+        XCTAssertEqual(DiagnosticJourney.lastDurationMs("essai_duree"), 45, "horloge qui recule : rien d'inventé")
+    }
+
     func testFieldsStepsAndOneTerminalOutcome() {
         let sink = Sink(), clock = Clock()
         let ref = DiagnosticCenter().ref("document-sentinelle")

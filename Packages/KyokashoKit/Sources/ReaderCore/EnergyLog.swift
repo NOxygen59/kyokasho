@@ -317,6 +317,6 @@ public enum EnergyLog {
     }
 
     public static func thermalName(_ value: Int) -> String {
-        [String(localized: "normale", bundle: .main), String(localized: "tiède", bundle: .main), String(localized: "chaud", bundle: .main), String(localized: "critique", bundle: .main)][min(max(value, 0), 3)]
+        [String(localized: "normale", bundle: .main), String(localized: "tiède", bundle: .main), String(localized: "chaude", bundle: .main), String(localized: "critique", bundle: .main)][min(max(value, 0), 3)]
     }
 }

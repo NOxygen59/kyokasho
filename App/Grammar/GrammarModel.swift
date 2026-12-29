@@ -214,6 +214,8 @@ final class GrammarModel: ObservableObject {
         translation = Task { [weak self] in
             // Le modèle encore pris par la demande arrêtée passerait pour occupé.
             await previous?.value
+            let activity = ActivityCenter.shared.begin(.translation)
+            defer { ActivityCenter.shared.end(activity) }
             do {
                 let answer = try await translator.translate(sentence, from: source, into: french) { _ in }
                 try Task.checkCancellation()

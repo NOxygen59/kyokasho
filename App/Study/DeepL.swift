@@ -61,6 +61,8 @@ final class DeepLService: ObservableObject {
         guard !source.isEmpty else { return "" }
         if let hit = cache[target + "|" + source] { return hit }
         guard let key = keychain.read() else { throw DeepLError.noKey }
+        let activity = ActivityCenter.shared.begin(.translation)
+        defer { ActivityCenter.shared.end(activity) }
         let host = key.hasSuffix(":fx") ? "https://api-free.deepl.com" : "https://api.deepl.com"
         var request = URLRequest(url: URL(string: host + "/v2/translate")!)
         request.httpMethod = "POST"

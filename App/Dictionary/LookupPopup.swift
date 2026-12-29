@@ -344,7 +344,12 @@ final class LookupSession: ObservableObject {
     /// ou pour une IA occupée si l'autre traducteur venait d'être choisi.
     private func run(_ work: @escaping @MainActor () async -> Void) {
         let previous = Self.lastTask
-        let task = Task { await previous?.value; await work() }
+        let task = Task {
+            await previous?.value
+            let activity = ActivityCenter.shared.begin(.translation)
+            defer { ActivityCenter.shared.end(activity) }
+            await work()
+        }
         Self.lastTask = task
         askTask = task
     }
@@ -482,12 +487,16 @@ final class LookupSession: ObservableObject {
             stack.removeLast()
             return
         }
+        let journey = DiagnosticJourney(.dictionnaire, "dictionnaire_recherche")
         Task { [weak self] in
+            let activity = ActivityCenter.shared.begin(.dictionary)
             let results = await Task.detached(priority: .userInitiated) {
                 DictionaryOperations.findTerms(translator, word, options: options,
                                                find: { try $0.findFrenchTerms($1, options: $2) })
             }.value
-            guard let self, requestID == token, !stack.isEmpty else { return }
+            ActivityCenter.shared.end(activity)
+            guard let self, requestID == token, !stack.isEmpty else { journey.cancel("dictionnaire_recherche"); return }
+            journey.succeed("dictionnaire_recherche", counts: [DiagnosticCount("resultats", results.count)])
             stack[stack.count - 1] = .terms(query: word, results: results)
         }
     }
@@ -515,18 +524,21 @@ final class LookupSession: ObservableObject {
         guard !query.isEmpty else { return }
         requestID = UUID()
         let request = requestID
-        Diagnostics.log("Recherche dictionnaire démarrée", "lookup")
+        // Le succès atteste une recherche finie ; une panne de lecture a déjà sa propre ligne (`DictionaryOperations`).
+        let journey = DiagnosticJourney(.dictionnaire, "dictionnaire_recherche")
         if !refreshing { stack.append(.loading(query)) }
         let depth = stack.count
         Task {
+            let activity = ActivityCenter.shared.begin(.dictionary)
             var results = await dictionary.lookup(query)
-            guard requestID == request, stack.count == depth else { return }
+            ActivityCenter.shared.end(activity)
+            guard requestID == request, stack.count == depth else { journey.cancel("dictionnaire_recherche"); return }
             if let preferredReading, let index = results.firstIndex(where: {
                 $0.expression == query && $0.reading == preferredReading
             }), index != 0 {
                 results.insert(results.remove(at: index), at: 0)
             }
-            Diagnostics.log("Recherche dictionnaire terminée : \(results.count) résultats", "lookup")
+            journey.succeed("dictionnaire_recherche", counts: [DiagnosticCount("resultats", results.count)])
             stack[depth - 1] = .terms(query: query, results: results)
             if depth == 1 { match = Match(request: request, length: results.first?.matchLength ?? 0) }
             if let first = results.first {

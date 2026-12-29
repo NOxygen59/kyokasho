@@ -189,7 +189,7 @@ final class SupertonicSpeaker {
     }
 
     /// Mémoire encore disponible pour l'app ; `nil` quand iOS ne la donne pas (simulateur).
-    private static func availableMemory() -> UInt64? {
+    static func availableMemory() -> UInt64? {
         let value = os_proc_available_memory()
         return value > 0 ? UInt64(value) : nil
     }

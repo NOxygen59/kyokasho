@@ -3,6 +3,7 @@
 
 import Charts
 import Darwin
+import DiagnosticKit
 import QuartzCore
 import GLMOCRKit
 import ReaderCore
@@ -60,8 +61,18 @@ final class ResourceMonitor: ObservableObject {
     private var lastTick = CACurrentMediaTime()
     private var counter = 0
     private var users = 0
+    /// Blocages depuis le lancement, moniteur affiché. Jamais publié : `samples` redessine déjà la liste une fois par seconde.
+    private(set) var stalls = ScreenStalls()
 
     var last: Sample? { samples.last }
+
+    private init() {
+        for (name, isActive) in [(UIApplication.willResignActiveNotification, false), (UIApplication.didBecomeActiveNotification, true)] {
+            _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.stalls.isActive = isActive }
+            }
+        }
+    }
 
     /// Démarre à la première vue qui l'affiche, s'arrête à la dernière (rien ne tourne panneau fermé).
     func start() {
@@ -71,7 +82,11 @@ final class ResourceMonitor: ObservableObject {
         _ = ActivityCenter.shared.snapshot()
         lastTick = CACurrentMediaTime()
         frames = 0
-        let link = CADisplayLink(target: FrameCounter { [weak self] in self?.frames += 1 }, selector: #selector(FrameCounter.tick))
+        stalls.interrupt()
+        let link = CADisplayLink(target: FrameCounter { [weak self] in
+            self?.frames += 1
+            self?.stalls.frame(at: CACurrentMediaTime())
+        }, selector: #selector(FrameCounter.tick))
         link.add(to: .main, forMode: .common)
         self.link = link
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -473,6 +488,7 @@ private struct MonitorActivityList: View {
         let _ = themeRevision
         let lines = breakdown
         VStack(alignment: .leading, spacing: 4) {
+            ForEach(measures, id: \.title) { line($0.title, detail: nil, value: $0.value) }
             if lines.allSatisfy(\.isRest) {
                 Text("Aucune tâche coûteuse en cours").foregroundStyle(Atelier.textSecondary)
             }
@@ -489,6 +505,23 @@ private struct MonitorActivityList: View {
         .foregroundStyle(Atelier.textPrimary)
         .onAppear(perform: refresh)
         .onChange(of: monitor.last?.id) { _ in refresh() }
+    }
+
+    /// Lignes de la maquette 1.9.1, dans son ordre. Un tiret : iPadOS ne donne pas la valeur, ou rien n'est encore mesuré.
+    private var measures: [(title: String, value: String)] {
+        let stalls = monitor.stalls
+        return [
+            (String(localized: "Mémoire restante"), SupertonicSpeaker.availableMemory().map { String(localized: "\(Int($0 / 1_048_576)) Mo") } ?? "–"),
+            (String(localized: "Chaleur"), EnergyLog.thermalName(ProcessInfo.processInfo.thermalState.rawValue)),
+            (String(localized: "Blocages"), stalls.count == 0 ? "0" : "\(stalls.count), \(stalls.worstMs) ms"),
+            (String(localized: "Ouverture du livre"), duration("lecteur_ouverture")),
+            (String(localized: "Recherche d'un mot"), duration("dictionnaire_recherche")),
+        ]
+    }
+
+    private func duration(_ journey: String) -> String {
+        guard let ms = DiagnosticJourney.lastDurationMs(journey) else { return "–" }
+        return ms < 100 ? "\(ms) ms" : "\((Double(ms) / 1_000).formatted(.number.precision(.fractionLength(1)))) s"
     }
 
     /// Qui prend quoi (PLAN-MONITEUR-LISTE-001), sous les noms techniques (demande de NOxygen59, 18/12/2026).
@@ -558,9 +591,13 @@ private struct MonitorLogo: View {
     static let glossary: [(name: String, meaning: String)] = [
         ("CPU", "Somme des fils de l'app. 100 % = un cœur plein ; 8 cœurs, donc 800 % au plus."),
         ("RAM · phys_footprint", "Mémoire comptée par iPadOS pour l'app. C'est elle qui fait fermer l'app si elle dépasse la limite."),
+        ("Mémoire restante", "Ce que l'app peut encore prendre avant que l'iPad la ferme (os_proc_available_memory)."),
+        ("Chaleur", "Normale, tiède, chaude ou critique (thermalState). Chaud, l'iPad ralentit de lui-même."),
+        ("Blocages", "Fois où l'écran n'a pas répondu pendant plus de 250 ms, et le plus long. Compté depuis le lancement, quand le moniteur est affiché."),
+        ("Ouverture, recherche", "Durée de la dernière fois : un livre, du début du chargement aux pages posées ; un mot, jusqu'à la réponse du dictionnaire."),
         ("FPS", "Images affichées par seconde (60 ou 120 au plus). Plus bas : l'écran saccade."),
         ("main thread (UI)", "Fil principal : dessine l'interface et reçoit les gestes. Chargé, l'app répond mal."),
-        ("kyo.<travail>", "Travail de fond de Kyōkasho : pageRender (dessin des pages), pageText (texte), tone (teinte), sharpening (nettoyage des scans), furigana, ocr, thumbnails (miniatures), analysis, aiReading (lecture IA). En secondes de calcul finies, ou en % du temps actif."),
+        ("kyo.<travail>", "Travail de fond de Kyōkasho : pageRender (dessin des pages), pageText (texte), tone (teinte), sharpening (nettoyage des scans), furigana, ocr, thumbnails (miniatures), analysis, aiReading (lecture IA), study (Étudier), dictionary (recherche d'un mot), translation (traduction). En secondes de calcul finies, ou en % du temps actif."),
         ("AITaskCenter", "Tâches IA en file (lecture de page, traduction), avec leur avancement."),
         ("MLX GPU active", "Mémoire occupée par l'IA locale (MLX), tous modèles ensemble : iPadOS ne la sépare pas par modèle."),
         ("ToneCache + ScanSharpening", "Images de pages gardées en mémoire (teinte, nettoyage des scans). Estimation, d'où ≈."),

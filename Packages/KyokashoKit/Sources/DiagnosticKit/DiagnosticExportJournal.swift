@@ -132,7 +132,7 @@ struct DiagnosticExportJournal {
         "lots", "sorties_pp_limite_memoire", "sorties_pp_chien_de_garde", "sorties_fond_limite_memoire",
         "sorties_fond_chien_de_garde", "plantages", "gels", "ios_majeur", "ios_mineur", "mo",
         "conversations", "corrigees", "coupee", "doutes", "en_boucle", "extraits", "fil_pages", "illisibles", "lues",
-        "messages", "morceaux", "pages_demandees", "reflexion", "suspectes", "textes", "traductions", "livres", "temporaires", "recharge",
+        "messages", "morceaux", "pages_demandees", "reflexion", "suspectes", "textes", "traductions", "livres", "temporaires", "recharge", "resultats",
     ]
 
     private static let causes: Set<String> = ["aucune", "inconnue", "lecture", "ecriture", "introuvable", "permission",

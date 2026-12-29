@@ -89,6 +89,248 @@
         }
       }
     },
+    "Blocages": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freezes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocages"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡顿"
+          }
+        }
+      }
+    },
+    "Ce que l'app peut encore prendre avant que l'iPad la ferme (os_proc_available_memory).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What the app can still take before the iPad closes it (os_proc_available_memory)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que l'app peut encore prendre avant que l'iPad la ferme (os_proc_available_memory)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用在被 iPad 关闭之前还能使用的内存（os_proc_available_memory）。"
+          }
+        }
+      }
+    },
+    "Chaleur": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heat"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaleur"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发热"
+          }
+        }
+      }
+    },
+    "Durée de la dernière fois : un livre, du début du chargement aux pages posées ; un mot, jusqu'à la réponse du dictionnaire.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time taken the last time: a book, from the start of loading to its pages in place; a word, until the dictionary answers."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durée de la dernière fois : un livre, du début du chargement aux pages posées ; un mot, jusqu'à la réponse du dictionnaire."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近一次所用时间：书籍从开始加载到页面就位；单词到词典给出结果。"
+          }
+        }
+      }
+    },
+    "Fois où l'écran n'a pas répondu pendant plus de 250 ms, et le plus long. Compté depuis le lancement, quand le moniteur est affiché.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Times the screen did not respond for more than 250 ms, and the longest one. Counted since launch, while the monitor is shown."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fois où l'écran n'a pas répondu pendant plus de 250 ms, et le plus long. Compté depuis le lancement, quand le moniteur est affiché."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕超过 250 毫秒没有响应的次数，以及最长的一次。自启动起、在显示监视器时计数。"
+          }
+        }
+      }
+    },
+    "Mémoire restante": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory left"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mémoire restante"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余内存"
+          }
+        }
+      }
+    },
+    "Normale, tiède, chaude ou critique (thermalState). Chaud, l'iPad ralentit de lui-même.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal, warm, hot or critical (thermalState). When hot, the iPad slows itself down."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normale, tiède, chaude ou critique (thermalState). Chaud, l'iPad ralentit de lui-même."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正常、微热、较热或过热（thermalState）。较热时 iPad 会自动降速。"
+          }
+        }
+      }
+    },
+    "Ouverture du livre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening the book"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouverture du livre"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开书籍"
+          }
+        }
+      }
+    },
+    "Ouverture, recherche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening, search"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouverture, recherche"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开、查词"
+          }
+        }
+      }
+    },
+    "Recherche d'un mot": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Word search"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche d'un mot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查词"
+          }
+        }
+      }
+    },
+    "Recherche du dictionnaire": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionary search"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche du dictionnaire"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "词典查询"
+          }
+        }
+      }
+    },
     "ouvre l'iPad": {
       "localizations": {
         "fr": {
@@ -64120,24 +64362,24 @@
         }
       }
     },
-    "Travail de fond de Kyōkasho : pageRender (dessin des pages), pageText (texte), tone (teinte), sharpening (nettoyage des scans), furigana, ocr, thumbnails (miniatures), analysis, aiReading (lecture IA). En secondes de calcul finies, ou en % du temps actif.": {
+    "Travail de fond de Kyōkasho : pageRender (dessin des pages), pageText (texte), tone (teinte), sharpening (nettoyage des scans), furigana, ocr, thumbnails (miniatures), analysis, aiReading (lecture IA), study (Étudier), dictionary (recherche d'un mot), translation (traduction). En secondes de calcul finies, ou en % du temps actif.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kyōkasho background work: pageRender (drawing pages), pageText (text), tone (tint), sharpening (scan cleanup), furigana, ocr, thumbnails, analysis, aiReading (AI reading). In finished compute seconds, or % of time active."
+            "value": "Kyōkasho background work: pageRender (drawing pages), pageText (text), tone (tint), sharpening (scan cleanup), furigana, ocr, thumbnails, analysis, aiReading (AI reading), study (Study), dictionary (word search), translation. In finished compute seconds, or % of time active."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Travail de fond de Kyōkasho : pageRender (dessin des pages), pageText (texte), tone (teinte), sharpening (nettoyage des scans), furigana, ocr, thumbnails (miniatures), analysis, aiReading (lecture IA). En secondes de calcul finies, ou en % du temps actif."
+            "value": "Travail de fond de Kyōkasho : pageRender (dessin des pages), pageText (texte), tone (teinte), sharpening (nettoyage des scans), furigana, ocr, thumbnails (miniatures), analysis, aiReading (lecture IA), study (Étudier), dictionary (recherche d'un mot), translation (traduction). En secondes de calcul finies, ou en % du temps actif."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kyōkasho 后台工作：pageRender（绘制页面）、pageText（文字）、tone（色调）、sharpening（扫描清理）、furigana、ocr、thumbnails（缩略图）、analysis、aiReading（AI 读取）。以已完成的计算秒数或活动时间百分比显示。"
+            "value": "Kyōkasho 后台工作：pageRender（绘制页面）、pageText（文字）、tone（色调）、sharpening（扫描清理）、furigana、ocr、thumbnails（缩略图）、analysis、aiReading（AI 读取）、study（学习）、dictionary（查词）、translation（翻译）。以已完成的计算秒数或活动时间百分比显示。"
           }
         }
       }
@@ -67134,7 +67376,7 @@
         }
       }
     },
-    "chaud": {
+    "chaude": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -67145,7 +67387,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "chaud"
+            "value": "chaude"
           }
         },
         "zh-Hans": {

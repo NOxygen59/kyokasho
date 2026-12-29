@@ -51,7 +51,8 @@ class IPadUXTests(unittest.TestCase):
         self.assertIn("if status.loaded != directory, status.loading != directory {", translator)
         self.assertEqual(popup.count("askTask = Task"), 0)
         self.assertEqual(popup.count("run { [weak self] in"), 2)
-        self.assertIn("let task = Task { await previous?.value; await work() }", popup)
+        run = popup.split("private func run(", 1)[1].split("\n    }\n", 1)[0]
+        self.assertLess(run.index("await previous?.value"), run.index("await work()"))
         self.assertIn("guard round == kanjiRound else { return }", popup)
 
     def test_installing_a_dictionary_keeps_reading_and_translation(self):

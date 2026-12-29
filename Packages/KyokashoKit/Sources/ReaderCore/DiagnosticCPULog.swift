@@ -13,6 +13,7 @@ public enum DiagnosticCPULog {
         case readerBuild, autoCrop, pdfProbe, ocrEngine, ocrRender, ocrNormalize, vision
         case onnxSession, onnxRun, ovisRender, neuralLayout, readerClose, pdfRelease
         case aiPrepare, aiGenerate
+        case study, dictionary, translation
     }
 
     public enum Stage: String, Sendable {

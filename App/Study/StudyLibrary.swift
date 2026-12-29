@@ -135,7 +135,12 @@ final class StudyLibrary: ObservableObject {
     /// Un seul travail à la fois sur le kit, de la lecture de l'étagère à sa publication : une relecture ne défait jamais une correction.
     private func enqueue<Value: Sendable>(_ work: @escaping @MainActor () async -> Value) -> Task<Value, Never> {
         let previous = last
-        let task = Task { await previous?.value; return await work() }
+        let task = Task {
+            await previous?.value
+            let activity = ActivityCenter.shared.begin(.study)
+            defer { ActivityCenter.shared.end(activity) }
+            return await work()
+        }
         last = Task { _ = await task.value }
         return task
     }

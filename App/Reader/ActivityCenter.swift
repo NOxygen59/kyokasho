@@ -284,6 +284,9 @@ extension DiagnosticCPULog.Kind {
         case .ocr: return String(localized: "OCR")
         case .analysis: return String(localized: "Analyse du document")
         case .aiReading: return String(localized: "Lecture OCR")
+        case .study: return String(localized: "Étudier")
+        case .dictionary: return String(localized: "Recherche du dictionnaire")
+        case .translation: return String(localized: "Traduction")
         // Ces cas sont réservés au journal, jamais ajoutés au registre UI.
         case .readerBuild, .autoCrop, .pdfProbe, .ocrEngine, .ocrRender, .ocrNormalize, .vision,
              .onnxSession, .onnxRun, .ovisRender, .neuralLayout, .readerClose, .pdfRelease, .aiPrepare, .aiGenerate: return rawValue
