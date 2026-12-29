@@ -178,7 +178,7 @@ public struct GlossaryRenderer: Sendable {
     private func details(_ t: TermResult) -> String {
         var h = ""
         if options.showPitch, !t.pitches.isEmpty {
-            h += "<div class=\"pitches\">" + uniquePitches(t.pitches).map { pitchHTML($0, reading: t.reading) }.joined() + "</div>"
+            h += "<div class=\"pitches\">" + uniquePitches(t.pitches).map { pitchHTML($0, reading: t.reading.isEmpty ? t.expression : t.reading) }.joined() + "</div>"
         }
         if options.showFrequencies, !t.frequencies.isEmpty {
             h += "<div class=\"freqs\">" + t.frequencies.map { "<span class=\"freq\"><b>\(escape($0.dictionaryTitle))</b> \(escape($0.display))</span>" }.joined() + "</div>"
@@ -253,9 +253,11 @@ public struct GlossaryRenderer: Sendable {
 
     // MARK: Accent
 
-    /// L'accent le plus courant : celui d'un dictionnaire installé, sinon celui de l'app.
+    /// L'accent le plus courant : celui d'un dictionnaire installé, sinon celui de l'app. Un motif (« LHH ») garde son seul dessin : une place de
+    /// chute n'en dirait pas tout, et le trait pourrait le contredire.
     private func voice(_ t: TermResult) -> PitchLine? {
-        guard options.showPitch, let downstep = t.pitches.isEmpty ? accents?(t.expression, t.reading).first : t.pitches.lazy.compactMap(\.downstep).first else { return nil }
+        guard options.showPitch, t.pitches.first?.pattern == nil,
+              let downstep = t.pitches.isEmpty ? accents?(t.expression, t.reading).first : t.pitches[0].downstep else { return nil }
         return PitchLine(JapaneseText.distributeFurigana(t.expression, t.reading), downstep: downstep)
     }
 

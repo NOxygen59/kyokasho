@@ -10,7 +10,7 @@ range dans le paquet. Une ligne par mot, triées par octets pour que l'app cherc
 
 Un accent n'est jamais deviné : rien si les deux sources se contredisent, ni si plusieurs mots s'écrivent pareil avec des accents
 différents, sauf si Kanjium tranche pour une écriture en kanjis (en kana, il ne dit pas lequel des mots il décrit). Quand l'accent
-dépend de l'emploi (多分, nom ou adverbe), il ne reste que celui qui va à tous.
+dépend de l'emploi (多分, nom ou adverbe), il ne reste que celui qui va à tous. Un mot dit en deux groupes (内閣総理大臣) n'en a pas non plus.
 """
 import argparse
 import csv
@@ -48,6 +48,27 @@ def features(data):
     return sorted({text for text in data[start:start + size].decode("utf-8").split("\0") if text})
 
 
+def in_two_groups(word, reading, accents, known):
+    """意気消沈 : Kanjium écrit « 1,0 », l'accent de 意気 puis celui de 消沈, comme si c'étaient deux accents du mot entier.
+
+    Un vrai composé perd l'accent de sa première moitié ; s'il le garde devant un groupe d'au moins trois sons, il se dit en deux fois."""
+    def is_kanji(letter):
+        return "一" <= letter <= "鿿" or letter == "々"
+
+    for cut in range(1, len(word)):
+        if not (is_kanji(word[cut]) or is_kanji(word[cut - 1]) and "ァ" <= word[cut] <= "ヶ"):
+            continue
+        for end in range(1, len(reading)):
+            count = sum(c not in SMALL for c in reading[:end])
+            if reading[end] in SMALL or sum(c not in SMALL for c in reading[end:]) < 3:
+                continue
+            first = known.get((word[:cut], reading[:end]), ())
+            # Sur le dernier son de la première moitié (一休み, ひと[2]), c'est aussi un accent courant de composé.
+            if any(place in first and (place == 1 or 0 < place < count) for place in accents):
+                return True
+    return False
+
+
 def merge(rows, kanjium):
     words, towns = {}, {}
     for row in csv.reader(rows):
@@ -74,6 +95,9 @@ def merge(rows, kanjium):
             result[key] = found[0]
         elif other and (not found or (agreed or hiragana(key[0]) != key[1]) and any(set(accents) & set(other) for accents in found)):
             result[key] = other
+    # UniDic décrit des mots d'un seul tenant : le doute ne porte que sur ceux de Kanjium seul.
+    for key in [key for key in listed if key in result and key not in words and key not in towns and in_two_groups(*key, result[key], result)]:
+        del result[key]
     return sorted((f"{word}\t{reading}\t{','.join(map(str, accents))}" for (word, reading), accents in result.items()), key=str.encode)
 
 

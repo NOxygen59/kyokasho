@@ -198,7 +198,7 @@ struct TemplateEditorView: View {
             .padding()
             VStack(spacing: 8) {
                 Toggle("Aperçu du verso", isOn: $showBack)
-                let sides = template.render(showBack ? dictionary.withPitch(sample, back: template.back) : sample)
+                let sides = template.render(sample, voiced: showBack ? dictionary.voicedWord(sample) : nil)
                 CardWebView(html: CardHTML.page(css: template.css, body: showBack ? sides.back : sides.front),
                             mediaRoot: review.store.mediaRoot)
                     .clipShape(RoundedRectangle(cornerRadius: Atelier.corner(10)))

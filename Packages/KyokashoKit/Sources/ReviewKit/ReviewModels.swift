@@ -57,10 +57,19 @@ public struct NoteTemplate: Codable, Identifiable, Hashable, Sendable, Fetchable
         }
     }
 
-    /// Recto et verso rendus. Un template invalide est affiché tel quel (pas de plantage).
-    public func render(_ fields: [String: String]) -> (front: String, back: String) {
+    /// Recto et verso rendus. Un template invalide est affiché tel quel (pas de plantage). `voiced` : le mot avec son trait d'intonation ; au
+    /// dos seulement, il prend la place de `{{furigana:Furigana}}` et du numéro d'accent du modèle d'origine. Les champs restent les mêmes
+    /// pour les conditions, le recto repris au dos et les autres filtres.
+    public func render(_ fields: [String: String], voiced: String? = nil) -> (front: String, back: String) {
         let front = (try? CardTemplate(self.front))?.render(fields) ?? self.front
-        let back = (try? CardTemplate(self.back))?.render(fields, extra: ["FrontSide": front]) ?? self.back
+        var source = self.back, extra = ["FrontSide": front]
+        if let voiced, source.contains("{{furigana:Furigana}}") {
+            source = source.replacingOccurrences(of: "{{furigana:Furigana}}", with: "{{MotAvecTrait}}")
+            extra["MotAvecTrait"] = voiced
+            // Deux accents : les numéros restent, le trait ne montre que le premier.
+            if fields["Accent"]?.contains(" ") != true { source = source.replacingOccurrences(of: "<span class=\"pitch\">{{Accent}}</span>", with: "") }
+        }
+        let back = (try? CardTemplate(source))?.render(fields, extra: extra) ?? self.back
         return (front, back)
     }
 }

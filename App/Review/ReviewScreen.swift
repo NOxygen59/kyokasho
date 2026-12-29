@@ -118,7 +118,7 @@ struct ReviewScreen: View {
     private var cardArea: some View {
         Group {
             if let card = current, let template = template(for: card) {
-                let sides = template.render(GrammarCard.isGrammar(card) ? GrammarCard.shown(card) : showAnswer ? model.dictionary.withPitch(card.fields, back: template.back) : card.fields)
+                let sides = GrammarCard.isGrammar(card) ? template.render(GrammarCard.shown(card)) : template.render(card.fields, voiced: showAnswer ? model.dictionary.voicedWord(card.fields) : nil)
                 let html = CardHTML.page(css: template.css, body: showAnswer ? sides.back : sides.front)
                 let frontSounds = CardHTML.sounds(in: sides.front)
                 VStack(spacing: 0) {

@@ -291,19 +291,22 @@ struct DictionarySearchView: View {
                 // Flèche centrée dans la ligne, comme l'étoile ; seule la traduction s'aligne sur le mot.
                 HStack(spacing: 10) {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        if kind == .word {
-                            FuriganaWord(expression: expression, segments: JapaneseText.distributeFurigana(expression, reading), size: compact ? 16 : 19,
-                                         accent: dictionaryModel.downsteps(expression, reading).first)
-                                .alignmentGuide(.firstTextBaseline) { $0[.lastTextBaseline] }
-                        } else {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(expression).font(.custom("HiraginoSans-W6", size: compact ? 16 : 19))
-                                    .foregroundStyle(Atelier.textPrimary)
-                                if !reading.isEmpty && reading != expression {
-                                    Text(reading).font(.footnote).foregroundStyle(Atelier.textTertiary)
-                                }
+                        // Un mot plus large que la ligne, ou un kanji : l'écriture seule, qui passe à la ligne.
+                        let plain = VStack(alignment: .leading, spacing: 2) {
+                            Text(expression).font(.custom("HiraginoSans-W6", size: compact ? 16 : 19))
+                                .foregroundStyle(Atelier.textPrimary)
+                            if !reading.isEmpty && reading != expression {
+                                Text(reading).font(.footnote).foregroundStyle(Atelier.textTertiary)
                             }
                         }
+                        if kind == .word {
+                            ViewThatFits(in: .horizontal) {
+                                FuriganaWord(expression: expression, segments: JapaneseText.distributeFurigana(expression, reading), size: compact ? 16 : 19,
+                                             accent: dictionaryModel.downsteps(expression, reading).first)
+                                    .alignmentGuide(.firstTextBaseline) { $0[.lastTextBaseline] }
+                                plain
+                            }
+                        } else { plain }
                         if !gloss.isEmpty && !compact {
                             Text(gloss).font(.footnote).lineLimit(2).foregroundStyle(Atelier.textSecondary)
                         }

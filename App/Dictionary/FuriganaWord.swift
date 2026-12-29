@@ -21,15 +21,13 @@ extension DictionaryModel {
         profile.display.showPitch ? Self.accents?.downsteps(expression, reading: reading) ?? [] : []
     }
 
-    /// Champs du dos d'une carte à l'affichage : le trait se pose sur les furigana du mot, si le modèle les montre et si l'app les a écrits. Il
-    /// suit l'accent de la carte (« [2] »), qu'il remplace, sinon celui de l'app. Un texte écrit à la main reste ; la carte ne change pas.
-    func withPitch(_ fields: [String: String], back: String) -> [String: String] {
-        let word = fields["Mot"] ?? "", reading = fields["Lecture"] ?? "", accent = fields["Accent"] ?? ""
-        guard profile.display.showPitch, back.contains("{{furigana:Furigana}}"), fields["Furigana"] == CardFields.furigana(word, reading),
-              let own = PitchLine.numbers(accent), let downstep = own.first ?? downsteps(word, reading).first,
-              let line = PitchLine(JapaneseText.distributeFurigana(word, reading), downstep: downstep) else { return fields }
-        // Deux accents : les numéros restent, le trait ne montre que le premier.
-        return fields.merging(["Furigana": line.html(color: UIColor(Atelier.Tint.japanese).hexString), "Accent": own.count > 1 ? accent : ""]) { $1 }
+    /// Le mot d'une carte avec son trait, pour le dos : l'accent de la carte (« [2] »), sinon celui de l'app. `nil` si l'accent est inconnu, ou si
+    /// l'accent ou les furigana ont été écrits à la main : la carte s'affiche alors telle quelle.
+    func voicedWord(_ fields: [String: String]) -> String? {
+        let word = fields["Mot"] ?? "", reading = fields["Lecture"] ?? ""
+        guard profile.display.showPitch, fields["Furigana"] == CardFields.furigana(word, reading), let own = PitchLine.numbers(fields["Accent"] ?? ""),
+              let downstep = own.first ?? downsteps(word, reading).first else { return nil }
+        return PitchLine(JapaneseText.distributeFurigana(word, reading), downstep: downstep)?.html(color: UIColor(Atelier.Tint.japanese).hexString)
     }
 }
 

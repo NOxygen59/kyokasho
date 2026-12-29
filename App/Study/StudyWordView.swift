@@ -47,6 +47,7 @@ struct StudyWordView: StudyPage {
         let meaning = known?.meaning ?? place?.meaning ?? "", accents = dictionary.downsteps(base, reading)
         VStack(spacing: 6) {
             FuriganaWord(base, reading, size: 54, within: 480, dictionary, showsParticle: true)
+                .appContextMenu { Button { UIPasteboard.general.string = base } label: { Label("Copier", systemImage: "doc.on.doc") } }
             Text(verbatim: meaning).font(Atelier.font(20)).foregroundStyle(Atelier.textPrimary).multilineTextAlignment(.center)
             if !accents.isEmpty { Text(verbatim: intonation(reading.isEmpty ? base : reading, accents[0])).font(Atelier.font(13)).foregroundStyle(Atelier.textTertiary).multilineTextAlignment(.center) }
             if accents.count > 1 {

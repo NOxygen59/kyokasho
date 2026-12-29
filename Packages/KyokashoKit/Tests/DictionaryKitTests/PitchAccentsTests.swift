@@ -86,6 +86,10 @@ final class PitchAccentsTests: XCTestCase {
         XCTAssertNotEqual(own.components(separatedBy: trace)[1], page([term([])]).components(separatedBy: trace)[1], "et la main sur le trait")
         let kana = TermResult(expression: "スーパー", reading: "", matchedText: "スーパー", inflectionRules: [], definitions: [], frequencies: [], pitches: [], ipa: [])
         XCTAssertTrue(page([kana]).contains(trace), "un mot sans lecture séparée a son trait aussi")
+        let kanaOwn = TermResult(expression: "スーパー", reading: "", matchedText: "スーパー", inflectionRules: [], definitions: [], frequencies: [], pitches: [.init(dictionaryTitle: "NHK", downstep: 1, pattern: nil, tags: [])], ipa: [])
+        XCTAssertTrue(page([kanaOwn]).contains("NHK"), "son dessin reste aussi")
+        let shape = page([term([.init(dictionaryTitle: "NHK", downstep: 0, pattern: "LH", tags: [])])])
+        XCTAssertTrue(shape.contains(list) && !shape.contains(trace), "un motif garde son seul dessin")
         renderer.options.showPitch = false
         XCTAssertFalse(renderer.page(terms: [term([])], dictionaries: []).contains(trace))
     }

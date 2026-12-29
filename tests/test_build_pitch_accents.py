@@ -45,6 +45,14 @@ class BuildPitchAccentsTests(unittest.TestCase):
     def test_contradicting_sources_show_nothing(self):
         self.assertEqual(self.merged([row("病虫害", "ビョウチュウガイ", "0")], "病虫害\tびょうちゅうがい\t3\n"), {})
 
+    def test_the_accents_of_two_halves_are_not_those_of_the_word(self):
+        # 内閣総理大臣 se dit en deux groupes, ないかく [1] puis そうりだいじん [4] : Kanjium écrit « 1,4 », comme deux accents au choix.
+        halves = "内閣\tないかく\t1\n一\tひと\t2\n万世\tばんせい\t1\n電子\tでんし\t1\nブッ\tぶっ\t1\n"
+        found = self.merged([row("相変わらず", "アイカワラズ", "0"), row("相", "アイ", "1")], halves
+                            + "内閣総理大臣\tないかくそうりだいじん\t1,4\n万世一系\tばんせいいっけい\t1\n一休み\tひとやすみ\t2\n電子辞書\tでんしじしょ\t4\nブッシュマン\t\t1\n")
+        words = {word for word, _ in found}
+        self.assertEqual(words, {"内閣", "一", "万世", "電子", "ブッ", "相", "相変わらず", "一休み", "電子辞書", "ブッシュマン"})
+
     def test_only_words_and_places(self):
         rows = [row("橋", "ハシ", "2"), row("橋", "ハシ", "1", detail="固有名詞", place="人名"), row("京都", "キョウト", "1", detail="固有名詞", place="地名"),
                 row("田中", "タナカ", "0", detail="固有名詞", place="人名"), row("的", "テキ", "0", "接尾辞"), row("空", "カラ", "*")]

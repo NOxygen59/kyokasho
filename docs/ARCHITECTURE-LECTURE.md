@@ -54,10 +54,10 @@ Fenêtre d'un mot ou d'un kanji (`LookupPopup`), depuis le lecteur, le Dictionna
 - **Contenu.** `CardLinks` (DictionaryKit) lit la base : kanjis du mot et leur lecture (`KanjiReadings`, rien si le partage n'est pas unique), mots proches de
   Jitendex, mots d'un kanji. `KanjiDrawings` lit `kanjivg.tsv`, produit par `tools/build_kanji_strokes.py` et exigé par
   `tools/check_ipad_package.py`. `GlossaryRendererLinks` en fait du HTML, sans jamais de `<button>` : `FrenchRow.script` le prendrait pour une traduction.
-- **Intonation.** `PitchAccents` (DictionaryKit) cherche par moitiés dans `accents.tsv`, projeté en mémoire : 284 794 mots d'UniDic et de Kanjium,
+- **Intonation.** `PitchAccents` (DictionaryKit) cherche par moitiés dans `accents.tsv`, projeté en mémoire : 283 794 mots d'UniDic et de Kanjium,
   réunis par `tools/build_pitch_accents.py`, hors du dépôt, d'empreinte versionnée (`packaging/accents-attendus.txt`), rangés par `build_ipa.sh` et
   exigés par `tools/check_ipad_package.py`. `PitchLine` donne un seul trait, posé sur les furigana, à l'app (`FuriganaWord`), à la fiche et au dos
-  des cartes (SVG, à l'affichage : la carte enregistrée ne change pas). Le trait est effacé exprès : il ne doit pas distraire. Un accent inconnu, ou qui dépend de l'emploi (多分), ne montre rien ; un dictionnaire d'accents installé garde la main dans la fiche. Une
+  des cartes (SVG, à l'affichage : la carte enregistrée ne change pas). Le trait est effacé exprès : il ne doit pas distraire. Un accent inconnu, qui dépend de l'emploi (多分) ou d'un mot dit en deux groupes (内閣総理大臣) ne montre rien ; un dictionnaire d'accents installé garde la main dans la fiche. Une
   compilation de Xcode n'a pas le fichier : au simulateur, le copier dans le `.app` avant de l'installer.
 - **Affichage.** `LookupSession.loadLinks` s'exécute par page (`linksKey`) et s'arrête avec elle. Le résultat est posé dans la page (`kyoFR`) sans la
   recharger : d'abord la base, puis les livres, une fois la page regardée un instant.

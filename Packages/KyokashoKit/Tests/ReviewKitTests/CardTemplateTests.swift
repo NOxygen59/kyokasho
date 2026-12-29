@@ -43,6 +43,21 @@ final class CardTemplateTests: XCTestCase {
         XCTAssertEqual(r.back, "猫|chat")
     }
 
+    func testTheVoicedWordOnlyTakesThePlaceOfTheFurigana() {
+        func render(_ front: String, _ back: String, accent: String = "[2]") -> (front: String, back: String) {
+            NoteTemplate(name: "T", fieldNames: ["Furigana", "Accent"], front: front, back: back, css: "")
+                .render(["Furigana": "橋[はし]", "Accent": accent], voiced: "TRAIT")
+        }
+        let own = "{{#if Accent}}<span class=\"pitch\">{{Accent}}</span>{{/if}}"
+        XCTAssertEqual(render("", "{{furigana:Furigana}}" + own).back, "TRAIT", "le trait remplace le numéro")
+        XCTAssertEqual(render("", "{{furigana:Furigana}}" + own, accent: "[0] [2]").back, "TRAIT<span class=\"pitch\">[0] [2]</span>")
+        XCTAssertEqual(render("", "{{#if Accent}}{{furigana:Furigana}} {{Accent}}{{/if}}").back, "TRAIT [2]", "un modèle personnel garde ses conditions")
+        XCTAssertEqual(render("", "{{kana:Furigana}}" + own).back, "はし<span class=\"pitch\">[2]</span>", "pas de place pour le trait : rien ne change")
+        let sides = render("{{furigana:Furigana}} {{kana:Furigana}}", "{{FrontSide}}|{{furigana:Furigana}}")
+        XCTAssertFalse(sides.front.contains("TRAIT"))
+        XCTAssertEqual(sides.back, sides.front + "|TRAIT", "le recto repris au dos reste le recto")
+    }
+
     func testErrors() {
         XCTAssertThrowsError(try CardTemplate("{{#if A}}x")) { XCTAssertEqual($0 as? CardTemplate.ParseError, .unclosed("if")) }
         XCTAssertThrowsError(try CardTemplate("x{{/if}}")) { XCTAssertEqual($0 as? CardTemplate.ParseError, .unexpectedClose("if")) }
