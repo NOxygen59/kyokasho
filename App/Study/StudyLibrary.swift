@@ -299,13 +299,14 @@ final class StudyLibrary: ObservableObject {
         do {
             date = try DocumentAITextStore.folder.appendingPathComponent(id, isDirectory: true).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         } catch where DiagnosticFileError.isMissing(error) { return (nil, nil) } // aucune page lue par l'IA
-        if let last, last == date, kept?.title == title { return (date, nil) }
+        let count = pageCount > 0 ? pageCount : nil
+        if let last, last == date, kept?.title == title, count == nil || kept?.count == count { return (date, nil) }
         var pages: [Int: String] = [:]
         for page in try DocumentAITextStore.readPages(documentId: id) { pages[page] = try DocumentAITextStore.ovisReadForExport(documentId: id, page: page) }
         guard !pages.isEmpty else { return (date, nil) }
         let now = ManualReader.fingerprints(pages)
-        if var kept, kept.control > 0 && kept.present != now || pageCount > 0 && kept.lastPage >= pageCount && kept.isCurrent(pages: now, hasAnalyzer: analyzer != nil) {
-            kept = kept.following(pages: now, count: pageCount > 0 ? pageCount : nil)
+        if var kept, kept.control > 0 && kept.present != now || count != nil && kept.count != count && kept.isCurrent(pages: now, hasAnalyzer: analyzer != nil) {
+            kept = kept.following(pages: now, count: count)
             kept.title = title
             let choices = kept.reserving(try folder.choices(id))
             try folder.save(kept, choices)
@@ -324,8 +325,9 @@ final class StudyLibrary: ObservableObject {
         let journey = DiagnosticJourney(.revision, "etude_livre", ref: DiagnosticCenter.shared.ref(id))
         do {
             var read = try ManualReader.read(id: id, title: title, pages: pages, tokens: analyzer.map { $0.tokens })
+            read.count = count
             let remains = try folder.remains(of: id)
-            if let kept { read = kept.renewed(by: read, count: pageCount > 0 ? pageCount : nil) }
+            if let kept { read = kept.renewed(by: read) }
             var choices = remains.choices
             if let kept { choices = choices.following(kept, to: read) }
             var book = ManualReader.applying(choices, to: read, tokens: analyzer.map { $0.tokens }, analysing: kept?.hasWords == false)

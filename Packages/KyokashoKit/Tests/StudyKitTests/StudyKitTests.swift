@@ -573,6 +573,10 @@ final class StudyKitTests: XCTestCase {
             XCTAssertEqual(after.sentences.map(\.ja), ["犬"])
             XCTAssertEqual(Set(after.lessons.filter { $0.page < 0 }.map(\.id)), ["D", "X"])
         }
+        // Lu à moitié : la page retirée est au bord de ce qui a été lu, et la page qui prend sa place est lue ensuite.
+        var half = pages("AB.."), rest = pages("AC.")
+        (half.count, rest.count) = (4, 3)
+        XCTAssertEqual(half.renewed(by: rest).lessons.map(\.id), ["A", "B", "C"])
         // Lue deux fois sur la même page, une phrase n'entre qu'une fois ; lue sans l'analyseur, elle attend ses mots.
         var twice = book([0: "a", 1: "x", 2: "w", 3: "c"], [lesson("A", 0, "a"), lesson("X", 1, "x"), lesson("C", 3, "c")], [sentence("X#1", 1, "犬"), sentence("X#2", 2, "馬"), sentence("X#102", 2, "馬")])
         twice.hasWords = false
@@ -666,8 +670,21 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(long.following(pages: [0: "a", 1: "c"]).sentences.map(\.page), [1, -1, -1], "une page retirée laisse ses phrases à la base")
         long.sentences[1].page = 2
         XCTAssertEqual(long.following(pages: [0: "a", 1: "b"], count: 2).sentences.map(\.page), [-1, -1, 1], "la dernière page aussi")
-        XCTAssertEqual([long.lastPage, long.following(pages: [0: "a", 1: "b"], count: 2).lastPage], [2, 1])
         XCTAssertEqual(long.following(pages: [0: "a", 1: "b"]).sentences.map(\.page), [2, 2, 1], "une page dont la lecture manque garde ses phrases")
+        // Lu à moitié : la dernière page lue est retirée, et la suivante, pas encore lue, prend sa place.
+        long.count = 6
+        XCTAssertEqual(long.following(pages: [0: "a", 1: "b"], count: 5).sentences.map(\.page), [-1, -1, 1])
+        XCTAssertEqual(long.following(pages: [0: "a", 1: "b", 2: "d"], count: 5).sentences.map(\.page), [-1, -1, 1])
+        XCTAssertEqual(long.following(pages: [0: "a", 1: "b", 2: "relue"], count: 6).sentences.map(\.page), [2, 2, 1])
+        XCTAssertEqual(long.following(pages: [0: "a", 1: "relue", 2: "c"], count: 6).sentences.map(\.page), [2, 2, 1])
+        XCTAssertEqual(long.following(pages: [0: "a", 1: "relue", 2: "ajoutée", 3: "c"], count: 7).sentences.map(\.page), [3, 3, 1])
+        XCTAssertEqual(long.following(pages: [0: "a", 1: "b", 2: "c"], count: 5).count, 5)
+        var copy = long
+        copy.id = "copie"
+        try mac.save(copy)
+        XCTAssertEqual(try mac.book("copie").count, 6)
+        try mac.remove("copie")
+        long.count = nil
         // Deux changements de suite n'y touchent plus ; l'examen pose toujours la phrase, sans lien vers sa page.
         long.lessons = [StudyLesson(id: "l", number: 1, title: "T", reading: "", page: 2, meaning: "", forms: [], notes: [])]
         long.entries = [try JSONDecoder().decode(StudyEntry.self, from: Data(#"{"id":"1","page":2,"lesson":"l","word":"猫","base":"猫","reading":"ねこ","kind":"","meaning":"","isSure":true}"#.utf8))]
@@ -1226,5 +1243,14 @@ final class StudyIndexEntriesTests: XCTestCase {
         let easy = [(name: "家庭", fields: ["maison ; foyer"]), (name: "毎日", fields: ["maisonnée"])], hard = [(name: "家", fields: ["maison"]), (name: "毎日", fields: ["maison"]), (name: "山", fields: ["montagne"])]
         XCTAssertEqual(StudySearch.best("maison", [easy, hard]), ["家庭", "家", "毎日"], "le plus facile, puis le plus court")
         XCTAssertEqual(StudySearch.best("maiso", [easy, hard]), ["家庭", "毎日", "家"])
+    }
+}
+
+private extension StudyBook {
+    /// La relecture d'un document de `count` pages.
+    func renewed(by reading: StudyBook, count: Int) -> StudyBook {
+        var reading = reading
+        reading.count = count
+        return renewed(by: reading)
     }
 }

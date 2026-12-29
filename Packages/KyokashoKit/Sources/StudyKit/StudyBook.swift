@@ -145,6 +145,8 @@ public struct StudyBook: Codable, Identifiable, Sendable {
     public internal(set) var hasWords: Bool
     /// Empreinte du texte de chaque page lue, pour ne relire que si une page change.
     public var pages: [Int: String]
+    /// Pages du document à la dernière lecture, lues ou non ; `nil` : pas noté.
+    public var count: Int?
     public var lessons: [StudyLesson]
     public var sentences: [StudySentence]
     /// Mots numérotés d'un livre de mots ; vide pour un manuel de grammaire.
@@ -221,9 +223,6 @@ public extension StudyBook {
         present == now && (control > 0 || version == Self.readerVersion && (hasWords || !hasAnalyzer))
     }
 
-    /// Dernière page qui porte une phrase ou un mot.
-    var lastPage: Int { max(sentences.map(\.page).max() ?? -1, entries.map(\.page).max() ?? -1) }
-
     /// Pages du document. Dans `pages`, une page retirée garde son empreinte sous un numéro négatif : si elle revient, elle est reconnue.
     var present: [Int: String] { pages.filter { $0.key >= 0 } }
 
@@ -232,14 +231,19 @@ public extension StudyBook {
     /// `count` : pages du document ; sans lui, une page pas encore lue n'est pas une page retirée.
     func following(pages now: [Int: String], count: Int? = nil) -> StudyBook {
         let places = Dictionary(grouping: now.keys, by: { now[$0] }).filter { $0.value.count == 1 }
-        let found = pages.compactMapValues { places[$0]?.first }, taken = Set(found.values)
-        var gone = pages.filter { $0.key < 0 && found[$0.key] == nil }, marks: [Int: Int] = [:]
+        let found = pages.compactMapValues { places[$0]?.first }, taken = Set(found.values), known = found.filter { $0.key >= 0 }
+        // Les deux bouts du document encadrent aussi une page.
+        var marks: [Int: Int] = [:], ends = known.merging([-1: -1]) { page, _ in page }
+        if let old = self.count, let count { ends[old] = count }
+        var gone = pages.filter { $0.key < 0 && found[$0.key] == nil }
         func place(_ page: Int) -> Int {
             if let new = found[page] ?? marks[page] { return new }
             if page < 0 { return page }
-            // Relue depuis : à la même distance de la page connue la plus proche. Une autre page connue y est déjà : celle-ci n'existe plus.
-            let near = found.filter { $0.key >= 0 }.min { (abs($0.key - page), $0.key) < (abs($1.key - page), $1.key) }, new = near.map { page + $0.value - $0.key } ?? page
-            guard new < 0 || new >= count ?? .max || taken.contains(new) else { return new }
+            // Retirée, si les pages connues qui l'entourent se sont rapprochées. Sinon elle a été relue : à la même distance de la plus proche.
+            let before = ends.filter { $0.key < page }.max { $0.key < $1.key }, after = ends.filter { $0.key > page }.min { $0.key < $1.key }
+            let isCut = before.map { before in after.map { $0.value - $0.key < before.value - before.key } ?? false } ?? false
+            let near = known.min { (abs($0.key - page), $0.key) < (abs($1.key - page), $1.key) }, new = near.map { page + $0.value - $0.key } ?? page
+            guard isCut || new < 0 || new >= count ?? .max || taken.contains(new) else { return new }
             let mark = (gone.keys.min() ?? 0) - 1
             (gone[mark], marks[page]) = (pages[page] ?? "", mark)
             return mark
@@ -249,15 +253,16 @@ public extension StudyBook {
         book.sentences = sentences.map { var sentence = $0; sentence.page = place(sentence.page); return sentence }
         book.entries = entries.map { var entry = $0; entry.page = place(entry.page); return entry }
         book.pages = now.merging(gone) { page, _ in page }
+        book.count = count ?? self.count
         return book
     }
 
     /// Le livre après une relecture. Toutes ses pages sont là : la relecture le remplace. Sinon il reste tel quel, car le lecteur ne voit
     /// plus le titre d'une leçon dont la page est partie ; ce que donnent les pages jamais lues s'y ajoute.
     /// shortcut: une page corrigée après un retrait ne change plus ce qu'elle avait donné ; « Ma base » le corrige.
-    func renewed(by reading: StudyBook, count total: Int? = nil) -> StudyBook {
+    func renewed(by reading: StudyBook) -> StudyBook {
         let now = reading.present
-        var book = following(pages: now, count: total)
+        var book = following(pages: now, count: reading.count)
         let read = reading.named(after: book), places = Set(book.lessons.map(\.page) + book.sentences.map(\.page) + book.entries.map(\.page))
         guard places.contains(where: { now[$0] == nil }) || read.lessons.isEmpty && !lessons.isEmpty else { return read }
         let known = Set(pages.values), fresh = Set(now.filter { !known.contains($0.value) && !places.contains($0.key) }.keys)

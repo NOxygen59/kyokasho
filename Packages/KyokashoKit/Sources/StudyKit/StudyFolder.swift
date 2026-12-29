@@ -21,7 +21,7 @@ public struct StudyFolder: Sendable {
     private var exams: URL { root.appendingPathComponent("examens", isDirectory: true) }
     private func folder(_ id: String) -> URL { books.appendingPathComponent(id, isDirectory: true) }
 
-    private struct Cover: Codable { let id, title, level: String; let layout: String?; let version: Int; let hasWords: Bool; let control: Int? }
+    private struct Cover: Codable { let id, title, level: String; let layout: String?; let version: Int; let hasWords: Bool; let control, count: Int? }
 
     private static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -47,10 +47,11 @@ public struct StudyFolder: Sendable {
     public func book(_ id: String) throws -> StudyBook {
         let folder = folder(id)
         let cover: Cover = try read(folder.appendingPathComponent("livre.json"))
-        let book = StudyBook(id: id, title: cover.title, level: cover.level, layout: cover.layout, version: cover.version, hasWords: cover.hasWords,
+        var book = StudyBook(id: id, title: cover.title, level: cover.level, layout: cover.layout, version: cover.version, hasWords: cover.hasWords,
                          pages: try read(folder.appendingPathComponent("pages.json")), lessons: try readLines(folder.appendingPathComponent("lecons.jsonl")),
                          sentences: try readLines(folder.appendingPathComponent("phrases.jsonl")), entries: cover.layout == VocabularyPages.name ? try optional { try readLines(folder.appendingPathComponent("mots.jsonl")) } ?? [] : [],
                          french: try french(id), control: cover.control ?? 0)
+        book.count = cover.count
         guard book.sentences.allSatisfy(\.isWellFormed), Set(book.entries.map(\.id)).count == book.entries.count, Set(book.sentences.map(\.id)).count == book.sentences.count, Set(book.lessons.map(\.id)).count == book.lessons.count else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -87,7 +88,7 @@ public struct StudyFolder: Sendable {
         try write(lines(book.lessons), folder.appendingPathComponent("lecons.jsonl"))
         try write(lines(book.sentences), folder.appendingPathComponent("phrases.jsonl"))
         if book.isWordList { try write(lines(book.entries), folder.appendingPathComponent("mots.jsonl")) }
-        try write(Self.encoder.encode(Cover(id: book.id, title: book.title, level: book.level, layout: book.layout, version: book.version, hasWords: book.hasWords, control: book.control > 0 ? book.control : nil)),
+        try write(Self.encoder.encode(Cover(id: book.id, title: book.title, level: book.level, layout: book.layout, version: book.version, hasWords: book.hasWords, control: book.control > 0 ? book.control : nil, count: book.count)),
                   folder.appendingPathComponent("livre.json"))
         // Triés : le fichier ne change que si les choix changent.
         if choices != StudyChoices() { try write(Self.encoder.encode(Sorted(choices)), folder.appendingPathComponent("choix.json")) }
@@ -155,7 +156,7 @@ public struct StudyFolder: Sendable {
     /// Deux lectures d'un même livre : la mieux contrôlée reste, avec les choix des deux, qui suivent le texte de leurs phrases.
     /// `moving` : `mine` est une simple lecture du nouveau document ; `other` sait aussi ce qu'il y avait sur les pages retirées.
     private func joined(_ mine: Version, _ other: Version, _ correcting: Correcting, moving: Bool = false) -> Version {
-        var book = other.book.control > mine.book.control ? other.book.following(pages: mine.book.present)
+        var book = other.book.control > mine.book.control ? other.book.following(pages: mine.book.present, count: mine.book.count)
             : moving && mine.book.control == 0 ? other.book.renewed(by: mine.book) : mine.book
         book.id = mine.book.id
         book.french = mine.book.french.merging(other.book.french) { _, new in new } // une base refaite sur le Mac apporte ses corrections
