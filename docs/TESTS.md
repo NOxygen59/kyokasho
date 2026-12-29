@@ -98,6 +98,8 @@ copie jetable où ces fonctions répondent comme sous iOS 16. Avec `KYOKASHO_ATE
 
 Il refuse aussi, comme avant iOS 17, les adresses qui contiennent un caractère non codé (`URL(string:)` et `URLComponents(string:)`).
 
+`verifier_tout.sh` échoue de son côté si le compilateur signale un usage « only available in iOS… » plus récent que l'iPad.
+
 Il ne couvre que `KyokashoKit` : ni `App`, ni `GLMOCRKit`, ni ce qui dépend de SwiftUI, d'UIKit ou de PDFKit.
 
 **Règle :** une position ne sert que dans le texte où elle a été prise. Pour passer à un autre texte, compter les caractères.

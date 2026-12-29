@@ -60,7 +60,9 @@ enum Atelier {
     /// Taille de texte d'iOS retenue pour l'interface (P-2, `PLAN-TEXTE-AGRANDI-001`) : celle des Réglages d'iOS,
     /// plafonnée au premier cran « Accessibilité » pour que barres et panneaux restent utilisables.
     static var textSizeCategory: UIContentSizeCategory {
-        min(UIApplication.shared.preferredContentSizeCategory, .accessibilityMedium)
+        // Pas `min` : `Comparable` n'est promis ici qu'à partir d'iOS 17 ; l'opérateur seul existe depuis iOS 11.
+        let current = UIApplication.shared.preferredContentSizeCategory
+        return current > .accessibilityMedium ? .accessibilityMedium : current
     }
 
     /// Taille d'interface `size` mise à l'échelle de la taille de texte d'iOS. À la taille par défaut (`.large`),

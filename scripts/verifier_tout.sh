@@ -171,6 +171,11 @@ fi
 # Seules les erreurs de compilation comptent (« fichier.swift:ligne:col: error »). Les lignes « failed with exit code 0
 # but produced no further output » de xcodebuild sont un bruit connu, sans échec (analyse avant candidate 1.5.5).
 IOS_ERREURS="$(grep -cE '\.swift:[0-9]+:[0-9]+: error' "$JOURNAUX/ios.log")"
+# Simple avertissement pour Swift 5, mais l'iPad est sous iOS 16 : un usage réservé à plus récent peut y arrêter l'app.
+if grep -qE '\.swift:[0-9]+:[0-9]+: .*only available in iOS' "$JOURNAUX/ios.log"; then
+  IOS_RESULTAT="usage réservé à un iOS plus récent (voir journaux/ios.log)"
+  ajouter_echec "iOS 16"
+fi
 fi
 
 # 4b. Nom effectif du module de l'app, Debug et Release (diagnostics E4 A4, décision A du 02/12/2026) ----
