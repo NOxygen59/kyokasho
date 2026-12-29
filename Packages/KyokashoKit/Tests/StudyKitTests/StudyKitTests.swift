@@ -504,9 +504,9 @@ final class StudyKitTests: XCTestCase {
         // « a » est suivie d'une leçon partie : une page nouvelle sans titre peut être la suite de l'une ou de l'autre.
         XCTAssertEqual(less.renewed(by: book([0: "a", 1: "c", 2: "f"], more.lessons.dropLast(), more.sentences.dropLast() + [sentence("T#3", 2, "牛")]), count: 3).sentences, less.sentences)
         // « d » suit une leçon partie, et peut-être la précédait : même doute.
-        var next = more
-        (next.pages[3], next.sentences) = ("e", more.sentences + [sentence("T-2#2", 3, "馬")])
-        XCTAssertEqual(grown.renewed(by: next, count: 4).sentences, grown.sentences)
+        var longer = more
+        (longer.pages[3], longer.sentences) = ("e", more.sentences + [sentence("T-2#2", 3, "馬")])
+        XCTAssertEqual(grown.renewed(by: longer, count: 4).sentences, grown.sentences)
         // La page de « b » revient : chaque leçon garde le nom sous lequel son suivi est rangé.
         let full = grown.renewed(by: book([0: "a", 1: "b", 2: "c", 3: "d"], [lesson("T", 0, "a"), lesson("T-2", 1, "b"), lesson("T-3", 3, "d")], whole.sentences + [sentence("T-3#1", 3, "犬")]), count: 4)
         XCTAssertEqual(full.lessons.map(\.id), ["T", "T-2", dog])
