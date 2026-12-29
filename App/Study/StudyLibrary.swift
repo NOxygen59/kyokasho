@@ -212,9 +212,9 @@ final class StudyLibrary: ObservableObject {
         for (id, error) in read.damaged { Diagnostics.failure("etude_livre_lecture", zone: .revision, error: error, documentId: id.isEmpty ? nil : id, once: true) }
         shelf = read.shelf
         isOpen = true
-        // Un examen illisible compte parmi les fichiers que « Ma base » annonce.
+        // Chaque examen illisible compte parmi les fichiers que « Ma base » annonce.
         func unread(_ error: Error) {
-            damaged.insert("examens")
+            damaged.insert("examens \(damaged.count)")
             Diagnostics.failure("etude_examens_lecture", zone: .revision, error: error, documentId: nil, once: true)
         }
         do { attempts = try Self.folder.attempts(failure: unread) } catch { unread(error) }
