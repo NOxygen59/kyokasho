@@ -72,7 +72,7 @@ struct VerifySheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } }
             }
-            .alert("Arrêter la vérification ?", isPresented: $confirmStop) {
+            .appAlert("Arrêter la vérification ?", isPresented: $confirmStop) {
                 Button("Continuer", role: .cancel) {}
                 Button("Arrêter", role: .destructive) {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { confirmStopAgain = true }
@@ -80,7 +80,7 @@ struct VerifySheet: View {
             } message: {
                 Text("Elle continue même si tu fermes cette fenêtre ou changes de page.")
             }
-            .alert("Vraiment arrêter ?", isPresented: $confirmStopAgain) {
+            .appAlert("Vraiment arrêter ?", isPresented: $confirmStopAgain) {
                 Button("Non, continuer", role: .cancel) {}
                 Button("Oui, arrêter", role: .destructive) { reader.cancelVerification() }
             }

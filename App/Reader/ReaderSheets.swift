@@ -96,7 +96,7 @@ struct AIPageSheet: View {
                         .background(Atelier.material(.regularMaterial), in: Capsule()).padding(.bottom, 20)
                 }
             }
-            .sheet(item: $editingPrompt) { prompt in
+            .appSheet(item: $editingPrompt) { prompt in
                 PromptEditor(prompt: prompt) { saved in
                     if let i = prompts.firstIndex(where: { $0.id == saved.id }) { prompts[i] = saved } else { prompts.append(saved) }
                     model.persist { try $0.save(saved) }

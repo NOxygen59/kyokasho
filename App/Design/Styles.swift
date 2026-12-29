@@ -48,6 +48,28 @@ struct AppStyle: Equatable {
     /// Forme du thème en cours (lue par `Atelier`).
     static var current: AppStyle { Theme.current.style }
 
+    /// Contour des fenêtres et des groupes de réglages.
+    var edgeColor: Color {
+        switch panelEdge {
+        case .hairline: return Atelier.hairline
+        case .ink: return Atelier.textPrimary
+        case .doubleLine, .glow: return Atelier.Tint.read.opacity(0.8)
+        }
+    }
+
+    /// Titre des barres de navigation : la police du thème. Lu par UIKit à la création de chaque barre.
+    func applyToNavigationBars() {
+        func font(_ size: CGFloat) -> UIFont {
+            switch titleFace {
+            case .system(let weight): return .systemFont(ofSize: size, weight: weight == .heavy ? .heavy : .bold)
+            case .expanded: return .systemFont(ofSize: size, weight: .black, width: .expanded)
+            case .named(let name): return UIFont(name: name, size: size) ?? .systemFont(ofSize: size, weight: .bold)
+            }
+        }
+        UINavigationBar.appearance().titleTextAttributes = [.font: font(17)]
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: font(26)]
+    }
+
     /// Police d'un titre à la taille donnée, déjà mise à l'échelle.
     func titleFont(_ size: CGFloat) -> Font {
         switch titleFace {

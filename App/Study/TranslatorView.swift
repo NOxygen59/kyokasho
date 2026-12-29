@@ -49,14 +49,12 @@ struct TranslatorView: View {
         .onChange(of: scenePhase) { if $0 == .background { translator.stop() } }
         .onDisappear { translator.stop() }
         .task(id: session.currentTerms.map(\.id).joined(separator: ";")) { review.loadKeys(session.currentTerms.map(\.id)) }
-        .sheet(isPresented: $showEntry, onDismiss: { session.clear() }) {
+        .appSheet(isPresented: $showEntry, size: .framed, onDismiss: { session.clear() }) {
             LookupPopup(session: session, added: review.keys, onAddCard: onAddCard, shelf: shelf, close: { showEntry = false })
-                .padding(Atelier.gap)
                 .environmentObject(dictionary).environmentObject(review)
                 .preferredColorScheme(Theme.current.colorScheme)
-                .atelierSheet()
         }
-        .sheet(isPresented: $showSaved) { SavedTranslationsView().preferredColorScheme(Theme.current.colorScheme) }
+        .appSheet(isPresented: $showSaved) { SavedTranslationsView().preferredColorScheme(Theme.current.colorScheme) }
     }
 
     private var header: some View {

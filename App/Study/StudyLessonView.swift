@@ -51,10 +51,10 @@ struct StudyLessonView: StudyPage {
             if let message { note(message) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .sheet(item: $looking) { word in
+        .appSheet(item: $looking, size: .framed) { word in
             StudyLookup(text: word.text, dictionary: dictionary, onAddCard: onAddCard, shelf: BookShelf(app: app, open: onOpenPage))
                 .environmentObject(dictionary).environmentObject(review)
-                .preferredColorScheme(Theme.current.colorScheme).atelierSheet()
+                .preferredColorScheme(Theme.current.colorScheme)
         }
         .onDisappear { grammar.stopTranslation() }
     }

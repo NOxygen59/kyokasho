@@ -99,7 +99,7 @@ struct NoteSettingsView: View {
             }
         }
         .disabled(busy)
-        .alert("Nouveau classeur", isPresented: $askingFolderName) {
+        .appAlert("Nouveau classeur", isPresented: $askingFolderName) {
             TextField("Nom", text: $newFolderName)
             Button("Annuler", role: .cancel) { newFolderName = "" }
             Button("Créer") { createFolder() }

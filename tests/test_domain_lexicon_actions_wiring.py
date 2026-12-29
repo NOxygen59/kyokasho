@@ -20,4 +20,4 @@ class DomainLexiconActionsWiringTests(unittest.TestCase):
         self.assertIn('Button("Remettre les termes de départ manquants") { lexicon.restoreStarter() }', first_section)
         self.assertNotIn("ForEach(shown)", first_section)
         self.assertIn("ForEach(shown)", remaining_sections)
-        self.assertIn(".sheet(isPresented: $showHarvest) { LexiconHarvestView() }", view)
+        self.assertIn(".appSheet(isPresented: $showHarvest) { LexiconHarvestView() }", view)

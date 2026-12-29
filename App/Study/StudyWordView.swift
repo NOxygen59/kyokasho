@@ -32,10 +32,10 @@ struct StudyWordView: StudyPage {
             if let error { note(error) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .sheet(item: $looking) { word in
+        .appSheet(item: $looking, size: .framed) { word in
             StudyLookup(text: word.text, dictionary: dictionary, onAddCard: onAddCard, shelf: BookShelf(app: app, open: onOpenPage))
                 .environmentObject(dictionary).environmentObject(review)
-                .preferredColorScheme(Theme.current.colorScheme).atelierSheet()
+                .preferredColorScheme(Theme.current.colorScheme)
         }
     }
 

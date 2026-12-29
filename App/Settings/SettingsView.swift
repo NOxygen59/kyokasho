@@ -6,63 +6,92 @@ import ONNXOCRKit
 import ReaderCore
 import SwiftUI
 
-/// Accueil centré sur les usages ; la recherche donne accès directement à chaque réglage.
+/// Domaines et recherche à gauche, réglages à droite : la recherche donne accès directement à chaque page.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @State private var area = SettingsArea.general
 
+    private var isSearching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var matches: [SettingsRoute] {
         SettingsRoute.allCases.filter { $0.isAvailable && $0.matches(query) }
     }
 
     var body: some View {
-        NavigationStack {
-            ThemedForm {
-                if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Section {
-                        VStack(alignment: .leading, spacing: 7) {
-                            Text("Ton espace de lecture").font(.title2.weight(.semibold)).foregroundStyle(Atelier.textPrimary)
-                            Text("Personnalise l'app selon ce que tu veux faire. Les réglages d'un livre restent accessibles depuis son menu « … ».")
-                                .font(.subheadline).foregroundStyle(Atelier.textSecondary)
-                        }.padding(.vertical, 8)
-                            .listRowBackground(Atelier.surface)
-                    }
-                    Section("Personnaliser") {
-                        area(.general)
-                        area(.reading)
-                    }
-                    Section("Comprendre et apprendre") {
-                        area(.aiText)
-                        area(.japaneseReview)
-                    }
-                    Section("Gérer") {
-                        area(.data)
-                        area(.help)
-                    }
-                } else {
-                    Section("Résultats") {
-                        if matches.isEmpty {
-                            Text("Aucun réglage trouvé. Essaie « zoom », « traduction » ou « stockage ».")
-                                .foregroundStyle(Atelier.textSecondary)
-                        }
-                        ForEach(matches) { route in SettingsRouteLink(route: route) }
+        VStack(spacing: 0) {
+            HStack {
+                Text("Réglages").font(Atelier.display(22)).foregroundStyle(Atelier.textPrimary).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(Atelier.font(18, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
+                        .frame(width: 48, height: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityLabel("Fermer")
+            }
+            .padding(.leading, 20).padding(.trailing, 6).frame(height: 54)
+            line.frame(height: Atelier.border(1))
+            HStack(spacing: 0) {
+                areas.frame(width: 300)
+                line.frame(width: Atelier.border(1))
+                // Une pile neuve par domaine : la page ouverte dans le précédent ne reste pas par-dessus.
+                NavigationStack { if isSearching { results } else { SettingsAreaView(area: area) } }.id(isSearching ? "" : area.id)
+            }
+        }
+        .background(Atelier.canvas)
+    }
+
+    private var line: some View { Rectangle().fill(AppStyle.current.edgeColor) }
+
+    private var areas: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textSecondary)
+                    TextField("Chercher un réglage", text: $query).textFieldStyle(.plain).autocorrectionDisabled()
+                    if !query.isEmpty {
+                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Atelier.textSecondary).frame(width: 32, height: 44).contentShape(Rectangle()) }
+                            .buttonStyle(.plain).accessibilityLabel("Effacer")
                     }
                 }
+                .font(Atelier.font(16)).padding(.horizontal, 12).frame(minHeight: 44)
+                .overlay { RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous).strokeBorder(Atelier.textSecondary, lineWidth: Atelier.border(1)).allowsHitTesting(false) }
+                .padding(16)
+                ForEach(SettingsArea.allCases) { row($0) }
             }
-            .scrollContentBackground(.hidden)
-            .background(Atelier.canvas)
-            .searchable(text: $query, prompt: String(localized: "Chercher un réglage"))
-            .navigationTitle("Réglages")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Terminé") { dismiss() } } }
         }
     }
 
-    private func area(_ area: SettingsArea) -> some View {
-        NavigationLink { SettingsAreaView(area: area) } label: {
-            SettingsEntryRow(icon: area.icon, title: area.title, subtitle: area.subtitle, tint: area.tint)
+    private func row(_ item: SettingsArea) -> some View {
+        let isOpen = !isSearching && item == area
+        return Button {
+            query = ""
+            area = item
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: item.icon).frame(width: 26).foregroundStyle(isOpen ? Atelier.canvas : item.tint)
+                Text(item.title).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .font(Atelier.font(17, weight: isOpen ? .semibold : .regular)).foregroundStyle(isOpen ? Atelier.canvas : Atelier.textPrimary)
+            .padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+            .background(isOpen ? Atelier.textPrimary : Color.clear)
+            .overlay(alignment: .bottom) { Rectangle().fill(Atelier.hairline).frame(height: 1) }
+            .contentShape(Rectangle())
         }
-        .listRowBackground(Atelier.surface)
+        .buttonStyle(.plain).accessibilityAddTraits(isOpen ? .isSelected : [])
+    }
+
+    private var results: some View {
+        ThemedForm {
+            Section("Résultats") {
+                if matches.isEmpty {
+                    Text("Aucun réglage trouvé. Essaie « zoom », « traduction » ou « stockage ».")
+                        .foregroundStyle(Atelier.textSecondary)
+                }
+                ForEach(matches) { route in SettingsRouteLink(route: route) }
+            }
+        }
+        .navigationTitle("Chercher un réglage").navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -396,7 +425,7 @@ struct OCRAdvancedSettingsView: View {
         }
         .navigationTitle("Options OCR avancées")
         .onAppear(perform: refresh)
-        .confirmationDialog("Effacer le cache OCR et remettre les analyses à refaire ?", isPresented: $confirmClear, titleVisibility: .visible) {
+        .appConfirmation("Effacer le cache OCR et remettre les analyses à refaire ?", isPresented: $confirmClear) {
             Button("Effacer ce cache OCR", role: .destructive) {
                 guard analysis.progress == nil else { return }
                 do {
@@ -408,7 +437,7 @@ struct OCRAdvancedSettingsView: View {
             }
             Button("Annuler", role: .cancel) {}
         }
-        .alert("Cache OCR", isPresented: Binding(get: { cacheError != nil }, set: { if !$0 { cacheError = nil } })) {
+        .appAlert("Cache OCR", isPresented: Binding(get: { cacheError != nil }, set: { if !$0 { cacheError = nil } })) {
             Button("OK") { cacheError = nil }
         } message: { Text(cacheError ?? "") }
     }

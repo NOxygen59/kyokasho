@@ -437,10 +437,9 @@ struct BackupSettingsView: View {
                 Text("Choisis une fois un dossier dans Fichiers (sur l'iPad, iCloud Drive ou Google Drive). Les \(LibraryBackupService.keep) dernières sauvegardes y sont gardées ; seules les plus anciennes sauvegardes de Kyōkasho sont effacées, jamais tes autres fichiers.")
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Atelier.canvas)
+        .groupLook()
         .navigationTitle("Sauvegarde")
-        .sheet(isPresented: $choosing) {
+        .systemSheet(isPresented: $choosing) {
             DocumentPicker(types: [.folder], multiple: false, asCopy: false) { urls in
                 guard let url = urls.first else { return }
                 do {
@@ -451,14 +450,14 @@ struct BackupSettingsView: View {
             .ignoresSafeArea()
         }
         // D-7 (choix A de NOxygen59, 10/12/2026) : à la fermeture de la feuille, la purge compte 24 h depuis maintenant.
-        .sheet(item: Binding(get: { shareURL.map(SharedFile.init) }, set: {
+        .appSheet(item: Binding(get: { shareURL.map(SharedFile.init) }, set: {
             guard $0 == nil else { return }
             if let shared = shareURL { BackupTemporaryPurge.markUsed(shared.deletingLastPathComponent()) }
             shareURL = nil
-        })) { file in
-            ActivityShareSheet(url: file.url)
+        }), size: .framed) { file in
+            ExportWindow(files: [file.url])
         }
-        .sheet(isPresented: $pickingBackup) {
+        .systemSheet(isPresented: $pickingBackup) {
             DocumentPicker(types: [UTType(filenameExtension: LibraryBackup.fileExtension) ?? .data, .data], multiple: false) { urls in
                 guard let url = urls.first else { return }
                 Task { await verify(url) }
@@ -467,7 +466,7 @@ struct BackupSettingsView: View {
         }
         // La sauvegarde vérifiée est passée aux boutons (`presenting`) : la fermeture de l'alerte ne peut pas l'effacer
         // avant l'action. Annuler efface le dossier de préparation.
-        .alert("Restaurer cette sauvegarde ?", isPresented: $confirming, presenting: prepared) { p in
+        .appAlert("Restaurer cette sauvegarde ?", isPresented: $confirming, presenting: prepared) { p in
             Button("Annuler", role: .cancel) { LibraryBackupService.discardRestore(p); prepared = nil }
             Button("Restaurer", role: .destructive) { Task { await confirm(p) } }
         } message: { p in
@@ -476,7 +475,7 @@ struct BackupSettingsView: View {
                 Text("« \(p.name) » du \(p.manifest.createdAt.formatted(date: .abbreviated, time: .shortened)) : \(c["documents"] ?? 0) documents, \(c["notes"] ?? 0) notes, \(c["cartes"] ?? 0) cartes. Ta bibliothèque actuelle sera remplacée, après une sauvegarde de sécurité dans ton dossier.")
             }
         }
-        .alert("Restauration prête", isPresented: $restoreReady) {
+        .appAlert("Restauration prête", isPresented: $restoreReady) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Ferme Kyōkasho (balaye-la vers le haut dans le sélecteur d'apps) puis rouvre-la : la restauration se fera au lancement.")

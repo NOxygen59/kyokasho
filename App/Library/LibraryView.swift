@@ -229,6 +229,8 @@ struct LibraryView: View {
             .modifier(HomeLaunch())
             .modifier(CacheCleaning())
             .overlay(alignment: .top) { noticeBanner }
+            // Ici aussi : une pile de navigation applique le clavier à son contenu malgré la protection posée autour d'elle.
+            .appScreenRoot()
     }
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
@@ -325,46 +327,45 @@ struct LibraryView: View {
                 ImportBanner(progress: progress, cancel: { model.cancelConversion() }).padding(.bottom, 28)
             }
         }
-        .sheet(isPresented: $showImportOptions) {
+        .appSheet(isPresented: $showImportOptions, size: .compact) {
             ImportOptionsView(onImport: { urls, language in model.importFiles(urls, language: language) },
                               onPackage: { url in openPackage(url) })
                 .preferredColorScheme(Theme.current.colorScheme)
         }
-        .alert("Remplacer « \(pendingPackage?.contents.manifest.title ?? "") » ?",
+        .appAlert("Remplacer « \(pendingPackage?.contents.manifest.title ?? "") » ?",
                isPresented: Binding(get: { pendingPackage?.exists == true }, set: { if !$0, let p = pendingPackage { model.discardPackage(p); pendingPackage = nil } })) {
             Button("Annuler", role: .cancel) {}
             Button("Remplacer", role: .destructive) { if let p = pendingPackage { install(p, replacing: true) } }
         } message: {
             Text("Ce document est déjà dans ta bibliothèque. Sa version actuelle (notes, OCR, lectures IA…) sera d'abord enregistrée dans Fichiers → Kyōkasho → Paquets de sécurité, puis remplacée par celle du paquet. Les pages retirées ne pourront plus être remises.")
         }
-        .alert("Paquet Kyōkasho", isPresented: Binding(get: { packageMessage != nil }, set: { if !$0 { packageMessage = nil } })) {
+        .appAlert("Paquet Kyōkasho", isPresented: Binding(get: { packageMessage != nil }, set: { if !$0 { packageMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(packageMessage ?? "") }
-        .sheet(item: $analyzing) { document in
+        .appSheet(item: $analyzing) { document in
             DocumentAnalysisSheet(document: document, setEngine: { [model] in await model.setOCREngine(document.id, $0) })
                 .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
         }
-        .sheet(isPresented: $showMerge) {
+        .appSheet(isPresented: $showMerge) {
             PDFMergeView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
         }
-        .sheet(isPresented: $showImagesToPDF) {
+        .appSheet(isPresented: $showImagesToPDF) {
             ImagesToPDFView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
         }
         // Fermeture des Réglages : la palette ou le style choisis s'appliquent à toute l'app (reconstruction).
-        .sheet(isPresented: $showSettings, onDismiss: { themes.applyAppearance() }) {
+        .appSheet(isPresented: $showSettings, size: .wide, onDismiss: { themes.applyAppearance() }) {
             SettingsView().environmentObject(themes).environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-                .atelierSheet()
         }
-        .sheet(isPresented: $showDrive) {
+        .appSheet(isPresented: $showDrive) {
             DriveBrowserView().environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }
-        .fullScreenCover(isPresented: $showDictionary, onDismiss: openVisitedPage) {
+        .appScreen(isPresented: $showDictionary, onDismiss: openVisitedPage) {
             NavigationStack {
                 DictionarySearchView(dictionary: model.dictionary, added: model.review.keys, books: shelf) { term in
                     model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
                                      dictionary: model.dictionary)
                 }
-                    .navigationTitle("Dictionnaire")
+                    .navigationTitle("Mes mots")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showDictionary = false } } }
             }
@@ -397,21 +398,21 @@ struct LibraryView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             model.refreshNotesToReview()
         }
-        .fullScreenCover(isPresented: $showLexicon, onDismiss: openVisitedPage) {
+        .appScreen(isPresented: $showLexicon, onDismiss: openVisitedPage) {
             LexiconView(dictionary: model.dictionary, shelf: shelf) { term in
                 model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
                                  dictionary: model.dictionary)
             }
             .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }
-        .fullScreenCover(isPresented: $showTranslator, onDismiss: openVisitedPage) {
+        .appScreen(isPresented: $showTranslator, onDismiss: openVisitedPage) {
             TranslatorView(dictionary: model.dictionary, shelf: shelf) { term in
                 model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
                                  dictionary: model.dictionary)
             }
             .environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }
-        .fullScreenCover(isPresented: $showStudy, onDismiss: {
+        .appScreen(isPresented: $showStudy, onDismiss: {
             if let next = nextReview {
                 nextReview = nil
                 reviewing = next
@@ -448,7 +449,7 @@ struct LibraryView: View {
             }
         }
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.9), value: showDashboard)
-        .alert("Renommer", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+        .appAlert("Renommer", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Titre", text: $newTitle)
             Button("Annuler", role: .cancel) {}
             Button("Renommer") {
@@ -456,7 +457,7 @@ struct LibraryView: View {
                 if let id = renaming?.id, let document = model.documents.first(where: { $0.id == id }) { model.rename(document, to: newTitle) }
             }
         }
-        .fullScreenCover(item: $reviewing, onDismiss: {
+        .appScreen(item: $reviewing, onDismiss: {
             review.refresh()
             #if os(iOS) && !targetEnvironment(macCatalyst)
             if let id = CardTrip.shared.trip?.documentId { model.openDocumentId = id } else if CardTrip.shared.reopensStudy {
@@ -472,10 +473,10 @@ struct LibraryView: View {
         .task { await StudyLibrary.shared.load() }
         .onChange(of: model.documents.map(\.id)) { _ in Task { await StudyLibrary.shared.refresh(model, onlyNew: true) } }
         .onChange(of: model.incomingPackage) { _ in takeIncomingPackage() }
-        .sheet(item: $addingPages) { document in
+        .appSheet(item: $addingPages) { document in
             AddPagesView(document: document).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
         }
-        .sheet(item: $editingPages) { target in
+        .appSheet(item: $editingPages) { target in
             RemovePagesView(target: target).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
         }
         .onReceive(model.$pageEditRequest) { request in
@@ -486,7 +487,7 @@ struct LibraryView: View {
         }
         // Export Anki demandé depuis l'écran des cartes : la feuille d'export s'ouvre à la fermeture de celui-ci
         // (`onDismiss`, revue DeepSeek n°12), sans délai arbitraire.
-        .sheet(item: $cardsDocument, onDismiss: {
+        .appSheet(item: $cardsDocument, onDismiss: {
             if let exportAfterCards { exporting = exportAfterCards }
             exportAfterCards = nil
         }) { document in
@@ -496,18 +497,18 @@ struct LibraryView: View {
             }
             .environmentObject(model).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }
-        .sheet(item: $exporting) { document in
+        .appSheet(item: $exporting) { document in
             DocumentExportSheet(document: document)
                 .environmentObject(model).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }
-        .sheet(item: $exportingBatch) { batch in
+        .appSheet(item: $exportingBatch) { batch in
             BatchExportSheet(documents: batch.documents, skipped: batch.skipped)
                 .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
         }
-        .sheet(item: $exportingOvis) { document in
+        .appSheet(item: $exportingOvis) { document in
             OvisReadingExportSheet(document: document).preferredColorScheme(Theme.current.colorScheme)
         }
-        .alert("Où est la page 1 ?", isPresented: Binding(get: { settingPageOne != nil },
+        .appAlert("Où est la page 1 ?", isPresented: Binding(get: { settingPageOne != nil },
                                                            set: { if !$0 { settingPageOne = nil } })) {
             TextField("Page du PDF", text: $pageOneText).keyboardType(.numberPad)
             Button("Annuler", role: .cancel) {}
@@ -518,7 +519,7 @@ struct LibraryView: View {
             Text("Numéro de la page du fichier PDF où ton manuel imprime « 1 ». Plus simple : ouvre le livre sur cette page, puis menu « … » → Cette page → « Cette page est la page 1 ».")
         }
         // Double confirmation de la suppression multiple : rien n'est effacé avant « Effacer » (`BatchDeletion`).
-        .alert("Supprimer \(batch.selected.count) document\(batch.selected.count > 1 ? "s" : "") ?", isPresented: $showBatchFirst) {
+        .appAlert("Supprimer \(batch.selected.count) document\(batch.selected.count > 1 ? "s" : "") ?", isPresented: $showBatchFirst) {
             Button("Annuler", role: .cancel) { batch.cancel() }
             Button("Continuer", role: .destructive) {
                 batch.confirmFirst()
@@ -528,7 +529,7 @@ struct LibraryView: View {
         } message: {
             Text(batchTitles)
         }
-        .alert("Mettre à la corbeille ?", isPresented: $showBatchSecond) {
+        .appAlert("Mettre à la corbeille ?", isPresented: $showBatchSecond) {
             Button("Annuler", role: .cancel) { batch.cancel() }
             Button("Mettre \(batch.selected.count) à la corbeille", role: .destructive) {
                 let ids = batch.confirmSecond(existing: Set(model.documents.map(\.id)))
@@ -538,14 +539,14 @@ struct LibraryView: View {
         } message: {
             Text("Ces \(batch.selected.count) documents quittent la bibliothèque, avec tout ce qu'ils contiennent. Ils restent 30 jours dans la Corbeille, d'où on peut les restaurer.")
         }
-        .alert("Mettre « \(deleting?.title ?? "") » à la corbeille ?",
+        .appAlert("Mettre « \(deleting?.title ?? "") » à la corbeille ?",
                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button("Annuler", role: .cancel) {}
             Button("Mettre à la corbeille", role: .destructive) { if let deleting { model.moveToTrash(deleting) } }
         } message: {
             Text("Il quitte la bibliothèque mais garde son PDF, ses notes, surlignages, dessins et son texte OCR. Restaurable pendant 30 jours depuis la Corbeille.")
         }
-        .sheet(isPresented: $showTrash) { TrashView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme) }
+        .appSheet(isPresented: $showTrash) { TrashView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme) }
     }
 
     /// Accueil illustré du thème affiché, si la fenêtre est assez large et les motifs actifs.
@@ -1097,7 +1098,7 @@ struct LibraryView: View {
                                                     FolderCard(name: tile.folder.name, documents: tile.documents)
                                                 }
                                                 .buttonStyle(PressScale())
-                                                .contextMenu { if !selectingHome { folderMenu(tile.folder) } }
+                                                .appContextMenu(isEnabled: !selectingHome) { folderMenu(tile.folder) }
                                                 // Revue DeepSeek n°14 : gérer le dossier sans appui long (VoiceOver).
                                                 .accessibilityAction(named: Text("Renommer")) { askRename(tile.folder) }
                                                 .accessibilityAction(named: Text("Supprimer le dossier")) { deletingFolder = tile.folder }
@@ -1214,7 +1215,7 @@ struct LibraryView: View {
         // Dossiers (PLAN-T5-001, E2) : nom d'un nouveau dossier (avec les documents à y ranger) ou nouveau nom.
         // Recette 1.5.7 (2.1) : l'alerte système d'iOS 16 n'affichait pas le bouton de validation (grisé au départ, jamais
         // remis à jour) ; fenêtre de l'app à la place, demandée par NOxygen59.
-        .sheet(isPresented: Binding(get: { folderNaming != nil }, set: { if !$0 { folderNaming = nil } })) {
+        .appSheet(isPresented: Binding(get: { folderNaming != nil }, set: { if !$0 { folderNaming = nil } }), size: .compact) {
             FolderNameSheet(title: folderNaming?.title ?? "", name: $folderName,
                             confirm: folderNaming.map { if case .rename = $0 { return String(localized: "Renommer") }
                                                         return String(localized: "Créer") } ?? "",
@@ -1229,7 +1230,7 @@ struct LibraryView: View {
                 folderNaming = nil
             }
         }
-        .alert("Supprimer ce dossier ?", isPresented: Binding(get: { deletingFolder != nil },
+        .appAlert("Supprimer ce dossier ?", isPresented: Binding(get: { deletingFolder != nil },
                                                               set: { if !$0 { deletingFolder = nil } })) {
             Button("Annuler", role: .cancel) { deletingFolder = nil }
             Button("Supprimer le dossier", role: .destructive) {
@@ -1292,7 +1293,7 @@ struct LibraryView: View {
                 }
             }
         }
-        .contextMenu { if !selecting { menu(for: document) } }
+        .appContextMenu(isEnabled: !selecting) { menu(for: document) }
     }
 
     @ViewBuilder
@@ -1911,7 +1912,7 @@ private struct ComicConversionAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Convertir \(comics.count) CBZ en PDF ?", isPresented: $confirming) {
+            .appAlert("Convertir \(comics.count) CBZ en PDF ?", isPresented: $confirming) {
                 Button("Convertir") {
                     model.convertComics(comics)
                     started()
@@ -1920,7 +1921,7 @@ private struct ComicConversionAlerts: ViewModifier {
             } message: {
                 Text("Un PDF par CBZ, avec les fonctions OCR de l'app. Les CBZ restent en place. Place nécessaire : environ \(sizeText).")
             }
-            .alert("Mettre \(model.convertedComics.count) CBZ à la corbeille ?", isPresented: Binding(
+            .appAlert("Mettre \(model.convertedComics.count) CBZ à la corbeille ?", isPresented: Binding(
                 get: { !model.convertedComics.isEmpty }, set: { if !$0 { model.convertedComics = [] } })) {
                 Button("Mettre à la corbeille", role: .destructive) {
                     model.convertedComics.forEach(model.moveToTrash)
@@ -1994,7 +1995,6 @@ struct FolderNameSheet: View {
                 focused = true
             }
         }
-        .presentationDetents([.medium])
     }
 }
 

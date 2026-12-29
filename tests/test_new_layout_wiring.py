@@ -316,7 +316,7 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertNotIn("OCRStatus", chrome)
         self.assertIn(".overlay(alignment: .topTrailing) { OCRStatusBadge(state: reader.ocrState) }", reader)
         self.assertIn("readBy: reader.ocrPage.map { OCREngineID.displayName($0.engine) }", reader)
-        self.assertIn('if let engine { Text("Lu par \\(engine)") }', reader)
+        self.assertIn('if let engine { Text("Lu par \\(engine)").menuCaption() }', reader)
         # Pendant Dessiner, la bascule des furigana de la page passe aussi dans ⋯ (revue Opus de P-28 E3).
         self.assertIn("drawingFurigana: reader.isDrawing && capabilities.textAnalysis", reader)
         # Pendant Dessiner : IA, navigateur et flèches de page passent dans ⋯ (barre du bas masquée).
@@ -324,7 +324,7 @@ class NewLayoutWiringTests(unittest.TestCase):
         self.assertIn("drawingArrows: reader.isDrawing ? reader.settings.direction == .rightToLeft : nil", reader)
         self.assertIn('menuActions.perform?(.goToPage) } label: { Label("Aller à la page…"', reader)
         self.assertIn('case .goToPage: pageField = ""; goToPageShown = true', reader)
-        self.assertIn('.alert("Aller à la page", isPresented: $goToPageShown)', reader)
+        self.assertIn('.appAlert("Aller à la page", isPresented: $goToPageShown)', reader)
         self.assertIn('Button("Aller", action: goToTypedPage)', reader)
 
 

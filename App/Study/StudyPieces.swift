@@ -117,7 +117,6 @@ struct StudyLookup: View {
 
     var body: some View {
         LookupPopup(session: session, added: review.keys, onAddCard: onAddCard, shelf: shelf, close: { dismiss() })
-            .padding(Atelier.gap)
             .onAppear { session.start(text) }
             .task(id: session.currentTerms.map(\.id).joined(separator: ";")) { review.loadKeys(session.currentTerms.map(\.id)) }
     }

@@ -39,12 +39,12 @@ struct NoteGroupsView: View {
             }
         }
         .disabled(busy)
-        .alert("Renommer", isPresented: shown($renaming), presenting: renaming) { item in
+        .appAlert("Renommer", isPresented: shown($renaming), presenting: renaming) { item in
             TextField("Nom", text: $name)
             Button("Annuler", role: .cancel) {}
             Button("Renommer") { rename(item, to: name) }
         }
-        .alert("Supprimer « \(deleting?.name ?? "") » ?", isPresented: shown($deleting), presenting: deleting) { item in
+        .appAlert("Supprimer « \(deleting?.name ?? "") » ?", isPresented: shown($deleting), presenting: deleting) { item in
             Button("Annuler", role: .cancel) {}
             Button("Supprimer", role: .destructive) { delete(item) }
         } message: { item in

@@ -73,7 +73,7 @@ struct ReviewSettingsView: View {
                 if let exportURL {
                     Label("Fichier prêt : \(exportURL.lastPathComponent)", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green)
-                    ShareLink(item: exportURL) {
+                    ExportButton(files: [exportURL]) {
                         Label("Enregistrer ou envoyer le fichier", systemImage: "square.and.arrow.up").font(.headline)
                     }
                 }
@@ -98,7 +98,7 @@ struct ReviewSettingsView: View {
             }
         }
         .navigationTitle("Cartes de révision")
-        .alert("Nouveau paquet", isPresented: $askingDeck) {
+        .appAlert("Nouveau paquet", isPresented: $askingDeck) {
             TextField("Nom", text: $newDeckName)
             Button("Annuler", role: .cancel) {}
             Button("Créer") {
@@ -118,7 +118,7 @@ struct ReviewSettingsView: View {
                 }
             }
         }
-        .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+        .appAlert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK", role: .cancel) {}
         }
     }

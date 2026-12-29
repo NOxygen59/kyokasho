@@ -78,7 +78,7 @@ struct BenchView: View {
                 if scoped { url.stopAccessingSecurityScopedResource() }
             }
         }
-        .sheet(item: $editing, onDismiss: reload) { sample in
+        .appSheet(item: $editing, onDismiss: reload) { sample in
             BenchSampleEditor(sample: sample).environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review)
         }
     }

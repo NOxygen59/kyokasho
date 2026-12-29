@@ -198,7 +198,8 @@ final class StyleTokensGuardTests: XCTestCase {
 
     /// Fichier → nombre d'usages permis, chacun vérifié à la main le 29/10/2026.
     private let allowed: [String: Int] = [
-        "Design/Styles.swift": 2,            // voile par défaut, graisse `.black` des titres larges
+        "Design/AppLayers.swift": 1,         // blanc sur le bouton rouge d'une action destructrice, dans tous les thèmes
+        "Design/Styles.swift": 3,            // voile par défaut, graisse `.black` des titres larges (SwiftUI et UIKit)
         "Design/Themes.swift": 3,            // encres par défaut des palettes nuit
         "Design/ThemeBackdrop.swift": 1,     // dessin du fond « collines », propre à ce motif
         "Reader/ResourceMonitor.swift": 2,   // masque de dégradé (opacité seulement)

@@ -48,7 +48,7 @@ class E4WiringTests(unittest.TestCase):
     def test_category_question_drawn_on_home(self):
         # AV-DIAG-016 : la question reflète la file, dessinée sur l'accueil ; une alerte iOS se perdait sous une erreur ou une feuille.
         for path in (ROOT / "App").rglob("*.swift"):
-            self.assertNotIn('.alert("Livre, manuel ou manga ?"', path.read_text(encoding="utf-8"), f"alerte revenue : {path.name}")
+            self.assertNotIn('Alert("Livre, manuel ou manga ?"', path.read_text(encoding="utf-8"), f"alerte revenue : {path.name}")
         root = (ROOT / "App/KyokashoApp.swift").read_text(encoding="utf-8")
         self.assertIn("private var showsCategoryQuestion: Bool {\n"
                       "        !showsReader && model.storageRecoveryError == nil && !model.categoryQuestions.isEmpty\n    }", root)

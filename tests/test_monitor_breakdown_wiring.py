@@ -37,7 +37,7 @@ class MonitorBreakdownWiringTests(unittest.TestCase):
     def test_logo_opens_glossary_that_closes_when_pointer_leaves(self):
         monitor = (ROOT / "App/Reader/ResourceMonitor.swift").read_text(encoding="utf-8")
         self.assertNotIn('Image(systemName: "gauge.medium").foregroundStyle(Atelier.Tint.read)\n', monitor.split("private struct MonitorLogo")[0])
-        self.assertIn(".popover(isPresented: $open)", monitor)
+        self.assertIn(".appPopover(isPresented: $open)", monitor)
         self.assertIn(".onHover { inside in if !inside { open = false } }", monitor)
         for name in ("main thread (UI)", "kyo.<travail>", "MLX GPU active", "ToneCache + ScanSharpening", "phys_footprint − attribué"):
             self.assertIn('("%s", "' % name, monitor)

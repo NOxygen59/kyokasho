@@ -52,7 +52,7 @@ struct BatchExportSheet: View {
                         }
                     } else if !files.isEmpty {
                         Label("Fichiers prêts : \(files.count)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                        ShareLink(items: files) {
+                        ExportButton(files: files) {
                             Label("Enregistrer ou envoyer les fichiers", systemImage: "square.and.arrow.up").font(.headline)
                         }
                     } else {

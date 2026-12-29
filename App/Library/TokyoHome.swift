@@ -157,7 +157,7 @@ private struct TokyoResume: View {
                     ResumeCover(document: other, width: 36, height: 48, radius: 0, marksOpen: true).frame(width: 44, height: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
-                .contextMenu {
+                .appContextMenu {
                     Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
                         ResumeRemoveLabel(document: other)
                     }

@@ -144,7 +144,7 @@ struct ResumePills: View {
                         }
                     }
                     .buttonStyle(PressScale())
-                    .contextMenu {
+                    .appContextMenu {
                         Button(role: .destructive) { ResumeRow.remove(document, model: model) } label: {
                             ResumeRemoveLabel(document: document)
                         }

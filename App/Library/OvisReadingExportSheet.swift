@@ -61,8 +61,8 @@ struct OvisReadingExportSheet: View {
             }
             .onDisappear { task?.cancel() }
         }
-        // Comme l'ancien écran : la fenêtre de partage s'ouvre d'elle-même dès que le fichier est prêt.
-        .sheet(item: $file) { ActivityShareSheet(url: $0.url) }
+        // Comme l'ancien écran : la fenêtre « Exporter » s'ouvre d'elle-même dès que le fichier est prêt.
+        .appSheet(item: $file, size: .framed) { ExportWindow(files: [$0.url]) }
     }
 
     private func start() {

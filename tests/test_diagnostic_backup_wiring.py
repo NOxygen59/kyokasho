@@ -37,7 +37,9 @@ RESTORE = ROOT / "Packages/KyokashoKit/Sources/ReaderCore/LibraryRestore.swift"
 # AV-UX-C-15 (maquette E6 acceptée) : liste de ce qu'une sauvegarde remet, affichage seulement.
 # Accord de NOxygen59 du 25/12/2026 (« Oui, les quatre ») : dictionnaires et chats manquants dits à l'écran, sans rotation ;
 # base des dictionnaires copiée avant une restauration. Relecture `REVUES/FIGES-140-R2-18bae58f.md` (B1, M1, M2 corrigés).
-APP_SHA256 = "b3a11b6987d0c83176e2eb72d7f3d03e6c65a2bd43c4996f08a4e519679744d1"
+# Fenêtres dessinées par l'app (demande de NOxygen59 du 29/12/2026, maquette acceptée le même jour) : noms d'appel des
+# fenêtres et habillage des listes seulement ; la sauvegarde sans dossier choisi passe par la fenêtre « Exporter » (maquette 4).
+APP_SHA256 = "08ceb84becf63efc597aa86c3af2d320eeea64d19baadd96bb71b57663b06a9d"
 HOUSEKEEPING_SHA256 = "b472e9e0ec7c99bdd682f49ee2fa888e944caa1a75c55c52125e547c9248603b"
 
 
@@ -74,7 +76,7 @@ class BackupTemporaryPurgeWiringTests(unittest.TestCase):
         self.assertEqual(self.app.count("BackupTemporaryPurge."), 3, "relevé et retrait au lancement, date rafraîchie à la fermeture du partage")
 
     def test_share_sheet_close_refreshes_the_folder_date_before_forgetting_it(self):
-        sheet = self.app.split(".sheet(item: Binding(get: { shareURL.map(SharedFile.init) }, set: {", 1)[1].split("})) { file in", 1)[0]
+        sheet = self.app.split(".appSheet(item: Binding(get: { shareURL.map(SharedFile.init) }, set: {", 1)[1].split("}), size: .framed) { file in", 1)[0]
         mark = sheet.index("if let shared = shareURL { BackupTemporaryPurge.markUsed(shared.deletingLastPathComponent()) }")
         self.assertLess(sheet.index("guard $0 == nil else { return }"), mark)
         self.assertLess(mark, sheet.index("shareURL = nil"))

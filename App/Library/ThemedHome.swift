@@ -210,7 +210,7 @@ private struct HomeResumeCard: View {
                                     .frame(minHeight: 64).contentShape(Rectangle())
                             }
                             .buttonStyle(PressScale())
-                            .contextMenu {
+                            .appContextMenu {
                                 Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
                                     ResumeRemoveLabel(document: other)
                                 }
@@ -408,7 +408,7 @@ private struct MockupEgg: ViewModifier {
                         .accessibilityHidden(true)
                 }
             }
-            .fullScreenCover(isPresented: $shown) {
+            .appScreen(isPresented: $shown) {
                 GeometryReader { geo in
                     // Relu à chaque rotation : l'autre planche prend la place.
                     let landscape = geo.size.width > geo.size.height

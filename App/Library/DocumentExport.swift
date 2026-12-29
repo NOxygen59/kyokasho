@@ -355,7 +355,7 @@ struct DocumentExportSheet: View {
                     } else if let result {
                         Label("Fichier prêt : \(result.lastPathComponent)", systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.green)
-                        ShareLink(item: result) {
+                        ExportButton(files: [result]) {
                             Label("Enregistrer ou envoyer le fichier", systemImage: "square.and.arrow.up")
                                 .font(.headline)
                         }
@@ -375,6 +375,7 @@ struct DocumentExportSheet: View {
                     }
                 }
             }
+            .groupLook()
             .navigationTitle("Exporter « \(document.title) »")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { closedRun = run; dismiss() } } }

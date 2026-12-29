@@ -32,7 +32,7 @@ class SearchSheetStyleWiringTests(unittest.TestCase):
         ):
             with self.subTest(token=token):
                 self.assertIn(token, search)
-        for token in ("Atelier.scrim", "NavigationStack", ".ignoresSafeArea", ".sheet("):
+        for token in ("Atelier.scrim", "NavigationStack", ".ignoresSafeArea", ".appSheet(", ".systemSheet("):
             self.assertNotIn(token, search)
 
     def test_search_cancels_on_clear_and_navigates_without_closing(self):

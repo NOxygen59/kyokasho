@@ -26,7 +26,7 @@ struct DiagnosticExportButton: View {
         .background(DiagnosticShareAnchorView(anchor: anchor).allowsHitTesting(false))
         .disabled(share.busy || share.eraseUnavailable || !Diagnostics.filesReady)
         .onDisappear { share.cancelPreparation(from: anchor) }
-        .alert("Diagnostic non partagé", isPresented: $failed) {
+        .appAlert("Diagnostic non partagé", isPresented: $failed) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Le fichier de diagnostic n’a pas pu être préparé ou présenté. Réessaie.")

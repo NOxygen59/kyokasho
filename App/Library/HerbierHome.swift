@@ -240,7 +240,7 @@ struct HerbierDock: View {
                     ResumeCover(document: other, width: 38, height: 52, radius: 0, marksOpen: true).frame(width: 44, height: 52).contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
-                .contextMenu {
+                .appContextMenu {
                     Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
                         ResumeRemoveLabel(document: other)
                     }

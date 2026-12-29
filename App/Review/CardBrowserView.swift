@@ -179,10 +179,10 @@ struct CardEditor: View {
             CardDrafts.set(fields == base ? nil : .init(base: base, fields: fields), for: card.guid)
         }
         #endif
-        .alert("Carte non enregistrée", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+        .appAlert("Carte non enregistrée", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(saveError ?? "") }
-        .confirmationDialog("Supprimer cette carte et son historique ?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .appConfirmation("Supprimer cette carte et son historique ?", isPresented: $confirmDelete) {
             Button("Supprimer", role: .destructive) {
                 do {
                     if let id = card.id { try ReviewJourney.delete(id, store: review.store) }

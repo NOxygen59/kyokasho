@@ -123,7 +123,7 @@ struct ArchDock: View {
                         ResumeCover(document: other, width: 44, height: 62, radius: 2, marksOpen: true).frame(width: 44, height: 62).contentShape(Rectangle())
                     }
                     .buttonStyle(PressScale())
-                    .contextMenu {
+                    .appContextMenu {
                         Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
                             ResumeRemoveLabel(document: other)
                         }

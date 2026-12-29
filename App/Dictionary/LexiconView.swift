@@ -121,12 +121,10 @@ struct LexiconView: View {
         .task(id: session.currentTerms.map(\.id).joined(separator: ";")) {
             review.loadKeys(session.currentTerms.map(\.id))
         }
-        .sheet(isPresented: $showEntry, onDismiss: { session.clear() }) {
+        .appSheet(isPresented: $showEntry, size: .framed, onDismiss: { session.clear() }) {
             LookupPopup(session: session, added: review.keys, onAddCard: onAddCard, shelf: shelf, close: { showEntry = false })
-                .padding(Atelier.gap)
                 .environmentObject(dictionaryModel).environmentObject(review)
                 .preferredColorScheme(Theme.current.colorScheme)
-                .atelierSheet()
         }
     }
 
@@ -161,7 +159,7 @@ struct LexiconView: View {
             if notebook.index?.common.isEmpty == false {
                 chip(String(localized: "Courants"), on: notebook.scope == .common) { choose(.common) }
             }
-            chip(String(localized: "Mes mots"), on: notebook.scope == .mine) { choose(.mine) }
+            chip(String(localized: "Mes livres"), on: notebook.scope == .mine) { choose(.mine) }
         }
         .fixedSize()
     }
@@ -293,7 +291,7 @@ struct LexiconView: View {
     private var footer: some View {
         if let loadError {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Lecture du lexique impossible : \(loadError)")
+                Text("Lecture du dictionnaire impossible : \(loadError)")
                     .font(.subheadline).foregroundStyle(Atelier.textSecondary)
                 Button("Réessayer") { startLoadingMore() }
                     .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
@@ -305,7 +303,7 @@ struct LexiconView: View {
             Text(feed.words.isEmpty
                  ? (feed.prefix.isEmpty ? String(localized: "Aucun mot dans les dictionnaires actifs.")
                     : String(localized: "Aucun mot à ce début") + " · " + String(localized: "Essaie la forme de base ou une lecture en kana."))
-                 : String(localized: "Fin du lexique · \(feed.words.count) mots"))
+                 : String(localized: "Fin de la liste · \(feed.words.count) mots"))
                 .font(.footnote).foregroundStyle(Atelier.textTertiary)
                 .frame(maxWidth: .infinity).padding(.vertical, 12)
         }

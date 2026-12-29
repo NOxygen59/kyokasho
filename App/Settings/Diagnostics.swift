@@ -368,7 +368,7 @@ struct DiagnosticsSection: View {
                 Text("Les erreurs sont toujours notées. Pour demander de l’aide, partage le diagnostic filtré, pas les fichiers bruts. Rien ne part tout seul.")
             }
         }
-        .sheet(isPresented: $showLog, onDismiss: refreshOverview) { DiagnosticLogView() }
+        .appSheet(isPresented: $showLog, onDismiss: refreshOverview) { DiagnosticLogView() }
         .task(id: refreshID) { await loadOverview() }
         .onChange(of: scenePhase) { if $0 == .active { refreshOverview() } }
         .onReceive(NotificationCenter.default.publisher(for: .diagnosticFilesChanged)) { _ in refreshOverview() }
@@ -392,7 +392,7 @@ struct DiagnosticsSection: View {
             #endif
             }
         }
-        .sheet(isPresented: $showEnergy, onDismiss: refreshOverview) { EnergySummaryView() }
+        .appSheet(isPresented: $showEnergy, onDismiss: refreshOverview) { EnergySummaryView() }
     }
 }
 
@@ -443,7 +443,7 @@ private struct DiagnosticEraseButton: View {
         VStack(alignment: .leading, spacing: 4) {
             Button(title, role: .destructive) { refused = false; confirm = true }
                 .disabled(share.eraseUnavailable)
-                .confirmationDialog(title, isPresented: $confirm, titleVisibility: .visible) {
+                .appConfirmation(title, isPresented: $confirm) {
                     Button(title, role: .destructive) { Task { refused = !(await share.erase(family)) } }
                     Button("Annuler", role: .cancel) {}
                 } message: {

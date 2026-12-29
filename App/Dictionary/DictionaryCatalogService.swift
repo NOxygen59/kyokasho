@@ -386,7 +386,7 @@ struct DictionaryCatalogView: View {
                 } footer: {
                     Text("Environ \(ByteCountFormatter.string(fromByteCount: missing.reduce(0) { $0 + $1.approxBytes }, countStyle: .file)) à télécharger, plus la place une fois installés.")
                 }
-                .alert("Installer tout le catalogue ?", isPresented: $confirmInstallAll) {
+                .appAlert("Installer tout le catalogue ?", isPresented: $confirmInstallAll) {
                     Button("Tout installer") { service.installAll(model: model) }
                     Button("Annuler", role: .cancel) {}
                 } message: {
@@ -413,6 +413,7 @@ struct DictionaryCatalogView: View {
                 .disabled(service.checking || service.working != nil)
             }
         }
+        .groupLook(margin: 20)
         .navigationTitle("Catalogue")
     }
 
@@ -533,6 +534,7 @@ struct DictionaryLicensesView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
+        .groupLook(margin: 20)
         .navigationTitle("Sources et licences")
     }
 }

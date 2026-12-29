@@ -88,7 +88,7 @@ struct AILayoutView: View {
                 Task { await load() }
             }
         }
-        .alert("Refaire la mise en page ?", isPresented: $confirmingRedo) {
+        .appAlert("Refaire la mise en page ?", isPresented: $confirmingRedo) {
             Button("Refaire", role: .destructive) { read() }
             Button("Annuler", role: .cancel) {}
         } message: {

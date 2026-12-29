@@ -54,20 +54,20 @@ struct ExamRunView: View {
         }
         .onChange(of: scenePhase) { if $0 != .active { library.keep(attempt) } }
         // Des alertes, pas des menus de confirmation : posés sur tout l'écran d'un iPad, ceux-ci s'ouvrent sous le bord.
-        .alert("Quitter l'examen ?", isPresented: $leaving) {
+        .appAlert("Quitter l'examen ?", isPresented: $leaving) {
             Button("Continuer", role: .cancel) {}
             Button("Garder et reprendre plus tard", action: leave)
             Button("Abandonner cet examen", role: .destructive) { library.keep(nil) }
         }
-        .alert("Réponses non enregistrées", isPresented: $unkept) {
+        .appAlert("Réponses non enregistrées", isPresented: $unkept) {
             Button("Continuer l'examen", role: .cancel) { isGoing = false }
             Button("Réessayer", action: keep)
         } message: { Text("Libère un peu de place sur l'iPad, puis réessaie. Tes réponses sont encore là.") }
-        .alert("Rendre ta copie ?", isPresented: $submitting) {
+        .appAlert("Rendre ta copie ?", isPresented: $submitting) {
             Button("Continuer", role: .cancel) {}
             Button("Rendre ma copie", action: submit)
         } message: { Text("Il reste \(attempt.questions.count - attempt.answered) question(s) sans réponse : elles compteront comme fausses.") }
-        .alert("Copie non enregistrée", isPresented: $failed) {
+        .appAlert("Copie non enregistrée", isPresented: $failed) {
             Button("Réessayer") { submit() }
         } message: { Text("Libère un peu de place sur l'iPad, puis réessaie. Tes réponses sont encore là.") }
     }

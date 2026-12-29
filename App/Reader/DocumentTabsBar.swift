@@ -255,7 +255,7 @@ struct DocumentTileBar: View {
                 }
             }
                 .buttonStyle(PressScale())
-                .contextMenu {
+                .appContextMenu {
                     Button(role: .destructive) { close(document) } label: { Label("Fermer l'onglet", systemImage: "xmark") }
                 }
                 .accessibilityLabel(document.title)

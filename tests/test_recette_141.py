@@ -48,7 +48,7 @@ class Recette141Tests(unittest.TestCase):
         view = text("Dictionary/NotebookView.swift")
         self.assertIn(".id(layout)\n", view)
         # Demande du 26/12/2026 : le numéro de page se tape dans la barre, comme dans le lecteur, pas dans une fenêtre d'iOS.
-        self.assertNotIn(".alert(", view)
+        self.assertNotIn(".appAlert(", view)
         self.assertIn(".offset(y: typingPage ? lift : 0)", view)
         self.assertIn("if #available(iOS 16.4, *) { safeAreaRegions = [] }", view)
         # Recette du 26/12/2026 : au clavier, ← → allaient dans la recherche au lieu de tourner les pages.

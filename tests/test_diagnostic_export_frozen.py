@@ -22,8 +22,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # Amendement R-1 (recette 1.7.0, demande de NOxygen59 du 14/12/2026) : les deux `Stepper` des pages deviennent
 # `PageRangeFields` (numéro à taper) ; rien d'autre ne change. Empreinte soumise à la revue Codex du lot.
 # Amendement E6 (AV-UX-C-15, maquette acceptée le 22/12/2026) : formats en trois groupes, libellés dans `ExportChoices.swift`.
+# Fenêtres dessinées par l'app (demande de NOxygen59 du 29/12/2026, maquette acceptée le même jour) : noms d'appel des
+# fenêtres, habillage des listes et fenêtre « Exporter » (maquette 4) à la place du partage direct.
 FROZEN = {
-    "App/Library/DocumentExport.swift": "9f2cc89766f321927c9de2fe4301f1c08619ee731cba2342841c066ba4c08571",
+    "App/Library/DocumentExport.swift": "31f9de5b6f3ccd2bfcd43c4e2c42ff913176af5e7df754eb394e3623a8b39739",
 }
 
 

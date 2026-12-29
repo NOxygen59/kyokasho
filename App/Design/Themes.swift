@@ -456,7 +456,10 @@ final class ThemeManager: ObservableObject {
     @Published private(set) var appliedAppearance: String = ""
 
     func applyAppearance() {
-        if appliedAppearance != appearanceRevision { appliedAppearance = appearanceRevision }
+        if appliedAppearance != appearanceRevision {
+            effectiveTheme.style.applyToNavigationBars()
+            appliedAppearance = appearanceRevision
+        }
     }
 
     init() {
@@ -476,6 +479,7 @@ final class ThemeManager: ObservableObject {
             }
         }
         refreshEffectiveTheme()
+        effectiveTheme.style.applyToNavigationBars()
         appliedAppearance = appearanceRevision
         // Créé une seule fois (`@StateObject` de l'app) : les observateurs vivent autant que l'app. Plusieurs
         // notifications au même plafond ne reconstruisent rien (`applyAppearance` compare la révision).

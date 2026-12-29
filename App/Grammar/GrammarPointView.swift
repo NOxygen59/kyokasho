@@ -75,17 +75,17 @@ struct GrammarPointView: StudyPage {
         // iPadOS coupe l'app si le processeur graphique travaille en arrière-plan.
         .onChange(of: scenePhase) { if $0 == .background { grammar.stopTranslation() } }
         .onDisappear { grammar.stopTranslation() }
-        .sheet(item: $checking) { sighting in
+        .appSheet(item: $checking) { sighting in
             GrammarSentenceSheet(point: point, sighting: sighting, translation: grammar.translations[sighting.sentence] ?? "")
                 .environmentObject(app).environmentObject(dictionary).environmentObject(review)
                 .preferredColorScheme(Theme.current.colorScheme)
         }
-        .sheet(item: $looking) { word in
+        .appSheet(item: $looking, size: .framed) { word in
             StudyLookup(text: word.text, dictionary: dictionary, onAddCard: onAddCard, shelf: onOpenPage.map { open in
                 BookShelf(app: app) { open(GrammarSighting(documentId: $0, page: $1, sentence: "", mark: 0..<0)) }
             })
                 .environmentObject(dictionary).environmentObject(review)
-                .preferredColorScheme(Theme.current.colorScheme).atelierSheet()
+                .preferredColorScheme(Theme.current.colorScheme)
         }
     }
 
@@ -276,7 +276,7 @@ private struct GrammarSentenceSheet: View {
                     Button("Mettre dans ma carte") { save() }.disabled(saving || image == nil || sentence.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
-            .interactiveDismissDisabled(saving)
+            .appDismissDisabled(saving)
         }
         .onAppear(perform: loadPage)
     }

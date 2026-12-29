@@ -15,7 +15,7 @@ def source(path):
 class ReaderOverlayWiringTests(unittest.TestCase):
     def test_reader_is_an_opaque_overlay_for_an_available_document(self):
         root = source("KyokashoApp.swift")
-        self.assertNotIn(".fullScreenCover(", root)
+        self.assertNotIn(".appScreen(", root)
         visibility = root.split("private var showsReader: Bool {", 1)[1].split("var body:", 1)[0]
         self.assertIn("guard model.storageRecoveryError == nil, let id = model.openDocumentId", visibility)
         self.assertIn("return model.documents.contains { $0.id == id }", visibility)

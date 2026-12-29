@@ -782,7 +782,7 @@ struct LookupPopup: View {
         .onChange(of: dictionaryModel.dictionaries) { _ in
             session.refreshAfterInstall()
         }
-        .sheet(isPresented: $catalog) {
+        .appSheet(isPresented: $catalog) {
             NavigationStack {
                 DictionaryCatalogView()
                     // Un seul import à la fois : le ZIP en cours finit d'abord.
@@ -800,7 +800,7 @@ struct LookupPopup: View {
             case .failure(let error): dictionaryModel.lastError = error.localizedDescription
             }
         }
-        .sheet(item: $openedCard, onDismiss: leaveCard) { card in
+        .appSheet(item: $openedCard, onDismiss: leaveCard) { card in
             if let library {
                 CardSheet(card: card, model: library) { documentId, page in
                     cardPage = (documentId, page)
@@ -816,7 +816,7 @@ struct LookupPopup: View {
         .onChange(of: catalog || importer || manage) { session.presenting = $0 }
         .task(id: session.linksKey.map { "\($0)|\(dictionaryModel.dictionaries.map { "\($0.id ?? 0):\($0.enabled):\($0.priority)" }.joined())" }) { await session.loadLinks(from: bookShelf) }
         .task(id: session.tab == .examples ? session.currentTerms.first?.expression : nil) { await loadBookExamples() }
-        .sheet(isPresented: $manage) {
+        .appSheet(isPresented: $manage) {
             NavigationStack {
                 DictionaryManagerView()
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Terminé") { manage = false } } }

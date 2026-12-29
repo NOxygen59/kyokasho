@@ -436,13 +436,13 @@ struct ReaderScreen: View {
                 if loopsShown { OvisLoopsWindow(document: reader.document, area: geo.size) { loopsShown = false } }
             }
         }
-        .alert("Aller à la page", isPresented: $goToPageShown) {
+        .appAlert("Aller à la page", isPresented: $goToPageShown) {
             TextField(reader.document.pageLabel(reader.currentSourcePage), text: $pageField)
                 .keyboardType(.numbersAndPunctuation)
             Button("Aller", action: goToTypedPage)
             Button("Annuler", role: .cancel) { pageField = "" }
         }
-        .sheet(item: $sheet) { sheet in
+        .appSheet(item: $sheet) { sheet in
             Group {
                 switch sheet {
                 case .ai: AIPageSheet(reader: reader, openWeb: webAllowedNow || side == .web ? { self.sheet = nil; side = .web } : nil)
@@ -480,9 +480,8 @@ struct ReaderScreen: View {
             }
             .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review)
             .preferredColorScheme(Theme.current.colorScheme)
-            .atelierSheet()
         }
-        .confirmationDialog("Surlignage", isPresented: Binding(get: { reader.tappedHighlight != nil },
+        .appConfirmation("Surlignage", isPresented: Binding(get: { reader.tappedHighlight != nil },
                                                                set: { if !$0 { reader.tappedHighlight = nil } })) {
             Button("Copier le texte") { UIPasteboard.general.string = reader.tappedHighlight?.text }
             Button("Supprimer le surlignage", role: .destructive) {
@@ -574,7 +573,7 @@ struct ReaderScreen: View {
     @ViewBuilder private func moreMenuItems(searchAndBookmark: Bool = false, aiAndWeb: Bool = false, webAllowed: Bool = true,
                                             drawingArrows rightToLeft: Bool? = nil, drawingFurigana: Bool? = nil,
                                             readBy engine: String? = nil, hoverActive: Bool, hasText: Bool, webOpen: Bool) -> some View {
-                if let engine { Text("Lu par \(engine)") }
+                if let engine { Text("Lu par \(engine)").menuCaption() }
                 Button { [menuActions] in menuActions.perform?(.goToPage) } label: { Label("Aller à la page…", systemImage: "number") }
                 if let rightToLeft {
                     // Même règle que `runMenuCommand(.pageArrow)` : avance quand (droite → gauche) == flèche gauche.
@@ -1242,7 +1241,7 @@ struct ReaderScreen: View {
                                 compact: compact, selectionGroup: selectionGroup(annotationSelection)) { [menuActions] in menuActions.perform?(.drawTool) }
             NewLayoutPillButton(icon: "highlighter", title: String(localized: "Surligner le texte"),
                                 active: reader.ocrHighlightMode, compact: compact, selectionGroup: selectionGroup(annotationSelection)) { [menuActions] in menuActions.perform?(.highlightTool) }
-                .contextMenu {
+                .appContextMenu {
                     Picker("Couleur", selection: $ocrHighlightColor) {
                         ForEach(HighlightColor.allCases, id: \.self) { Text(Self.colorName($0)).tag($0) }
                     }

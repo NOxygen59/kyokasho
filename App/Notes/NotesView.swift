@@ -120,7 +120,7 @@ struct NotesView: View {
                         }
                         .listRowBackground(Atelier.surface)
                     }
-                    .scrollContentBackground(.hidden).background(Atelier.canvas)
+                    .groupLook(margin: 20)
                     .environment(\.editMode, .constant(selecting ? .active : .inactive))
                     // Revue DeepSeek D-07 F1 : jamais de note choisie qui n'est plus affichée (filtre, onglet, recherche).
                     .onChange(of: filter) { _ in selection.formIntersection(visibleIds) }
@@ -233,9 +233,8 @@ struct NotesView: View {
                 Text("Tous les livres").tag(String?.none)
                 ForEach(documentsWithNotes) { Text($0.title).tag(String?.some($0.id)) }
             }
-            Section {
-                Button { pane = .groups } label: { Label("Modifier les classeurs et étiquettes…", systemImage: "pencil") }
-            }
+            Divider()
+            Button { pane = .groups } label: { Label("Modifier les classeurs et étiquettes…", systemImage: "pencil") }
         }
     }
 
@@ -254,7 +253,7 @@ struct NotesView: View {
         } else {
             Button { open(item.note) } label: { row(item) }
                 .buttonStyle(.plain)
-                .contextMenu {
+                .appContextMenu {
                     Button { pane = .settings(noteId: item.id) } label: { Label("Ranger…", systemImage: "slider.horizontal.3") }
                     archiveButton([item.id], archived: item.organization.archived)
                 }
@@ -298,12 +297,11 @@ struct NotesView: View {
         } label: { Label("Classeur", systemImage: "folder") }
         .disabled(none)
         Menu {
-            Section("Ajouter") {
-                ForEach(tags) { t in Button("#" + t.name) { apply(.addTag(t.id), to: ids) } }
-            }
-            Section("Retirer") {
-                ForEach(tags) { t in Button("#" + t.name, role: .destructive) { apply(.removeTag(t.id), to: ids) } }
-            }
+            Text("Ajouter").menuCaption()
+            ForEach(tags) { t in Button("#" + t.name) { apply(.addTag(t.id), to: ids) } }
+            Divider()
+            Text("Retirer").menuCaption()
+            ForEach(tags) { t in Button("#" + t.name, role: .destructive) { apply(.removeTag(t.id), to: ids) } }
         } label: { Label("Étiquette", systemImage: "tag") }
         .disabled(none)
         Spacer()
@@ -316,15 +314,18 @@ struct NotesView: View {
 
     private var duePane: some View {
         ScrollView {
-            DatePicker(String(localized: "Avant le"), selection: $chosenDue, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .environment(\.calendar, NoteDay.calendar)
-            Button("Appliquer") {
-                apply(.due(NoteDay.string(chosenDue)), to: Array(selection))
-                pane = nil
+            // Sans cette pile, une fenêtre flottante (posée en `overlay`) dessine le bouton par-dessus le calendrier.
+            VStack {
+                DatePicker(String(localized: "Avant le"), selection: $chosenDue, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .environment(\.calendar, NoteDay.calendar)
+                Button("Appliquer") {
+                    apply(.due(NoteDay.string(chosenDue)), to: Array(selection))
+                    pane = nil
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(selection.isEmpty)
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(selection.isEmpty)
         }
         .padding()
     }

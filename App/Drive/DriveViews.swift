@@ -100,7 +100,7 @@ struct DriveFolderView: View {
         .navigationTitle(title)
         .refreshable { await load() }
         .task { await load() }
-        .sheet(item: $pendingImport) { file in
+        .appSheet(item: $pendingImport) { file in
             NavigationStack {
                 ThemedForm {
                     Section {

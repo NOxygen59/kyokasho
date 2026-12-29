@@ -83,14 +83,14 @@ struct PageOrientationView: View {
                                     in: RoundedRectangle(cornerRadius: Atelier.corner(14)))
                 }
             }
-            .confirmationDialog("Appliquer l'orientation ?", isPresented: $confirming) {
+            .appConfirmation("Appliquer l'orientation ?", isPresented: $confirming) {
                 Button("Tourner et tout garder") { commit(rereading: false) }
                 Button("Tourner et relire ces pages", role: .destructive) { commit(rereading: true) }
                 Button("Annuler", role: .cancel) {}
             } message: {
                 Text("\(changes.count) page(s). « Tout garder » conserve l'OCR, les lectures IA et les traductions. « Relire », seulement pour une page lue de travers, efface ces lectures et traductions et refait l'OCR ; les corrections manuelles restent.")
             }
-            .interactiveDismissDisabled(working)
+            .appDismissDisabled(working)
         }
     }
 

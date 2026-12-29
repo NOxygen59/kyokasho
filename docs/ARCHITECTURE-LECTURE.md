@@ -49,7 +49,7 @@ avant de clôturer le désaccord, selon les mêmes contrôles que choisir une au
 
 ## Fiches reliées du dictionnaire
 
-Fenêtre d'un mot ou d'un kanji (`LookupPopup`), depuis le lecteur, le Dictionnaire, le Lexique, le Traducteur et la Grammaire.
+Fenêtre d'un mot ou d'un kanji (`LookupPopup`), depuis le lecteur, le Dictionnaire (`LexiconView`), Mes mots (`DictionarySearchView`), le Traducteur et Étudier.
 
 - **Contenu.** `CardLinks` (DictionaryKit) lit la base : kanjis du mot et leur lecture (`KanjiReadings`, rien si le partage n'est pas unique), mots proches de
   Jitendex, mots d'un kanji. `KanjiDrawings` lit `kanjivg.tsv`, produit par `tools/build_kanji_strokes.py` et exigé par

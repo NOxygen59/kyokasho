@@ -7,10 +7,10 @@ import UniformTypeIdentifiers
 
 // MARK: - Bibliothèque du dictionnaire
 
-/// La même bibliothèque de mots depuis l'accueil et le panneau du lecteur.
+/// La même liste depuis l'accueil (« Mes mots ») et le panneau du lecteur (« Dico »).
 struct DictionarySearchView: View {
     private enum Shelf: String, CaseIterable {
-        case words = "Mots", kanji = "Kanji", saved = "Enregistrés"
+        case words = "Mots", kanji = "Kanji", saved = "Toute la liste"
     }
 
     @EnvironmentObject private var dictionaryModel: DictionaryModel
@@ -42,11 +42,8 @@ struct DictionarySearchView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !compact {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Dictionnaire japonais").font(Atelier.display(27)).foregroundStyle(Atelier.textPrimary)
-                    Text("Retrouve un mot, explore ses kanji et garde ceux que tu veux revoir.")
-                        .font(.subheadline).foregroundStyle(Atelier.textSecondary)
-                }
+                Text("Les mots et les kanji que tu gardes avec l'étoile, et tes dernières recherches.")
+                    .font(.subheadline).foregroundStyle(Atelier.textSecondary)
             }
             searchField
             HStack(spacing: 7) {
@@ -106,7 +103,7 @@ struct DictionarySearchView: View {
         .task(id: session.currentTerms.map(\.id).joined(separator: ";")) {
             review.loadKeys(session.currentTerms.map(\.id))
         }
-        .sheet(isPresented: $showManager) {
+        .appSheet(isPresented: $showManager) {
             NavigationStack {
                 DictionaryManagerView()
                     .toolbar { ToolbarItem(placement: .confirmationAction) {
@@ -116,7 +113,7 @@ struct DictionarySearchView: View {
             .environmentObject(dictionaryModel)
             .preferredColorScheme(Theme.current.colorScheme)
         }
-        .sheet(isPresented: $showLexicon) {
+        .appSheet(isPresented: $showLexicon) {
             NavigationStack {
                 DomainLexiconView()
                     .toolbar { ToolbarItem(placement: .confirmationAction) {
@@ -460,7 +457,7 @@ struct DictionaryManagerView: View {
             }
         }
         .environment(\.editMode, .constant(.active))
-        .sheet(isPresented: $showCatalog) {
+        .appSheet(isPresented: $showCatalog) {
             NavigationStack {
                 DictionaryCatalogView()
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showCatalog = false } } }
@@ -471,11 +468,10 @@ struct DictionaryManagerView: View {
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.zip], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { dictionaryModel.importDictionaries(urls) }
         }
-        .confirmationDialog("Supprimer « \(deleting?.title ?? "") » ?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            titleVisibility: .visible) {
+        .appConfirmation("Supprimer « \(deleting?.title ?? "") » ?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button("Supprimer", role: .destructive) { if let deleting { dictionaryModel.delete(deleting) } }
         }
-        .alert("Dictionnaire", isPresented: Binding(get: { dictionaryModel.lastError != nil }, set: { if !$0 { dictionaryModel.lastError = nil } })) {
+        .appAlert("Dictionnaire", isPresented: Binding(get: { dictionaryModel.lastError != nil }, set: { if !$0 { dictionaryModel.lastError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(dictionaryModel.lastError ?? "") }
     }
@@ -502,7 +498,7 @@ struct ProfileSettings: View {
             ForEach(dictionaryModel.profiles.profiles) { Text($0.name).tag($0.id) }
         }
         Button { naming = true } label: { Label("Nouveau profil (copie de l'actif)", systemImage: "plus.square.on.square") }
-            .alert("Nom du profil", isPresented: $naming) {
+            .appAlert("Nom du profil", isPresented: $naming) {
                 TextField("Nom", text: $newName)
                 Button("Annuler", role: .cancel) {}
                 Button("Créer") {
@@ -552,7 +548,7 @@ struct AudioSettings: View {
         .onMove { dictionaryModel.profile.audioSources.move(fromOffsets: $0, toOffset: $1) }
         .onDelete { dictionaryModel.profile.audioSources.remove(atOffsets: $0) }
         Button { adding = true } label: { Label("Ajouter une source en ligne", systemImage: "plus") }
-            .alert("Source audio", isPresented: $adding) {
+            .appAlert("Source audio", isPresented: $adding) {
                 TextField("Nom", text: $name)
                 TextField("URL avec {term} et {reading}", text: $template)
                 Button("Annuler", role: .cancel) {}

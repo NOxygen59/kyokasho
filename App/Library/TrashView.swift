@@ -34,7 +34,7 @@ struct TrashView: View {
                         Button { model.restoreFromTrash(document) } label: { Label("Restaurer", systemImage: "arrow.uturn.backward") }
                             .tint(.green)
                     }
-                    .contextMenu {
+                    .appContextMenu {
                         Button { model.restoreFromTrash(document) } label: { Label("Restaurer", systemImage: "arrow.uturn.backward") }
                         Button(role: .destructive) { forever = document } label: { Label("Supprimer définitivement", systemImage: "trash.slash") }
                     }

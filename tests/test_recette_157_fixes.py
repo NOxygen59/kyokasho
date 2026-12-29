@@ -14,7 +14,7 @@ class Recette157FixesTests(unittest.TestCase):
     def test_folder_name_is_an_in_app_sheet(self):
         library = (APP / "Library/LibraryView.swift").read_text(encoding="utf-8")
         self.assertIn("FolderNameSheet(title: folderNaming?.title", library)
-        self.assertNotIn('.alert(folderNaming?.title ?? ""', library)
+        self.assertNotIn('Alert(folderNaming?.title ?? ""', library)
         sheet = library[library.index("struct FolderNameSheet"):]
         self.assertIn("Button(confirm, action: done).disabled(!valid)", sheet)
 

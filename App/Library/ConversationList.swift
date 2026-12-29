@@ -171,7 +171,7 @@ struct ConversationList: View {
                                       : String(localized: "Ses messages seront effacés de l'iPad. Les autres conversations sont gardées."), confirm: String(localized: "Supprimer")) {
                 delete()
             }
-            .alert("Renommer la conversation", isPresented: Binding(get: { renameTarget != nil }, set: { if !$0 { renameTarget = nil } })) {
+            .appAlert("Renommer la conversation", isPresented: Binding(get: { renameTarget != nil }, set: { if !$0 { renameTarget = nil } })) {
                 TextField("Titre", text: $newTitle)
                 Button("Annuler", role: .cancel) {}
                 Button("Renommer") { [renameTarget] in rename(renameTarget) }
@@ -218,7 +218,7 @@ struct ConversationList: View {
         .font(showsGeneral ? .footnote.weight(.semibold) : nil)
         .lineLimit(1).minimumScaleFactor(0.8)
         .padding(.horizontal, 16).padding(.vertical, 10)
-        .alert(folderEdit?.title ?? "", isPresented: Binding(get: { folderEdit != nil }, set: { if !$0 { folderEdit = nil } })) {
+        .appAlert(folderEdit?.title ?? "", isPresented: Binding(get: { folderEdit != nil }, set: { if !$0 { folderEdit = nil } })) {
             TextField("Nom du dossier", text: $newTitle)
             Button("Annuler", role: .cancel) {}
             Button("OK") { [folderEdit] in saveFolder(folderEdit) }
@@ -408,7 +408,7 @@ struct ConversationList: View {
             Button(role: .destructive) { pending = [item.row]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }.tint(.red)
             if canOpen { Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") } }
         }
-        .contextMenu {
+        .appContextMenu {
             if canOpen { Button { startRenaming(item) } label: { Label("Renommer", systemImage: "pencil") } }
             Button(role: .destructive) { pending = [item.row]; confirm = true } label: { Label("Supprimer", systemImage: "trash") }
         }

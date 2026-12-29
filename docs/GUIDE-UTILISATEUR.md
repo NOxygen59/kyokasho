@@ -18,7 +18,7 @@ La visite guidée se revoit dans Réglages → Général → Visite guidée et n
 
 ## 2. Bibliothèque et import
 
-La barre en haut de l'accueil ouvre : **Révisions**, **Dictionnaire**, **Lexique**, **Traducteur**, **Grammaire**, **Notes**, le tableau de bord (icône graphique), la corbeille et les Réglages. On y passe aussi de « Livres & Manuels » à « Manga » (où seules les Notes restent). Le tableau de bord a trois onglets : Lecture, Révision, Bibliothèque. « Reprendre » rouvre un livre commencé.
+La barre en haut de l'accueil ouvre : **Révisions**, **Dictionnaire**, **Mes mots**, **Traducteur**, **Étudier**, **Notes**, le tableau de bord (icône graphique), la corbeille et les Réglages. On y passe aussi de « Livres & Manuels » à « Manga » (où seules les Notes restent). Le tableau de bord a trois onglets : Lecture, Révision, Bibliothèque. « Reprendre » rouvre un livre commencé.
 
 « Importer » ajoute des PDF depuis Fichiers ou Google Drive. L'app copie le PDF ; garder quand même l'original dans Fichiers. Google Drive ne sauvegarde pas tes notes ni tes cartes.
 
@@ -55,13 +55,15 @@ Dans « Étudier » → « Texte », le menu de lecture propose « Relire avec l
 
 « Texte du livre » (appui long sur le livre, ou « … » → « Ce livre ») lit tout le document et donne une note de fiabilité. Ce n'est pas une garantie : vérifier les chiffres, les kanji, les tableaux et le texte vertical.
 
-## 7. Dictionnaire, Lexique, grammaire et cartes
+## 7. Dictionnaire, Mes mots, grammaire et cartes
 
 **Dictionnaires** : les ajouter dans Réglages → Japonais et révision → Dictionnaires. Toucher « 辞 » puis un mot ouvre sa fenêtre, à onglets : « Mot », un par kanji, « Formes » et « Exemples ». « Traduire », replié au départ, propose une version française des sens anglais.
 
 L'onglet « Mot » montre aussi les kanjis du mot (toucher pour ouvrir leur onglet), les mots proches et « Dans tes livres » : une phrase où le mot apparaît, « Suivante » pour une autre, « Ouvrir la p. X » pour y aller, puis un bouton pour revenir. Seules les pages lues par l'IA sont cherchées. L'onglet d'un kanji montre l'ordre des traits, les parties du kanji, un mot pour chaque lecture et d'autres mots, ceux de tes livres d'abord.
 
-**Lexique** (accueil) : le dictionnaire présenté comme un cahier. Filtres « Tous », « Courants », « Mes mots » ; flèches pour tourner les pages ; recherche en kana ou en kanji. À ne pas confondre avec Réglages → Japonais et révision → Lexique personnel, pour tes termes à toi.
+**Dictionnaire** (accueil, « Lexique » avant la 1.9) : tous les mots, présentés comme un cahier. Filtres « Tous », « Courants », « Mes livres » (les mots de tes livres et ceux que tu gardes) ; flèches pour tourner les pages ; recherche en kana ou en kanji.
+
+**Mes mots** (accueil, « Dictionnaire » avant la 1.9) : les mots et les kanji gardés avec l'étoile, et les dernières recherches. À ne pas confondre avec Réglages → Japonais et révision → Lexique personnel, pour les termes de métier.
 
 **Étudier** (accueil) : un cours fait avec tes manuels de japonais, de N5 à N1. En haut, « Leçons », « Mots » et « Kanji » changent la liste. Une leçon a trois onglets : « Comprendre » (sens, construction, phrases du manuel), « Mots et kanjis » et « S'entraîner » (quelques questions). « Je connais déjà » la met de côté, « À réviser » en fait une carte. Les fiches de grammaire de l'app (913) complètent les leçons ; 826 ont en bas « Explication officielle · en japonais », repliée, tirée de la base du NINJAL. Dans le lecteur : « … » → « Cette page » → « Grammaire de la page ».
 
@@ -91,7 +93,7 @@ Si l'app se ferme toute seule, noter le modèle, la page et ce que tu faisais ; 
 
 ## 10. Exporter, sauvegarder et demander de l'aide
 
-Pour plusieurs livres à la fois : « Sélectionner », les toucher, puis « Exporter » (un fichier par livre). Pour un seul : appui long sur le livre → Exporter → « Exporter… » : « PDF d'origine », « PDF annoté », « Texte (Markdown) », « Images PNG (zip) » ou « Cartes Anki (.apkg) ». Ouvrir le fichier créé pour le vérifier. Un export ne remplace pas une sauvegarde.
+Pour plusieurs livres à la fois : « Sélectionner », les toucher, puis « Exporter » (un fichier par livre). Pour un seul : appui long sur le livre → Exporter → « Exporter… » : « PDF d'origine », « PDF annoté », « Texte (Markdown) », « Images PNG (zip) » ou « Cartes Anki (.apkg) ». Quand le fichier est prêt, choisir « Garder dans le dossier Kyōkasho » (il va dans l'app Fichiers : Sur mon iPad › Kyōkasho › Exports, sans jamais en remplacer un autre) ou « AirDrop, Messages, autre app… ». La place prise se voit dans Réglages → Données → « Fichiers exportés ». Ouvrir le fichier créé pour le vérifier. Un export ne remplace pas une sauvegarde.
 
 **Sauvegarde** : Réglages → Données → Sauvegarde. Choisir une fois un dossier dans Fichiers, puis « Sauvegarder maintenant ». Le fichier contient les documents, notes, textes lus, cartes, lexique, dictionnaires et réglages, mais pas les modèles d'IA. Les 10 dernières sont gardées. « Restaurer une sauvegarde… » vérifie d'abord, demande confirmation, fait une sauvegarde de sécurité, puis restaure quand tu fermes et rouvres l'app.
 

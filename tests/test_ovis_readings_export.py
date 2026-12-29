@@ -28,7 +28,7 @@ class OvisReadingsExportTests(unittest.TestCase):
         self.assertNotIn("fileExists(atPath: base.path)", SHEET)
         self.assertIn('Diagnostics.failure("lectures_ovis_nettoyage"', SHEET)
         self.assertIn("let abandoned = failure == nil && stopped", SHEET)
-        self.assertIn(".sheet(item: $file) { ActivityShareSheet(url: $0.url) }", SHEET)
+        self.assertIn(".appSheet(item: $file, size: .framed) { ExportWindow(files: [$0.url]) }", SHEET)
         self.assertIn("try DocumentAITextStore.ovisReadForExport(documentId: document.id, page: page)", SHEET)
 
     def test_gone_from_diagnostics(self):

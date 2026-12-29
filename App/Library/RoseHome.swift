@@ -140,7 +140,7 @@ struct RoseHeader: View {
                     ResumeCover(document: other, width: 40, height: 56, radius: 2, marksOpen: true).frame(width: 44, height: 56).contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
-                .contextMenu {
+                .appContextMenu {
                     Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
                         ResumeRemoveLabel(document: other)
                     }

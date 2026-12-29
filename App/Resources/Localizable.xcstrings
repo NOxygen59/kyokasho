@@ -1,6 +1,358 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Garder dans le dossier Kyōkasho": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder dans le dossier Kyōkasho"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep in the Kyōkasho folder"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存在 Kyōkasho 文件夹"
+          }
+        }
+      }
+    },
+    "AirDrop, Messages, autre app…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AirDrop, Messages, autre app…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AirDrop, Messages, another app…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隔空投送、信息或其他 App…"
+          }
+        }
+      }
+    },
+    "ouvre l'iPad": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ouvre l'iPad"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "opens iPadOS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 iPad 共享窗口"
+          }
+        }
+      }
+    },
+    "C'est gardé. Dans l'app Fichiers : Sur mon iPad › Kyōkasho › Exports.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "C'est gardé. Dans l'app Fichiers : Sur mon iPad › Kyōkasho › Exports."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved. In the Files app: On My iPad › Kyōkasho › Exports."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存。在“文件”App 中：我的 iPad › Kyōkasho › Exports。"
+          }
+        }
+      }
+    },
+    "Le fichier n'a pas pu être gardé : %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier n'a pas pu être gardé : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file could not be saved: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存文件：%@"
+          }
+        }
+      }
+    },
+    "Fichiers exportés": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers exportés"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exported files"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出的文件"
+          }
+        }
+      }
+    },
+    "Gardés dans Fichiers › Kyōkasho › Exports": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gardés dans Fichiers › Kyōkasho › Exports"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kept in Files › Kyōkasho › Exports"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存在“文件”› Kyōkasho › Exports"
+          }
+        }
+      }
+    },
+    "Ma base : une base du N5 au N1 est fournie avec l'app. Touche « Étudier », « Ma base », puis « Installer la base ». Une phrase douteuse se vérifie avec sa page.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ma base : une base du N5 au N1 est fournie avec l'app. Touche « Étudier », « Ma base », puis « Installer la base ». Une phrase douteuse se vérifie avec sa page."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My base: a base from N5 to N1 comes with the app. Tap “Study”, “My base”, then “Install the base”. A doubtful sentence is checked against its page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的资料库：应用自带 N5 至 N1 的资料库。点按“学习”、“我的资料库”，再点“安装学习库”。可对照原页检查有疑问的句子。"
+          }
+        }
+      }
+    },
+    "Fenêtres : questions, menus, listes et réglages sont dessinés par l'app, aux couleurs et aux formes de ton thème. Les réglages ont deux colonnes et une recherche.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fenêtres : questions, menus, listes et réglages sont dessinés par l'app, aux couleurs et aux formes de ton thème. Les réglages ont deux colonnes et une recherche."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows: questions, menus, lists and settings are drawn by the app, in the colors and shapes of your theme. Settings have two columns and a search field."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "窗口：提问、菜单、列表和设置均由应用绘制，采用主题的颜色和形状。设置分为两栏，并可搜索。"
+          }
+        }
+      }
+    },
+    "Barre du haut : « Lexique » s'appelle maintenant « Dictionnaire ». L'ancien « Dictionnaire », la liste de tes mots gardés, s'appelle « Mes mots ».": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barre du haut : « Lexique » s'appelle maintenant « Dictionnaire ». L'ancien « Dictionnaire », la liste de tes mots gardés, s'appelle « Mes mots »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top bar: “Lexicon” is now called “Dictionary”. The former “Dictionary”, the list of words you keep, is now “My words”."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顶部栏：“词汇表”现称“词典”。原来的“词典”（你收藏的单词列表）现称“我的单词”。"
+          }
+        }
+      }
+    },
+    "Mes livres": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mes livres"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My books"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的书"
+          }
+        }
+      }
+    },
+    "Toute la liste": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toute la liste"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole list"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整列表"
+          }
+        }
+      }
+    },
+    "Les mots et les kanji que tu gardes avec l'étoile, et tes dernières recherches.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les mots et les kanji que tu gardes avec l'étoile, et tes dernières recherches."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The words and kanji you keep with the star, and your latest searches."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用星标收藏的单词和汉字，以及最近的查询。"
+          }
+        }
+      }
+    },
+    "Fin de la liste · %lld mots": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fin de la liste · %lld mots"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End of the list · %lld words"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列表结束 · 共 %lld 个词"
+          }
+        }
+      }
+    },
+    "Fermer le menu": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer le menu"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close menu"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭菜单"
+          }
+        }
+      }
+    },
+    "Plus d'actions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus d'actions"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More actions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多操作"
+          }
+        }
+      }
+    },
     "Base fournie avec l'app": {
       "localizations": {
         "fr": {
@@ -331,24 +683,24 @@
         }
       }
     },
-    "Mots et kanjis : leurs fiches sont reliées entre elles, aux leçons et aux pages de tes livres.": {
+    "Mots et kanjis : leurs fiches sont reliées entre elles, aux leçons et aux pages de tes livres. « Traduire » y est replié au départ : touche-le pour l'ouvrir.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mots et kanjis : leurs fiches sont reliées entre elles, aux leçons et aux pages de tes livres."
+            "value": "Mots et kanjis : leurs fiches sont reliées entre elles, aux leçons et aux pages de tes livres. « Traduire » y est replié au départ : touche-le pour l'ouvrir."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Words and kanji: their cards are linked to each other, to the lessons and to the pages of your books."
+            "value": "Words and kanji: their cards are linked to each other, to the lessons and to the pages of your books. “Translate” is folded there at first: tap it to open it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "单词和汉字：卡片彼此相连，也连到课程和书页。"
+            "value": "单词和汉字：卡片彼此相连，也连到课程和书页。「翻译」默认折叠，点一下即可展开。"
           }
         }
       }
@@ -375,46 +727,24 @@
         }
       }
     },
-    "Bibliothèque : « Sélectionner » puis « Exporter » enregistre plusieurs documents d'un coup.": {
+    "Bibliothèque : « Sélectionner » puis « Exporter » enregistre plusieurs documents d'un coup. Un fichier exporté peut se garder dans Fichiers › Kyōkasho › Exports.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bibliothèque : « Sélectionner » puis « Exporter » enregistre plusieurs documents d'un coup."
+            "value": "Bibliothèque : « Sélectionner » puis « Exporter » enregistre plusieurs documents d'un coup. Un fichier exporté peut se garder dans Fichiers › Kyōkasho › Exports."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Library: “Select” then “Export” saves several documents at once."
+            "value": "Library: “Select” then “Export” saves several documents at once. An exported file can be kept in Files › Kyōkasho › Exports."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "书库：点「选择」再点「导出」，可一次保存多个文档。"
-          }
-        }
-      }
-    },
-    "Fiche d'un mot : « Traduire » est replié au départ. Touche-le pour l'ouvrir.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fiche d'un mot : « Traduire » est replié au départ. Touche-le pour l'ouvrir."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Word card: “Translate” is folded at first. Tap it to open it."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "单词卡片：「翻译」默认折叠，点一下即可展开。"
+            "value": "书库：点「选择」再点「导出」，可一次保存多个文档。导出的文件可以保存在「文件」› Kyōkasho › Exports。"
           }
         }
       }
@@ -37958,28 +38288,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存"
-          }
-        }
-      }
-    },
-    "Enregistrer dans Fichiers": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save to Files"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrer dans Fichiers"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存到“文件”"
           }
         }
       }

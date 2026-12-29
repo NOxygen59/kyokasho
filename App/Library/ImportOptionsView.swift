@@ -47,7 +47,7 @@ struct ImportOptionsView: View {
             .navigationTitle("Importer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } } }
-            .sheet(isPresented: $showPicker) {
+            .systemSheet(isPresented: $showPicker) {
                 DocumentPicker(types: [.pdf, DocumentPicker.comicArchive]) { urls in
                     guard !urls.isEmpty else { return }
                     onImport(urls, language)
@@ -55,7 +55,7 @@ struct ImportOptionsView: View {
                 }
                 .ignoresSafeArea()
             }
-            .sheet(isPresented: $showPackagePicker) {
+            .systemSheet(isPresented: $showPackagePicker) {
                 DocumentPicker(types: [DocumentPackageService.contentType, .zip, .data], multiple: false) { urls in
                     guard let url = urls.first else { return }
                     onPackage?(url)

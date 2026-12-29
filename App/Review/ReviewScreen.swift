@@ -59,10 +59,10 @@ struct ReviewScreen: View {
             .merge(with: NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification))) { _ in
             if current == nil, !showBrowser { advance(excluding: nil) }
         }
-        .sheet(isPresented: $showBrowser, onDismiss: { dropGoneAnswers(); advance(excluding: nil) }) {
+        .appSheet(isPresented: $showBrowser, onDismiss: { dropGoneAnswers(); advance(excluding: nil) }) {
             CardBrowserView().environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
         }
-        .alert("Erreur", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+        .appAlert("Erreur", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(error ?? "") }
     }

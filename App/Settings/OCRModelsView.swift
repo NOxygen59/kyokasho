@@ -125,8 +125,7 @@ struct OCRModelsSection: View {
         } footer: {
             Text(ui: footer)
         }
-        .confirmationDialog("Supprimer ce modèle ?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            titleVisibility: .visible) {
+        .appConfirmation("Supprimer ce modèle ?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button("Supprimer", role: .destructive) { if let deleting { downloads.delete(deleting) } }
         } message: {
             Text("Tu pourras le retélécharger. Les pages déjà lues restent en cache.")
@@ -272,7 +271,7 @@ private struct BaseKitActions: View {
         let used = ModelSpec.baseKit.reduce(Int64(0)) { $0 + downloads.store.installedSize($1) }
         if used > 0, downloads.progress(of: ModelSpec.baseKit) == nil {
             Button("Supprimer (\(StorageUsage.format(used)))", role: .destructive) { confirming = true }
-                .confirmationDialog("Supprimer ce kit ?", isPresented: $confirming, titleVisibility: .visible) {
+                .appConfirmation("Supprimer ce kit ?", isPresented: $confirming) {
                     Button("Supprimer", role: .destructive) { ModelSpec.baseKit.forEach(downloads.delete) }
                 } message: {
                     Text("Tu pourras le retélécharger. Les pages déjà lues restent en cache.")

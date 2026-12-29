@@ -236,7 +236,7 @@ private struct FirstReading: View {
                 }
             }
             .background(IntroDecor())
-            .alert("Continuer sans kit ?", isPresented: $confirmingNoKit) {
+            .appAlert("Continuer sans kit ?", isPresented: $confirmingNoKit) {
                 Button("Choisir un kit", role: .cancel) {}
                 Button("Continuer sans kit") { finish(wantsImport) }
             } message: {
@@ -385,7 +385,7 @@ struct IntroPresenter: ViewModifier {
                 if showing == .none { IntroStore.markSeen(tour: false) }
             }
             #if !targetEnvironment(macCatalyst)
-            .fullScreenCover(isPresented: Binding(get: { showing == .tour }, set: { if !$0 { showing = .none } }), onDismiss: {
+            .appScreen(isPresented: Binding(get: { showing == .tour }, set: { if !$0 { showing = .none } }), onDismiss: {
                 if pendingImport {
                     pendingImport = false
                     NotificationCenter.default.post(name: .introImportRequested, object: nil)
@@ -400,12 +400,12 @@ struct IntroPresenter: ViewModifier {
                 .environment(\.locale, Locale(identifier: "fr"))
             }
             #else
-            .fullScreenCover(isPresented: Binding(get: { showing == .tour }, set: { if !$0 { showing = .none } })) {
+            .appScreen(isPresented: Binding(get: { showing == .tour }, set: { if !$0 { showing = .none } })) {
                 IntroTourView { IntroStore.markSeen(tour: true); showing = .none }
                     .preferredColorScheme(Theme.current.colorScheme)
             }
             #endif
-            .sheet(isPresented: Binding(get: { showing == .whatsNew }, set: { if !$0 { IntroStore.markSeen(tour: false); showing = .none } })) {
+            .appSheet(isPresented: Binding(get: { showing == .whatsNew }, set: { if !$0 { IntroStore.markSeen(tour: false); showing = .none } })) {
                 if let notes = ReleaseNotes.notes(for: IntroStore.marketingVersion) {
                     WhatsNewView(notes: notes) { IntroStore.markSeen(tour: false); showing = .none }
                         .preferredColorScheme(Theme.current.colorScheme)
@@ -440,7 +440,7 @@ struct IntroSettingsSection: View {
         } footer: {
             Text("Version \(IntroStore.currentVersion).")
         }
-        .fullScreenCover(isPresented: $tour) {
+        .appScreen(isPresented: $tour) {
             #if !targetEnvironment(macCatalyst)
             FirstReading(replay: true) { _ in tour = false }
                 .preferredColorScheme(Theme.current.colorScheme)
@@ -449,7 +449,7 @@ struct IntroSettingsSection: View {
             IntroTourView { IntroStore.markSeen(tour: true); tour = false }.preferredColorScheme(Theme.current.colorScheme)
             #endif
         }
-        .sheet(isPresented: $news) {
+        .appSheet(isPresented: $news) {
             if let notes = ReleaseNotes.notes(for: IntroStore.marketingVersion) {
                 WhatsNewView(notes: notes) { news = false }.preferredColorScheme(Theme.current.colorScheme)
             }

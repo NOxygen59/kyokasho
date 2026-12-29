@@ -55,7 +55,7 @@ struct NoteWindow: View {
             anchorButton
             Button { showSettings = true } label: { Image(systemName: "slider.horizontal.3").foregroundStyle(Atelier.textSecondary) }
                 .accessibilityLabel("Ranger la note (échéance, priorité, classeur, étiquettes, archive)")
-                .popover(isPresented: $showSettings) {
+                .appPopover(isPresented: $showSettings) {
                     NotePane(title: String(localized: "Ranger la note"), close: { showSettings = false }) {
                         NoteSettingsView(database: reader.model.database, noteId: note.id) { reader.model.refreshNotesToReview() }
                     }
@@ -79,7 +79,7 @@ struct NoteWindow: View {
                     if let text = current.anchorText { Text(text).lineLimit(1).frame(maxWidth: 70) }
                 }
             }
-            .contextMenu {
+            .appContextMenu {
                 Button { reader.placingAnchorFor = current } label: { Label("Déplacer l'ancre", systemImage: "scope") }
                 Button(role: .destructive) {
                     var n = current

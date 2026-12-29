@@ -219,7 +219,7 @@ struct PageGridSheet: View {
             .background(Atelier.canvas)
             .navigationTitle("Pages du document")
             // Revue R2 Codex : on peut renoncer avant que le livre se ferme (#49 : supprimer exige le livre fermé).
-            .alert("Supprimer des pages ?", isPresented: $confirmingDelete) {
+            .appAlert("Supprimer des pages ?", isPresented: $confirmingDelete) {
                 Button("Annuler", role: .cancel) {}
                 Button("Continuer", role: .destructive) { close(); deletePages() }
             } message: {

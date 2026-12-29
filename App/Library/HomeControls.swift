@@ -400,7 +400,8 @@ struct HomeBar: View {
     }
 }
 
-/// Révisions, Dictionnaire, Lexique, Traducteur, Étudier, Notes ; en Manga, Notes seulement.
+/// Révisions, Dictionnaire, Mes mots, Traducteur, Étudier, Notes ; en Manga, Notes seulement. Le dictionnaire est le cahier
+/// (`LexiconView`), « Mes mots » la liste des mots gardés et cherchés (`DictionarySearchView`) : noms demandés le 29/12/2026.
 private struct HomeTabs: View {
     let content: HomeContent
     let skin: HomeSkin
@@ -411,8 +412,8 @@ private struct HomeTabs: View {
         HStack(spacing: 2) {
             if study {
                 tab("rectangle.stack.badge.play", String(localized: "Révisions"), reviews, content.review)
-                tab("character.book.closed.ja", String(localized: "Dictionnaire"), 0, content.dictionary)
-                tab("text.book.closed", String(localized: "Lexique"), 0, content.lexicon ?? {})
+                tab("character.book.closed.ja", String(localized: "Dictionnaire"), 0, content.lexicon ?? {})
+                tab("star", String(localized: "Mes mots"), 0, content.dictionary)
                 tab("character.bubble", String(localized: "Traducteur"), 0, content.translator ?? {})
                 tab("graduationcap", String(localized: "Étudier"), 0, content.study ?? {})
             }
@@ -585,7 +586,7 @@ struct HomeFolders: View {
                         .homePanel(skin, radius: skin.radius).contentShape(Rectangle())
                     }
                     .buttonStyle(PressScale())
-                    .contextMenu { if !content.selecting { content.folderMenu(tile.folder) } }
+                    .appContextMenu(isEnabled: !content.selecting) { content.folderMenu(tile.folder) }
                 }
             }
         }
@@ -790,7 +791,7 @@ struct SessionPreview: View {
         .buttonStyle(PressScale())
         // Dernier livre retiré : le bouton part fenêtre ouverte, et elle se rouvrirait seule à son retour.
         .onDisappear { showOthers = false }
-        .popover(isPresented: $showOthers) {
+        .appPopover(isPresented: $showOthers) {
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(others) { document in

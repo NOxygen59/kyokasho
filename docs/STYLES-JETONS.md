@@ -8,6 +8,25 @@ couleurs **et** son `AppStyle` ; `AppStyle.current` est celui du thème choisi. 
 de liste `AppStyle.all` ni `featured`. Shōwa est retiré. `ThemeMigration` convertit les anciens choix enregistrés.
 Les sections datées d'avant le 14/12/2026 ci-dessous restent comme historique.
 
+### Fenêtres dessinées par l'app (29/12/2026)
+
+Demande de NOxygen59 : plus aucune question, feuille, bulle ni menu au dessin d'iPadOS. Deux fichiers les remplacent, et un
+essai (`tests/test_app_windows_wiring.py`) interdit les autres.
+
+| À écrire | À la place de | Où |
+|---|---|---|
+| `appAlert`, `appConfirmation` | `alert`, `confirmationDialog` | `AppLayers.swift` |
+| `appSheet`, `appPopover`, `appScreen` | `sheet`, `popover`, `fullScreenCover` | `AppLayers.swift` |
+| `Menu`, `Picker`, `DatePicker`, `Divider`, `tag(_:)`, `appContextMenu` | mêmes noms chez SwiftUI, `contextMenu` | `AppMenu.swift` |
+| `ThemedForm`, `ThemedList`, `groupLook` | cadre et fond des formulaires et listes | `ThemedForm.swift` |
+| `systemSheet` | rien : réservé au choix d'un fichier et au partage, que l'app n'a pas le droit de dessiner | `AppLayers.swift` |
+
+`LayerPresenter` ouvre chaque fenêtre dans un écran transparent (`fullScreenCover`) : une seule à la fois et les actions
+après la fermeture, comme avec iPadOS. Il s'accroche à la vue elle-même, jamais à son `background` : là, une ligne de liste
+recréait la fenêtre à chaque mise à jour de la page, et la saisie était perdue. Ne pas y répéter `preferredColorScheme`, déjà
+posé sur la fenêtre par `ThemeManager`. Dans une vue posée en `overlay`, donner une pile à tout `ScrollView` de plusieurs
+vues : iPadOS les dessine sinon l'une sur l'autre.
+
 ### Clair, Sombre, Comme l'iPad (27/12/2026)
 
 Les dix thèmes clairs ont une palette de nuit (`ThemeNight.swift`, `Theme.atNight`) : mêmes images, formes et titres, fonds
@@ -84,7 +103,6 @@ dessins, les furigana dessinés sur la page, les fichiers exportés.
 | `AppStyle.usesMaterials` / `Atelier.material(_:)` | matières floutées d'iOS, ou fond plein du panneau | oui |
 | `AppStyle.panelFill` | fond des panneaux `AtelierPanel` : plein, ou verre flouté (plus coûteux en GPU) | plein |
 | `AppStyle.panelEdge` / `.atelierGlow(_:)` | bord des panneaux : trait fin, encre pleine, ou néon de la couleur de lecture | trait fin |
-| `.atelierSheet()` | fenêtre d'iOS habillée (#44) : fond du thème, coins du style (arrondis d'iOS pour Atelier) ; iOS 16.4 et plus, sinon apparence d'iOS | appliquée aux Réglages et aux feuilles du lecteur (pagination et réglages du document, recherche, IA, cartes) |
 | `Atelier.font(_:weight:)` | texte latin de l'interface, police du système pour tous les thèmes | système |
 | `Atelier.scrim` | voile derrière une fenêtre au premier plan | noir |
 

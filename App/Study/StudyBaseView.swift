@@ -46,12 +46,12 @@ struct StudyBaseView: StudyPage {
             // Une feuille fermée sans choix n'est pas une erreur.
             if case .success(let url) = result { add(url) } else if case .failure(let error) = result { message = String(localized: "Import impossible : \(error.localizedDescription)") }
         }
-        .sheet(item: $shared, onDismiss: { shared = nil }) { ActivityShareSheet(url: $0.url) }
+        .appSheet(item: $shared, size: .framed, onDismiss: { shared = nil }) { ExportWindow(files: [$0.url]) }
         .onChange(of: shared?.url) { [shared] url in
             // La feuille a fini de copier le fichier : son dossier temporaire part.
             if url == nil, let old = shared?.url { StudyLibrary.erase(old.deletingLastPathComponent()) }
         }
-        .alert("Retirer ce manuel de ta base ?", isPresented: Binding(get: { removed != nil }, set: { if !$0 { removed = nil } }), presenting: removed) { book in
+        .appAlert("Retirer ce manuel de ta base ?", isPresented: Binding(get: { removed != nil }, set: { if !$0 { removed = nil } }), presenting: removed) { book in
             Button("Annuler", role: .cancel) {}
             Button("Retirer", role: .destructive) { remove(book) }
         } message: { book in Text("« \(book.title) » n'est plus dans ta bibliothèque. Ses leçons, ses phrases et tes corrections partent aussi. Tes cartes de révision restent.") }

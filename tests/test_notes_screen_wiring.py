@@ -31,7 +31,7 @@ class NotesScreenWiringTests(unittest.TestCase):
         # Une barre de navigation d'iOS perd ses boutons dans la fenêtre de l'app (vu au simulateur en E3).
         for name in ("NotesView", "NoteSettingsView", "NoteNotifications", "NoteGroupsView"):
             source = (APP / f"Notes/{name}.swift").read_text(encoding="utf-8")
-            for lost in (".toolbar", ".searchable", "NavigationStack", ".sheet("):
+            for lost in (".toolbar", ".searchable", "NavigationStack", ".appSheet(", ".systemSheet("):
                 self.assertNotIn(lost, source, name)
         notes = (APP / "Notes/NotesView.swift").read_text(encoding="utf-8")
         self.assertIn(".task(id: model.documents.map(\\.id)) { await reload() }", notes)

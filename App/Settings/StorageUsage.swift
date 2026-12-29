@@ -65,6 +65,7 @@ enum StorageUsage {
         add(String(localized: "Base (OCR, notes, cartes)"), String(localized: "Textes lus, corrections, notes, surlignages, révisions"), base)
         add(String(localized: "Caches"), String(localized: "Vignettes, pages nettoyées, téléchargements (régénérables)"), [caches])
         add(String(localized: "Temporaires"), String(localized: "Exports, fichiers en cours"), [fm.temporaryDirectory])
+        add(String(localized: "Fichiers exportés"), String(localized: "Gardés dans Fichiers › Kyōkasho › Exports"), [ExportWindow.folder])
         // Tout le reste du conteneur (données WebKit, réglages, journal…).
         // Même règle d'exclusion que le détail dépliable (revue Codex 4).
         let rest = [library, documents].reduce(Int64(0)) { sum, root in
@@ -241,7 +242,7 @@ struct StorageUsageView: View {
             }
         }
         .navigationTitle("Espace de stockage")
-        .confirmationDialog("Effacer le cache ?", isPresented: $confirmClear, titleVisibility: .visible) {
+        .appConfirmation("Effacer le cache ?", isPresented: $confirmClear) {
             Button("Effacer le cache", role: .destructive) { Task { await clear() } }
         } message: {
             Text("Rien d'important n'est perdu : PDF, notes, textes lus, analyses, modèles et réglages restent.")

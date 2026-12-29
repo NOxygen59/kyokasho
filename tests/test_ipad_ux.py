@@ -148,7 +148,7 @@ class IPadUXTests(unittest.TestCase):
                        "service.errors[entry.id]", "model.lastError", "model.cancelImport()", "service.cancel()"]:
             self.assertIn(wanted, missing)
         # Présentés par la fiche : la vue sans dictionnaire disparaît dès que l'un d'eux répond.
-        self.assertNotIn(".sheet(", missing)
+        self.assertNotIn("Sheet(", missing)
         self.assertNotIn(".fileImporter(", missing)
         self.assertIn(".fileImporter(isPresented: $importer", popup)
 

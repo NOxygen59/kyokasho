@@ -262,7 +262,7 @@ struct StudyTextTab: View {
                                         .textSelection(.enabled)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                         .background(TextPinch.Block())
-                                        .contextMenu {
+                                        .appContextMenu {
                                             Button {
                                                 lineDraft = line.text
                                                 editingLine = LineCorrectionDraft(index: index, page: page, source: reader.focusSource)
@@ -333,7 +333,7 @@ struct StudyTextTab: View {
             if !pressed, bubble?.hover == true, lookup?.held != true { closeBubble() }
         }
         .onChange(of: reader.focusSource) { _ in closeBubble(pageChanged: true) }
-        .sheet(item: $presentedLookup, onDismiss: { lookup?.clear() }) { lookup in
+        .appSheet(item: $presentedLookup, size: .framed, onDismiss: { lookup?.clear() }) { lookup in
             // Fenêtre compacte du dictionnaire (mot touché dans le texte à furigana).
             LookupPopup(session: lookup, added: review.keys, onAddCard: { term in
                 model.review.add(term, sentence: reader.ocrPage?.lines.first { $0.text.contains(term.matchedText) }?.text,
@@ -342,10 +342,9 @@ struct StudyTextTab: View {
                                  dictionary: model.dictionary)
             }, library: model, close: { presentedLookup = nil })
             .environmentObject(model.dictionary)
-            .presentationDetents([.medium, .large])
             .preferredColorScheme(Theme.current.colorScheme)
         }
-        .alert("Corriger la ligne", isPresented: Binding(get: { editingLine != nil }, set: { if !$0 { editingLine = nil } })) {
+        .appAlert("Corriger la ligne", isPresented: Binding(get: { editingLine != nil }, set: { if !$0 { editingLine = nil } })) {
             TextField("Texte de la ligne", text: $lineDraft)
             Button("Annuler", role: .cancel) { editingLine = nil }
             Button("Garder") {
@@ -358,7 +357,7 @@ struct StudyTextTab: View {
         } message: {
             Text("Ta correction est gardée ; la relecture automatique n'y touchera plus.")
         }
-        .sheet(isPresented: $showVerify) { VerifySheet(reader: reader).preferredColorScheme(Theme.current.colorScheme) }
+        .appSheet(isPresented: $showVerify) { VerifySheet(reader: reader).preferredColorScheme(Theme.current.colorScheme) }
     }
 
     /// Zones de mise en page de la page de travail (modèle choisi, gardées en mémoire par page).
@@ -597,17 +596,11 @@ struct StudyTextTab: View {
             }
         } label: {
             // Icône et nom de ce qui a lu le texte **affiché** ; crayon si ce texte est corrigé à la main.
-            HStack(spacing: 5) {
-                Image(systemName: OCREngineMenu.icon(shown))
-                Text(shown.map(Self.readerName) ?? String(localized: "Lecture")).lineLimit(1)
-                if corrected { Image(systemName: "pencil").font(Atelier.font(11, weight: .bold)) }
-                Image(systemName: "chevron.down").font(Atelier.font(10, weight: .bold))
+            HStack(spacing: 8) {
+                Label(shown.map(Self.readerName) ?? String(localized: "Lecture"), systemImage: OCREngineMenu.icon(shown))
+                if corrected { Image(systemName: "pencil").font(Atelier.font(12, weight: .bold)) }
             }
-            .font(Atelier.font(13, weight: .semibold))
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(Atelier.surfaceHigh, in: Capsule())
         }
-        .fixedSize()
         .accessibilityLabel(shown.map { String(localized: "Page lue par : \(Self.readerName($0))") } ?? String(localized: "Lecture"))
     }
 
@@ -660,17 +653,10 @@ struct StudyTextTab: View {
             Menu {
                 LayoutEnginePicker(selection: engineBinding)
             } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "rectangle.3.group")
-                    Text(LayoutEngineMenu.engine(layoutEngineRaw).shortTitle)
-                        .strikethrough(!LayoutEngineMenu.engine(layoutEngineRaw).isAvailable())
-                        .lineLimit(1)
-                }
-                .font(Atelier.font(13, weight: .semibold))
-                .padding(.horizontal, 8).padding(.vertical, 6)
-                .background(Atelier.surfaceHigh, in: Capsule())
+                Label {
+                    Text(LayoutEngineMenu.engine(layoutEngineRaw).shortTitle).strikethrough(!LayoutEngineMenu.engine(layoutEngineRaw).isAvailable())
+                } icon: { Image(systemName: "rectangle.3.group") }
             }
-            .fixedSize()
             .accessibilityLabel("Moteur de mise en page : \(LayoutEngineMenu.engine(layoutEngineRaw).title)")
         }
     }
@@ -1009,7 +995,7 @@ struct StudyNotesTab: View {
                 }
             }
         }
-        .sheet(item: $markdownFile) { ActivityShareSheet(url: $0.url) }
+        .appSheet(item: $markdownFile, size: .framed) { ExportWindow(files: [$0.url]) }
         .onAppear { loadDraft(page); refreshPending() }
         .onChange(of: page) { loadDraft($0); refreshPending() }
     }
@@ -1125,7 +1111,7 @@ struct StudyNotesTab: View {
         .modifier(NewLayoutCardRow())
         .contentShape(Rectangle())
         .onTapGesture { if editingID != comment.id { reader.openNote = comment } }
-        .contextMenu {
+        .appContextMenu {
             Button { startEdit(comment) } label: { Label("Modifier le texte", systemImage: "square.and.pencil") }
             Button { reader.openNote = comment } label: { Label("Ouvrir en fenêtre (dessin)", systemImage: "macwindow") }
             if showPage { Button { reader.go(toSource: comment.pageIndex) } label: { Label("Aller à la page", systemImage: "arrow.right") } }
@@ -1327,14 +1313,14 @@ struct OCRLineEditor: View {
                     Button("Garder") { save() }.disabled(outdated)
                 }
             }
-            .interactiveDismissDisabled(isDirty)
-            .alert("Abandonner les modifications ?", isPresented: $confirmingDiscard) {
+            .appDismissDisabled(isDirty)
+            .appAlert("Abandonner les modifications ?", isPresented: $confirmingDiscard) {
                 Button("Abandonner", role: .destructive) { dismiss() }
                 Button("Continuer", role: .cancel) {}
             } message: {
                 Text("Le texte que tu viens de corriger ne sera pas enregistré.")
             }
-            .alert("Annuler les corrections ?", isPresented: $confirmingUndo) {
+            .appAlert("Annuler les corrections ?", isPresented: $confirmingUndo) {
                 Button("Annuler les corrections", role: .destructive) {
                     reader.undoCorrections()
                     dismiss()

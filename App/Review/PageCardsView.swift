@@ -94,7 +94,7 @@ struct PageCardsView: View {
                         .disabled(loading || saving || chosen.isEmpty || message != nil)
                 }
             }
-            .interactiveDismissDisabled(saving)
+            .appDismissDisabled(saving)
             .task { await load() }
         }
     }

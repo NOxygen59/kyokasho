@@ -146,8 +146,8 @@ struct DomainLexiconView: View {
                 Button { editing = DomainLexicon.Entry(term: "", reading: "", meaning: "") } label: { Label("Ajouter", systemImage: "plus") }
             }
         }
-        .sheet(item: $editing) { entry in LexiconEntryEditor(entry: entry) }
-        .sheet(isPresented: $showHarvest) { LexiconHarvestView() }
+        .appSheet(item: $editing) { entry in LexiconEntryEditor(entry: entry) }
+        .appSheet(isPresented: $showHarvest) { LexiconHarvestView() }
     }
 }
 

@@ -112,6 +112,8 @@ struct CorbeauSide: View {
             StampImage(file: "corbeau-japon.png", width: Corbeau.side, shadow: .clear)
                 .mockupEgg("corbeau")
                 .overlay(alignment: .topLeading) { monitor.padding(.leading, 20).padding(.top, max(18, top) + 6) }
+                // Le timbre rétrécissait un peu quand le clavier s'ouvrait.
+                .layoutPriority(1)
             CorbeauPanel(content: content)
         }
         .frame(width: Corbeau.side).frame(maxHeight: .infinity, alignment: .top)
@@ -282,7 +284,7 @@ struct CorbeauDock: View {
                     ResumeCover(document: other, width: 40, height: 56, radius: 0, marksOpen: true).frame(width: 44, height: 56).contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
-                .contextMenu {
+                .appContextMenu {
                     Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
                         ResumeRemoveLabel(document: other)
                     }

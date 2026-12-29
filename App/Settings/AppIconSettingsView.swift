@@ -95,7 +95,7 @@ struct AppIconSettingsView: View {
         }
         .navigationTitle("Icône de l'app")
         .overlay { if changing { ProgressView().controlSize(.large) } }
-        .alert("Impossible de changer l'icône", isPresented: Binding(
+        .appAlert("Impossible de changer l'icône", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {

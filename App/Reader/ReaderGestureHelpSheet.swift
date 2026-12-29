@@ -48,6 +48,5 @@ struct ReaderGestureHelpSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { close() } } }
         }
-        .presentationDetents([.medium, .large])
     }
 }

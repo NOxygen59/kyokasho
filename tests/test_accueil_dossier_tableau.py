@@ -21,7 +21,7 @@ class FolderPanelTests(unittest.TestCase):
 
     def test_home_below_does_not_change(self):
         # La grille, les cartes du bas et les commandes ne regardent plus le dossier ouvert, ni la sélection faite dedans.
-        for start, end in (("private func main(", ".sheet(isPresented"), ("private var showsHomeCards", "private func showSpace"),
+        for start, end in (("private func main(", ".appSheet(isPresented"), ("private var showsHomeCards", "private func showSpace"),
                            ("private func buildHomeContent", "private func toggleSelecting"),
                            ("private var newHeader", "private var libraryTools")):
             part = self.between(start, end)
@@ -31,7 +31,7 @@ class FolderPanelTests(unittest.TestCase):
 
     def test_selection_belongs_to_one_place(self):
         self.assertIn("private var selectingHome: Bool { selecting && currentFolder == nil }", self.home)
-        card = self.between("private func documentCard(", ".contextMenu")
+        card = self.between("private func documentCard(", ".appContextMenu")
         self.assertIn("let selecting = self.selecting && currentFolder?.id == folderId", card)
         self.assertIn("folderId: folderId,", card)
         self.assertIn("if id == nil {\n            selecting = false", self.between("private func showFolder(", "\n    }\n"))

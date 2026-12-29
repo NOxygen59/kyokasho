@@ -393,7 +393,7 @@ struct StudyView: View {
             Button("Continuer") { if due > 0 { onReview(false) } else if let next { library.go(to: .item(next.id), fresh: true) } }
                 .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
                 .disabled(due == 0 && next == nil).opacity(due == 0 && next == nil ? 0.5 : 1)
-                .contextMenu {
+                .appContextMenu {
                     Button("Réviser tout") { onReview(false) }.disabled(due == 0)
                     Button("Réviser la grammaire seulement") { onReview(true) }
                     if let next { Button("Leçon suivante : \(next.title)") { library.go(to: .item(next.id), fresh: true) } }

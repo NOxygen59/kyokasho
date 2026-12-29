@@ -49,7 +49,7 @@ struct DiagnosticSizeBanner: View {
         .task(id: refreshID) { await loadWarning() }
         .onChange(of: scenePhase) { if $0 == .active { refresh() } }
         .onReceive(NotificationCenter.default.publisher(for: .diagnosticFilesChanged)) { _ in refresh() }
-        .sheet(isPresented: $showHelp, onDismiss: refresh) {
+        .appSheet(isPresented: $showHelp, onDismiss: refresh) {
             NavigationStack {
                 ReaderHelpSettingsView()
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fermer") { showHelp = false } } }

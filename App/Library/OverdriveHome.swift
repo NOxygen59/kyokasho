@@ -209,7 +209,7 @@ struct OverdriveHeader: View {
                     ResumeCover(document: other, width: 37, height: 52, radius: 2, marksOpen: true).frame(width: 44, height: 52).contentShape(Rectangle())
                 }
                 .buttonStyle(PressScale())
-                .contextMenu {
+                .appContextMenu {
                     Button(role: .destructive) { ResumeRow.remove(other, model: model) } label: {
                         ResumeRemoveLabel(document: other)
                     }

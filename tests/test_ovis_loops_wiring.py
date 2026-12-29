@@ -27,7 +27,7 @@ class OvisLoopsWiringTests(unittest.TestCase):
         reader = read("App/Reader/ReaderScreen.swift")
         self.assertIn("menuActions.perform?(.bookLoops)", reader)
         self.assertIn("case .bookLoops: loopsShown = true", reader)
-        for lost in (".toolbar", ".sheet(", "NavigationStack"):
+        for lost in (".toolbar", ".appSheet(", ".systemSheet(", "NavigationStack"):
             self.assertNotIn(lost, VIEW)
 
     def test_only_a_new_retry_locks_until_the_service_finishes(self):
@@ -40,7 +40,7 @@ class OvisLoopsWiringTests(unittest.TestCase):
         self.assertLess(RETRY.index("loopOutcomes = (id, [:])"), RETRY.index("progress = Progress("))
         self.assertIn("self?.progress = nil", RETRY[RETRY.index("defer {"):])
         self.assertIn("RetryPresentation(book: retryBook, model: model)", layer)
-        self.assertNotIn(".fullScreenCover(", layer)
+        self.assertNotIn(".appScreen(", layer)
         self.assertIn("modalPresentationStyle = .overFullScreen", layer)
         self.assertIn("isModalInPresentation = true", layer)
         self.assertIn("panel?.dismiss(animated: false)", layer)

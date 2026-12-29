@@ -76,7 +76,7 @@ struct ReadingKitSection: View {
         } footer: {
             Text("Complet : une IA lit la page, une deuxième relit les tableaux, les furigana et le texte vertical. Rapide : la première seulement, deux fois moins lourd. Licences : Apache-2.0.")
         }
-        .confirmationDialog("Supprimer ce kit ?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+        .appConfirmation("Supprimer ce kit ?", isPresented: $confirmingDelete) {
             Button("Supprimer", role: .destructive) { ModelSpec.duoModels.forEach(downloads.delete) }
         } message: {
             Text("Tu pourras le retélécharger. Les pages déjà lues restent en cache.")

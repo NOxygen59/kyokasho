@@ -297,11 +297,11 @@ private struct StudyDrillScreen: View {
             }
             .frame(maxWidth: .infinity).atelierPanel()
         }
-        .alert("Quitter cet entraînement ?", isPresented: $leaving) {
+        .appAlert("Quitter cet entraînement ?", isPresented: $leaving) {
             Button("Continuer", role: .cancel) {}
             Button("Quitter", role: .destructive, action: onClose)
         } message: { Text("Ses réponses ne seront pas gardées.") }
-        .alert("Résultat non enregistré", isPresented: Binding(get: { unsaved != nil }, set: { if !$0 { unsaved = nil } }), presenting: unsaved) { done in
+        .appAlert("Résultat non enregistré", isPresented: Binding(get: { unsaved != nil }, set: { if !$0 { unsaved = nil } }), presenting: unsaved) { done in
             Button("Réessayer") { finish(done) }
             Button("Fermer", role: .cancel, action: onClose)
         } message: { _ in Text("Libère un peu de place sur l'iPad, puis réessaie.") }

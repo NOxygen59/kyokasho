@@ -41,7 +41,7 @@ struct OCRDictionaryCard: View {
                 }
             }
         }
-        .sheet(isPresented: $catalog) {
+        .appSheet(isPresented: $catalog) {
             NavigationStack {
                 DictionaryCatalogView()
                     .disabled(dictionary.importState != nil)

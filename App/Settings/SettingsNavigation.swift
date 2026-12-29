@@ -4,7 +4,7 @@
 import SwiftUI
 
 /// Les liens et la recherche partagent le même catalogue : aucun outil ne disparaît dans les sous-pages.
-enum SettingsArea: String, Identifiable {
+enum SettingsArea: String, Identifiable, CaseIterable {
     case general, reading, aiText, japaneseReview, data, help
     var id: String { rawValue }
     var title: String {

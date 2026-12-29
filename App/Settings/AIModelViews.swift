@@ -713,7 +713,7 @@ struct QwenChatView: View {
                 .modifier(NewLayoutOnAccentText(on: mine))
                 .background(mine ? NewLayoutInk.accent : Atelier.surfaceHigh,
                             in: RoundedRectangle(cornerRadius: Atelier.corner(16), style: .continuous))
-                .contextMenu {
+                .appContextMenu {
                     if mine || hasAnswer(m.text) {
                         Button { copy(mine ? m.text : answerPart(m.text)) } label: { Label("Copier", systemImage: "doc.on.doc") }
                     }

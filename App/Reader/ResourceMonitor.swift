@@ -546,7 +546,7 @@ private struct MonitorLogo: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Ce que veulent dire les noms du moniteur"))
-        .popover(isPresented: $open) {
+        .appPopover(isPresented: $open) {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Self.glossary, id: \.name) { entry in
                     VStack(alignment: .leading, spacing: 1) {

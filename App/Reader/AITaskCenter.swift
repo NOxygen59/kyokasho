@@ -295,8 +295,8 @@ struct AITaskPill: View {
         .onChange(of: visible) { enabled in
             if enabled { monitor.start() } else { monitor.stop() }
         }
-        .popover(isPresented: $showList) { list }
-        .alert(stopTitle, isPresented: $confirm1) {
+        .appPopover(isPresented: $showList) { list }
+        .appAlert(stopTitle, isPresented: $confirm1) {
             Button("Continuer la tâche", role: .cancel) {}
             Button("Arrêter", role: .destructive) {
                 // Laisser la 1re alerte se fermer avant la 2e.
@@ -305,13 +305,13 @@ struct AITaskPill: View {
         } message: {
             Text("Le travail déjà fait sur la page en cours sera perdu.")
         }
-        .alert("Arrêter l'analyse du document ?", isPresented: $confirmAnalysisStop) {
+        .appAlert("Arrêter l'analyse du document ?", isPresented: $confirmAnalysisStop) {
             Button("Continuer", role: .cancel) {}
             Button("Arrêter", role: .destructive) { analysis.cancel() }
         } message: {
             Text("Le travail déjà fait sur la page en cours sera perdu.")
         }
-        .alert("Vraiment arrêter ?", isPresented: $confirm2) {
+        .appAlert("Vraiment arrêter ?", isPresented: $confirm2) {
             Button("Non, continuer", role: .cancel) {}
             Button("Oui, arrêter", role: .destructive) {
                 if stopAll { center.cancelAll() } else if let stopping { center.cancel(stopping.id) }
@@ -471,7 +471,7 @@ struct AITaskPill: View {
         }
         .padding(16)
         .frame(minWidth: 360)
-        .sheet(isPresented: $showJournal) { DiagnosticLogView() }
+        .appSheet(isPresented: $showJournal) { DiagnosticLogView() }
         .onAppear { Diagnostics.log("Ouverture des tâches : \(center.jobs.count) en cours", "ui") }
     }
 

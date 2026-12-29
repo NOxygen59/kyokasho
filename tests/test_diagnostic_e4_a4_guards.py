@@ -105,6 +105,9 @@ PREFLIGHT_START = "        // Une lecture de la base qui échoue arrête l'expor
 
 # Deltas E4 autorisés : (texte actuel, texte de la base). Chacun présent exactement une fois.
 ALLOWED = [
+    # Fenêtres dessinées par l'app (demande de NOxygen59 du 29/12/2026, maquette acceptée) : habillage de la liste.
+    ('            .groupLook()\n            .navigationTitle(', '            .navigationTitle('),
+    ('ExportButton(files: [result]) {', 'ShareLink(item: result) {'),
     # E6 (AV-UX-C-15, maquette acceptée par NOxygen59 le 22/12/2026) : formats rangés par usage, libellés d'un CBZ.
     ('                ForEach(DocumentExport.Format.Group.allCases) { group in\n                Section(group.title) {\n                    ForEach(group.formats) { f in\n',
      '                Section("Format") {\n                    ForEach(DocumentExport.Format.allCases) { f in\n'),

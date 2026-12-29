@@ -332,7 +332,7 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         self.assertIn("Button(title, role: .destructive) { refused = false; confirm = true }", actions)
         self.assertIn(".disabled(share.eraseUnavailable)", actions)
         # D-1 (amendement NOxygen59 du 10/12/2026) : un refus d'effacement s'affiche au lieu de rester sans réponse.
-        self.assertRegex(actions, r"\.confirmationDialog\(title, isPresented: \$confirm[^\n]+\{\s*Button\(title, role: \.destructive\) \{ Task \{ refused = !\(await share\.erase\(family\)\) \} \}")
+        self.assertRegex(actions, r"\.appConfirmation\(title, isPresented: \$confirm[^\n]+\{\s*Button\(title, role: \.destructive\) \{ Task \{ refused = !\(await share\.erase\(family\)\) \} \}")
         self.assertIn("if refused { refusedNotice }", actions)
         self.assertIn('Label("Effacement non lancé",', block(confirmation, "private var refusedNotice:"))
         self.assertIn('Button("Annuler", role: .cancel) {}', actions)
@@ -402,7 +402,7 @@ class DiagnosticE5WiringTests(unittest.TestCase):
         core = code(f"{APP}/Diagnostics.swift")
         banner = code(f"{APP}/DiagnosticSizeBanner.swift")
         catalog = json.loads((ROOT / "App/Resources/Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
-        keys = re.findall(r'(?:\b(?:Label|Text|Button)|\.alert)\("([^"\\]+)"', button)
+        keys = re.findall(r'(?:\b(?:Label|Text|Button)|\.appAlert)\("([^"\\]+)"', button)
         keys += re.findall(r'Text\("([^"\\]+diagnostic filtré[^"\\]+)"\)', core)
         keys += [key.replace(r"\(sizeText(warning))", "%@") for key in re.findall(r'\? String\(localized: "([^"]+)"\)', banner)]
         self.assertIn("Partager le diagnostic", keys)

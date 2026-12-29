@@ -17,7 +17,7 @@ class ChatWindowWiringTests(unittest.TestCase):
     def test_home_chat_is_never_an_ios_sheet(self):
         for path in APP.rglob("*.swift"):
             self.assertNotRegex(path.read_text(encoding="utf-8"),
-                                r"\.(sheet|fullScreenCover)\([^{]*\{[^{}]*\{? *QwenChatView", path.name)
+                                r"\.(appSheet|systemSheet|appScreen)\([^{]*\{[^{}]*\{? *QwenChatView", path.name)
         self.assertIn(".modifier(ChatWindowLayer())", LIBRARY)
         self.assertNotIn("\\.dismiss", CHAT)
 
@@ -94,7 +94,7 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertIn("guard ready else { waitingRegenerate = nil; waitingQuestion = draft; prepareModel(); return }", CHAT)
 
     def test_conversation_picker_stays_in_chat_and_stops_before_switching(self):
-        self.assertNotIn(".sheet(isPresented: $showConversations", CHAT)
+        self.assertNotIn("Sheet(isPresented: $showConversations", CHAT)
         self.assertIn("fieldFocused = false; showConversations = true", CHAT)
         self.assertIn(".overlay { if showConversations { conversationPicker } }", CHAT)
         picker = CHAT[CHAT.index("private var conversationPicker:"):CHAT.index("private var conversationBar:")]
@@ -137,7 +137,7 @@ class ChatWindowWiringTests(unittest.TestCase):
         self.assertIn("guard ready || loading || fieldFocused else { return }", CHAT)
 
     def test_settings_stay_inside_the_window(self):
-        self.assertNotIn(".sheet(isPresented: $showSettings", CHAT)
+        self.assertNotIn("Sheet(isPresented: $showSettings", CHAT)
         self.assertIn("showSettings = false; applySettingsIfChanged()", CHAT)
 
 

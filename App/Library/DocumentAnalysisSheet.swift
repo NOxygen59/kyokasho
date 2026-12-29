@@ -80,16 +80,15 @@ struct DocumentAnalysisSheet: View {
             .navigationTitle("Texte du livre · \(document.title)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() }.disabled(savingEngine) } }
-            .interactiveDismissDisabled(savingEngine)
-            .sheet(isPresented: $showRelaunch) { relaunchForm }
-            .confirmationDialog("Accepter les corrections de l'IA ?", isPresented: $confirmOvisAll) {
+            .appDismissDisabled(savingEngine)
+            .appSheet(isPresented: $showRelaunch) { relaunchForm }
+            .appConfirmation("Accepter les corrections de l'IA ?", isPresented: $confirmOvisAll) {
                 Button("Corriger tout le document") { service.applyOvisToDocument(document, model: model) }
             } message: {
                 Text("Seules les pages déjà lues par l'IA sont utilisées. Les lignes corrigées à la main et celles qui ressemblent à des formules sont conservées. La comparaison reste automatique : vérifie ensuite les passages importants sur la page originale.")
             }
-            .confirmationDialog(removingTranslation.map { $0 == .french ? String(localized: "Supprimer la traduction en français ?") : String(localized: "Supprimer la traduction en anglais ?") } ?? "",
-                                isPresented: Binding(get: { removingTranslation != nil }, set: { if !$0 { removingTranslation = nil } }),
-                                titleVisibility: .visible) {
+            .appConfirmation(removingTranslation.map { $0 == .french ? String(localized: "Supprimer la traduction en français ?") : String(localized: "Supprimer la traduction en anglais ?") } ?? "",
+                                isPresented: Binding(get: { removingTranslation != nil }, set: { if !$0 { removingTranslation = nil } })) {
                 Button("Supprimer", role: .destructive) {
                     guard let language = removingTranslation else { return }
                     do {
