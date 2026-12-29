@@ -353,6 +353,7 @@ struct ResourceMonitorPanel: View {
                 .foregroundStyle(Atelier.Tint.read.opacity(0.3))
         }
         .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine(); AxisValueLabel() } }
+        .padding(.top, 8) // le chiffre du haut dépasse du graphique : le fondu le coupait en deux
         .frame(width: fillsWidth ? nil : 260, height: 110)
         .frame(maxWidth: fillsWidth ? .infinity : nil)
         // Seul le graphique est atténué : 50 %, avec un fondu vers son bord extérieur.

@@ -158,6 +158,7 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
             String(localized: "Thèmes clairs : Clair, Sombre ou Comme l'iPad.", bundle: .main),
             String(localized: "Bibliothèque : « Sélectionner » puis « Exporter » enregistre plusieurs documents d'un coup. Un fichier exporté peut se garder dans Fichiers › Kyōkasho › Exports.", bundle: .main),
         ], fixed: [
+            String(localized: "Vitesse : les livres et le dictionnaire s'ouvrent plus vite, et leurs pages se tournent sans attendre.", bundle: .main),
             String(localized: "Lecture des pages : une page que l'IA refusait à chaque essai est relue à une autre taille.", bundle: .main),
             String(localized: "Cahier et cartes : plus de liens ni de code interne collés aux sens.", bundle: .main),
             String(localized: "Cartes de grammaire : ce qui tombe d'un verbe est barré proprement.", bundle: .main),

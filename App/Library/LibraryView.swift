@@ -216,15 +216,17 @@ struct LibraryView: View {
     }
 
     var body: some View {
-        // Hors de `screen` : sa chaîne de fenêtres est à la limite de ce que le compilateur vérifie.
+        // Hors de `screen` : sa chaîne est à la limite de ce que le compilateur vérifie.
         screen
             #if !targetEnvironment(macCatalyst)
             .onReceive(NotificationCenter.default.publisher(for: .introImportRequested)) { _ in showImportOptions = true }
             #endif
-            .modifier(ComicConversionAlerts(comics: convertingComics, sizeText: conversionSizeText, confirming: $showConvertConfirmation) {
-                selecting = false
-                batch = BatchDeletion()
-            })
+            .background {
+                Color.clear.modifier(ComicConversionAlerts(comics: convertingComics, sizeText: conversionSizeText, confirming: $showConvertConfirmation) {
+                    selecting = false
+                    batch = BatchDeletion()
+                })
+            }
             .modifier(ChatWindowLayer())
             .modifier(HomeLaunch())
             .modifier(CacheCleaning())
@@ -327,50 +329,8 @@ struct LibraryView: View {
                 ImportBanner(progress: progress, cancel: { model.cancelConversion() }).padding(.bottom, 28)
             }
         }
-        .appSheet(isPresented: $showImportOptions, size: .compact) {
-            ImportOptionsView(onImport: { urls, language in model.importFiles(urls, language: language) },
-                              onPackage: { url in openPackage(url) })
-                .preferredColorScheme(Theme.current.colorScheme)
-        }
-        .appAlert("Remplacer « \(pendingPackage?.contents.manifest.title ?? "") » ?",
-               isPresented: Binding(get: { pendingPackage?.exists == true }, set: { if !$0, let p = pendingPackage { model.discardPackage(p); pendingPackage = nil } })) {
-            Button("Annuler", role: .cancel) {}
-            Button("Remplacer", role: .destructive) { if let p = pendingPackage { install(p, replacing: true) } }
-        } message: {
-            Text("Ce document est déjà dans ta bibliothèque. Sa version actuelle (notes, OCR, lectures IA…) sera d'abord enregistrée dans Fichiers → Kyōkasho → Paquets de sécurité, puis remplacée par celle du paquet. Les pages retirées ne pourront plus être remises.")
-        }
-        .appAlert("Paquet Kyōkasho", isPresented: Binding(get: { packageMessage != nil }, set: { if !$0 { packageMessage = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(packageMessage ?? "") }
-        .appSheet(item: $analyzing) { document in
-            DocumentAnalysisSheet(document: document, setEngine: { [model] in await model.setOCREngine(document.id, $0) })
-                .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .appSheet(isPresented: $showMerge) {
-            PDFMergeView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .appSheet(isPresented: $showImagesToPDF) {
-            ImagesToPDFView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-        }
-        // Fermeture des Réglages : la palette ou le style choisis s'appliquent à toute l'app (reconstruction).
-        .appSheet(isPresented: $showSettings, size: .wide, onDismiss: { themes.applyAppearance() }) {
-            SettingsView().environmentObject(themes).environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .appSheet(isPresented: $showDrive) {
-            DriveBrowserView().environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .appScreen(isPresented: $showDictionary, onDismiss: openVisitedPage) {
-            NavigationStack {
-                DictionarySearchView(dictionary: model.dictionary, added: model.review.keys, books: shelf) { term in
-                    model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
-                                     dictionary: model.dictionary)
-                }
-                    .navigationTitle("Mes mots")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showDictionary = false } } }
-            }
-            .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
+        .background { homeWindows }
+        .background { bookWindows }
         // Pastille des notes relue au retour sur l'accueil (une échéance a pu passer, une note a pu être supprimée),
         // au retour dans l'app (changement de jour) et quand la corbeille change (revue DeepSeek F4).
         .onAppear { model.refreshNotesToReview() }
@@ -398,34 +358,6 @@ struct LibraryView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             model.refreshNotesToReview()
         }
-        .appScreen(isPresented: $showLexicon, onDismiss: openVisitedPage) {
-            LexiconView(dictionary: model.dictionary, shelf: shelf) { term in
-                model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
-                                 dictionary: model.dictionary)
-            }
-            .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .appScreen(isPresented: $showTranslator, onDismiss: openVisitedPage) {
-            TranslatorView(dictionary: model.dictionary, shelf: shelf) { term in
-                model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
-                                 dictionary: model.dictionary)
-            }
-            .environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .appScreen(isPresented: $showStudy, onDismiss: {
-            if let next = nextReview {
-                nextReview = nil
-                reviewing = next
-            } else { openVisitedPage() }
-        }) {
-            StudyView(onReview: { nextReview = $0 ? .grammar : .study; showStudy = false }, onOpenPage: { documentId, page in
-                CardTrip.shared.start(documentId: documentId, page: page, from: .study)
-                showStudy = false
-            }, onAddCard: { term in
-                model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil, dictionary: model.dictionary)
-            })
-            .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
         // Fenêtre posée sur l'accueil, pas une page plein écran (recette iPad 1.5.1, point 5.1) : l'accueil reste visible
         // autour, sous un voile ; toucher le voile ou « OK » referme.
         .overlay {
@@ -449,104 +381,191 @@ struct LibraryView: View {
             }
         }
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.9), value: showDashboard)
-        .appAlert("Renommer", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("Titre", text: $newTitle)
-            Button("Annuler", role: .cancel) {}
-            Button("Renommer") {
-                // Fiche relue maintenant : `rename` l'enregistre entière, réglages compris.
-                if let id = renaming?.id, let document = model.documents.first(where: { $0.id == id }) { model.rename(document, to: newTitle) }
-            }
-        }
-        .appScreen(item: $reviewing, onDismiss: {
-            review.refresh()
-            #if os(iOS) && !targetEnvironment(macCatalyst)
-            if let id = CardTrip.shared.trip?.documentId { model.openDocumentId = id } else if CardTrip.shared.reopensStudy {
-                CardTrip.shared.reopensStudy = false
-                showStudy = true
-            }
-            #endif
-        }) { kind in
-            ReviewScreen(grammarOnly: kind == .grammar, isFromStudy: kind != .all).environmentObject(model).environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
-        }
         .onAppear { review.refresh(); takeIncomingPackage(); RetiredModelCleanup.run() }
         // Un manuel arrive déjà analysé par le Mac : ses leçons sont prêtes sans ouvrir « Étudier ».
         .task { await StudyLibrary.shared.load() }
         .onChange(of: model.documents.map(\.id)) { _ in Task { await StudyLibrary.shared.refresh(model, onlyNew: true) } }
         .onChange(of: model.incomingPackage) { _ in takeIncomingPackage() }
-        .appSheet(item: $addingPages) { document in
-            AddPagesView(document: document).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .appSheet(item: $editingPages) { target in
-            RemovePagesView(target: target).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-        }
         .onReceive(model.$pageEditRequest) { request in
             guard let request, let document = model.documents.first(where: { $0.id == request.documentId }) else { return }
             model.pageEditRequest = nil
             // Le lecteur (plein écran) finit de se fermer avant d'ouvrir la fenêtre.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { editingPages = PageEditTarget(document: document, page: request.page) }
         }
-        // Export Anki demandé depuis l'écran des cartes : la feuille d'export s'ouvre à la fermeture de celui-ci
-        // (`onDismiss`, revue DeepSeek n°12), sans délai arbitraire.
-        .appSheet(item: $cardsDocument, onDismiss: {
-            if let exportAfterCards { exporting = exportAfterCards }
-            exportAfterCards = nil
-        }) { document in
-            DocumentCardsView(document: document) {
-                exportAfterCards = document
-                cardsDocument = nil
+    }
+
+    /// Fenêtres et écrans ouverts depuis l'accueil. Posés sur un fond vide, pas sur la page : enchaînés sur elle, ils faisaient recalculer
+    /// toute sa mise en page à chaque mise à jour, même fermés (0,58 s au lieu de 0,12 s, mesuré le 29/12/2026).
+    private var homeWindows: some View {
+        Color.clear
+            .appSheet(isPresented: $showImportOptions, size: .compact) {
+                ImportOptionsView(onImport: { urls, language in model.importFiles(urls, language: language) },
+                                  onPackage: { url in openPackage(url) })
+                    .preferredColorScheme(Theme.current.colorScheme)
             }
-            .environmentObject(model).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .appSheet(item: $exporting) { document in
-            DocumentExportSheet(document: document)
+            .appAlert("Remplacer « \(pendingPackage?.contents.manifest.title ?? "") » ?",
+                   isPresented: Binding(get: { pendingPackage?.exists == true }, set: { if !$0, let p = pendingPackage { model.discardPackage(p); pendingPackage = nil } })) {
+                Button("Annuler", role: .cancel) {}
+                Button("Remplacer", role: .destructive) { if let p = pendingPackage { install(p, replacing: true) } }
+            } message: {
+                Text("Ce document est déjà dans ta bibliothèque. Sa version actuelle (notes, OCR, lectures IA…) sera d'abord enregistrée dans Fichiers → Kyōkasho → Paquets de sécurité, puis remplacée par celle du paquet. Les pages retirées ne pourront plus être remises.")
+            }
+            .appAlert("Paquet Kyōkasho", isPresented: Binding(get: { packageMessage != nil }, set: { if !$0 { packageMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(packageMessage ?? "") }
+            .appSheet(isPresented: $showMerge) {
+                PDFMergeView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appSheet(isPresented: $showImagesToPDF) {
+                ImagesToPDFView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
+            }
+            // Fermeture des Réglages : la palette ou le style choisis s'appliquent à toute l'app (reconstruction).
+            .appSheet(isPresented: $showSettings, size: .wide, onDismiss: { themes.applyAppearance() }) {
+                SettingsView().environmentObject(themes).environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appSheet(isPresented: $showDrive) {
+                DriveBrowserView().environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appScreen(isPresented: $showDictionary, onDismiss: openVisitedPage) {
+                NavigationStack {
+                    DictionarySearchView(dictionary: model.dictionary, added: model.review.keys, books: shelf) { term in
+                        model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
+                                         dictionary: model.dictionary)
+                    }
+                        .navigationTitle("Mes mots")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showDictionary = false } } }
+                }
+                .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appScreen(isPresented: $showLexicon, onDismiss: openVisitedPage) {
+                LexiconView(dictionary: model.dictionary, shelf: shelf) { term in
+                    model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
+                                     dictionary: model.dictionary)
+                }
+                .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appScreen(isPresented: $showTranslator, onDismiss: openVisitedPage) {
+                TranslatorView(dictionary: model.dictionary, shelf: shelf) { term in
+                    model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
+                                     dictionary: model.dictionary)
+                }
+                .environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appScreen(isPresented: $showStudy, onDismiss: {
+                if let next = nextReview {
+                    nextReview = nil
+                    reviewing = next
+                } else { openVisitedPage() }
+            }) {
+                StudyView(onReview: { nextReview = $0 ? .grammar : .study; showStudy = false }, onOpenPage: { documentId, page in
+                    CardTrip.shared.start(documentId: documentId, page: page, from: .study)
+                    showStudy = false
+                }, onAddCard: { term in
+                    model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil, dictionary: model.dictionary)
+                })
+                .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appScreen(item: $reviewing, onDismiss: {
+                review.refresh()
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                if let id = CardTrip.shared.trip?.documentId { model.openDocumentId = id } else if CardTrip.shared.reopensStudy {
+                    CardTrip.shared.reopensStudy = false
+                    showStudy = true
+                }
+                #endif
+            }) { kind in
+                ReviewScreen(grammarOnly: kind == .grammar, isFromStudy: kind != .all).environmentObject(model).environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appSheet(isPresented: $showTrash) { TrashView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme) }
+    }
+
+    /// Fenêtres d'un livre ou d'une sélection de livres ; même raison que `homeWindows`.
+    private var bookWindows: some View {
+        Color.clear
+            .appSheet(item: $analyzing) { document in
+                DocumentAnalysisSheet(document: document, setEngine: { [model] in await model.setOCREngine(document.id, $0) })
+                    .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appAlert("Renommer", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField("Titre", text: $newTitle)
+                Button("Annuler", role: .cancel) {}
+                Button("Renommer") {
+                    // Fiche relue maintenant : `rename` l'enregistre entière, réglages compris.
+                    if let id = renaming?.id, let document = model.documents.first(where: { $0.id == id }) { model.rename(document, to: newTitle) }
+                }
+            }
+            .appSheet(item: $addingPages) { document in
+                AddPagesView(document: document).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appSheet(item: $editingPages) { target in
+                RemovePagesView(target: target).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
+            }
+            // Export Anki demandé depuis l'écran des cartes : la feuille d'export s'ouvre à la fermeture de celui-ci
+            // (`onDismiss`, revue DeepSeek n°12), sans délai arbitraire.
+            .appSheet(item: $cardsDocument, onDismiss: {
+                if let exportAfterCards { exporting = exportAfterCards }
+                exportAfterCards = nil
+            }) { document in
+                DocumentCardsView(document: document) {
+                    exportAfterCards = document
+                    cardsDocument = nil
+                }
                 .environmentObject(model).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .appSheet(item: $exportingBatch) { batch in
-            BatchExportSheet(documents: batch.documents, skipped: batch.skipped)
-                .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .appSheet(item: $exportingOvis) { document in
-            OvisReadingExportSheet(document: document).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .appAlert("Où est la page 1 ?", isPresented: Binding(get: { settingPageOne != nil },
-                                                           set: { if !$0 { settingPageOne = nil } })) {
-            TextField("Page du PDF", text: $pageOneText).keyboardType(.numberPad)
-            Button("Annuler", role: .cancel) {}
-            Button("OK") {
-                if let settingPageOne, let n = Int(pageOneText) { model.setFirstPage(settingPageOne, pdfPage: n) }
             }
-        } message: {
-            Text("Numéro de la page du fichier PDF où ton manuel imprime « 1 ». Plus simple : ouvre le livre sur cette page, puis menu « … » → Cette page → « Cette page est la page 1 ».")
-        }
-        // Double confirmation de la suppression multiple : rien n'est effacé avant « Effacer » (`BatchDeletion`).
-        .appAlert("Supprimer \(batch.selected.count) document\(batch.selected.count > 1 ? "s" : "") ?", isPresented: $showBatchFirst) {
-            Button("Annuler", role: .cancel) { batch.cancel() }
-            Button("Continuer", role: .destructive) {
-                batch.confirmFirst()
-                // La première alerte doit finir de se fermer, sinon iOS ignore la seconde.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showBatchSecond = batch.step == .secondConfirmation }
+            .appSheet(item: $exporting) { document in
+                DocumentExportSheet(document: document)
+                    .environmentObject(model).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
             }
-        } message: {
-            Text(batchTitles)
-        }
-        .appAlert("Mettre à la corbeille ?", isPresented: $showBatchSecond) {
-            Button("Annuler", role: .cancel) { batch.cancel() }
-            Button("Mettre \(batch.selected.count) à la corbeille", role: .destructive) {
-                let ids = batch.confirmSecond(existing: Set(model.documents.map(\.id)))
-                for document in model.documents where ids.contains(document.id) { model.moveToTrash(document) }
-                selecting = false
+            .appSheet(item: $exportingBatch) { batch in
+                BatchExportSheet(documents: batch.documents, skipped: batch.skipped)
+                    .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
             }
-        } message: {
-            Text("Ces \(batch.selected.count) documents quittent la bibliothèque, avec tout ce qu'ils contiennent. Ils restent 30 jours dans la Corbeille, d'où on peut les restaurer.")
-        }
-        .appAlert("Mettre « \(deleting?.title ?? "") » à la corbeille ?",
-               isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-            Button("Annuler", role: .cancel) {}
-            Button("Mettre à la corbeille", role: .destructive) { if let deleting { model.moveToTrash(deleting) } }
-        } message: {
-            Text("Il quitte la bibliothèque mais garde son PDF, ses notes, surlignages, dessins et son texte OCR. Restaurable pendant 30 jours depuis la Corbeille.")
-        }
-        .appSheet(isPresented: $showTrash) { TrashView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme) }
+            .appSheet(item: $exportingOvis) { document in
+                OvisReadingExportSheet(document: document).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appAlert("Où est la page 1 ?", isPresented: Binding(get: { settingPageOne != nil },
+                                                               set: { if !$0 { settingPageOne = nil } })) {
+                TextField("Page du PDF", text: $pageOneText).keyboardType(.numberPad)
+                Button("Annuler", role: .cancel) {}
+                Button("OK") {
+                    if let settingPageOne, let n = Int(pageOneText) { model.setFirstPage(settingPageOne, pdfPage: n) }
+                }
+            } message: {
+                Text("Numéro de la page du fichier PDF où ton manuel imprime « 1 ». Plus simple : ouvre le livre sur cette page, puis menu « … » → Cette page → « Cette page est la page 1 ».")
+            }
+            // Double confirmation de la suppression multiple : rien n'est effacé avant « Effacer » (`BatchDeletion`).
+            .appAlert("Supprimer \(batch.selected.count) document\(batch.selected.count > 1 ? "s" : "") ?", isPresented: $showBatchFirst) {
+                Button("Annuler", role: .cancel) { batch.cancel() }
+                Button("Continuer", role: .destructive) {
+                    batch.confirmFirst()
+                    // La première alerte doit finir de se fermer, sinon iOS ignore la seconde.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showBatchSecond = batch.step == .secondConfirmation }
+                }
+            } message: {
+                Text(batchTitles)
+            }
+            .appAlert("Mettre à la corbeille ?", isPresented: $showBatchSecond) {
+                Button("Annuler", role: .cancel) { batch.cancel() }
+                Button("Mettre \(batch.selected.count) à la corbeille", role: .destructive) {
+                    let ids = batch.confirmSecond(existing: Set(model.documents.map(\.id)))
+                    for document in model.documents where ids.contains(document.id) { model.moveToTrash(document) }
+                    selecting = false
+                }
+            } message: {
+                if batch.selected.count == 1 {
+                    Text("Il quitte la bibliothèque mais garde son PDF, ses notes, surlignages, dessins et son texte OCR. Restaurable pendant 30 jours depuis la Corbeille.")
+                } else {
+                    Text("Ces \(batch.selected.count) documents quittent la bibliothèque, avec tout ce qu'ils contiennent. Ils restent 30 jours dans la Corbeille, d'où on peut les restaurer.")
+                }
+            }
+            .appAlert("Mettre « \(deleting?.title ?? "") » à la corbeille ?",
+                   isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+                Button("Annuler", role: .cancel) {}
+                Button("Mettre à la corbeille", role: .destructive) { if let deleting { model.moveToTrash(deleting) } }
+            } message: {
+                Text("Il quitte la bibliothèque mais garde son PDF, ses notes, surlignages, dessins et son texte OCR. Restaurable pendant 30 jours depuis la Corbeille.")
+            }
     }
 
     /// Accueil illustré du thème affiché, si la fenêtre est assez large et les motifs actifs.

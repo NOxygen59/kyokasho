@@ -33,6 +33,14 @@ class RedrawWiringTests(unittest.TestCase):
         self.assertIn("if !closer.isShown { closed() }", text)
         self.assertIn("guard closer.isOwed else { return }", text)
 
+    def test_home_windows_stay_off_the_page(self):
+        # Une fenêtre enchaînée sur la page fait recalculer toute sa mise en page, même fermée.
+        text = code("Library/LibraryView.swift")
+        screen = text[text.index("private var screen: some View"):text.index("private var homeWindows: some View")]
+        self.assertIn(".background { homeWindows }", screen)
+        self.assertIn(".background { bookWindows }", screen)
+        self.assertNotRegex(screen, r"\.app(Sheet|Alert|Screen|Confirmation|Popover)\(")
+
 
 if __name__ == "__main__":
     unittest.main()

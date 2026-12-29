@@ -17,7 +17,8 @@ REVIEW_MODEL = ROOT / "App/Review/ReviewModel.swift"
 
 # Empreinte SHA-256 du contenu relu (revue `REVUES/DIAG/R2-CODEX-E3T4-*.md`).
 # Accord de NOxygen59 du 25/12/2026 (« Oui, les quatre ») : second toucher pendant l'ajout, carte jamais créée.
-REVIEW_MODEL_SHA256 = "fc2cdfd40e44328034895c54588b4b480e1bd65c7ecaab1433821c6352b93f1c"
+# Accord de NOxygen59 du 29/12/2026 (« et oui tu peux modifier ») : des cartes déjà connues ne sont plus annoncées.
+REVIEW_MODEL_SHA256 = "3a163fe1096947b7ccef7442ed089b06794c9004fbcf315090c848d0bdf30e8b"
 
 
 class DiagnosticReviewFrozenTests(unittest.TestCase):

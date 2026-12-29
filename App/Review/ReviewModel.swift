@@ -66,7 +66,8 @@ final class ReviewModel: ObservableObject {
     /// Met à jour `keys` pour une liste de mots affichés dans le dictionnaire.
     func loadKeys(_ candidates: [String]) {
         let found = ReviewStoreReads.existingKeys(store, candidates) // E3 site 6
-        keys.formUnion(found)
+        // Annoncer des cartes déjà connues redessinait l'accueil à chaque page du Dictionnaire tournée.
+        if !keys.isSuperset(of: found) { keys.formUnion(found) }
     }
 
     /// Carte supprimée : le mot redevient ajoutable (＋).

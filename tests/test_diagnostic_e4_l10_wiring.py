@@ -37,6 +37,17 @@ WINDOW_NAMES = (
      '                                            titleVisibility: .visible) {'),
     (".appAlert(", ".alert("), (".systemSheet(", ".sheet("), (".appDismissDisabled(", ".interactiveDismissDisabled("),
 )
+# Vitesse (accord de NOxygen59 du 29/12/2026, « et oui tu peux modifier ») : `AppModel` n'annonce que ce qui change. Même principe.
+QUIET_ANNOUNCES = (
+    ("                // Cette liste arrive à chaque page tournée (position enregistrée) : n'annoncer que ce qui change, sinon l'accueil, caché\n"
+     "                // derrière le livre, se redessine en entier (mesuré le 29/12/2026).\n"
+     "                let trashed = all.filter { self.trash.contains($0.id) }\n"
+     "                if trashed != self.trashedDocuments { self.trashedDocuments = trashed }\n",
+     "                self.trashedDocuments = all.filter { self.trash.contains($0.id) }\n"),
+    ("                var tabs = self.tabs\n                tabs.keep(only: Set(list.map(\\.id)))\n"
+     "                if tabs != self.tabs { self.tabs = tabs }\n",
+     "                self.tabs.keep(only: Set(list.map(\\.id)))\n"),
+)
 BASE_PAGESHIFT = "5e0d6d20494c2b0e46bc6ed62a57c66803f6efb39d5dde2cfc83473c9c570219"
 BASE_PENDING = "9458526ebb0234b48262b6658bfa6a8805b402f1b9f015ba0c77ec48cef0bc0b"
 
@@ -162,7 +173,7 @@ class DiagnosticE4L10WiringTests(unittest.TestCase):
     def test_frozen_callers_and_pending_unchanged(self):
         for name, digest in FROZEN_CALLERS.items():
             content = raw(ROOT / name)
-            for now, then in WINDOW_NAMES:
+            for now, then in WINDOW_NAMES + QUIET_ANNOUNCES:
                 content = content.replace(now, then)
             self.assertEqual(hashlib.sha256(content.encode()).hexdigest(), digest, name)
         text = raw(PAGESHIFT)
