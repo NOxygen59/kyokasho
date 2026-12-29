@@ -194,4 +194,21 @@ Fiche et rapport de plantage hors dépôt : `recettes/RECETTE-IPAD-1.3.2-72.md`,
 
 Les notes locales de `patchs-en-attente` emploient déjà RET-052, 053, 056 et 057 sur des branches non publiées : numérotation reprise à RET-060.
 
-Prochain identifiant libre : **RET-065**.
+### Recette du 13/12/2026 — 1.7.0 (131)
+
+17 points sur 17 réussis. Remarques codées sur `claude/retours-1.7.0`, à recetter :
+
+| ID | Type | Retour (résumé) |
+|---|---|---|
+| RET-065 | Ergonomie (export) | Taper le numéro de page au lieu d'appuyer sur + et − |
+| RET-066 | Bug (chat) | Défilement saccadé pendant une longue réflexion |
+| RET-067 | Bug (chat) | Réponse coupée après une longue réflexion, sans avis |
+| RET-068 | Fonction (chat) | Choisir la réflexion avant d'envoyer |
+| RET-069 | Bug (chat) | « Relancer la réponse » gris quand il n'y a que la réflexion |
+| RET-070 | Ergonomie (conversations) | Couvertures de l'accueil ; liste dans l'app, plus en feuille iOS |
+| RET-071 | Bug (boucles) | Pendant une relance, un livre pouvait s'ouvrir et la fenêtre disparaissait |
+| RET-072 | Fonction (boucles) | Fiabilité liée aux boucles, historique, date de la dernière vérification |
+| RET-073 | Ergonomie (boucles) | Résultat gardé, plus de recherche à chaque ouverture |
+| RET-074 | Fonction (boucles) | Écarter une page signalée à tort, et pouvoir la remettre |
+
+Prochain identifiant libre : **RET-075**.

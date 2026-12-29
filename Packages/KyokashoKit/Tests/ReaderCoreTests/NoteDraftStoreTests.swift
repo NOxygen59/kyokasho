@@ -66,6 +66,19 @@ final class NoteDraftStoreTests: XCTestCase {
         XCTAssertEqual(NoteDraftStore(folder: folder).drafts(documentId: "doc"), [0: "nouveau"])
     }
 
+    /// Relecture finale de a371168 : une clé abîmée faisait partir les textes intacts sans copie au remplacement d'un livre.
+    func testSafetyCopyKeepsTheIntactTextsOfADamagedFile() throws {
+        let store = NoteDraftStore(folder: folder), safety = folder.appendingPathComponent("securite")
+        try FileManager.default.createDirectory(at: safety, withIntermediateDirectories: true)
+        try store.copyFile(documentId: "absent", to: safety)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: safety.path), [])
+        let damaged = Data(#"{"version":1,"pages":{"3":"intact","p":"x"}}"#.utf8)
+        try damaged.write(to: store.url(documentId: "doc"))
+        XCTAssertEqual(try store.checkedDrafts(documentId: "doc"), [:])
+        try store.copyFile(documentId: "doc", to: safety)
+        XCTAssertEqual(try Data(contentsOf: safety.appendingPathComponent("doc.json")), damaged)
+    }
+
     /// RET-051 : un avertissement par brouillon non ajouté, dans l'ordre des pages.
     func testPendingPagesListsEveryNonBlankDraftInPageOrder() {
         XCTAssertEqual(NoteDraftStore.pendingPages([12: "b", 3: "a", 7: "  \n"]), [3, 12])

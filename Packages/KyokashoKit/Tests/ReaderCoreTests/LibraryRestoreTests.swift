@@ -106,6 +106,30 @@ final class LibraryRestoreTests: XCTestCase {
         }
     }
 
+    /// Panne juste après la mise de côté : l'app bloquée recrée `Kyokasho/Bench`, vide. La restauration reprend quand même ;
+    /// au moindre fichier, elle s'arrête et ne touche à rien.
+    func testEmptyFoldersRecreatedByTheBlockedAppDoNotBlockForever() throws {
+        for (index, file) in [nil, "Bench/.essai"].enumerated() {
+            let support = root.appendingPathComponent("support-vide-\(index)"), analysis = support.appendingPathComponent("Analysis")
+            _ = try prepare(support)
+            LibraryRestore.checkpoint = { if $0 == "aside.kyokasho" { throw CocoaError(.fileWriteUnknown) } }
+            var prefs: [String: Any]?
+            XCTAssertThrowsError(try LibraryRestore.apply(support: support, analysis: analysis) { prefs = $0 })
+            LibraryRestore.checkpoint = nil
+            let live = support.appendingPathComponent("Kyokasho")
+            try FileManager.default.createDirectory(at: live.appendingPathComponent("Bench"), withIntermediateDirectories: true)
+            if let file {
+                try Data("x".utf8).write(to: live.appendingPathComponent(file))
+                XCTAssertThrowsError(try LibraryRestore.apply(support: support, analysis: analysis) { prefs = $0 })
+                XCTAssertTrue(FileManager.default.fileExists(atPath: live.appendingPathComponent(file).path))
+                XCTAssertNotNil(try LibraryRestore.pending(support: support))
+            } else {
+                try LibraryRestore.apply(support: support, analysis: analysis) { prefs = $0 }
+                XCTAssertEqual(try state(support, prefs: prefs), expected)
+            }
+        }
+    }
+
     /// Revue Codex de e777c68 : un marqueur illisible arrête tout, il n'est jamais pris pour « rien à restaurer ».
     func testUnreadableMarkerStopsInsteadOfOpeningAnIncompleteLibrary() throws {
         let support = root.appendingPathComponent("support")

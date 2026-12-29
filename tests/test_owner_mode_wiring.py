@@ -17,12 +17,12 @@ class OwnerModeWiringTests(unittest.TestCase):
 
     def test_stats_card_counts_taps_then_decides(self):
         library = self.read("Library/LibraryView.swift")
-        self.assertIn("Button { statsTapped() } label: { statsCardBody }", library)  # ancienne carte ou « Aujourd'hui » (refonte)
-        self.assertIn("if newLayout { newStatsCardContent } else { statsCardContent }", library)
+        self.assertIn("Button { statsTapped() } label: { statsCardContent }", library)  # carte « Aujourd'hui » (refonte)
         self.assertIn("case .single: showDashboard = true", library)
         self.assertIn("case .toggleOwnerMode:\n                OwnerMode.toggle()", library)
         # Revue D-07 : portrait (bouton « Tableau de bord ») et retour visuel sans vibreur.
-        self.assertIn('CapsuleButton(icon: dashboardIcon, label: String(localized: "Tableau de bord")) { statsTapped() }', library)
+        self.assertIn("dashboardIcon: dashboardIcon,", library)
+        self.assertIn("dashboard: { statsTapped() }, dashboardGone: { cancelStatsBurst() }", library)
         self.assertIn('"lock.open.fill"', library)
 
     def test_every_chat_entry_is_hidden_while_locked(self):
@@ -32,15 +32,15 @@ class OwnerModeWiringTests(unittest.TestCase):
         self.assertIn(".onChange(of: ownerUnlocked) { _ in normalizeTab() }", study)
         settings = self.read("Settings/SettingsView.swift")
         self.assertIn("if ownerUnlocked {\n                LocalModelsSection()\n                Section {\n                    NavigationLink { AIChatSettingsView() }", settings)
-        self.assertIn(".filter { ownerUnlocked || $0.id != ModelSpec.qwen35chat4b.id }", settings)
+        # 17/12/2026 : Qwen3.5 traduit aussi, sa page et son téléchargement sont visibles ; seul son chat reste caché.
+        self.assertIn(".hymt3, .qwen35chat4b,", settings)
         models = self.read("Settings/AIModelViews.swift")
         self.assertIn("if ownerUnlocked, chats {", models)
         # Recette 1.5.8 (3.3) : un modèle importé a sa page et son lien de chat, mode propriétaire ouvert.
         self.assertIn("|| LocalModels.isLocal(spec.id) }", models)
         self.assertIn("(ownerUnlocked ? LocalModels.specs() : [])", self.read("Settings/SettingsView.swift"))
-        self.assertIn('if ownerUnlocked { row(.qwen35chat4b', self.read("Settings/OCRModelsView.swift"))
         for path in ["Library/LibraryView.swift", "Study/StudyPanel.swift", "Settings/SettingsView.swift",
-                     "Settings/AIModelViews.swift", "Settings/OCRModelsView.swift"]:
+                     "Settings/AIModelViews.swift"]:
             self.assertIn(KEY, self.read(path), path)
 
 

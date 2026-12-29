@@ -50,7 +50,6 @@ Copyright (C) 2024-2026 Yomitan Authors, (C) 2020-2022 Yomichan Authors. https:/
 |---|---|---|---|
 | ONNX Runtime (onnxruntime-swift-package-manager 1.24.2, via le miroir `NOxygen59/onnxruntime-swift-package-manager` depuis le retrait du dépôt de Microsoft en 11/2026 ; binaires originaux, mêmes empreintes) | Microsoft | MIT | Exécution des modèles OCR sur l'iPad |
 | Modèles PP-OCRv5 mobile (det + rec, ONNX) | PaddlePaddle ; conversion RapidAI/RapidOCR | Apache-2.0 | **Téléchargés à la demande**, jamais dans le dépôt |
-| Modèle DE-GAN « binarisation » (poids Keras convertis en ONNX par `tools/degan_to_onnx.py`) | M. A. Souibgui, Y. Kessentini | GPL-3.0 | **Téléchargé à la demande** depuis le dépôt public NOxygen59/kyokasho-models (avec sa licence), jamais dans ce dépôt ; netteté des scans |
 | Modèles de mise en page PP-DocLayout v3 (Apache-2.0, PaddlePaddle) et DocLayout-YOLO DocStructBench (AGPL-3.0, OpenDataLab), versions ONNX de RapidAI/RapidLayout (Apache-2.0) ; pré/post-traitement repris de RapidLayout | PaddlePaddle ; OpenDataLab ; RapidAI | Apache-2.0 / AGPL-3.0 | **Téléchargés à la demande**, jamais dans le dépôt ; texte mis en forme |
 | Dictionnaire `ppocrv5_dict.txt` | PaddlePaddle | Apache-2.0 | Téléchargé avec le modèle |
 | NDLOCR-Lite (modèles DEIM + PARSeq, `NDLmoji.yaml`) | National Diet Library (Japon) | CC-BY-4.0 | **Téléchargés à la demande** ; crédit dans « À propos » |
@@ -59,6 +58,8 @@ Copyright (C) 2024-2026 Yomitan Authors, (C) 2020-2022 Yomichan Authors. https:/
 | `Packages/GLMOCRKit/Sources/GLMOCRKit/GlmOcr.swift`, `QwenVLHelpers.swift` | ml-explore (mlx-swift-lm 2.31.3 / 2.29.3), d'après mlx-vlm (Prince Canuma) | MIT | **Code copié et adapté** (iOS 16) ; Copyright (c) 2024 ml-explore, licence MIT conservée |
 | swift-transformers 1.1.9 | Hugging Face | Apache-2.0 | Tokenizer de GLM-OCR (dépendance de mlx-swift-lm) |
 | Modèle GLM-OCR 4 bits (mlx-community/GLM-OCR-4bit) | Zhipu AI ; conversion mlx-community | MIT | **Téléchargé à la demande**, jamais dans le dépôt |
+| `Packages/GLMOCRKit/Sources/GLMOCRKit/PaddleOCRVL.swift` | mlx-vlm `models/paddleocr_vl` (Prince Canuma), structure reprise de `GlmOcr.swift` de mlx-swift-lm (ml-explore) | MIT | **Code porté** de Python vers Swift ; Copyright © 2025 Prince Canuma, (c) 2024 ml-explore, textes plus bas |
+| `Packages/GLMOCRKit/Sources/GLMOCRKit/PaddleImage.swift` | Pillow 13, `src/libImaging/Resample.c` (redimensionnement bicubique) ; `smart_resize` de mlx-vlm | MIT-CMU ; MIT | **Méthode réécrite** en Swift pour donner les mêmes octets ; textes plus bas |
 
 ## Analyseur japonais (0.8.4)
 
@@ -93,3 +94,84 @@ Copyright (C) 2024-2026 Yomitan Authors, (C) 2020-2022 Yomichan Authors. https:/
 Tirées par mlx-swift-lm et swift-transformers, épinglées dans les `Package.resolved` : **swift-numerics** (Apple,
 Apache-2.0), **swift-asn1** (Apple, Apache-2.0), **swift-syntax** (Apple, Apache-2.0, à la compilation seulement),
 **eventsource** (mattt, MIT). Aucun code copié.
+
+## Textes de licence du portage PaddleOCR-VL
+
+mlx-vlm :
+
+```
+MIT License
+
+Copyright © 2025 Prince Canuma
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+Pillow :
+
+```
+The Python Imaging Library (PIL) is
+
+    Copyright © 1997-2011 by Secret Labs AB
+    Copyright © 1995-2011 by Fredrik Lundh and contributors
+
+Pillow is the friendly PIL fork. It is
+
+    Copyright © 2010 by Jeffrey 'Alex' Clark and contributors
+
+Like PIL, Pillow is licensed under the open source MIT-CMU License:
+
+By obtaining, using, and/or copying this software and/or its associated
+documentation, you agree that you have read, understood, and will comply
+with the following terms and conditions:
+
+Permission to use, copy, modify and distribute this software and its
+documentation for any purpose and without fee is hereby granted,
+provided that the above copyright notice appears in all copies, and that
+both that copyright notice and this permission notice appear in supporting
+documentation, and that the name of Secret Labs AB or the author not be
+used in advertising or publicity pertaining to distribution of the software
+without specific, written prior permission.
+
+SECRET LABS AB AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS
+SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.
+IN NO EVENT SHALL SECRET LABS AB OR THE AUTHOR BE LIABLE FOR ANY SPECIAL,
+INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
+OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+```
+
+## 日本語文型データベース (Nihongo Bunkei Database)
+
+- Prashant Pardeshi et Yuriko Sunakawa, NINJAL, version 2026.01 : <https://doi.org/10.15084/0002000610>
+- Licence : [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Modifications : 586 fiches de l'app sont des sens de cette base **traduits et adaptés en français** par une IA (exemples compris).
+- Usage : ces fiches, le contrôle des autres, dont les remarques ont été reformulées en français, et « Explication officielle »
+  de 826 fiches. L'app contient des extraits : sens, remarques, constructions et trois exemples au plus par construction, sans les
+  lectures ni la mise en forme d'origine. La base n'est pas dans le dépôt : `tools/build_official_grammar.py` la lit au moment de construire l'app.
+
+## KanjiVG
+
+- © 2009-2026 Ulrich Apel, version 20260714 : <https://kanjivg.tagaini.net>, <https://github.com/KanjiVG/kanjivg>
+- Licence : [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+- Usage : ordre des traits et « Fait de » dans la fiche d'un kanji. Le crédit est écrit sous « Fait de », toujours visible.
+- Modifications : l'app contient un extrait (`kanjivg.tsv`) : tracés et premiers composants de 6 431 kanji, sans les variantes
+  d'écriture ni les numéros. **Cet extrait reste sous CC BY-SA 3.0**, comme sa première ligne le dit ; le code qui le lit n'en dépend pas.
+  L'archive n'est pas dans le dépôt : `tools/build_kanji_strokes.py` la lit au moment de construire l'app.

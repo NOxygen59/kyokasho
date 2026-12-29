@@ -66,7 +66,8 @@ final class ReviewModel: ObservableObject {
     /// Met à jour `keys` pour une liste de mots affichés dans le dictionnaire.
     func loadKeys(_ candidates: [String]) {
         let found = ReviewStoreReads.existingKeys(store, candidates) // E3 site 6
-        keys.formUnion(found)
+        // Annoncer des cartes déjà connues redessinait l'accueil à chaque page du Dictionnaire tournée.
+        if !keys.isSuperset(of: found) { keys.formUnion(found) }
     }
 
     /// Carte supprimée : le mot redevient ajoutable (＋).
@@ -85,7 +86,10 @@ final class ReviewModel: ObservableObject {
     func add(_ term: TermResult, sentence: String?, source: String?, image: Data?, documentId: String?, page: Int?,
              dictionary: DictionaryModel) -> String? {
         let key = StudyCard.key(expression: term.expression, reading: term.reading)
-        if keys.contains(key) || pending.contains(key)
+        // Avant les autres contrôles, et sans toucher à `keys` : `addCard` prendrait l'ajout en cours pour un doublon et ne
+        // créerait aucune carte.
+        if pending.contains(key) { return String(localized: "Carte en cours d'ajout…") }
+        if keys.contains(key)
             || ReviewStoreReads.cardExists(store, key: key, step: "cartes_doublon_lecture") { // E3 site 7
             keys.insert(key)
             return String(localized: "Déjà dans tes cartes")

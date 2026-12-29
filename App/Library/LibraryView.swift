@@ -7,7 +7,7 @@ import ReaderCore
 import SwiftUI
 import UIKit
 
-/// Bibliothèque « Atelier » : barre latérale (sources, outils) + planche de documents sur fond
+/// Bibliothèque « Atelier » : barre latérale (sources, dossiers) + planche de documents sur fond
 /// quadrillé. Pensée pour le paysage ; en portrait la barre latérale se replie en haut.
 struct LibraryView: View {
     enum Filter: String, CaseIterable { case all, inProgress, drive }
@@ -20,29 +20,29 @@ struct LibraryView: View {
     @State private var packageMessage: String?
     @State private var showSettings = false
     @State private var showDrive = false
-    @State private var showBench = false
     @State private var showMerge = false
     @State private var showImagesToPDF = false
     // Moniteur ancré à droite, sous « Sélectionner » et « Importer » (recette 1.3.2 (63), point 15).
     @AppStorage(ResourceMonitor.enabledKey) private var monitorEnabled = false
     @AppStorage(ResourceMonitor.shownKey) private var monitorShown = false
     @AppStorage("monitor.detailed") private var monitorDetailed = false
-    /// Nouvelle présentation (PLAN-REFONTE-001, E3). En portrait, la barre compacte reste au-dessus, comme avant.
-    @AppStorage(NewLayout.storageKey) private var newLayoutPreference = NewLayout.defaultEnabled
-    private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showTrash = false
     @State private var analyzing: LibraryDocument?
     @State private var exporting: LibraryDocument?
+    /// Documents choisis avec « Sélectionner », à exporter ensemble.
+    @State private var exportingBatch: ExportBatch?
+    /// P-28 : lectures OvisOCR2 du livre, à côté d'« Exporter… » (venait de Réglages › Diagnostic).
+    @State private var exportingOvis: LibraryDocument?
     @State private var addingPages: LibraryDocument?
     @State private var editingPages: PageEditTarget?
-    @State private var chatDocument: LibraryDocument?
     @State private var showDictionary = false
     /// Catégorie « Lexique » (PLAN-LEX-001, E2) : Livres & Manuels seulement, comme le dictionnaire.
     @State private var showLexicon = false
-    /// Écran « Notes » (PLAN-T4-001, E2).
-    @State private var showNotes = false
-    @State private var noteToOpen: PageComment?
+    @State private var showTranslator = false
+    @State private var showStudy = false
+    /// Séance demandée depuis « Étudier » : ouverte une fois cet écran fermé.
+    @State private var nextReview: Reviewing?
     @State private var showDashboard = false
     /// Mode propriétaire (PLAN-MODLOC-001, E1) : rafale de touchers sur « Temps de lecture ».
     @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
@@ -55,7 +55,9 @@ struct LibraryView: View {
     @EnvironmentObject private var review: ReviewModel
     @EnvironmentObject private var themes: ThemeManager
     @ObservedObject private var readingTime = ReadingTimeTracker.shared
-    @State private var showReview = false
+    /// Séance ouverte : toutes les cartes depuis l'accueil ou depuis « Étudier », ou celles de grammaire seulement.
+    private enum Reviewing: Identifiable { case all, study, grammar; var id: Self { self } }
+    @State private var reviewing: Reviewing?
     @State private var settingPageOne: LibraryDocument?
     @State private var pageOneText = ""
     @State private var newTitle = ""
@@ -70,16 +72,23 @@ struct LibraryView: View {
     /// Espace affiché : Livres & Manuels ou Manga. Simple filtre : il ne réécrit ni document ni progression.
     @AppStorage(LibrarySpace.storageKey) private var space = LibrarySpace.study
     @State private var scrollAnchors: [LibrarySpace: String] = [:]
+    /// Place libre de chaque côté de la grille : marge de l'écran (`Atelier.gap`) et retrait du contenu (6).
+    static let shadowRoom = Atelier.gap + 6
+    /// Place de la grille entière parmi celles des cartes (jamais l'identifiant d'un document).
+    private static let gridPosition = "grid"
     @State private var snapshot: UIView?
-    @AppStorage(PersonalPadLibrary.compactDocumentsKey) private var compactDocuments = true
-    private var usesCompactDocuments: Bool { PersonalPadLibrary.isAvailable && compactDocuments }
+    @AppStorage(ThemeScene.patternsKey) private var patternsEnabled = true
+    /// Accueil illustré : livres retirés de « Reprendre », et liste descendue (les cartes du bas se rangent).
+    @AppStorage(ResumeRow.dismissedKey) private var resumeDismissed = ""
+    /// Non observé ici : le défilement ne redessine que les cartes du bas, jamais toute la page (saccades, recette 1.8.0).
+    @State private var homeScroll = HomeScroll()
+    @AppStorage(ResumeRow.collapsedKey) private var resumeCollapsed = false
+    @AppStorage(HomeDock.reviewCollapsedKey) private var reviewCollapsed = false
+    private static let pagePosition = "page"
     @State private var convertingComics: [LibraryDocument] = []
     @State private var showConvertConfirmation = false
-    /// Dossier ouvert sur l'accueil (PLAN-T5-001, E2) ; `nil` : accueil complet. Remis à `nil` au changement d'espace.
+    /// Dossier ouvert dans son panneau, par-dessus l'accueil ; `nil` : aucun. Remis à `nil` au changement d'espace.
     @State private var openFolderId: String?
-    /// Transition d'entrée et de sortie d'un dossier (recette 1.5.8) : 0 au changement, puis 1 en ressort.
-    @State private var folderProgress: CGFloat = 1
-    @State private var folderEntering = true
     /// Fenêtre « nom du dossier » : création (avec documents à ranger) ou renommage.
     @State private var folderNaming: FolderNaming?
     @State private var folderName = ""
@@ -103,7 +112,7 @@ struct LibraryView: View {
         LibraryFolderLayout.layout(documents: filtered, folders: model.folders, space: space, filtering: isFiltering)
     }
 
-    /// Dossier ouvert, s'il existe encore dans l'espace affiché (supprimé ailleurs : retour à l'accueil complet).
+    /// Dossier ouvert, s'il existe encore dans l'espace affiché (supprimé ailleurs : le panneau se ferme).
     private var currentFolder: LibraryFolder? {
         guard let openFolderId else { return nil }
         return model.folders.folders(in: space.rawValue).first { $0.id == openFolderId }
@@ -114,6 +123,9 @@ struct LibraryView: View {
         guard let currentFolder else { return [] }
         return folderLayout.tiles.first { $0.folder.id == currentFolder.id }?.documents ?? []
     }
+
+    /// Sélection en cours sur l'accueil. Dossier ouvert, elle appartient au panneau : l'accueil dessous ne change pas.
+    private var selectingHome: Bool { selecting && currentFolder == nil }
 
     /// Sections habituelles, pour les seuls documents hors dossier.
     private var sections: [LibrarySections.Section] {
@@ -143,7 +155,7 @@ struct LibraryView: View {
                 .padding(.horizontal, 18).padding(.vertical, 12)
                 .background(Atelier.material(.regularMaterial), in: Capsule())
                 .atelierShapeShadow(Capsule(), opacity: 0.3, radius: 12, y: 4)
-                .padding(.top, 12)
+                .padding(.top, HomeBar.room + 12) // sous la barre commune
                 .transition(.opacity)
         }
     }
@@ -192,23 +204,59 @@ struct LibraryView: View {
                 var text = String(localized: "« \(pending.contents.manifest.title) » importé avec ses notes, OCR, lectures IA, traductions et analyse.")
                 if let safety { text += String(localized: " Ancienne version gardée : Paquets de sécurité/\(safety.deletingLastPathComponent().lastPathComponent).") }
                 if !pending.missingDictionaries.isEmpty {
-                    text += String(localized: " Dictionnaires à télécharger (Réglages → Dictionnaires → Catalogue) : ") + pending.missingDictionaries.joined(separator: ", ") + "."
+                    text += String(localized: " Dictionnaires à télécharger (Réglages → Japonais et révision → Dictionnaires → Catalogue) : ") + pending.missingDictionaries.joined(separator: ", ") + "."
                 }
                 packageMessage = text
             } catch {
+                Diagnostics.failure("paquet_installation", zone: .importation, error: error,
+                                    documentId: pending.contents.manifest.documentId)
                 packageMessage = String(localized: "Import impossible : \(error.localizedDescription)")
             }
         }
     }
 
     var body: some View {
-        // Hors de `screen` : sa chaîne de fenêtres est à la limite de ce que le compilateur vérifie.
+        // Hors de `screen` : sa chaîne est à la limite de ce que le compilateur vérifie.
         screen
-            .modifier(ComicConversionAlerts(comics: convertingComics, sizeText: conversionSizeText, confirming: $showConvertConfirmation) {
-                selecting = false
-                batch = BatchDeletion()
-            })
+            #if !targetEnvironment(macCatalyst)
+            .onReceive(NotificationCenter.default.publisher(for: .introImportRequested)) { _ in showImportOptions = true }
+            #endif
+            .background {
+                Color.clear.modifier(ComicConversionAlerts(comics: convertingComics, sizeText: conversionSizeText, confirming: $showConvertConfirmation) {
+                    selecting = false
+                    batch = BatchDeletion()
+                })
+            }
+            .modifier(ChatWindowLayer())
+            .modifier(HomeLaunch())
+            .modifier(CacheCleaning())
             .overlay(alignment: .top) { noticeBanner }
+            // Ici aussi : une pile de navigation applique le clavier à son contenu malgré la protection posée autour d'elle.
+            .appScreenRoot()
+    }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    @AppStorage("home.session.compact") private var compactSession = true
+    @State private var sessionFits = false
+    // Affiche rose conserve sa reprise sur la planche et la révision latérale.
+    private var offersSession: Bool {
+        themes.effectiveTheme.id != "rose" && sessionFits && space == .study && showsHomeCards && !resumeItems.isEmpty
+    }
+    private var usesSession: Bool { compactSession && offersSession }
+    #else
+    private var usesSession: Bool { false }
+    #endif
+
+    /// Phrases des livres dans les fiches ouvertes d'ici : aller à une page ferme d'abord l'écran qui la montre.
+    private var shelf: BookShelf {
+        BookShelf(app: model) { documentId, page in
+            CardTrip.shared.start(documentId: documentId, page: page, from: .home)
+            (showLexicon, showDictionary, showTranslator) = (false, false, false)
+        }
+    }
+
+    private func openVisitedPage() {
+        if let id = CardTrip.shared.trip?.documentId { model.openDocumentId = id }
     }
 
     private var screen: some View {
@@ -218,88 +266,90 @@ struct LibraryView: View {
                 // Fond dessiné du thème aussi dans la nouvelle présentation (recette 1.6.6 : les fonds des nouveaux
                 // thèmes n'apparaissaient pas, la refonte E3 peignait un fond uni). Coupé par le réglage des motifs.
                 libraryBackdrop
+                // La barre commune a sa place en haut de chaque accueil ; elle est posée par-dessus, la liste passe dessous.
+                let top = max(HomeBar.top - 4, geo.safeAreaInsets.top) + HomeBar.room
                 Group {
-                    if landscape {
-                        HStack(alignment: .top, spacing: Atelier.gap) {
-                            sidebar.frame(width: 248)
-                            main
+                    if let scene = homeScene(width: geo.size.width) {
+                        // Le timbre du bandeau part du bord de l'écran ; le texte reste sous l'heure et les bannières.
+                        let side = ThemeScene.sideWidth(geo.size.width)
+                        HStack(alignment: .top, spacing: 18) {
+                            main(scene: scene, width: geo.size.width - 40 - (side > 0 ? side + 18 : 0), top: top, hasSide: side > 0)
+                            if side > 0 {
+                                HomeSide(scene: scene, width: side, monitor: monitorVisible).padding(.top, top + 8).padding(.bottom, 34)
+                            }
                         }
-                        .padding(Atelier.gap)
+                        .padding(.horizontal, 20).ignoresSafeArea(.container, edges: [.top, .bottom])
+                    } else if let home = homeLook(width: geo.size.width) {
+                        // Mise en page propre au thème : elle va d'un bord à l'autre, la marge est dans la page.
+                        homePage(home, width: geo.size.width, top: top)
+                    } else if landscape {
+                        HStack(alignment: .top, spacing: Atelier.gap) {
+                            // Au-dessus du panneau compact (110 + marges), qui couvrait la carte « Aujourd'hui ».
+                            sidebar.frame(width: 248).padding(.bottom, usesSession ? 135 : 0)
+                            main(width: geo.size.width - 248 - Atelier.gap * 3)
+                        }
+                        .padding(Atelier.gap).padding(.top, HomeBar.room)
                     } else {
                         VStack(spacing: Atelier.gap) {
                             compactBar
-                            main
+                            main(width: geo.size.width - Atelier.gap * 2)
                         }
-                        .padding(Atelier.gap)
+                        .padding(Atelier.gap).padding(.top, HomeBar.room)
                     }
                 }
-
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                // Accueil complet : une bande sous toute la page pour « Personnaliser », qui ne couvre alors aucune carte.
+                .padding(.bottom, offersSession && !compactSession ? 56 : 0)
+                #endif
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                if offersSession {
+                    let look = homeLook(width: geo.size.width)
+                    SessionPreview(content: sessionContent, width: geo.size.width, skin: look?.skin ?? .current,
+                                   botanical: look == .herbier, compactSession: $compactSession)
+                        .padding(.horizontal, 42).padding(.bottom, compactSession ? 16 : 6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                }
+                #endif
+                HomeBar(content: sessionContent, skin: homeLook(width: geo.size.width)?.skin ?? .current, reviews: review.counts.total)
+                    .padding(.top, max(4, HomeBar.top - geo.safeAreaInsets.top)).frame(maxHeight: .infinity, alignment: .top)
+                folderLayer(home: homeLook(width: geo.size.width), width: geo.size.width, top: top - geo.safeAreaInsets.top)
             }
         }
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .background {
+            GeometryReader { bounds in
+                Color.clear.onAppear { sessionFits = bounds.size.width >= 760 && bounds.size.height >= 620 }
+                    .onChange(of: bounds.size) { sessionFits = $0.width >= 760 && $0.height >= 620 }
+            }
+        }
+        #endif
         .toolbar(.hidden, for: .navigationBar)
         .overlay(alignment: .bottom) {
             if let progress = model.importProgress {
                 ImportBanner(progress: progress, cancel: { model.cancelConversion() }).padding(.bottom, 28)
             }
         }
-        .sheet(isPresented: $showImportOptions) {
-            ImportOptionsView(onImport: { urls, language in model.importFiles(urls, language: language) },
-                              onPackage: { url in openPackage(url) })
-                .preferredColorScheme(Theme.current.colorScheme)
-        }
-        .alert("Remplacer « \(pendingPackage?.contents.manifest.title ?? "") » ?",
-               isPresented: Binding(get: { pendingPackage?.exists == true }, set: { if !$0, let p = pendingPackage { model.discardPackage(p); pendingPackage = nil } })) {
-            Button("Annuler", role: .cancel) {}
-            Button("Remplacer", role: .destructive) { if let p = pendingPackage { install(p, replacing: true) } }
-        } message: {
-            Text("Ce document est déjà dans ta bibliothèque. Sa version actuelle (notes, OCR, lectures IA…) sera d'abord enregistrée dans Fichiers → Kyōkasho → Paquets de sécurité, puis remplacée par celle du paquet.")
-        }
-        .alert("Paquet Kyōkasho", isPresented: Binding(get: { packageMessage != nil }, set: { if !$0 { packageMessage = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(packageMessage ?? "") }
-        .sheet(item: $analyzing) { document in
-            DocumentAnalysisSheet(document: document).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .sheet(isPresented: $showMerge) {
-            PDFMergeView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .sheet(isPresented: $showImagesToPDF) {
-            ImagesToPDFView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-        }
-        // Fermeture des Réglages : la palette ou le style choisis s'appliquent à toute l'app (reconstruction).
-        .sheet(isPresented: $showSettings, onDismiss: { themes.applyAppearance() }) {
-            SettingsView().environmentObject(themes).environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-                .atelierSheet()
-        }
-        .sheet(isPresented: $showDrive) {
-            DriveBrowserView().environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .fullScreenCover(isPresented: $showDictionary) {
-            NavigationStack {
-                DictionarySearchView(dictionary: model.dictionary, added: model.review.keys) { term in
-                    model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
-                                     dictionary: model.dictionary)
-                }
-                    .navigationTitle("Dictionnaire")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showDictionary = false } } }
-            }
-            .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .fullScreenCover(isPresented: $showNotes, onDismiss: {
-            model.refreshNotesToReview()
-            // Le livre s'ouvre une fois l'écran « Notes » refermé (deux plein écran ne s'empilent pas ; revue F9).
-            if let note = noteToOpen { model.open(note) }
-            noteToOpen = nil
-        }) {
-            NotesView { noteToOpen = $0 }
-                .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-        }
+        .background { homeWindows }
+        .background { bookWindows }
         // Pastille des notes relue au retour sur l'accueil (une échéance a pu passer, une note a pu être supprimée),
         // au retour dans l'app (changement de jour) et quand la corbeille change (revue DeepSeek F4).
         .onAppear { model.refreshNotesToReview() }
         .onChange(of: model.openDocumentId) {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            CardTrip.shared.opened($0)
+            if $0 == nil, CardTrip.shared.reopensReview {
+                CardTrip.shared.reopensReview = false
+                reviewing = CardTrip.shared.session?.grammarOnly == true ? .grammar : CardTrip.shared.session?.isFromStudy == true ? .study : .all
+            }
+            if $0 == nil, CardTrip.shared.reopensStudy {
+                CardTrip.shared.reopensStudy = false
+                showStudy = true
+            }
+            #endif
             if $0 == nil {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                if themes.effectiveTheme.id == "sceau" { SceauCollection.shared.advance() }
+                #endif
                 model.refreshNotesToReview()
                 model.noteJump = nil   // jamais une demande de saut pendante au retour sur l'accueil (F2)
             }
@@ -307,18 +357,6 @@ struct LibraryView: View {
         .onChange(of: model.trashedDocuments.count) { _ in model.refreshNotesToReview() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             model.refreshNotesToReview()
-        }
-        .fullScreenCover(isPresented: $showLexicon) {
-            NavigationStack {
-                LexiconView(dictionary: model.dictionary) { term in
-                    model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
-                                     dictionary: model.dictionary)
-                }
-                    .navigationTitle("Lexique")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showLexicon = false } } }
-            }
-            .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
         }
         // Fenêtre posée sur l'accueil, pas une page plein écran (recette iPad 1.5.1, point 5.1) : l'accueil reste visible
         // autour, sous un voile ; toucher le voile ou « OK » referme.
@@ -329,7 +367,7 @@ struct LibraryView: View {
                         .onTapGesture { showDashboard = false }
                         .accessibilityLabel(Text("Fermer le tableau de bord"))
                         .accessibilityAddTraits(.isButton)
-                    DashboardView(onClose: { showDashboard = false })
+                    DashboardView(onClose: { showDashboard = false }, onReview: { showDashboard = false; reviewing = .all })
                         .environmentObject(model).environmentObject(model.review)
                         .frame(maxWidth: 1040, maxHeight: 860)
                         // Coins toujours arrondis, même avec un style à angles droits (demande de NOxygen59, 07/11/2026).
@@ -343,104 +381,290 @@ struct LibraryView: View {
             }
         }
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.9), value: showDashboard)
-        .sheet(isPresented: $showBench) {
-            NavigationStack {
-                BenchView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showBench = false } } }
-            }
-            .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .alert("Renommer", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("Titre", text: $newTitle)
-            Button("Annuler", role: .cancel) {}
-            Button("Renommer") { if let renaming { model.rename(renaming, to: newTitle) } }
-        }
-        .fullScreenCover(isPresented: $showReview, onDismiss: { review.refresh() }) {
-            ReviewScreen().environmentObject(model).environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .onAppear { review.refresh(); takeIncomingPackage() }
+        .onAppear { review.refresh(); takeIncomingPackage(); RetiredModelCleanup.run() }
+        // Un manuel arrive déjà analysé par le Mac : ses leçons sont prêtes sans ouvrir « Étudier ».
+        .task { await StudyLibrary.shared.load() }
+        .onChange(of: model.documents.map(\.id)) { _ in Task { await StudyLibrary.shared.refresh(model, onlyNew: true) } }
         .onChange(of: model.incomingPackage) { _ in takeIncomingPackage() }
-        .sheet(item: $addingPages) { document in
-            AddPagesView(document: document).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .sheet(item: $editingPages) { target in
-            RemovePagesView(target: target).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-        }
         .onReceive(model.$pageEditRequest) { request in
             guard let request, let document = model.documents.first(where: { $0.id == request.documentId }) else { return }
             model.pageEditRequest = nil
             // Le lecteur (plein écran) finit de se fermer avant d'ouvrir la fenêtre.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { editingPages = PageEditTarget(document: document, page: request.page) }
         }
-        .sheet(item: $chatDocument) { document in
-            NavigationStack { QwenChatView(document: document, database: model.database) }
-                .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
-                // Recette iPad 1.5.5 (10.3) : fermé d'un toucher à côté de la feuille, le chat laissait l'accueil
-                // incapable de présenter le lecteur (l'onglet s'ajoutait, le livre ne s'ouvrait pas). Fermé par
-                // « Fermer », tout allait bien : seule cette sortie reste, le modèle est déchargé par `onDisappear`.
-                .interactiveDismissDisabled()
-        }
-        // Export Anki demandé depuis l'écran des cartes : la feuille d'export s'ouvre à la fermeture de celui-ci
-        // (`onDismiss`, revue DeepSeek n°12), sans délai arbitraire.
-        .sheet(item: $cardsDocument, onDismiss: {
-            if let exportAfterCards { exporting = exportAfterCards }
-            exportAfterCards = nil
-        }) { document in
-            DocumentCardsView(document: document) {
-                exportAfterCards = document
-                cardsDocument = nil
+    }
+
+    /// Fenêtres et écrans ouverts depuis l'accueil. Posés sur un fond vide, pas sur la page : enchaînés sur elle, ils faisaient recalculer
+    /// toute sa mise en page à chaque mise à jour, même fermés (0,58 s au lieu de 0,12 s, mesuré le 29/12/2026).
+    private var homeWindows: some View {
+        Color.clear
+            .appSheet(isPresented: $showImportOptions, size: .compact) {
+                ImportOptionsView(onImport: { urls, language in model.importFiles(urls, language: language) },
+                                  onPackage: { url in openPackage(url) })
+                    .preferredColorScheme(Theme.current.colorScheme)
             }
-            .environmentObject(model).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .sheet(item: $exporting) { document in
-            DocumentExportSheet(document: document)
+            .appAlert("Remplacer « \(pendingPackage?.contents.manifest.title ?? "") » ?",
+                   isPresented: Binding(get: { pendingPackage?.exists == true }, set: { if !$0, let p = pendingPackage { model.discardPackage(p); pendingPackage = nil } })) {
+                Button("Annuler", role: .cancel) {}
+                Button("Remplacer", role: .destructive) { if let p = pendingPackage { install(p, replacing: true) } }
+            } message: {
+                Text("Ce document est déjà dans ta bibliothèque. Sa version actuelle (notes, OCR, lectures IA…) sera d'abord enregistrée dans Fichiers → Kyōkasho → Paquets de sécurité, puis remplacée par celle du paquet. Les pages retirées ne pourront plus être remises.")
+            }
+            .appAlert("Paquet Kyōkasho", isPresented: Binding(get: { packageMessage != nil }, set: { if !$0 { packageMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(packageMessage ?? "") }
+            .appSheet(isPresented: $showMerge) {
+                PDFMergeView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appSheet(isPresented: $showImagesToPDF) {
+                ImagesToPDFView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
+            }
+            // Fermeture des Réglages : la palette ou le style choisis s'appliquent à toute l'app (reconstruction).
+            .appSheet(isPresented: $showSettings, size: .wide, onDismiss: { themes.applyAppearance() }) {
+                SettingsView().environmentObject(themes).environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appSheet(isPresented: $showDrive) {
+                DriveBrowserView().environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appScreen(isPresented: $showDictionary, onDismiss: openVisitedPage) {
+                NavigationStack {
+                    DictionarySearchView(dictionary: model.dictionary, added: model.review.keys, books: shelf) { term in
+                        model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
+                                         dictionary: model.dictionary)
+                    }
+                        .navigationTitle("Mes mots")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showDictionary = false } } }
+                }
+                .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appScreen(isPresented: $showLexicon, onDismiss: openVisitedPage) {
+                LexiconView(dictionary: model.dictionary, shelf: shelf) { term in
+                    model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
+                                     dictionary: model.dictionary)
+                }
+                .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appScreen(isPresented: $showTranslator, onDismiss: openVisitedPage) {
+                TranslatorView(dictionary: model.dictionary, shelf: shelf) { term in
+                    model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil,
+                                     dictionary: model.dictionary)
+                }
+                .environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appScreen(isPresented: $showStudy, onDismiss: {
+                if let next = nextReview {
+                    nextReview = nil
+                    reviewing = next
+                } else { openVisitedPage() }
+            }) {
+                StudyView(onReview: { nextReview = $0 ? .grammar : .study; showStudy = false }, onOpenPage: { documentId, page in
+                    CardTrip.shared.start(documentId: documentId, page: page, from: .study)
+                    showStudy = false
+                }, onAddCard: { term in
+                    model.review.add(term, sentence: nil, source: nil, image: nil, documentId: nil, page: nil, dictionary: model.dictionary)
+                })
+                .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appScreen(item: $reviewing, onDismiss: {
+                review.refresh()
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                if let id = CardTrip.shared.trip?.documentId { model.openDocumentId = id } else if CardTrip.shared.reopensStudy {
+                    CardTrip.shared.reopensStudy = false
+                    showStudy = true
+                }
+                #endif
+            }) { kind in
+                ReviewScreen(grammarOnly: kind == .grammar, isFromStudy: kind != .all).environmentObject(model).environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appSheet(isPresented: $showTrash) { TrashView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme) }
+    }
+
+    /// Fenêtres d'un livre ou d'une sélection de livres ; même raison que `homeWindows`.
+    private var bookWindows: some View {
+        Color.clear
+            .appSheet(item: $analyzing) { document in
+                DocumentAnalysisSheet(document: document, setEngine: { [model] in await model.setOCREngine(document.id, $0) })
+                    .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appAlert("Renommer", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField("Titre", text: $newTitle)
+                Button("Annuler", role: .cancel) {}
+                Button("Renommer") {
+                    // Fiche relue maintenant : `rename` l'enregistre entière, réglages compris.
+                    if let id = renaming?.id, let document = model.documents.first(where: { $0.id == id }) { model.rename(document, to: newTitle) }
+                }
+            }
+            .appSheet(item: $addingPages) { document in
+                AddPagesView(document: document).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appSheet(item: $editingPages) { target in
+                RemovePagesView(target: target).environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
+            }
+            // Export Anki demandé depuis l'écran des cartes : la feuille d'export s'ouvre à la fermeture de celui-ci
+            // (`onDismiss`, revue DeepSeek n°12), sans délai arbitraire.
+            .appSheet(item: $cardsDocument, onDismiss: {
+                if let exportAfterCards { exporting = exportAfterCards }
+                exportAfterCards = nil
+            }) { document in
+                DocumentCardsView(document: document) {
+                    exportAfterCards = document
+                    cardsDocument = nil
+                }
                 .environmentObject(model).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
-        }
-        .alert("Où est la page 1 ?", isPresented: Binding(get: { settingPageOne != nil },
-                                                           set: { if !$0 { settingPageOne = nil } })) {
-            TextField("Page du PDF", text: $pageOneText).keyboardType(.numberPad)
-            Button("Annuler", role: .cancel) {}
-            Button("OK") {
-                if let settingPageOne, let n = Int(pageOneText) { model.setFirstPage(settingPageOne, pdfPage: n) }
             }
-        } message: {
-            Text("Numéro de la page du fichier PDF où ton manuel imprime « 1 ». Plus simple : ouvre le livre sur cette page, puis menu ••• → « Cette page est la page 1 ».")
-        }
-        // Double confirmation de la suppression multiple : rien n'est effacé avant « Effacer » (`BatchDeletion`).
-        .alert("Supprimer \(batch.selected.count) document\(batch.selected.count > 1 ? "s" : "") ?", isPresented: $showBatchFirst) {
-            Button("Annuler", role: .cancel) { batch.cancel() }
-            Button("Continuer", role: .destructive) {
-                batch.confirmFirst()
-                // La première alerte doit finir de se fermer, sinon iOS ignore la seconde.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showBatchSecond = batch.step == .secondConfirmation }
+            .appSheet(item: $exporting) { document in
+                DocumentExportSheet(document: document)
+                    .environmentObject(model).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
             }
-        } message: {
-            Text(batchTitles)
-        }
-        .alert("Mettre à la corbeille ?", isPresented: $showBatchSecond) {
-            Button("Annuler", role: .cancel) { batch.cancel() }
-            Button("Mettre \(batch.selected.count) à la corbeille", role: .destructive) {
-                let ids = batch.confirmSecond(existing: Set(model.documents.map(\.id)))
-                for document in model.documents where ids.contains(document.id) { model.moveToTrash(document) }
-                selecting = false
+            .appSheet(item: $exportingBatch) { batch in
+                BatchExportSheet(documents: batch.documents, skipped: batch.skipped)
+                    .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
             }
-        } message: {
-            Text("Ces \(batch.selected.count) documents quittent la bibliothèque, avec tout ce qu'ils contiennent. Ils restent 30 jours dans la Corbeille, d'où on peut les restaurer.")
+            .appSheet(item: $exportingOvis) { document in
+                OvisReadingExportSheet(document: document).preferredColorScheme(Theme.current.colorScheme)
+            }
+            .appAlert("Où est la page 1 ?", isPresented: Binding(get: { settingPageOne != nil },
+                                                               set: { if !$0 { settingPageOne = nil } })) {
+                TextField("Page du PDF", text: $pageOneText).keyboardType(.numberPad)
+                Button("Annuler", role: .cancel) {}
+                Button("OK") {
+                    if let settingPageOne, let n = Int(pageOneText) { model.setFirstPage(settingPageOne, pdfPage: n) }
+                }
+            } message: {
+                Text("Numéro de la page du fichier PDF où ton manuel imprime « 1 ». Plus simple : ouvre le livre sur cette page, puis menu « … » → Cette page → « Cette page est la page 1 ».")
+            }
+            // Double confirmation de la suppression multiple : rien n'est effacé avant « Effacer » (`BatchDeletion`).
+            .appAlert("Supprimer \(batch.selected.count) document\(batch.selected.count > 1 ? "s" : "") ?", isPresented: $showBatchFirst) {
+                Button("Annuler", role: .cancel) { batch.cancel() }
+                Button("Continuer", role: .destructive) {
+                    batch.confirmFirst()
+                    // La première alerte doit finir de se fermer, sinon iOS ignore la seconde.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showBatchSecond = batch.step == .secondConfirmation }
+                }
+            } message: {
+                Text(batchTitles)
+            }
+            .appAlert("Mettre à la corbeille ?", isPresented: $showBatchSecond) {
+                Button("Annuler", role: .cancel) { batch.cancel() }
+                Button("Mettre \(batch.selected.count) à la corbeille", role: .destructive) {
+                    let ids = batch.confirmSecond(existing: Set(model.documents.map(\.id)))
+                    for document in model.documents where ids.contains(document.id) { model.moveToTrash(document) }
+                    selecting = false
+                }
+            } message: {
+                if batch.selected.count == 1 {
+                    Text("Il quitte la bibliothèque mais garde son PDF, ses notes, surlignages, dessins et son texte OCR. Restaurable pendant 30 jours depuis la Corbeille.")
+                } else {
+                    Text("Ces \(batch.selected.count) documents quittent la bibliothèque, avec tout ce qu'ils contiennent. Ils restent 30 jours dans la Corbeille, d'où on peut les restaurer.")
+                }
+            }
+            .appAlert("Mettre « \(deleting?.title ?? "") » à la corbeille ?",
+                   isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+                Button("Annuler", role: .cancel) {}
+                Button("Mettre à la corbeille", role: .destructive) { if let deleting { model.moveToTrash(deleting) } }
+            } message: {
+                Text("Il quitte la bibliothèque mais garde son PDF, ses notes, surlignages, dessins et son texte OCR. Restaurable pendant 30 jours depuis la Corbeille.")
+            }
+    }
+
+    /// Accueil illustré du thème affiché, si la fenêtre est assez large et les motifs actifs.
+    private func homeScene(width: CGFloat) -> ThemeScene? {
+        patternsEnabled && width >= ThemeScene.minimumWidth ? themes.effectiveTheme.scene : nil
+    }
+
+    /// Accueil à mise en page propre du thème affiché, aux mêmes conditions.
+    /// Colonnes et lignes de la grille ; à part, sans quoi le compilateur renonce à vérifier `main`.
+    private static func gridItem(_ home: HomeLook?) -> GridItem {
+        guard let home else { return GridItem(.adaptive(minimum: 180, maximum: 220), spacing: 22) }
+        if home.isList { return GridItem(.flexible(), spacing: 0) }
+        return GridItem(.adaptive(minimum: home.cardWidth, maximum: home.cardMaxWidth), spacing: home.cardGap)
+    }
+
+    /// Cartes par ligne d'un accueil à mise en page propre, pour faire onduler « Azur ».
+    private static func columns(_ home: HomeLook?, width: CGFloat) -> Int {
+        guard let home, !home.isList else { return 1 }
+        return Int((width - 2 * HomeLook.margin + home.cardGap) / (home.cardWidth + home.cardGap))
+    }
+
+    private static func rowSpacing(_ home: HomeLook?) -> CGFloat { home == nil ? 26 : home?.isList == true ? 0 : home?.hasDock == true ? 40 : 14 }
+
+    /// Carte avec son rang dans la section, et son décalage sur la ligne (« Azur »).
+    private func rankedCard(_ document: LibraryDocument, index: Int, home: HomeLook?, columns: Int, folderId: String? = nil) -> some View {
+        documentCard(document, folderId: folderId).environment(\.homeCardIndex, index).offset(y: home?.wave(index, columns: columns) ?? 0)
+    }
+
+    /// Place sous le dernier livre : les cartes fixées en bas (Koï, « Azur ») ne le cachent pas.
+    private func bottomRoom(scene: ThemeScene?, home: HomeLook?, hasSide: Bool) -> CGFloat {
+        // Le panneau compact flotte sur la page : la liste passe derrière et finit au-dessus de lui.
+        if usesSession { return 214 }
+        if scene != nil && showsHomeCards {
+            return HomeDock.height(resume: !resumeItems.isEmpty && !resumeCollapsed, review: space != .manga && !reviewCollapsed) + 58
         }
-        .alert("Mettre « \(deleting?.title ?? "") » à la corbeille ?",
-               isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-            Button("Annuler", role: .cancel) {}
-            Button("Mettre à la corbeille", role: .destructive) { if let deleting { model.moveToTrash(deleting) } }
-        } message: {
-            Text("Il quitte la bibliothèque mais garde son PDF, ses notes, surlignages, dessins et son texte OCR. Restaurable pendant 30 jours depuis la Corbeille.")
+        if let home, home.hasDock, showsHomeCards, !(hasSide && home.dockInSide) { return home.dockHeight + 60 }
+        return scene != nil || home != nil ? 34 : 0
+    }
+
+    /// Accueil à mise en page propre : la colonne fixe du thème s'il en a une, puis la page qui défile.
+    private func homePage(_ home: HomeLook, width: CGFloat, top: CGFloat) -> some View {
+        let side = home.sideWidth(for: width)
+        return HStack(spacing: 0) {
+            if side > 0, !home.sideOnRight { homeSide(home, top: top) }
+            // Largeur imposée : un en-tête trop large poussait la page hors de l'écran (Estampe en portrait).
+            main(home: home, width: width - side, top: top, hasSide: side > 0).padding(.horizontal, HomeLook.margin - 6)
+                .frame(width: width - side)
+            if side > 0, home.sideOnRight { SceauSide(content: homeContent, top: top) }
         }
-        .sheet(isPresented: $showTrash) { TrashView().environmentObject(model).preferredColorScheme(Theme.current.colorScheme) }
+        .environment(\.homeHasSide, side > 0)
+        .environment(\.homeWide, width >= 1180)
+        .ignoresSafeArea(.container, edges: [.top, .bottom])
+        .background { home.backdrop }
+    }
+
+    /// Colonne fixe de gauche du thème.
+    @ViewBuilder
+    private func homeSide(_ home: HomeLook, top: CGFloat) -> some View {
+        switch home {
+        case .tokyo: TokyoSide(content: homeContent, top: top)
+        case .estampe: EstampeSide(content: homeContent, top: top)
+        default: CorbeauSide(content: homeContent, top: top)
+        }
+    }
+
+    @ViewBuilder
+    private func homeHeader(_ home: HomeLook, width: CGFloat, top: CGFloat) -> some View {
+        switch home {
+        case .chrome: ChromeHeader(content: homeContent, width: width, top: top)
+        case .azur: AzurHeader(content: homeContent, width: width, top: top)
+        case .blason: BlasonHeader(content: homeContent, width: width, top: top)
+        case .rose: RoseHeader(content: homeContent, width: width, top: top)
+        case .overdrive: OverdriveHeader(content: homeContent, width: width, top: top)
+        case .corbeau: CorbeauHeader(content: homeContent, width: width, top: top)
+        case .aquarelle: AquarelleHeader(content: homeContent, width: width, top: top)
+        case .tokyo: TokyoHeader(content: homeContent, width: width, top: top)
+        case .sceau: SceauHeader(content: homeContent, width: width, top: top)
+        case .estampe: EstampeHeader(content: homeContent, width: width, top: top)
+        case .herbier: HerbierHeader(content: homeContent, width: width, top: top)
+        case .vermillon: VermillonHeader(content: homeContent, width: width, top: top)
+        }
+    }
+
+    private func homeDock(_ home: HomeLook, width: CGFloat) -> some View {
+        Group {
+            if home == .corbeau { CorbeauDock(content: homeContent, width: width).padding(.horizontal, 6) } else if home == .tokyo { TokyoDock(content: homeContent).padding(.horizontal, 6) } else if home == .sceau { SceauDock(content: homeContent).padding(.horizontal, 6) } else if home == .estampe { EstampeDock(content: homeContent, width: width).padding(.horizontal, 6) } else if home == .herbier { HerbierDock(content: homeContent, width: width).padding(.horizontal, 6) } else { ArchDock(look: home, content: homeContent, width: width) }
+        }
+            .padding(.horizontal, 6).padding(.bottom, 34)
+    }
+
+    private func homeLook(width: CGFloat) -> HomeLook? {
+        patternsEnabled && width >= ThemeScene.minimumWidth ? themes.effectiveTheme.home : nil
     }
 
     @ViewBuilder
     private var libraryBackdrop: some View {
         if PersonalPadLibrary.isAvailable {
-            ThemeBackdrop(theme: themes.effectiveTheme, style: themes.style)
-                .id(themes.effectiveTheme.id)
+            ThemeBackdrop(theme: themes.effectiveTheme)
+                .id(themes.effectiveRevision)
                 .ignoresSafeArea()
         } else {
             GridBackground()
@@ -458,12 +682,11 @@ struct LibraryView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 12) {
             ViewThatFits(in: .vertical) {
-                currentSidebarContent
-                ScrollView(showsIndicators: false) { currentSidebarContent }
+                newSidebarContent
+                ScrollView(showsIndicators: false) { newSidebarContent }
             }
             .frame(maxHeight: .infinity, alignment: .top)
             statsCard
-            if newLayout { newSidebarFooter }
         }
         .padding(18)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -481,6 +704,7 @@ struct LibraryView: View {
                     Text(space == .manga ? "漫画 · lecture de manga" : "教科書 · atelier de lecture").font(Atelier.font(11)).foregroundStyle(Atelier.textTertiary)
                 }
             }
+            .mockupEgg(themes.effectiveTheme.id)
     }
 
     private var libraryRows: some View {
@@ -494,41 +718,13 @@ struct LibraryView: View {
             }
     }
 
-    @ViewBuilder private var studyRows: some View {
-            // Recette 1.5.8 : la colonne était trop remplie (13 lignes à la suite). Rien n'est retiré : ce qui sert chaque
-            // jour reste en lignes avec pastille ; importer et convertir passent en tuiles ; banc d'essai, corbeille et
-            // réglages en rangée du bas.
-            VStack(alignment: .leading, spacing: 4) {
-                AtelierLabel(String(localized: "Étudier")).padding(.bottom, 4)
-                // Manga : pas de révisions, de dictionnaire, d'images vers PDF ni de banc d'essai OCR (demande de NOxygen59,
-                // 07/11/2026) ; ces outils servent l'étude des manuels.
-                if space != .manga {
-                    actionRow(icon: "rectangle.stack.badge.play", title: String(localized: "Révisions"), tint: Atelier.Tint.japanese,
-                              count: review.counts.total) { showReview = true }
-                    actionRow(icon: "character.book.closed.ja", title: String(localized: "Dictionnaire"), tint: Atelier.Tint.japanese,
-                              count: model.dictionary.notebook.saved.count) { showDictionary = true }
-                    actionRow(icon: "text.book.closed", title: String(localized: "Lexique"), tint: Atelier.Tint.japanese) { showLexicon = true }
-                }
-                // Notes dans les deux espaces (revue DeepSeek F1) : les PDF de Manga ont aussi des notes, l'écran est global.
-                // Pastille : notes à revoir (échéance passée, aujourd'hui ou demain ; DEC-T4-06).
-                // PLAN-NOTIF-001 (DEC-01/02 = A) : « ! » noir si une échéance tombe dans les 7 jours, rouge si elle est
-                // aujourd'hui ou dépassée ; le nombre reste dans l'écran Notes.
-                actionRow(icon: "note.text", title: String(localized: "Notes"), tint: Atelier.Tint.annotate,
-                          due: model.noteDueBadge) { showNotes = true }
-            }
-    }
-
-    /// Nouvelle présentation (PLAN-REFONTE-001, E3) : la colonne sert à naviguer. Importer et convertir passent dans le
-    /// bouton « Importer » du haut ; les dossiers y sont listés ; Réviser est mis en avant au-dessus du temps de lecture.
-    @ViewBuilder private var currentSidebarContent: some View {
-        if newLayout { newSidebarContent } else { sidebarContent }
-    }
-
+    /// Colonne de navigation (PLAN-REFONTE-001, E3) : importer et convertir passent dans le bouton « Importer » du haut ;
+    /// les dossiers y sont listés. Seule présentation depuis
+    /// P-28 E3 (décision de NOxygen59 du 12/12/2026).
     private var newSidebarContent: some View {
         VStack(alignment: .leading, spacing: 20) {
             brandHeader
             libraryRows
-            studyRows
             if !folderLayout.tiles.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     AtelierLabel(String(localized: "Dossiers")).padding(.bottom, 4)
@@ -558,76 +754,6 @@ struct LibraryView: View {
         }
     }
 
-    /// Nouvelle présentation, bas de la colonne (maquette E3, recette 1.6.4 point 3) : sous la carte « Aujourd'hui »,
-    /// Réviser puis une rangée basse Banc / Corbeille / Réglages (icône et nom sur une ligne).
-    private var newSidebarFooter: some View {
-        VStack(spacing: 8) {
-            if space != .manga && review.counts.total > 0 {
-                NewLayoutPillButton(icon: "rectangle.stack.badge.play",
-                                    title: String(localized: "Réviser maintenant · \(review.counts.total)"), active: true,
-                                    selectable: false) {
-                    showReview = true
-                }
-            }
-            HStack(spacing: 6) {
-                if space != .manga {
-                    footerTile(icon: "speedometer", title: String(localized: "Banc"),
-                               accessibility: String(localized: "Banc d'essai OCR")) { showBench = true }
-                }
-                footerTile(icon: "trash", title: String(localized: "Corbeille"), count: model.trashedDocuments.count) { showTrash = true }
-                footerTile(icon: "gearshape", title: String(localized: "Réglages")) { showSettings = true }
-            }
-        }
-    }
-
-    private func footerTile(icon: String, title: String, accessibility: String? = nil, count: Int = 0,
-                            action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: icon).font(Atelier.font(13, weight: .semibold))
-                Text(ui: title).font(Atelier.font(12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                if count > 0 {
-                    Text("\(count)").font(Atelier.font(11, weight: .bold).monospacedDigit()).foregroundStyle(Atelier.textSecondary)
-                }
-            }
-            .foregroundStyle(Atelier.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScale())
-        .accessibilityLabel(Text(verbatim: count > 0 ? "\(accessibility ?? title), \(count)" : accessibility ?? title))
-    }
-
-    private var sidebarContent: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            brandHeader
-            libraryRows
-            studyRows
-            VStack(alignment: .leading, spacing: 8) {
-                AtelierLabel(String(localized: "Importer et convertir")).padding(.bottom, 2)
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                    toolTile(icon: "folder", title: String(localized: "Fichiers"), tint: Atelier.Tint.cloud) { showImportOptions = true }
-                    toolTile(icon: "externaldrive.badge.icloud", title: String(localized: "Google Drive"), tint: Atelier.Tint.cloud) { showDrive = true }
-                    toolTile(icon: "doc.on.doc", title: String(localized: "Fusionner des PDF"), tint: Atelier.Tint.cloud) { showMerge = true }
-                    if space != .manga {
-                        toolTile(icon: "photo.on.rectangle.angled", title: String(localized: "Images vers PDF"), tint: Atelier.Tint.cloud) { showImagesToPDF = true }
-                    }
-                }
-            }
-            HStack(spacing: 8) {
-                if space != .manga {
-                    toolTile(icon: "speedometer", title: String(localized: "Banc d'essai OCR"), tint: Atelier.Tint.japanese) { showBench = true }
-                }
-                toolTile(icon: "trash", title: String(localized: "Corbeille"), tint: Atelier.textSecondary,
-                         count: model.trashedDocuments.count) { showTrash = true }
-                toolTile(icon: "gearshape", title: String(localized: "Réglages"), tint: Atelier.textSecondary) { showSettings = true }
-            }
-            // Avertissement de l'IA locale (RET-018) : dans la partie qui défile, au-dessus du temps de lecture fixé.
-            LocalAIEnergyCard()
-        }
-    }
-
     private func sideRow(_ value: Filter, icon: String, title: String, count: Int) -> some View {
         let on = filter == value
         return Button {
@@ -648,27 +774,6 @@ struct LibraryView: View {
         .buttonStyle(.plain)
     }
 
-    private func actionRow(icon: String, title: String, tint: Color, count: Int? = nil, due: NoteDueBadge = .none,
-                           action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: icon).frame(width: 22).foregroundStyle(tint)
-                Text(ui: title).foregroundStyle(Atelier.textPrimary)
-                Spacer()
-                dueMark(due)
-                if let count, count > 0 {
-                    Text("\(count)").font(Atelier.mono).foregroundStyle(Atelier.onAccentInk.opacity(0.8))
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(tint, in: Capsule())
-                }
-            }
-            .font(Atelier.font(15, weight: .medium))
-            .padding(.horizontal, 10).padding(.vertical, 9)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScale())
-    }
-
     /// « ! » des échéances de notes : noir dans les 7 jours, rouge aujourd'hui ou en retard (PLAN-NOTIF-001, E1).
     @ViewBuilder
     private func dueMark(_ due: NoteDueBadge) -> some View {
@@ -682,58 +787,22 @@ struct LibraryView: View {
         }
     }
 
-    /// Entre dans un dossier (ou en sort avec `nil`) avec la transition (recette 1.5.8). Revue D-07 (n°11, n°12) : le
-    /// départ est posé dans le même changement que le nouveau contenu (aucune image du contenu à 100 % avant
-    /// l'animation), et seuls l'entrée et le retour « Accueil » s'animent, pas un changement d'espace ni une suppression.
+    /// Ouvre un dossier dans son panneau, ou le ferme avec `nil`. La sélection repart de zéro : jamais de document choisi
+    /// hors de vue. Fermer quitte aussi le mode « Sélectionner », qui passerait sinon à l'accueil.
     private func showFolder(_ id: String?) {
-        var instant = Transaction()
-        instant.disablesAnimations = true
-        withTransaction(instant) {
-            batch = BatchDeletion()
-            folderEntering = id != nil
-            folderProgress = 0
-            openFolderId = id
+        batch = BatchDeletion()
+        if id == nil {
+            selecting = false
+        } else {
+            // Le clavier de la recherche resterait ouvert sous le voile.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         }
-        // Au tour suivant : sinon SwiftUI fusionne les deux changements et rien ne s'anime.
-        DispatchQueue.main.async {
-            withAnimation(reduceMotion ? .easeOut(duration: 0.18) : .spring(response: 0.38, dampingFraction: 0.88)) {
-                folderProgress = 1
-            }
-        }
-    }
-
-    /// Tuile compacte de la colonne de gauche (recette 1.5.8) : icône au-dessus, nom en dessous, pastille en coin.
-    private func toolTile(icon: String, title: String, tint: Color, count: Int? = nil,
-                          action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 5) {
-                Image(systemName: icon).font(Atelier.font(17, weight: .medium)).foregroundStyle(tint)
-                Text(ui: title).font(Atelier.font(12, weight: .medium)).foregroundStyle(Atelier.textPrimary)
-                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
-            }
-            .frame(maxWidth: .infinity, minHeight: 62)
-            .padding(.horizontal, 4).padding(.vertical, 6)
-            .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                if let count, count > 0 {
-                    Text("\(count)").font(Atelier.mono).foregroundStyle(Atelier.onAccentInk.opacity(0.8))
-                        .padding(.horizontal, 6).padding(.vertical, 1)
-                        .background(tint, in: Capsule())
-                        .padding(4)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScale())
-        // Revue D-07 (n°16) : un seul élément, nommé, avec le nombre, et qui reste un bouton.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(count.map { $0 > 0 ? "\(title), \($0)" : title } ?? title)
-        .accessibilityAddTraits(.isButton)
+        openFolderId = id
     }
 
     /// Temps de lecture active, à la place de « Progression XX/XX pages » (RET-037, #52).
     private var statsCard: some View {
-        Button { statsTapped() } label: { statsCardBody }
+        Button { statsTapped() } label: { statsCardContent }
             .buttonStyle(PressScale())
             // Revue D-07 (n°5) : une décision en attente ne survit pas à l'écran.
             .onDisappear { cancelStatsBurst() }
@@ -768,23 +837,18 @@ struct LibraryView: View {
     /// Icône du tableau de bord, ou cadenas pendant le retour de la bascule.
     private var dashboardIcon: String { ownerFlash.map { $0 ? "lock.open.fill" : "lock.fill" } ?? "chart.bar.fill" }
 
-    /// Nouvelle présentation (maquette E3) : carte « Aujourd'hui » — minutes lues aujourd'hui, série en cours (mêmes
-    /// calculs que le tableau de bord, `ReadingStats` sur 7 jours, espace affiché), puis le total d'avant.
-    @ViewBuilder private var statsCardBody: some View {
-        if newLayout { newStatsCardContent } else { statsCardContent }
+    private var readingFilter: ReadingStats.Filter { space == .manga ? .manga : .study }
+
+    private func readToday(at now: Date) -> TimeInterval {
+        ReadingStats.time(on: now, sessions: readingTime.log.sessions, filter: readingFilter, now: now)
     }
 
-    private var newStatsCardContent: some View {
+    /// Nouvelle présentation (maquette E3) : carte « Aujourd'hui » — minutes lues aujourd'hui, série en cours (mêmes
+    /// calculs que le tableau de bord, `ReadingStats` sur 7 jours, espace affiché), puis le total d'avant.
+    private var statsCardContent: some View {
         let now = Date()
-        let stats = ReadingStats(sessions: readingTime.log.sessions, period: .week, filter: space == .manga ? .manga : .study)
-        // Part de chaque séance tombée aujourd'hui (une séance commencée hier soir compte pour sa partie d'aujourd'hui).
-        let dayStart = Calendar.current.startOfDay(for: now)
-        let manga = space == .manga
-        let today = readingTime.log.sessions.reduce(0.0) { total, session in
-            guard (session.scope == .manga) == manga else { return total }
-            let end = session.start.addingTimeInterval(TimeInterval(session.seconds))
-            return total + max(0, min(end, now).timeIntervalSince(max(session.start, dayStart)))
-        }
+        let stats = ReadingStats(sessions: readingTime.log.sessions, period: .week, filter: readingFilter)
+        let today = readToday(at: now)
         let time = readingTime.breakdown(documents: model.documents + model.trashedDocuments, at: now)
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -813,58 +877,28 @@ struct LibraryView: View {
         .accessibilityLabel(Text("Aujourd'hui : \(Int(today / 60)) minutes lues, série de \(stats.currentStreak) jours"))
     }
 
-    private var statsCardContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                AtelierLabel(String(localized: "Temps de lecture"))
-                Spacer()
-                Image(systemName: dashboardIcon).font(Atelier.font(12)).foregroundStyle(Atelier.textTertiary)
-            }
-            // Séparé par espace, d'après le journal des séances. Le reste du total, plus ancien que ce journal, reste
-            // compté dans Livres & Manuels.
-            let now = Date()
-            let time = readingTime.breakdown(documents: model.documents + model.trashedDocuments, at: now)
-            Text(ReadingClock.format(space == .manga ? time.manga : time.study(total: readingTime.clock.elapsed(at: now))))
-                .font(Atelier.display(30)).foregroundStyle(Atelier.textPrimary)
-            if space == .study {
-                Text("Manuels \(ReadingClock.format(time.textbook)) · Livres \(ReadingClock.format(time.book))")
-                    .font(Atelier.font(12)).foregroundStyle(Atelier.textSecondary)
-            }
-            Text("livre ouvert à l'écran").font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
-    }
-
-    /// Portrait : barre compacte en haut.
+    /// Portrait : titre et filtre. Slide Over (375 pt) : ils se partagent la place, sinon la barre dépasse à droite.
     private var compactBar: some View {
         HStack(spacing: 12) {
-            Text(verbatim: spaceTitle).font(Atelier.display(22)).foregroundStyle(Atelier.textPrimary)
-            Spacer()
-            Picker("", selection: $filter) {
-                Text("Tous").tag(Filter.all)
-                Text("En cours").tag(Filter.inProgress)
-                Text("Drive").tag(Filter.drive)
-            }
-            .pickerStyle(.segmented).frame(width: 260)
-            CapsuleButton(icon: "plus", label: String(localized: "Importer")) { showImportOptions = true }
-            CapsuleButton(icon: "externaldrive.badge.icloud", label: String(localized: "Google Drive")) { showDrive = true }
-            CapsuleButton(icon: "character.book.closed.ja", label: String(localized: "Dictionnaire")) { showDictionary = true }
-            // Hors périmètre en Manga (PLAN-LEX-001, § 2) : l'entrée n'existe que pour Livres & Manuels.
-            if space == .study {
-                CapsuleButton(icon: "text.book.closed", label: String(localized: "Lexique")) { showLexicon = true }
-            }
-            CapsuleButton(icon: "note.text", label: model.notesToReview > 0
-                          ? String(localized: "Notes · \(model.notesToReview) à revoir") : String(localized: "Notes")) { showNotes = true }
-                .overlay(alignment: .topTrailing) { dueMark(model.noteDueBadge).scaleEffect(0.75).offset(x: 6, y: -6).allowsHitTesting(false) }
-            // Revue D-07 MODLOC E1 (n°1) : en portrait, la même rafale passe par ce bouton (pas de carte « Temps de lecture »).
-            CapsuleButton(icon: dashboardIcon, label: String(localized: "Tableau de bord")) { statsTapped() }
-                .onDisappear { cancelStatsBurst() }
-            CapsuleButton(icon: "gearshape", label: String(localized: "Réglages")) { showSettings = true }
+            compactTitle.minimumScaleFactor(0.7).frame(minWidth: 80, maxWidth: .infinity, alignment: .leading)
+            compactFilter.frame(minWidth: 200, maxWidth: 260)
         }
         .padding(10)
         .atelierPanel()
+    }
+
+    private var compactTitle: some View {
+        Text(verbatim: spaceTitle).font(Atelier.display(22)).foregroundStyle(Atelier.textPrimary).lineLimit(1)
+            .mockupEgg(themes.effectiveTheme.id)
+    }
+
+    private var compactFilter: some View {
+        Picker("", selection: $filter) {
+            Text("Tous").tag(Filter.all)
+            Text("En cours").tag(Filter.inProgress)
+            Text("Drive").tag(Filter.drive)
+        }
+        .pickerStyle(.segmented)
     }
 
     // MARK: Planche
@@ -876,64 +910,13 @@ struct LibraryView: View {
     }
     private var monitorVisible: Bool { monitorEnabled && monitorShown }
 
-    /// Onglets ouverts au-dessus : ils valent pour les deux espaces.
-    private var spaceTabs: some View {
-        HStack(spacing: 8) {
-            spaceTab(.study, title: String(localized: "Livres & Manuels"), icon: "books.vertical")
-            spaceTab(.manga, title: String(localized: "Manga"), icon: "book")
-            Spacer(minLength: 0)
-        }
-    }
-
-    /// En-tête de la nouvelle présentation : espaces, recherche, Nouveau dossier, Sélectionner, Importer (avec les
+    /// En-tête de la nouvelle présentation : recherche, Nouveau dossier, Sélectionner, Importer (avec les
     /// outils de conversion), puis « Reprendre » et le titre de la liste.
     private var newHeader: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    spaceTab(.study, title: String(localized: "Livres & Manuels"), icon: "books.vertical")
-                    spaceTab(.manga, title: String(localized: "Manga"), icon: "book")
-                }
-                .fixedSize()
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textTertiary)
-                    TextField("Rechercher", text: $search).foregroundStyle(Atelier.textPrimary)
-                }
-                .padding(.horizontal, 16).frame(height: 52)
-                .frame(maxWidth: .infinity)
-                .newLayoutBar(radius: 26)
-                NewLayoutIconButton(icon: "folder.badge.plus", label: String(localized: "Nouveau dossier"), size: 52) {
-                    folderName = ""
-                    folderNaming = .create(moving: [])
-                }
-                .newLayoutBar(radius: 26)
-                if !model.documents.isEmpty {
-                    NewLayoutPillButton(icon: selecting ? "checkmark" : "checklist",
-                                        title: selecting ? String(localized: "Terminé") : String(localized: "Sélectionner"),
-                                        active: selecting) {
-                        selecting.toggle()
-                        if !selecting { batch = BatchDeletion() }
-                    }
-                    .newLayoutBar(radius: 24)
-                }
-                Menu {
-                    Button { showImportOptions = true } label: { Label("Fichiers", systemImage: "folder") }
-                    Button { showDrive = true } label: { Label("Google Drive", systemImage: "externaldrive.badge.icloud") }
-                    Divider()
-                    Button { showMerge = true } label: { Label("Fusionner des PDF", systemImage: "doc.on.doc") }
-                    if space != .manga {
-                        Button { showImagesToPDF = true } label: { Label("Images vers PDF", systemImage: "photo.on.rectangle.angled") }
-                    }
-                } label: {
-                    Label("Importer", systemImage: "plus")
-                        .font(Atelier.font(15, weight: .bold))
-                        .padding(.horizontal, 18).frame(height: 52)
-                        .foregroundStyle(NewLayoutInk.onAccent)
-                        .background(NewLayoutInk.accent, in: Capsule())
-                }
-            }
-            if currentFolder == nil && filter == .all && search.isEmpty {
-                ResumeRow(space: space)
+            libraryTools
+            if filter == .all && search.isEmpty {
+                if !usesSession { ResumeRow(space: space) }
             }
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(ui: filterTitle).font(Atelier.font(28, weight: .bold)).foregroundStyle(Atelier.textPrimary)
@@ -943,26 +926,128 @@ struct LibraryView: View {
         }
     }
 
-    private func spaceTab(_ value: LibrarySpace, title: String, icon: String) -> some View {
-        let on = space == value
-        let count = model.documents.filter { $0.isInMangaSpace == (value == .manga) }.count
-        return Button {
-            guard !on else { return }
-            selecting = false
-            openFolderId = nil
-            batch = BatchDeletion()
-            captureAppearance()
-            space = value
-            themes.showLibrarySpace(value)
-        } label: {
-            Label { Text(ui: "\(title) · \(count)") } icon: { Image(systemName: icon) }
-                .font(Atelier.font(14, weight: .semibold))
-                .padding(.horizontal, 14).padding(.vertical, 9)
-                .foregroundStyle(on ? Atelier.onAccentInk.opacity(0.85) : Atelier.textPrimary)
-                .background(Capsule().fill(on ? Atelier.Tint.japanese : Atelier.surfaceHigh))
+    /// Recherche, Nouveau dossier, Sélectionner, Importer.
+    /// Sans place pour une recherche lisible, elle passe sur sa propre ligne.
+    private var libraryTools: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { searchField; libraryCommands }
+            VStack(alignment: .leading, spacing: 10) {
+                searchField
+                HStack(spacing: 10) { libraryCommands }
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textTertiary)
+            TextField("Rechercher", text: $search).foregroundStyle(Atelier.textPrimary)
+        }
+        .padding(.horizontal, 16).frame(height: 52)
+        .frame(minWidth: 200, idealWidth: 200, maxWidth: .infinity)
+        .newLayoutBar(radius: 26)
+    }
+
+    @ViewBuilder
+    private var libraryCommands: some View {
+        NewLayoutIconButton(icon: "folder.badge.plus", label: String(localized: "Nouveau dossier"), size: 52) {
+            folderName = ""
+            folderNaming = .create(moving: [])
+        }
+        .newLayoutBar(radius: 26)
+        if !model.documents.isEmpty {
+            let title = selectingHome ? String(localized: "Terminé") : String(localized: "Sélectionner")
+            let icon = selectingHome ? "checkmark" : "checklist"
+            // Texte agrandi d'iOS (P-2) : sans place pour le titre entier, l'icône seule plutôt que « Sélection… ».
+            ViewThatFits(in: .horizontal) {
+                NewLayoutPillButton(icon: icon, title: title, active: selectingHome, action: toggleSelecting)
+                    .fixedSize()
+                    .newLayoutBar(radius: 24)
+                NewLayoutIconButton(icon: icon, label: title, active: selectingHome, size: 52, action: toggleSelecting)
+                    .newLayoutBar(radius: 26)
+            }
+        }
+        Menu {
+            Button { showImportOptions = true } label: { Label("Fichiers", systemImage: "folder") }
+            Button { showDrive = true } label: { Label("Google Drive", systemImage: "externaldrive.badge.icloud") }
+            Divider()
+            Button { showMerge = true } label: { Label("Fusionner des PDF", systemImage: "doc.on.doc") }
+            if space != .manga {
+                Button { showImagesToPDF = true } label: { Label("Images vers PDF", systemImage: "photo.on.rectangle.angled") }
+            }
+        } label: {
+            Label("Importer", systemImage: "plus")
+                .font(Atelier.font(15, weight: .bold))
+                .padding(.horizontal, 18).frame(height: 52)
+                .foregroundStyle(NewLayoutInk.onAccent)
+                .background(NewLayoutInk.accent, in: Capsule())
+                .fixedSize() // jamais « Impo… » en texte agrandi : la recherche cède la place (P-2)
+        }
+    }
+
+    // MARK: Accueil illustré (Koï et suivants)
+
+    /// Décor, commandes et données du même accueil : la colonne devient des onglets, « Reprendre » et les révisions
+    /// deviennent deux cartes posées en bas, rangées dès que la liste défile.
+    private func themedHeader(_ scene: ThemeScene, width: CGFloat, top: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HomeBanner(scene: scene, title: spaceTitle, listTitle: String(localized: "Mes documents") + " — \(filtered.count)", width: width, top: top) {
+                HStack(spacing: 2) {
+                    HomeTab(title: String(localized: "Tous"), selected: filter == .all) { filter = .all }
+                    HomeTab(title: String(localized: "En cours"), selected: filter == .inProgress) { filter = .inProgress }
+                    HomeTab(title: String(localized: "Drive"), selected: filter == .drive) { filter = .drive }
+                }
+            }
+            libraryTools
+            LocalAIEnergyCard()
+        }
+    }
+
+    /// Les mêmes commandes, pour les accueils à mise en page propre (`HomeLook`).
+    private var homeContent: HomeContent { buildHomeContent(hideSession: usesSession) }
+    private var sessionContent: HomeContent { buildHomeContent(hideSession: false) }
+    private func buildHomeContent(hideSession: Bool) -> HomeContent {
+        let study = model.documents.filter { !$0.isInMangaSpace }.count
+        return HomeContent(
+            space: space, count: filtered.count, studyCount: study, mangaCount: model.documents.count - study,
+            filter: $filter, search: $search, selecting: selectingHome,
+            reviewCount: space == .manga || hideSession ? nil : review.counts.total, trashCount: model.trashedDocuments.count,
+            notesCount: model.notesToReview, notesMark: AnyView(dueMark(model.noteDueBadge)),
+            resume: hideSession ? [] : resumeItems, folders: folderLayout.tiles, monitor: monitorVisible,
+            full: search.isEmpty, dashboardIcon: dashboardIcon, readToday: ReadingClock.format(readToday(at: Date())),
+            review: { reviewing = .all }, dictionary: { showDictionary = true },
+            lexicon: space == .study ? { showLexicon = true } : nil,
+            translator: space == .study ? { showTranslator = true } : nil, study: space == .study ? { showStudy = true } : nil, notes: { ChatWindow.shared.notes = true },
+            conversations: ownerUnlocked ? { ChatWindow.shared.listing = true } : nil,
+            dashboard: { statsTapped() }, dashboardGone: { cancelStatsBurst() },
+            trash: { showTrash = true }, settings: { showSettings = true }, show: { showSpace($0) },
+            newFolder: { folderName = ""; folderNaming = .create(moving: []) },
+            toggleSelecting: model.documents.isEmpty ? nil : toggleSelecting,
+            importFiles: { showImportOptions = true }, importDrive: { showDrive = true }, merge: { showMerge = true },
+            imagesToPDF: space == .manga ? nil : { showImagesToPDF = true },
+            openFolder: { showFolder($0.id) }, folderMenu: { AnyView(folderMenu($0)) })
+    }
+
+    private func toggleSelecting() {
+        selecting.toggle()
+        if !selecting { batch = BatchDeletion() }
+    }
+
+    private var resumeItems: [LibraryDocument] {
+        ResumeRow.documents(tabs: model.tabs.ids, all: model.documents, manga: space == .manga, dismissed: ResumeRow.dismissed(resumeDismissed))
+    }
+
+    /// Cartes du bas : accueil complet seulement, comme la rangée « Reprendre ».
+    private var showsHomeCards: Bool {
+        filter == .all && search.isEmpty && !selectingHome && (space != .manga || !resumeItems.isEmpty)
+    }
+
+    private func showSpace(_ value: LibrarySpace) {
+        guard space != value else { return }
+        showFolder(nil)
+        captureAppearance()
+        space = value
+        themes.showLibrarySpace(value)
     }
 
     // Un seul cliché au-dessus de l’interface, sans dupliquer les listes ni leurs miniatures.
@@ -985,84 +1070,54 @@ struct LibraryView: View {
         }
     }
 
-    private var main: some View {
-        VStack(alignment: .leading, spacing: Atelier.gap) {
-            if newLayout {
-                newHeader
-            } else {
-            if usesCompactDocuments {
-                VStack(alignment: .leading, spacing: 5) {
-                    spaceTabs
-                    OpenDocumentsStrip(compact: true, palette: themes.effectiveTheme)
-                }
-            } else {
-                OpenDocumentsStrip(palette: themes.effectiveTheme)
-                spaceTabs
-            }
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 2) {
-                    AtelierLabel(filterTitle, tint: Atelier.Tint.read)
-                    Text("\(filtered.count) document\(filtered.count > 1 ? "s" : "")")
-                        .font(Atelier.display(32)).foregroundStyle(Atelier.textPrimary)
-                }
-                Spacer()
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textTertiary)
-                    TextField("Rechercher", text: $search).foregroundStyle(Atelier.textPrimary)
-                }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .frame(width: 280)
-                .atelierPanel(radius: 22)
-                Button {
-                    folderName = ""
-                    folderNaming = .create(moving: [])
-                } label: { Label("Nouveau dossier", systemImage: "folder.badge.plus") }
-                    .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
-                if !model.documents.isEmpty {
-                    Button {
-                        selecting.toggle()
-                        if !selecting { batch = BatchDeletion() }
-                    } label: { Label(selecting ? String(localized: "Terminé") : String(localized: "Sélectionner"), systemImage: selecting ? "checkmark" : "checklist") }
-                        .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.annotate))
-                }
-                Button { showImportOptions = true } label: { Label("Importer", systemImage: "plus") }
-                    .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.cloud))
-            }
+    private func main(scene: ThemeScene? = nil, home: HomeLook? = nil, width: CGFloat = 0, top: CGFloat = 0, hasSide: Bool = false) -> some View {
+        // Le moniteur a toujours sa place, jamais posé sur le contenu : colonne de droite de l'accueil illustré
+        // (`HomeSide`), colonne à lui quand il est déroulé, sinon sa ligne en haut de la liste.
+        // Fenêtre étroite : la ligne, même déroulée ; une colonne de 300 pt y cacherait des commandes.
+        let ownHeader = scene != nil || home != nil
+        let monitorColumn = monitorVisible && monitorDetailed && !ownHeader && width >= Self.monitorWidth + 480
+        let monitorRow = monitorVisible && !hasSide && !monitorColumn && home == nil
+        let room = home == nil ? Self.shadowRoom : HomeLook.margin
+        // Koï et « Azur » cachent leurs cartes du bas pendant qu'on fait défiler.
+        let tracksScroll = scene != nil || home?.hasDock == true
+        let columns = Self.columns(home, width: width)
+        return VStack(alignment: .leading, spacing: Atelier.gap) {
+            if !ownHeader { newHeader }
+            if monitorRow {
+                ResourceMonitorPanel(expandsDown: true, fillsWidth: true, showsActivities: model.openDocumentId == nil)
+                    .padding(.top, top).transition(.opacity)
             }
             ZStack(alignment: .topTrailing) {
                 VStack(alignment: .leading, spacing: Atelier.gap) {
-                    if filtered.isEmpty && folderLayout.tiles.isEmpty && currentFolder == nil {
+                    let empty = filtered.isEmpty && folderLayout.tiles.isEmpty
+                    if empty && !ownHeader {
                         emptyState
                     } else {
                         ScrollViewReader { proxy in
                             let displayedSpace = space
                             ScrollView {
+                                VStack(alignment: .leading, spacing: 18) {
+                                // Accueil illustré : le bandeau défile avec la liste ; la recherche y reste même sans résultat.
+                                if let scene { themedHeader(scene, width: width, top: monitorRow ? 0 : top) }
+                                if let home { homeHeader(home, width: width, top: top).padding(.bottom, -8) }
+                                if empty { emptyState.frame(minHeight: 320) }
                                 // Sections « Manuels », « Livres », « Non classés » (recette 1.3.2 (61), E5) : chacune s'allonge
                                 // avec ses documents, les suivantes descendent d'autant.
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 180, maximum: 220), spacing: 22)], spacing: 26) {
-                                    if let folder = currentFolder {
-                                        // Dossier ouvert (PLAN-T5-001, E2) : ses documents seulement, en une section.
-                                        Section {
-                                            ForEach(currentFolderDocuments) { document in
-                                                documentCard(document)
-                                            }
-                                        } header: {
-                                            openFolderHeader(folder)
-                                        }
-                                    } else {
-                                    if !folderLayout.tiles.isEmpty {
+                                // À gauche, sous les titres : centrée (défaut), la grille s'en décalait dès que les colonnes
+                                // atteignaient 220 pt (portrait ; NOxygen59, 13/12/2026).
+                                LazyVGrid(columns: [Self.gridItem(home)], alignment: .leading, spacing: Self.rowSpacing(home)) {
+                                    if home == nil, !folderLayout.tiles.isEmpty {
                                         // Dossiers en tête de l'espace (DEC-T5-08 : ordre alphabétique de la base).
                                         Section {
                                             ForEach(folderLayout.tiles) { tile in
                                                 Button {
-                                                    // Revue DeepSeek n°2 et n°13 : on entre aussi en mode sélection, et
-                                                    // la sélection repart de zéro (jamais de document choisi hors de vue).
+                                                    // Revue DeepSeek n°2 et n°13 : on entre aussi en mode sélection.
                                                     showFolder(tile.folder.id)
                                                 } label: {
                                                     FolderCard(name: tile.folder.name, documents: tile.documents)
                                                 }
                                                 .buttonStyle(PressScale())
-                                                .contextMenu { if !selecting { folderMenu(tile.folder) } }
+                                                .appContextMenu(isEnabled: !selectingHome) { folderMenu(tile.folder) }
                                                 // Revue DeepSeek n°14 : gérer le dossier sans appui long (VoiceOver).
                                                 .accessibilityAction(named: Text("Renommer")) { askRename(tile.folder) }
                                                 .accessibilityAction(named: Text("Supprimer le dossier")) { deletingFolder = tile.folder }
@@ -1078,10 +1133,12 @@ struct LibraryView: View {
                                     }
                                     ForEach(sections, id: \.title) { section in
                                         Section {
-                                            ForEach(section.documents) { document in
-                                                documentCard(document)
+                                            ForEach(section.documents.ranked) { item in
+                                                rankedCard(item.document, index: item.index, home: home, columns: columns)
                                             }
                                         } header: {
+                                            // Une seule catégorie : le titre de la liste suffit aux accueils à mise en page propre.
+                                            if home == nil || sections.count > 1 {
                                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                                 AtelierLabel(section.title, tint: space == .manga ? Atelier.Tint.japanese : section.category == .textbook ? Atelier.Tint.read
                                                              : section.category == .book ? Atelier.Tint.annotate : Atelier.textTertiary)
@@ -1089,26 +1146,51 @@ struct LibraryView: View {
                                                 Spacer()
                                             }
                                             .padding(.top, 8)
+                                            }
                                         }
                                     }
-                                    }
                                 }
+                                .environment(\.homeLook, home)
+                                .modifier(HomeGridRoom(home: home))
                                 .padding(.vertical, 6)
+                                .background(GeometryReader { grid in
+                                    Color.clear.preference(key: LibraryCardPositions.self,
+                                        value: [Self.gridPosition: grid.frame(in: .named("library-grid"))])
+                                })
+                                }
+                                // Place des cartes du bas sous le dernier livre.
+                                .padding(.bottom, bottomRoom(scene: scene, home: home, hasSide: hasSide))
+                                .background(GeometryReader { page in
+                                    Color.clear.preference(key: LibraryCardPositions.self,
+                                        value: [Self.pagePosition: page.frame(in: .named("library-grid"))])
+                                })
+                                // Le défilement coupe à son bord : place pour l'ombre des couvertures, reprise dehors.
+                                .padding(.horizontal, room)
                             }
                             .coordinateSpace(name: "library-grid")
+                            .padding(.horizontal, -room)
                             .id(PersonalPadLibrary.isAvailable ? displayedSpace.rawValue : "")
                             .onAppear {
                                 if let anchor = scrollAnchors[displayedSpace], filtered.contains(where: { $0.id == anchor }) {
                                     proxy.scrollTo(LibraryCardRenderIdentity(
                                         documentId: anchor,
                                         category: filtered.first(where: { $0.id == anchor })?.category,
-                                        selecting: selecting, manga: displayedSpace == .manga,
-                                        folderId: openFolderId, selected: selecting && batch.selected.contains(anchor)), anchor: .top)
+                                        selecting: selectingHome, manga: displayedSpace == .manga,
+                                        selected: selectingHome && batch.selected.contains(anchor)), anchor: .top)
                                 }
                             }
                             .onPreferenceChange(LibraryCardPositions.self) { frames in
                                 guard space == displayedSpace else { return }
-                                let first = frames.filter { $0.value.maxY > 0 }.min { lhs, rhs in
+                                if tracksScroll, let page = frames[Self.pagePosition] {
+                                    let scrolled = page.minY < -30
+                                    if scrolled != homeScroll.hidden { homeScroll.hidden = scrolled }
+                                }
+                                // Tout en haut : rien à retrouver. Revenir sur la première carte cacherait son titre de section.
+                                if let grid = frames[Self.gridPosition], grid.minY > -1 {
+                                    scrollAnchors[displayedSpace] = nil
+                                    return
+                                }
+                                let first = frames.filter { $0.key != Self.gridPosition && $0.key != Self.pagePosition && $0.value.maxY > 0 }.min { lhs, rhs in
                                     lhs.value.minY == rhs.value.minY ? lhs.value.minX < rhs.value.minX : lhs.value.minY < rhs.value.minY
                                 }
                                 if let first, scrollAnchors[displayedSpace] != first.key {
@@ -1116,23 +1198,28 @@ struct LibraryView: View {
                                 }
                             }
                         }
-                        if selecting { selectionBar }
+                        if selectingHome { selectionBar.atelierPanel(radius: 18).padding(.bottom, ownHeader ? 24 : 0) }
                     }
                 }
-                // Moniteur déroulé : les documents s'arrêtent avant lui. Replié, il se pose sur le coin sans réserver
-                // de colonne.
-                .padding(.trailing, monitorVisible && monitorDetailed ? Self.monitorWidth + Atelier.gap : 0)
+                // Moniteur déroulé : les documents s'arrêtent avant lui.
+                .padding(.trailing, monitorColumn ? Self.monitorWidth + Atelier.gap : 0)
                 // La liste prend sa nouvelle largeur d'un coup : animée, toute la grille se recalculait à chaque image
                 // et le défilement saccadait pendant l'animation (recette 1.3.2 (65), point 6). Seul le moniteur s'anime.
                 .transaction { $0.animation = nil }
-                // Hors du `.transaction` ci-dessus, qui couperait l'animation : le contenu du dossier arrive en zoom
-                // léger et en fondu ; en sortant, l'accueil revient du sens inverse. Fondu seul avec « Réduire les
-                // animations ».
-                .opacity(0.25 + 0.75 * folderProgress)
-                .scaleEffect(reduceMotion ? 1 : 1 + (folderEntering ? -0.05 : 0.05) * (1 - folderProgress), anchor: .top)
-                if monitorVisible {
-                    ResourceMonitorPanel(expandsDown: true, fillsWidth: monitorDetailed, showsActivities: model.openDocumentId == nil)
-                        .frame(width: monitorDetailed ? Self.monitorWidth : nil)
+                .overlay(alignment: .bottom) {
+                    if !usesSession {
+                        if let home, home.hasDock, showsHomeCards { homeDock(home, width: width).modifier(HidesOnScroll(scroll: homeScroll)) }
+                        if let scene, showsHomeCards {
+                            HomeDock(scene: scene, documents: resumeItems, reviewCount: space == .manga ? nil : review.counts.total,
+                                     width: width, review: { reviewing = .all })
+                                .padding(.horizontal, 6).padding(.bottom, 34)
+                                .modifier(HidesOnScroll(scroll: homeScroll))
+                        }
+                    }
+                }
+                if monitorColumn {
+                    ResourceMonitorPanel(expandsDown: true, fillsWidth: true, showsActivities: model.openDocumentId == nil)
+                        .frame(width: Self.monitorWidth)
                         .transition(reduceMotion ? .opacity
                                     : .asymmetric(insertion: .opacity.combined(with: .offset(x: 24)),
                                                   removal: .opacity.combined(with: .offset(x: 24))))
@@ -1147,7 +1234,7 @@ struct LibraryView: View {
         // Dossiers (PLAN-T5-001, E2) : nom d'un nouveau dossier (avec les documents à y ranger) ou nouveau nom.
         // Recette 1.5.7 (2.1) : l'alerte système d'iOS 16 n'affichait pas le bouton de validation (grisé au départ, jamais
         // remis à jour) ; fenêtre de l'app à la place, demandée par NOxygen59.
-        .sheet(isPresented: Binding(get: { folderNaming != nil }, set: { if !$0 { folderNaming = nil } })) {
+        .appSheet(isPresented: Binding(get: { folderNaming != nil }, set: { if !$0 { folderNaming = nil } }), size: .compact) {
             FolderNameSheet(title: folderNaming?.title ?? "", name: $folderName,
                             confirm: folderNaming.map { if case .rename = $0 { return String(localized: "Renommer") }
                                                         return String(localized: "Créer") } ?? "",
@@ -1162,14 +1249,11 @@ struct LibraryView: View {
                 folderNaming = nil
             }
         }
-        .alert("Supprimer ce dossier ?", isPresented: Binding(get: { deletingFolder != nil },
+        .appAlert("Supprimer ce dossier ?", isPresented: Binding(get: { deletingFolder != nil },
                                                               set: { if !$0 { deletingFolder = nil } })) {
             Button("Annuler", role: .cancel) { deletingFolder = nil }
             Button("Supprimer le dossier", role: .destructive) {
-                if let deletingFolder {
-                    if openFolderId == deletingFolder.id { openFolderId = nil }
-                    model.deleteFolder(deletingFolder)
-                }
+                if let deletingFolder { model.deleteFolder(deletingFolder) }
                 deletingFolder = nil
             }
         } message: {
@@ -1177,9 +1261,11 @@ struct LibraryView: View {
         }
     }
 
-    /// Carte d'un document dans la grille (sections habituelles et dossier ouvert).
+    /// Carte d'un document, sur l'accueil (`folderId` : `nil`) ou dans le panneau d'un dossier : la sélection n'agit que là
+    /// où elle est ouverte.
     @ViewBuilder
-    private func documentCard(_ document: LibraryDocument) -> some View {
+    private func documentCard(_ document: LibraryDocument, folderId: String? = nil) -> some View {
+        let selecting = self.selecting && currentFolder?.id == folderId
         Button {
             if selecting { batch.toggle(document.id) } else { model.openDocumentId = document.id }
         } label: {
@@ -1190,7 +1276,7 @@ struct LibraryView: View {
                                       category: document.category,
                                       selecting: selecting,
                                       manga: document.isInMangaSpace,
-                                      folderId: openFolderId,
+                                      folderId: folderId,
                                       selected: selecting && batch.selected.contains(document.id)))
         // La catégorie appartient à l'état courant de la bibliothèque. En la
         // dessinant au-dessus du bouton, elle n'est plus retenue dans l'ancien
@@ -1198,9 +1284,9 @@ struct LibraryView: View {
         .overlay(alignment: .topLeading) {
             if document.isInMangaSpace {
                 // Format fixe pour un .cbz ; simple rangement pour un PDF.
-                mangaMark(archive: document.isComicArchive).allowsHitTesting(false)
-            } else if let category = document.category {
-                categoryMark(category).allowsHitTesting(false)
+                mangaMark(archive: document.isComicArchive).modifier(HomeMarkInset(leading: true)).allowsHitTesting(false)
+            } else if let category = document.category, studyCategoriesDiffer {
+                categoryMark(category).modifier(HomeMarkInset(leading: true, hiddenInList: true)).allowsHitTesting(false)
             }
         }
         // L'indicateur reste au-dessus du bouton lui-même. Dans le contenu du
@@ -1208,34 +1294,32 @@ struct LibraryView: View {
         // bibliothèque après un redémarrage (constaté sur iPad, 30/10/2026).
         .overlay(alignment: .topTrailing) {
             if selecting {
-                selectionMark(batch.selected.contains(document.id))
-                    .allowsHitTesting(false)
+                // Sous l'icône Drive, comme « Ouvert » (relecture Codex de 9d75ac3).
+                selectionMark(batch.selected.contains(document.id)).modifier(DriveMarkOffset(drive: document.driveFileId != nil, base: 0))
+                    .modifier(HomeMarkInset(leading: false)).allowsHitTesting(false)
             }
         }
         // Nouvelle présentation : repère des livres déjà ouverts (onglet) ou proposés dans « Reprendre ».
         .overlay(alignment: .topTrailing) {
-            if newLayout && !selecting { resumeMark(document).allowsHitTesting(false) }
+            if !selecting { resumeMark(document).modifier(HomeMarkInset(leading: false)).allowsHitTesting(false) }
         }
         .background {
-            if PersonalPadLibrary.isAvailable {
+            // Le panneau n'a pas de place à retrouver.
+            if PersonalPadLibrary.isAvailable, folderId == nil {
                 GeometryReader { card in
                     Color.clear.preference(key: LibraryCardPositions.self,
                         value: [document.id: card.frame(in: .named("library-grid"))])
                 }
             }
         }
-        .contextMenu { if !selecting { menu(for: document) } }
+        .appContextMenu(isEnabled: !selecting) { menu(for: document) }
     }
 
     @ViewBuilder
     private func resumeMark(_ document: LibraryDocument) -> some View {
         if model.tabs.ids.contains(document.id) {
-            Label("Ouvert", systemImage: "book.fill")
-                .font(Atelier.font(11, weight: .bold))
-                .padding(.horizontal, 9).frame(height: 24)
-                .foregroundStyle(NewLayoutInk.onAccent)
-                .background(NewLayoutInk.accent, in: Capsule())
-                .padding(.top, document.driveFileId != nil ? 46 : 8).padding(.trailing, 8)
+            OpenMark()
+                .modifier(DriveMarkOffset(drive: document.driveFileId != nil)).padding(.trailing, 8)
                 .accessibilityLabel("Ouvert dans un onglet")
         } else if ResumeRow.documents(tabs: model.tabs.ids, all: model.documents,
                                       manga: document.isInMangaSpace).contains(where: { $0.id == document.id }) {
@@ -1243,33 +1327,114 @@ struct LibraryView: View {
                 .frame(width: 24, height: 24)
                 .foregroundStyle(NewLayoutInk.accent)
                 .background(Atelier.surface, in: Circle())
-                .padding(.top, document.driveFileId != nil ? 46 : 8).padding(.trailing, 8)
+                .modifier(DriveMarkOffset(drive: document.driveFileId != nil)).padding(.trailing, 8)
                 .accessibilityLabel("Dans Reprendre")
         }
     }
 
-    /// En-tête du dossier ouvert : retour à l'accueil, nom, nombre, gestion du dossier.
-    private func openFolderHeader(_ folder: LibraryFolder) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Button {
-                    showFolder(nil)
-                } label: { Label("Accueil", systemImage: "chevron.left") }
-                    .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
-                Image(systemName: "folder.fill").foregroundStyle(Atelier.Tint.read)
-                Text(folder.name).font(Atelier.font(20, weight: .semibold)).foregroundStyle(Atelier.textPrimary).lineLimit(1)
-                Text("\(currentFolderDocuments.count)").font(Atelier.mono).foregroundStyle(Atelier.textTertiary)
-                Spacer()
-                Menu { folderMenu(folder) } label: { Image(systemName: "ellipsis.circle").font(Atelier.font(22)) }
-                    .accessibilityLabel(String(localized: "Gérer le dossier"))
-            }
-            if currentFolderDocuments.isEmpty {
-                Text(isFiltering ? String(localized: "Aucun document de ce dossier ne correspond au filtre.")
-                     : String(localized: "Dossier vide. Pour y ranger un document : appui long sur sa carte → « Déplacer vers… », ou « Sélectionner » puis « Déplacer »."))
-                    .font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary)
+    // MARK: Dossier ouvert
+
+    /// Panneau du dossier ouvert, posé sur l'accueil comme le tableau de bord : l'accueil dessous garde sa place et son
+    /// défilement. Hors de `main`, dont la liste coupe toute animation.
+    private func folderLayer(home: HomeLook?, width: CGFloat, top: CGFloat) -> some View {
+        ZStack {
+            if let folder = currentFolder {
+                Atelier.scrim.opacity(0.35).ignoresSafeArea()
+                    .onTapGesture { showFolder(nil) }
+                    .accessibilityLabel(Text("Fermer le dossier"))
+                    .accessibilityAddTraits(.isButton)
+                    .transition(.opacity)
+                folderPanel(folder, home: home, width: min(1040, width - 72))
+                    // Sous la barre commune, que le voile couvre.
+                    .padding(.horizontal, 36).padding(.top, top + 10).padding(.bottom, 28)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
             }
         }
-        .padding(.top, 8)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.38, dampingFraction: 0.9), value: currentFolder?.id)
+        // Dossier supprimé ou parti pendant qu'il est ouvert : la sélection part avec lui, et il ne se rouvre pas seul.
+        .onChange(of: currentFolder?.id) { if $0 == nil, openFolderId != nil { showFolder(nil) } }
+    }
+
+    private func folderPanel(_ folder: LibraryFolder, home: HomeLook?, width: CGFloat) -> some View {
+        let documents = currentFolderDocuments
+        let shape = RoundedRectangle(cornerRadius: Self.dashboardRadius, style: .continuous)
+        return VStack(spacing: 0) {
+            folderHeader(folder, count: documents.count)
+            Divider()
+            FittedScroll {
+                if documents.isEmpty {
+                    emptyFolder
+                } else {
+                    folderGrid(documents, folderId: folder.id, home: home, width: width)
+                }
+            }
+            if selecting {
+                Divider()
+                selectionBar.padding(.horizontal, 8).background(Atelier.surface)
+            }
+        }
+        .frame(maxWidth: 1040)
+        .background(Atelier.canvas)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1)).allowsHitTesting(false))
+        .atelierShapeShadow(shape, opacity: 0.35, radius: 30, y: 12)
+        .accessibilityAddTraits(.isModal)
+    }
+
+    /// Nom, nombre, sélection, gestion du dossier et fermeture.
+    private func folderHeader(_ folder: LibraryFolder, count: Int) -> some View {
+        HStack(spacing: 10) {
+            Text(verbatim: folder.name).font(Atelier.display(24)).foregroundStyle(Atelier.textPrimary).lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            Text(count == 1 ? String(localized: "1 document") : String(localized: "\(count) documents"))
+                .font(Atelier.mono).foregroundStyle(Atelier.textTertiary).fixedSize()
+            Spacer(minLength: 8)
+            // Dossier vidé pendant la sélection : « Terminé » reste, sinon on n'en sortirait plus.
+            if count > 0 || selecting {
+                Button(selecting ? String(localized: "Terminé") : String(localized: "Sélectionner"), action: toggleSelecting)
+                    .buttonStyle(.bordered).font(Atelier.font(15, weight: .semibold)).fixedSize()
+            }
+            Menu { folderMenu(folder) } label: {
+                Image(systemName: "ellipsis").font(Atelier.font(18, weight: .semibold))
+                    .frame(width: 44, height: 44).foregroundStyle(Atelier.textPrimary)
+                    .background(Atelier.surfaceHigh, in: Circle())
+            }
+            .accessibilityLabel(String(localized: "Gérer le dossier"))
+            NewLayoutIconButton(icon: "xmark", label: String(localized: "Fermer"), filled: true, size: 44) { showFolder(nil) }
+        }
+        .padding(.leading, 20).padding(.trailing, 12).padding(.vertical, 10)
+        .background(Atelier.surface)
+    }
+
+    /// Mêmes cartes ou lignes que l'accueil du thème, sans ses décors de marge (timbres de « Corbeau », arbre d'« Aquarelle »).
+    private func folderGrid(_ documents: [LibraryDocument], folderId: String, home: HomeLook?, width: CGFloat) -> some View {
+        // `columns` compte la largeur d'une page, marges comprises ; ici elles font 24 pt.
+        let columns = Self.columns(home, width: width - 48 + 2 * HomeLook.margin)
+        // Quatre cartes par ligne dans les deux orientations (maquette).
+        let column = home == nil ? GridItem(.adaptive(minimum: 200, maximum: 240), spacing: 22) : Self.gridItem(home)
+        return LazyVGrid(columns: [column], alignment: .leading, spacing: Self.rowSpacing(home)) {
+            // Rang et vague comme à la racine (relecture Codex de 19dfd5a).
+            ForEach(documents.ranked) { item in
+                rankedCard(item.document, index: item.index, home: home, columns: columns, folderId: folderId)
+            }
+        }
+        .environment(\.homeLook, home)
+        .modifier(HomeGridRoom(home: home == .tokyo || home == .sceau ? home : nil))
+        .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 26)
+    }
+
+    private var emptyFolder: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "folder").font(Atelier.font(50)).foregroundStyle(Atelier.textTertiary).padding(.bottom, 6)
+            Text(isFiltering ? String(localized: "Aucun document de ce dossier ne correspond au filtre.") : String(localized: "Dossier vide"))
+                .font(Atelier.font(18, weight: .bold)).foregroundStyle(Atelier.textPrimary)
+            if !isFiltering {
+                Text("Pour y ranger un document : appui long sur sa carte, puis Organiser → « Déplacer vers… ». Ou « Sélectionner », puis « Déplacer ».")
+                    .font(Atelier.font(16)).foregroundStyle(Atelier.textSecondary)
+            }
+        }
+        .multilineTextAlignment(.center).frame(maxWidth: 430)
+        .padding(30).frame(maxWidth: .infinity, minHeight: 260)
     }
 
     /// Renommer ou supprimer un dossier (la suppression demande confirmation ; les documents restent).
@@ -1312,6 +1477,14 @@ struct LibraryView: View {
         }
     }
 
+    /// Faux quand tous les livres de l'espace ont la même catégorie : la pastille n'apprend alors rien et cache le haut
+    /// de la page (NOxygen59, 13/12/2026). Compte tout l'espace, pas le filtre affiché, pour ne pas clignoter en cherchant.
+    private var studyCategoriesDiffer: Bool {
+        let books = model.documents.lazy.filter { !$0.isInMangaSpace }
+        guard let first = books.first else { return false }
+        return books.contains { $0.category != first.category }
+    }
+
     /// Pastille Livre/Manuel, rendue par la grille depuis la catégorie publiée la plus récente.
     private func categoryMark(_ category: DocumentCategory) -> some View {
         Text(category.title).font(Atelier.font(11, weight: .semibold))
@@ -1339,46 +1512,75 @@ struct LibraryView: View {
             .accessibilityLabel(on ? String(localized: "Sélectionné") : String(localized: "Non sélectionné"))
     }
 
-    /// Barre de la sélection : tout sélectionner, supprimer (première des deux confirmations).
+    /// Barre de la sélection : déplacer, exporter, tout sélectionner, supprimer (première des deux confirmations).
     private var selectionBar: some View {
-        HStack(spacing: 12) {
-            Text("\(batch.selected.count) sélectionné\(batch.selected.count > 1 ? "s" : "")")
-                .font(Atelier.font(14, weight: .semibold)).foregroundStyle(Atelier.textSecondary)
-            Spacer()
-            // Propre à l'espace Manga : le CBZ reste en place, le PDF créé a l'OCR.
-            if space == .manga, !selectedComics.isEmpty {
-                Button("Convertir en PDF (\(selectedComics.count))") {
-                    convertingComics = selectedComics
-                    showConvertConfirmation = true
-                }
-                .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { selectionCount; Spacer(); selectionActions }
+            VStack(alignment: .leading, spacing: 8) {
+                selectionCount
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 12) { selectionActions } }
             }
-            Menu {
-                moveMenuItems(model.documents.filter { batch.selected.contains($0.id) })
-            } label: {
-                Label("Déplacer", systemImage: "folder")
-                    .font(Atelier.font(15, weight: .semibold))
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .foregroundStyle(Atelier.onAccentInk.opacity(0.85))
-                    .background(Atelier.Tint.read, in: RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous))
-            }
-            .disabled(batch.selected.isEmpty)
-            Button("Tout sélectionner") {
-                let comics = DocumentImporter.conversionOrder(visibleDocuments)
-                batch.selectAll(comics.map(\.id) + visibleDocuments.filter { !$0.isComicArchive }.map(\.id))
-            }
-                .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
-            Button(role: .destructive) {
-                batch.requestDeletion()
-                showBatchFirst = batch.step == .firstConfirmation
-            } label: { Label("Supprimer", systemImage: "trash") }
-                .buttonStyle(AtelierButtonStyle(tint: .red))
-                .disabled(batch.selected.isEmpty)
         }
         .padding(12)
-        .atelierPanel(radius: 18)
         // Revue Codex après 1.5.6 (P2 n°1) : la sélection suit ce qui est affiché (déplacement, dossier ouvert).
         .onChange(of: visibleDocuments.map(\.id)) { ids in batch.keepOnly(Set(ids)) }
+    }
+
+    private var selectionCount: some View {
+        Text("\(batch.selected.count) sélectionné\(batch.selected.count > 1 ? "s" : "")")
+            .font(Atelier.font(14, weight: .semibold)).foregroundStyle(Atelier.textSecondary)
+    }
+
+    @ViewBuilder private var selectionActions: some View {
+        // Propre à l'espace Manga : le CBZ reste en place, le PDF créé a l'OCR.
+        if space == .manga, !selectedComics.isEmpty {
+            Button("Convertir en PDF (\(selectedComics.count))") {
+                convertingComics = selectedComics
+                showConvertConfirmation = true
+            }
+            .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
+        }
+        if currentFolder != nil {
+            Button {
+                model.move(model.documents.filter { batch.selected.contains($0.id) }, to: nil)
+                toggleSelecting()
+            } label: { Label("Sortir du dossier", systemImage: "arrow.up.forward.square") }
+                .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
+                .disabled(batch.selected.isEmpty)
+        }
+        Menu {
+            moveMenuItems(model.documents.filter { batch.selected.contains($0.id) })
+        } label: {
+            Label("Déplacer", systemImage: "folder")
+                .font(Atelier.font(15, weight: .semibold))
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .foregroundStyle(Atelier.onAccentInk.opacity(0.85))
+                .background(Atelier.Tint.read, in: RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous))
+        }
+        .disabled(batch.selected.isEmpty)
+        Button {
+            let chosen = exportableSelection
+            // Un seul document : sa feuille habituelle, avec le choix des pages.
+            if chosen.count == 1 { exporting = chosen[0] } else { exportingBatch = ExportBatch(documents: chosen, skipped: batch.selected.count - chosen.count) }
+        } label: { Label("Exporter", systemImage: "square.and.arrow.up") }
+            .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
+            .disabled(exportableSelection.isEmpty)
+        Button("Tout sélectionner") {
+            let comics = DocumentImporter.conversionOrder(visibleDocuments)
+            batch.selectAll(comics.map(\.id) + visibleDocuments.filter { !$0.isComicArchive }.map(\.id))
+        }
+            .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
+        Button(role: .destructive) {
+            batch.requestDeletion()
+            showBatchFirst = batch.step == .firstConfirmation
+        } label: { Label("Supprimer", systemImage: "trash") }
+            .buttonStyle(AtelierButtonStyle(tint: .red))
+            .disabled(batch.selected.isEmpty)
+    }
+
+    /// Documents choisis qu'on peut exporter, dans l'ordre affiché.
+    private var exportableSelection: [LibraryDocument] {
+        visibleDocuments.filter { batch.selected.contains($0.id) && $0.capabilities.export }
     }
 
     /// Titres des documents choisis (au plus 5), pour les deux questions.
@@ -1398,7 +1600,7 @@ struct LibraryView: View {
 
     /// Un modèle de chat est là : officiel ou importé (revue R2 MODLOC E3, n°1).
     private var chatModelInstalled: Bool {
-        Qwen3VLReader().isAvailable || ModelStore.shared.isInstalled(.qwen35chat4b) || !LocalModels.specs().isEmpty
+        ModelStore.shared.isInstalled(.qwen35chat4b) || !LocalModels.specs().isEmpty
     }
 
     @ViewBuilder
@@ -1412,36 +1614,22 @@ struct LibraryView: View {
             // CBZ et mangas : ni chat ni mention de lecture IA. Mode propriétaire verrouillé : chat caché (DEC-03).
         } else if chatModelInstalled, DocumentKnowledge.isReady(document) {
             Button {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { chatDocument = document }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { ChatWindow.shared.documentId = document.id }
             } label: { Label("Discuter du livre", systemImage: "bubble.left.and.bubble.right") }
-        } else if chatModelInstalled {
-            Label("Chat après lecture OvisOCR2 (\(DocumentKnowledge.readCount(document))/\(document.pageCount))",
-                  systemImage: "text.book.closed")
-        }
-        Button {
-            newTitle = document.title
-            renaming = document
-        } label: { Label("Renommer", systemImage: "pencil") }
-        Menu { moveMenuItems([document]) } label: { Label("Déplacer vers…", systemImage: "folder") }
-        if document.capabilities.editableShelf {
-            shelfPicker(for: document)
-        }
-        if document.capabilities.pageEditing {
-            Button {
-                pageOneText = String(document.firstPageIndex + 1)
-                settingPageOne = document
-            } label: { Label("Définir la page 1…", systemImage: "1.circle") }
         }
         if document.capabilities.study {
             Button {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { analyzing = document }
             } label: {
-                if let r = DocumentAnalysisService.shared.report(for: document.id), !r.pages.isEmpty {
-                    Label("Analyse : fiabilité \(Int(r.reliability * 100)) %", systemImage: "checkmark.seal")
+                if let r = DocumentAnalysisService.shared.report(for: document.id), r.isMeasured {
+                    Label("Texte du livre : fiabilité \(Int(r.reliability * 100)) %", systemImage: "doc.text.magnifyingglass")
                 } else {
-                    Label("Analyser le document entier", systemImage: "checkmark.seal")
+                    Label("Texte du livre", systemImage: "doc.text.magnifyingglass")
                 }
             }
+            Button {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { ChatWindow.shared.loops = document.id }
+            } label: { Label("Pages en boucle", systemImage: "repeat") }
         }
         // Revue DeepSeek (n°11) : même condition que « Créer des cartes de cette page » dans le lecteur (pas les CBZ).
         if document.capabilities.pageEditing {
@@ -1449,19 +1637,39 @@ struct LibraryView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { cardsDocument = document }
             } label: { Label("Cartes de ce document", systemImage: "rectangle.stack") }
         }
+        // P-28 E4 : le menu comptait jusqu'à 14 lignes ; ce qui sert moins souvent passe dans trois sous-menus.
+        Divider()
+        Menu {
+            Button { afterMenu { newTitle = document.title; renaming = document } } label: { Label("Renommer", systemImage: "pencil") }
+            Menu { moveMenuItems([document]) } label: { Label("Déplacer vers…", systemImage: "folder") }
+            if document.capabilities.editableShelf {
+                shelfPicker(for: document)
+            }
+        } label: { Label("Organiser", systemImage: "folder") }
         if document.capabilities.pageEditing {
-            Button {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { addingPages = document }
-            } label: { Label("Ajouter des pages…", systemImage: "doc.badge.plus") }
-            Button {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { editingPages = PageEditTarget(document: document, page: nil) }
-            } label: { Label("Supprimer des pages…", systemImage: "doc.badge.minus") }
+            Menu {
+                Button {
+                    afterMenu { pageOneText = String(document.firstPageIndex + 1); settingPageOne = document }
+                } label: { Label("Définir la page 1…", systemImage: "1.circle") }
+                Button {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { addingPages = document }
+                } label: { Label("Ajouter des pages…", systemImage: "doc.badge.plus") }
+                Button {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { editingPages = PageEditTarget(document: document, page: nil) }
+                } label: { Label("Supprimer des pages…", systemImage: "trash") }
+            } label: { Label("Pages", systemImage: "doc.on.doc") }
         }
         if document.capabilities.export {
-            Button {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { exporting = document }
-            } label: { Label("Exporter…", systemImage: "square.and.arrow.up") }
+            Menu {
+                Button {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { exporting = document }
+                } label: { Label("Exporter…", systemImage: "square.and.arrow.up") }
+                Button {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { exportingOvis = document }
+                } label: { Label("Lectures IA…", systemImage: "doc.plaintext") }
+            } label: { Label("Exporter", systemImage: "square.and.arrow.up") }
         }
+        Divider()
         Button(role: .destructive) {
             // Le menu d'appui long doit finir de se fermer, sinon iOS ignore la fenêtre de confirmation.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { deleting = document }
@@ -1496,7 +1704,24 @@ struct LibraryView: View {
         if on { Label(title, systemImage: "checkmark") } else { Text(title) }
     }
 
+    @ViewBuilder
     private var emptyState: some View {
+        let query = search.trimmingCharacters(in: .whitespaces)
+        if query.isEmpty { emptyLibrary } else { noSearchResult(query) }
+    }
+
+    private func noSearchResult(_ query: String) -> some View {
+        VStack(spacing: 16) {
+            Image(systemName: "magnifyingglass").font(Atelier.font(44)).foregroundStyle(Atelier.textTertiary)
+            Text(space == .manga ? String(localized: "Aucun manga pour « \(query) »") : String(localized: "Aucun livre pour « \(query) »"))
+                .font(Atelier.display(24)).foregroundStyle(Atelier.textPrimary).multilineTextAlignment(.center)
+            Button { search = "" } label: { Label("Effacer la recherche", systemImage: "xmark.circle") }
+                .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyLibrary: some View {
         VStack(spacing: 16) {
             Text("教").font(.custom("HiraMinProN-W6", size: 64)).foregroundStyle(Atelier.Tint.japanese.opacity(0.8))
             Text(space == .manga && filter == .all ? String(localized: "Aucun manga pour l'instant") : filter == .all ? String(localized: "Ta bibliothèque est vide") : String(localized: "Rien ici pour l'instant"))
@@ -1511,6 +1736,22 @@ struct LibraryView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Défilement haut comme son contenu, au plus la place offerte : un dossier de trois livres n'ouvre pas un grand panneau vide.
+private struct FittedScroll<Content: View>: View {
+    @State private var height = CGFloat.infinity
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            content().background(GeometryReader { inside in
+                Color.clear.onAppear { height = inside.size.height }
+                    .onChange(of: inside.size.height) { height = $0 }
+            })
+        }
+        .frame(maxHeight: height)
     }
 }
 
@@ -1536,19 +1777,106 @@ private struct AnalysisProgressLine: View {
     }
 }
 
+/// Repère « Ouvert » : capsule avec son mot sur une carte ; sur une ligne de liste, l'icône seule, dans le même rond de
+/// 24 pt que « Dans Reprendre », pour ne pas couvrir le compteur de pages (relecture Codex de d5b1e56).
+private struct OpenMark: View {
+    @Environment(\.homeLook) private var home
+    var body: some View {
+        Group {
+            if home?.isList == true {
+                Image(systemName: "book.fill").font(Atelier.font(10, weight: .bold)).frame(width: 24, height: 24)
+                    .background(NewLayoutInk.accent, in: Circle())
+            } else {
+                Label("Ouvert", systemImage: "book.fill").font(Atelier.font(11, weight: .bold))
+                    .padding(.horizontal, 9).frame(height: 24).background(NewLayoutInk.accent, in: Capsule())
+            }
+        }
+        .foregroundStyle(NewLayoutInk.onAccent)
+    }
+}
+
+/// Repère « Ouvert » ou « Dans Reprendre » : sur une carte, il descend sous l'icône Drive du haut ; une ligne de liste
+/// porte son icône Drive en bas, le repère reste en haut (relecture Codex de e94a686).
+private struct DriveMarkOffset: ViewModifier {
+    let drive: Bool
+    /// Décalage sans icône Drive.
+    var base: CGFloat = 8
+    @Environment(\.homeLook) private var home
+    func body(content: Content) -> some View { content.padding(.top, drive && home?.isList != true ? 46 : base) }
+}
+
+/// Repère posé sur la couverture : décalé du cadre de la carte, dans un accueil à mise en page propre.
+private struct HomeMarkInset: ViewModifier {
+    @Environment(\.homeLook) private var home
+    let leading: Bool
+    /// Les lignes de liste écrivent déjà la catégorie sous le titre.
+    var hiddenInList = false
+    func body(content: Content) -> some View {
+        content.padding(home?.markInset(leading: leading) ?? EdgeInsets()).opacity(hiddenInList && home?.writesCategory == true ? 0 : 1)
+    }
+}
+
 /// Carte de document : couverture, titre, progression façon cartouche de plan.
 struct DocumentCard: View {
     @EnvironmentObject private var model: AppModel
     let document: LibraryDocument
     @State private var image: UIImage?
+    @Environment(\.homeLook) private var home
+    @Environment(\.homeCardIndex) private var index
 
     private var progress: Double {
         Double(min(document.lastPageIndex + 1, document.pageCount)) / Double(max(document.pageCount, 1))
     }
 
     var body: some View {
+        Group {
+            switch home {
+            case .chrome:
+                ChromeCard(document: document, image: image)
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 4) }
+            case .vermillon:
+                VermillonCard(document: document, image: image, index: index)
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 14).padding(.bottom, 4) }
+            case .herbier:
+                HerbierCard(document: document, image: image, index: index)
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 6) }
+            case .estampe:
+                EstampeCard(document: document, image: image, index: index)
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.bottom, -6) }
+            case .sceau, .tokyo, .aquarelle, .corbeau:
+                listRow
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 16).padding(.bottom, 4) }
+            case .overdrive:
+                OverdriveCard(document: document, image: image, index: index)
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 4) }
+            case .rose:
+                RoseCard(document: document, image: image, index: index)
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 24).padding(.bottom, 4) }
+            case .some(let look):
+                ArchCard(look: look, document: document, image: image, index: index)
+                    .overlay(alignment: .bottom) { AnalysisProgressLine(documentId: document.id).padding(.horizontal, 30).padding(.bottom, 4) }
+            case nil: standard
+            }
+        }
+        .modifier(CoverLoading(id: document.id, image: $image))
+    }
+
+    /// Ligne des accueils en liste.
+    @ViewBuilder private var listRow: some View {
+        switch home {
+        case .sceau: SceauRow(document: document, image: image, index: index)
+        case .tokyo: TokyoRow(document: document, image: image, index: index)
+        case .aquarelle: AquarelleRow(document: document, image: image)
+        default: CorbeauRow(document: document, image: image, index: index)
+        }
+    }
+
+    private var standard: some View {
         VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .topTrailing) {
+                if Theme.current.scene != nil {
+                    StampCover(image: image)
+                } else {
                 // Le cadre fixe la taille ; la page entière est posée dedans, centrée, jamais coupée.
                 // (Avant : `scaledToFill` dans le ZStack faisait déborder l'image hors de la case.)
                 RoundedRectangle(cornerRadius: Atelier.corner(12), style: .continuous).fill(Atelier.surfaceHigh)
@@ -1565,6 +1893,7 @@ struct DocumentCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: Atelier.corner(12), style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Atelier.corner(12), style: .continuous).strokeBorder(Atelier.hairline))
                 .atelierShadow(opacity: 0.5, radius: 12, y: 8)
+                }
                 if document.driveFileId != nil {
                     Image(systemName: "externaldrive.badge.icloud")
                         .font(Atelier.font(12, weight: .bold))
@@ -1585,21 +1914,10 @@ struct DocumentCard: View {
                 }
                 .frame(height: 4)
                 Text("\(document.pageLabel(document.lastPageIndex))/\(document.pageLabel(document.pageCount - 1))")
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced)).foregroundStyle(Atelier.textTertiary)
+                    .font(Atelier.font(11, weight: .semibold, design: .monospaced)).foregroundStyle(Atelier.textTertiary)
             }
             AnalysisProgressLine(documentId: document.id)
         }
-        .onAppear(perform: load)
-        .onChange(of: document.id) { _ in load() }
-    }
-
-    private func load() {
-        if let cached = model.thumbnails.cached(documentId: document.id, page: 0, width: 400) {
-            image = cached
-            return
-        }
-        model.thumbnails.thumbnail(documentId: document.id, fileURL: model.storage.url(for: document.id),
-                                   page: 0, width: 400) { image = $0 }
     }
 }
 
@@ -1613,7 +1931,7 @@ private struct ComicConversionAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Convertir \(comics.count) CBZ en PDF ?", isPresented: $confirming) {
+            .appAlert("Convertir \(comics.count) CBZ en PDF ?", isPresented: $confirming) {
                 Button("Convertir") {
                     model.convertComics(comics)
                     started()
@@ -1622,7 +1940,7 @@ private struct ComicConversionAlerts: ViewModifier {
             } message: {
                 Text("Un PDF par CBZ, avec les fonctions OCR de l'app. Les CBZ restent en place. Place nécessaire : environ \(sizeText).")
             }
-            .alert("Mettre \(model.convertedComics.count) CBZ à la corbeille ?", isPresented: Binding(
+            .appAlert("Mettre \(model.convertedComics.count) CBZ à la corbeille ?", isPresented: Binding(
                 get: { !model.convertedComics.isEmpty }, set: { if !$0 { model.convertedComics = [] } })) {
                 Button("Mettre à la corbeille", role: .destructive) {
                     model.convertedComics.forEach(model.moveToTrash)
@@ -1647,7 +1965,7 @@ struct ImportBanner: View {
                      : String(localized: "Import \(progress.done + 1) / \(progress.total)")).font(.subheadline.bold())
                 Text(progress.currentName).font(.caption).foregroundStyle(Atelier.textSecondary).lineLimit(1)
             }
-            if progress.isConversion { Button("Annuler", action: cancel).font(.subheadline.weight(.semibold)) }
+            if progress.isConversion { Button("Annuler", action: cancel).font(.subheadline.weight(.semibold)).buttonStyle(.bordered) }
         }
         .foregroundStyle(Atelier.textPrimary)
         .padding(.horizontal, 18).padding(.vertical, 12)
@@ -1678,7 +1996,7 @@ struct FolderNameSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 TextField("Nom du dossier", text: $name)
                     .focused($focused)
                     .submitLabel(.done)
@@ -1696,7 +2014,6 @@ struct FolderNameSheet: View {
                 focused = true
             }
         }
-        .presentationDetents([.medium])
     }
 }
 
@@ -1749,18 +2066,16 @@ struct FolderCard: View {
                 .overlay(RoundedRectangle(cornerRadius: Atelier.corner(12), style: .continuous).strokeBorder(Atelier.hairline))
                 // Nouvelle présentation (maquette E3) : onglet de chemise, pour distinguer un dossier d'un document.
                 .overlay(alignment: .topLeading) {
-                    if NewLayout.isEnabled {
-                        UnevenRoundedRectangleShim(radius: Atelier.corner(8))
-                            .fill(NewLayoutInk.accent.opacity(0.85))
-                            .frame(width: 70, height: 12)
-                            .padding(.leading, 14)
-                            .accessibilityHidden(true)
-                    }
+                    UnevenRoundedRectangleShim(radius: Atelier.corner(8))
+                        .fill(NewLayoutInk.accent.opacity(0.85))
+                        .frame(width: 70, height: 12)
+                        .padding(.leading, 14)
+                        .accessibilityHidden(true)
                 }
             Text(name).font(Atelier.font(15, weight: .semibold)).lineLimit(2)
                 .foregroundStyle(Atelier.textPrimary)
             Text(documents.count == 1 ? String(localized: "1 document") : String(localized: "\(documents.count) documents"))
-                .font(.system(size: 11, weight: .semibold, design: .monospaced)).foregroundStyle(Atelier.textTertiary)
+                .font(Atelier.font(11, weight: .semibold, design: .monospaced)).foregroundStyle(Atelier.textTertiary)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(documents.count == 1 ? String(localized: "Dossier \(name), 1 document")
@@ -1784,16 +2099,6 @@ private struct FolderCover: View {
                 RoundedRectangle(cornerRadius: Atelier.corner(6), style: .continuous).fill(Atelier.surface)
             }
         }
-        .onAppear(perform: load)
-        .onChange(of: document.id) { _ in load() }
-    }
-
-    private func load() {
-        if let cached = model.thumbnails.cached(documentId: document.id, page: 0, width: 400) {
-            image = cached
-            return
-        }
-        model.thumbnails.thumbnail(documentId: document.id, fileURL: model.storage.url(for: document.id),
-                                   page: 0, width: 400) { image = $0 }
+        .modifier(CoverLoading(id: document.id, image: $image))
     }
 }

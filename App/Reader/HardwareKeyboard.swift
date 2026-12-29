@@ -3,6 +3,7 @@
 
 import Combine
 import GameController
+import UIKit
 
 /// Clavier physique branché (Magic Keyboard…) : le lecteur affiche alors des flèches pour tourner.
 @MainActor
@@ -36,6 +37,10 @@ final class ShiftKey: ObservableObject {
         })
         // Clavier débranché pendant l'appui : sans cela `pressed` resterait vrai (revue de Codex sur #57).
         observers.append(NotificationCenter.default.addObserver(forName: .GCKeyboardDidDisconnect, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { self.refresh() }
+        })
+        // Relâchée pendant que l'app était en arrière-plan : iOS ne le dit pas, l'état est relu au retour.
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { self.refresh() }
         })
         attach()

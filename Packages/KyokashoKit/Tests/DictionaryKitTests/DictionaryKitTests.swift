@@ -8,7 +8,7 @@ import ZIPFoundation
 
 /// Petit dictionnaire factice au format Yomitan v3 (contenu écrit pour les tests).
 enum FakeDictionary {
-    static func make(title: String = "Test JMdict", revision: String = "1", terms: [[Any]]? = nil) throws -> URL {
+    static func make(title: String = "Test JMdict", revision: String = "1", terms: [[Any]]? = nil, kanji: [[Any]]? = nil) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".zip")
         let archive = try Archive(url: url, accessMode: .create)
         func add(_ path: String, _ object: Any) throws {
@@ -43,7 +43,7 @@ enum FakeDictionary {
             ["照明", "pitch", ["reading": "しょうめい", "pitches": [["position": 0]]]],
             ["食べる", "pitch", ["reading": "たべる", "pitches": [["position": 2]]]],
         ])
-        try add("kanji_bank_1.json", [["照", "ショウ", "て.る て.らす", "jouyou", ["illuminer", "briller"], ["strokes": "13", "grade": "4"]]])
+        try add("kanji_bank_1.json", kanji ?? [["照", "ショウ", "て.る て.らす", "jouyou", ["illuminer", "briller"], ["strokes": "13", "grade": "4"]]])
         try add("kanji_meta_bank_1.json", [["照", "freq", 812]])
         try addText("styles.css", "div[data-sc-content=\"glossary\"] { color: red; }\n@media (x) { a { b: c } }")
         return url
@@ -260,7 +260,7 @@ final class DictionaryKitTests: XCTestCase {
         XCTAssertTrue(html.contains("data-query=\"照らす\""), "lien interne Yomitan → recherche")
         XCTAssertTrue(html.contains("font-weight:bold"))
         XCTAssertTrue(html.contains("[data-dictionary=\"Test JMdict\"] div[data-sc-content=\"glossary\"]"), "CSS du dictionnaire limité à ses définitions")
-        XCTAssertFalse(html.contains("@media"), "règles @ ignorées")
+        XCTAssertFalse(html.contains("@media (x)"), "règles @ ignorées")
         XCTAssertTrue(html.contains("<svg"), "graphique d'accent")
         // Échappement : pas d'injection depuis un dictionnaire.
         XCTAssertEqual(renderer.escape("<script>"), "&lt;script&gt;")
@@ -299,6 +299,144 @@ final class DictionaryKitTests: XCTestCase {
         XCTAssertEqual(after.priority, before.priority)
         XCTAssertEqual(try db.dictionaries().count, 2)
         XCTAssertThrowsError(try DictionaryImporter(database: db).importDictionary(at: try FakeDictionary.make(), replaceExisting: false))
+    }
+
+    /// Une mise à jour qui échoue (fichier abîmé ou vide après son index) laisse l'ancienne version entière, et rien d'autre.
+    func testFailedUpdateKeepsThePreviousVersion() throws {
+        let index = ("index.json", #"{"title":"Test JMdict","revision":"2","format":3}"#)
+        try assertUpdateFails([index, ("term_bank_1.json", "[[")])
+        try assertUpdateFails([index]) // ZIP sans aucune entrée.
+        try assertUpdateFails([index, ("term_bank_1.json", #"[[" ","","","",0,[],0,""]]"#)]) // Que des entrées sans mot.
+        // Catalogue : l'édition suivante porte un autre titre (sa date), et l'ancienne n'est effacée qu'après un import réussi.
+        let dated = ("index.json", #"{"title":"Test JMdict [2026-12-22]","revision":"2","format":3}"#)
+        try assertUpdateFails([dated], with: .emptyOrDamaged)
+        // Liste de mots absente, d'une autre forme ou sans ligne lisible : des fréquences valides ne suffisent pas.
+        let meta = ("term_meta_bank_1.json", #"[["食べる","freq",1]]"#)
+        for index in [index, dated] {
+            try assertUpdateFails([index, meta], with: .emptyOrDamaged)
+            // Dont une ligne coupée avant ses définitions, une définition d'une autre forme, ou aucune définition.
+            for bank in [#"{"a":1}"#, #"[{"a":1}]"#, #"[["食べる","たべる","","",0]]"#, #"[["食べる","たべる","","",0,"x",1,""]]"#,
+                         #"[["食べる","たべる","","",0,[],1,""]]"#, #"[["食べる","たべる","","",0,[""],1,""]]"#] {
+                try assertUpdateFails([index, ("term_bank_1.json", bank), meta], with: .emptyOrDamaged)
+            }
+            for glossary in ["[{}]", "[0]", "[[]]", "[null]", #"["  "]"#, #"[{"type":"text","text":""}]"#, #"[["食べる",["v1"]]]"#,
+                             #"[{"type":"structured-content","content":{"tag":"div","content":[" ",{"tag":"br"}]}}]"#, #"[{"type":"image"}]"#] {
+                try assertUpdateFails([index, ("term_bank_1.json", #"[["食べる","たべる","","",0,\#(glossary),1,""]]"#)], with: .emptyOrDamaged)
+            }
+            try assertUpdateFails([index, ("kanji_bank_1.json", #"[["食","ショク","た.べる",""]]"#), meta], with: .emptyOrDamaged)
+        }
+    }
+
+    /// Dictionnaire d'images seules : admis si la fiche peut en montrer une, refusé si elles sont absentes ou illisibles.
+    func testImageOnlyDictionaryNeedsAReadableImage() throws {
+        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")!
+        func files(_ title: String, _ path: String, structured: Bool, _ media: [(String, Data)]) -> [(String, Data)] {
+            let image = structured ? #"{"type":"structured-content","content":{"tag":"img","path":"\#(path)"}}"# : #"{"type":"image","path":"\#(path)"}"#
+            return [("index.json", Data(#"{"title":"\#(title)","revision":"2","format":3}"#.utf8)),
+                    ("term_bank_1.json", Data(#"[["食べる","たべる","","",0,[\#(image)],1,""]]"#.utf8))] + media
+        }
+        for title in ["Test JMdict", "Test JMdict [2026-12-22]"] {
+            for structured in [false, true] {
+                for media in [[], [("b.png", png)], [("a.png", Data())], [("a.png", Data("texte".utf8))], [("a.png", png.prefix(50))]] as [[(String, Data)]] {
+                    try assertUpdateFails(files(title, "a.png", structured: structured, media), with: .emptyOrDamaged)
+                }
+                for svg in ["<svg", "<!-- <svg -->", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"] {
+                    try assertUpdateFails(files(title, "a.svg", structured: structured, [("a.svg", Data(svg.utf8))]), with: .emptyOrDamaged)
+                }
+                try assertUpdateFails(files(title, "", structured: structured, [("a.png", png)]), with: .emptyOrDamaged)
+            }
+        }
+        for (n, structured) in [false, true].enumerated() {
+            let url = try zip(files("Images \(n)", "img/図 1.png", structured: structured, [("img/図 1.png", png)]))
+            defer { try? FileManager.default.removeItem(at: url) }
+            XCTAssertEqual(try DictionaryImporter(database: db).importDictionary(at: url).termCount, 1)
+        }
+    }
+
+    /// Une vraie définition, simple ou structurée, reste admise, même à côté d'une image manquante.
+    func testVisibleGlossary() {
+        for json in [#"["manger"]"#, #"["", "manger"]"#, #"[{"type":"text","text":"manger"}]"#, #"["manger",{"type":"image","path":"a.png"}]"#,
+                     #"[{"type":"structured-content","content":{"tag":"ul","content":[{"tag":"li","content":"manger"}]}}]"#] {
+            XCTAssertTrue(GlossaryRenderer().hasVisibleGlossary(json, isImage: { _ in false }), json)
+        }
+    }
+
+    private func zip(_ files: [(String, Data)]) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".zip")
+        let archive = try Archive(url: url, accessMode: .create)
+        for (path, data) in files {
+            try archive.addEntry(with: path, type: .file, uncompressedSize: Int64(data.count)) { pos, size in
+                data.subdata(in: Int(pos)..<Int(pos) + size)
+            }
+        }
+        return url
+    }
+
+    private func assertUpdateFails(_ files: [(String, String)], with expected: DictionaryImporter.ImportError? = nil) throws {
+        try assertUpdateFails(files.map { ($0.0, Data($0.1.utf8)) }, with: expected)
+    }
+
+    private func assertUpdateFails(_ files: [(String, Data)], with expected: DictionaryImporter.ImportError? = nil) throws {
+        let before = try db.dictionaries()
+        let url = try zip(files)
+        defer { try? FileManager.default.removeItem(at: url) }
+        XCTAssertThrowsError(try DictionaryImporter(database: db).importDictionary(at: url)) {
+            if let expected { XCTAssertEqual($0 as? DictionaryImporter.ImportError, expected) }
+        }
+        XCTAssertEqual(try db.dictionaries(), before)
+        XCTAssertEqual(try db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM dictionary") }, before.count)
+        XCTAssertEqual(try Translator(database: db).findTerms("食べる").first?.definitions.first.map { GlossaryText.plain($0.glossaryJSON, limit: 50) },
+                       "manger", "l'ancienne définition répond encore")
+    }
+
+    /// Pendant l'import, l'ancienne version répond ; après la bascule, un traducteur déjà ouvert suit sans `invalidate()`.
+    func testUpdateIsInvisibleUntilItIsComplete() throws {
+        let translator = Translator(database: db)
+        XCTAssertEqual(try translator.findTerms("食べる").first?.definitions.first.map { GlossaryText.plain($0.glossaryJSON, limit: 50) }, "manger")
+        try db.setEnabled(false, dictionaryId: XCTUnwrap(db.dictionary(title: "Test JMdict")?.id))
+        try db.setEnabled(true, dictionaryId: XCTUnwrap(db.dictionary(title: "Test JMdict")?.id))
+        let update = try FakeDictionary.make(revision: "2", terms: [["食べる", "たべる", "v1", "v1", 100, ["dévorer"], 1, ""]])
+        try DictionaryImporter(database: db).importDictionary(at: update) { [db] _ in
+            XCTAssertEqual(try? db?.dictionaries().map(\.title), ["Test JMdict"])
+        }
+        XCTAssertEqual(try translator.findTerms("食べる").first?.definitions.first.map { GlossaryText.plain($0.glossaryJSON, limit: 50) }, "dévorer")
+        XCTAssertEqual(try db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM term") }, 1, "l'ancienne version est effacée")
+    }
+
+    /// Une lecture ratée juste après une mise à jour ne fige pas les anciens identifiants : l'appel suivant réessaie.
+    func testFailedReadAfterAnUpdateIsRetried() throws {
+        let translator = Translator(database: db)
+        let old = try XCTUnwrap(translator.dictionaries().keys.first)
+        try DictionaryImporter(database: db).importDictionary(at: try FakeDictionary.make(revision: "2"))
+        try db.writer.write { try $0.execute(sql: "ALTER TABLE dictionary RENAME TO ailleurs") }
+        XCTAssertThrowsError(try translator.dictionaries())
+        try db.writer.write { try $0.execute(sql: "ALTER TABLE ailleurs RENAME TO dictionary") }
+        XCTAssertNil(try translator.dictionaries()[old])
+        XCTAssertEqual(try translator.dictionaries().count, 1)
+    }
+
+    /// Reste d'un arrêt brutal : masqué, puis effacé par l'import suivant. Un import en cours de ce lancement est épargné, et un
+    /// vrai dictionnaire aussi, même si son titre ressemble à un titre provisoire.
+    func testInterruptedImportIsHiddenThenRemoved() throws {
+        let odd = "\u{1}import:manuel"
+        for (title, format) in [("\u{1}import:autre-lancement:x", 0), (DictionaryDatabase.provisionalTitle(), 0), (odd, 3)] {
+            _ = try db.writer.write { try DictionaryInfo(title: title, revision: "1", format: format, sequenced: false).inserted($0) }
+        }
+        XCTAssertEqual(Set(try db.dictionaries().map(\.title)), ["Test JMdict", odd])
+        try DictionaryImporter(database: db).importDictionary(at: try FakeDictionary.make(title: "Autre"))
+        XCTAssertEqual(Set(try db.dictionaries().map(\.title)), ["Test JMdict", odd, "Autre"])
+        XCTAssertEqual(try db.dictionary(title: "Autre")?.format, 3)
+        let hidden = try db.writer.read { try String.fetchAll($0, sql: "SELECT title FROM dictionary WHERE format = 0") }
+        XCTAssertEqual(hidden.count, 1)
+        XCTAssertTrue(hidden[0].hasPrefix(DictionaryDatabase.importSession))
+    }
+
+    func testDictionaryPageLoadsNothingFromTheNetwork() throws {
+        let html = GlossaryRenderer().page(terms: [], dictionaries: [])
+        let policy = try XCTUnwrap(html.range(of: "Content-Security-Policy"))
+        XCTAssertLessThan(policy.lowerBound, try XCTUnwrap(html.range(of: "<style>")).lowerBound, "avant tout style")
+        XCTAssertFalse(GlossaryRenderer.resourcePolicy.contains("http"))
+        XCTAssertTrue(GlossaryRenderer.resourcePolicy.contains("img-src \(GlossaryRenderer.mediaScheme):"))
     }
 
     func testProfilesAndAudio() throws {

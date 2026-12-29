@@ -14,6 +14,28 @@ final class MeCabTests: XCTestCase {
 
     func testCSV() {
         XCTAssertEqual(MeCab.csv("a,\"b,c\",d"), ["a", "b,c", "d"])
+        XCTAssertEqual(MeCab.csv("名詞,\"「\"\"」\",,𠮷,*"), ["名詞", "「\"」", "", "𠮷", "*"])
+        XCTAssertEqual(MeCab.csv(""), [""])
+    }
+
+    /// Un numéro de phrase devient un point, sur autant d'octets.
+    func testMarkersAreNotNumbers() {
+        XCTAssertEqual(String(decoding: MeCab.withoutMarkers(Array("①朝、⑳手 1日 ’②".utf8)), as: UTF8.self), "。朝、。手 1日 ’。")
+        XCTAssertEqual(MeCab.withoutMarkers([0xE2, 0x91]), [0xE2, 0x91])
+    }
+
+    /// La forme de base garde l'écriture du texte ; une forme potentielle revient à son verbe.
+    func testWrittenForm() {
+        XCTAssertEqual(MeCab.written("見つかる", conjugation: "五段-ラ行", reading: "ミツカル", lemma: "ミツカル"), "見つかる")
+        XCTAssertEqual(MeCab.written("話せる", conjugation: "下一段-サ行", reading: "ハナセル", lemma: "ハナス"), "話す")
+        XCTAssertEqual(MeCab.written("帰れる", conjugation: "下一段-ラ行", reading: "カエレル", lemma: "カエル"), "帰る")
+        XCTAssertEqual(MeCab.written("取れる", conjugation: "下一段-ラ行", reading: "トレル", lemma: "トレル"), "取れる")
+        XCTAssertEqual(MeCab.written("信ずる", conjugation: "サ行変格", reading: "シンズル", lemma: "シンズル"), "信じる")
+        XCTAssertEqual(MeCab.written("感じる", conjugation: "上一段-ザ行", reading: "カンジル", lemma: "カンズル"), "感じる")
+        XCTAssertEqual(MeCab.written("引きずる", conjugation: "五段-ラ行", reading: "ヒキズル", lemma: "ヒキズル"), "引きずる")
+        XCTAssertEqual(MeCab.written("遅し", conjugation: "文語形容詞-ク", reading: "オソシ", lemma: "オソイ"), "遅い")
+        XCTAssertEqual(MeCab.written("美し", conjugation: "文語形容詞-シク", reading: "ウツクシ", lemma: "ウツクシイ"), "美しい")
+        XCTAssertEqual(MeCab.written("", conjugation: "", reading: "", lemma: ""), "")
     }
 
     func testReadingsInContext() throws {

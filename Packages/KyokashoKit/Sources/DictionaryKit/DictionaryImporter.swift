@@ -3,6 +3,7 @@
 
 import Foundation
 import GRDB
+import ImageIO
 import ZIPFoundation
 
 /// Importe un dictionnaire au format Yomitan (zip : index.json, term_bank_N.json,
@@ -20,6 +21,7 @@ public struct DictionaryImporter: Sendable {
         case unsupportedFormat(Int)
         case alreadyImported(String, String)
         case cancelled
+        case emptyOrDamaged
 
         public var errorDescription: String? {
             switch self {
@@ -27,6 +29,7 @@ public struct DictionaryImporter: Sendable {
             case .unsupportedFormat(let f): return String(localized: "Format de dictionnaire non pris en charge (\(f)).", bundle: .main)
             case .alreadyImported(let title, let revision): return String(localized: "« \(title) » (\(revision)) est déjà importé.", bundle: .main)
             case .cancelled: return String(localized: "Import annulé.", bundle: .main)
+            case .emptyOrDamaged: return String(localized: "Ce dictionnaire est vide ou abîmé : rien n'a été changé.", bundle: .main)
             }
         }
     }
@@ -60,24 +63,23 @@ public struct DictionaryImporter: Sendable {
         let index = try JSONDecoder().decode(Index.self, from: try extract(indexEntry, from: archive))
         let format = index.format ?? index.version ?? 3
         guard format == 1 || format == 2 || format == 3 else { throw ImportError.unsupportedFormat(format) }
-
-        var replacedPriority: Int?
-        if let existing = try database.dictionary(title: index.title) {
-            guard replaceExisting else { throw ImportError.alreadyImported(index.title, index.revision) }
-            progress(Progress(step: String(localized: "Suppression de l'ancienne version", bundle: .main), fraction: 0))
-            replacedPriority = existing.priority
-            try database.deleteDictionary(id: existing.id!)
+        if !replaceExisting, try database.dictionary(title: index.title) != nil {
+            throw ImportError.alreadyImported(index.title, index.revision)
+        }
+        do { for id in try database.interruptedImports() { try database.deleteDictionary(id: id) } } catch {
+            DictionaryOperations.reportLeftover(error) // De la place perdue seulement : l'import continue.
         }
 
         let styles = archive["styles.css"].flatMap { try? String(decoding: extract($0, from: archive), as: UTF8.self) }
-        let nextPriority = try database.writer.read { db in try Int.fetchOne(db, sql: "SELECT COALESCE(MAX(priority) + 1, 0) FROM dictionary") ?? 0 }
-        var info = DictionaryInfo(title: index.title, revision: index.revision, format: format, sequenced: index.sequenced ?? false,
+        // Rempli à l'abri sous un titre provisoire : l'ancienne version sert jusqu'à la bascule, et reste si l'import échoue.
+        var info = DictionaryInfo(title: DictionaryDatabase.provisionalTitle(), revision: index.revision, format: DictionaryDatabase.provisionalFormat, sequenced: index.sequenced ?? false,
                                   author: index.author, url: index.url, description: index.description,
-                                  attribution: index.attribution, priority: replacedPriority ?? nextPriority, enabled: true,
+                                  attribution: index.attribution, priority: 0, enabled: false,
                                   styles: styles)
         info = try database.writer.write { [info] db in try info.inserted(db) }
         let dictionaryId = info.id!
 
+        let published: (info: DictionaryInfo, replaced: Int64?)
         do {
             let entries = archive.filter { $0.type == .file }
             func banks(_ prefix: String) -> [Entry] {
@@ -113,6 +115,19 @@ public struct DictionaryImporter: Sendable {
             }
             // Format 1 : les tags sont dans index.json (tagMeta) — ignorés (rarissime aujourd'hui).
 
+            var hasDefinitions = false
+            let renderer = GlossaryRenderer()
+            let files = Dictionary(media.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+            // Une image absente, coupée ou illisible ne compte pas ; seule la première définition montrable est cherchée. Un SVG non
+            // plus : rien ici ne prouve qu'il se dessine. Un dictionnaire fait seulement de SVG, sans aucun texte, est donc refusé.
+            let formats: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif"]
+            func isImage(_ path: String) -> Bool {
+                guard formats.contains((path as NSString).pathExtension.lowercased()), let entry = files[path],
+                      let data = try? extract(entry, from: archive),
+                      let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      CGImageSourceCreateImageAtIndex(source, 0, nil) != nil else { return false }
+                return CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete
+            }
             for entry in termBanks {
                 try Task.checkCancellation()
                 report(String(localized: "Termes · \(entry.path)", bundle: .main))
@@ -121,7 +136,7 @@ public struct DictionaryImporter: Sendable {
                     guard row.count >= 5 else { return nil }
                     let expression = str(row[0])
                     let reading = str(row[1]).isEmpty ? expression : str(row[1])
-                    let glossary: Any
+                    let glossary: [Any]
                     let sequence: Int
                     let termTags: String
                     if format == 1 {
@@ -129,15 +144,21 @@ public struct DictionaryImporter: Sendable {
                         sequence = 0
                         termTags = ""
                     } else {
-                        glossary = row.count > 5 ? row[5] : []
+                        // Champ des définitions absent ou d'une autre forme : ligne illisible, jamais une définition vide inventée.
+                        guard row.count > 5, let senses = row[5] as? [Any] else { return nil }
+                        glossary = senses
                         sequence = row.count > 6 ? int(row[6]) : 0
                         termTags = row.count > 7 ? str(row[7]) : ""
                     }
+                    if !hasDefinitions { hasDefinitions = renderer.hasVisibleGlossary(json(glossary), isImage: isImage) }
                     return [dictionaryId, expression, reading, str(row[2]), str(row[3]), int(row[4]),
                             json(glossary), sequence, termTags]
                 }
                 done += 1
             }
+
+            // Des mots, mais aucune définition que la fiche sache montrer dans tout le dictionnaire : abîmé.
+            guard counts.terms == 0 || hasDefinitions else { throw ImportError.emptyOrDamaged }
 
             for entry in termMetaBanks {
                 try Task.checkCancellation()
@@ -161,7 +182,8 @@ public struct DictionaryImporter: Sendable {
                     if format == 1 {
                         meanings = Array(row.dropFirst(4))
                     } else {
-                        meanings = (row.count > 4 ? row[4] as? [Any] : nil) ?? []
+                        guard row.count > 4, let senses = row[4] as? [Any] else { return nil }
+                        meanings = senses
                         if row.count > 5, let s = row[5] as? [String: Any] {
                             for (k, v) in s { stats[k] = "\(v)" }
                         }
@@ -203,19 +225,28 @@ public struct DictionaryImporter: Sendable {
             info.kanjiCount = counts.kanji
             info.kanjiMetaCount = counts.kanjiMeta
             info.mediaCount = counts.media
-            let final = info
+            info.title = index.title
+            info.format = format
+            info.enabled = true
             // Dernier point d'arrêt avant de rendre le dictionnaire visible.
             try Task.checkCancellation()
-            try database.writer.write { db in try final.update(db) }
-            database.clearCaches()
-            progress(Progress(step: String(localized: "Terminé", bundle: .main), fraction: 1))
-            return final
+            published = try database.publish(info)
         } catch {
             // Import incomplet : on ne laisse pas un dictionnaire à moitié rempli.
             try? database.deleteDictionary(id: dictionaryId)
             if error is CancellationError { throw ImportError.cancelled }
             throw error
         }
+        // Hors du `catch` : la nouvelle version est en place, une panne de ménage ne doit pas la retirer.
+        if let replaced = published.replaced {
+            progress(Progress(step: String(localized: "Suppression de l'ancienne version", bundle: .main), fraction: 1))
+            do { try database.deleteDictionary(id: replaced) } catch {
+                // Il reste masqué ; le premier import du prochain lancement réessaie.
+                DictionaryOperations.reportLeftover(error)
+            }
+        }
+        progress(Progress(step: String(localized: "Terminé", bundle: .main), fraction: 1))
+        return published.info
     }
 
     // MARK: Lecture d'un fichier du zip
@@ -233,7 +264,11 @@ public struct DictionaryImporter: Sendable {
                             map: ([Any]) -> [DatabaseValueConvertible?]?) throws -> Int {
         let rows: [Any] = try autoreleasepool {
             let data = try extract(entry, from: archive)
-            return (try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) as? [Any]) ?? []
+            // Une liste d'une autre forme n'est pas une liste vide : sans elle, l'import perdrait des mots en silence.
+            guard let rows = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) as? [Any] else {
+                throw ImportError.emptyOrDamaged
+            }
+            return rows
         }
         var inserted = 0
         var start = 0
@@ -242,16 +277,23 @@ public struct DictionaryImporter: Sendable {
             try Task.checkCancellation()
             let end = min(start + batchSize, rows.count)
             let slice = rows[start..<end]
-            try database.writer.write { db in
-                let statement = try db.cachedStatement(sql: sql)
-                for case let row as [Any] in slice {
-                    guard let values = map(row) else { continue }
-                    try statement.execute(arguments: StatementArguments(values))
-                    inserted += 1
+            // Le glossaire réécrit en JSON par `map` crée des objets Foundation libérés seulement à la sortie du pool :
+            // sans pool par lot, un gros dictionnaire (Wiktionnaire, 2,7 millions d'entrées) gardait tout un fichier
+            // converti en mémoire (pic mesuré à 6,5 Go sur Mac, PLAN-DICO-FR-001).
+            try autoreleasepool {
+                try database.writer.write { db in
+                    let statement = try db.cachedStatement(sql: sql)
+                    for case let row as [Any] in slice {
+                        // Sans mot (ou kanji), une entrée est introuvable : ni insérée, ni comptée.
+                        guard let key = row.first, str(key).contains(where: { !$0.isWhitespace }), let values = map(row) else { continue }
+                        try statement.execute(arguments: StatementArguments(values))
+                        inserted += 1
+                    }
                 }
             }
             start = end
         }
+        guard rows.isEmpty || inserted > 0 else { throw ImportError.emptyOrDamaged }
         return inserted
     }
 }

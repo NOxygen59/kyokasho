@@ -31,7 +31,7 @@ private struct DriveHome: View {
     @State private var search = ""
 
     var body: some View {
-        List {
+        ThemedList {
             Section {
                 NavigationLink { DriveFolderView(location: .folder(id: "root", name: String(localized: "Mon Drive"))) } label: {
                     Label("Mon Drive", systemImage: "externaldrive")
@@ -74,7 +74,7 @@ struct DriveFolderView: View {
     }
 
     var body: some View {
-        List {
+        ThemedList {
             if loading { HStack { ProgressView(); Text("Chargement…").foregroundStyle(.secondary) } }
             if let error { Text(error).foregroundStyle(.red) }
             if !loading && files.isEmpty && error == nil { Text("Aucun PDF ni dossier ici.").foregroundStyle(.secondary) }
@@ -100,9 +100,9 @@ struct DriveFolderView: View {
         .navigationTitle(title)
         .refreshable { await load() }
         .task { await load() }
-        .sheet(item: $pendingImport) { file in
+        .appSheet(item: $pendingImport) { file in
             NavigationStack {
-                Form {
+                ThemedForm {
                     Section {
                         Picker("Langue du document", selection: $importLanguage) {
                             ForEach(OCRTargetLanguage.allCases, id: \.self) { choice in
@@ -302,7 +302,7 @@ struct DriveAccountView: View {
     @State private var report: String?
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section("Compte") {
                 if !drive.isConfigured {
                     NavigationLink("Configurer Google Drive") { DriveSetupHelp() }

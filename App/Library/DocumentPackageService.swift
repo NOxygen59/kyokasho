@@ -105,17 +105,26 @@ extension AppModel {
             throw packageError(String(localized: "Ferme le document (et attends la fin d'une modification de ses pages) avant de l'importer."))
         }
         guard !pending.exists || replacing else { throw packageError(String(localized: "Ce document est déjà dans la bibliothèque.")) }
+        // Aucune IA ne doit écrire dans les fichiers échangés plus bas.
+        AITaskCenter.shared.beginDeletion(documentId: id)
+        defer { AITaskCenter.shared.endDeletion(documentId: id) }
+        AITaskCenter.shared.cancel(documentId: id)
+        await DocumentAnalysisService.shared.cancelAndFinish(documentId: id)
         await drainWrites()
         var safety: URL?
+        var trashTarget: LibraryDocument?
         if pending.exists, let current = try database.document(id: id) {
+            // La liste publiée peut être en retard sur la marque persistée.
+            if trash.contains(id) { trashTarget = current }
             // Copie de sécurité de l'état actuel, avant de toucher à quoi que ce soit.
             let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Paquets de sécurité", isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let stamped = folder.appendingPathComponent(Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)).replacingOccurrences(of: ":", with: "-"), isDirectory: true)
             try FileManager.default.createDirectory(at: stamped, withIntermediateDirectories: true)
+            try NoteDraftStore.shared.copyFile(documentId: id, to: stamped)
             safety = try DocumentPackageService.export(current, database: database, pdf: storage.url(for: id),
-                                                       drafts: NoteDraftStore.shared.drafts(documentId: id),
+                                                       drafts: NoteDraftStore.shared.checkedDrafts(documentId: id),
                                                        preferences: DocumentPackageService.preferences(documentId: id),
                                                        dictionaries: dictionary.dictionaries.map(\.title), to: stamped)
         }
@@ -125,38 +134,17 @@ extension AppModel {
         let draftsFile = NoteDraftStore.shared.url(documentId: id)
         await Task.detached { PDFPool.release(pdf) }.value
         try await Task.detached(priority: .userInitiated) {
-            let fm = FileManager.default
-            // PDF : même empreinte que celle du paquet = même fichier ; sinon remplacé d'un coup. L'identifiant n'est
-            // l'empreinte que d'un PDF jamais modifié (#49) : comparer à celle du manifeste.
-            if !fm.fileExists(atPath: pdf.path) || (try? DocumentImporter.sha256(of: pdf)) != contents.manifest.files["document.pdf"] {
-                try fm.createDirectory(at: pdf.deletingLastPathComponent(), withIntermediateDirectories: true)
-                let staged = pdf.deletingLastPathComponent().appendingPathComponent(".package-\(UUID().uuidString).pdf")
-                try fm.copyItem(at: contents.pdf, to: staged)
-                if fm.fileExists(atPath: pdf.path) { _ = try fm.replaceItemAt(pdf, withItemAt: staged) } else { try fm.moveItem(at: staged, to: pdf) }
+            try PackageExchange.install(pdf: pdf, analysis: analysis, report: report, drafts: draftsFile,
+                                        source: contents.pdf, readings: contents.analysisFiles,
+                                        newReport: contents.report, texts: contents.drafts,
+                                        failure: { Diagnostics.failure("paquet_echange", error: $0, documentId: id) }) {
+                try database.installPackage(documentId: id, rows: contents.rows, replacing: replacing)
             }
-            // Lectures IA et traductions : dossier préparé à côté, puis échangé.
-            let staged = analysis.deletingLastPathComponent().appendingPathComponent(".package-\(UUID().uuidString)", isDirectory: true)
-            try fm.createDirectory(at: staged, withIntermediateDirectories: true)
-            for (name, file) in contents.analysisFiles { try fm.copyItem(at: file, to: staged.appendingPathComponent(name)) }
-            if fm.fileExists(atPath: analysis.path) { try fm.removeItem(at: analysis) }
-            try fm.moveItem(at: staged, to: analysis)
-            if let file = contents.report {
-                try Data(contentsOf: file).write(to: report, options: .atomic)
-            } else if fm.fileExists(atPath: report.path) {
-                try fm.removeItem(at: report)
-            }
-            if contents.drafts.isEmpty {
-                if fm.fileExists(atPath: draftsFile.path) { try fm.removeItem(at: draftsFile) }
-            } else {
-                try fm.createDirectory(at: draftsFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try NoteDraftStore.encode(contents.drafts).write(to: draftsFile, options: .atomic)
-            }
-            // Base en dernier, en une transaction.
-            try database.installPackage(documentId: id, rows: contents.rows, replacing: replacing)
         }.value
+        if let target = trashedDocuments.first(where: { $0.id == id }) ?? trashTarget { restoreFromTrash(target) }
         // Les opérations de pages ne voyagent pas et la cascade a effacé celles d'ici : leurs copies ne peuvent plus
         // rien restaurer (le paquet de sécurité garde l'état remplacé).
-        if replacing { PageShift.removeCopies(documentId: id) }
+        if replacing { PageShift.removeCopies(documentId: id, keepingCorrections: true) }
         DocumentPackageService.applyPreferences(contents.preferences, documentId: id)
         thumbnails.removeAll(for: id)
         ScanSharpening.removeCache(documentId: id)

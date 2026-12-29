@@ -29,4 +29,13 @@ final class AIReadingExportTests: XCTestCase {
         XCTAssertEqual(url.lastPathComponent, "Tome 1-2 - lectures ovisocr2.txt")
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "天井")
     }
+
+    /// P-28 E1 : écrit dans le dossier donné, sans sous-dossier de plus.
+    func testWriteAtGivenFolderAddsNoLevel() throws {
+        let folder = AIReadingExport.newFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = try AIReadingExport.write("天井", title: "Tome", reader: "ovisocr2", at: folder)
+        XCTAssertEqual(url.deletingLastPathComponent().standardizedFileURL, folder.standardizedFileURL)
+        XCTAssertTrue(folder.lastPathComponent.hasPrefix("partage-lectures-"))
+    }
 }

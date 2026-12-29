@@ -48,7 +48,7 @@ struct AppIconSettingsView: View {
     private let columns = [GridItem(.adaptive(minimum: 132, maximum: 180), spacing: 18)]
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 LazyVGrid(columns: columns, spacing: 18) {
                     ForEach(AppIconChoice.allCases) { choice in
@@ -95,7 +95,7 @@ struct AppIconSettingsView: View {
         }
         .navigationTitle("Icône de l'app")
         .overlay { if changing { ProgressView().controlSize(.large) } }
-        .alert("Impossible de changer l'icône", isPresented: Binding(
+        .appAlert("Impossible de changer l'icône", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {

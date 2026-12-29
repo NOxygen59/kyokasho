@@ -6,6 +6,18 @@ import XCTest
 
 /// C1.2 (audit du 09/11/2026) : même mot, définition changée par une mise à jour du dictionnaire.
 final class TranslationFreshnessTests: XCTestCase {
+    /// Le dictionnaire change de date : la correction faite à la main se retrouve, jamais celle d'un autre mot.
+    func testCorrectionSurvivesADatedUpdate() {
+        func find(_ reading: String, _ title: String) -> String? {
+            TranslationFreshness.editedElsewhere(expression: "人気", reading: reading, dictionary: title, in: [
+                "人気|にんき|Jitendex.org [2026-10-03]", "人気|にんき|Jitendex.org [2026-11-03]", "人気|にんき|JMdict", "人気者|にんきもの|Jitendex.org [2026-12-01]",
+            ])
+        }
+        XCTAssertEqual(find("にんき", "Jitendex.org [2026-12-20]"), "人気|にんき|Jitendex.org [2026-11-03]")
+        XCTAssertNil(find("ひとけ", "Jitendex.org [2026-12-20]"))
+        XCTAssertNil(find("にんき", "Autre"))
+    }
+
     func testChangedDefinitionHidesMachineTranslation() {
         XCTAssertFalse(TranslationFreshness.isCurrent(edited: false, storedSource: "to eat", currentSource: "to eat; to consume"))
         XCTAssertTrue(TranslationFreshness.isCurrent(edited: false, storedSource: "to eat", currentSource: "to eat"))

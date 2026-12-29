@@ -97,9 +97,10 @@ class DiagnosticCPUWiringTests(unittest.TestCase):
 
     def test_ovis_phases_use_wall_time_for_prepare_and_a_sync_segment_for_generate(self):
         ovis = source("Packages/GLMOCRKit/Sources/GLMOCRKit/OvisOCR2.swift")
+        translator = source("Packages/GLMOCRKit/Sources/GLMOCRKit/PageTranslator.swift")
         prepare = r"OCRThreadInstrumentation\.measureAsync\(\.aiPrepare[^)]*\) \{\s*try await context\.processor\.prepare\(input: user\)\s*\}"
         generate = r"try OCRThreadInstrumentation\.measure\(\.aiGenerate[^)]*\) \{\s*try MLXLMCommon\.generate\([^}]+Task\.isCancelled \? \.stop : \.more \}\s*\}"
-        for body in (ovis.split("public struct OvisOCR2Reader", 1)[0], ovis.split("public func translate(", 1)[1]):
+        for body in (ovis.split("public struct OvisOCR2Reader", 1)[0], translator):
             self.assertRegex(body, prepare + r"\s*let result = " + generate)
         hook = source("Packages/KyokashoKit/Sources/ReaderCore/DiagnosticThreadHook.swift")
         async_measure = hook.split("public static func measureAsync", 1)[1].split("public static func withContext", 1)[0]
@@ -118,9 +119,13 @@ class DiagnosticCPUWiringTests(unittest.TestCase):
         self.assertIn("DiagnosticThreadHook.withContext(Self.pageVLMContext(modelId: modelId, key: key))", center)
         self.assertIn('case (ModelSpec.ovisocr2.id, "layout", 3)', center)
         self.assertIn('case (ModelSpec.ovisocr2.id, "verify", 2):', center)
-        self.assertIn('(ModelSpec.qwen3vl4b.id, "translate", 3):', center)
+        self.assertIn('(ModelSpec.qwen35chat4b.id, "translate", 3), (ModelSpec.hymt3.id, "translate", 3):', center)
         scan = source("App/Library/DocumentScan.swift")
-        self.assertRegex(scan, r"withContext\(documentID: id, page: page, renderKind: \.ovisRender\) \{\s*try await OvisOCR2Reader")
+        self.assertIn("withContext(documentID: id, page: page, renderKind: .ovisRender) { try await body() }", scan)
+        # Toute lecture du livre, page par page ou par lots, passe par ce cadre.
+        for call in ("kit.read(", "reader.first(", "reader.second("):
+            self.assertEqual(scan.count(call), 1)
+            self.assertRegex(scan, r"reading\(page\) \{ try await " + re.escape(call))
 
     def test_ai_scan_uses_the_job_diagnostic_and_closes_it_on_exit(self):
         center = source("App/Reader/AITaskCenter.swift")
@@ -133,7 +138,7 @@ class DiagnosticCPUWiringTests(unittest.TestCase):
         scan = source("App/Library/DocumentScan.swift")
         self.assertIn("diagnosticKind: .aiReading", scan)
         self.assertIn("let cpuID = center.jobs.first { $0.id == job }?.diagnosticID", scan)
-        for page, stage, work in (("", "waiting", "while center.jobs.contains"),
+        for page, stage, work in (("", "waiting", "while AITurn.scanWaits("),
                                   ("page: page, ", "aiReading", "let budget = await"),
                                   ("page: page, ", "saving", "try ActivityCenter.shared.measure(activity: cpuID)")):
             update = f"updateDiagnostic(cpuID, progress: .init({page}total: document.pageCount, stage: .{stage}))"
@@ -162,7 +167,7 @@ class DiagnosticCPUWiringTests(unittest.TestCase):
         ocr = source("App/Reader/ReaderController+OCR.swift")
         selected = ocr.split("    func selectedOCR(", 1)[1].split("\n    }", 1)[0]
         run = ocr.split("    func runOCR(", 1)[1].split("\n    }", 1)[0]
-        for body, owner, service, count in ((selected, "", "model.ocr", 1), (run, "reader.", "service", 2)):
+        for body, owner, service, count in ((selected, "", "model.ocr", 1), (run, "reader.", "service", 1)):
             opening = (f"let cpuID = ActivityCenter.shared.beginDiagnostic(.ocr, "
                        f"progress: .init(page: source, total: {owner}document.pageCount, stage: .ocr))")
             scoped_call = (re.escape(opening) + r"\s+defer \{ ActivityCenter\.shared\.endDiagnostic\(cpuID\) \}"
@@ -195,8 +200,8 @@ class DiagnosticCPUWiringTests(unittest.TestCase):
         scan = source("App/Library/DocumentScan.swift")
         analysis = source("App/Library/DocumentAnalysisService.swift")
         self.assertRegex(scan, r"try ActivityCenter\.shared\.measure\(activity: cpuID\) \{\s+try DocumentAITextStore\.write\(text,")
-        for value in ("text", "translated"):
-            self.assertRegex(analysis, r"try\? ActivityCenter\.shared\.measure\(activity: cpuID\) \{\s+"
-                             + re.escape(f"try DocumentAITextStore.write({value},"))
+        for value in ("write(text", "writeTranslation(translated"):
+            self.assertRegex(analysis, r"try ActivityCenter\.shared\.measure\(activity: cpuID\) \{\s+"
+                             + re.escape(f"try DocumentAITextStore.{value},"))
         self.assertRegex(analysis, r"await Task\.detached\(priority: \.userInitiated\) \{\s+"
                          r"ActivityCenter\.shared\.measure\(activity: cpuID\) \{\s+OCRReferenceDiff\.suggestions\(")

@@ -16,19 +16,19 @@ struct VerifySheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 switch reader.verifyState {
                 case .running(let done, let total):
                     Section {
                         HStack(spacing: 10) {
                             ProgressView()
-                            Text("OvisOCR2 lit la page \(done + 1) sur \(total)… (quelques dizaines de secondes par page)")
+                            Text("L'IA lit la page \(done + 1) sur \(total)… (quelques dizaines de secondes par page)")
                                 .font(.footnote)
                         }
                         Button("Arrêter", role: .destructive) { confirmStop = true }
                     }
                 case .done where reader.verifications.allSatisfy({ $0.suggestions.isEmpty && $0.error == nil }):
-                    Section { Label("Aucune différence : OvisOCR2 lit la même chose.", systemImage: "checkmark.seal") }
+                    Section { Label("Aucune différence : l'IA lit la même chose.", systemImage: "checkmark.seal") }
                 default:
                     EmptyView()
                 }
@@ -61,18 +61,18 @@ struct VerifySheet: View {
                     }
                 }
             }
-            .navigationTitle("Vérification (OvisOCR2)")
+            .navigationTitle("Vérification par l'IA")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { reader.verifyShownPages(force: true) } label: {
-                        Label("Relire avec OvisOCR2", systemImage: "arrow.clockwise")
+                        Label("Relire avec l'IA", systemImage: "arrow.clockwise")
                     }
                     .disabled(AITaskCenter.shared.isRunning(reader.verifyKey))
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } }
             }
-            .alert("Arrêter la vérification ?", isPresented: $confirmStop) {
+            .appAlert("Arrêter la vérification ?", isPresented: $confirmStop) {
                 Button("Continuer", role: .cancel) {}
                 Button("Arrêter", role: .destructive) {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { confirmStopAgain = true }
@@ -80,7 +80,7 @@ struct VerifySheet: View {
             } message: {
                 Text("Elle continue même si tu fermes cette fenêtre ou changes de page.")
             }
-            .alert("Vraiment arrêter ?", isPresented: $confirmStopAgain) {
+            .appAlert("Vraiment arrêter ?", isPresented: $confirmStopAgain) {
                 Button("Non, continuer", role: .cancel) {}
                 Button("Oui, arrêter", role: .destructive) { reader.cancelVerification() }
             }

@@ -66,12 +66,30 @@ final class DictionaryModel: ObservableObject {
     var lookupOptions: LookupOptions {
         var options = profile.lookup
         options.excludedDictionaryIds.formUnion(BundledLexicon.excludedDictionaryIds(in: dictionaries, language: BundledLexicon.selectedLanguage))
+        // Le dictionnaire français → français ne répond qu'aux mots français (`frenchLookupOptions`), jamais au japonais,
+        // ni à la recherche par début de mot ou au Lexique (PLAN-DICO-FR-001).
+        options.excludedDictionaryIds.formUnion(FrenchLookup.dictionaryIds(in: dictionaries))
         return options
     }
 
+    /// Réglages d'une recherche française : seuls les dictionnaires français → français, s'ils sont installés et activés
+    /// dans le profil ; `nil` sans eux (le mot touché passe alors par la recherche habituelle).
+    var frenchLookupOptions: LookupOptions? {
+        FrenchLookup.lookupOptions(base: profile.lookup, dictionaries: dictionaries)
+    }
+
     var hasTermDictionaries: Bool {
-        let excluded = lookupOptions.excludedDictionaryIds
-        return dictionaries.contains { $0.enabled && $0.termCount > 0 && !excluded.contains($0.id ?? -1) }
+        hasUsableDictionary(excluding: lookupOptions.excludedDictionaryIds)
+    }
+
+    /// Porte de la bulle : un dictionnaire japonais **ou** français → français répond au mot touché. Furigana, analyse
+    /// et Lexique restent sur `hasTermDictionaries` : le français n'y sert pas (relecture GLM, PLAN-DICO-FR-001).
+    var hasLookupDictionaries: Bool {
+        hasTermDictionaries || frenchLookupOptions.map { hasUsableDictionary(excluding: $0.excludedDictionaryIds) } == true
+    }
+
+    private func hasUsableDictionary(excluding excluded: Set<Int64>) -> Bool {
+        dictionaries.contains { $0.enabled && $0.termCount > 0 && !excluded.contains($0.id ?? -1) }
     }
 
     init(appDatabase: AppDatabase) {
@@ -179,6 +197,15 @@ final class DictionaryModel: ObservableObject {
 
     func lookup(_ text: String) async -> [TermResult] {
         guard let translator else { return [] }
+        // Un mot français touché (traduction, définition en français) va au dictionnaire français → français s'il est là.
+        if FrenchLookup.isFrenchQuery(text), let options = frenchLookupOptions {
+            let french = await Task.detached(priority: .userInitiated) {
+                DictionaryOperations.findTerms(translator, text, options: options,
+                                               find: { try $0.findFrenchTerms($1, options: $2) }) // E3 site 12, PLAN-DICO-FR-001
+            }.value
+            // Mot absent du français (« USB » dans un texte japonais) : la recherche habituelle garde sa chance (relecture GLM).
+            if !french.isEmpty { return french }
+        }
         let options = lookupOptions
         return await Task.detached(priority: .userInitiated) {
             DictionaryOperations.findTerms(translator, text, options: options) // E3 site 12

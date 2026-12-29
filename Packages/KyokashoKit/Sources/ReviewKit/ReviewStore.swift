@@ -54,13 +54,20 @@ public final class ReviewStore: @unchecked Sendable {
     /// (`due`, `stability`, …), l'historique et `sourcePage` ne sont pas touchés : la nouvelle version
     /// garde les mêmes numéros de page vus par l'utilisateur du livre, et une révision ratée reste
     /// ratée. Rejouable (une reprise de bascule interrompue peut rappeler la fonction sans double effet).
+    /// La carte d'une leçon a le livre dans sa clé (`GrammarCard.key(lesson:)`) : sa clé suit aussi, sinon la leçon ne serait plus
+    /// « Déjà en révision » et un nouvel appui ferait une seconde carte.
     /// Renvoie le nombre de cartes déplacées (0 si déjà fait ou si rien à faire).
     @discardableResult
     public func remapDocumentId(from oldId: String, to newId: String) throws -> Int {
         guard oldId != newId else { return 0 }
         return try writer.write { db in
             try db.execute(sql: "UPDATE card SET sourceDocumentId = ? WHERE sourceDocumentId = ?", arguments: [newId, oldId])
-            return db.changesCount
+            let moved = db.changesCount
+            let old = GrammarCard.lessonPrefix(oldId), new = GrammarCard.lessonPrefix(newId)
+            // Les deux versions du manuel avaient chacune leur carte : l'ancienne garde sa clé, deux cartes n'ont jamais la même.
+            try db.execute(sql: "UPDATE card SET key = ?1 || substr(key, ?2) WHERE substr(key, 1, ?2 - 1) = ?3 AND NOT EXISTS (SELECT 1 FROM card AS other WHERE other.key = ?1 || substr(card.key, ?2))",
+                           arguments: [new, old.count + 1, old])
+            return moved
         }
     }
 
@@ -338,15 +345,17 @@ public final class ReviewStore: @unchecked Sendable {
     /// Les apprentissages en cours sont montrés jusqu'à 20 min en avance (comme Anki).
     public static let learnAhead: TimeInterval = 20 * 60
 
-    func base(_ deckId: Int64?) -> QueryInterfaceRequest<StudyCard> {
+    func base(_ deckId: Int64?, grammarOnly: Bool = false) -> QueryInterfaceRequest<StudyCard> {
         var r = StudyCard.filter(Column("suspended") == false)
+        if grammarOnly { r = r.filter(GrammarCard.isGrammar) }
         if let deckId { r = r.filter(Column("deckId") == deckId) }
         return r
     }
 
-    /// Nombre de nouvelles cartes vues pour la première fois depuis `dayStart`.
-    func newIntroduced(_ db: Database, since dayStart: Date, deckId: Int64?) throws -> Int {
+    /// Nombre de nouvelles cartes vues pour la première fois depuis `dayStart` : les mots, ou la grammaire.
+    func newIntroduced(_ db: Database, since dayStart: Date, deckId: Int64?, grammar: Bool) throws -> Int {
         var sql = "SELECT COUNT(DISTINCT l.cardId) FROM reviewLog l JOIN card c ON c.id = l.cardId WHERE l.state = 0 AND l.reviewedAt >= ?"
+            + " AND c.key \(grammar ? "" : "NOT ")LIKE '\(GrammarCard.keyPrefix)%'"
         var args: StatementArguments = [dayStart]
         if let deckId { sql += " AND c.deckId = ?"; args += [deckId] }
         return try Int.fetchOne(db, sql: sql, arguments: args) ?? 0
@@ -359,18 +368,23 @@ public final class ReviewStore: @unchecked Sendable {
         return try Int.fetchOne(db, sql: sql, arguments: args) ?? 0
     }
 
-    public func counts(deckId: Int64? = nil, settings: ReviewSettings, now: Date = Date()) throws -> Counts {
+    public func counts(deckId: Int64? = nil, grammarOnly: Bool = false, settings: ReviewSettings, now: Date = Date()) throws -> Counts {
         let dayStart = settings.dayStart(for: now)
         let tomorrow = dayStart.addingTimeInterval(86400)
         return try writer.read { db in
-            let learning = try base(deckId).filter([MemoryState.learning.rawValue, MemoryState.relearning.rawValue].contains(Column("state")))
+            let learning = try base(deckId, grammarOnly: grammarOnly).filter([MemoryState.learning.rawValue, MemoryState.relearning.rawValue].contains(Column("state")))
                 .filter(Column("due") < tomorrow).fetchCount(db)
-            let reviewDue = try base(deckId).filter(Column("state") == MemoryState.review.rawValue)
+            let reviewDue = try base(deckId, grammarOnly: grammarOnly).filter(Column("state") == MemoryState.review.rawValue)
                 .filter(Column("due") < tomorrow).fetchCount(db)
             let reviewLeft = max(0, settings.maximumReviewsPerDay - (try reviewsDone(db, since: dayStart, deckId: deckId)))
-            let newLeft = max(0, settings.newCardsPerDay - (try newIntroduced(db, since: dayStart, deckId: deckId)))
-            let newAvailable = try base(deckId).filter(Column("state") == MemoryState.new.rawValue).fetchCount(db)
-            return Counts(new: min(newLeft, newAvailable), learning: learning, review: min(reviewDue, reviewLeft))
+            // Mots et grammaire ont chacun leur limite : un manuel plein de mots ne repousse pas la grammaire, ni l'inverse.
+            func new(grammar: Bool, limit: Int) throws -> Int {
+                let left = max(0, limit - (try newIntroduced(db, since: dayStart, deckId: deckId, grammar: grammar)))
+                return min(left, try base(deckId).filter(Column("state") == MemoryState.new.rawValue)
+                    .filter(grammar ? GrammarCard.isGrammar : !GrammarCard.isGrammar).fetchCount(db))
+            }
+            let new = try new(grammar: true, limit: settings.newGrammarPerDay) + (grammarOnly ? 0 : new(grammar: false, limit: settings.newCardsPerDay))
+            return Counts(new: new, learning: learning, review: min(reviewDue, reviewLeft))
         }
     }
 
@@ -383,32 +397,39 @@ public final class ReviewStore: @unchecked Sendable {
 
     /// Prochaine carte à montrer : apprentissage dû, puis révisions du jour, puis nouvelles.
     /// Une nouvelle carte est glissée toutes les 4 révisions pour ne pas les garder pour la fin.
-    public func next(deckId: Int64? = nil, settings: ReviewSettings, now: Date = Date(), excluding: Int64? = nil) throws -> Next {
+    public func next(deckId: Int64? = nil, grammarOnly: Bool = false, settings: ReviewSettings, now: Date = Date(),
+                     excluding: Int64? = nil) throws -> Next {
         let dayStart = settings.dayStart(for: now)
         let tomorrow = dayStart.addingTimeInterval(86400)
         return try writer.read { db in
-            var b = base(deckId)
+            var b = base(deckId, grammarOnly: grammarOnly)
             if let excluding { b = b.filter(Column("id") != excluding) }
             let learningStates = [MemoryState.learning.rawValue, MemoryState.relearning.rawValue]
-            if let c = try b.filter(learningStates.contains(Column("state")))
+            // Jamais une carte de demain : `counts` ne la compte pas, la séance finirait avec une carte en trop.
+            if let c = try b.filter(learningStates.contains(Column("state"))).filter(Column("due") < tomorrow)
                 .filter(Column("due") <= now.addingTimeInterval(Self.learnAhead)).order(Column("due")).fetchOne(db) {
                 return .card(c)
             }
             let reviewsDone = try reviewsDone(db, since: dayStart, deckId: deckId)
-            let newDone = try newIntroduced(db, since: dayStart, deckId: deckId)
-            let newAllowed = newDone < settings.newCardsPerDay
+            let wordsDone = try newIntroduced(db, since: dayStart, deckId: deckId, grammar: false)
+            let grammarDone = try newIntroduced(db, since: dayStart, deckId: deckId, grammar: true)
+            func newCard(grammar: Bool) throws -> StudyCard? {
+                guard grammar ? grammarDone < settings.newGrammarPerDay : wordsDone < settings.newCardsPerDay else { return nil }
+                return try b.filter(Column("state") == MemoryState.new.rawValue)
+                    .filter(grammar ? GrammarCard.isGrammar : !GrammarCard.isGrammar).order(Column("id")).fetchOne(db)
+            }
+            // Un point de grammaire, puis quatre mots : aucun des deux n'attend que l'autre soit fini.
+            let grammarFirst = grammarDone * 4 <= wordsDone
             let review = reviewsDone < settings.maximumReviewsPerDay
                 ? try b.filter(Column("state") == MemoryState.review.rawValue).filter(Column("due") < tomorrow)
                     .order(Column("due")).fetchOne(db)
                 : nil
-            let new = newAllowed
-                ? try b.filter(Column("state") == MemoryState.new.rawValue).order(Column("id")).fetchOne(db)
-                : nil
-            let total = reviewsDone + newDone
+            let new = try newCard(grammar: grammarFirst) ?? newCard(grammar: !grammarFirst)
+            let total = reviewsDone + wordsDone + grammarDone
             if let review, let new { return .card(total % 5 == 4 ? new : review) }
             if let c = review ?? new { return .card(c) }
             // Sans `excluding` : la carte qu'on vient de voir peut être celle qui revient plus tard.
-            if let later = try base(deckId).filter(learningStates.contains(Column("state"))).filter(Column("due") < tomorrow)
+            if let later = try base(deckId, grammarOnly: grammarOnly).filter(learningStates.contains(Column("state"))).filter(Column("due") < tomorrow)
                 .order(Column("due")).fetchOne(db) {
                 return .later(later.due)
             }
@@ -428,12 +449,18 @@ public final class ReviewStore: @unchecked Sendable {
         }
     }
 
-    /// Annule une réponse : remet la carte dans son état d'avant et efface la ligne d'historique.
-    public func undo(restoring card: StudyCard, logId: Int64) throws {
+    /// Annule une réponse : remet la planification d'avant et efface la ligne d'historique. Le texte n'est pas touché :
+    /// la carte a pu être modifiée depuis la réponse. Rend la carte à jour, lue dans la même transaction : une lecture ratée
+    /// n'annule donc rien, et une annulation faite n'est jamais annoncée comme un échec.
+    @discardableResult
+    public func undo(restoring card: StudyCard, logId: Int64) throws -> StudyCard {
         try writer.write { db in
-            var c = card
-            try c.update(db)
+            var columns = ["due", "stability", "difficulty", "elapsedDays", "scheduledDays", "learningSteps",
+                           "reps", "lapses", "state", "lastReview"]
+            if let id = card.id, try StudyCard.fetchOne(db, key: id)?.fields == card.fields { columns.append("modifiedAt") }
+            try card.update(db, columns: columns)
             _ = try ReviewEntry.deleteOne(db, key: logId)
+            return try StudyCard.fetchOne(db, key: card.id) ?? card
         }
     }
 
@@ -462,6 +489,10 @@ public final class ReviewStore: @unchecked Sendable {
                     reviewed += 1
                     if (row["grade"] as Int) > 1 { passed += 1 }
                 }
+            }
+            // Jours sans révision à zéro : sinon la courbe relie deux jours éloignés comme si on avait révisé entre les deux.
+            for back in 0..<days {
+                perDay[settings.dayStart(for: Calendar.current.date(byAdding: .day, value: -back, to: now) ?? now), default: 0] += 0
             }
             let total = try StudyCard.fetchCount(db)
             let mature = try StudyCard.filter(Column("scheduledDays") >= 21).fetchCount(db)

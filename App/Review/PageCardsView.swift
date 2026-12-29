@@ -62,7 +62,7 @@ struct PageCardsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     Text("\(document.title) · p. \(document.pageLabel(page))")
                     Text("Vérifie les lectures et les sens avant l'ajout. Les doublons sont ignorés. Les cartes restent liées à ce livre et à cette page ; tu peux les exporter en Anki depuis la bibliothèque.")
@@ -94,7 +94,7 @@ struct PageCardsView: View {
                         .disabled(loading || saving || chosen.isEmpty || message != nil)
                 }
             }
-            .interactiveDismissDisabled(saving)
+            .appDismissDisabled(saving)
             .task { await load() }
         }
     }
@@ -175,9 +175,9 @@ struct PageCardsView: View {
             } else if let cached = await reader.cachedOCR(source: page) {
                 text = cached.text
             } else {
-                let url = reader.fileURL, choice = reader.settings.ocrEngine
+                let url = reader.fileURL, usesPDFText = reader.settings.usesPDFText
                 let engine = await Task.detached(priority: .utility) {
-                    OCRService.resolve(choice, url: url, pageIndex: page)
+                    OCRService.resolve(usesPDFText: usesPDFText, url: url, pageIndex: page)
                 }.value
                 let result = try await Diagnostics.measure("Cartes : lecture p. \(page)", "cartes") {
                     try await reader.model.ocr.page(documentId: document.id, url: url, pageIndex: page, engine: engine)
@@ -239,13 +239,13 @@ struct PageCardsView: View {
     /// actifs ; seuls les mots trouvés, dans l'ordre de la page. Fermer l'écran annule le travail en cours.
     private func otherWords(in text: String, excluding lexiconTerms: Set<String>) async throws -> [PageWord] {
         guard let mecab = MorphologyService.shared.mecab else {
-            otherWordsNote = String(localized: "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → Modèles → MeCab + UniDic).")
+            otherWordsNote = String(localized: "Pour voir aussi les autres mots de la page, installe l'analyseur japonais (Réglages → IA et texte des pages → Comprendre le japonais → MeCab + UniDic).")
             return []
         }
         let dictionary = reader.model.dictionary
         let ids = dictionary.activeTermDictionaryIds
         guard let database = dictionary.database, !ids.isEmpty else {
-            otherWordsNote = String(localized: "Pour voir aussi les autres mots de la page, installe ou active un dictionnaire (Réglages → Dictionnaires).")
+            otherWordsNote = String(localized: "Pour voir aussi les autres mots de la page, installe ou active un dictionnaire (Réglages → Japonais et révision → Dictionnaires).")
             return []
         }
         let start = Date()

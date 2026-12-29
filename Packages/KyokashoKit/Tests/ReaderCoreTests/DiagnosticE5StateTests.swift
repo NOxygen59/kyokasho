@@ -69,7 +69,7 @@ final class DiagnosticE5StateTests: XCTestCase {
         let store = ModelStore(root: root)
         let new = store.diagnosticModelCounts()
         for category in DiagnosticExportState.ModelCategory.allCases { XCTAssertEqual(new[category], 0, "\(category)") }
-        for spec in [ModelSpec.ndlocr, .qwen35chat4b, .ppdoclayout, .degan] {
+        for spec in [ModelSpec.ndlocr, .qwen35chat4b, .ppdoclayout] {
             try fm.createDirectory(at: store.directory(spec), withIntermediateDirectories: true)
             for file in spec.files { try f.put("POIDS_SYNTHETIQUES", at: store.url(spec, file.name)) }
         }
@@ -77,7 +77,7 @@ final class DiagnosticE5StateTests: XCTestCase {
         try fm.createDirectory(at: staging, withIntermediateDirectories: false)
         try f.put("SENTINELLE_INCOMPLETE", at: staging.appendingPathComponent("local.json"))
         let recognized = store.diagnosticModelCounts()
-        for category in [DiagnosticExportState.ModelCategory.ocr, .chat, .layout, .enhancement] {
+        for category in [DiagnosticExportState.ModelCategory.ocr, .chat, .layout] {
             XCTAssertEqual(recognized[category], 1, "\(category)")
         }
         XCTAssertEqual(recognized[.imported], 0)

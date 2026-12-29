@@ -4,6 +4,7 @@
 import DictionaryKit
 import GLMOCRKit
 import OCRKit
+import ReaderCore
 import SwiftUI
 import UIKit
 
@@ -26,7 +27,7 @@ struct AILayoutView: View {
     private var translateKey: String { "translate|\(reader.document.id)|\(source)" }
     private var reading: Bool { center.isRunning(layoutKey) }
     private var error: String? { center.errors[layoutKey] ?? center.errors[translateKey] }
-    /// Traduction (Qwen3-VL, hors ligne) de la mise en page, gardée par page. `french` (nom historique de la clé) :
+    /// Traduction (hors ligne) de la mise en page, gardée par page. `french` (nom historique de la clé) :
     /// « afficher la traduction » ; sa langue est `study.translationLanguage` (français par défaut, anglais possible).
     @AppStorage("study.aiLayoutFrench") private var french = false
     @AppStorage("study.translationLanguage") private var language = TranslationLanguage.french.rawValue
@@ -36,6 +37,11 @@ struct AILayoutView: View {
     @State private var confirmingRedo = false
     /// Page dont `html` est le texte. Reconstruire la même page garde la vue web (et son processus) au lieu de la recréer.
     @State private var shownKey = ""
+    /// Langue du HTML de cette page à son ouverture. Écrire la langue du moment changeait le HTML après une bascule : la fin de
+    /// n'importe quelle tâche IA rechargeait alors la page et perdait le zoom. `RubyWebView` montre la bonne au chargement.
+    @State private var opensFrench = false
+    /// Numéro du dernier chargement : une correction en lance un à part, que rien n'annule.
+    @State private var loads = LatestGeneration()
 
     private var source: Int { reader.focusSource }
 
@@ -44,17 +50,17 @@ struct AILayoutView: View {
             if reading {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text("OvisOCR2 met la page en forme… (≈ 30 s)").font(.footnote).foregroundStyle(Atelier.textSecondary)
+                    Text("L'IA met la page en forme… (≈ 30 s à 2 min)").font(.footnote).foregroundStyle(Atelier.textSecondary)
                 }
             } else if markdown == nil {
                 Text("Pas encore de mise en page IA pour cette page.").font(.footnote).foregroundStyle(Atelier.textSecondary)
-                if OvisOCR2Reader().isAvailable {
+                if ReadingKit.current != nil {
                     Button { read() } label: {
-                        Label("Mettre en page avec OvisOCR2", systemImage: "sparkles.rectangle.stack")
+                        Label("Mettre en page avec l'IA", systemImage: "sparkles.rectangle.stack")
                     }
                     .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.ai))
                 } else {
-                    Text("Télécharge OvisOCR2 dans Réglages → Modèles d'IA et outils.").font(.caption).foregroundStyle(Atelier.textTertiary)
+                    Text("Installe un kit IA dans Réglages → IA et texte des pages.").font(.caption).foregroundStyle(Atelier.textTertiary)
                 }
             }
             if let error { Text(error).font(.caption).foregroundStyle(.red) }
@@ -69,7 +75,7 @@ struct AILayoutView: View {
                     Label("Refaire la mise en page", systemImage: "arrow.clockwise").font(.caption)
                 }
                 .foregroundStyle(Atelier.textTertiary)
-                .disabled(reading || !OvisOCR2Reader().isAvailable)
+                .disabled(reading || ReadingKit.current == nil)
             }
         }
         .task(id: "\(reader.document.id)|\(source)|\(furigana)|\(tint.rawValue)|\(center.finished)|\(language)") { await load() }
@@ -82,19 +88,21 @@ struct AILayoutView: View {
                 Task { await load() }
             }
         }
-        .alert("Refaire la mise en page ?", isPresented: $confirmingRedo) {
+        .appAlert("Refaire la mise en page ?", isPresented: $confirmingRedo) {
             Button("Refaire", role: .destructive) { read() }
             Button("Annuler", role: .cancel) {}
         } message: {
-            Text("OvisOCR2 relira la page et ses corrections manuelles seront remplacées.")
+            Text("L'IA relira la page et ses corrections manuelles seront remplacées.")
         }
     }
 
     private func load() async {
+        let token = loads.advance()
         markdown = DocumentAITextStore.read(documentId: reader.document.id, reader: ModelSpec.ovisocr2.id, page: source)
         frenchMarkdown = DocumentAITextStore.read(documentId: reader.document.id, reader: language, page: source)
         let key = "\(reader.document.id)|\(source)"
         if markdown == nil || key != shownKey { html = "" }
+        if key != shownKey { opensFrench = french }
         shownKey = key
         guard let markdown else { return }
         let vertical = reader.ocrPage.map(FuriganaTextView.isVertical) == true
@@ -106,7 +114,7 @@ struct AILayoutView: View {
             let japanese = await Self.body(markdown, furigana: furigana, dictionary: dictionary, url: reader.fileURL, page: source)
             let translated = await Self.body(frenchMarkdown, furigana: false, french: true, dictionary: dictionary,
                                              url: reader.fileURL, page: source)
-            built = FuriganaTextView.page("<div id=\"langs\" class=\"\(french ? "fr" : "ja")\"><div id=\"ja\">\(japanese)</div>"
+            built = FuriganaTextView.page("<div id=\"langs\" class=\"\(opensFrench ? "fr" : "ja")\"><div id=\"ja\">\(japanese)</div>"
                                           + "<div id=\"fr\">\(translated)</div></div><script>\(Self.languageSwitchScript)</script>")
             bothLanguages = true
         } else {
@@ -116,7 +124,8 @@ struct AILayoutView: View {
                                     dictionary: dictionary, url: reader.fileURL, page: source)
             bothLanguages = false
         }
-        guard !Task.isCancelled else { return }
+        // Deux corrections de suite : la première, finie après la seconde, remettait l'ancien texte.
+        guard !Task.isCancelled, loads.isCurrent(token) else { return }
         combined = bothLanguages
         html = built
     }
@@ -150,21 +159,27 @@ struct AILayoutView: View {
 
     /// Mise en page de la page par OvisOCR2 (fichier gardé), même si on change de page entre-temps.
     private func read() {
+        guard let kit = ReadingKit.current else { return }
         let budget = reader.ocrPage.map(DocumentAnalysisService.tokenBudget) ?? 2048
         let source = source, url = reader.fileURL, documentId = reader.document.id
         let service = reader.model.ocr
         center.run(layoutKey, title: String(localized: "Mise en page IA p. \(source + 1)"), modelId: ModelSpec.ovisocr2.id, activity: "mise en page") { id in
-            center.log(id, String(localized: "OvisOCR2 lit l'image de la page \(source + 1) (au plus \(budget) jetons, ≈ 30 s)…"))
+            center.log(id, String(localized: "L'IA lit l'image de la page \(source + 1)…"))
+            // Texte affiché au départ (correction d'abord) : c'est lui que l'utilisateur a accepté de remplacer.
+            let before = try DocumentAITextStore.sourceForTranslation(documentId: documentId, page: source)
             let rotation = await service.additionalRotation(documentId: documentId, pageIndex: source)
             let text = try await Diagnostics.measure("mise en page IA p. \(source)", "miseenpage") {
-                try await OvisOCR2Reader(language: OCRTargetLanguage.forDocument(documentId))
-                    .read(.pdfPage(url: url, index: source, additionalRotation: rotation), maxTokens: budget)
+                try await kit.read(.pdfPage(url: url, index: source, additionalRotation: rotation), language: OCRTargetLanguage.forDocument(documentId),
+                                   // Deux fois la longueur habituelle : coupée, une nouvelle lecture serait refusée.
+                                   maxTokens: before == nil ? budget : min(4096, budget * 2), replacing: before != nil)
             }
             try Task.checkCancellation()
+            guard try DocumentAITextStore.sourceForTranslation(documentId: documentId, page: source) == before else { throw DocumentAITextStore.SourceChanged() }
             center.log(id, String(localized: "\(text.count) caractères mis en forme ; gardés pour cette page"))
             // « Refaire la mise en page » est explicite et confirmé : la nouvelle lecture remplace les corrections.
-            DocumentAITextStore.removeCorrection(documentId: documentId, page: source)
+            // Lecture écrite d'abord : si le disque refuse, la correction à la main reste.
             try DocumentAITextStore.write(text, documentId: documentId, reader: ModelSpec.ovisocr2.id, page: source)
+            DocumentAITextStore.removeCorrection(documentId: documentId, page: source)
             DocumentAnalysisService.shared.invalidatePage(source, documentId: documentId)
             NotificationCenter.default.post(name: .aiPageRead, object: DocumentScan.PageRead(documentId: documentId, page: source))
         }
@@ -188,10 +203,15 @@ struct AILayoutView: View {
     /// Chaque élément de premier niveau porte `data-b` (indice du bloc Markdown) : repère commun aux deux langues.
     static func body(_ markdown: String, furigana: Bool, french: Bool = false, dictionary: DictionaryModel,
                      url: URL, page: Int) async -> String {
-        let blocks = AILayout.blocks(markdown)
+        let blocks = AILayout.blocks(markdown, latin: french)
         func text(_ s: String) async -> String {
-            // Français : texte simplement échappé (pas de dictionnaire japonais au toucher).
-            if french { return "<span lang=\"\(Self.translationLanguage)\">\(FuriganaTextView.escape(s))</span>" }
+            // Traduction : pas de dictionnaire japonais au toucher. En français, chaque mot ouvre sa définition dans le
+            // dictionnaire français → français (PLAN-DICO-FR-001) ; une autre langue reste du texte simple.
+            if french {
+                let language = Self.translationLanguage
+                let inner = language == "fr" ? FuriganaTextView.frenchMarkup(s) : FuriganaTextView.escape(s)
+                return "<span lang=\"\(language)\">\(inner)</span>"
+            }
             var result = ""
             for part in FormulaMarkup.parts(s) {
                 switch part {
@@ -207,6 +227,8 @@ struct AILayoutView: View {
             return result
         }
         // Figures : une seule image de la page, découpée hors du fil principal.
+        // shortcut: page tournée à la main puis lue, ses figures sont mal découpées ; la rotation d'aujourd'hui ne suffit pas
+        // (« Tourner et tout garder » garde l'ancienne lecture), il faudrait enregistrer celle de chaque lecture.
         let boxes = blocks.compactMap { b -> (Int, Int, Int, Int)? in
             if case .figure(let l, let t, let r, let bt) = b { return (l, t, r, bt) }
             return nil
@@ -231,16 +253,20 @@ struct AILayoutView: View {
         .formula .frac>span:first-child{border-bottom:1px solid;padding:0 .15em}
         .formula .radicand{border-top:1px solid;padding:0 .12em}
         /* Retour d'usage du 24/11 : rien ne doit dépasser la largeur du panneau, sinon toute la page est réduite pour
-           tenir (texte trop petit). Tableaux à la largeur du panneau, mots coupés au besoin ; formule large défilante. */
+           tenir (texte trop petit). Formule ou tableau large : il défile dans son propre cadre (16/12 : 15 colonnes
+           serrées dans le panneau s'écrivaient un caractère par ligne). Texte vertical : ancienne règle gardée. */
         body{overflow-wrap:anywhere}
         table{width:100%;max-width:100%;table-layout:fixed} td,th{word-break:break-word}
+        body:not(.vertical) .wide{overflow-x:auto;margin:.4em 0 .8em}
+        body:not(.vertical) .wide table{width:max-content;min-width:100%;max-width:none;table-layout:auto;margin:0}
+        body:not(.vertical) .wide :is(td,th){max-width:9em;word-break:normal;overflow-wrap:break-word;line-height:1.6}
         img,svg{max-width:100%;height:auto}
         .formula{max-width:100%;overflow-x:auto;vertical-align:bottom}
         </style>
         """
         // Français : police sans empattement, interligne normal (pas de place à garder pour des furigana). Limité au
         // bloc `.fr-text` : la page qui contient les deux langues garde le style japonais pour `#ja`.
-        if french { body += "<style>.fr-text{font-family:-apple-system,'Helvetica Neue',sans-serif;line-height:1.65}</style><div class=\"fr-text\">" }
+        if french { body += "<style>.fr-text{font-family:-apple-system,'Helvetica Neue',sans-serif;line-height:1.65}.fr-text p,.fr-text figcaption{white-space:pre-line}</style><div class=\"fr-text\">" }
         body += "<style>#langs.ja #fr,#langs.fr #ja{display:none}</style>"
         var figureIndex = 0
         // Figures qui se suivent (chacune avec sa courte légende) : grille de vignettes, comme dans le livre.
@@ -285,17 +311,19 @@ struct AILayoutView: View {
                 for item in items { body += "<li>\(await text(item))</li>" }
                 body += "</ul>"
             case .table(let rows):
-                body += "<table\(b)>"
+                body += "<div class=\"wide\"\(b)><table>"
                 for row in rows {
                     body += "<tr>"
                     for cell in row {
                         let tag = cell.header ? "th" : "td"
                         let span = (cell.colspan > 1 ? " colspan=\"\(cell.colspan)\"" : "") + (cell.rowspan > 1 ? " rowspan=\"\(cell.rowspan)\"" : "")
-                        body += "<\(tag)\(span)>\(await text(cell.text))</\(tag)>"
+                        var lines: [String] = []
+                        for line in cell.text.components(separatedBy: "\n") { lines.append(await text(line)) }
+                        body += "<\(tag)\(span)>\(lines.joined(separator: "<br>"))</\(tag)>"
                     }
                     body += "</tr>"
                 }
-                body += "</table>"
+                body += "</table></div>"
             case .figure:
                 break  // traitées plus haut (grille)
             }
@@ -419,6 +447,10 @@ struct AILayoutLanguageBar: View {
     @AppStorage("study.translationLanguage") private var language = TranslationLanguage.french.rawValue
     @State private var markdown: String?
     @State private var hasFrench = false
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    // Le bouton « Traduire » remplace la carte dès que le modèle est installé.
+    @ObservedObject private var downloads = ModelDownloads.shared
+    #endif
     private var target: TranslationLanguage { TranslationLanguage(rawValue: language) ?? .french }
 
     private var source: Int { reader.focusSource }
@@ -433,18 +465,27 @@ struct AILayoutLanguageBar: View {
             if markdown != nil { languageRow }
         }
         .task(id: "\(reader.document.id)|\(source)|\(center.finished)|\(language)") {
-            markdown = DocumentAITextStore.read(documentId: reader.document.id, reader: ModelSpec.ovisocr2.id, page: source)
-            hasFrench = DocumentAITextStore.read(documentId: reader.document.id, reader: language, page: source) != nil
+            refreshTranslation()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .aiPageRead)) { note in
+            if let read = note.object as? DocumentScan.PageRead, read.documentId == reader.document.id, read.page == source {
+                refreshTranslation()
+            }
         }
     }
 
-    /// Japonais / français (si traduit), ou bouton de traduction hors ligne par Qwen3-VL.
+    private func refreshTranslation() {
+        markdown = DocumentAITextStore.read(documentId: reader.document.id, reader: ModelSpec.ovisocr2.id, page: source)
+        hasFrench = DocumentAITextStore.read(documentId: reader.document.id, reader: language, page: source) != nil
+    }
+
+    /// Japonais / français (si traduit), ou bouton de traduction hors ligne.
     @ViewBuilder
     private var languageRow: some View {
         if translating {
             HStack(spacing: 10) {
                 ProgressView()
-                Text("Qwen3-VL traduit la page… (1 à 3 min, hors ligne)").font(.footnote).foregroundStyle(Atelier.textSecondary)
+                Text("Traduction de la page… (1 à 3 min, hors ligne)").font(.footnote).foregroundStyle(Atelier.textSecondary)
             }
         } else if hasFrench {
             HStack {
@@ -459,9 +500,9 @@ struct AILayoutLanguageBar: View {
                 Button { translate() } label: { Image(systemName: "arrow.clockwise") }
                     .accessibilityLabel("Retraduire la page")
                     .foregroundStyle(Atelier.textTertiary)
-                    .disabled(!Qwen3VLReader().isAvailable)
+                    .disabled(PageTranslator.current == nil)
             }
-        } else if Qwen3VLReader().isAvailable {
+        } else if PageTranslator.current != nil {
             HStack {
                 Button { translate() } label: {
                     Label(target == .french ? String(localized: "Traduire en français (hors ligne)") : String(localized: "Traduire en anglais (hors ligne)"),
@@ -472,58 +513,43 @@ struct AILayoutLanguageBar: View {
                 languageMenu
             }
         } else {
-            // Sans Qwen3-VL ni traduction gardée : un message plutôt qu'une barre vide.
-            Label("Traduction hors ligne : télécharge Qwen3-VL dans Réglages → Modèles d'IA et outils.",
+            // Sans traducteur ni traduction gardée : un message plutôt qu'une barre vide.
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            OCRTranslatorCard()
+            #else
+            Label("Traduction hors ligne : télécharge un traducteur dans Réglages → IA et texte des pages, sous « Traduire ».",
                   systemImage: "character.bubble")
                 .font(.caption)
                 .foregroundStyle(Atelier.textTertiary)
+            #endif
         }
     }
 
     /// Langue de traduction (français par défaut) : chaque langue a ses propres fichiers, les deux restent gardés.
-    /// Nouvelle présentation (maquette E0) : choix FR / EN visible, au lieu de la petite pastille-menu.
-    @ViewBuilder
+    /// Choix FR / EN visible (maquette E0).
     private var languageMenu: some View {
-        if NewLayout.isEnabled {
-            Picker("Langue de traduction", selection: $language) {
-                ForEach(TranslationLanguage.allCases) { Text(verbatim: $0.rawValue.uppercased()).tag($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-            .frame(width: 96)
-            .accessibilityLabel("Langue de traduction : \(target.title)")
-        } else {
-            oldLanguageMenu
+        Picker("Langue de traduction", selection: $language) {
+            ForEach(TranslationLanguage.allCases) { Text(verbatim: $0.rawValue.uppercased()).tag($0.rawValue) }
         }
-    }
-
-    private var oldLanguageMenu: some View {
-        Menu {
-            Picker("Langue de traduction", selection: $language) {
-                ForEach(TranslationLanguage.allCases) { Text($0.title).tag($0.rawValue) }
-            }
-        } label: {
-            Text(target.rawValue.uppercased()).font(.caption2.weight(.bold))
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Atelier.surfaceHigh, in: Capsule())
-        }
+        .pickerStyle(.segmented)
+        .frame(width: 96)
         .accessibilityLabel("Langue de traduction : \(target.title)")
     }
 
     /// Traduction de la page (fichier gardé), même si on change de page entre-temps.
     private func translate() {
-        guard let markdown else { return }
-        let source = source, documentId = reader.document.id, target = target
-        // Le lexique du domaine donne des sens en français : imposé seulement pour une traduction française.
-        let glossary = target == .french ? DomainLexicon.shared.glossary : []
-        center.run(translateKey, title: String(localized: "Traduction Qwen3-VL p. \(source + 1)"), modelId: ModelSpec.qwen3vl4b.id, activity: "traduction") { id in
-            center.log(id, String(localized: "Qwen3-VL traduit en \(target.title) \(markdown.count) caractères de la page \(source + 1) (glossaire : \(glossary.count) terme(s))…"))
+        guard let markdown, let translator = PageTranslator.current else { return }
+        let source = source, documentId = reader.document.id, target = target, replacing = hasFrench
+        let glossary = DomainLexicon.shared.glossary(for: reader.document, into: target)
+        center.run(translateKey, title: String(localized: "Traduction p. \(source + 1)"), modelId: translator.model.id, activity: "traduction") { id in
+            center.log(id, String(localized: "Traduction en \(target.title) : \(markdown.count) caractères de la page \(source + 1) (glossaire : \(glossary.count) terme(s))…"))
             let translated = try await Diagnostics.measure("traduction (\(target.rawValue)) p. \(source)", "traduction") {
-                try await Qwen3VLReader().translate(markdown: markdown, into: target, glossary: glossary)
+                try await translator.translate(markdown: markdown, into: target, glossary: glossary, replacing: replacing)
             }
             // Arrêtée : la génération rend un texte partiel, jamais gardé.
             try Task.checkCancellation()
             center.log(id, String(localized: "Traduction reçue : \(translated.count) caractères"))
-            try DocumentAITextStore.write(translated, documentId: documentId, reader: target.rawValue, page: source)
+            try DocumentAITextStore.writeTranslation(translated, of: markdown, documentId: documentId, language: target.rawValue, page: source)
             UserDefaults.standard.set(true, forKey: "study.aiLayoutFrench")
         }
     }

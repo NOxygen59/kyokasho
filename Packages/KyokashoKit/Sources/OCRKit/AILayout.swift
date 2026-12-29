@@ -17,13 +17,14 @@ public enum AILayout {
     }
 
     public struct Cell: Equatable, Sendable {
+        /// Les `<br>` de l'IA y sont des `\n` : sans eux, les listes d'une case se collent.
         public var text: String
         public var colspan = 1
         public var rowspan = 1
         public var header = false
     }
 
-    public static func blocks(_ markdown: String) -> [Block] {
+    public static func blocks(_ markdown: String, latin: Bool = false) -> [Block] {
         var text = markdown.replacingOccurrences(of: "\r\n", with: "\n")
         // 1. Tableaux et figures sortis à part (ils peuvent tenir sur plusieurs lignes), remplacés par des repères.
         var tables: [[[Cell]]] = []
@@ -39,7 +40,7 @@ public enum AILayout {
         var paragraph: [String] = []
         var items: [String] = []
         func flush() {
-            if !paragraph.isEmpty { out.append(.paragraph(paragraph.joined())); paragraph = [] }
+            if !paragraph.isEmpty { out.append(.paragraph(latin ? Self.latin(paragraph) : paragraph.joined())); paragraph = [] }
             if !items.isEmpty { out.append(.list(items)); items = [] }
         }
         for raw in text.components(separatedBy: "\n") {
@@ -62,7 +63,7 @@ public enum AILayout {
                 continue
             }
             if let m = line.range(of: #"^([-*•・]|\d+[.)])\s+"#, options: .regularExpression) {
-                if !paragraph.isEmpty { out.append(.paragraph(paragraph.joined())); paragraph = [] }
+                if !paragraph.isEmpty { out.append(.paragraph(latin ? Self.latin(paragraph) : paragraph.joined())); paragraph = [] }
                 let item = inline(String(line[m.upperBound...]))
                 if !item.isEmpty { items.append(item) }
                 continue
@@ -73,6 +74,29 @@ public enum AILayout {
         }
         flush()
         return out
+    }
+
+    /// Lignes voisines d'une traduction en lettres latines : une espace, rien après un trait d'union ou une apostrophe ; une
+    /// ligne courte suivie d'une majuscule est une étiquette de figure et reste sur sa ligne (sinon « chevron » + « Joint »
+    /// se collaient).
+    static func latin(_ lines: [String]) -> String {
+        zip(lines, lines.dropFirst()).reduce(lines.first ?? "") { text, pair in
+            if let last = pair.0.last, "-’'".contains(last) { return text + pair.1 }
+            let label = pair.0.count < 60 && pair.0.last?.isPunctuation != true && pair.1.first?.isUppercase == true
+            return text + (label ? "\n" : " ") + pair.1
+        }
+    }
+
+    /// Paragraphes, listes et cellules d'une lecture IA, séparés par une ligne vide, comme `OCRLayout.plainText`.
+    public static func plainText(_ markdown: String) -> String {
+        blocks(markdown).flatMap { block -> [String] in
+            switch block {
+            case .heading(_, let text), .paragraph(let text): return [text]
+            case .list(let items): return items
+            case .table(let rows): return rows.flatMap { $0.map(\.text) }
+            case .figure: return []
+            }
+        }.joined(separator: "\n\n")
     }
 
     /// Texte d'une ligne : sans gras / italique / code Markdown, sans aucune balise, entités HTML décodées.
@@ -101,7 +125,10 @@ public enum AILayout {
                     guard let m = matches(name + #"\s*=\s*"?(\d+)"#, in: cell[2]).first, let v = Int(m[1]) else { return 1 }
                     return min(max(v, 1), 50)
                 }
-                cells.append(Cell(text: inline(cell[3]), colspan: attr("colspan"), rowspan: attr("rowspan"), header: cell[1] == "th"))
+                // Seul `<br>` coupe la ligne ; un retour du fichier HTML n'est qu'une espace.
+                let lines = cell[3].replacingOccurrences(of: #"[\r\n]+"#, with: " ", options: .regularExpression)
+                    .replacingOccurrences(of: #" *<br\s*/?> *"#, with: "\n", options: [.regularExpression, .caseInsensitive])
+                cells.append(Cell(text: inline(lines).trimmingCharacters(in: .newlines), colspan: attr("colspan"), rowspan: attr("rowspan"), header: cell[1] == "th"))
             }
             if !cells.isEmpty { result.append(cells) }
         }

@@ -7,14 +7,24 @@ from pathlib import Path
 import plistlib
 
 
-def problems(app):
-    """Liste des défauts du dossier `Kyokasho.app`, vide si le paquet convient à l'iPad."""
+def problems(app, public=False):
+    """Liste des défauts du dossier `Kyokasho.app`, vide si le paquet convient à l'iPad. `public` : paquet d'une release GitHub."""
     found = [f"Chinois présent : {path.relative_to(app)}" for path in app.rglob("zh-Hans.lproj")]
     for name in ("llama-server", "lexique-interieur-zh-Hans.zip"):
         found += [f"Réservé au Mac : {path.relative_to(app)}" for path in app.rglob(name)]
     for name in ("lexique-interieur.zip", "lexique-interieur-en.zip"):
         if not (app / name).is_file():
             found.append(f"Lexique absent : {name}")
+    for name in ("grammaire-ninjal.json", "fiches-ninjal.json"):
+        if not (app / name).is_file():
+            found.append(f"Grammaire absente : {name}")
+    if not (app / "kanjivg.tsv").is_file():
+        found.append("Tracés des kanji absents : kanjivg.tsv")
+    for name in ("base-etude.zip", "base-etude.json"):
+        if public and list(app.rglob(name)):
+            found.append(f"Texte de manuels dans un paquet public : {name}")
+        elif not public and not (app / name).is_file():
+            found.append(f"Base des manuels absente : {name}")
     with (app / "Info.plist").open("rb") as source:
         info = plistlib.load(source)
     if "zh-Hans" in info.get("CFBundleLocalizations", []):
@@ -25,7 +35,9 @@ def problems(app):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app", type=Path)
-    defects = problems(parser.parse_args().app)
+    parser.add_argument("--public", action="store_true", help="paquet d'une release : la base des manuels n'y est pas")
+    args = parser.parse_args()
+    defects = problems(args.app, args.public)
     for defect in defects:
         print(defect)
     raise SystemExit(1 if defects else 0)

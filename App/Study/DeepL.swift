@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import Foundation
+import Network
 
 /// Traduction DeepL (option). Clé API dans le Trousseau ; une requête ne part que quand tu
 /// touches « Traduire ». Clés gratuites (finissant par « :fx ») → api-free.deepl.com.
@@ -12,6 +13,9 @@ final class DeepLService: ObservableObject {
     @Published private(set) var hasKey: Bool
     /// Dernier quota connu (menu « … » du lecteur), à titre d'information.
     @Published private(set) var lastUsage: (used: Int, limit: Int)?
+    /// `false` hors ligne : la fiche grise DeepL au lieu de lancer une demande perdue d'avance.
+    @Published private(set) var online = true
+    private let network = NWPathMonitor()
     private let keychain = KeychainItem(service: "fr.noxygen59.kyokasho.deepl", account: "api_key")
     /// Traductions déjà faites (texte source → traduction), pour ne jamais payer deux fois.
     private var cache: [String: String] = [:]
@@ -21,8 +25,8 @@ final class DeepLService: ObservableObject {
 
         var errorDescription: String? {
             switch self {
-            case .noKey: return String(localized: "Ajoute ta clé DeepL dans Réglages → Traduction.")
-            case .http(403): return String(localized: "Clé DeepL refusée (vérifie-la dans Réglages → Traduction).")
+            case .noKey: return String(localized: "Ajoute ta clé DeepL dans Réglages → IA et texte des pages → Options avancées → Traduction en ligne.")
+            case .http(403): return String(localized: "Clé DeepL refusée (vérifie-la dans Réglages → IA et texte des pages → Options avancées → Traduction en ligne).")
             case .http(456): return String(localized: "Quota DeepL du mois atteint.")
             case .http(let code): return String(localized: "Erreur DeepL (\(code)).")
             case .badResponse: return String(localized: "Réponse inattendue de DeepL.")
@@ -32,6 +36,11 @@ final class DeepLService: ObservableObject {
 
     private init() {
         hasKey = keychain.read() != nil
+        network.pathUpdateHandler = { [weak self] path in
+            let online = path.status == .satisfied
+            Task { @MainActor in if let self, self.online != online { self.online = online } }
+        }
+        network.start(queue: .global(qos: .utility))
     }
 
     var maskedKey: String? {

@@ -144,14 +144,31 @@ final class GLMModel: Sendable {
     static let idleDelay: Duration = .seconds(45)
     private let slot = ModelSlot<ModelContainer>(effects: .init(
         load: { directory, extraEOSTokens in
-            try await VLMModelFactory.shared.loadContainer(
-                from: LocalOnly(), using: TransformersTokenizerLoader(),
-                // Fin de réponse GLM : <|endoftext|> (59246) et <|user|> (59253), cf. `eos_token_id` du modèle.
-                configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))
+            // Jamais en même temps que la voix de l'app (PLAN-VOIX-001) : elle est arrêtée et ses réseaux libérés d'abord,
+            // et aucune voix ne démarre avant la fin réelle de ce chargement.
+            try await HeavyModelGate.shared.whileLoadingModel {
+                #if targetEnvironment(simulator)
+                // Même limite que `gpu` ci-dessous : une erreur affichée plutôt qu'un arrêt de l'app.
+                throw OCRError.engineFailed("L'IA locale ne fonctionne pas au simulateur.")
+                #else
+                try await VLMModelFactory.shared.loadContainer(
+                    from: LocalOnly(), using: TransformersTokenizerLoader(),
+                    // Fin de réponse GLM : <|endoftext|> (59246) et <|user|> (59253), cf. `eos_token_id` du modèle.
+                    configuration: ModelConfiguration(directory: directory, extraEOSTokens: extraEOSTokens))
+                #endif
+            }
         },
         // Mémoire GPU de travail limitée : l'iPad garde de la place pour le reste de l'app.
-        prepare: { MLX.GPU.set(cacheLimit: 256 * 1024 * 1024) },
-        clearCache: { MLX.GPU.clearCache() },
+        prepare: {
+            #if !targetEnvironment(simulator)
+            MLX.GPU.set(cacheLimit: 256 * 1024 * 1024)
+            #endif
+        },
+        clearCache: {
+            #if !targetEnvironment(simulator)
+            MLX.GPU.clearCache()
+            #endif
+        },
         idleSleep: { try? await Task.sleep(for: GLMModel.idleDelay) },
         gpu: {
             #if targetEnvironment(simulator)
@@ -187,6 +204,10 @@ final class GLMModel: Sendable {
     func acquire(directory: URL, extraEOSTokens: Set<String>) async throws -> ModelContainer {
         try await slot.acquire(directory: directory, extraEOSTokens: extraEOSTokens)
     }
+
+    func acquireIfFree(directory: URL) async throws -> ModelContainer { try await slot.acquireIfFree(directory: directory) }
+
+    func requireFree(for directory: URL) async throws { try await slot.requireFree(for: directory) }
 
     func release() async { await slot.release() }
 

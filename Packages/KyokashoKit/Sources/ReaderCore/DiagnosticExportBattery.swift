@@ -55,7 +55,9 @@ private struct BatteryProjection {
                 if let kind = Tone(rawValue: String(c[12])) { tone = kind.rawValue } else { partial = true }
             }
             // Ces colonnes ne font partie d'aucune sortie. Ne jamais recopier même une valeur officielle.
-            if c[13...16].contains(where: { !$0.isEmpty }) { partial = true }
+            // D-2 : `version_app` (c[16]) est toujours remplie et déjà donnée dans `[etat]` ; son retrait n'omet rien.
+            // Seules `ia_chargees`, `taches_ia` et `document` (c[13...15]) signalent une ligne partielle.
+            if c[13...15].contains(where: { !$0.isEmpty }) { partial = true }
         }
         let row = [dates.string(from: date), level, charge, String(thermal), economy, brightness, cpu, memory,
                    activity.rawValue, usage, screen, tone].joined(separator: ",")

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import Foundation
 
 /// Brouillons de notes pas encore ajoutées, un par page source d'un document (RET-008, Issue #11).
@@ -34,8 +35,29 @@ public struct NoteDraftStore: Sendable {
 
     /// Tous les brouillons du document, par page source. Fichier absent ou illisible : aucun brouillon.
     public func drafts(documentId: String) -> [Int: String] {
-        guard let data = try? Data(contentsOf: url(documentId: documentId)) else { return [:] }
-        return (try? Self.decode(data)) ?? [:]
+        do { return try checkedDrafts(documentId: documentId) } catch {
+            DiagnosticCenter.shared.emit(.erreur, .fallback("brouillon_lecture", zone: .notes, error: error, ref: nil))
+            return [:]
+        }
+    }
+
+    /// Lecture avant mutation ou copie de sécurité : ne jamais assimiler une panne à une absence.
+    public func checkedDrafts(documentId: String) throws -> [Int: String] {
+        let data: Data
+        do { data = try Data(contentsOf: url(documentId: documentId)) }
+        catch CocoaError.fileReadNoSuchFile { return [:] }
+        do { return try Self.decode(data) } catch {
+            DiagnosticCenter.shared.emit(.erreur, .fallback("brouillon_json", zone: .notes, error: error, ref: nil))
+            return [:]
+        }
+    }
+
+    /// Copie le fichier tel quel à côté du paquet de sécurité : un fichier abîmé se lit comme « aucun brouillon »,
+    /// alors que ses textes intacts peuvent encore être récupérés.
+    public func copyFile(documentId: String, to folder: URL) throws {
+        let file = url(documentId: documentId)
+        do { try FileManager.default.copyItem(at: file, to: folder.appendingPathComponent(file.lastPathComponent)) }
+        catch CocoaError.fileReadNoSuchFile { return }
     }
 
     /// Brouillon d'une page, ou chaîne vide.
@@ -47,7 +69,7 @@ public struct NoteDraftStore: Sendable {
     /// Le texte est conservé tel quel, espaces et retours compris : seul le test de vacuité les ignore.
     /// - Throws: erreur d'écriture du système de fichiers ; le fichier précédent reste alors intact.
     public func setDraft(_ text: String, documentId: String, page: Int) throws {
-        var all = drafts(documentId: documentId)
+        var all = try checkedDrafts(documentId: documentId)
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             guard all.removeValue(forKey: page) != nil else { return }
         } else {
@@ -55,6 +77,19 @@ public struct NoteDraftStore: Sendable {
             all[page] = text
         }
         try write(all, documentId: documentId)
+    }
+
+    /// N'acquitte que la frappe envoyée, jamais le brouillon suivant. Sur échec SQL,
+    /// garder le texte sur disque même si l'onglet a été fermé entre-temps.
+    public func finishAddition(_ text: String, note: PageComment, database: AppDatabase) throws -> Bool {
+        let saved = try database.containsComment(id: note.id)
+        let current = try checkedDrafts(documentId: note.documentId)[note.pageIndex]
+        if saved, current == text {
+            try setDraft("", documentId: note.documentId, page: note.pageIndex)
+        } else if !saved, current == nil {
+            try setDraft(text, documentId: note.documentId, page: note.pageIndex)
+        }
+        return saved
     }
 
     /// Supprime tous les brouillons d'un document (document effacé de la bibliothèque).

@@ -14,9 +14,9 @@ Référence de ce que chaque version embarque ou non. Décidé par NOxygen59 le 
 | Langues | français, anglais | français, anglais, chinois | français, anglais, chinois |
 | Lexique intérieur | FR, EN | FR, EN, zh-Hans | FR, EN, zh-Hans |
 | OCR Apple Vision, MeCab, dictionnaires, cartes | oui | oui | oui |
-| NDLOCR-Lite, PP-OCRv5, mise en forme, DE-GAN (ONNX) | oui | oui, tranche réétiquetée, lecture à vérifier | prévu |
+| NDLOCR-Lite, PP-OCRv5, mise en forme (ONNX) | oui | oui, tranche réétiquetée, lecture à vérifier | prévu |
 | OvisOCR2 | oui, MLX | oui, moteur `llama-server` embarqué, sur processeur | prévu, MLX |
-| GLM-OCR, Qwen3-VL | oui, MLX | **non** | prévu, MLX |
+| GLM-OCR, Hy-MT3, Qwen3.5 | oui, MLX | **non** | prévu, MLX |
 | Chat de l'IA, Qwen3.5 | oui, MLX | **non** | prévu, MLX |
 | Icônes de l'app | oui | **non**, refusées par le système | **non** |
 | Fenêtre d'ouverture en 10:9 | sans objet | oui | prévu |

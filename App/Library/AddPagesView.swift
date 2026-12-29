@@ -77,11 +77,11 @@ struct AddPagesView: View {
                     if let error { Text(error).foregroundStyle(.red) }
                 }
             }
-            .environment(\.editMode, .constant(.active))
+            .environment(\.editMode, .constant(.active)).groupLook(margin: 20)
             .navigationTitle("Ajouter des pages")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(done ? "OK" : String(localized: "Fermer")) { dismiss() } } }
-            .sheet(isPresented: $showPicker) { DocumentPicker { add($0) }.ignoresSafeArea() }
+            .systemSheet(isPresented: $showPicker) { DocumentPicker { add($0) }.ignoresSafeArea() }
             .onAppear {
                 if items.isEmpty { items = [Item(url: nil, name: document.title, pages: document.pageCount)] }
             }

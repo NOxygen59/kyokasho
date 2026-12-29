@@ -322,14 +322,15 @@ struct DocumentExportSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Format") {
-                    ForEach(DocumentExport.Format.allCases) { f in
+                ForEach(DocumentExport.Format.Group.allCases) { group in
+                Section(group.title) {
+                    ForEach(group.formats) { f in
                         Button { format = f; result = nil } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: f.icon).frame(width: 24)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(f.title).foregroundStyle(.primary)
-                                    Text(f.detail).font(.caption).foregroundStyle(.secondary)
+                                    Text(f.title(for: document)).foregroundStyle(.primary)
+                                    Text(f.detail(for: document)).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 if format == f { Image(systemName: "checkmark").foregroundStyle(Atelier.Tint.read) }
@@ -338,10 +339,10 @@ struct DocumentExportSheet: View {
                     }
                 }
                 .disabled(working != nil)
+                }
                 if format.usesPages {
                     Section("Pages (\(document.pageCount) dans le PDF)") {
-                        Stepper("De la page \(first)", value: $first, in: 1...max(1, last))
-                        Stepper("À la page \(last)", value: $last, in: first...max(first, document.pageCount))
+                        PageRangeFields(first: $first, last: $last, count: document.pageCount)
                         Button("Tout le document") { first = 1; last = document.pageCount }
                     }
                     .disabled(working != nil)
@@ -354,7 +355,7 @@ struct DocumentExportSheet: View {
                     } else if let result {
                         Label("Fichier prêt : \(result.lastPathComponent)", systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.green)
-                        ShareLink(item: result) {
+                        ExportButton(files: [result]) {
                             Label("Enregistrer ou envoyer le fichier", systemImage: "square.and.arrow.up")
                                 .font(.headline)
                         }
@@ -374,6 +375,7 @@ struct DocumentExportSheet: View {
                     }
                 }
             }
+            .groupLook()
             .navigationTitle("Exporter « \(document.title) »")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { closedRun = run; dismiss() } } }
@@ -406,7 +408,8 @@ struct DocumentExportSheet: View {
         let forward: ExportPreflight.Capture = { DiagnosticCenter.shared.emit($0.level, $0) }
         if format == .annotated || format == .images || format == .markdown {
             switch ExportPreflight.annotations(journey: journey, forward: forward, read: { capture in
-                try ExportReads.annotations(model.database, documentId: doc.id, pages: pages, report: capture)
+                try ExportReads.annotations(model.database, documentId: doc.id, pages: pages, includingOCR: format == .markdown,
+                                            report: capture)
             }) {
             case .ready(let read): annotations = read
             case .stopped:

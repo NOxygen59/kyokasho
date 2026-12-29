@@ -11,6 +11,12 @@ import ReviewKit
 // avec les vrais AppDatabase, ReviewStore, DocumentStorage, PDFKit et DocumentAnalysis.
 @MainActor final class AppModel {
     var persistentStorageAvailable = true
+    var trash = DocumentTrash()
+    var trashedDocuments: [LibraryDocument] = []
+    func restoreFromTrash(_ document: LibraryDocument) {
+        trash.remove(document.id)
+        trashedDocuments.removeAll { $0.id == document.id }
+    }
     let database: AppDatabase
     let ocr: OCRService
     let storage: DocumentStorage
@@ -62,6 +68,11 @@ enum DocumentAITextStore {
     static let shared = AITaskCenter()
     struct Job { var key: String }
     var jobs: [Job] = []
+}
+/// Conversations du livre (`ChatLibrary.move`, testé dans GLMOCRKitTests) : seul l'appel est relevé ici.
+@MainActor enum BookChats {
+    static var moves: [[String]] = []
+    static func move(from oldId: String, to newId: String) { moves.append([oldId, newId]) }
 }
 final class ThumbnailCache { func removeAll(for id: String) {} }
 enum ScanSharpening {

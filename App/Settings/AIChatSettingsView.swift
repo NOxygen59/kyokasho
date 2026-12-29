@@ -6,59 +6,66 @@ import OCRKit
 import ReaderCore
 import SwiftUI
 
-/// Réglages du chat gardés par modèle dans les préférences (`ai.chat.<modèle>`, donc dans la sauvegarde).
+/// Réglages du chat gardés par modèle dans les préférences (`ai.chat.<modèle>`, donc dans la sauvegarde). Les chats
+/// généraux ont les leurs (`ai.chat.general.<modèle>`) : une consigne faite pour les livres ne s'y applique pas.
 enum AIChatSettingsStore {
     /// Modèles officiels puis modèles importés (PLAN-MODLOC-001, E3).
-    static var models: [ModelSpec] { [.qwen3vl4b, .qwen35chat4b] + LocalModels.specs() }
+    static var models: [ModelSpec] { [.qwen35chat4b] + LocalModels.specs() }
 
-    private static func key(_ modelID: String) -> String { "ai.chat.\(modelID)" }
+    private static func key(_ modelID: String, _ general: Bool) -> String { "ai.chat.\(general ? "general." : "")\(modelID)" }
 
-    static func load(_ modelID: String) -> AIChatSettings {
-        guard let data = UserDefaults.standard.data(forKey: key(modelID)),
+    static func load(_ modelID: String, general: Bool = false) -> AIChatSettings {
+        guard let data = UserDefaults.standard.data(forKey: key(modelID, general)),
               let settings = try? JSONDecoder().decode(AIChatSettings.self, from: data) else { return AIChatSettings() }
         return settings
     }
 
-    static func save(_ settings: AIChatSettings, for modelID: String) {
+    static func save(_ settings: AIChatSettings, for modelID: String, general: Bool = false) {
         if settings == AIChatSettings() {
-            UserDefaults.standard.removeObject(forKey: key(modelID))
+            UserDefaults.standard.removeObject(forKey: key(modelID, general))
         } else if let data = try? JSONEncoder().encode(settings) {
-            UserDefaults.standard.set(data, forKey: key(modelID))
+            UserDefaults.standard.set(data, forKey: key(modelID, general))
         }
     }
 
     static func name(_ modelID: String) -> String {
-        if let local = LocalModels.name(modelID) { return local }
-        return modelID == ModelSpec.qwen35chat4b.id ? String(localized: "Qwen3.5 4B") : String(localized: "Qwen3-VL 4B")
+        LocalModels.name(modelID) ?? String(localized: "Qwen3.5 4B")
     }
 }
 
 /// Consigne générale et paramètres de chaque modèle de chat (#37, #45), à la manière de Locally : tout est modifiable,
 /// chaque réglage est expliqué, et « Revenir aux réglages de l'app » remet le comportement d'origine.
 struct AIChatSettingsView: View {
-    @State var modelID: String = ModelSpec.qwen3vl4b.id
+    @State var modelID: String = ModelSpec.qwen35chat4b.id
     /// Modèle imposé (ouvert depuis un chat) : pas de sélecteur.
     var fixedModel = false
+    /// Réglages des chats généraux, sans livre.
+    var general = false
     @State private var settings = AIChatSettings()
     @State private var draft = ""
+    /// Voix de lecture à voix haute, commune à tous les modèles (PLAN-VOIX-001) ; vide : la meilleure installée.
+    @AppStorage(ChatSpeech.voiceKey) private var voiceID = ""
+    @ObservedObject private var speech = ChatSpeech.shared
 
     var body: some View {
-        Form {
+        ThemedForm {
             if !fixedModel {
-                Picker("Modèle", selection: $modelID) {
-                    ForEach(AIChatSettingsStore.models, id: \.id) { Text(AIChatSettingsStore.name($0.id)).tag($0.id) }
+                Section {
+                    Picker("Modèle", selection: $modelID) {
+                        ForEach(AIChatSettingsStore.models, id: \.id) { Text(AIChatSettingsStore.name($0.id)).tag($0.id) }
+                    }
                 }
             }
             Section {
                 Menu {
-                    ForEach(AIChatPreset.allCases) { preset in
+                    ForEach(presets) { preset in
                         Button { settings = preset.applied(to: settings); draft = settings.instructions ?? "" } label: {
                             Text(preset.title)
                         }
                     }
                 } label: { Label("Choisir un préréglage", systemImage: "wand.and.stars") }
-                ForEach(AIChatPreset.allCases) { preset in
-                    Text("**\(preset.title)** : \(preset.summary)").font(.caption).foregroundStyle(.secondary)
+                ForEach(presets) { preset in
+                    Text("**\(preset.title)** : \(summary(preset))").font(.caption).foregroundStyle(.secondary)
                 }
             } header: {
                 Text("Préréglages")
@@ -71,7 +78,7 @@ struct AIChatSettingsView: View {
                     .font(Atelier.font(14))
                     .onChange(of: draft) { settings.instructions = $0 }
                 if settings.instructions == nil {
-                    Text("Consigne de l'app (vide ci-dessus) :\n\(QwenChat.instructions)")
+                    Text("Consigne de l'app (vide ci-dessus) :\n\(general ? GeneralChatPrompt.instructions : BookChatPrompt.instructions)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             } header: {
@@ -115,12 +122,14 @@ struct AIChatSettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 if ModelSpec.isQwen35Family(modelID) {
                     Toggle("Réflexion avant de répondre", isOn: $settings.thinking)
-                    Text("Qwen3.5 réfléchit d'abord (la réflexion s'affiche dans la réponse). Souvent plus juste en maths, mais 2 à 5 fois plus long.")
+                    Text("Qwen3.5 réfléchit d'abord (sa réflexion s'affiche à part, dans un bloc repliable). Souvent plus juste en maths, mais 2 à 5 fois plus long.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             } header: {
                 Text("Longueur et répétitions")
             }
+            voiceSection
+            OCRModelsSection(group: .voice)
             Section {
                 Button("Revenir aux réglages de l'app", role: .destructive) { settings = AIChatSettings(); draft = "" }
                     .disabled(settings == AIChatSettings())
@@ -131,11 +140,64 @@ struct AIChatSettingsView: View {
         .navigationTitle("Chat \(AIChatSettingsStore.name(modelID))")
         .onAppear(perform: load)
         .onChange(of: modelID) { _ in load() }
-        .onChange(of: settings) { AIChatSettingsStore.save($0, for: modelID) }
+        .onChange(of: settings) { AIChatSettingsStore.save($0, for: modelID, general: general) }
+    }
+
+    /// Sans livre, les préréglages qui citent des pages n'ont pas d'objet.
+    private var presets: [AIChatPreset] { general ? [.standard, .teacher, .translation] : AIChatPreset.allCases }
+
+    private func summary(_ preset: AIChatPreset) -> String {
+        general && preset == .standard ? String(localized: "Réponses simples sur tous les sujets, sans invention.") : preset.summary
+    }
+
+    /// Voix de lecture : la meilleure voix française installée par défaut, et où en télécharger une plus naturelle.
+    private var voiceSection: some View {
+        let voices = ChatSpeech.installedVoices()
+        let appVoices = ChatSpeech.appVoices()
+        let sample = String(localized: "Bonjour. Voici la voix qui lit les réponses du chat.")
+        return Section {
+            // Voix gardée puis supprimée d'iPadOS : le sélecteur montre « Automatique », comme la lecture (revue Codex).
+            Picker("Voix", selection: Binding(get: { voices.contains { $0.id == voiceID } || appVoices.contains(voiceID) ? voiceID : "" },
+                                              set: { voiceID = $0 })) {
+                Text("Automatique : la meilleure installée").tag("")
+                ForEach(appVoices, id: \.self) { id in Text(Self.appLabel(id)).tag(id) }
+                ForEach(voices, id: \.id) { voice in Text(Self.label(voice)).tag(voice.id) }
+            }
+            Button {
+                speech.toggle(sample, key: "essai-voix")
+            } label: {
+                Label {
+                    speech.speakingKey == "essai-voix" ? Text("Arrêter l'essai") : Text("Écouter cette voix")
+                } icon: {
+                    Image(systemName: speech.speakingKey == "essai-voix" ? "stop.fill" : "speaker.wave.2")
+                }
+            }
+        } header: {
+            Text("Lecture à voix haute")
+        } footer: {
+            Text("Pour une voix plus naturelle, qui marche aussi en avion : Réglages de l'iPad › Accessibilité › Contenu énoncé › Voix › Français, puis télécharge une voix « Améliorée » ou « Premium ». Elle apparaît ensuite ici.")
+        }
+    }
+
+    /// « Supertonic 3 · Femme 1 » pour `supertonic.F1`.
+    private static func appLabel(_ id: String) -> String {
+        let style = id.dropFirst(ChatSpeech.appVoicePrefix.count)
+        let kind = style.hasPrefix("F") ? String(localized: "Femme") : String(localized: "Homme")
+        return "Supertonic 3 · \(kind) \(style.dropFirst())"
+    }
+
+    private static func label(_ voice: SpeechVoicePick.Voice) -> String {
+        let quality: String
+        switch voice.quality {
+        case 3: quality = String(localized: "Premium")
+        case 2: quality = String(localized: "Améliorée")
+        default: quality = String(localized: "Compacte")
+        }
+        return "\(voice.name) · \(voice.language) · \(quality)"
     }
 
     private func load() {
-        settings = AIChatSettingsStore.load(modelID)
+        settings = AIChatSettingsStore.load(modelID, general: general)
         draft = settings.instructions ?? ""
     }
 

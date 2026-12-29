@@ -12,10 +12,11 @@ struct CardBrowserView: View {
     @State private var deckId: Int64?
     @State private var cards: [StudyCard] = []
     @State private var stats: ReviewStore.Stats?
+    @State private var loadError: String?
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 if let stats {
                     Section {
                         HStack(spacing: 0) {
@@ -26,6 +27,7 @@ struct CardBrowserView: View {
                         }
                     }
                 }
+                if let loadError { Text(loadError).foregroundStyle(.red) }
                 Section("\(cards.count) carte\(cards.count > 1 ? "s" : "")") {
                     ForEach(cards) { card in
                         NavigationLink {
@@ -48,10 +50,9 @@ struct CardBrowserView: View {
                     }
                 }
             }
-            .onAppear(perform: reload)
-            // Recherche tapée : on attend une courte pause avant d'interroger la base.
+            // À l'ouverture, tout de suite ; recherche tapée : après une courte pause.
             .task(id: query) {
-                try? await Task.sleep(nanoseconds: 250_000_000)
+                if !query.isEmpty { try? await Task.sleep(nanoseconds: 250_000_000) }
                 if !Task.isCancelled { reload() }
             }
             .onChange(of: deckId) { _ in reload() }
@@ -83,8 +84,14 @@ struct CardBrowserView: View {
     }
 
     private func reload() {
-        cards = (try? review.store.cards(deckId: deckId, query: query)) ?? []
-        stats = try? review.store.stats(settings: review.settings)
+        do {
+            cards = try review.store.cards(deckId: deckId, query: query)
+            stats = try review.store.stats(settings: review.settings)
+            loadError = nil
+        } catch {
+            Diagnostics.failure("cartes_liste_lecture", zone: .cartes, error: error, documentId: nil)
+            loadError = String(localized: "Cartes illisibles pour le moment : \(error.localizedDescription)")
+        }
         review.refresh()
     }
 }
@@ -97,6 +104,21 @@ struct CardEditor: View {
     var onChange: () -> Void
     @State private var confirmDelete = false
     @State private var saveError: String?
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    /// Texte à l'ouverture, et brouillon écrit sur une version plus ancienne de la carte.
+    @State private var base: [String: String]?
+    @State private var restored = false
+    @State private var olderDraft: [String: String]?
+    #endif
+
+    /// Deux textes en conflit : rien ne se tape ni ne s'enregistre avant d'avoir choisi.
+    private var mustChoose: Bool {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        return olderDraft != nil
+        #else
+        return false
+        #endif
+    }
 
     private var fieldNames: [String] {
         let names = review.templates.first { $0.id == card.templateId }?.fieldNames ?? []
@@ -104,11 +126,15 @@ struct CardEditor: View {
     }
 
     var body: some View {
-        Form {
+        ThemedForm {
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            draftNotice
+            #endif
             ForEach(fieldNames, id: \.self) { name in
                 Section(name) {
                     TextEditor(text: Binding(get: { card.fields[name] ?? "" }, set: { card.fields[name] = $0 }))
-                        .font(.system(size: 15, design: name == "Sens" || name == "Image" ? .monospaced : .default))
+                        .disabled(mustChoose)
+                        .font(Atelier.font(15, design: name == "Sens" || name == "Image" ? .monospaced : .default))
                         .frame(minHeight: 44)
                 }
             }
@@ -129,7 +155,10 @@ struct CardEditor: View {
                     // de révision reste. Une autre carte pour le même mot : refus, rien n'est enregistré.
                     let oldKey = card.key
                     do {
-                        let saved = try review.store.saveEdited(card)
+                        let saved = try ReviewJourney.edit(card, store: review.store)
+                        #if os(iOS) && !targetEnvironment(macCatalyst)
+                        CardDrafts.set(nil, for: card.guid)
+                        #endif
                         if saved.key != oldKey {
                             review.forgetKey(oldKey)
                             review.loadKeys([saved.key])
@@ -140,18 +169,73 @@ struct CardEditor: View {
                         saveError = error.localizedDescription
                     }
                 }
+                .disabled(mustChoose)
             }
         }
-        .alert("Carte non enregistrée", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        .onAppear(perform: loadDraft)
+        .onChange(of: card.fields) { fields in
+            guard let base, olderDraft == nil else { return }
+            CardDrafts.set(fields == base ? nil : .init(base: base, fields: fields), for: card.guid)
+        }
+        #endif
+        .appAlert("Carte non enregistrée", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(saveError ?? "") }
-        .confirmationDialog("Supprimer cette carte et son historique ?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .appConfirmation("Supprimer cette carte et son historique ?", isPresented: $confirmDelete) {
             Button("Supprimer", role: .destructive) {
-                if let id = card.id { try? review.store.deleteCards([id]) }
+                do {
+                    if let id = card.id { try ReviewJourney.delete(id, store: review.store) }
+                } catch {
+                    saveError = String(localized: "Suppression impossible : \(error.localizedDescription)")
+                    return
+                }
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                CardDrafts.set(nil, for: card.guid)
+                #endif
                 review.forgetKey(card.key)
                 onChange()
                 dismiss()
             }
         }
     }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    private func loadDraft() {
+        guard base == nil else { return }
+        base = card.fields
+        guard let draft = CardDrafts.all()[card.guid], draft.fields != card.fields else { return }
+        if draft.base == card.fields {
+            card.fields = draft.fields
+            restored = true
+        } else {
+            olderDraft = draft.fields
+        }
+    }
+
+    @ViewBuilder private var draftNotice: some View {
+        if let olderDraft {
+            Section {
+                Text("Cette carte a changé depuis ton brouillon.")
+                Button("Reprendre le brouillon") {
+                    self.olderDraft = nil
+                    card.fields = olderDraft
+                    restored = true
+                }
+                Button("Abandonner le brouillon", role: .destructive) {
+                    CardDrafts.set(nil, for: card.guid)
+                    self.olderDraft = nil
+                }
+            }
+        } else if restored {
+            Section {
+                Text("Brouillon repris, pas encore enregistré.")
+                Button("Abandonner le brouillon", role: .destructive) {
+                    if let base { card.fields = base }
+                    restored = false
+                }
+            }
+        }
+    }
+    #endif
 }

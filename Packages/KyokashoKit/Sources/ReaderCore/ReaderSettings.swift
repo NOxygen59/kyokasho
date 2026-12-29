@@ -10,7 +10,9 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     public enum PageLayout: String, Codable, CaseIterable, Sendable { case single, double, auto }
     public enum ScrollMode: String, Codable, CaseIterable, Sendable { case paginated, continuous }
     public enum Direction: String, Codable, CaseIterable, Sendable { case leftToRight, rightToLeft }
-    public enum Transition: String, Codable, CaseIterable, Sendable { case slide, none }
+    /// Le glissement était le choix d'origine, enregistré « slide » dans tous les réglages. Demande du 26/12/2026 (« je la veux pour
+    /// tous mes lecteurs de doc ») : ce nom enregistré ouvre maintenant le papier, livres déjà réglés compris.
+    public enum Transition: String, Codable, CaseIterable, Sendable { case paper = "slide", slide = "glide", none }
     public enum Background: String, Codable, CaseIterable, Sendable { case black, darkGray, gray, white, sepia }
 
     public var layout: PageLayout = .auto
@@ -23,17 +25,21 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
     /// Coupe en deux les pages plus larges que hautes (scans de double page).
     public var splitWidePages: Bool = false
     public var background: Background = .darkGray
-    public var transition: Transition = .slide
+    public var transition: Transition = .paper
     /// Nombre de pages préparées à l'avance de chaque côté (0…10).
     public var preloadCount: Int = 2
     public var tapZonesEnabled: Bool = true
     public var invertTapZones: Bool = false
     public var doubleTapZoom: Bool = true
     public var hideBarsOnScroll: Bool = true
-    /// Moteur OCR (remplaçable par document).
-    public var ocrEngine: OCREngineChoice = .auto
+    /// Texte intégré au PDF utilisé quand il existe. Seul choix qui reste, propre à un livre dont ce texte est faux : plus
+    /// aucun moteur ne se choisit (PLAN-KITS-OCR-001), un ancien moteur général est ignoré.
+    public var usesPDFText = true
 
     public init() {}
+
+    /// La page se plie sous le doigt ; en défilement continu, il n'y a pas de page à tourner.
+    public var turnsLikePaper: Bool { scrollMode == .paginated && transition == .paper }
 
     public static let `default` = ReaderSettings()
 
@@ -54,7 +60,6 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
         invertTapZones = try c.decodeIfPresent(Bool.self, forKey: .invertTapZones) ?? d.invertTapZones
         doubleTapZoom = try c.decodeIfPresent(Bool.self, forKey: .doubleTapZoom) ?? d.doubleTapZoom
         hideBarsOnScroll = try c.decodeIfPresent(Bool.self, forKey: .hideBarsOnScroll) ?? d.hideBarsOnScroll
-        ocrEngine = try c.decodeIfPresent(OCREngineChoice.self, forKey: .ocrEngine) ?? d.ocrEngine
     }
 
     public func applying(_ override: ReaderSettingsOverride) -> ReaderSettings {
@@ -72,7 +77,7 @@ public struct ReaderSettings: Codable, Equatable, Sendable {
         if let v = override.invertTapZones { s.invertTapZones = v }
         if let v = override.doubleTapZoom { s.doubleTapZoom = v }
         if let v = override.hideBarsOnScroll { s.hideBarsOnScroll = v }
-        if let v = override.ocrEngine { s.ocrEngine = v }
+        s.usesPDFText = override.usesPDFText
         return s
     }
 }
@@ -92,6 +97,7 @@ public struct ReaderSettingsOverride: Codable, Equatable, Sendable {
     public var invertTapZones: Bool?
     public var doubleTapZoom: Bool?
     public var hideBarsOnScroll: Bool?
+    /// Ancien choix de moteur, gardé pour les livres et sauvegardes existants : seul `usesPDFText` le lit.
     public var ocrEngine: OCREngineChoice?
     /// Rangé dans l'espace Manga. Dans ce JSON : il suit le document dans ses paquets, et une version plus ancienne
     /// de l'app l'ignore sans rien casser.
@@ -104,6 +110,23 @@ public struct ReaderSettingsOverride: Codable, Equatable, Sendable {
 
     public var isEmpty: Bool { self == ReaderSettingsOverride() }
 
+    /// Faux : ce livre lisait ses pages avec un moteur de scan malgré le texte du PDF, le kit prend la suite.
+    public var usesPDFText: Bool {
+        get { ocrEngine == nil || ocrEngine == .auto || ocrEngine == .pdfText }
+        set { ocrEngine = newValue ? nil : .ndlocr }
+    }
+
+    /// Clés dont la valeur diffère de `old` ; `NSNull` : revenue au réglage général.
+    func changes(from old: ReaderSettingsOverride) throws -> [String: NSObject] {
+        func keys(_ value: ReaderSettingsOverride) throws -> [String: NSObject] {
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) as? [String: NSObject] ?? [:]
+        }
+        let before = try keys(old), after = try keys(self)
+        return Set(before.keys).union(after.keys).reduce(into: [:]) { changes, key in
+            if before[key] != after[key] { changes[key] = after[key] ?? NSNull() }
+        }
+    }
+
     /// Y a-t-il un choix de lecture à réinitialiser ? L'espace Manga est un rangement, pas un réglage.
     public var hasReaderOverrides: Bool {
         var settings = self
@@ -113,17 +136,45 @@ public struct ReaderSettingsOverride: Codable, Equatable, Sendable {
     }
 }
 
+extension ReaderSettingsOverride {
+    /// Clé par clé : une valeur inconnue de cette version suit le réglage général, sans emporter les autres réglages du
+    /// livre ni son classement Manga (revue Codex de P-28 E4). Elle reste dans le JSON, voir `LibraryDocument.patchSettings`.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func value<T: Decodable>(_ key: CodingKeys) -> T? { try? container.decode(T.self, forKey: key) }
+        self.init()
+        layout = value(.layout)
+        scrollMode = value(.scrollMode)
+        direction = value(.direction)
+        firstPageAlone = value(.firstPageAlone)
+        autoCrop = value(.autoCrop)
+        splitWidePages = value(.splitWidePages)
+        background = value(.background)
+        transition = value(.transition)
+        preloadCount = value(.preloadCount)
+        tapZonesEnabled = value(.tapZonesEnabled)
+        invertTapZones = value(.invertTapZones)
+        doubleTapZoom = value(.doubleTapZoom)
+        hideBarsOnScroll = value(.hideBarsOnScroll)
+        ocrEngine = value(.ocrEngine)
+        mangaSpace = value(.mangaSpace)
+        pageFurigana = value(.pageFurigana)
+    }
+}
+
 /// Thème de l'interface.
 public enum AppTheme: String, Codable, CaseIterable, Sendable {
     case dark, light, system
 }
 
-/// Choix du moteur OCR. `auto` : texte intégré au PDF s'il existe, sinon Apple Vision.
+/// Anciens choix du moteur OCR, encore présents dans les réglages des livres (`ReaderSettingsOverride.usesPDFText`).
 public enum OCREngineChoice: String, Codable, CaseIterable, Sendable {
     case auto, pdfText, vision, ndlocr, ppocr5, glmocr
 }
 
 /// Style du lecteur de texte (texte OCR d'une page), inspiré du « lecteur de texte » d'Aidoku.
+/// P-28 E2 (décision de NOxygen59 du 12/12/2026) : plus aucun écran ne le règle ni ne le lit (il n'avait pas d'effet
+/// sur le texte affiché). Gardé dans `AppSettings` pour relire sans perte les réglages et sauvegardes existants.
 public struct TextReaderSettings: Codable, Equatable, Sendable {
     public enum Style: String, Codable, CaseIterable, Sendable { case scroll, pages }
     public enum Font: String, Codable, CaseIterable, Sendable { case gothic, mincho, system }

@@ -9,7 +9,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Lexique du design d'intérieur (#50, lot D4) : propositions de termes à valider.
-/// - Piste A : Qwen3-VL relève les termes techniques des pages d'un livre déjà lues par OvisOCR2 (une tâche IA,
+/// - Piste A : Qwen3.5 relève les termes techniques des pages d'un livre déjà lues par OvisOCR2 (une tâche IA,
 ///   visible dans « Activité des IA », arrêtable) ; rien ne part en ligne.
 /// - Piste C : import d'un glossaire en tableau (CSV, TSV ou texte « terme | lecture | sens »).
 /// Rien n'entre dans le lexique sans être coché puis « Ajouter ».
@@ -26,10 +26,10 @@ struct LexiconHarvestView: View {
     @State private var pagesDone = 0
     @State private var pagesTotal = 0
     /// Choix de NOxygen59 (recette 1.3.2 (67), D8) : l'IA du relevé et la langue des sens, gardés.
-    @AppStorage("lexique.releve.modele") private var modelID = ModelSpec.qwen3vl4b.id
+    @AppStorage("lexique.releve.modele") private var modelID = ModelSpec.qwen35chat4b.id
     @AppStorage("lexique.releve.langue") private var languageRaw = TermExtractor.Language.french.rawValue
 
-    private var chosenModel: ModelSpec { TermExtractor.models.first { $0.id == modelID } ?? .qwen3vl4b }
+    private var chosenModel: ModelSpec { TermExtractor.models.first { $0.id == RetiredModel.current(modelID) } ?? .qwen35chat4b }
     private var language: TermExtractor.Language { TermExtractor.Language(rawValue: languageRaw) ?? .french }
 
     private static let key = "lexique|releve"
@@ -50,7 +50,7 @@ struct LexiconHarvestView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 Section {
                     Picker("Livre", selection: documentSelection) {
                         Text("Choisir…").tag(String?.none)
@@ -58,7 +58,7 @@ struct LexiconHarvestView: View {
                     }
                     Picker("IA", selection: $modelID) {
                         ForEach(TermExtractor.models, id: \.id) { spec in
-                            Text(spec.id == ModelSpec.qwen35chat4b.id ? String(localized: "Qwen3.5 4B") : String(localized: "Qwen3-VL 4B"))
+                            Text("Qwen3.5 4B")
                                 + Text(TermExtractor.isAvailable(spec) ? "" : String(localized: " (à télécharger)"))
                         }
                     }
@@ -79,8 +79,8 @@ struct LexiconHarvestView: View {
                     Text("Depuis tes manuels")
                 } footer: {
                     Text(TermExtractor.isAvailable(chosenModel)
-                         ? String(localized: "L'IA choisie lit les pages déjà lues par OvisOCR2 et propose les termes du métier, avec lecture et sens dans la langue choisie. Environ 20 à 40 s par page ; branche l'iPad pour un livre entier.")
-                         : String(localized: "Télécharge ce modèle dans Réglages → Modèles d'IA, ou choisis-en un autre."))
+                         ? String(localized: "L'IA choisie lit les pages déjà lues par l'IA et propose les termes du métier, avec lecture et sens dans la langue choisie. Environ 20 à 40 s par page ; branche l'iPad pour un livre entier.")
+                         : String(localized: "Télécharge ce modèle dans Réglages → IA et texte des pages, ou choisis-en un autre."))
                 }
                 Section {
                     Button { showImporter = true } label: { Label("Importer un glossaire (CSV, texte)", systemImage: "tablecells") }
@@ -168,7 +168,7 @@ struct LexiconHarvestView: View {
         error = nil
         let pages = (0..<document.pageCount).filter { DocumentAITextStore.read(documentId: id, reader: ModelSpec.ovisocr2.id, page: $0) != nil }
         guard !pages.isEmpty else {
-            error = String(localized: "Aucune page de ce livre n'a encore été lue par OvisOCR2.")
+            error = String(localized: "Aucune page de ce livre n'a encore été lue par l'IA.")
             return
         }
         pagesDone = 0
@@ -191,10 +191,12 @@ struct LexiconHarvestView: View {
     }
 
     private func addPicked() {
+        error = nil
         for c in candidates where picked.contains(c.term) {
-            lexicon.save(DomainLexicon.Entry(term: c.term, reading: c.reading, meaning: c.meaning))
+            // Échec : ce terme et les suivants restent cochés.
+            guard lexicon.save(DomainLexicon.Entry(term: c.term, reading: c.reading, meaning: c.meaning)) else { error = lexicon.failure; return }
+            candidates.removeAll { $0.term == c.term }
+            picked.remove(c.term)
         }
-        candidates.removeAll { picked.contains($0.term) }
-        picked = []
     }
 }

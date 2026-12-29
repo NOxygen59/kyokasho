@@ -38,6 +38,12 @@ final class ReaderController: NSObject, ObservableObject {
     var tapLookupGeneration = 0
     /// Dernier changement des barres : voir `ReaderBarsPolicy.settleDelay`.
     var barsChangedAt: TimeInterval = 0
+    /// Barre du bas, dans la fenêtre. Un toucher au bord d'un bouton arrivait aussi à la page, qui cachait les barres.
+    var bottomBarFrame = CGRect.null
+    /// Boutons du haut (bibliothèque, onglets, outils) : même règle. L'espace vide entre eux reste à la page.
+    var topBarFrames: [String: CGRect] = [:]
+    /// Page demandée depuis la barre (flèche, numéro) : elle reste, le doigt est encore dessus (retour de NOxygen59, 26/12/2026).
+    func keepBarsForPageChange() { barsChangedAt = ProcessInfo.processInfo.systemUptime }
     @Published var isDrawing = false
     @Published var hasSelection = false
     @Published var bookmarks: [Bookmark] = []
@@ -81,6 +87,8 @@ final class ReaderController: NSObject, ObservableObject {
     /// Préparation des pages teintées voisines (`scheduleTone`).
     var toneTask: Task<Void, Never>?
     var isAnimatingTurn = false
+    /// Page qui se plie sous le doigt (`ReaderSettings.turnsLikePaper`).
+    private(set) lazy var paper = PaperTurn(reader: self)
     /// Page courante au dernier `pageSettled` (voir `schedulePageSettled`).
     var settledSource: Int?
     /// Page de travail choisie à la main (pilule du panneau) : gardée tant qu'elle reste visible.
@@ -119,11 +127,21 @@ final class ReaderController: NSObject, ObservableObject {
     /// Demande de recherche (texte à partir du caractère touché, point d'ancrage dans la vue).
     @Published var lookupRequest: LookupRequest?
     /// Rectangles (repère de la vue PDF) du texte touché puis du mot reconnu.
-    @Published var lookupHighlight: [CGRect] = []
+    /// À part : défiler avec une fiche ouverte ne redessine que le surlignage, pas tout le lecteur.
+    final class LookupHighlight: ObservableObject { @Published var rects: [CGRect] = [] }
+    let lookupMark = LookupHighlight()
+    var lookupHighlight: [CGRect] {
+        get { lookupMark.rects }
+        set { if lookupMark.rects != newValue { lookupMark.rects = newValue } }
+    }
     /// Mode « Surligner l'OCR » (#23) : glisser sur les zones de l'OCR surligne au lieu de faire défiler.
     @Published var ocrHighlightMode = false
     /// Geste à un doigt du mode surlignage, créé à sa première activation.
     var ocrHighlightPan: UIPanGestureRecognizer?
+    /// Point où le doigt s'est posé pour surligner, dans `pdfView`.
+    var ocrHighlightTouchDown = CGPoint.zero
+    /// Chat affiché : une seule page à l'écran, sans toucher au réglage du livre ni au réglage général.
+    var singlePageForChat = false
     /// Toucher simple de la gomme, à côté du glisser (revue après recette 1.4.8, P2 5).
     var ocrEraseTap: UITapGestureRecognizer?
     /// Double page paginée : pan interne limité à un doigt pour laisser démarrer le pincement (`tuneDoublePageGestures`).
@@ -149,6 +167,8 @@ final class ReaderController: NSObject, ObservableObject {
         var wordRect: CGRect = .zero
         /// Texte vertical (colonnes) : popup à côté de la colonne ; horizontal : popup sous la ligne.
         var vertical = false
+        /// Ouverte au survol, pas par un geste.
+        var hover = false
     }
 
     /// Survol au curseur (trackpad / souris) : le popup du dictionnaire suit le pointeur.
@@ -184,6 +204,8 @@ final class ReaderController: NSObject, ObservableObject {
     var ensureGeneration = 0
     /// Début de mot par caractère, par ligne de texte (découpage du dictionnaire), pour le survol.
     var wordStartMemo: [String: [Int]] = [:]
+    /// Version des dictionnaires qui a donné `wordStartMemo`.
+    var wordStartVersion: Int?
     var pageTextTask: Task<Void, Never>?
     var sharpenTask: Task<Void, Never>?
     var furiganaTask: Task<Void, Never>?
@@ -198,6 +220,7 @@ final class ReaderController: NSObject, ObservableObject {
     @Published var pencilLookup = false {
         didSet {
             toolModes.update(documentId: document.id) { [pencilLookup] in $0.pencilLookup = pencilLookup }
+            tapLookupGeneration += 1
             applyPencilLookupGestures()
         }
     }
@@ -213,6 +236,12 @@ final class ReaderController: NSObject, ObservableObject {
     /// Dernière recherche au survol lancée grâce à Maj seule (bouton de survol éteint) : relâcher Maj la ferme
     /// (RET-021, #24).
     var lookupOpenedByShiftOnly = false
+    /// Catalogue ou sélecteur ouvert depuis la fiche : un mot trouvé en retard ne la remplace pas.
+    var lookupHeld = false
+    /// Fiche où une traduction attend un geste (`LookupSession.held`) : le survol ne change plus son mot, un toucher si.
+    var hoverHeld = false {
+        didSet { if hoverHeld { hoverTask?.cancel() } }
+    }
     private var lookupDiagnosticTimes: [String: Date] = [:]
 
     /// Trace bornée du trajet du pointeur, sans texte, titre ou identifiant du document.
@@ -235,6 +264,31 @@ final class ReaderController: NSObject, ObservableObject {
 
     /// Caractères du texte touché, pour surligner exactement le mot reconnu (n premiers).
     var lookupCharacterRects: [CGRect] = []
+    /// Le mot dans le repère de sa page : le surlignage suit la page quand elle défile, zoome ou tourne.
+    private var lookupOnPage: (page: PDFPage, rects: [CGRect])?
+    private var lookupMatchLength = 1
+    /// Où est le pointeur depuis que la fiche est ouverte.
+    enum HoverPlace: Equatable {
+        /// Pas bougé depuis que le survol a trouvé ce mot.
+        case found
+        case page(CGPoint)
+        /// Dans la fiche, pour la lire.
+        case card
+        /// Hors de la page et de la fiche (panneau, barre).
+        case away
+    }
+    var hoverPlace = HoverPlace.found
+    /// Le mot est vraiment consulté. Calculé à la demande : le surlignage change après coup (mot reconnu en entier, page qui
+    /// défile).
+    var pointerOnWord: Bool {
+        switch hoverPlace {
+        case .found, .card: return true
+        case .page(let point): return isOnLookupWord(point)
+        case .away: return false
+        }
+    }
+    func isOnLookupWord(_ point: CGPoint) -> Bool { lookupHighlight.contains { $0.insetBy(dx: -2, dy: -2).contains(point) } }
+    private var lookupScrolls: [NSKeyValueObservation] = []
 
     enum OCRState: Equatable {
         case idle, running, failed(String)
@@ -310,6 +364,7 @@ final class ReaderController: NSObject, ObservableObject {
         ink.controller = self
         configureGestures()
         pdfView.onLookupSelection = { [weak self] in self?.lookupSelection() }
+        pdfView.onResize = { [weak self] in self?.reprojectLookup() }
         observe()
     }
 
@@ -338,6 +393,7 @@ final class ReaderController: NSObject, ObservableObject {
         // Écran « Notes » (PLAN-T4-001 E2) : ouvert pour une note, le livre part de sa page, puis l'ancre clignote.
         // La demande est consommée dans tous les cas (revue DeepSeek F2) : une note supprimée entre-temps ne laisse pas
         // une demande pendante qu'un prochain ouvrage du livre suivrait sans raison.
+        readPreparation()
         acceptNoteJump()
         rebuild(keepingSource: document.lastPageIndex)
         markOpened()
@@ -545,6 +601,30 @@ final class ReaderController: NSObject, ObservableObject {
         })
     }
 
+    /// Exécute `work` si aucune préparation de pages n'est en cours, `nil` sinon : sans attendre, donc permis sur le fil
+    /// principal. Pour les nettoyages, qui ne doivent pas retirer un fichier qu'une préparation lit ou écrit.
+    nonisolated static func ifNoPreparation<T>(_ work: () -> T) -> T? {
+        guard equalizationLock.try() else { return nil }
+        defer { equalizationLock.unlock() }
+        return work()
+    }
+
+    /// Ce que le message d'attente annonce à la première construction de ce lecteur.
+    private(set) var preparation = ReaderPreparation.usual
+
+    private func readPreparation() {
+        do {
+            let reference = try model.database.equalizationReference(documentId: document.id)
+            let folder = CacheCleaner.folder(.equalized).path
+            // iOS peut retirer le dossier entier : aucun fichier préparé.
+            let files = FileManager.default.fileExists(atPath: folder) ? try FileManager.default.contentsOfDirectory(atPath: folder) : []
+            preparation = ReaderPreparation(hasReference: reference != nil,
+                                            hasPreparedFile: files.contains { $0.hasPrefix(document.id + "-") })
+        } catch {
+            Diagnostics.failure("lecteur_cache_lecture", zone: .lecteur, error: error, documentId: document.id)
+        }
+    }
+
     /// Numéro de la dernière construction demandée : un résultat plus ancien est ignoré.
     var rebuildGeneration = 0
     /// Vrai pendant la construction du document (ouverture, réglages, page coupée).
@@ -627,7 +707,7 @@ final class ReaderController: NSObject, ObservableObject {
             boxes[index] = box
             rotations[index] = page.rotation
             ordered.append(page)
-            // Version nettoyée (DE-GAN) possible : posée sur le cadre d'origine.
+            // Version nettoyée possible : posée sur le cadre d'origine.
             let pageKey = ScanSharpening.key(documentId: documentId, page: index)
             (page as? TonedPage)?.pageKey = pageKey
             (page as? TonedPage)?.originalBox = box
@@ -695,6 +775,8 @@ final class ReaderController: NSObject, ObservableObject {
             NotificationCenter.default.post(name: .readerContentReady, object: nil)  // Le message d'erreur doit se voir.
             return
         }
+        var equalization = equalization
+        if self.pdf == nil, preparation == .reloaded { equalization.record(.cacheCleared) }
         if ticket == nil { Diagnostics.log("PDF prêt : \(built.presented.count) pages", "lecteur") }
         originalBoxes = built.boxes
         originalRotations = built.rotations
@@ -728,6 +810,7 @@ final class ReaderController: NSObject, ObservableObject {
 
         rebuilding = true
         self.pdf = pdf
+        paper.forgetImages()
         pdf.delegate = self
         #if DEBUG
         let overlays = !UserDefaults.standard.bool(forKey: "debugNoOverlays")
@@ -739,6 +822,7 @@ final class ReaderController: NSObject, ObservableObject {
         // E4 L9 : PDF de la construction propriétaire adopté par la vue : jalon puis issue, sans suspension.
         if let ticket { opening.adopted(ticket, equalization: equalization, pages: built.presented.count) }
         applyDisplaySettings(refit: true)
+        forgetLookupPlace()
         go(toSource: target, animated: false)
         // La navigation annule les restaurations précédentes : ajuster le nouveau document après elle.
         pdfView.finishLayout(preserving: nil)
@@ -759,7 +843,11 @@ final class ReaderController: NSObject, ObservableObject {
 
     func markOpened() {
         let id = document.id
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let page = CardTrip.shared.holds(id) ? CardTrip.readingPage(of: id, in: model) ?? document.lastPageIndex : document.lastPageIndex
+        #else
         let page = document.lastPageIndex
+        #endif
         model.persist { try $0.updateReadingPosition(documentId: id, pageIndex: page) }
     }
 
@@ -850,7 +938,7 @@ final class ReaderController: NSObject, ObservableObject {
                                                 sentence: line?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? text,
                                                 lineRect: line?.bounds(for: page) ?? .zero, vertical: false)
                     guard !isStale() else { return }
-                    present(text: text, rects: rects, anchor: point, context: context)
+                    present(text: text, rects: rects, anchor: point, context: context, hover: fromHover)
                     return
                 }
                 if !fromHover, !isStale() { lookupHighlight = [] }
@@ -921,7 +1009,7 @@ final class ReaderController: NSObject, ObservableObject {
             start = 0
         }
         guard !isStale() else { return }  // `wordStart` attend le dictionnaire.
-        present(text: text, rects: rects, anchor: point, context: context)
+        present(text: text, rects: rects, anchor: point, context: context, hover: fromHover)
     }
 
     /// `characterIndex(at:)` / `characterBounds(at:)` ne comptent pas les fins de ligne de `page.string`
@@ -953,25 +1041,64 @@ final class ReaderController: NSObject, ObservableObject {
         return nil
     }
 
-    func present(text: String, rects: [CGRect], anchor: CGPoint, context: LookupContext) {
+    func present(text: String, rects: [CGRect], anchor: CGPoint, context: LookupContext, hover: Bool = false) {
+        guard !lookupHeld else { return }
+        // Ce survol vient de trouver ce mot, même là où il n'est pas surligné.
+        if hover { hoverPlace = .found }
         // Même mot que celui déjà affiché (le curseur bouge un peu) : on garde le popup.
         if let current = lookupRequest, current.text == text, lookupCharacterRects.first == rects.first { return }
         lookupCharacterRects = rects
         lookupContext = context
+        lookupMatchLength = 1
         lookupHighlight = Array(rects.prefix(1))
+        followLookup(rects, presentedIndex: context.presentedIndex)
         let first = rects.first { !$0.isEmpty } ?? CGRect(origin: anchor, size: .zero)
         var vertical = false
         if rects.count > 1, !rects[0].isEmpty, !rects[1].isEmpty {
             vertical = abs(rects[1].midX - rects[0].midX) < rects[0].width * 0.5 && rects[1].midY > rects[0].midY
         }
         traceLookup("Présentation du dictionnaire")
-        lookupRequest = LookupRequest(text: text, anchor: anchor, wordRect: first, vertical: vertical)
+        lookupRequest = LookupRequest(text: text, anchor: anchor, wordRect: first, vertical: vertical, hover: hover)
         ReadingTimeTracker.shared.wordLookedUp()
     }
 
     /// Le dictionnaire a reconnu `length` caractères : on surligne exactement le mot.
     func setLookupMatchLength(_ length: Int) {
-        lookupHighlight = Array(lookupCharacterRects.prefix(max(1, length))).filter { !$0.isEmpty }
+        lookupMatchLength = max(1, length)
+        lookupHighlight = Array(lookupCharacterRects.prefix(lookupMatchLength)).filter { !$0.isEmpty }
+    }
+
+    /// Observe le défilement et le zoom tant que la fiche est ouverte.
+    private func followLookup(_ rects: [CGRect], presentedIndex: Int) {
+        lookupOnPage = pdf?.page(at: presentedIndex).map { page in
+            (page, rects.map { $0.isEmpty ? .zero : pdfView.convert($0, to: page) })
+        }
+        guard lookupScrolls.isEmpty else { return }
+        func scrolls(in view: UIView) -> [UIScrollView] {
+            // Imbriquées en page simple avec glissement : celle qui tourne les pages, et celle qui défile dans chacune.
+            view.subviews.flatMap { [$0 as? UIScrollView].compactMap { $0 } + scrolls(in: $0) }
+        }
+        lookupScrolls = scrolls(in: pdfView).map { scroll in
+            scroll.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.reprojectLookup() } }
+        }
+    }
+
+    /// Document remplacé (page coupée, égalisée…) : l'ancienne place du mot ne vaut plus rien et bloquerait le survol. La
+    /// fiche reste, avec ce qui y est écrit.
+    func forgetLookupPlace() {
+        tapLookupGeneration += 1
+        hoverTask?.cancel()
+        lookupHighlight = []
+        lookupCharacterRects = []
+        lookupOnPage = nil
+        lookupScrolls = []
+    }
+
+    /// Même mot, nouvelle place à l'écran. La fiche, elle, ne bouge pas : on la lit.
+    func reprojectLookup() {
+        guard lookupRequest != nil, !lookupHighlight.isEmpty, let word = lookupOnPage, word.page.document === pdfView.document else { return }
+        lookupCharacterRects = word.rects.map { $0.isEmpty ? .zero : pdfView.convert($0, from: word.page) }
+        lookupHighlight = Array(lookupCharacterRects.prefix(lookupMatchLength)).filter { !$0.isEmpty }
     }
 
     /// Cherche le texte sélectionné (menu iOS → « Dictionnaire »). Texte du PDF seulement.
@@ -991,14 +1118,9 @@ final class ReaderController: NSObject, ObservableObject {
         present(text: text, rects: [viewRect], anchor: CGPoint(x: viewRect.maxX, y: viewRect.minY), context: context)
     }
 
-    /// Moteur pour lire une page scannée : le réglage du document (Auto = NDLOCR → PP-OCRv5 → Vision),
-    /// jamais « texte du PDF » ici (on n'arrive là que si le texte intégré n'a rien donné).
+    /// Moteur pour lire une page scannée, jamais « texte du PDF » ici (on n'arrive là que si le texte intégré n'a rien donné).
     func scanEngine(source: Int) async -> String {
-        let choice = settings.ocrEngine
-        let id = OCRSelectionPolicy.engineToRead(choice: choice == .pdfText ? .auto : choice, pinned: pinnedEngines[source],
-                                                 hasTextLayer: false, isInstalled: Self.isInstalled)
-        guard id == OCREngineID.pdfText else { return id }
-        return OCRSelectionPolicy.engineToRead(choice: .auto, pinned: nil, hasTextLayer: false, isInstalled: Self.isInstalled)
+        OCRSelectionPolicy.engineToRead(pinned: pinnedEngines[source], hasTextLayer: false, isInstalled: Self.isInstalled)
     }
 
     /// Modèle d'OCR présent sur l'appareil (Vision et le texte du PDF le sont toujours).
@@ -1040,6 +1162,8 @@ final class ReaderController: NSObject, ObservableObject {
         lookupRequest = nil
         lookupHighlight = []
         lookupCharacterRects = []
+        lookupOnPage = nil
+        lookupScrolls = []
     }
 
     /// `cropBox` d'origine d'une page source (repère des résultats OCR).
@@ -1130,8 +1254,15 @@ extension ReaderController: UIGestureRecognizerDelegate {
         MainActor.assumeIsolated {
             // Nouveau contact : on oublie l'appui long précédent.
             if gestureRecognizer === longPressWatcher { pressWasLong = false }
+            // La barre et 10 pt autour lui appartiennent : ni toucher, ni appui long, ni surlignage n'y commence.
+            let point = touch.location(in: nil)
+            if barsVisible, !isDrawing, bottomBarFrame.insetBy(dx: -10, dy: -10).contains(point) { return false }
+            if barsVisible, topBarFrames.values.contains(where: { $0.insetBy(dx: -10, dy: -10).contains(point) }) { return false }
+            if gestureRecognizer === ocrHighlightPan, gestureRecognizer.numberOfTouches == 0 {
+                ocrHighlightTouchDown = touch.location(in: pdfView)
+            }
+            return true
         }
-        return true
     }
 }
 
@@ -1171,9 +1302,25 @@ extension ReaderController: PDFDocumentDelegate {
 final class ReaderPDFView: PDFView {
     /// Action « Dictionnaire » du menu de sélection d'iOS (Copier, Rechercher…).
     var onLookupSelection: (() -> Void)?
+    /// Taille changée (rotation, panneau) : le surlignage du mot est reposé.
+    var onResize: (() -> Void)?
+    /// Une page se tourne devant (`PaperTurn`) : cette vue ne se voit pas.
+    var isUnderPaper = false
+    /// Pages redessinées (teinte, furigana, nettoyage) : les images préparées pour le tour de page sont périmées.
+    var onRedraw: (() -> Void)?
+    private var laidOutSize: CGSize = .zero
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.size != laidOutSize else { return }
+        laidOutSize = bounds.size
+        // PDFKit replace ses pages après cette passe.
+        DispatchQueue.main.async { [weak self] in self?.onResize?() }
+    }
 
     /// Redessine les pages affichées sans reconstruire le document (page nettoyée prête, réglage changé).
     func redrawVisiblePages() {
+        onRedraw?()
         // Les vues seulement (leur calque suit) : forcer les calques eux-mêmes peut vider des images de PDFKit.
         func walk(_ view: UIView) {
             view.setNeedsDisplay()
@@ -1322,6 +1469,13 @@ final class ReaderPDFView: PDFView {
             let preserve = UserDefaults.standard.object(forKey: Self.preserveViewportKey) as? Bool ?? true
             if viewport.fitted {
                 self.fitToPage()
+                // P-3 : en défilement continu, changer la taille puis le zoom renvoie la vue en haut du livre (rotation
+                // de la page 268 vers la page 1, reproduit au simulateur) alors que `currentPage` annonce encore la
+                // bonne page : on retourne à la page lue sans comparer. Le mode paginé garde déjà sa page (essayé), on
+                // ne le touche pas.
+                if self.displayMode == .singlePageContinuous || self.displayMode == .twoUpContinuous {
+                    self.go(to: viewport.page)
+                }
             } else if preserve {
                 self.restoreViewport(viewport)
             } else {

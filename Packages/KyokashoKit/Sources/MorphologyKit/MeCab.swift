@@ -18,6 +18,10 @@ public final class MeCab: @unchecked Sendable {
         public let lemma: String
         /// Catégorie (nom, verbe, particule…), sous-catégories ensuite.
         public let pos: [String]
+        /// Forme conjuguée (連体形-一般, 未然形-一般…), vide pour un mot qui ne se conjugue pas.
+        public var form = ""
+        /// Forme de dictionnaire telle que le texte l'écrit : 見つかる pour 見つかっ, là où le lemme dit 見付かる. Vide si inconnue.
+        public var written = ""
     }
 
     public enum Failure: LocalizedError {
@@ -54,6 +58,14 @@ public final class MeCab: @unchecked Sendable {
         mecab_model_destroy(model)
     }
 
+    /// « ①朝 » : l'analyseur prend le numéro d'une phrase pour un nombre, et 朝 pour ce qu'il compte (« ちょう »). Il voit « 。 » à la place,
+    /// sur autant d'octets : les positions ne bougent pas.
+    static func withoutMarkers(_ utf8: [UInt8]) -> [UInt8] {
+        var out = utf8
+        for index in utf8.indices.dropLast(2) where utf8[index] == 0xE2 && utf8[index + 1] == 0x91 && (0xA0...0xB3).contains(utf8[index + 2]) { out.replaceSubrange(index...(index + 2), with: [0xE3, 0x80, 0x82]) }
+        return out
+    }
+
     public func tokens(_ text: String) -> [Token] {
         guard !text.isEmpty else { return [] }
         let utf8 = Array(text.utf8)
@@ -71,7 +83,7 @@ public final class MeCab: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         var out: [Token] = []
-        utf8.withUnsafeBufferPointer { buffer in
+        Self.withoutMarkers(utf8).withUnsafeBufferPointer { buffer in
             buffer.withMemoryRebound(to: CChar.self) { chars in
                 guard let base = chars.baseAddress else { return }
                 mecab_lattice_set_sentence2(lattice, base, utf8.count)
@@ -91,7 +103,8 @@ public final class MeCab: @unchecked Sendable {
                             out.append(Token(surface: word,
                                              range: NSRange(location: utf16At[start], length: utf16At[end] - utf16At[start]),
                                              reading: kana, lemma: field(7),
-                                             pos: (0..<4).map(field).filter { !$0.isEmpty }))
+                                             pos: (0..<4).map(field).filter { !$0.isEmpty }, form: field(5),
+                                             written: Self.written(field(10), conjugation: field(4), reading: field(18), lemma: field(6))))
                         }
                     }
                     node = n.next
@@ -101,23 +114,35 @@ public final class MeCab: @unchecked Sendable {
         return out
     }
 
-    /// Champs du trait UniDic (CSV, guillemets possibles autour d'un champ qui contient une virgule).
+    /// Forme de base écrite, sans trois habitudes d'UniDic : « 話せる » y est à part de 話す, 信じる s'y range à 信ずる, et 遅かれ à 遅し. Lectures en katakana.
+    static func written(_ base: String, conjugation: String, reading: String, lemma: String) -> String {
+        if conjugation == "サ行変格", base.hasSuffix("ずる"), base.count > 2 { return base.dropLast(2) + "じる" }
+        // « 遅かれ早かれ » : l'ancienne forme 遅し se cherche à 遅い.
+        if conjugation.hasPrefix("文語形容詞"), base.hasSuffix("し"), base.count > 1 { return (conjugation.hasSuffix("シク") ? base : String(base.dropLast())) + "い" }
+        // Une forme potentielle : 話せる (ハナセル) face à 話す (ハナス). 取れる (トレル) a son propre lemme.
+        guard base.hasSuffix("る"), base.count > 2, reading.count == lemma.count + 1, reading.dropLast(2) == lemma.dropLast(), let end = lemma.last else { return base }
+        return base.dropLast(2) + (String(end).applyingTransform(.hiraganaToKatakana, reverse: true) ?? "")
+    }
+
+    /// Champs du trait UniDic (CSV, guillemets possibles autour d'un champ qui contient une virgule). Octet par octet : le lire lettre
+    /// par lettre prenait la moitié du temps de tout découpage (mesuré le 29/12/2026 ; 3,7 s à chaque ouverture du Dictionnaire).
     static func csv(_ line: String) -> [String] {
+        let comma = UInt8(ascii: ","), quote = UInt8(ascii: "\"")
         var fields: [String] = []
-        var current = ""
+        var current: [UInt8] = []
         var quoted = false
-        var chars = Array(line)[...]
-        while let c = chars.popFirst() {
-            if c == "\"" {
-                if quoted, chars.first == "\"" { current.append("\""); chars.removeFirst() } else { quoted.toggle() }
-            } else if c == ",", !quoted {
-                fields.append(current)
-                current = ""
+        var bytes = Array(line.utf8)[...]
+        while let byte = bytes.popFirst() {
+            if byte == quote {
+                if quoted, bytes.first == quote { current.append(quote); bytes.removeFirst() } else { quoted.toggle() }
+            } else if byte == comma, !quoted {
+                fields.append(String(decoding: current, as: UTF8.self))
+                current.removeAll(keepingCapacity: true)
             } else {
-                current.append(c)
+                current.append(byte)
             }
         }
-        fields.append(current)
+        fields.append(String(decoding: current, as: UTF8.self))
         return fields
     }
 }

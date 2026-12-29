@@ -96,11 +96,12 @@ enum PageTextSearch {
 /// Champ de recherche + lignes trouvées (en haut de l'onglet Texte).
 struct PageSearchField: View {
     @Binding var query: String
+    var prompt: LocalizedStringKey = "Chercher dans la page (漢字, かな, romaji)"
 
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textTertiary)
-            TextField("Chercher dans la page (漢字, かな, romaji)", text: $query)
+            TextField(prompt, text: $query)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .foregroundStyle(Atelier.textPrimary)

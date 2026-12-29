@@ -1,14 +1,15 @@
 #!/bin/zsh
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 NOxygen59
-# Construit dist/Kyokasho-<version>.tipa, installable avec TrollStore (iPad, iOS 16).
+# Construit dist/Kyokasho-<version>-privee.tipa, installable avec TrollStore (iPad, iOS 16).
 #
-#   ./build_ipa.sh
+#   ./build_ipa.sh                     paquet privé : il contient la base des manuels et ne se publie jamais
+#   KYOKASHO_PUBLIC=1 ./build_ipa.sh   paquet d'une release GitHub : dist/Kyokasho-<version>.tipa, sans la base
 #
 # Étapes : génération du projet Xcode (XcodeGen) → archive Release sans signature → dossier
 # Payload → pseudo-signature ldid avec les entitlements → zip en .tipa.
 # Prérequis : Xcode, XcodeGen et ldid (brew install xcodegen ldid).
-# Sorties : le .tipa, sa fiche d'identité `Kyokasho-<version>.manifeste.json` et ses symboles `.dSYM.zip` (lot B1).
+# Sorties : le .tipa, sa fiche d'identité `.manifeste.json` et ses symboles `.dSYM.zip` (lot B1).
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "$0")" && pwd)"
 cd "$ROOT"
@@ -32,7 +33,10 @@ fi
 python3 scripts/githooks/kyokasho_hooks.py final-review "$(git rev-parse HEAD)"
 BUILD="$ROOT/build/ipa"
 ARCHIVE="$BUILD/Kyokasho.xcarchive"
-OUT="$ROOT/dist/Kyokasho-$VERSION.tipa"
+# La base contient le texte de manuels sous droits et le dépôt est public : le nom du paquet dit ce qu'il est.
+NAME="Kyokasho-$VERSION-privee"
+[[ "${KYOKASHO_PUBLIC:-0}" == 1 ]] && NAME="Kyokasho-$VERSION"
+OUT="$ROOT/dist/$NAME.tipa"
 
 print "==> 1/5 Projet Xcode (XcodeGen)"
 xcodegen generate --quiet
@@ -71,6 +75,20 @@ LEXIQUE="${KYOKASHO_LEXIQUE:-$ROOT/../dictionnaires-construits/lexique-interieur
 python3 "$ROOT/tools/copy_bundled_lexicons.py" --source "${LEXIQUE:h}" \
   --french "$LEXIQUE" --app "$BUILD/Payload/Kyokasho.app" --platform ios \
   --expected "$(<"$ROOT/packaging/lexique-attendu.txt")"
+# Explications officielles et fiches traduites (NINJAL, CC BY 4.0) : même règle, les deux fichiers restent hors du dépôt.
+NINJAL="${KYOKASHO_NINJAL:-$ROOT/../dictionnaires-construits/grammaire-ninjal}"
+python3 "$ROOT/tools/build_official_grammar.py" --links "$ROOT/packaging/grammaire-officielle-liens.json" \
+  --source "$NINJAL/nihongo_bunkei_database20260126.zip" \
+  --points "$NINJAL/fiches-ninjal.json" --points-sha256 "$(<"$ROOT/packaging/grammaire-fiches-attendues.txt")" \
+  --out "$BUILD/Payload/Kyokasho.app/grammaire-ninjal.json"
+# Tracés et composants des kanji (KanjiVG, CC BY-SA 3.0) : même règle, l'archive reste hors du dépôt.
+KANJIVG="${KYOKASHO_KANJIVG:-$ROOT/../dictionnaires-construits/kanjivg/kanjivg-20260714.xml.gz}"
+python3 -I "$ROOT/tools/build_kanji_strokes.py" --source "$KANJIVG" --out "$BUILD/Payload/Kyokasho.app/kanjivg.tsv"
+
+# Base des manuels de NOxygen59 (29/12/2026 : « fournie avec l'app, comme le lexique ») : hors du dépôt, empreinte attendue versionnée.
+BASE="${KYOKASHO_BASE:-$ROOT/../dictionnaires-construits/base-etude/Ma base.zip}"
+[[ "${KYOKASHO_PUBLIC:-0}" == 1 ]] || python3 "$ROOT/tools/copy_study_base.py" --source "$BASE" \
+  --sha256 "$(<"$ROOT/packaging/base-etude-attendue.txt")" --app "$BUILD/Payload/Kyokasho.app"
 
 # Pas de chinois sur iPad (décision de NOxygen59, 04/11/2026) : le catalogue commun le produit, le paquet le retire.
 find "$BUILD/Payload/Kyokasho.app" -type d -name 'zh-Hans.lproj' -prune -print0 | xargs -0 -r trash
@@ -82,7 +100,9 @@ info["CFBundleLocalizations"] = [code for code in info["CFBundleLocalizations"] 
 with open(sys.argv[1], "wb") as target:
     plistlib.dump(info, target)
 PY
-python3 "$ROOT/tools/check_ipad_package.py" "$BUILD/Payload/Kyokasho.app"
+CHECK=("$BUILD/Payload/Kyokasho.app")
+[[ "${KYOKASHO_PUBLIC:-0}" == 1 ]] && CHECK+=(--public)
+python3 "$ROOT/tools/check_ipad_package.py" "${CHECK[@]}"
 # Fiche d'identité dans l'app (lot B1) : version, commit, outils, dépendances, lexiques, relecture finale.
 python3 "$ROOT/tools/build_manifest.py" app --root "$ROOT" --app "$BUILD/Payload/Kyokasho.app" \
   --version "$VERSION" --build "$BUILD_NUMBER" --review "REVUE-FINALE-$(git rev-parse HEAD | cut -c1-7).md"
@@ -98,10 +118,10 @@ mkdir -p "$ROOT/dist"
 (cd "$BUILD" && zip -qry "$OUT" Payload)
 # Symboles de débogage gardés à côté du paquet, et fiche complète (taille, SHA-256, UUID contrôlés) (lot B1).
 DSYM="$ARCHIVE/dSYMs/Kyokasho.app.dSYM"
-DSYM_OUT="$ROOT/dist/Kyokasho-$VERSION.dSYM.zip"
+DSYM_OUT="$ROOT/dist/$NAME.dSYM.zip"
 [[ ! -e "$DSYM_OUT" ]] || trash "$DSYM_OUT"
 [[ -d "$DSYM" ]] && (cd "${DSYM:h}" && zip -qry "$DSYM_OUT" "${DSYM:t}")
-MANIFEST_OUT="$ROOT/dist/Kyokasho-$VERSION.manifeste.json"
+MANIFEST_OUT="$ROOT/dist/$NAME.manifeste.json"
 [[ ! -e "$MANIFEST_OUT" ]] || trash "$MANIFEST_OUT"
 python3 "$ROOT/tools/build_manifest.py" paquet --manifest "$BUILD/Payload/Kyokasho.app/MANIFESTE.json" \
   --tipa "$OUT" --binary "$BUILD/Payload/Kyokasho.app/Kyokasho" --dsym "$DSYM" --out "$MANIFEST_OUT"

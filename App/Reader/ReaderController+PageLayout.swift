@@ -127,6 +127,7 @@ extension ReaderController {
             }
         }
         model.persist { try $0.save(toSave) }
+        paper.redrawn()
         pdfView.layoutDocumentView()
         // Les tailles de page ont changé : recalcul de l'échelle « page entière » (sauf si zoomé).
         if pdfView.isAtFit { pdfView.fitToPage() }

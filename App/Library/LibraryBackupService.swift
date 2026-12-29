@@ -2,6 +2,7 @@
 // Copyright (c) 2026 NOxygen59
 
 import DiagnosticKit
+import GLMOCRKit
 import GRDB
 import ReaderCore
 import SwiftUI
@@ -15,7 +16,8 @@ import UniformTypeIdentifiers
 enum LibraryBackupService {
     static let keep = 10
     private static let bookmarkKey = "backup.folderBookmark"
-    static let lastBackupKey = "backup.lastDate"
+    /// Copies réussies dans le dossier choisi. L'ancienne clé `backup.lastDate` comptait aussi les partages annulés : jamais reprise.
+    static let lastBackupKey = "backup.lastFolderCopy"
 
     static var support: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0] }
     static var kyokasho: URL { support.appendingPathComponent("Kyokasho", isDirectory: true) }
@@ -33,6 +35,7 @@ enum LibraryBackupService {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         UserDefaults.standard.set(try url.bookmarkData(), forKey: bookmarkKey)
+        UserDefaults.standard.removeObject(forKey: lastBackupKey) // Le nouveau dossier ne contient encore rien.
     }
 
     static var lastBackup: Date? { UserDefaults.standard.object(forKey: lastBackupKey) as? Date }
@@ -73,7 +76,8 @@ enum LibraryBackupService {
 
     /// `verifiedSHA256` (R-3) : empreinte de l'archive **déjà vérifiée en entier** (`LibraryBackup.write`), relevée avant la
     /// copie quand l'appelant la demande (`fingerprint`) ; sert à reconnaître la copie relue dans le dossier choisi.
-    struct Result { let url: URL; let inChosenFolder: Bool; let removed: Int; var verifiedSHA256: String? = nil }
+    /// `missing` : ce qui n'a pas pu entrer dans l'archive, à dire à l'écran. `nil` : elle est complète.
+    struct Result { let url: URL; let inChosenFolder: Bool; let removed: Int; var verifiedSHA256: String? = nil; var missing: String? = nil }
 
     /// Sauvegarde en cours : refuse de lancer une IA, une analyse, une modification de pages ou l'import d'un paquet
     /// pendant la copie (revue Codex de e777c68 : un seul contrôle avant la copie ne suffisait pas).
@@ -90,7 +94,13 @@ enum LibraryBackupService {
                        step: @escaping @MainActor (Double?, String) -> Void = { _, _ in }) async throws -> Result {
         let journey = BackupJourney.backup(parent: parent)
         do {
-            let result = try await performBackup(model, fingerprint: fingerprint, journey: journey, step: step)
+            try BackupDatabaseGuard.protect(library: model.persistentStorageAvailable,
+                                            reviews: model.review.persistentStorageAvailable,
+                                            dictionaries: model.dictionary.database != nil,
+                                            restoring: parent != nil, root: kyokasho,
+                                            safety: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                                                .appendingPathComponent("Paquets de sécurité", isDirectory: true))
+            let result = try await performBackup(model, fingerprint: fingerprint, beforeRestore: parent != nil, journey: journey, step: step)
             BackupJourney.backedUp(journey, inChosenFolder: result.inChosenFolder, removed: result.removed)
             return result
         } catch {
@@ -100,7 +110,7 @@ enum LibraryBackupService {
     }
 
     @MainActor
-    private static func performBackup(_ model: AppModel, fingerprint: Bool, journey: DiagnosticJourney,
+    private static func performBackup(_ model: AppModel, fingerprint: Bool, beforeRestore: Bool, journey: DiagnosticJourney,
                                       step: @escaping @MainActor (Double?, String) -> Void) async throws -> Result {
         guard !inProgress else { throw fail(String(localized: "Une sauvegarde est déjà en cours.")) }
         // R-3 : une restauration est programmée. Une nouvelle sauvegarde pourrait retirer, par la rotation, la copie de
@@ -133,14 +143,26 @@ enum LibraryBackupService {
         // jamais un fichier coupé.
         step(nil, String(localized: "Préparation de la sauvegarde…"))
         await model.drainWrites()
+        // Chats dont la dernière écriture a échoué : l'archive ne lit que les fichiers, réessayer d'abord.
+        for key in ChatLibrary.shared.unsaved { ChatLibrary.shared.retry(key) }
+        var chatsMissing = false
+        /// Restaurer relance l'app : des messages seulement en mémoire seraient perdus.
+        func checkChats() throws {
+            chatsMissing = chatsMissing || !ChatLibrary.shared.unsaved.isEmpty
+            if beforeRestore, chatsMissing {
+                throw fail(String(localized: "Des messages de chat ne sont pas encore enregistrés : libère de la place sur l'iPad, puis recommence."))
+            }
+        }
+        try checkChats()
+        let dictionariesMissing = model.dictionary.database == nil
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent("BackupApp-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
-        let source = try source(model, work: work)
         let name = LibraryBackup.fileName(at: Date())
         let zip = work.appendingPathComponent(name)
         let version = DocumentPackageService.appVersion
         do {
+            let source = try source(model, work: work) // D-7 : son échec efface aussi le dossier de travail
             try await Task.detached(priority: .userInitiated) {
                 try LibraryBackup.write(source, to: zip, appVersion: version) { done, total in
                     // Revue D-07 (F8) : file principale, dans l'ordre (un `Task` par palier pouvait arriver en retard).
@@ -152,26 +174,50 @@ enum LibraryBackupService {
                 }
             }.value
             journey.step("archive") // E4 L3 : archive écrite et relue en entier
+            try checkChats() // une réponse finie pendant la copie a pu rater son écriture
         } catch {
             LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface_echec") // E3 site 5
             throw error
         }
-        UserDefaults.standard.set(Date(), forKey: lastBackupKey)
+        let missing = missingText(dictionaries: dictionariesMissing, chats: chatsMissing, beforeRestore: beforeRestore)
+        if missing != nil {
+            Diagnostics.error("sauvegarde incomplète : dictionnaires=\(dictionariesMissing ? 1 : 0) chats=\(chatsMissing ? 1 : 0)", "sauvegarde")
+        }
         guard let folder else {
             Diagnostics.log("sauvegarde : prête à partager", "sauvegarde") // AV4-04 : sans nom de fichier
-            return Result(url: zip, inChosenFolder: false, removed: 0)
+            return Result(url: zip, inChosenFolder: false, removed: 0, missing: missing)
         }
         let access = folder.startAccessingSecurityScopedResource()
         defer { if access { folder.stopAccessingSecurityScopedResource() } }
         let target = folder.appendingPathComponent(name)
-        let verified = fingerprint ? try DocumentImporter.sha256(of: zip) : nil // R-3 : archive déjà vérifiée en entier
-        step(nil, String(localized: "Copie dans « \(folder.lastPathComponent) »…"))
-        try fm.copyItem(at: zip, to: target)
+        let verified: String?
+        do {
+            verified = fingerprint ? try DocumentImporter.sha256(of: zip) : nil // R-3 : archive déjà vérifiée en entier
+            step(nil, String(localized: "Copie dans « \(folder.lastPathComponent) »…"))
+            try fm.copyItem(at: zip, to: target)
+        } catch {
+            LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface_echec") // D-7 : copie ratée
+            throw error
+        }
+        // Seulement une fois la copie en place : après un simple partage, rien ne prouve qu'elle a été gardée.
+        UserDefaults.standard.set(Date(), forKey: lastBackupKey)
         journey.step("copie") // E4 L3 : copiée dans le dossier choisi (avant la rotation)
         LibraryBackupHousekeeping.removeTemporary(work, step: "sauvegarde_temporaire_non_efface") // E3 site 6
-        let removed = LibraryBackupHousekeeping.rotate(in: folder, keep: keep) // E3 site 7
+        // Incomplète : elle ne pousse dehors aucune ancienne sauvegarde, peut-être la dernière complète.
+        let removed = missing == nil ? LibraryBackupHousekeeping.rotate(in: folder, keep: keep) : 0 // E3 site 7
         Diagnostics.log("sauvegarde : écrite, \(removed) ancienne(s) effacée(s)", "sauvegarde") // AV4-04 : sans nom
-        return Result(url: target, inChosenFolder: true, removed: removed, verifiedSHA256: verified)
+        return Result(url: target, inChosenFolder: true, removed: removed, verifiedSHA256: verified, missing: missing)
+    }
+
+    /// Les dictionnaires se réimportent et les chats restent à l'écran : la sauvegarde des livres, notes et cartes se fait
+    /// quand même, en disant ce qui manque.
+    private static func missingText(dictionaries: Bool, chats: Bool, beforeRestore: Bool) -> String? {
+        guard dictionaries || chats else { return nil }
+        return [dictionaries ? String(localized: "Attention, dictionnaires non inclus : leur base ne s'ouvre pas.") : nil,
+                chats ? String(localized: "Attention, derniers messages de chat non inclus : l'iPad n'a pas pu les enregistrer. Libère de la place, puis recommence.") : nil,
+                beforeRestore ? String(localized: "Une copie de cette base est gardée dans « Paquets de sécurité ».")
+                    : String(localized: "Tes anciennes sauvegardes sont toutes gardées.")]
+            .compactMap { $0 }.joined(separator: " ")
     }
 
     // MARK: Restaurer
@@ -203,6 +249,10 @@ enum LibraryBackupService {
     static func applyPendingRestoreOnce() {
         guard !restoreChecked else { return }
         restoreChecked = true
+        // D-7 : dossiers de travail des lancements précédents, inchangés depuis 24 h (un partage peut survivre à l'arrêt).
+        // Relevé ici, avant toute sauvegarde ; retrait hors du fil principal (un dossier créé après le relevé est épargné).
+        let staleBackups = BackupTemporaryPurge.leftovers(in: FileManager.default.temporaryDirectory)
+        if !staleBackups.isEmpty { Task.detached(priority: .utility) { BackupTemporaryPurge.remove(staleBackups) } }
         let marker: LibraryRestore.Marker
         do {
             guard let found = try LibraryRestore.pending(support: support) else { return }
@@ -358,10 +408,17 @@ struct BackupSettingsView: View {
                 }
                 if let message { Text(message).font(.footnote).foregroundStyle(Atelier.textSecondary) }
                 if let last = LibraryBackupService.lastBackup {
-                    LabeledContent("Dernière sauvegarde", value: last.formatted(date: .abbreviated, time: .shortened))
+                    LabeledContent("Dernière sauvegarde dans ton dossier", value: last.formatted(date: .abbreviated, time: .shortened))
                 }
             } footer: {
-                Text("Tout : documents, notes, dessins, OCR, lectures IA, traductions, cartes et révisions, conversations, lexique, dictionnaires, réglages. Les modèles d'IA ne sont pas inclus (à retélécharger). Rien ne part en ligne : le fichier va seulement dans le dossier que tu choisis.")
+                Text("Si tu as choisi un dossier, la sauvegarde y est copiée. Sinon, tu choisis où l'enregistrer ou la partager. Un dossier iCloud ou Google Drive peut la synchroniser en ligne.")
+            }
+            Section("Ce qu'une sauvegarde remet") {
+                contents("Livres, notes, dessins, textes lus, traductions", "checkmark.circle.fill", .green)
+                contents("Cartes et historique, conversations, lexique, dictionnaires, réglages", "checkmark.circle.fill", .green)
+                contents("Pas les modèles d'IA : ceux de cet iPad sont gardés, les autres sont à retélécharger", "xmark.circle.fill", .red)
+                contents("Pas les comptes, ni les réglages propres à cet iPad", "xmark.circle.fill", .red)
+                contents("Restaurer remplace toute la bibliothèque", "exclamationmark.triangle.fill", .orange)
             }
             Section {
                 Button("Restaurer une sauvegarde…") { pickingBackup = true }.disabled(working)
@@ -375,15 +432,14 @@ struct BackupSettingsView: View {
             }
             Section {
                 LabeledContent("Dossier", value: folderName ?? String(localized: "aucun"))
-                Button(folderName == nil ? String(localized: "Choisir le dossier de sauvegarde…") : String(localized: "Changer de dossier…")) { choosing = true }
+                Button(folderName == nil ? String(localized: "Choisir le dossier de sauvegarde…") : String(localized: "Changer de dossier…")) { choosing = true }.disabled(working)
             } footer: {
                 Text("Choisis une fois un dossier dans Fichiers (sur l'iPad, iCloud Drive ou Google Drive). Les \(LibraryBackupService.keep) dernières sauvegardes y sont gardées ; seules les plus anciennes sauvegardes de Kyōkasho sont effacées, jamais tes autres fichiers.")
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Atelier.canvas)
+        .groupLook()
         .navigationTitle("Sauvegarde")
-        .sheet(isPresented: $choosing) {
+        .systemSheet(isPresented: $choosing) {
             DocumentPicker(types: [.folder], multiple: false, asCopy: false) { urls in
                 guard let url = urls.first else { return }
                 do {
@@ -393,10 +449,15 @@ struct BackupSettingsView: View {
             }
             .ignoresSafeArea()
         }
-        .sheet(item: Binding(get: { shareURL.map(SharedFile.init) }, set: { if $0 == nil { shareURL = nil } })) { file in
-            ActivityShareSheet(url: file.url)
+        // D-7 (choix A de NOxygen59, 10/12/2026) : à la fermeture de la feuille, la purge compte 24 h depuis maintenant.
+        .appSheet(item: Binding(get: { shareURL.map(SharedFile.init) }, set: {
+            guard $0 == nil else { return }
+            if let shared = shareURL { BackupTemporaryPurge.markUsed(shared.deletingLastPathComponent()) }
+            shareURL = nil
+        }), size: .framed) { file in
+            ExportWindow(files: [file.url])
         }
-        .sheet(isPresented: $pickingBackup) {
+        .systemSheet(isPresented: $pickingBackup) {
             DocumentPicker(types: [UTType(filenameExtension: LibraryBackup.fileExtension) ?? .data, .data], multiple: false) { urls in
                 guard let url = urls.first else { return }
                 Task { await verify(url) }
@@ -405,7 +466,7 @@ struct BackupSettingsView: View {
         }
         // La sauvegarde vérifiée est passée aux boutons (`presenting`) : la fermeture de l'alerte ne peut pas l'effacer
         // avant l'action. Annuler efface le dossier de préparation.
-        .alert("Restaurer cette sauvegarde ?", isPresented: $confirming, presenting: prepared) { p in
+        .appAlert("Restaurer cette sauvegarde ?", isPresented: $confirming, presenting: prepared) { p in
             Button("Annuler", role: .cancel) { LibraryBackupService.discardRestore(p); prepared = nil }
             Button("Restaurer", role: .destructive) { Task { await confirm(p) } }
         } message: { p in
@@ -414,11 +475,15 @@ struct BackupSettingsView: View {
                 Text("« \(p.name) » du \(p.manifest.createdAt.formatted(date: .abbreviated, time: .shortened)) : \(c["documents"] ?? 0) documents, \(c["notes"] ?? 0) notes, \(c["cartes"] ?? 0) cartes. Ta bibliothèque actuelle sera remplacée, après une sauvegarde de sécurité dans ton dossier.")
             }
         }
-        .alert("Restauration prête", isPresented: $restoreReady) {
+        .appAlert("Restauration prête", isPresented: $restoreReady) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Ferme Kyōkasho (balaye-la vers le haut dans le sélecteur d'apps) puis rouvre-la : la restauration se fera au lancement.")
         }
+    }
+
+    private func contents(_ text: LocalizedStringKey, _ icon: String, _ tint: Color) -> some View {
+        Label { Text(text) } icon: { Image(systemName: icon).foregroundStyle(tint) }
     }
 
     private func run() async {
@@ -433,6 +498,7 @@ struct BackupSettingsView: View {
                 message = String(localized: "Sauvegarde prête : choisis où l'enregistrer.")
                 shareURL = result.url
             }
+            if let missing = result.missing { message = [message, missing].compactMap { $0 }.joined(separator: "\n") }
         } catch {
             message = String(localized: "Sauvegarde impossible : \(error.localizedDescription)")
         }
@@ -452,7 +518,8 @@ struct BackupSettingsView: View {
         working = true
         do {
             let safety = try await LibraryBackupService.confirmRestore(model, p)
-            message = String(localized: "Sauvegarde de sécurité écrite : \(safety.url.lastPathComponent).")
+            message = [String(localized: "Sauvegarde de sécurité écrite : \(safety.url.lastPathComponent)."), safety.missing]
+                .compactMap { $0 }.joined(separator: "\n")
             restoreReady = true
         } catch {
             message = String(localized: "Restauration annulée : \(error.localizedDescription)")

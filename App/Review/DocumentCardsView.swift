@@ -21,6 +21,7 @@ struct DocumentCardsView: View {
     @State private var query = ""
     @State private var cards: [StudyCard] = []
     @State private var loaded = false
+    @State private var loadError: String?
 
     /// Cartes groupées par page (ordre de la base : page puis date de création).
     private var pages: [(page: Int?, cards: [StudyCard])] {
@@ -42,13 +43,14 @@ struct DocumentCardsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 Section {
                     LabeledContent(String(localized: "Cartes"), value: "\(cards.count)")
                     // Revue DeepSeek (n°5) : « maintenant », pas « aujourd'hui » (la pastille de révision compte autrement).
                     LabeledContent(String(localized: "À réviser maintenant (nouvelles comprises)"), value: "\(dueCount)")
                 }
-                if loaded && cards.isEmpty {
+                if let loadError { Text(loadError).foregroundStyle(.red) }
+                if loaded && cards.isEmpty && loadError == nil {
                     Text(query.isEmpty
                          ? String(localized: "Aucune carte pour ce document. Dans le lecteur : menu « … » → Cette page → « Créer des cartes de cette page », ou ＋ dans la fiche d'un mot.")
                          : String(localized: "Aucune carte ne correspond à la recherche."))
@@ -102,7 +104,15 @@ struct DocumentCardsView: View {
     }
 
     private func reload() {
-        cards = (try? review.store.cards(sourceDocumentId: document.id, query: query)) ?? []
+        do {
+            cards = try review.store.cards(sourceDocumentId: document.id, query: query)
+            loadError = nil
+        } catch {
+            Diagnostics.failure("cartes_livre_lecture", zone: .cartes, error: error, documentId: document.id)
+            // Rien à ouvrir : enregistrer une copie d'avant remettrait l'ancien texte à la place d'une correction.
+            cards = []
+            loadError = String(localized: "Cartes illisibles pour le moment : \(error.localizedDescription)")
+        }
         loaded = true
         review.refresh()
     }

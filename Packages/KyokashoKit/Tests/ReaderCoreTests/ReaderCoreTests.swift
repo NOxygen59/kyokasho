@@ -74,6 +74,33 @@ final class PresentationTests: XCTestCase {
         XCTAssertEqual(PresentationLayout.rightToLeftSpreadOrder(count: 0, firstPageAlone: true), [])
     }
 
+    func testSpreadStartAndLeaves() {
+        XCTAssertEqual((0..<6).map { PresentationLayout.spreadStart(of: $0, firstPageAlone: true) }, [-1, 1, 1, 3, 3, 5])
+        XCTAssertEqual((0..<5).map { PresentationLayout.spreadStart(of: $0, firstPageAlone: false) }, [0, 0, 2, 2, 4])
+        // Le vide à côté d'une page seule appartient à la même planche.
+        XCTAssertEqual(PresentationLayout.spreadStart(of: -1, firstPageAlone: true), -1)
+        XCTAssertEqual(PresentationLayout.spreadStart(of: 6, firstPageAlone: true), 5)
+
+        XCTAssertEqual(PresentationLayout.spreadLeaves(first: 1, count: 6, rightToLeft: true), [1, 2])
+        XCTAssertEqual(PresentationLayout.spreadLeaves(first: -1, count: 6, rightToLeft: false), [-1, 0])
+        XCTAssertEqual(PresentationLayout.spreadLeaves(first: -1, count: 6, rightToLeft: true), [0, -1])
+        XCTAssertEqual(PresentationLayout.spreadLeaves(first: 5, count: 6, rightToLeft: false), [5, 6])
+        XCTAssertEqual(PresentationLayout.spreadLeaves(first: 5, count: 6, rightToLeft: true), [6, 5])
+    }
+
+    func testSlideSavedBeforePaperBecomesPaper() throws {
+        XCTAssertEqual(ReaderSettings().transition, .paper)
+        XCTAssertEqual(try JSONDecoder().decode(ReaderSettings.Transition.self, from: Data(#""slide""#.utf8)), .paper)
+        XCTAssertEqual(try JSONDecoder().decode(ReaderSettings.Transition.self, from: Data(#""none""#.utf8)), ReaderSettings.Transition.none)
+        var settings = ReaderSettings()
+        XCTAssertTrue(settings.turnsLikePaper)
+        settings.transition = .slide
+        XCTAssertFalse(settings.turnsLikePaper)
+        settings.transition = .paper
+        settings.scrollMode = .continuous
+        XCTAssertFalse(settings.turnsLikePaper)
+    }
+
     func testHalves() {
         let box = CGRect(x: 10, y: 20, width: 800, height: 600)
         XCTAssertEqual(PresentationLayout.box(for: .left, in: box), CGRect(x: 10, y: 20, width: 400, height: 600))
@@ -341,6 +368,15 @@ final class FuriganaTests: XCTestCase {
         XCTAssertEqual(pairs("日本語の教科書を読む。"), ["日本=にほん", "語=ご", "教科=きょうか", "書=しょ", "読=よ"])
         XCTAssertEqual(pairs("食べ物を買いました"), ["食=た", "物=もの", "買=か"])
         XCTAssertEqual(pairs("ひらがなだけ"), [])
+    }
+
+    /// 私 seul se lit わたし ; dans un mot composé, il garde la lecture du mot.
+    func testWatashiIsCorrectedOnlyAlone() {
+        XCTAssertEqual(pairs("私は学生です"), ["私=わたし", "学生=がくせい"])
+        XCTAssertEqual(pairs("私達"), ["私=わたし", "達=たち"])
+        for (word, reading) in [("私立", "しりつ"), ("私有", "しゆう"), ("私物", "しぶつ"), ("私鉄", "してつ"), ("公私", "こうし")] {
+            XCTAssertEqual(pairs(word), ["\(word)=\(reading)"])
+        }
     }
 
     func testUTF16RangesMatchText() {

@@ -15,23 +15,29 @@ enum DocumentKnowledge {
     }
 
     static func readCount(_ document: LibraryDocument) -> Int {
-        (0..<document.pageCount).filter {
-            let file = DocumentAnalysisService.rawURL(document.id, ModelSpec.ovisocr2.id, $0)
-            return ((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) > 0
-        }.count
+        (0..<document.pageCount).filter { isRead(document, page: $0) }.count
     }
 
+    private static func isRead(_ document: LibraryDocument, page: Int) -> Bool {
+        let file = DocumentAnalysisService.rawURL(document.id, ModelSpec.ovisocr2.id, page)
+        return ((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) > 0
+    }
+
+    /// Une page lue suffit : exiger tout le livre fermait le chat pour toujours dès qu'une page échouait (recette 1.8.0). Le
+    /// chat dit lui-même quelles pages demandées n'ont pas encore de lecture.
     static func isReady(_ document: LibraryDocument) -> Bool {
-        document.pageCount > 0 && readCount(document) == document.pageCount
+        (0..<document.pageCount).contains { isRead(document, page: $0) }
     }
 
     /// La reformulation japonaise vient de Qwen ; seuls les mots effectivement présents dans le manuel comptent.
     static func passages(for document: LibraryDocument, question: String, japaneseTerms: String,
-                         limit: Int = 4) -> [Passage] {
+                         limit: Int = BookChatPages.maxPages) -> [Passage] {
         let terms = searchTerms(question + " " + japaneseTerms)
-        let cited = explicitPages(question, document: document)
-        if !cited.isEmpty {
-            return cited.sorted().prefix(limit).compactMap { page in
+        // Revue Codex B1 : une question qui nomme des pages n'est jamais remplacée par une recherche libre, même si
+        // aucune de ces pages n'existe ou n'est lue (l'app le dit à l'utilisateur).
+        let request = pageRequest(question, document: document)
+        if request.explicit {
+            return request.pages.prefix(limit).compactMap { page in
                 guard let content = DocumentAITextStore.read(documentId: document.id, reader: ModelSpec.ovisocr2.id, page: page),
                       !content.isEmpty else { return nil }
                 return Passage(page: page, text: String(content.prefix(3500)), score: 100)
@@ -72,20 +78,16 @@ enum DocumentKnowledge {
     }
 
     /// Recette 1.5.6 (5.3) : la page affichée sert d'extrait quand la recherche ne trouve rien, pour que l'IA sache
-    /// ce que l'utilisateur regarde (le chat n'existe que pour un document entièrement lu par OvisOCR2).
+    /// ce que l'utilisateur regarde (une page pas encore lue n'en donne aucun).
     static func pagePassage(_ document: LibraryDocument, page: Int) -> Passage? {
         guard let content = DocumentAITextStore.read(documentId: document.id, reader: ModelSpec.ovisocr2.id, page: page),
               !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return Passage(page: page, text: String(content.prefix(3500)), score: 0)
     }
 
-    static func explicitPages(_ question: String, document: LibraryDocument) -> Set<Int> {
-        guard let expression = try? NSRegularExpression(pattern: #"(?i)\b(?:p\.?\s*|pages?\s+)(\d+|[ivxlcdm]+)\b"#) else { return [] }
-        let range = NSRange(question.startIndex..<question.endIndex, in: question)
-        return Set(expression.matches(in: question, range: range).compactMap { match in
-            guard let numberRange = Range(match.range(at: 1), in: question) else { return nil }
-            let label = String(question[numberRange])
-            return (0..<document.pageCount).first { document.pageLabel($0).caseInsensitiveCompare(label) == .orderedSame }
-        })
+    /// Pages nommées dans la question, dans l'ordre, intervalles dépliés (« page 53 à la 54 » : PLAN-CHAT-LIVRE-001 E1),
+    /// avec celles qui manquent et le dépassement du plafond (revue Codex B1).
+    static func pageRequest(_ question: String, document: LibraryDocument) -> BookChatPages.Request {
+        BookChatPages.request(in: question, pageCount: document.pageCount, label: document.pageLabel)
     }
 }

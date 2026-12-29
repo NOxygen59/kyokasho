@@ -56,6 +56,7 @@ extension ReaderController {
         }
         guard let target = turnTarget(forward: forward) else { return }
         DiagnosticContext.note(.pageTurn, from: self)
+        if let pdf, paper.turnPage(to: pdf.index(for: target)) { return }
         let animate = settings.scrollMode == .paginated && settings.transition == .slide
             && !pdfView.isUsingPageViewController && pdfView.isAtFit && !isAnimatingTurn
             && !UIAccessibility.isReduceMotionEnabled
@@ -89,6 +90,7 @@ extension ReaderController {
         guard let pdf, let page = pdfView.currentPage else { return }
         let index = pdf.index(for: page)
         guard index != NSNotFound, index != currentIndex || presented.isEmpty == false else { return }
+        paper.pageMoved(to: index)
         let changed = index != currentIndex
         // Planche changée : un surlignage commencé sur l'ancienne ne publie plus rien (contre-revue 1.5.0, P2 5),
         // et le recalage différé du zoom animé n'a plus lieu d'être (P2 9).
@@ -133,10 +135,14 @@ extension ReaderController {
     }
 
     func scheduleSavePosition() {
-        savePositionWork?.cancel()
         let id = document.id
         let page = currentSourcePage
         document.lastPageIndex = page
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // Page montrée le temps d'une carte : la vraie position, même en attente d'écriture, n'est pas remplacée.
+        if CardTrip.shared.holds(id) { return }
+        #endif
+        savePositionWork?.cancel()
         model.latestReadingPage[id] = page
         let work = DispatchWorkItem { [model] in
             model.persist { try $0.updateReadingPosition(documentId: id, pageIndex: page) }
@@ -184,7 +190,11 @@ extension ReaderController {
         // la sélection de texte est faite ici (appui long sur un mot, puis glisser pour l'étendre).
         pdfView.isInMarkupMode = true
         // T1 (revue D-07) : après chaque recalage différé (rotation, panneau ouvert ou fermé), garde du Pencil réappliquée.
-        pdfView.onLayoutSettled = { [weak self] in self?.applyPencilPageTurnGuard() }
+        pdfView.onLayoutSettled = { [weak self] in
+            self?.applyPencilPageTurnGuard()
+            self?.paper.refresh()
+        }
+        pdfView.onRedraw = { [weak self] in self?.paper.redrawn() }
         // Appui long : sélection d'un mot, étendue en glissant (le tap l'ignore ensuite).
         longPressWatcher = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
         longPressWatcher.minimumPressDuration = 0.35
@@ -239,7 +249,7 @@ extension ReaderController {
     }
 
     @objc func handleTrackpadPageTurn(_ gesture: UIPanGestureRecognizer) {
-        guard gesture.state == .ended, settings.layout == .double,
+        guard gesture.state == .ended, settings.layout == .double || paper.isActive,
               pdfView.scaleFactor <= pdfView.scaleFactorForSizeToFit * 1.05 else { return }
         let moved = gesture.translation(in: pdfView)
         guard PresentationLayout.isPageTurnScroll(moved) else { return }
@@ -260,21 +270,27 @@ extension ReaderController {
     @objc func handlePencilTap(_ gesture: UITapGestureRecognizer) {
         guard pencilLookup, !isDrawing else { return }
         let point = gesture.location(in: pdfView)
-        Task { await lookup(at: point) }
+        // Comme au doigt : un nouveau toucher périme la recherche précédente, même si son OCR finit après.
+        tapLookupGeneration += 1
+        let generation = tapLookupGeneration
+        Task { [weak self] in await self?.lookup(at: point, tapGeneration: generation) }
     }
 
     @objc func handleHover(_ gesture: UIHoverGestureRecognizer) {
         traceLookup("Événement survol état=\(gesture.state.rawValue)")
+        // Entrer dans la fiche peut être annoncé avant la sortie de la page : ne pas l'effacer.
+        if gesture.state == .began || gesture.state == .changed { hoverPlace = .page(gesture.location(in: pdfView)) }
+        else if hoverPlace != .card { hoverPlace = .away }
         // Maj tenue : survol même bouton éteint (RET-021, #24). Les modificateurs viennent de l'événement lui-même.
         let shift = gesture.modifierFlags.contains(.shift)
-        guard HoverLookupMode.isActive(toggleOn: hoverLookup, shiftHeld: shift, drawing: isDrawing),
+        guard !hoverHeld, HoverLookupMode.isActive(toggleOn: hoverLookup, shiftHeld: shift, drawing: isDrawing),
               gesture.state == .began || gesture.state == .changed else {
             hoverTask?.cancel()
             return
         }
         let point = gesture.location(in: pdfView)
         // Toujours sur le mot affiché : rien à refaire.
-        if lookupHighlight.contains(where: { $0.insetBy(dx: -2, dy: -2).contains(point) }) {
+        if isOnLookupWord(point) {
             traceLookup("Survol : mot déjà surligné")
             hoverTask?.cancel()
             return
@@ -284,8 +300,11 @@ extension ReaderController {
         hoverTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 120_000_000)
             guard !Task.isCancelled, let self else { return }
-            self.lookupOpenedByShiftOnly = HoverLookupMode.opensWithShiftOnly(toggleOn: self.hoverLookup, shiftHeld: shift)
+            let shown = self.lookupRequest?.id, generation = self.tapLookupGeneration
             await self.lookup(at: point, fromHover: true)
+            // Seulement si ce survol a ouvert une fiche : passer sur un blanc ne change pas l'origine de celle d'un toucher.
+            guard let opened = self.lookupRequest, opened.id != shown, opened.hover, generation == self.tapLookupGeneration else { return }
+            self.lookupOpenedByShiftOnly = HoverLookupMode.opensWithShiftOnly(toggleOn: self.hoverLookup, shiftHeld: shift)
         }
     }
 
@@ -454,6 +473,7 @@ extension ReaderController {
 
     @objc func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
         DiagnosticContext.note(.zoom, from: self)
+        paper.cancel()
         pendingFitToPage?.cancel()
         let point = gesture.location(in: pdfView)
         let fit = pdfView.scaleFactorForSizeToFit

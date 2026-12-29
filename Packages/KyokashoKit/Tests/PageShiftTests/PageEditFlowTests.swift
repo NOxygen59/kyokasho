@@ -16,6 +16,20 @@ extension PageShiftRecoveryTests {
         let folder = DocumentAnalysisService.folder.appendingPathComponent(doc.id)
         let report = try? JSONDecoder().decode(DocumentAnalysis.self,
             from: Data(contentsOf: DocumentAnalysisService.folder.appendingPathComponent(doc.id + ".json")))
+        // L'observation ne doit pas émettre elle-même un diagnostic de lecture.
+        let file = NoteDraftStore.shared.url(documentId: doc.id)
+        let draftState: String
+        var directory: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: file.path, isDirectory: &directory)
+        if directory.boolValue {
+            draftState = "dossier"
+        } else if exists {
+            let data = try Data(contentsOf: file)
+            do {
+                let values = try NoteDraftStore.decode(data)
+                draftState = String(describing: values.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" })
+            } catch { draftState = "JSON invalide : \(Array(data))" }
+        } else { draftState = "[]" }
         return [
             "pdf \(PDFDocument(url: model.storage.url(for: doc.id))?.pageCount ?? -1)",
             "base \(try model.database.document(id: doc.id)?.pageCount ?? -1)",
@@ -27,7 +41,7 @@ extension PageShiftRecoveryTests {
             "ocr \(try [0, 1, 2, 3].filter { try model.database.ocrResult(documentId: doc.id, pageIndex: $0, engine: "test") != nil })",
             "fichiers \(((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted())",
             "rapport \((report?.pages ?? [:]).map { "\($0.key)=\($0.value.source)" }.sorted())",
-            "brouillons \(NoteDraftStore.shared.drafts(documentId: doc.id).sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" })",
+            "brouillons \(draftState)",
             "carte \(String(describing: try model.review.store.card(id: card.id!)?.sourcePage))",
             "fsrs \(try model.review.store.card(id: card.id!)?.reps ?? -1)/\(try model.review.store.history(cardId: card.id!).count)",
             "autre \(try model.database.bookmarks(documentId: "other").map(\.pageIndex))",
@@ -328,6 +342,35 @@ extension PageShiftRecoveryTests {
                     XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("page-shift.json").path))
                 }
             }
+        }
+    }
+
+    /// R-8 à R-10 (recette 1.7.0) : les pages en boucle gardées suivent la suppression ; une page restaurée est seule
+    /// à réexaminer, et retrouve ce que l'utilisateur y avait signalé à tort.
+    func testLoopCheckFollowsRemovedAndRestoredPages() async throws {
+        try await withFixture { model, doc, _ in
+            _ = try seed(model, doc)
+            let url = DocumentAnalysisService.folder.appendingPathComponent(doc.id + ".json")
+            func report() throws -> DocumentAnalysis { try JSONDecoder().decode(DocumentAnalysis.self, from: Data(contentsOf: url)) }
+            var before = try report()
+            before.loopCheck = LoopCheck(date: Date(), scan: RepetitionDetector.scan(
+                pages: [0, 1], readers: ["ovisocr2"], ocrReader: "ovisocr2",
+                read: { page, _ in String(repeating: "の", count: 100 + page) }, corrected: { _ in false }))
+            before.rejectLoops(page: 0)
+            before.rejectLoops(page: 1)
+            before.imageText = [0: ["図"], 1: ["表"]]
+            try JSONEncoder().encode(before).write(to: url)
+            try await PageShift.removePages(model, document: doc, pages: [0])
+            XCTAssertEqual(try report().loops, [])
+            XCTAssertEqual(try report().rejectedLoops.map(\.page), [0], "l'ancienne page 1, toujours signalée à tort")
+            XCTAssertEqual(try report().imageText, [0: ["表"]], "le texte des illustrations suit sa page")
+            let removed = try XCTUnwrap(model.database.document(id: doc.id))
+            try await PageShift.restorePages(model, document: removed, archiveId: try archiveId(model, doc))
+            XCTAssertEqual(try report().loopCheck?.pending, [0])
+            XCTAssertEqual(try report().loopCheck?.date, before.loopCheck?.date, "pas de nouvelle recherche complète")
+            XCTAssertEqual(try report().rejectedLoops.map(\.page), [0, 1], "la page revenue garde sa boucle et son rejet")
+            XCTAssertEqual(Set(try report().loopRejected?.map(\.page) ?? []), [0, 1])
+            XCTAssertEqual(try report().imageText, before.imageText)
         }
     }
 

@@ -46,6 +46,7 @@ struct KyokashoApp: App {
                 .environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review)
                 .preferredColorScheme(themes.effectiveTheme.colorScheme)
                 .environment(\.themeRevision, themes.effectiveRevision)
+                .appScreenRoot()
                 .atelierFontDesign()
                 .tint(Atelier.Tint.read)
                 .onOpenURL { url in
@@ -133,8 +134,7 @@ struct RootView: View {
                             confirmingAside = true
                         }
                         .disabled(retryingStorage)
-                        .confirmationDialog("Mettre ce journal de côté ?", isPresented: $confirmingAside,
-                                            titleVisibility: .visible) {
+                        .appConfirmation("Mettre ce journal de côté ?", isPresented: $confirmingAside) {
                             Button("Mettre de côté", role: .destructive) { PageShift.setAsideRejectedJournal(model) }
                             Button("Annuler", role: .cancel) {}
                         } message: {
@@ -224,7 +224,7 @@ struct RootView: View {
             guard !LibraryBackupService.inProgress else { return }
             await dictionaryUpdates.checkAutomaticallyIfDue(model: model.dictionary, atLaunch: true)
         }
-        .alert("Erreur", isPresented: Binding(get: { model.lastError != nil }, set: { if !$0 { model.lastError = nil } })) {
+        .appAlert("Erreur", isPresented: Binding(get: { model.lastError != nil }, set: { if !$0 { model.lastError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.lastError ?? "")

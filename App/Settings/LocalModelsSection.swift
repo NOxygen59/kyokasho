@@ -37,9 +37,9 @@ struct LocalModelsSection: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .swipeActions {
-                    Button(role: .destructive) { deleting = info } label: { Label("Supprimer", systemImage: "trash") }
+                    Button(role: .destructive) { deleting = info } label: { Label("Supprimer", systemImage: "trash") }.tint(.red)
                 }
-                .contextMenu {
+                .appContextMenu {
                     Button(role: .destructive) { deleting = info } label: { Label("Supprimer", systemImage: "trash") }
                 }
             }
@@ -58,8 +58,8 @@ struct LocalModelsSection: View {
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { Task { await importFolder(url) } }
         }
-        .confirmationDialog(String(localized: "Supprimer ce modèle ?"), isPresented: Binding(
-            get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+        .appConfirmation(String(localized: "Supprimer ce modèle ?"), isPresented: Binding(
+            get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button("Supprimer", role: .destructive) { if let deleting { Task { await delete(deleting) } } }
         } message: {
             Text("Ses fichiers sont effacés de l'iPad. Les conversations sont gardées.")

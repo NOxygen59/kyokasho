@@ -21,6 +21,7 @@
 | YomitanKitTests | Déconjugaison, kana, classes de caractères, furigana | Qualité linguistique globale non mesurée |
 | ReviewKitTests | FSRS, stockage, modèles et export Anki | Import dans une app Anki réelle à vérifier séparément |
 | ONNXOCRKitTests | Alignement et essais de moteurs | Modèles réels requis pour plusieurs scénarios |
+| GrammarKitTests | Fiches complètes, identifiants stables, motifs lisibles, phrases ; exemples trouvés et voisines ignorées | Dictionnaire UniDic requis (`KYOKASHO_UNIDIC`) pour les exemples ; fiches traduites hors du dépôt (`KYOKASHO_FICHES`) ; aucune relecture par un locuteur |
 | MorphologyKitTests | CSV et lectures MeCab/extraction UniDic | Dictionnaire/archive requis pour les essais réels |
 | PageShiftTests | 39 tests (27/10/2026) : reprise à 14 frontières, matrice de double interruption 14 × 13, décalages 0/1/2, SIGKILL à 9 frontières, journal ambigu/corrompu/modifié (S1, S2, S5), lien symbolique, PDF tiers, ajouts concurrents, erreurs SQL/fichiers, décalage unique ; cinq tests OCR tardif/concurrence/annulation/reprise/réactivité ; RET-048 corrigé (#74), S7 sert de test de régression | Adaptateurs Mac pour l'interface ; ni parcours UIKit ni coupure matérielle |
 | BackupIntegrationTests | 4 tests : vraies bases AppDatabase/ReviewStore, sauvegarde/restauration et réouverture en écriture ; données récentes (brouillons, traductions de définitions, base de dictionnaire, diagnostic, secours PageShift) ; garde-fou d'inventaire des emplacements de stockage du code ; base au schéma v3 migrée après restauration (DATA-02, #83) | Conteneur synthétique Mac ; ni extraction ni réinstallation TrollStore |
@@ -86,6 +87,22 @@ Selon le lot, on ajoute :
 - les essais MLX/ONNX réels ci-dessus, seulement s'ils sont autorisés et que les assets sont présents.
 
 Relever le code de sortie de chaque commande. Avec `tee`, `set -o pipefail` le conserve. Résumer ensuite le tout dans la **fiche de preuve locale** de [CI-ROADMAP.md](CI-ROADMAP.md), en commentaire de la PR. Les journaux restent dans `~/kyokasho-journaux/`, hors du dépôt, et ne sont jamais publiés en entier.
+
+## Essai « comme iOS 16 »
+
+`scripts/essai_ios16.sh`, à lancer avant chaque candidate. L'iPad est sous iOS 16.6.1, et aucun iPad simulé en iOS 16 ne s'installe sur ce
+Mac (Apple le réserve à macOS 26 et avant). Sous iOS 16, `components(separatedBy:)`, `replacingOccurrences` et `trimmingCharacters` rendent
+des textes d'Objective-C rangés en UTF-16 : une position (`String.Index`) prise dans un texte et utilisée dans un autre y tombe ailleurs, ou
+arrête l'app. C'est ce qui fermait la 1.9.0 (147) à chaque ouverture, sans un seul test en échec sur Mac. Le script rejoue les tests dans une
+copie jetable où ces fonctions répondent comme sous iOS 16. Avec `KYOKASHO_ATELIER` et `KYOKASHO_UNIDIC`, il lit aussi les vrais manuels.
+
+Il refuse aussi, comme avant iOS 17, les adresses qui contiennent un caractère non codé (`URL(string:)` et `URLComponents(string:)`).
+
+`verifier_tout.sh` échoue de son côté si le compilateur signale un usage « only available in iOS… » plus récent que l'iPad.
+
+Il ne couvre que `KyokashoKit` : ni `App`, ni `GLMOCRKit`, ni ce qui dépend de SwiftUI, d'UIKit ou de PDFKit.
+
+**Règle :** une position ne sert que dans le texte où elle a été prise. Pour passer à un autre texte, compter les caractères.
 
 ### Vérification complète en une commande
 
@@ -183,7 +200,7 @@ Base : `16d2dd8`, Mac arm64, Apple Swift 6.4 (`swiftlang-6.4.0.34.1`), cible pac
 | MorphologyKitTests | 3 | 2 | 0 |
 | DictionaryKitTests | 22 | 0 | 0 |
 
-Les cinq essais de modèles ONNX (DE-GAN, mise en page, NDLOCR, PP-OCR horizontal/vertical), la lecture MeCab contextuelle et l'extraction UniDic sont ignorés faute d'assets configurés. Les messages Swift Testing « 0 tests » additionnels ne remplacent pas ces résultats XCTest. Le journal complet a été conservé comme pièce locale de l'intervention, hors dépôt public.
+Les essais de modèles ONNX (mise en page, NDLOCR, PP-OCR horizontal/vertical), la lecture MeCab contextuelle et l'extraction UniDic sont ignorés faute d'assets configurés. Les messages Swift Testing « 0 tests » additionnels ne remplacent pas ces résultats XCTest. Le journal complet a été conservé comme pièce locale de l'intervention, hors dépôt public.
 
 Contrôles documentaires : 49 liens locaux examinés sans erreur ; diff sans erreur d'espacement ; YAML du workflow lisible ; vérificateur essayé sur un lien valide, un exemple dans un bloc de code et un lien cassé volontairement (rejeté). Les deux `Package.resolved` restent identiques à la base. L'exécution distante du workflow, après ouverture de la PR, doit être distinguée de ces contrôles locaux.
 

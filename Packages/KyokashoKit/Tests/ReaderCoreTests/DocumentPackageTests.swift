@@ -126,6 +126,19 @@ final class DocumentPackageTests: XCTestCase {
         XCTAssertEqual(try DocumentImporter.sha256(of: contents.pdf), try DocumentImporter.sha256(of: pdf))
     }
 
+    /// Revue des dangers du 17/12/2026, B3 : lectures IA illisibles = pas de paquet de secours, jamais un paquet sans elles.
+    func testExportStopsWhenTheReadingsCannotBeListed() throws {
+        func write(_ folder: URL) throws {
+            try DocumentPackage.write(to: root.appendingPathComponent("\(UUID().uuidString).kyokasho"), documentId: id, title: "T",
+                                      pageCount: 4, appVersion: "test", pdf: pdf, rows: source.packageRows(documentId: id), analysisFolder: folder,
+                                      report: nil, drafts: [:], preferences: [:], dictionaries: [])
+        }
+        XCTAssertNoThrow(try write(root.appendingPathComponent("absent")))
+        let notAFolder = root.appendingPathComponent("fichier")
+        try Data("x".utf8).write(to: notAFolder)
+        XCTAssertThrowsError(try write(notAFolder))
+    }
+
     func testExportRefusesAPDFThatNoLongerMatches() throws {
         let other = try makePDF(pages: 1, marker: "autre")
         XCTAssertThrowsError(try DocumentPackage.write(to: root.appendingPathComponent("x.kyokasho"), documentId: id, title: "T",

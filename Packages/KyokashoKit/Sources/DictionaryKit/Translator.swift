@@ -115,6 +115,8 @@ public final class Translator: @unchecked Sendable {
     let transformer: LanguageTransformer
 
     private var dictionaryCache: [Int64: DictionaryInfo]?
+    /// Bascule de la base vue par `dictionaryCache` (un import peut remplacer un dictionnaire avant `invalidate()`).
+    private var databaseGeneration = 0
     private let lock = NSLock()
     /// Formes de base d'un texte : calcul pur, le plus coûteux de la recherche. Bornes basses : l'iPad doit garder sa
     /// mémoire pour les modèles d'IA, et `NSCache` se vide seul sous pression.
@@ -135,7 +137,7 @@ public final class Translator: @unchecked Sendable {
     }
 
     /// Change à chaque invalidation : ce qui a été calculé d'après les dictionnaires ne vaut que pour cette valeur.
-    public var cacheGeneration: Int { lock.withLock { memoGeneration } }
+    public var cacheGeneration: Int { lock.withLock { memoGeneration } + database.generation }
 
     /// À appeler après un import, une suppression ou un changement d'activation/priorité.
     public func invalidate() {
@@ -151,10 +153,12 @@ public final class Translator: @unchecked Sendable {
     func dictionaries() throws -> [Int64: DictionaryInfo] {
         lock.lock()
         defer { lock.unlock() }
-        if let dictionaryCache { return dictionaryCache }
+        let generation = database.generation
+        if let dictionaryCache, databaseGeneration == generation { return dictionaryCache }
         let all = try database.dictionaries()
         let map = Dictionary(uniqueKeysWithValues: all.compactMap { d in d.id.map { ($0, d) } })
         dictionaryCache = map
+        databaseGeneration = generation // Après la lecture : si elle échoue, l'appel suivant réessaie.
         return map
     }
 
@@ -192,6 +196,66 @@ public final class Translator: @unchecked Sendable {
         try search(text, options: options, full: true)
     }
 
+    /// Définitions d'un mot **français** touché (PLAN-DICO-FR-001) : seulement dans les dictionnaires que `options`
+    /// laisse, sans déclinaison japonaise. Une forme fléchie (« maisons », « allait ») renvoie une fois à son mot de
+    /// base, dont les définitions sont montrées avec la forme reconnue (`inflectionRules` : « pluriel »…).
+    public func findFrenchTerms(_ text: String, options: LookupOptions = LookupOptions()) throws -> [TermResult] {
+        guard let word = FrenchLookup.firstWord(text), let (dictionaries, enabled) = try searchScope(options) else { return [] }
+        let forms = FrenchLookup.candidates(word)
+        var direct: [TermRow] = []
+        var lemmas: [String: [String]] = [:] // mot de base → étiquettes de la forme touchée
+        var lemmaOrder: [String] = []
+        // Seules les lignes dont le mot lui-même est une forme essayée (une lecture identique ne suffit pas : relecture GLM).
+        for row in try database.terms(matching: forms, dictionaryIds: enabled) where forms.contains(row.expression) {
+            if let targets = FrenchLookup.redirects(row.glossary) {
+                for target in targets {
+                    if lemmas[target.lemma] == nil { lemmaOrder.append(target.lemma) }
+                    lemmas[target.lemma, default: []].append(contentsOf: target.labels.map(FrenchLookup.label).filter {
+                        !(lemmas[target.lemma] ?? []).contains($0)
+                    })
+                }
+            } else {
+                direct.append(row)
+            }
+        }
+        let based = lemmas.isEmpty ? [] : try database.terms(matching: lemmaOrder, dictionaryIds: enabled)
+            .filter { lemmas[$0.expression] != nil && FrenchLookup.redirects($0.glossary) == nil }
+
+        // Une page par mot : d'abord la forme exacte touchée, puis ses mots de base, dans l'ordre des formes essayées.
+        var order: [String] = []
+        var rowsByExpression: [String: [TermRow]] = [:]
+        for row in direct.sorted(by: { (forms.firstIndex(of: $0.expression) ?? .max) < (forms.firstIndex(of: $1.expression) ?? .max) })
+            + based.sorted(by: { (lemmaOrder.firstIndex(of: $0.expression) ?? .max) < (lemmaOrder.firstIndex(of: $1.expression) ?? .max) }) {
+            if rowsByExpression[row.expression] == nil { order.append(row.expression) }
+            rowsByExpression[row.expression, default: []].append(row)
+        }
+        let isDirect = Set(direct.map(\.expression))
+        var tagsByDictionary: [Int64: [String: TagRow]] = [:]
+        func resolve(_ names: String, dictionaryId: Int64) -> [TagRow] {
+            if tagsByDictionary[dictionaryId] == nil { tagsByDictionary[dictionaryId] = (try? database.tags(dictionaryId: dictionaryId)) ?? [:] }
+            return names.split(separator: " ").map { name in
+                tagsByDictionary[dictionaryId]?[String(name)] ?? TagRow(name: String(name), category: "", order: 0, notes: "", score: 0)
+            }
+        }
+        let results = order.prefix(options.maxResults).map { expression -> TermResult in
+            let rows = (rowsByExpression[expression] ?? []).sorted {
+                let p0 = dictionaries[$0.dictionaryId]?.priority ?? 0, p1 = dictionaries[$1.dictionaryId]?.priority ?? 0
+                return p0 != p1 ? p0 < p1 : $0.score > $1.score
+            }
+            let definitions = rows.map { row in
+                TermResult.Definition(dictionaryId: row.dictionaryId, dictionaryTitle: dictionaries[row.dictionaryId]?.title ?? "?",
+                                      tags: resolve(row.definitionTags, dictionaryId: row.dictionaryId),
+                                      termTags: resolve(row.termTags, dictionaryId: row.dictionaryId),
+                                      rules: row.rules.split(separator: " ").map(String.init),
+                                      glossaryJSON: row.glossary, score: row.score, sequence: row.sequence)
+            }
+            return TermResult(expression: expression, reading: rows.first?.reading ?? "", matchedText: word,
+                              inflectionRules: isDirect.contains(expression) ? [] : (lemmas[expression] ?? []),
+                              definitions: definitions, frequencies: [], pitches: [], ipa: [])
+        }
+        return Array(results)
+    }
+
     /// Toutes les formes de base candidates de `raw`, mémorisées : le découpage repasse sans cesse sur les mêmes textes.
     private func deinflections(of raw: String) -> [Deinflection] {
         if let known = deinflectionMemo[raw] { return known }
@@ -206,8 +270,11 @@ public final class Translator: @unchecked Sendable {
 
     /// Recherche complète : toutes les longueurs, définitions et métadonnées.
     private func search(_ text: String, options: LookupOptions, full: Bool) throws -> [TermResult] {
-        let chars = Array(text.prefix(options.scanLength))
-        return try rank(forms(chars, lengths: stride(from: chars.count, through: 1, by: -1)), options: options, full: full)
+        // Mot français ou anglais touché : le mot entier ou rien, même plus long que la portée réglée pour le japonais. Son début
+        // donnait la lettre seule et sa lecture japonaise.
+        let shortest = FrenchLookup.isFrenchQuery(text) ? FrenchLookup.firstWord(text)?.count ?? 1 : 1
+        let chars = Array(text.prefix(max(options.scanLength, shortest)))
+        return try rank(forms(chars, lengths: stride(from: chars.count, through: shortest, by: -1)), options: options, full: full)
     }
 
     /// Mot retenu au début de `chars` pour le découpage : le même que la recherche complète, sans lire les entrées qui ne
@@ -460,7 +527,7 @@ public final class Translator: @unchecked Sendable {
     public func segment(_ text: String, options: LookupOptions = LookupOptions()) throws -> [Segment] {
         var opts = options
         opts.maxResults = 1
-        let generation = lock.withLock { memoGeneration }
+        let generation = cacheGeneration
         let optionsKey = "\(generation)|\(opts.scanLength)|\(opts.partsOfSpeechFilter)|\(opts.excludedDictionaryIds.sorted())|"
         let chars = Array(text)
         var segments: [Segment] = []
@@ -512,6 +579,19 @@ public final class Translator: @unchecked Sendable {
 public enum TranslationFreshness {
     public static func isCurrent(edited: Bool, storedSource: String?, currentSource: String) -> Bool {
         edited || storedSource == nil || storedSource == currentSource
+    }
+
+    /// Clé d'une traduction : mot, lecture et titre du dictionnaire, date comprise.
+    public static func key(expression: String, reading: String, dictionary: String) -> String {
+        "\(expression)|\(reading)|\(dictionary)"
+    }
+
+    /// Même mot, même lecture, autre édition datée du même dictionnaire : la correction la plus récente parmi `edited`.
+    public static func editedElsewhere(expression: String, reading: String, dictionary: String,
+                                       in edited: some Sequence<String>) -> String? {
+        let start = key(expression: expression, reading: reading, dictionary: "")
+        let base = DictionaryCatalog.baseTitle(dictionary)
+        return edited.filter { $0.hasPrefix(start) && DictionaryCatalog.baseTitle(String($0.dropFirst(start.count))) == base }.max()
     }
 }
 

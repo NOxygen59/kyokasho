@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import GLMOCRKit
 import OCRKit
+import ReaderCore
 import SwiftUI
 
 /// Lexique du domaine (design d'intérieur), modifiable : termes que les dictionnaires généraux ne connaissent pas
@@ -27,62 +29,80 @@ final class DomainLexicon: ObservableObject {
     nonisolated private static let lock = NSLock()
     nonisolated(unsafe) private static var snapshot: [Entry] = []
 
-    private static var file: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Kyokasho/lexique.json")
-    }
+    private let file = KeptJSONFile<[Entry]>(url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Kyokasho/lexique.json"))
+    /// Lecture ou écriture ratée, à montrer.
+    @Published private(set) var failure: String?
 
     private init() {
-        if let data = try? Data(contentsOf: Self.file), let saved = try? JSONDecoder().decode([Entry].self, from: data) {
-            entries = saved
-        } else {
+        do {
+            entries = try file.load() ?? Self.starter
+        } catch {
+            Diagnostics.failure("lexique_lecture", zone: .dictionnaire, error: error, documentId: nil)
             entries = Self.starter
+            failure = String(localized: "Ton lexique n'a pas pu être lu : voici les termes de départ. Ton fichier est gardé.")
         }
         Self.lock.withLock { Self.snapshot = entries }
     }
 
     /// Glossaire de départ (lectures ajoutées pour les termes qui en ont besoin le plus souvent).
     static var starter: [Entry] {
-        Qwen3VLReader.defaultGlossary.map { Entry(term: $0.0, reading: "", meaning: $0.1) }
+        PageTranslator.defaultGlossary.map { Entry(term: $0.0, reading: "", meaning: $0.1) }
     }
 
     /// Terme → sens (traduction, chat).
     var glossary: [(String, String)] { entries.filter { !$0.meaning.isEmpty }.map { ($0.term, $0.meaning) } }
+    /// Sens imposés à une traduction : en français seulement (ils sont en français), et jamais à un manga, dont les mots
+    /// courants n'ont pas leur sens de métier.
+    func glossary(for document: LibraryDocument, into language: TranslationLanguage) -> [(String, String)] {
+        language == .french && !document.isInMangaSpace ? glossary : []
+    }
     /// Terme → lecture, quand elle est renseignée (chat).
     var readings: [String: String] {
         Dictionary(entries.filter { !$0.reading.isEmpty }.map { ($0.term, $0.reading) }, uniquingKeysWith: { a, _ in a })
     }
 
-    func save(_ entry: Entry) {
+    /// Faux : rien n'est changé, `failure` dit pourquoi.
+    @discardableResult
+    func save(_ entry: Entry) -> Bool {
         var e = entry
         e.term = e.term.trimmingCharacters(in: .whitespacesAndNewlines)
         e.reading = e.reading.trimmingCharacters(in: .whitespacesAndNewlines)
         e.meaning = e.meaning.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !e.term.isEmpty else { return }
-        if let i = entries.firstIndex(where: { $0.id == e.id }) { entries[i] = e } else { entries.append(e) }
-        persist()
+        guard !e.term.isEmpty else { return false }
+        return change { if let i = $0.firstIndex(where: { $0.id == e.id }) { $0[i] = e } else { $0.append(e) } }
     }
 
     func delete(_ ids: [UUID]) {
-        entries.removeAll { ids.contains($0.id) }
-        persist()
+        change { $0.removeAll { ids.contains($0.id) } }
     }
 
     /// Termes de départ manquants remis (les termes modifiés ou ajoutés restent).
     func restoreStarter() {
-        for e in Self.starter where !entries.contains(where: { $0.term == e.term }) { entries.append(e) }
-        persist()
+        change { list in
+            for e in Self.starter where !list.contains(where: { $0.term == e.term }) { list.append(e) }
+        }
     }
 
-    private func persist() {
-        entries.sort { $0.term < $1.term }
-        Self.lock.withLock { Self.snapshot = entries }
-        try? FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(entries).write(to: Self.file, options: .atomic)
+    /// Le fichier d'abord : la liste affichée ne montre que ce qui est enregistré.
+    @discardableResult
+    private func change(_ edit: (inout [Entry]) -> Void) -> Bool {
+        var list = entries
+        edit(&list)
+        list.sort { $0.term < $1.term }
+        do { try file.save(list) } catch {
+            Diagnostics.failure("lexique_ecriture", zone: .dictionnaire, error: error, documentId: nil)
+            failure = String(localized: "Lexique non enregistré : \(error.localizedDescription)")
+            return false
+        }
+        failure = nil
+        entries = list
+        Self.lock.withLock { Self.snapshot = list }
+        return true
     }
 }
 
-/// Réglages → Japonais → « Lexique du domaine ».
+/// Réglages → Japonais et révision → « Lexique personnel ».
 struct DomainLexiconView: View {
     @ObservedObject private var lexicon = DomainLexicon.shared
     @State private var search = ""
@@ -95,10 +115,11 @@ struct DomainLexiconView: View {
     }
 
     var body: some View {
-        List {
+        ThemedList {
             Section {
                 // Lexique du design d'intérieur (#50, D4) : termes relevés dans les manuels ou importés, à valider.
                 Button { showHarvest = true } label: { Label("Enrichir : relever dans mes manuels, importer un glossaire", systemImage: "sparkles") }
+                if let failure = lexicon.failure { Text(failure).foregroundStyle(.red) }
                 Button("Remettre les termes de départ manquants") { lexicon.restoreStarter() }
             }
             Section {
@@ -115,28 +136,30 @@ struct DomainLexiconView: View {
                 }
                 .onDelete { offsets in lexicon.delete(offsets.map { shown[$0].id }) }
             } footer: {
-                Text("\(lexicon.entries.count) termes. Un terme du lexique compte comme un mot connu pour la relecture de l'OCR (moins de faux « caractères douteux ») et l'analyse ; son sens est imposé aux traductions de Qwen3-VL ; lecture et sens aident le chat.")
+                Text("\(lexicon.entries.count) termes. Un terme du lexique compte comme un mot connu pour la relecture de l'OCR (moins de faux « caractères douteux ») et l'analyse ; son sens est imposé aux traductions ; lecture et sens aident le chat.")
             }
         }
         .searchable(text: $search, prompt: String(localized: "Chercher un terme"))
-        .navigationTitle("Lexique du domaine")
+        .navigationTitle("Lexique personnel")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { editing = DomainLexicon.Entry(term: "", reading: "", meaning: "") } label: { Label("Ajouter", systemImage: "plus") }
             }
         }
-        .sheet(item: $editing) { entry in LexiconEntryEditor(entry: entry) }
-        .sheet(isPresented: $showHarvest) { LexiconHarvestView() }
+        .appSheet(item: $editing) { entry in LexiconEntryEditor(entry: entry) }
+        .appSheet(isPresented: $showHarvest) { LexiconHarvestView() }
     }
 }
 
 private struct LexiconEntryEditor: View {
     @State var entry: DomainLexicon.Entry
+    @ObservedObject private var lexicon = DomainLexicon.shared
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
+                if let failure = lexicon.failure { Text(failure).foregroundStyle(.red) }
                 TextField("Terme (ex. 野縁)", text: $entry.term)
                 TextField("Lecture en kana (ex. のぶち)", text: $entry.reading)
                 TextField("Sens en français (ex. tasseau de plafond)", text: $entry.meaning, axis: .vertical)
@@ -146,7 +169,7 @@ private struct LexiconEntryEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Enregistrer") { DomainLexicon.shared.save(entry); dismiss() }
+                    Button("Enregistrer") { if lexicon.save(entry) { dismiss() } }
                         .disabled(entry.term.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }

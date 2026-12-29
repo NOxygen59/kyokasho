@@ -22,7 +22,7 @@ class CancelAndFinishBoundedToDocumentTests(unittest.TestCase):
         # tâche d'analyse porte sur LE document effacé, jamais sur la dernière tâche créée. Supprimer A
         # pendant l'analyse d'un document B ne retardera pas `forget(A)`.
         source = (ROOT / "App/Library/DocumentAnalysisService.swift").read_text(encoding="utf-8")
-        body = body_of(source, "func cancelAndFinish(documentId: String) async", "private func step(done: Int)")
+        body = body_of(source, "func cancelAndFinish(documentId: String) async", "func step(done: Int)")
         self.assertIn("taskDocumentId == documentId", body, "l'attente est bornée au document effacé")
         self.assertIn("let task", body, "la tâche n'est attendue que si elle existe")
         self.assertIn("cancel(documentId: documentId)", body, "on n'arrête que le document effacé")
@@ -38,7 +38,7 @@ class CancelAndFinishBoundedToDocumentTests(unittest.TestCase):
         self.assertGreaterEqual(source.count("taskDocumentId = id"), 3, "trois créations de tâche marquées")
         self.assertGreaterEqual(source.count("self?.task = nil"), 3, "trois `defer` remettent `task` à nil")
         self.assertGreaterEqual(source.count("self?.taskDocumentId = nil"), 3, "trois `defer` remettent le document à nil")
-        for phase in ["Lecture OCR", "Traduction (Qwen3-VL)", "Corrections OvisOCR2"]:
+        for phase in ["Lecture OCR", "Traduction", "Corrections IA"]:
             body = body_of(source, f'phase: String(localized: "{phase}"', "task = Task { [weak self] in")
             self.assertIn("taskDocumentId = id", body, f"document noté avant la tâche ({phase})")
 

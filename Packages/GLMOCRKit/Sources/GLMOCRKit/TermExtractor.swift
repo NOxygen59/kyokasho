@@ -9,14 +9,14 @@ import ReaderCore
 
 /// Relevé des termes du métier dans une page déjà lue (lexique du design d'intérieur, #50 lot D4) : une ligne
 /// « terme | lecture en hiragana | sens » par terme. Au choix de NOxygen59 (recette 1.3.2 (67), D8) : le modèle
-/// (Qwen3-VL ou Qwen3.5) et la langue des sens. La consigne est écrite **dans la langue voulue**, avec un exemple :
+/// (Qwen3.5) et la langue des sens. La consigne est écrite **dans la langue voulue**, avec un exemple :
 /// avec une consigne anglaise, Qwen répondait en anglais même quand on demandait le français. Résultat : une
 /// proposition, toujours validée par NOxygen59.
 public enum TermExtractor {
     public enum Language: String, CaseIterable, Sendable { case french = "fr", english = "en" }
 
     /// Modèles capables de cette tâche (texte seul).
-    public static let models: [ModelSpec] = [.qwen3vl4b, .qwen35chat4b]
+    public static let models: [ModelSpec] = [.qwen35chat4b]
 
     public static func isAvailable(_ model: ModelSpec, store: ModelStore = .shared) -> Bool { store.isInstalled(model) }
 

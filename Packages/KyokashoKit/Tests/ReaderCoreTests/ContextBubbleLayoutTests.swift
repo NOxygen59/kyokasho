@@ -16,8 +16,8 @@ final class ContextBubbleLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(frame.maxY, container.height - ContextBubbleLayout.margin + 0.001, file: file, line: line)
     }
 
-    func testCompactSizeNeverExceedsTheLimits() {
-        XCTAssertEqual(ContextBubbleLayout.size(in: panel), CGSize(width: 360, height: 300))
+    func testSizeMatchesThePagePopupAndNeverExceedsTheLimits() {
+        XCTAssertEqual(ContextBubbleLayout.size(in: CGSize(width: 1000, height: 1000)), CGSize(width: 440, height: 600))
         let narrow = ContextBubbleLayout.size(in: CGSize(width: 300, height: 260))
         XCTAssertEqual(narrow.width, 240, accuracy: 0.001, "80 % d'une zone étroite")
         XCTAssertEqual(narrow.height, 208, accuracy: 0.001)
@@ -35,6 +35,17 @@ final class ContextBubbleLayoutTests: XCTestCase {
         let frame = ContextBubbleLayout.frame(word: word, in: panel)
         XCTAssertEqual(frame.maxY, word.minY - ContextBubbleLayout.gap, accuracy: 0.001)
         assertInside(frame, panel)
+    }
+
+    /// Mot à mi-hauteur : la bulle est plus basse, le mot reste visible.
+    func testNeverCoversAWordInTheMiddle() {
+        let zone = CGSize(width: 1000, height: 1000)
+        for y in stride(from: 20.0, through: 950, by: 30) {
+            let word = CGRect(x: 300, y: y, width: 40, height: 24)
+            let frame = ContextBubbleLayout.frame(word: word, in: zone)
+            XCTAssertFalse(frame.intersects(word), "y = \(y)")
+            assertInside(frame, zone)
+        }
     }
 
     func testStaysInsideNearEdgesAndInSmallZones() {

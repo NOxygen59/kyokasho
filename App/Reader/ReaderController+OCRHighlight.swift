@@ -56,6 +56,8 @@ extension ReaderController {
             ocrHighlightPan = pan
             let tap = UITapGestureRecognizer(target: self, action: #selector(handleEraseTap(_:)))
             tap.cancelsTouchesInView = false
+            // Sans délégué, la gomme effaçait un surlignage situé sous la barre du bas (`bottomBarFrame`).
+            tap.delegate = self
             pdfView.addGestureRecognizer(tap)
             ocrEraseTap = tap
         }
@@ -65,6 +67,7 @@ extension ReaderController {
         longPressWatcher?.isEnabled = !on
         applyInnerPanTouches()
         if on {
+            paper.remove()
             swipeLeft.isEnabled = false
             swipeRight.isEnabled = false
             singleTap.isEnabled = false
@@ -78,9 +81,8 @@ extension ReaderController {
         switch gesture.state {
         case .began:
             // Le glisser part du point d'appui, pas de l'endroit où iOS l'a reconnu, une dizaine de points plus loin.
-            let translation = gesture.translation(in: pdfView)
-            let location = gesture.location(in: pdfView)
-            let start = CGPoint(x: location.x - translation.x, y: location.y - translation.y)
+            // `translation` vaut 0 ici (mesuré le 13/12/2026) : elle ne retrouve pas l'appui, et le premier caractère manquait.
+            let start = ocrHighlightTouchDown
             Task { await ocrHighlightBegan(at: start) }
         case .changed:
             ocrHighlightMoved(to: gesture.location(in: pdfView))
@@ -184,11 +186,13 @@ extension ReaderController {
 
     /// Applique un pas (retraits puis ajouts) et le garde pour ⌘Z (30 pas au plus).
     private func apply(_ change: HighlightChange, record: Bool = true) {
-        change.removed.forEach(deleteHighlight)
+        change.removed.forEach(removeDisplayedHighlight)
         for h in change.added {
             highlights.append(h)
             if let pdf { annotate(h, in: pdf) }
-            model.persist { try $0.save(h) }
+        }
+        model.persist { [removed = change.removed, added = change.added] in
+            try $0.applyHighlights(removing: removed, adding: added)
         }
         guard record else { return }
         highlightUndo.append(change)

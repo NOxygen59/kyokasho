@@ -4,7 +4,7 @@
 import Foundation
 
 /// Langue du texte que le lecteur IA doit privilégier. Les chiffres, symboles et formules restent inchangés.
-public enum OCRTargetLanguage: String, CaseIterable, Sendable {
+public enum OCRTargetLanguage: String, Codable, CaseIterable, Sendable {
     case japanese
     case automatic
 

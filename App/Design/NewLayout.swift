@@ -23,6 +23,8 @@ extension View {
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1))
+                    // Décor : sans cela, le filet recevait le toucher à la place des `Menu` (« Aa » et « ⋯ » du lecteur).
+                    .allowsHitTesting(false)
             }
     }
 }
@@ -55,6 +57,8 @@ struct NewLayoutIconButton: View {
     /// Fond léger permanent (flèches de page).
     var filled = false
     var size: CGFloat = 48
+    /// Zone sensible en plus autour du rond ; un bouton voisin posé après garde la sienne.
+    var reach: CGFloat = 0
     var action: () -> Void
 
     var body: some View {
@@ -63,7 +67,7 @@ struct NewLayoutIconButton: View {
                 .frame(width: size, height: size)
                 .foregroundStyle(active ? tint : Atelier.textPrimary)
                 .background(active ? tint.opacity(0.16) : filled ? Atelier.surfaceHigh : Color.clear, in: Circle())
-                .contentShape(Circle())
+                .contentShape(Circle().inset(by: -reach))
         }
         .buttonStyle(PressScale())
         .accessibilityLabel(label)
@@ -84,6 +88,8 @@ struct NewLayoutPillButton: View {
     var compact = false
     /// Faux pour une simple action mise en avant (Reprendre, Terminé) : pas de trait « sélectionné » pour VoiceOver.
     var selectable = true
+    /// Partagé seulement entre les outils qui s’excluent mutuellement.
+    var selectionGroup: Namespace.ID? = nil
     var action: () -> Void
 
     var body: some View {
@@ -98,7 +104,16 @@ struct NewLayoutPillButton: View {
             .frame(minWidth: large ? 56 : 48)
             .frame(height: large ? 56 : 48)
             .foregroundStyle(active ? NewLayoutInk.onAccent : Atelier.textPrimary)
-            .background(active ? NewLayoutInk.accent : Color.clear, in: Capsule())
+            .background {
+                if let selectionGroup {
+                    if active {
+                        Capsule().fill(NewLayoutInk.accent)
+                            .matchedGeometryEffect(id: "selection", in: selectionGroup)
+                    }
+                } else {
+                    Capsule().fill(active ? NewLayoutInk.accent : Color.clear)
+                }
+            }
             .contentShape(Capsule())
         }
         .buttonStyle(PressScale())
@@ -139,13 +154,10 @@ struct NewLayoutTabs<T: Hashable>: View {
     }
 }
 
-/// Enveloppe d'un panneau : carte claire de la nouvelle présentation, ou panneau Atelier d'origine.
+/// Enveloppe d'un panneau : carte claire.
 struct NewLayoutPanel: ViewModifier {
-    let on: Bool
-
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if on { content.newLayoutBar(radius: Atelier.corner(22)) } else { content.atelierPanel() }
+        content.newLayoutBar(radius: Atelier.corner(22))
     }
 }
 
@@ -207,7 +219,7 @@ struct PageGridSheet: View {
             .background(Atelier.canvas)
             .navigationTitle("Pages du document")
             // Revue R2 Codex : on peut renoncer avant que le livre se ferme (#49 : supprimer exige le livre fermé).
-            .alert("Supprimer des pages ?", isPresented: $confirmingDelete) {
+            .appAlert("Supprimer des pages ?", isPresented: $confirmingDelete) {
                 Button("Annuler", role: .cancel) {}
                 Button("Continuer", role: .destructive) { close(); deletePages() }
             } message: {
@@ -250,37 +262,23 @@ private struct PageGridThumbnail: View {
     }
 }
 
-/// Croix du panneau : rond de 36 pt dans une zone de 44 pt en nouvelle présentation ; **rien** de changé sinon.
+/// Croix du panneau : rond de 36 pt dans une zone de 44 pt.
 struct NewLayoutCloseTarget: ViewModifier {
-    let on: Bool
-
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if on {
-            content.frame(width: 36, height: 36)
-                .background(Atelier.surfaceHigh, in: Circle())
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        } else {
-            content
-        }
+        content.frame(width: 36, height: 36)
+            .background(Atelier.surfaceHigh, in: Circle())
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 }
 
-/// Ligne en carte (notes, repères) dans la nouvelle présentation ; inchangée sinon.
+/// Ligne en carte (notes, repères).
 struct NewLayoutCardRow: ViewModifier {
-    let on: Bool
-
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if on {
-            content.padding(12)
-                .frame(minHeight: 44)
-                .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
-                .contentShape(Rectangle())
-        } else {
-            content
-        }
+        content.padding(12)
+            .frame(minHeight: 44)
+            .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
+            .contentShape(Rectangle())
     }
 }
 

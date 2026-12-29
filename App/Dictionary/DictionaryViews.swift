@@ -7,10 +7,10 @@ import UniformTypeIdentifiers
 
 // MARK: - Bibliothèque du dictionnaire
 
-/// La même bibliothèque de mots depuis l'accueil et le panneau du lecteur.
+/// La même liste depuis l'accueil (« Mes mots ») et le panneau du lecteur (« Dico »).
 struct DictionarySearchView: View {
     private enum Shelf: String, CaseIterable {
-        case words = "Mots", kanji = "Kanji", saved = "Enregistrés"
+        case words = "Mots", kanji = "Kanji", saved = "Toute la liste"
     }
 
     @EnvironmentObject private var dictionaryModel: DictionaryModel
@@ -27,11 +27,14 @@ struct DictionarySearchView: View {
     var onAddCard: ((TermResult) -> String?)?
     var added: Set<String> = []
     var compact = false
+    /// Livres où chercher les phrases d'un mot (`shelf` est déjà le rayon choisi).
+    var books: BookShelf?
 
-    init(dictionary: DictionaryModel, added: Set<String> = [], compact: Bool = false,
+    init(dictionary: DictionaryModel, added: Set<String> = [], compact: Bool = false, books: BookShelf? = nil,
          onAddCard: ((TermResult) -> String?)? = nil) {
         self.added = added
         self.compact = compact
+        self.books = books
         _session = StateObject(wrappedValue: LookupSession(dictionary: dictionary))
         self.onAddCard = onAddCard
     }
@@ -39,11 +42,8 @@ struct DictionarySearchView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !compact {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Dictionnaire japonais").font(Atelier.display(27)).foregroundStyle(Atelier.textPrimary)
-                    Text("Retrouve un mot, explore ses kanji et garde ceux que tu veux revoir.")
-                        .font(.subheadline).foregroundStyle(Atelier.textSecondary)
-                }
+                Text("Les mots et les kanji que tu gardes avec l'étoile, et tes dernières recherches.")
+                    .font(.subheadline).foregroundStyle(Atelier.textSecondary)
             }
             searchField
             HStack(spacing: 7) {
@@ -65,7 +65,7 @@ struct DictionarySearchView: View {
                 }
             }
             if session.current != nil {
-                LookupPopup(session: session, added: added.union(review.keys), onAddCard: onAddCard,
+                LookupPopup(session: session, added: added.union(review.keys), onAddCard: onAddCard, shelf: books,
                             close: { session.clear() })
                     .frame(maxHeight: .infinity)
             } else {
@@ -103,7 +103,7 @@ struct DictionarySearchView: View {
         .task(id: session.currentTerms.map(\.id).joined(separator: ";")) {
             review.loadKeys(session.currentTerms.map(\.id))
         }
-        .sheet(isPresented: $showManager) {
+        .appSheet(isPresented: $showManager) {
             NavigationStack {
                 DictionaryManagerView()
                     .toolbar { ToolbarItem(placement: .confirmationAction) {
@@ -113,7 +113,7 @@ struct DictionarySearchView: View {
             .environmentObject(dictionaryModel)
             .preferredColorScheme(Theme.current.colorScheme)
         }
-        .sheet(isPresented: $showLexicon) {
+        .appSheet(isPresented: $showLexicon) {
             NavigationStack {
                 DomainLexiconView()
                     .toolbar { ToolbarItem(placement: .confirmationAction) {
@@ -152,8 +152,18 @@ struct DictionarySearchView: View {
     private var wordShelf: some View {
         Group {
             if !dictionaryModel.hasTermDictionaries {
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                emptyState("Aucun dictionnaire de mots", "Installe un dictionnaire ou saisis un mot japonais pour essayer la traduction locale.")
+                Button { focused = false; showManager = true } label: {
+                    Label("Gérer les dictionnaires", systemImage: "books.vertical")
+                }.buttonStyle(.bordered)
+                if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button("Consulter le mot") { openQuery() }.buttonStyle(.borderedProminent)
+                }
+                #else
                 emptyState(String(localized: "Aucun dictionnaire de mots"),
-                           String(localized: "Importe un dictionnaire Yomitan dans Réglages → Japonais → Dictionnaires."))
+                           String(localized: "Importe un dictionnaire Yomitan dans Réglages → Japonais et révision → Dictionnaires."))
+                #endif
             } else if !query.isEmpty {
                 AtelierLabel(String(localized: "Mots trouvés · \(suggestions.count)"), tint: Atelier.Tint.japanese)
                 if suggestions.isEmpty && !searching {
@@ -277,16 +287,19 @@ struct DictionarySearchView: View {
             Button {
                 if kind == .kanji { openKanji(expression) } else { openWord(expression, reading: reading) }
             } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(expression).font(.custom("HiraginoSans-W6", size: compact ? 16 : 19))
-                            .foregroundStyle(Atelier.textPrimary)
-                        if !reading.isEmpty && reading != expression {
-                            Text(reading).font(.footnote).foregroundStyle(Atelier.textTertiary)
+                // Flèche centrée dans la ligne, comme l'étoile ; seule la traduction s'aligne sur le mot.
+                HStack(spacing: 10) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(expression).font(.custom("HiraginoSans-W6", size: compact ? 16 : 19))
+                                .foregroundStyle(Atelier.textPrimary)
+                            if !reading.isEmpty && reading != expression {
+                                Text(reading).font(.footnote).foregroundStyle(Atelier.textTertiary)
+                            }
                         }
-                    }
-                    if !gloss.isEmpty && !compact {
-                        Text(gloss).font(.footnote).lineLimit(2).foregroundStyle(Atelier.textSecondary)
+                        if !gloss.isEmpty && !compact {
+                            Text(gloss).font(.footnote).lineLimit(2).foregroundStyle(Atelier.textSecondary)
+                        }
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(Atelier.textTertiary)
@@ -319,6 +332,9 @@ struct DictionarySearchView: View {
     private func openWord(_ word: String, reading: String? = nil) {
         focused = false
         session.start(word, preferredReading: reading)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        session.explicitQuery = word
+        #endif
     }
 
     private func openKanji(_ kanji: String) {
@@ -378,7 +394,7 @@ struct DictionaryManagerView: View {
     @State private var deleting: DictionaryInfo?
 
     var body: some View {
-        List {
+        ThemedList {
             if let state = dictionaryModel.importState {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
@@ -405,7 +421,7 @@ struct DictionaryManagerView: View {
                         Toggle("", isOn: Binding(get: { d.enabled }, set: { dictionaryModel.setEnabled(d, $0) })).labelsHidden()
                     }
                     .swipeActions {
-                        Button(role: .destructive) { deleting = d } label: { Label("Supprimer", systemImage: "trash") }
+                        Button(role: .destructive) { deleting = d } label: { Label("Supprimer", systemImage: "trash") }.tint(.red)
                     }
                 }
                 .onMove { dictionaryModel.move(from: $0, to: $1) }
@@ -441,7 +457,7 @@ struct DictionaryManagerView: View {
             }
         }
         .environment(\.editMode, .constant(.active))
-        .sheet(isPresented: $showCatalog) {
+        .appSheet(isPresented: $showCatalog) {
             NavigationStack {
                 DictionaryCatalogView()
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { showCatalog = false } } }
@@ -452,11 +468,10 @@ struct DictionaryManagerView: View {
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.zip], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { dictionaryModel.importDictionaries(urls) }
         }
-        .confirmationDialog("Supprimer « \(deleting?.title ?? "") » ?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            titleVisibility: .visible) {
+        .appConfirmation("Supprimer « \(deleting?.title ?? "") » ?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button("Supprimer", role: .destructive) { if let deleting { dictionaryModel.delete(deleting) } }
         }
-        .alert("Dictionnaire", isPresented: Binding(get: { dictionaryModel.lastError != nil }, set: { if !$0 { dictionaryModel.lastError = nil } })) {
+        .appAlert("Dictionnaire", isPresented: Binding(get: { dictionaryModel.lastError != nil }, set: { if !$0 { dictionaryModel.lastError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(dictionaryModel.lastError ?? "") }
     }
@@ -474,6 +489,7 @@ struct DictionaryManagerView: View {
 /// Profils (comme Yomitan) : choix du profil actif, création, réglages de recherche et d'affichage.
 struct ProfileSettings: View {
     @EnvironmentObject private var dictionaryModel: DictionaryModel
+    @AppStorage(DefinitionTranslations.shownKey) private var showsDeepL = true
     @State private var newName = ""
     @State private var naming = false
 
@@ -482,7 +498,7 @@ struct ProfileSettings: View {
             ForEach(dictionaryModel.profiles.profiles) { Text($0.name).tag($0.id) }
         }
         Button { naming = true } label: { Label("Nouveau profil (copie de l'actif)", systemImage: "plus.square.on.square") }
-            .alert("Nom du profil", isPresented: $naming) {
+            .appAlert("Nom du profil", isPresented: $naming) {
                 TextField("Nom", text: $newName)
                 Button("Annuler", role: .cancel) {}
                 Button("Créer") {
@@ -503,6 +519,8 @@ struct ProfileSettings: View {
         Toggle("Accent (graphique)", isOn: $dictionaryModel.profile.display.showPitch)
         Toggle("Étiquettes", isOn: $dictionaryModel.profile.display.showTags)
         Toggle("Définitions compactes", isOn: $dictionaryModel.profile.display.compactGlossary)
+        // Sans clé ni traduction gardée, la fiche ne montre pas DeepL : rien à couper.
+        if DeepLService.shared.hasKey || !DefinitionTranslations.shared.entries.isEmpty { Toggle("DeepL dans la fiche", isOn: $showsDeepL) }
         Toggle("Lire l'audio automatiquement", isOn: $dictionaryModel.profile.autoPlayAudio)
         if dictionaryModel.profiles.profiles.count > 1 {
             Button("Supprimer ce profil", role: .destructive) {
@@ -530,7 +548,7 @@ struct AudioSettings: View {
         .onMove { dictionaryModel.profile.audioSources.move(fromOffsets: $0, toOffset: $1) }
         .onDelete { dictionaryModel.profile.audioSources.remove(atOffsets: $0) }
         Button { adding = true } label: { Label("Ajouter une source en ligne", systemImage: "plus") }
-            .alert("Source audio", isPresented: $adding) {
+            .appAlert("Source audio", isPresented: $adding) {
                 TextField("Nom", text: $name)
                 TextField("URL avec {term} et {reading}", text: $template)
                 Button("Annuler", role: .cancel) {}

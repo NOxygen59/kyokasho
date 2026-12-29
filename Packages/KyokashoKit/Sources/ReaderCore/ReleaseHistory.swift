@@ -9,6 +9,174 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidates 1.8.7 (144 et 145), non publiées, livrées le 27/12.
+        ReleaseNotes("1.8.7", "2026-12-27", published: false, String(localized: "Grammaire et traducteur", bundle: .main), added: [
+                String(localized: "Grammaire : 327 fiches de N5 à N1, à filtrer par niveau, à apprendre, en révision ou connues. L'app montre où elles apparaissent dans les pages déjà lues de tes livres. « À réviser » en fait une carte.", bundle: .main),
+                String(localized: "Révisions : la grammaire a sa propre limite de nouveautés par jour, et sa propre séance si tu veux.", bundle: .main),
+                String(localized: "Lecteur : « Grammaire de la page » dans le menu, sous « Cette page ».", bundle: .main),
+                String(localized: "Traducteur : jusqu'à 10 000 caractères, traduits par l'IA de l'iPad. Les langues changent selon l'IA choisie ; les mots japonais ont leurs furigana et ouvrent leur fiche.", bundle: .main),
+                String(localized: "Grammaire : « Explication officielle » en bas de 234 fiches, en japonais avec furigana, tirée de la base du NINJAL. Tu peux la faire traduire par l'IA.", bundle: .main),
+                String(localized: "Visite guidée : elle suit l'app actuelle et présente le Lexique, la grammaire et le traducteur.", bundle: .main),
+            ], fixed: [
+                String(localized: "Lexique et dictionnaire : le cahier s'ouvre et les mots se trouvent bien plus vite quand le Wiktionnaire français est installé.", bundle: .main),
+                String(localized: "Lexique : les flèches du clavier tournent les pages ; un nom propre étoilé arrive tout de suite dans « Mes mots ».", bundle: .main),
+                String(localized: "Grammaire : 185 champs corrigés ou précisés d'après la base du NINJAL.", bundle: .main),
+                String(localized: "Lecteur : toucher le bord d'un bouton du haut ne cache plus les barres.", bundle: .main),
+                String(localized: "Texte du livre : la lecture commence à la page où tu es.", bundle: .main),
+                String(localized: "Exemples d'un mot : 付ける n'est plus montré pour 付く, et les étiquettes de figure ne se collent plus aux phrases.", bundle: .main),
+                String(localized: "Révisions : l'écran de fin laissé ouvert affiche les cartes du nouveau jour.", bundle: .main),
+                String(localized: "Messages et aides : les chemins vers les réglages sont de nouveau justes.", bundle: .main),
+            ]),
+        // Candidates 1.8.6 (139 à 143), non publiées. Recettes iPad : 140, 19 OK et 2 problèmes corrigés ; 141, 19 OK ; 143, pas finie.
+        ReleaseNotes("1.8.6", "2026-12-26", published: false, String(localized: "Pages papier, dictionnaire en cahier et chats libres", bundle: .main), added: [
+                String(localized: "Lecteur : les pages se tournent comme du papier et suivent ton doigt. Pour l'ancien effet : Réglages, Lecture, Transition « Glissement ».", bundle: .main),
+                String(localized: "Lexique : un vrai cahier. Deux pages à tourner du doigt, les mots dans l'ordre あいうえお, et la même barre que le lecteur. Choisis Tous, Courants ou Mes mots.", bundle: .main),
+                String(localized: "Fenêtre du dictionnaire : le mot en grand, des onglets pour ses kanji, ses formes (affirmatif, négatif, poli) et ses exemples, une pastille par dictionnaire.", bundle: .main),
+                String(localized: "Fiche : Retour revient à l'endroit où tu avais touché le mot. Appui long sur Retour : choisis un mot déjà ouvert.", bundle: .main),
+                String(localized: "Exemples : petits furigana, mots à toucher, source en petit, et jusqu'à trois phrases de ton livre, même si le mot y est conjugué.", bundle: .main),
+                String(localized: "Chat sans livre : plusieurs conversations générales, rangées en dossiers et sous-dossiers. Une recherche retrouve un ancien message.", bundle: .main),
+                String(localized: "Accueil : un dossier s'ouvre dans un panneau, sans quitter la page. Le temps lu aujourd'hui est sous l'icône du tableau de bord.", bundle: .main),
+                String(localized: "Tableau de bord en trois onglets, mesures de performance et page Contributeurs dans les réglages, nouvelles animations de lancement.", bundle: .main),
+                String(localized: "Menu « Traduire » : le texte entier est visible avant, avec Qwen, Hy-MT3 ou DeepL. Il traduit aussi l'explication d'un dictionnaire japonais, à télécharger dans le catalogue.", bundle: .main),
+            ], fixed: [
+                String(localized: "Lecteur : les flèches de la barre du bas se touchent plus facilement et ne cachent plus la barre.", bundle: .main),
+                String(localized: "Texte de la page : le zoom garde l'endroit visé et suit tes doigts, au trackpad aussi. Fiches : un toucher à côté d'une lettre prend la plus proche.", bundle: .main),
+                String(localized: "Boutons comme Fermer ou Sélectionner : ils ont un fond et se voient mieux.", bundle: .main),
+                String(localized: "Notes : les filtres s'ouvrent dans un volet aux couleurs du thème.", bundle: .main),
+                String(localized: "Réglages : espaces réguliers entre les lignes.", bundle: .main),
+                String(localized: "Soul Eater : le logo n'a plus de fond blanc.", bundle: .main),
+                String(localized: "IA locale : une lecture attend son tour au lieu d'échouer quand une autre est en cours.", bundle: .main),
+                String(localized: "Cartes : toucher « Carte » deux fois de suite ne fait plus perdre la carte.", bundle: .main),
+                String(localized: "Sauvegarde : elle dit s'il manque les dictionnaires ou des messages de chat, et garde alors tes anciennes sauvegardes.", bundle: .main),
+                String(localized: "Ajout ou retrait de pages raté : plus de copies du PDF laissées, et le livre reste utilisable sans redémarrer l'app.", bundle: .main),
+                String(localized: "Chat : relancer une question garde l'ancienne réponse tant que la nouvelle n'a rien écrit.", bundle: .main),
+                String(localized: "Traduction : les lignes ne sont plus collées, et des termes de charpente et d'escalier rejoignent le lexique de départ.", bundle: .main),
+                String(localized: "Chat sans livre : l'IA esquive moins les questions.", bundle: .main),
+                String(localized: "Cache nettoyé tout seul, une fois par jour au plus. Un livre à préparer de nouveau le dit à l'ouverture.", bundle: .main),
+            ]),
+        // Candidate 1.8.5 (138), non publiée, recette iPad du 24/12/2026 : 14 points OK.
+        ReleaseNotes("1.8.5", "2026-12-23", published: false, String(localized: "Des kits pour lire, sans moteur à choisir", bundle: .main), added: [
+                String(localized: "Kit de base : lit le japonais et rend chaque mot touchable. Il s'installe et se supprime d'un seul bouton ; il n'y a plus de moteur à choisir.", bundle: .main),
+                String(localized: "Kit IA au choix, Rapide ou Complet : il relit les pages et propose des corrections. Complet remplace le nom Auto.", bundle: .main),
+                String(localized: "Premier lancement : l'app propose les kits avec leur taille, ou de continuer sans.", bundle: .main),
+                String(localized: "Panneau Texte : « Relire avec le kit ». Tes corrections restent, sauf si tu confirmes que tu veux les effacer.", bundle: .main),
+                String(localized: "Réglages d'un livre : « Utiliser le texte du PDF », à désactiver si ce texte est faux.", bundle: .main),
+                String(localized: "Mises à jour de dictionnaires : une barre montre l'avancement de toute la série.", bundle: .main),
+                String(localized: "Accueil compact : « Fermer » retire un livre de la reprise, « Autres livres » ouvre ou ferme la liste.", bundle: .main),
+            ], fixed: [
+                String(localized: "Fenêtre de texte de la page : la dernière ligne n'est plus coupée, quel que soit le zoom.", bundle: .main),
+                String(localized: "Sous-pages des réglages : elles suivent la couleur du thème.", bundle: .main),
+                String(localized: "Accueil compact : les livres passent derrière le panneau, sans bande vide en bas.", bundle: .main),
+                String(localized: "Une page corrigée à la main reste la référence pour l'analyse, la vérification par l'IA, la recherche et l'export.", bundle: .main),
+                String(localized: "Kit Complet : le livre est lu par petits groupes de pages, sans recharger les deux IA à chaque page.", bundle: .main),
+            ], removed: [
+                String(localized: "Choix entre cinq moteurs de lecture et comparaison des moteurs. Les pages déjà lues restent.", bundle: .main),
+            ]),
+        // Candidate 1.8.4 (137), non publiée, recette iPad du 23/12/2026 : 12 points OK.
+        ReleaseNotes("1.8.4", "2026-12-22", published: false, String(localized: "Lecture et dictionnaire sur iPad", bundle: .main), added: [
+                String(localized: "Retrouve la visite complète et les kits pour lire des pages scannées dans les réglages.", bundle: .main),
+                String(localized: "Sur iPad, choisis le mode de sélection dans le lecteur.", bundle: .main),
+                String(localized: "Dictionnaire : sans définition française, une ligne « FR » apparaît sous chaque sens anglais. Qwen propose un ou deux mots, tu gardes celui que tu veux. Il revient sur la fiche et en tête de ta carte.", bundle: .main),
+                String(localized: "Sans dictionnaire actif : la fiche propose un dictionnaire adapté, avec sa taille.", bundle: .main),
+                String(localized: "Cartes : un mot déjà en carte le dit et ouvre sa carte. Depuis une carte ou une révision, va voir la page d'origine, puis reviens.", bundle: .main),
+                String(localized: "Modèles d'IA rangés par usage : lire, traduire, discuter, avec la place prise et la taille restante.", bundle: .main),
+                String(localized: "Réglages : une page dit ce qui reste sur l'iPad et ce qui part en ligne. Les exports et la sauvegarde disent ce qu'ils contiennent.", bundle: .main),
+            ], fixed: [
+                String(localized: "Survol avec Maj : la fiche reste stable sur un même mot, le surlignage suit la page et les mots juste balayés ne vont plus dans l'historique.", bundle: .main),
+                String(localized: "Dictionnaires : une mise à jour ratée ou vide ne remplace plus le dictionnaire installé.", bundle: .main),
+                String(localized: "Sauvegarde : des dossiers vides ne bloquent plus une restauration, et la date affichée est celle de la dernière copie réussie dans ton dossier.", bundle: .main),
+                String(localized: "Fiche ou carte devenue blanche quand iOS libère de la mémoire : elle se recharge.", bundle: .main),
+            ], removed: [
+                String(localized: "Ancien outil de nettoyage de page : son fichier est effacé au premier lancement. « Papier blanc » et « Noir et blanc net » restent.", bundle: .main),
+            ]),
+        // Candidate 1.8.3 (135), non publiée.
+        ReleaseNotes("1.8.3", "2026-12-19", published: false, String(localized: "Une voix naturelle pour le chat", bundle: .main), added: [
+                String(localized: "Chat : voix naturelle Supertonic 3, hors ligne, 10 voix au choix ; à télécharger dans IA et outils hors ligne (401 Mo), puis à choisir dans les réglages du chat. Le modèle du chat est libéré pendant la lecture.", bundle: .main),
+            ], fixed: [
+            ], removed: [
+            ]),
+        // Candidate 1.8.2 (134), non publiée, recette iPad du 19/12/2026 : 5 points OK.
+        ReleaseNotes("1.8.2", "2026-12-18", published: false, String(localized: "Voix du chat et moniteur détaillé", bundle: .main), added: [
+                String(localized: "Moniteur : une petite liste dit qui prend quoi (CPU, mémoire), aussi dans un livre ; elle défile, se replie avec « Détail », et le logo explique chaque nom.", bundle: .main),
+                String(localized: "Chat : choix de la voix de lecture à voix haute, avec un essai ; la meilleure voix française installée est prise d'office.", bundle: .main),
+            ], fixed: [
+                String(localized: "Chat : le haut-parleur devient un carré « Arrêter » pendant la lecture, puis revient.", bundle: .main),
+            ], removed: [
+            ]),
+        // Candidate 1.8.1 (133), non publiée, recette iPad du 18/12/2026 : 13 points OK.
+        ReleaseNotes("1.8.1", "2026-12-18", published: false, String(localized: "Retours de la recette 1.8.0", bundle: .main), added: [
+            ], fixed: [
+                String(localized: "Chat : il marche dès qu'une page du livre est lue par l'IA.", bundle: .main),
+                String(localized: "Reprendre la lecture : « Fermer » ferme un seul livre, celui touché ; les cartes du bas ne saccadent plus au défilement.", bundle: .main),
+                String(localized: "Accueils Estampe et Herbier : Reprendre et Révision se replient bien ; le titre HERBIER n'est plus coupé.", bundle: .main),
+                String(localized: "Dictionnaire : toucher un mot français ou anglais le cherche en entier.", bundle: .main),
+                String(localized: "Lecture IA : un dessin sans texte ne fait plus refuser toute la page ; le texte inventé par l'IA sur les dessins est retiré.", bundle: .main),
+                String(localized: "Textes : « l'IA » au lieu du nom du modèle OvisOCR2.", bundle: .main),
+            ], removed: [
+                String(localized: "Bandeau des corrections de l'IA dans le panneau : la vérification reste dans le menu.", bundle: .main),
+            ]),
+        // Candidate 1.8.0 (132), non publiée, essayée sur l'iPad le 18/12/2026.
+        ReleaseNotes("1.8.0", "2026-12-17", published: false, String(localized: "Kits de lecture et accueils de thème", bundle: .main), added: [
+                String(localized: "Treize accueils de thème, chacun avec sa mise en page, et un film court au lancement.", bundle: .main),
+                String(localized: "Accueil : Livres & Manuels / Manga, les outils d'étude, les conversations, la corbeille et les réglages restent à la même place dans tous les thèmes.", bundle: .main),
+                String(localized: "Deux kits de lecture à installer d'un seul bouton : Auto, plus soigné, et Rapide.", bundle: .main),
+                String(localized: "Traduction hors ligne : deux traducteurs au choix.", bundle: .main),
+                String(localized: "Reprendre la lecture : « Fermer » pour un livre ouvert ; la croix retire seulement le livre de la carte.", bundle: .main),
+                String(localized: "Notes : renommer ou supprimer un classeur ou une étiquette ; les notes restent.", bundle: .main),
+                String(localized: "Chat : montrer ou masquer la réflexion avant d'envoyer, relancer une réponse restée à la réflexion, couvertures des livres dans la liste.", bundle: .main),
+                String(localized: "« Pages en boucle » : résultat et historique gardés, croix « signalée à tort », fiabilité mise à jour.", bundle: .main),
+                String(localized: "Export et relance : le numéro de page se tape au clavier.", bundle: .main),
+            ], fixed: [
+                String(localized: "Grands tableaux : lisibles dans le panneau, ils défilent de côté.", bundle: .main),
+                String(localized: "« Relancer » prévient avant d'effacer un texte corrigé à la main ; l'IA ne remplace plus une correction faite pendant son travail.", bundle: .main),
+                String(localized: "Import d'un livre : en cas d'échec, la version précédente reste en place.", bundle: .main),
+                String(localized: "Notes, dessins et surlignages : mieux gardés si un enregistrement échoue.", bundle: .main),
+            ], removed: [
+                String(localized: "Modèle Qwen3-VL : effacé au premier lancement pour libérer la place. Traductions, conversations et notes restent.", bundle: .main),
+            ]),
+        // Release GitHub v1.7.0 (13/12/2026, 14:46 UTC).
+        ReleaseNotes("1.7.0", "2026-12-13", published: true, String(localized: "Une fenêtre pour le chat et les notes", bundle: .main), added: [
+                String(localized: "Une fenêtre pour l'app : le chat et les notes de l'accueil s'ouvrent dans une fenêtre à déplacer et à agrandir ; l'accueil reste utilisable derrière.", bundle: .main),
+                String(localized: "Conversations : celles de tous les livres réunies dans une liste, depuis l'accueil et le lecteur ; renommer, supprimer, en choisir plusieurs.", bundle: .main),
+                String(localized: "Chat avec Qwen3.5 : la réflexion de l'IA s'affiche pendant qu'elle réfléchit, puis se replie au-dessus de la réponse.", bundle: .main),
+                String(localized: "« Pages en boucle » : relire ou retraduire les pages où l'IA s'est répétée, une par une ou toutes. Si le nouveau texte est vide, coupé ou boucle encore, l'ancien reste.", bundle: .main),
+                String(localized: "Menus rangés : appui long sur un livre plus court, avec les sous-menus Organiser, Pages et Exporter ; dans le lecteur, « Ce livre » et le moteur de lecture sont dans le menu « … ».", bundle: .main),
+                String(localized: "Stockage : le détail de la place prise par l'app, dossier par dossier.", bundle: .main),
+            ], fixed: [
+                String(localized: "Export en images ou en PDF annoté : l'app ne lit plus tout le texte du livre avant de commencer.", bundle: .main),
+                String(localized: "Chat : on peut remonter dans la conversation pendant que l'IA écrit.", bundle: .main),
+                String(localized: "Surligneur : le premier caractère touché est bien pris.", bundle: .main),
+                String(localized: "Corrections gardées au remplacement d'un PDF : avec deux lignes identiques, la correction revient sur la bonne.", bundle: .main),
+                String(localized: "Une conversation vide mais renommée reste dans la liste.", bundle: .main),
+            ], removed: [
+                String(localized: "Réglages « Nouvelle présentation » et « Documents ouverts compacts » : la nouvelle présentation vaut partout.", bundle: .main),
+            ]),
+        // Release GitHub v1.6.9 (10/12/2026, 16:33 UTC).
+        ReleaseNotes("1.6.9", "2026-12-11", published: true, String(localized: "Chat du livre et boucles d'Ovis", bundle: .main), added: [
+                String(localized: "Chat d'un livre : « p. 53 à 55 » lit les pages demandées, la question suivante garde le fil, la réponse explique comme un cours et s'appuie aussi sur la traduction française des pages.", bundle: .main),
+                String(localized: "Chat : « Exporter cette conversation » enregistre le chat en Markdown vers Fichiers ou une autre app.", bundle: .main),
+                String(localized: "Analyse d'un document : « Chercher les boucles » liste les pages où OvisOCR2 ou la traduction a répété le même mot ou la même phrase, avec la miniature de la page et le texte entier.", bundle: .main),
+                String(localized: "Fenêtre texte OCR : à gauche ou à droite, d'un toucher sur les icônes de sa barre (aussi dans Réglages).", bundle: .main),
+                String(localized: "Le texte de l'app suit la taille de texte d'iOS, jusqu'au premier cran Accessibilité.", bundle: .main),
+                String(localized: "Dictionnaires : toucher un mot français cherche dans le dictionnaire français.", bundle: .main),
+            ], fixed: [
+                String(localized: "Lecteur : en défilement continu, tourner l'iPad garde la page lue.", bundle: .main),
+                String(localized: "Moniteur : les chiffres ne font plus bouger la barre.", bundle: .main),
+                String(localized: "Sauvegarde partagée : la copie temporaire est retirée après usage.", bundle: .main),
+                String(localized: "Diagnostic : un effacement refusé est expliqué.", bundle: .main),
+            ]),
+        // Release GitHub v1.6.8 (10/12/2026).
+        ReleaseNotes("1.6.8", "2026-12-10", published: true, String(localized: "Journal de diagnostic lisible", bundle: .main), added: [
+                String(localized: "Réglages → Diagnostic → « Voir le journal » : bilan des erreurs par zone (dernière heure ou 24 h) et filtres par niveau et par zone.", bundle: .main),
+                String(localized: "Diagnostic : « Partager le diagnostic » prépare une copie nettoyée du journal et du relevé, jamais les fichiers bruts.", bundle: .main),
+                String(localized: "Diagnostic : le journal suit aussi l'installation d'un dictionnaire, le lancement de l'app, les notes et rappels, l'ouverture d'un livre, les modifications de pages et le modèle d'IA local.", bundle: .main),
+            ], fixed: [
+                String(localized: "Diagnostic : effacer le journal ou le relevé demande une confirmation.", bundle: .main),
+                String(localized: "Import : la question « Livre, manuel ou manga ? » ne se perd plus ; un livre déjà à la corbeille est signalé au lieu d'être rouvert.", bundle: .main),
+                String(localized: "Dictionnaire : toucher ✓ dit « Déjà dans tes cartes » au lieu de chercher « ✓ ».", bundle: .main),
+                String(localized: "Export : un export fermé ou raté ne laisse plus de fichiers temporaires.", bundle: .main),
+                String(localized: "Vignettes : après un ajout, un retrait de pages ou une restauration, les nouvelles pages ne restent plus grises jusqu'à la relance.", bundle: .main),
+            ]),
         // Candidate locale, sans release GitHub.
         ReleaseNotes("1.6.7", "2026-12-02", published: false, String(localized: "Diagnostics et sécurité", bundle: .main), added: [
                 String(localized: "Diagnostic : le journal dit maintenant si un import, un export, une sauvegarde, une lecture OCR, un ajout de cartes ou une réponse de révision a réussi, échoué ou été annulé, et pourquoi.", bundle: .main),

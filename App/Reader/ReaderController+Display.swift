@@ -67,7 +67,7 @@ extension ReaderController {
         applyTone()
         pdfView.finishLayout(preserving: viewport)
         // Sans contrôleur de pages, PDFKit ne tourne pas les pages au glisser : on le fait nous-mêmes.
-        let manualSwipe = paginated && !pageController && !isDrawing
+        let manualSwipe = paginated && !pageController && !isDrawing && !paper.isActive
         // Mode surlignage : un doigt surligne, rien d'autre (`applyHighlightGestures`).
         swipeLeft.isEnabled = manualSwipe && !ocrHighlightMode
         swipeRight.isEnabled = manualSwipe && !ocrHighlightMode
@@ -120,7 +120,7 @@ extension ReaderController {
     /// doigts. Ailleurs, les réglages relevés de PDFKit sont rétablis.
     func tuneDoublePageGestures(double: Bool, paginated: Bool, pageController: Bool) {
         // Réglage mesuré en double page paginée (le cas observé par NOxygen59) ; le reste garde le comportement de PDFKit.
-        doublePagePanTuned = !pageController && double && paginated
+        doublePagePanTuned = !pageController && (double || settings.transition == .paper) && paginated
         guard !pageController, let scroll = pdfInnerScrollView else { return }
         scroll.isDirectionalLockEnabled = !doublePagePanTuned
         applyInnerPanTouches()
@@ -136,7 +136,7 @@ extension ReaderController {
     }
 
     /// Applique de nouveaux réglages (globaux ou du document). Reconstruit si la structure change.
-    // MARK: Netteté des scans (DE-GAN)
+    // MARK: Nettoyage des scans
 
     /// Pages visibles scannées : version nettoyée préparée en tâche de fond, puis redessinées.
     func scheduleSharpening(_ pages: [Int]) {
@@ -400,8 +400,14 @@ extension ReaderController {
         }
     }
 
+    /// Un fond choisi pour ce document, même identique à celui d'origine, passe avant le décor du thème.
+    var showsThemeDecor: Bool { document.settingsOverride.background == nil && ThemeScene.readerActive(settings) }
+
     func applyTone() {
-        pdfView.backgroundColor = settings.background.uiColor
+        // Thème illustré : la page est posée sur le décor, dessiné dessous par `ReaderScreen`.
+        let decor = showsThemeDecor
+        pdfView.isOpaque = !decor
+        pdfView.backgroundColor = decor ? .clear : settings.background.uiColor
     }
 
     /// Pages « Auto » (par défaut) : portrait = une page, paysage = double page. « Simple » ou « Double » choisis :
@@ -416,7 +422,24 @@ extension ReaderController {
     func resolved(_ s: ReaderSettings) -> ReaderSettings {
         var s = s
         if s.layout == .auto { s.layout = portraitMode == true ? .single : .double }
+        if singlePageForChat { s.layout = .single }
         return s
+    }
+
+    /// Onglet Chat affiché ou quitté (demande de NOxygen59, 13/12/2026) : page simple sur la page sélectionnée, puis la
+    /// disposition réglée, relue à ce moment-là (rotation ou réglage changé entre-temps compris).
+    func setSinglePageForChat(_ on: Bool) {
+        guard on != singlePageForChat else { return }
+        singlePageForChat = on
+        let page = focusSource, before = settings
+        // Double page : l'autre page a pu être choisie dans le panneau. Une reconstruction repart de la page courante.
+        if pdf != nil, before.layout == .double { currentSourcePage = page }
+        update(settings: model.readerDefaults.applying(document.settingsOverride))
+        guard pdf != nil, !isBuilding, settings != before else { return }
+        // Recadrer tout de suite : `go` annule le recadrage différé de `update`, et la double page gardait le zoom de la
+        // page simple, coupée à droite (retour de NOxygen59, 14/12/2026).
+        pdfView.fitToPage()
+        go(toSource: page, animated: false)
     }
 
     func update(settings newSettings: ReaderSettings) {
@@ -433,8 +456,8 @@ extension ReaderController {
         } else {
             applyDisplaySettings()
         }
-        if old.ocrEngine != newSettings.ocrEngine {
-            // Nouveau réglage du moteur : intention durable, qui remplace les choix faits page par page dans le panneau.
+        if old.usesPDFText != newSettings.usesPDFText {
+            // Texte du PDF accepté ou refusé : intention durable, qui remplace les choix faits page par page dans le panneau.
             // Les lectures encore en cours sont périmées, même si aucune sélection ne reste (revue Codex, R1).
             ocrSelection.reset()
             // Furigana mémorisés de l'ancien moteur : sans moteur retenu précédent, `adoptOCR` ne saurait pas qu'ils
@@ -448,25 +471,28 @@ extension ReaderController {
 
     /// `keepingChoices` : le classement Manga et le choix des furigana viennent de la copie courante du lecteur, pas d'une
     /// feuille ouverte avant un reclassement (contre-revue 5a0f68f, P2 2). Seul `setFurigana` les écrit lui-même.
-    /// « Garder pour ce document » (menu du panneau Texte, décision D2) : le moteur choisi pour la page de travail
-    /// devient le moteur du document ; les choix page par page sont alors remplacés par ce réglage.
-    func keepPinnedEngineForDocument() {
-        guard let id = pinnedEngines[focusSource], let choice = OCREngineChoice(rawValue: id) else { return }
-        var override = document.settingsOverride
-        override.ocrEngine = choice
-        setDocumentOverride(override)
-    }
-
     func setDocumentOverride(_ override: ReaderSettingsOverride, keepingChoices: Bool = true) {
         var override = override
         if keepingChoices {
             override.mangaSpace = document.settingsOverride.mangaSpace
             override.pageFurigana = document.settingsOverride.pageFurigana
         }
+        let id = document.id, previous = document.settingsOverride, new = override
         document.settingsOverride = override
-        let doc = document
-        model.persist { try $0.save(doc) }
+        model.persist(conclusion: { error in
+            if let error { Diagnostics.failure("reglages_livre_non_enregistres", zone: .lecteur, error: error, documentId: id) }
+        }) { try $0.updateSettings(documentId: id, from: previous, to: new) }
         update(settings: model.readerDefaults.applying(override))
+        // Même couleur, mais choisie : les réglages n'ont pas changé, le décor si.
+        if previous.background != new.background { applyTone() }
+    }
+
+    /// Texte du PDF accepté ou refusé dans « Texte du livre » : la copie du lecteur ne change qu'après l'écriture ; `false` : refusée.
+    func setBookEngine(_ engine: OCREngineChoice?) async -> Bool {
+        guard await model.setOCREngine(document.id, engine) else { return false }
+        document.settingsOverride.ocrEngine = engine
+        update(settings: model.readerDefaults.applying(document.settingsOverride))
+        return true
     }
 
     /// La page source `index` devient la page « 1 » (numéros affichés comme dans le manuel imprimé).

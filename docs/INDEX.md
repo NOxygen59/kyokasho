@@ -38,7 +38,7 @@ Ce dossier a organisé la reprise du projet à partir de **v1.3, build 40** (bas
 - [Styles : jetons et inventaire](STYLES-JETONS.md) : catalogue des jetons visuels, valeurs directes restantes, jetons prévus.
 - [OCR](OCR.md) : moteurs et fonctionnement détaillé.
 - [IA locale](IA-LOCALE.md) : rétroportages MLX/iOS 16, procédures et mesures datées.
-- [Grammaire](GRAMMAIRE.md) : proposition, sans engagement d'implémentation.
+- [Grammaire](GRAMMAIRE.md) : recueil, repérage dans les livres, cartes et règles pour ajouter une fiche.
 - [Notes de v1.3](releases/v1.3.md) et autres notes dans `releases/` : périmètre de chaque livraison.
 
 ## Lire les statuts

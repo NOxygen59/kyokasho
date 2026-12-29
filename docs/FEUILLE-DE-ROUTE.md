@@ -155,7 +155,7 @@ s'il y en a, sinon l'étape suivante non cochée (§ 7 bis puis § 8). Pas de si
   contrôle du compilateur (voir `docs/IA-LOCALE.md`). Forks MLX : `NOxygen59/mlx-swift`, `NOxygen59/mlx-swift-lm`
   (branche `ipad-ios16`, publics comme ses autres forks).
 - Dépôt **public** `NOxygen59/kyokasho-models` (`~/Projets-iPad/kyokasho-modeles`) : **seulement** DE-GAN
-  (release `degan-v1` + GPL) et `latest.json`. Jamais le code ni le `.tipa`.
+  (release `degan-v1` + GPL, plus utilisé par l'app depuis le 22/12/2026) et `latest.json`. Jamais le code ni le `.tipa`.
 - Chaque fichier : `// SPDX-License-Identifier: MIT` + `// Copyright (c) 2026 NOxygen59`. Code GPL → seulement
   `YomitanKit`. Code copié → garder son copyright (`MeCabC` BSD). Toute dépendance / modèle →
   `THIRD_PARTY_NOTICES.md` + `AboutView` (`App/Settings/SettingsView.swift`, fonction `credit`).
@@ -187,7 +187,7 @@ s'il y en a, sinon l'étape suivante non cochée (§ 7 bis puis § 8). Pas de si
 - Sorties filtrées :
   - tests : `cd Packages/KyokashoKit && swift test 2>&1 | grep -E ': error|error:|with [1-9][0-9]* failure' | head -5`
   - app : `xcodegen generate -q && xcodebuild -project Kyokasho.xcodeproj -scheme Kyokasho -destination 'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E ' error:|BUILD' | sort -u | head -20`
-  - `.tipa` : `./build_ipa.sh 2>&1 | grep -E 'OK|error' | tail -2` → `dist/Kyokasho-<version>.tipa`
+  - `.tipa` : `./build_ipa.sh 2>&1 | grep -E 'OK|error' | tail -2` → `dist/Kyokasho-<version>-privee.tipa` (ne se publie jamais ; `KYOKASHO_PUBLIC=1` pour un paquet publiable)
 - Visuel : rendu d'essai sur Mac (petit script Swift hors dépôt qui écrit un PNG, puis le regarder). Ex. la mise en
   page IA et les fonds des thèmes ont été vérifiés ainsi.
 - Gros chantier : **faire relire le diff** (deuxième passe critique, ou un autre agent) avant commit : à chaque fois
@@ -199,9 +199,9 @@ s'il y en a, sinon l'étape suivante non cochée (§ 7 bis puis § 8). Pas de si
 
 1. `project.yml` : `MARKETING_VERSION` (celle que l'utilisateur dit) et `CURRENT_PROJECT_VERSION` +1.
 2. `docs/releases/vX.Y.Z.md` (Installation / Modifications / Vérifié – non vérifié), ligne en haut du tableau
-   « Versions » du README, ligne « État » en tête de ce fichier.
+   « Versions » du README et `docs/releases/README.md`, ligne « État » en tête de ce fichier.
 3. `git add -A && git commit -m "Version X.Y.Z (…)"` ; sur ce commit : `./scripts/verifier_tout.sh` à 0 et relecture
-   finale `VERDICT : OK` ([CI-ET-LIVRAISON.md](CI-ET-LIVRAISON.md)) ; puis `xcodegen generate -q && ./build_ipa.sh`,
+   finale `VERDICT : OK` ([CI-ET-LIVRAISON.md](CI-ET-LIVRAISON.md)) ; puis `xcodegen generate -q && KYOKASHO_PUBLIC=1 ./build_ipa.sh` (sans la base des manuels, jamais publiée),
    `git tag vX.Y.Z && git push origin HEAD --tags` (sur accord de l'utilisateur) et `gh release create vX.Y.Z dist/Kyokasho-X.Y.Z.tipa --title "Kyōkasho X.Y.Z — …"
    --notes-file docs/releases/vX.Y.Z.md`.
 4. `~/Projets-iPad/kyokasho-modeles/latest.json` (`version`, `build`, `page`, `notes`), commit + push, contrôle :
@@ -218,7 +218,7 @@ s'il y en a, sinon l'étape suivante non cochée (§ 7 bis puis § 8). Pas de si
   Fond de page (`PageTone`), nettoyage des scans (`ScanSharpening` + `PageCleaner`, caches mémoire 8 + disque
   `Caches/Sharpened`), redessin sans reconstruire `ReaderPDFView.redrawVisiblePages()`.
 - Pages : `turnTarget` (double page), flèches. Menu « … » : Affichage (fond, furigana + couleur, nettoyage, zones OCR),
-  Cette page, notes, nouvelle note flottante, quota DeepL, moniteur, réglages du document.
+  Cette page, Ce livre (texte du livre, cartes, orientation, réglages), notes, nouvelle note flottante, quota DeepL, moniteur.
 - Dictionnaire au toucher / survol / Pencil : `lookup(at:fromHover:)` : d'abord l'OCR « réel » de la page
   (`realOCR`, avant la couche texte cachée des PDF photo), sinon texte du PDF (≥ 8 caractères) ; **mot entier**
   (`wordStart(in:at:)`, découpage du dictionnaire) ; repère OCR ↔ page par `PageFrame` (rotations ✅ Mac).
@@ -499,7 +499,7 @@ Comptes (Drive) ; À propos (+ **connexion GitHub** device flow → mise à jour
   `DocumentAnalysisService.preferred` **et** glossaire de traduction (aujourd'hui `Qwen3VLReader.defaultGlossary`,
   ≈ 50 termes). Balises `FDR-S`.
 - [ ] **N — Furigana « vérifiés »** : MeCab et dictionnaire d'accord, sinon doute signalé (à fondre dans V3).
-- [ ] **K — Grammaire** : conception `docs/GRAMMAIRE.md` ; coder seulement après accord.
+- [ ] **K — Grammaire** : codée le 26/12/2026 (`docs/GRAMMAIRE.md`), à essayer sur l'iPad.
 - [ ] **B1 — Gestes / zoom** — en cours (0.8.9.1, pas testé : simulateur sans système iOS, 8-9 Go à télécharger si
   l'utilisateur accepte). Retour du 22/10 : pincement qui saute, toucher lent, zoomé on bouge mal ; voulu = liseuse,
   double page. Fait : toucher sans `require(toFail: doubleTap)` (barres différées `barsToggleWork`, 2e toucher ignoré
@@ -526,7 +526,7 @@ Comptes (Drive) ; À propos (+ **connexion GitHub** device flow → mise à jour
 - `Packages/KyokashoKit` (`swift test`, macOS 14+) : `ReaderCore` (modèles, `AppDatabase` GRDB, réglages,
   `Furigana` + `analyzer`), `OCRKit` (`OCRModels`, `OCRService`, `ModelStore` = catalogue des modèles,
   `OCRProofreader`, `OCRReferenceDiff`, `DocumentAnalysis`, `AILayout`, `OCRLayout`, `PageCleaner`, `NeuralOCR`),
-  `ONNXOCRKit` (NDLOCR, PP-OCRv5, `SessionCache`, DE-GAN, `LayoutDetector`), `DictionaryKit`, `YomitanKit` (GPL),
+  `ONNXOCRKit` (NDLOCR, PP-OCRv5, `SessionCache`, `LayoutDetector`), `DictionaryKit`, `YomitanKit` (GPL),
   `ReviewKit` (FSRS), `MeCabC` + `MorphologyKit` (MeCab, `UniDic.extract`).
 - `Packages/GLMOCRKit` (MLX) : `GLMOCREngine` (+ `GLMModel`), `OvisOCR2.swift` (`PageVLMReader`, `OvisOCR2Reader`,
   `Qwen3VLReader` + `translate` + glossaire), `Tokenizers+MLX.swift`, tests `OvisOCR2Tests` (vraies pages).

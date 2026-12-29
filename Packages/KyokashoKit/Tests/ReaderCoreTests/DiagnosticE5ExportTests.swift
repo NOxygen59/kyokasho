@@ -188,6 +188,22 @@ final class DiagnosticE5ExportTests: XCTestCase {
         XCTAssertTrue(text.contains("\(E5ExportFixture.stamp),,0,0,0,0.80,3.00,119,lecture,,,\n"))
     }
 
+    /// D-2 (revue GLM E5B, C2) : `version_app` est toujours remplie par le relevé et n'est jamais recopiée ; elle ne
+    /// rend pas une ligne partielle. Seules `ia_chargees`, `taches_ia` et `document` signalent une vraie omission.
+    func testAppVersionAloneDoesNotMarkBatteryLinePartial() throws {
+        let f = try E5ExportFixture(); defer { f.clean() }
+        let date = Date(timeIntervalSince1970: 1_767_355_200)
+        let nominal = EnergySample(date: date, battery: 0.5, charging: false, thermal: 0, lowPower: false, brightness: 0.5,
+                                   cpuSeconds: 1, memoryMB: 96, activity: "Lecture", appVersion: "1.6.8 (129)")
+        let withModel = EnergySample(date: date, battery: 0.5, charging: false, thermal: 0, lowPower: false, brightness: 0.5,
+                                     cpuSeconds: 1, memoryMB: 96, activity: "Lecture", loadedModels: "OvisOCR2", appVersion: "1.6.8 (129)")
+        try f.put([EnergyLog.header, EnergyLog.line(nominal), EnergyLog.line(withModel), ""].joined(separator: "\n"),
+                  at: f.store.energy)
+        let text = String(decoding: try f.payload().bytes, as: UTF8.self)
+        XCTAssertTrue(text.contains("lignes_partielles=1\n"), text)
+        XCTAssertFalse(text.contains("1.6.8 (129)"))
+    }
+
     func testTemporaryLeaseCompletionCancellationAndRestart() async throws {
         let f = try E5ExportFixture(); defer { f.clean() }
         let payload = try f.payload()

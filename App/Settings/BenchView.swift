@@ -23,7 +23,7 @@ struct BenchView: View {
         + OCREngineMenu.extra.compactMap { OCRService.engine($0) }
 
     var body: some View {
-        List {
+        ThemedList {
             Section("Résultats") {
                 if runs.isEmpty {
                     Text("Ajoute des images puis lance le test.").foregroundStyle(.secondary)
@@ -58,7 +58,7 @@ struct BenchView: View {
             } header: {
                 Text("Images (\(samples.count))")
             } footer: {
-                Text("Tu peux aussi ajouter une page depuis le lecteur : bouton « Texte » → icône jauge. Corrige ensuite le texte de référence.")
+                Text("Une fois l’image ajoutée, corrige son texte de référence.")
             }
         }
         .navigationTitle("Banc d'essai")
@@ -78,7 +78,7 @@ struct BenchView: View {
                 if scoped { url.stopAccessingSecurityScopedResource() }
             }
         }
-        .sheet(item: $editing, onDismiss: reload) { sample in
+        .appSheet(item: $editing, onDismiss: reload) { sample in
             BenchSampleEditor(sample: sample).environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review)
         }
     }
@@ -172,7 +172,7 @@ struct BenchSampleEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section("Titre") { TextField("Titre", text: $sample.title) }
                 Section("Image") {
                     BenchThumbnail(url: model.benchDirectory.appendingPathComponent(sample.imageFile)).frame(height: 260)

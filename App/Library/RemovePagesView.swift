@@ -108,6 +108,7 @@ struct RemovePagesView: View {
                     Text("Copies complètes du document gardées 30 jours après chaque ajout ou suppression de pages, puis effacées au lancement suivant. Une restauration efface tout de suite les copies devenues inutiles. Une sauvegarde faite entre-temps garde sa propre copie.")
                 }
             }
+            .groupLook(margin: 20)
             .navigationTitle("Pages de « \(document.title) »")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -125,31 +126,31 @@ struct RemovePagesView: View {
                         .background(Atelier.material(.regularMaterial), in: RoundedRectangle(cornerRadius: Atelier.corner(14)))
                 }
             }
-            .alert(selected.count == 1 ? String(localized: "Supprimer cette page ?") : String(localized: "Supprimer ces \(selected.count) pages ?"), isPresented: $confirming) {
+            .appAlert(selected.count == 1 ? String(localized: "Supprimer cette page ?") : String(localized: "Supprimer ces \(selected.count) pages ?"), isPresented: $confirming) {
                 Button("Annuler", role: .cancel) {}
                 Button("Supprimer", role: .destructive) { remove() }
             } message: {
                 Text("Pages \(labels(selected.sorted())). Elles seront retirées du document. Pendant 30 jours, tu pourras les restaurer avec leurs notes, dessins et analyses ; ensuite elles seront effacées. Les cartes de révision sont gardées.")
             }
-            .alert("Restaurer ces pages ?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } })) {
+            .appAlert("Restaurer ces pages ?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } })) {
                 Button("Annuler", role: .cancel) {}
                 Button("Restaurer") { if let edit = restoring { restore(edit) } }
             } message: {
                 Text("\(restoring.map(summary) ?? "") reviennent à leur place, avec leurs notes, dessins et analyses. Ce que tu as fait depuis est gardé.")
             }
-            .alert("Effacer définitivement ces pages ?", isPresented: Binding(get: { discarding != nil }, set: { if !$0 { discarding = nil } })) {
+            .appAlert("Effacer définitivement ces pages ?", isPresented: Binding(get: { discarding != nil }, set: { if !$0 { discarding = nil } })) {
                 Button("Annuler", role: .cancel) {}
                 Button("Effacer", role: .destructive) { if let edit = discarding { discard(edit) } }
             } message: {
                 Text("\(discarding.map(summary) ?? "") : elles ne pourront plus être restaurées. Leurs cartes de révision sont gardées, sans page.")
             }
-            .alert("Effacer toutes les copies ?", isPresented: $discardingAll) {
+            .appAlert("Effacer toutes les copies ?", isPresented: $discardingAll) {
                 Button("Annuler", role: .cancel) {}
                 Button("Effacer", role: .destructive) { discardAll() }
             } message: {
                 Text("Les pages supprimées de ce document ne pourront plus être restaurées. Le document actuel, ses notes et ses cartes ne changent pas.")
             }
-            .interactiveDismissDisabled(working)
+            .appDismissDisabled(working)
             .onAppear(perform: reload)
         }
     }

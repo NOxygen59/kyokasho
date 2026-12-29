@@ -6,63 +6,92 @@ import ONNXOCRKit
 import ReaderCore
 import SwiftUI
 
-/// Accueil centré sur les usages ; la recherche donne accès directement à chaque réglage.
+/// Domaines et recherche à gauche, réglages à droite : la recherche donne accès directement à chaque page.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @State private var area = SettingsArea.general
 
+    private var isSearching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var matches: [SettingsRoute] {
         SettingsRoute.allCases.filter { $0.isAvailable && $0.matches(query) }
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Section {
-                        VStack(alignment: .leading, spacing: 7) {
-                            Text("Ton espace de lecture").font(.title2.weight(.semibold)).foregroundStyle(Atelier.textPrimary)
-                            Text("Personnalise l'app selon ce que tu veux faire. Les réglages d'un livre restent accessibles depuis son menu « … ».")
-                                .font(.subheadline).foregroundStyle(Atelier.textSecondary)
-                        }.padding(.vertical, 8)
-                            .listRowBackground(Atelier.surface)
-                    }
-                    Section("Personnaliser") {
-                        area(.general)
-                        area(.reading)
-                    }
-                    Section("Comprendre et apprendre") {
-                        area(.aiText)
-                        area(.japaneseReview)
-                    }
-                    Section("Gérer") {
-                        area(.data)
-                        area(.help)
-                    }
-                } else {
-                    Section("Résultats") {
-                        if matches.isEmpty {
-                            Text("Aucun réglage trouvé. Essaie « zoom », « traduction » ou « stockage ».")
-                                .foregroundStyle(Atelier.textSecondary)
-                        }
-                        ForEach(matches) { route in SettingsRouteLink(route: route) }
+        VStack(spacing: 0) {
+            HStack {
+                Text("Réglages").font(Atelier.display(22)).foregroundStyle(Atelier.textPrimary).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(Atelier.font(18, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
+                        .frame(width: 48, height: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityLabel("Fermer")
+            }
+            .padding(.leading, 20).padding(.trailing, 6).frame(height: 54)
+            line.frame(height: Atelier.border(1))
+            HStack(spacing: 0) {
+                areas.frame(width: 300)
+                line.frame(width: Atelier.border(1))
+                // Une pile neuve par domaine : la page ouverte dans le précédent ne reste pas par-dessus.
+                NavigationStack { if isSearching { results } else { SettingsAreaView(area: area) } }.id(isSearching ? "" : area.id)
+            }
+        }
+        .background(Atelier.canvas)
+    }
+
+    private var line: some View { Rectangle().fill(AppStyle.current.edgeColor) }
+
+    private var areas: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textSecondary)
+                    TextField("Chercher un réglage", text: $query).textFieldStyle(.plain).autocorrectionDisabled()
+                    if !query.isEmpty {
+                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Atelier.textSecondary).frame(width: 32, height: 44).contentShape(Rectangle()) }
+                            .buttonStyle(.plain).accessibilityLabel("Effacer")
                     }
                 }
+                .font(Atelier.font(16)).padding(.horizontal, 12).frame(minHeight: 44)
+                .overlay { RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous).strokeBorder(Atelier.textSecondary, lineWidth: Atelier.border(1)).allowsHitTesting(false) }
+                .padding(16)
+                ForEach(SettingsArea.allCases) { row($0) }
             }
-            .scrollContentBackground(.hidden)
-            .background(Atelier.canvas)
-            .searchable(text: $query, prompt: String(localized: "Chercher un réglage"))
-            .navigationTitle("Réglages")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Terminé") { dismiss() } } }
         }
     }
 
-    private func area(_ area: SettingsArea) -> some View {
-        NavigationLink { SettingsAreaView(area: area) } label: {
-            SettingsEntryRow(icon: area.icon, title: area.title, subtitle: area.subtitle, tint: area.tint)
+    private func row(_ item: SettingsArea) -> some View {
+        let isOpen = !isSearching && item == area
+        return Button {
+            query = ""
+            area = item
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: item.icon).frame(width: 26).foregroundStyle(isOpen ? Atelier.canvas : item.tint)
+                Text(item.title).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .font(Atelier.font(17, weight: isOpen ? .semibold : .regular)).foregroundStyle(isOpen ? Atelier.canvas : Atelier.textPrimary)
+            .padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+            .background(isOpen ? Atelier.textPrimary : Color.clear)
+            .overlay(alignment: .bottom) { Rectangle().fill(Atelier.hairline).frame(height: 1) }
+            .contentShape(Rectangle())
         }
-        .listRowBackground(Atelier.surface)
+        .buttonStyle(.plain).accessibilityAddTraits(isOpen ? .isSelected : [])
+    }
+
+    private var results: some View {
+        ThemedForm {
+            Section("Résultats") {
+                if matches.isEmpty {
+                    Text("Aucun réglage trouvé. Essaie « zoom », « traduction » ou « stockage ».")
+                        .foregroundStyle(Atelier.textSecondary)
+                }
+                ForEach(matches) { route in SettingsRouteLink(route: route) }
+            }
+        }
+        .navigationTitle("Chercher un réglage").navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -72,7 +101,7 @@ struct ReadingSettingsView: View {
     @AppStorage(BrightnessReminder.enabledKey) private var brightnessReminder = true
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Text("Ces choix s'appliquent par défaut à tes livres. Un livre peut garder ses propres réglages depuis le menu « … » du lecteur.")
                     .font(.subheadline).foregroundStyle(Atelier.textSecondary)
@@ -87,7 +116,7 @@ struct ReadingSettingsView: View {
             #endif
             Section {
                 NavigationLink("Options avancées") {
-                    Form {
+                    ThemedForm {
                         Section {
                             Stepper("Pages voisines : \(model.readerDefaults.preloadCount)", value: $model.readerDefaults.preloadCount, in: 0...10)
                         } header: { Text("Précharger les aperçus") } footer: {
@@ -107,7 +136,7 @@ struct AnnotationSettingsView: View {
     @AppStorage("pencil.lookupOption") private var pencilOption = false
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Toggle("Dessiner aussi au doigt", isOn: $model.drawWithFinger)
             } footer: {
@@ -116,10 +145,10 @@ struct AnnotationSettingsView: View {
             Section {
                 Toggle("Bouton « Pencil → dictionnaire »", isOn: $pencilOption)
             } footer: {
-                Text("Ajoute un bouton ✎ dans la barre d'outils du lecteur. Allumé, toucher un mot avec le Pencil ouvre sa fiche dans le dictionnaire (le doigt et la souris gardent leur rôle).")
+                Text("Ajoute « Le Pencil cherche » dans les outils d'« Annoter ». Allumé, toucher un mot avec le Pencil ouvre sa fiche dans le dictionnaire (le doigt et la souris gardent leur rôle).")
             }
         }
-        .navigationTitle("Apple Pencil")
+        .navigationTitle("Apple Pencil et annotations")
     }
 }
 
@@ -146,13 +175,14 @@ struct ReaderSettingsSections: View {
             Toggle("Couverture seule avant les doubles pages", isOn: $settings.firstPageAlone)
                 .disabled(settings.layout == .single)
             Picker("Transition", selection: $settings.transition) {
+                Text("Papier").tag(ReaderSettings.Transition.paper)
                 Text("Glissement").tag(ReaderSettings.Transition.slide)
                 Text("Aucune").tag(ReaderSettings.Transition.none)
             }
         } header: {
             Text("Disposition et navigation")
         } footer: {
-            Text("Automatique : une page en portrait, deux en paysage. « Droite → gauche » suit l'ordre des livres japonais. La transition par glissement est disponible en page simple, page par page.")
+            Text("Automatique : une page en portrait, deux en paysage. « Droite → gauche » suit l'ordre des livres japonais. Transition « Papier » : la page se plie sous ton doigt. Elle ne sert que page par page.")
         }
         Section {
             Picker("Fond autour des pages", selection: $settings.background) {
@@ -162,6 +192,8 @@ struct ReaderSettingsSections: View {
                 Text("Blanc").tag(ReaderSettings.Background.white)
                 Text("Sépia").tag(ReaderSettings.Background.sepia)
             }
+            // Revenir exprès à la couleur d'origine est un choix : le décor du thème ne la remplace plus.
+            .onChange(of: settings.background) { if $0 == ReaderSettings().background { UserDefaults.standard.set(false, forKey: ThemeScene.readerKey) } }
             Toggle("Rogner les marges blanches", isOn: $settings.autoCrop)
             Toggle("Couper les doubles pages scannées", isOn: $settings.splitWidePages)
         } header: {
@@ -191,7 +223,7 @@ struct DocumentSettingsSheet: View {
     var body: some View {
         let d = model.readerDefaults
         NavigationStack {
-            Form {
+            ThemedForm {
                 if reader.document.capabilities.editableShelf {
                     Section {
                         // Repère de l'accueil (RET-039, #54) : requête ciblée, la copie du lecteur suit pour ne pas
@@ -214,7 +246,7 @@ struct DocumentSettingsSheet: View {
                         (.leftToRight, String(localized: "Gauche → droite")), (.rightToLeft, String(localized: "Droite → gauche"))])
                     OptionalBool(String(localized: "Première page seule"), value: $override.firstPageAlone, defaultValue: d.firstPageAlone)
                     OptionalPicker(String(localized: "Transition"), value: $override.transition, defaultValue: d.transition, options: [
-                        (.slide, String(localized: "Glissement")), (.none, String(localized: "Aucune"))])
+                        (.paper, String(localized: "Papier")), (.slide, String(localized: "Glissement")), (.none, String(localized: "Aucune"))])
                 } header: {
                     Text("Lecture")
                 } footer: {
@@ -231,10 +263,9 @@ struct DocumentSettingsSheet: View {
                     OptionalBool(String(localized: "Masquer les barres"), value: $override.hideBarsOnScroll, defaultValue: d.hideBarsOnScroll)
                 }
                 if reader.document.capabilities.textAnalysis {
-                    Section("OCR") {
-                        OptionalPicker(String(localized: "Moteur"), value: $override.ocrEngine, defaultValue: d.ocrEngine,
-                                       options: OCREngineChoice.allCases.map { ($0, $0.label) })
-                    }
+                    Section {
+                        Toggle("Utiliser le texte du PDF", isOn: $override.usesPDFText)
+                    } footer: { Text(PDFTextNote.text) }
                 }
                 Section {
                     Button("Revenir aux réglages généraux", role: .destructive) {
@@ -246,7 +277,7 @@ struct DocumentSettingsSheet: View {
                     }
                         .disabled(!override.hasReaderOverrides)
                 } footer: {
-                    Text("Réinitialise les choix de lecture et le moteur OCR propres à ce livre.")
+                    Text("Réinitialise les choix de lecture propres à ce livre.")
                 }
                 if reader.document.capabilities.textAnalysis {
                     Section {
@@ -254,7 +285,7 @@ struct DocumentSettingsSheet: View {
                     } header: {
                         Text("Langue du document")
                     } footer: {
-                        Text("Guide les prochaines lectures OvisOCR2 et corrige les confusions d'écriture connues. Les pages déjà enregistrées ne sont pas rescannées ; rouvre le livre pour actualiser leur affichage.")
+                        Text("Guide les prochaines lectures IA et corrige les confusions d'écriture connues. Les pages déjà enregistrées ne sont pas rescannées ; rouvre le livre pour actualiser leur affichage.")
                     }
                     PageAdditionHistorySection(documentId: reader.document.id)
                 }
@@ -312,16 +343,10 @@ struct OptionalBool: View {
     }
 }
 
-extension OCREngineChoice {
-    var label: String {
-        switch self {
-        case .auto: return String(localized: "Auto")
-        case .pdfText: return String(localized: "Texte du PDF")
-        case .vision: return String(localized: "Apple Vision")
-        case .ndlocr: return "NDLOCR-Lite"
-        case .ppocr5: return "PP-OCRv5"
-        case .glmocr: return String(localized: "GLM-OCR (IA)")
-        }
+/// Explication de « Utiliser le texte du PDF », la même dans les deux écrans qui le règlent.
+enum PDFTextNote {
+    static var text: LocalizedStringKey {
+        "Beaucoup de PDF contiennent déjà leur texte, exact et instantané. S'il est faux dans ce livre, désactive ce choix : le kit lira les pages. Sans effet sur un scan."
     }
 }
 
@@ -330,7 +355,7 @@ struct OCRSettingsView: View {
     @AppStorage(DocumentScan.autoKey) private var autoScan = true
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Toggle("Précharger le texte de la page affichée", isOn: $model.appSettings.ocrAutoCurrentPage)
                 Toggle("Montrer les zones de texte sur la page", isOn: $model.appSettings.showOCRBoxes)
@@ -338,57 +363,21 @@ struct OCRSettingsView: View {
                 Text("L'OCR avec positions sert à sélectionner les mots sur la page. Les furigana peuvent aussi déclencher cette lecture, même si le préchargement est désactivé. Le traitement reste hors ligne.")
             }
             Section {
-                Toggle("Lire les nouvelles pages avec OvisOCR2", isOn: $autoScan)
+                Toggle("Lire les nouvelles pages avec l'IA", isOn: $autoScan)
             } header: { Text("Lecture IA du document") } footer: {
-                Text("À l'import et à l'ouverture, OvisOCR2 lit les pages non encore enregistrées, si le modèle est installé. Ce texte sert au panneau, aux furigana et au chat ; les pages déjà lues ne sont pas relancées.")
+                Text("À l'import et à l'ouverture, l'IA lit les pages non encore enregistrées, si le modèle est installé. Ce texte sert au panneau, aux furigana et au chat ; les pages déjà lues ne sont pas relancées.")
             }
             Section {
-                NavigationLink { OCRTextAppearanceSettingsView() } label: {
-                    Label("Police, taille et présentation du texte", systemImage: "textformat.size")
-                }
                 NavigationLink { ModelsView() } label: {
                     Label("Ajouter des outils de lecture hors ligne", systemImage: "arrow.down.circle")
                 }
-            }
-            Section {
                 NavigationLink { OCRAdvancedSettingsView() } label: {
                     Label("Options OCR avancées", systemImage: "slider.horizontal.3")
                 }
-            } footer: {
-                Text("Choix du moteur, vérification des caractères, mise en page et textes enregistrés. Tu peux garder les valeurs actuelles pour commencer.")
+            } header: { Text("Aller plus loin") } footer: {
+                Text("Vérification des caractères, mise en page et textes enregistrés. Tu peux garder les valeurs actuelles pour commencer.")
             }
-        }.navigationTitle("Texte des pages")
-    }
-}
-
-struct OCRTextAppearanceSettingsView: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        Form {
-            Section("Lecteur de texte") {
-                Picker("Style", selection: $model.appSettings.textReader.style) {
-                    Text("Défilement").tag(TextReaderSettings.Style.scroll)
-                    Text("Pages").tag(TextReaderSettings.Style.pages)
-                }
-                Picker("Police", selection: $model.appSettings.textReader.font) {
-                    Text("Gothique").tag(TextReaderSettings.Font.gothic)
-                    Text("Mincho").tag(TextReaderSettings.Font.mincho)
-                    Text("Système").tag(TextReaderSettings.Font.system)
-                }
-                Stepper("Taille : \(Int(model.appSettings.textReader.fontSize))", value: $model.appSettings.textReader.fontSize, in: 12...48, step: 1)
-                VStack(alignment: .leading) {
-                    Text("Interligne")
-                    Slider(value: $model.appSettings.textReader.lineSpacing, in: 0...2)
-                }
-                VStack(alignment: .leading) {
-                    Text("Marges horizontales : \(Int(model.appSettings.textReader.horizontalMargin)) pt")
-                    Slider(value: $model.appSettings.textReader.horizontalMargin, in: 0...200, step: 4)
-                }
-                OCRTextView(text: "照明計画を考える。\n空間の印象は光で大きく変わります。", settings: model.appSettings.textReader)
-                    .frame(height: 140)
-            }
-        }.navigationTitle("Présentation du texte")
+        }.navigationTitle("Reconnaître le texte des pages")
     }
 }
 
@@ -402,18 +391,10 @@ struct OCRAdvancedSettingsView: View {
     @State private var cache: (bytes: Int, results: Int) = (0, 0)
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
-                Picker("Moteur par défaut", selection: $model.readerDefaults.ocrEngine) {
-                    ForEach(OCREngineChoice.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-            } header: {
-                Text("Moteur")
-            } footer: {
-                Text("Auto : texte intégré au PDF quand il existe (exact et instantané). Sinon NDLOCR-Lite s'il est installé (livres japonais, vertical), puis PP-OCRv5, puis Apple Vision. Remplaçable par document. Un moteur choisi mais pas téléchargé renvoie une erreur.")
-            }
-            Section {
-                Toggle("Relire les lignes douteuses avec GLM-OCR", isOn: $aiReread)
+                // Plus proposé au téléchargement : le réglage ne sert qu'à qui l'a encore.
+                if ModelDownloads.shared.has([.glmocr]) { Toggle("Relire les lignes douteuses avec GLM-OCR", isOn: $aiReread) }
             } header: {
                 Text("Relecture")
             } footer: {
@@ -434,7 +415,7 @@ struct OCRAdvancedSettingsView: View {
             } header: {
                 Text("Cache")
             } footer: {
-                Text("Efface les résultats des moteurs OCR et leurs corrections manuelles ; la fiabilité du document devra être recalculée. Les lectures OvisOCR2, leurs traductions, les PDF, notes et cartes restent conservés.")
+                Text("Efface les résultats des moteurs OCR et leurs corrections manuelles ; la fiabilité du document devra être recalculée. Les lectures IA, leurs traductions, les PDF, notes et cartes restent conservés.")
             }
             Section {
                 NavigationLink("Banc d'essai") { BenchView() }
@@ -444,7 +425,7 @@ struct OCRAdvancedSettingsView: View {
         }
         .navigationTitle("Options OCR avancées")
         .onAppear(perform: refresh)
-        .confirmationDialog("Effacer le cache OCR et remettre les analyses à refaire ?", isPresented: $confirmClear, titleVisibility: .visible) {
+        .appConfirmation("Effacer le cache OCR et remettre les analyses à refaire ?", isPresented: $confirmClear) {
             Button("Effacer ce cache OCR", role: .destructive) {
                 guard analysis.progress == nil else { return }
                 do {
@@ -456,7 +437,7 @@ struct OCRAdvancedSettingsView: View {
             }
             Button("Annuler", role: .cancel) {}
         }
-        .alert("Cache OCR", isPresented: Binding(get: { cacheError != nil }, set: { if !$0 { cacheError = nil } })) {
+        .appAlert("Cache OCR", isPresented: Binding(get: { cacheError != nil }, set: { if !$0 { cacheError = nil } })) {
             Button("OK") { cacheError = nil }
         } message: { Text(cacheError ?? "") }
     }
@@ -467,6 +448,7 @@ struct OCRAdvancedSettingsView: View {
 }
 
 struct AboutView: View {
+    @ObservedObject private var downloads = ModelDownloads.shared
     @ObservedObject private var update = AppUpdate.shared
     @Environment(\.openURL) private var openURL
 
@@ -476,7 +458,7 @@ struct AboutView: View {
     }
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 LabeledContent("Version", value: version)
                 if let latest = update.available {
@@ -507,7 +489,13 @@ struct AboutView: View {
             Section("IA locale (MLX)") {
                 credit(String(localized: "MLX / mlx-swift-lm (fork iOS 16)"), "Apple · NOxygen59", "MIT", "https://github.com/NOxygen59/mlx-swift-lm")
                 credit(String(localized: "swift-transformers (tokenizers)"), "Hugging Face", "Apache-2.0", "https://github.com/huggingface/swift-transformers")
-                credit(String(localized: "OvisOCR2 (modèle téléchargé)"), "ATH-MaaS · conversion MLX tokimoa", "Apache-2.0", "https://huggingface.co/ATH-MaaS/OvisOCR2")
+                if downloads.installed.contains(ModelSpec.ovisocr2.id) {
+                    credit(String(localized: "OvisOCR2 (modèle téléchargé)"), "ATH-MaaS · conversion MLX tokimoa", "Apache-2.0", "https://huggingface.co/ATH-MaaS/OvisOCR2")
+                }
+                // Modèles proposés aujourd'hui : auteur et licence viennent de leur fiche.
+                ForEach(ModelSpec.duoModels + [.hymt3, .supertonic]) { spec in
+                    if let page = spec.homepage { credit(spec.title, spec.license, page.absoluteString) }
+                }
                 credit(String(localized: "Qwen3.5-4B (chat, modèle téléchargé)"), "Alibaba Qwen · conversion mlx-community", "Apache-2.0", "https://huggingface.co/Qwen/Qwen3.5-4B")
             }
             Section("Analyseur japonais") {
@@ -521,7 +509,6 @@ struct AboutView: View {
                 credit(String(localized: "NDLOCR-Lite (modèles téléchargés)"), "国立国会図書館 (National Diet Library)", "CC-BY-4.0", "https://github.com/ndl-lab/ndlocr-lite")
                 credit(String(localized: "PP-DocLayout v3 (mise en page, modèle téléchargé)"), "PaddlePaddle · conversion RapidAI", "Apache-2.0", "https://github.com/RapidAI/RapidLayout")
                 credit(String(localized: "DocLayout-YOLO (mise en page de MinerU, modèle téléchargé)"), "OpenDataLab · conversion RapidAI", "AGPL-3.0", "https://github.com/opendatalab/DocLayout-YOLO")
-                credit(String(localized: "DE-GAN (netteté des scans, modèle téléchargé)"), "M. A. Souibgui, Y. Kessentini", "GPL-3.0", "https://github.com/dali92002/DE-GAN")
                 credit(String(localized: "GLM-OCR (modèle téléchargé)"), "Zhipu AI · conversion mlx-community", "MIT", "https://huggingface.co/zai-org/GLM-OCR")
                 credit(String(localized: "MLX Swift, mlx-swift-lm (GLM-OCR porté)"), "ml-explore (Apple)", "MIT", "https://github.com/ml-explore/mlx-swift-lm")
                 credit(String(localized: "swift-transformers (tokenizer)"), "Hugging Face", "Apache-2.0", "https://github.com/huggingface/swift-transformers")
@@ -534,13 +521,17 @@ struct AboutView: View {
                 credit(String(localized: "Yomitan"), "yomidevs", "GPL-3.0", "https://github.com/yomidevs/yomitan")
             }
         }
-        .navigationTitle("À propos")
+        .navigationTitle("À propos et mises à jour")
     }
 
     private func credit(_ name: String, _ author: String, _ license: String, _ url: String) -> some View {
+        credit(name, String(localized: "\(author) — licence \(license)"), url)
+    }
+
+    private func credit(_ name: String, _ terms: String, _ url: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Link(name, destination: URL(string: url)!).font(.body.bold())
-            Text("\(author) — licence \(license)").font(.caption).foregroundStyle(.secondary)
+            Text(terms).font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -585,29 +576,28 @@ struct TranslationSettingsSection: View {
     }
 }
 
-/// Tous les modèles à télécharger (OCR, netteté des scans), avec leurs liens.
+/// Tous les modèles à télécharger, avec leurs liens.
 struct ModelsView: View {
+    @ObservedObject private var downloads = ModelDownloads.shared
     @AppStorage(AITaskPill.visibleKey) private var showAIBadges = true
     @AppStorage(OwnerMode.unlockedKey) private var ownerUnlocked = false
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
-                Text("Rien n'est obligatoire : l'app marche sans aucun modèle. Pour un livre japonais scanné, le duo conseillé est **NDLOCR-Lite** (lire le texte) + **MeCab** (furigana justes). Le reste ajoute des options.")
+                Text("Rien n'est obligatoire : l'app marche sans aucun modèle. Pour un livre japonais scanné, installe le **kit de base** (lire le texte) et **MeCab** (furigana justes). Le reste ajoute des options.")
                     .font(.footnote)
-            } footer: {
+            } header: { Text("Pour commencer") } footer: {
                 Text("Tout reste sur l'iPad (Application Support), hors de l'app. Le téléchargement reprend s'il est coupé ; chaque fichier est vérifié (empreinte SHA-256). Supprimer un modèle ne perd pas les pages déjà lues.")
             }
             Section {
                 Toggle("Afficher l'activité des IA", isOn: $showAIBadges)
-            } footer: {
+            } header: { Text("Affichage") } footer: {
                 Text("De petites pastilles indiquent ce que fait chaque IA. Elles deviennent plus discrètes quand un modèle reste simplement chargé en mémoire.")
             }
             Section {
-                // Mode propriétaire verrouillé : le modèle réservé au chat est caché (PLAN-MODLOC-001, DEC-03).
                 // Recette 1.5.8 (3.3) : les modèles importés ont aussi leur page (chat, mémoire), mode propriétaire ouvert.
-                ForEach([ModelSpec.ovisocr2, .qwen3vl4b, .qwen35chat4b, .glmocr, .ndlocr, .ppocr5]
-                    .filter { ownerUnlocked || $0.id != ModelSpec.qwen35chat4b.id } + (ownerUnlocked ? LocalModels.specs() : [])) { spec in
+                ForEach(ModelSpec.duoModels + (downloads.installed.contains(ModelSpec.ovisocr2.id) ? [.ovisocr2] : []) + [.hymt3, .qwen35chat4b, .glmocr, .ndlocr, .ppocr5] + (ownerUnlocked ? LocalModels.specs() : [])) { spec in
                     NavigationLink { AIModelDetailView(spec: spec) } label: { Text(spec.title) }
                 }
             } header: {
@@ -621,16 +611,19 @@ struct ModelsView: View {
                     NavigationLink { AIChatSettingsView() } label: {
                         Label("Consignes et paramètres du chat", systemImage: "slider.horizontal.3")
                     }
-                } footer: {
+                } header: { Text("Chat") } footer: {
                     Text("Pour chaque modèle de chat : consigne générale, préréglages (résumer, expliquer les formules, professeur de japonais, traduction mot à mot), température, longueur…")
                 }
             }
             OCRModelsSection(group: .ocr)
             MorphologySection()
-            OCRModelsSection(group: .ai)
+            ReadingKitSection()
+            OCRModelsSection(group: .translate)
+            // GLM-OCR et l'ancien lecteur ne sont plus proposés : montrés tant qu'ils prennent de la place.
+            if !downloads.installed.isDisjoint(with: [ModelSpec.glmocr.id, ModelSpec.ovisocr2.id]) { OCRModelsSection(group: .ai) }
             OCRModelsSection(group: .layout)
-            OCRModelsSection(group: .sharpen)
+            OCRModelsSection(group: .voice)
         }
-            .navigationTitle("Modèles d'IA et outils")
+            .navigationTitle("IA et outils hors ligne")
     }
 }

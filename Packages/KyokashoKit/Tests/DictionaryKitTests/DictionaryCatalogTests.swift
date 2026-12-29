@@ -166,4 +166,18 @@ final class DictionaryCatalogTests: XCTestCase {
             })
         }
     }
+
+    /// Trois dictionnaires à la suite : le rang suit, et la barre ne revient jamais en arrière. Un autre dictionnaire compte seul.
+    func testUpdateProgressCoversTheWholeQueue() {
+        let ids = ["a", "b", "c"]
+        let steps = ids.flatMap { id in [0, 0.25, 0.5, 1].map { DictionaryUpdateProgress(id: id, in: ids, fraction: $0) } }
+        XCTAssertEqual(steps.map(\.fraction), steps.map(\.fraction).sorted())
+        XCTAssertEqual(steps.first?.fraction, 0)
+        XCTAssertEqual(steps.last?.fraction, 1)
+        XCTAssertEqual(DictionaryUpdateProgress(id: "b", in: ids, fraction: 0.5).fraction, 0.5, accuracy: 0.0001)
+        XCTAssertEqual(steps[4].position, 2)
+        let alone = DictionaryUpdateProgress(id: "autre", in: ids, fraction: 1.4)
+        XCTAssertEqual([alone.position, alone.count], [1, 1])
+        XCTAssertEqual(alone.fraction, 1)
+    }
 }

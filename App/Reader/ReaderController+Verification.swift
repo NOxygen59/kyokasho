@@ -29,14 +29,14 @@ extension ReaderController {
     /// Compare les pages affichées ; un rescan forcé relit seulement la page choisie dans le panneau.
     /// Rien n'est changé sans accord ; le modèle est libéré à la fin.
     func verifyShownPages(force: Bool = false) {
-        guard OvisOCR2Reader().isAvailable, !AITaskCenter.shared.isRunning(verifyKey) else { return }
+        guard let kit = ReadingKit.current, !AITaskCenter.shared.isRunning(verifyKey) else { return }
         let sources = force ? [focusSource] : shownSources
-        let url = fileURL, service = model.ocr, documentId = document.id
+        let url = fileURL, service = model.ocr, documentId = document.id, usesPDFText = settings.usesPDFText
         let focused = focusSource, focusedPage = ocrPage
         verifications = []
         verifyState = .running(done: 0, total: sources.count)
         // Tâche de l'app : continue si on change de page ou ferme le lecteur (le Markdown lu reste gardé).
-        AITaskCenter.shared.run(verifyKey, title: String(localized: "Vérification OvisOCR2"), modelId: ModelSpec.ovisocr2.id, activity: "vérification") { [weak self] id in
+        AITaskCenter.shared.run(verifyKey, title: String(localized: "Vérification par l'IA"), modelId: ModelSpec.ovisocr2.id, activity: "vérification") { [weak self] id in
             defer { if let self, case .running = self.verifyState { self.verifyState = Task.isCancelled ? .idle : .done } }
             for (k, source) in sources.enumerated() {
                 AITaskCenter.shared.setProgress(id, done: k, total: sources.count)
@@ -44,11 +44,11 @@ extension ReaderController {
                 var result = PageVerification(source: source, suggestions: [])
                 // Lecteur fermé entre-temps : on continue avec ce qui a été noté au départ (le Markdown est gardé).
                 var ocr: OCRPage? = source == focused ? focusedPage : nil
-                // Même règle que le lecteur (OCR retenu de la page) ; lecteur fermé : ordre Auto des lectures faites.
-                let engines = await self?.preferredEngines(source: source)
-                    ?? OCRSelectionPolicy.cacheOrder(choice: .auto, pinned: nil, hasTextLayer: false)
-                for engine in engines where ocr == nil {
-                    ocr = await service.cached(documentId: documentId, pageIndex: source, engine: engine)
+                // Celle que la page affiche, version corrigée comprise : accepter une correction sur une autre lecture la ferait
+                // passer devant une retouche.
+                if ocr == nil {
+                    if let self { ocr = await self.cachedOCR(source: source) }
+                    else { ocr = await service.retained(documentId: documentId, url: url, pageIndex: source, usesPDFText: usesPDFText) }
                 }
                 if ocr == nil, let engine = await self?.scanEngine(source: source) {
                     ocr = try? await service.page(documentId: documentId, url: url, pageIndex: source, engine: engine)
@@ -61,19 +61,19 @@ extension ReaderController {
                         // même page, température 0 → même texte ; réutilisé au lieu de ≈ 20 à 40 s de lecture.
                         if !force, let known = DocumentAITextStore.read(documentId: documentId, reader: ModelSpec.ovisocr2.id, page: source), !known.isEmpty {
                             markdown = known
-                            Diagnostics.log("OvisOCR2 page \(source) : déjà lue (\(markdown.count) caractères)", "verif")
-                            AITaskCenter.shared.log(id, String(localized: "p. \(source + 1) : lecture OvisOCR2 déjà faite, réutilisée"))
+                            Diagnostics.log("lecture IA page \(source) : déjà lue (\(markdown.count) caractères)", "verif")
+                            AITaskCenter.shared.log(id, String(localized: "p. \(source + 1) : déjà lue par l'IA, lecture réutilisée"))
                         } else {
-                            AITaskCenter.shared.log(id, String(localized: "p. \(source + 1) : OvisOCR2 lit la page (≈ 20 à 40 s)…"))
+                            AITaskCenter.shared.log(id, String(localized: "p. \(source + 1) : l'IA lit la page…"))
                             let rotation = await service.additionalRotation(documentId: documentId, pageIndex: source)
-                            markdown = try await Diagnostics.measure("OvisOCR2 page \(source)", "verif") {
-                                try await OvisOCR2Reader(language: OCRTargetLanguage.forDocument(documentId))
-                                    .read(.pdfPage(url: url, index: source, additionalRotation: rotation),
-                                                                maxTokens: DocumentAnalysisService.tokenBudget(ocr))
+                            markdown = try await Diagnostics.measure("lecture IA page \(source)", "verif") {
+                                try await kit.read(.pdfPage(url: url, index: source, additionalRotation: rotation),
+                                                   language: OCRTargetLanguage.forDocument(documentId),
+                                                   maxTokens: DocumentAnalysisService.tokenBudget(ocr), replacing: force)
                             }
                             // Arrêtée : texte partiel, jamais gardé.
                             try Task.checkCancellation()
-                            Diagnostics.log("OvisOCR2 page \(source) : \(markdown.count) caractères lus", "verif")
+                            Diagnostics.log("lecture IA page \(source) : \(markdown.count) caractères lus", "verif")
                             // Gardé : sert aussi à la vue « Mise en page IA » du panneau Texte.
                             try DocumentAITextStore.write(markdown, documentId: documentId, reader: ModelSpec.ovisocr2.id, page: source)
                             DocumentAnalysisService.shared.invalidatePage(source, documentId: documentId)

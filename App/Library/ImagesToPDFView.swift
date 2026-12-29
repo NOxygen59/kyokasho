@@ -37,7 +37,7 @@ struct ImagesToPDFView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 Section {
                     if items.isEmpty {
                         Text("Ajoute des images PNG, JPEG ou HEIC. Range-les en les faisant glisser : une page par image, de haut en bas.")
@@ -83,7 +83,7 @@ struct ImagesToPDFView: View {
                     }
                     .disabled(items.isEmpty || building || loading)
                     if let result {
-                        Button { showExporter = true } label: { Label("Enregistrer dans Fichiers", systemImage: "folder") }
+                        Button { showExporter = true } label: { Label("Enregistrer ou envoyer le fichier", systemImage: "folder") }
                         Button { importResult(result) } label: {
                             Label(imported ? String(localized: "Importé dans la bibliothèque") : String(localized: "Importer dans Kyōkasho"),
                                   systemImage: imported ? "checkmark.circle" : "books.vertical")
@@ -99,14 +99,14 @@ struct ImagesToPDFView: View {
             .navigationTitle("Images vers PDF")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
-            .sheet(isPresented: $showFiles) {
+            .systemSheet(isPresented: $showFiles) {
                 DocumentPicker(types: [.png, .jpeg, .heic, .heif]) { urls in add(urls) }.ignoresSafeArea()
             }
-            .sheet(isPresented: $showExporter) {
-                if let result { DocumentExporter(url: result).ignoresSafeArea() }
+            .appSheet(isPresented: $showExporter, size: .framed) {
+                if let result { ExportWindow(files: [result]) }
             }
-            .confirmationDialog("PDF créé (\(items.count) page\(items.count > 1 ? "s" : ""))", isPresented: $showChoice, titleVisibility: .visible) {
-                Button("Enregistrer dans Fichiers") { showExporter = true }
+            .appConfirmation("PDF créé (\(items.count) page\(items.count > 1 ? "s" : ""))", isPresented: $showChoice) {
+                Button("Enregistrer ou envoyer le fichier") { showExporter = true }
                 Button("Importer dans Kyōkasho") { if let result { importResult(result) } }
                 Button("Plus tard", role: .cancel) {}
             }

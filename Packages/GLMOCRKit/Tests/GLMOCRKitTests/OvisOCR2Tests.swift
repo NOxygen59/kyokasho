@@ -40,18 +40,6 @@ final class OvisOCR2Tests: XCTestCase {
         for line in lines { XCTAssertTrue(plain.contains(line.filter { !$0.isWhitespace }), "manque : \(line)") }
     }
 
-    func testQwen3VLReadsInteriorDesignPage() async throws {
-        guard let root = ProcessInfo.processInfo.environment["KYOKASHO_MODELS"] else { throw XCTSkip("KYOKASHO_MODELS absent") }
-        let reader = Qwen3VLReader(store: ModelStore(root: URL(fileURLWithPath: root)))
-        guard reader.isAvailable else { throw XCTSkip("Qwen3-VL-4B absent") }
-        let lines = ["天井は小屋組、上階の構造体から吊られる。", "基本的には吊り木または吊りボルトで、", "野縁受けを吊り、野縁を付ける。", "照明器具の取り付け位置を決める。"]
-        let start = Date()
-        let markdown = try await reader.read(.image(page(lines)), maxTokens: 512)
-        print("QWEN (\(String(format: "%.1f", Date().timeIntervalSince(start))) s):\n\(markdown)")
-        let plain = String(OCRReferenceDiff.plain(markdown))
-        for line in lines { XCTAssertTrue(plain.contains(line.filter { !$0.isWhitespace }), "manque : \(line)") }
-    }
-
     /// Page pleine (1600 px de haut, ~30 lignes) comme une vraie page de manuel : `KYOKASHO_FULLPAGE=1`.
     func testFullPageOvis() async throws {
         guard ProcessInfo.processInfo.environment["KYOKASHO_FULLPAGE"] != nil,
@@ -91,8 +79,7 @@ final class OvisOCR2Tests: XCTestCase {
             let budget = min(4096, max(384, chars * 2 + 256))
             print("PAGE \(p) : Vision \(base.lines.count) lignes, \(chars) caractères, budget \(budget)")
             let only = env["KYOKASHO_ONLY"]
-            for (name, read) in [("OVIS", { try await OvisOCR2Reader(store: store).read(.pdfPage(url: url, index: p), maxTokens: budget) }),
-                                 ("QWEN", { try await Qwen3VLReader(store: store).read(.pdfPage(url: url, index: p), maxTokens: budget) })]
+            for (name, read) in [("OVIS", { try await OvisOCR2Reader(store: store).read(.pdfPage(url: url, index: p), maxTokens: budget) })]
                 as [(String, () async throws -> String)] where only == nil || only == name {
                 MLX.GPU.resetPeakMemory()
                 let start = Date()
@@ -136,20 +123,22 @@ final class OvisOCR2Tests: XCTestCase {
         XCTAssertFalse(second.isEmpty)
     }
 
-    /// Traduction d'une vraie page (Markdown d'OvisOCR2) : `KYOKASHO_TRANSLATE=<fichier .md>`.
-    func testQwenTranslatesPage() async throws {
+    /// Traduction d'une vraie page (Markdown lu par l'IA) : `KYOKASHO_TRANSLATE=<fichier .md>`, `KYOKASHO_TRANSLATOR=hymt3|qwen35chat4b`.
+    func testTranslatesPage() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let file = env["KYOKASHO_TRANSLATE"], let root = env["KYOKASHO_MODELS"] else { throw XCTSkip("désactivé") }
         let md = try String(contentsOfFile: file, encoding: .utf8)
-        let reader = Qwen3VLReader(store: ModelStore(root: URL(fileURLWithPath: root)))
-        MLX.GPU.resetPeakMemory()
-        let start = Date()
-        let fr = try await reader.translate(markdown: md)
-        print("TRAD \(String(format: "%.1f", Date().timeIntervalSince(start))) s, pic GPU \(MLX.GPU.peakMemory / 1_048_576) Mo, \(md.count) → \(fr.count) caractères")
-        print(fr)
-        if let dump = env["KYOKASHO_DUMP"] { try? fr.write(toFile: "\(dump)/fr.md", atomically: true, encoding: .utf8) }
-        XCTAssertEqual(AILayout.blocks(fr).filter { if case .figure = $0 { return true }; return false }.count,
-                       AILayout.blocks(md).filter { if case .figure = $0 { return true }; return false }.count, "figures gardées")
+        for model in PageTranslator.models where env["KYOKASHO_TRANSLATOR"].map({ $0 == model.id }) ?? true {
+            let translator = PageTranslator(store: ModelStore(root: URL(fileURLWithPath: root)), model: model)
+            MLX.GPU.resetPeakMemory()
+            let start = Date()
+            let fr = try await translator.translate(markdown: md)
+            print("TRAD \(model.id) \(String(format: "%.1f", Date().timeIntervalSince(start))) s, pic GPU \(MLX.GPU.peakMemory / 1_048_576) Mo, \(md.count) → \(fr.count) caractères")
+            await translator.unload()
+            if let dump = env["KYOKASHO_DUMP"] { try fr.write(toFile: "\(dump)/\(model.id).md", atomically: true, encoding: .utf8) }
+            func layout(_ text: String) -> [String] { AILayout.blocks(text).map { String(describing: $0).components(separatedBy: "(")[0] } }
+            XCTAssertEqual(layout(fr), layout(md), "même suite de titres, textes, tableaux et figures")
+        }
     }
 
     /// PLAN-MODLOC-001, E3 : un modèle importé (famille Qwen3.5) se charge dans le chat et répond.

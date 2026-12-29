@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import ReviewKit
 import SwiftUI
 
 /// Séance de révision plein écran. Paysage : carte au centre, réponses à droite.
 /// Clavier : Espace = montrer / Bien, 1–4 = réponses, ⌘Z = annuler, Échap = fermer.
 struct ReviewScreen: View {
+    @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var review: ReviewModel
     @Environment(\.dismiss) private var dismiss
 
-    private struct Undo { let before: StudyCard; let logId: Int64; let grade: Grade }
+    struct Undo { let before: StudyCard; let logId: Int64; let grade: Grade }
 
     @State private var current: StudyCard?
     @State private var showAnswer = false
@@ -21,6 +23,10 @@ struct ReviewScreen: View {
     @State private var again = 0
     @State private var error: String?
     @State private var showBrowser = false
+    /// Les cartes de grammaire seulement.
+    var grammarOnly = false
+    /// Séance ouverte depuis « Étudier » : elle y ramène.
+    var isFromStudy = false
 
     var body: some View {
         GeometryReader { geo in
@@ -40,7 +46,7 @@ struct ReviewScreen: View {
             .padding(Atelier.gap)
         }
         .background(Atelier.canvas.ignoresSafeArea())
-        .onAppear { advance(excluding: nil) }
+        .onAppear { if !resumeSession() { advance(excluding: nil) } }
         .task(id: later) {
             // Une carte en apprentissage revient : on l'affiche dès qu'elle est due.
             guard let later else { return }
@@ -48,10 +54,15 @@ struct ReviewScreen: View {
             if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
             if !Task.isCancelled { advance(excluding: nil) }
         }
-        .sheet(isPresented: $showBrowser, onDismiss: { advance(excluding: nil) }) {
+        // Écran de fin laissé ouvert : au retour dans l'app ou à minuit, les cartes du nouveau jour arrivent.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .merge(with: NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification))) { _ in
+            if current == nil, !showBrowser { advance(excluding: nil) }
+        }
+        .appSheet(isPresented: $showBrowser, onDismiss: { dropGoneAnswers(); advance(excluding: nil) }) {
             CardBrowserView().environmentObject(review).preferredColorScheme(Theme.current.colorScheme)
         }
-        .alert("Erreur", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+        .appAlert("Erreur", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(error ?? "") }
     }
@@ -59,12 +70,20 @@ struct ReviewScreen: View {
     // MARK: En-tête
 
     private var header: some View {
+        // Petite fenêtre (Slide Over) : sans titre, et les nombres seuls, dans leur couleur ; tout y était écrasé.
+        ViewThatFits(in: .horizontal) {
+            header(full: true)
+            header(full: false)
+        }
+    }
+
+    private func header(full: Bool) -> some View {
         HStack(spacing: 12) {
-            CapsuleButton(icon: "xmark", label: String(localized: "Fermer")) { dismiss() }
+            CapsuleButton(icon: "xmark", label: String(localized: "Fermer")) { leave() }
                 .keyboardShortcut(.escape, modifiers: [])
-            AtelierLabel(String(localized: "Révisions"), tint: Atelier.Tint.japanese)
+            if full { AtelierLabel(String(localized: "Révisions"), tint: Atelier.Tint.japanese) }
             Spacer()
-            countsView
+            countsView(labels: full)
             CapsuleButton(icon: "arrow.uturn.backward", label: String(localized: "Annuler")) { undo() }
                 .keyboardShortcut("z", modifiers: .command)
                 .disabled(undoStack.isEmpty)
@@ -73,21 +92,24 @@ struct ReviewScreen: View {
         }
     }
 
-    private var countsView: some View {
-        HStack(spacing: 14) {
-            count(review.counts.new, String(localized: "nouvelles"), Atelier.Tint.cloud)
-            count(review.counts.learning, String(localized: "en cours"), Atelier.Tint.japanese)
-            count(review.counts.review, String(localized: "à revoir"), Atelier.Tint.read)
+    private func countsView(labels: Bool) -> some View {
+        let counts = grammarOnly ? (try? review.store.counts(grammarOnly: true, settings: review.settings)) ?? review.counts : review.counts
+        return HStack(spacing: 14) {
+            count(counts.new, String(localized: "nouvelles"), Atelier.Tint.cloud, labels)
+            count(counts.learning, String(localized: "en cours"), Atelier.Tint.japanese, labels)
+            count(counts.review, String(localized: "à revoir"), Atelier.Tint.read, labels)
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
         .atelierPanel(radius: 20)
     }
 
-    private func count(_ n: Int, _ label: String, _ tint: Color) -> some View {
+    private func count(_ n: Int, _ label: String, _ tint: Color, _ labels: Bool) -> some View {
         HStack(spacing: 5) {
             Text("\(n)").font(Atelier.mono).foregroundStyle(tint)
-            Text(label).font(Atelier.font(12)).foregroundStyle(Atelier.textTertiary)
+            if labels { Text(label).font(Atelier.font(12)).foregroundStyle(Atelier.textTertiary) }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(n) \(label)"))
     }
 
     // MARK: Carte
@@ -96,13 +118,25 @@ struct ReviewScreen: View {
     private var cardArea: some View {
         Group {
             if let card = current, let template = template(for: card) {
-                let sides = template.render(card.fields)
+                let sides = template.render(GrammarCard.shown(card))
                 let html = CardHTML.page(css: template.css, body: showAnswer ? sides.back : sides.front)
                 let frontSounds = CardHTML.sounds(in: sides.front)
-                CardWebView(html: html, mediaRoot: review.store.mediaRoot,
-                            autoplay: showAnswer ? CardHTML.sounds(in: sides.back).filter { !frontSounds.contains($0) } : frontSounds,
-                            onTap: { if !showAnswer { reveal() } })
-                    .id(card.id)
+                VStack(spacing: 0) {
+                    CardWebView(html: html, mediaRoot: review.store.mediaRoot,
+                                autoplay: showAnswer ? CardHTML.sounds(in: sides.back).filter { !frontSounds.contains($0) } : frontSounds,
+                                onTap: { if !showAnswer { reveal() } })
+                        .id(card.id)
+                    #if os(iOS) && !targetEnvironment(macCatalyst)
+                    if showAnswer, !GrammarCard.isGrammar(card) || GrammarCard.shown(card)["Source"] != "",
+                       let source = CardTrip.source(of: card, in: model) {
+                        Button { visit(card, source.document.id, source.page) } label: {
+                            Label("Voir dans le livre · p. \(source.document.pageLabel(source.page))", systemImage: "book")
+                                .font(Atelier.font(14, weight: .semibold)).frame(minHeight: 44)
+                        }
+                        .foregroundStyle(Atelier.Tint.japanese)
+                    }
+                    #endif
+                }
             } else {
                 finished
             }
@@ -131,7 +165,9 @@ struct ReviewScreen: View {
                 Text("\(reviewed) réponse\(reviewed > 1 ? "s" : "") · \(Int((Double(reviewed - again) / Double(reviewed) * 100).rounded())) % retenues")
                     .font(Atelier.mono).foregroundStyle(Atelier.textSecondary)
             }
-            Button { dismiss() } label: { Label("Retour à la bibliothèque", systemImage: "books.vertical") }
+            Button { leave() } label: {
+                if isFromStudy { Label("Revenir à Étudier", systemImage: "graduationcap") } else { Label("Retour à la bibliothèque", systemImage: "books.vertical") }
+            }
                 .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.read))
                 .padding(.top, 8)
         }
@@ -192,6 +228,58 @@ struct ReviewScreen: View {
 
     // MARK: Logique
 
+    /// Séance quittée pour voir une page : même carte, mêmes compteurs. Aucune réponse n'est enregistrée ici.
+    /// Faux si rien n'est à reprendre, ou si la carte n'est plus à montrer (supprimée, suspendue).
+    private func resumeSession() -> Bool {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        guard let session = CardTrip.shared.session else { return false }
+        CardTrip.shared.session = nil
+        // Séance d'un autre choix de cartes, abandonnée en route : on repart de zéro.
+        guard session.grammarOnly == grammarOnly else { return false }
+        let journey = DiagnosticJourney(.revision, "revision_reprise")
+        reviewed = session.reviewed
+        again = session.again
+        undoStack = session.undoStack
+        guard let id = session.card.id else { journey.refuse("revision_reprise_carte"); return false }
+        do {
+            undoStack = try undoable(session.undoStack)
+            guard let card = try review.store.card(id: id), !card.suspended, card.reps == session.card.reps else {
+                journey.refuse("revision_reprise_carte")
+                return false
+            }
+            review.refresh()
+            current = card
+            later = nil
+            // Texte modifié depuis : la question d'abord.
+            showAnswer = session.showAnswer && card.fields == session.card.fields
+            shownAt = Date()
+            journey.succeed("revision_reprise")
+            return true
+        } catch {
+            journey.fail("revision_reprise", error)
+            return false
+        }
+        #else
+        return false
+        #endif
+    }
+
+    private func leave() {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        CardTrip.shared.reopensStudy = isFromStudy
+        #endif
+        dismiss()
+    }
+
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    /// L'accueil ouvre le livre une fois cet écran fermé.
+    private func visit(_ card: StudyCard, _ documentId: String, _ page: Int) {
+        CardTrip.shared.session = ReviewSession(card: card, showAnswer: showAnswer, undoStack: undoStack, reviewed: reviewed, again: again, grammarOnly: grammarOnly, isFromStudy: isFromStudy)
+        CardTrip.shared.start(documentId: documentId, page: page, from: .review)
+        dismiss()
+    }
+    #endif
+
     private func template(for card: StudyCard) -> NoteTemplate? {
         review.templates.first { $0.id == card.templateId } ?? review.defaultTemplate
     }
@@ -204,7 +292,7 @@ struct ReviewScreen: View {
     private func advance(excluding: Int64?) {
         review.refresh()
         do {
-            switch try review.store.next(settings: review.settings, now: Date(), excluding: excluding) {
+            switch try review.store.next(grammarOnly: grammarOnly, settings: review.settings, now: Date(), excluding: excluding) {
             case .card(let card):
                 current = card
                 later = nil
@@ -242,14 +330,29 @@ struct ReviewScreen: View {
         }
     }
 
+    /// Carte supprimée ou suspendue entre-temps : sa réponse ne s'annule plus, et ne bloque pas les autres.
+    private func undoable(_ stack: [Undo]) throws -> [Undo] {
+        try stack.filter { entry in
+            guard let id = entry.before.id, let card = try review.store.card(id: id) else { return false }
+            return !card.suspended
+        }
+    }
+
+    /// Retour de la fenêtre « Cartes ». Lecture ratée : la pile reste telle quelle.
+    private func dropGoneAnswers() {
+        do { undoStack = try undoable(undoStack) }
+        catch { Diagnostics.failure("revision_annulables", zone: .revision, error: error, documentId: nil) }
+    }
+
     private func undo() {
-        guard let last = undoStack.popLast() else { return }
+        guard let last = undoStack.last else { return }
         do {
-            try ReviewJourney.undo(restoring: last.before, logId: last.logId, store: review.store)
+            // Son texte a pu être modifié depuis la réponse : c'est la carte de maintenant qui revient.
+            current = try ReviewJourney.undo(restoring: last.before, logId: last.logId, store: review.store)
+            undoStack.removeLast()
             reviewed = max(0, reviewed - 1)
             if last.grade == .again { again = max(0, again - 1) }
             review.refresh()
-            current = last.before
             later = nil
             showAnswer = false
             shownAt = Date()

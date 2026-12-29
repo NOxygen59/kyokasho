@@ -7,7 +7,7 @@ import ReaderCore
 import SwiftUI
 
 /// Toutes les tâches IA lancées depuis le lecteur (relecture GLM-OCR, vérification et mise en page OvisOCR2,
-/// traduction Qwen3-VL). Elles appartiennent à l'app, pas aux vues : changer de page, de vue ou fermer le lecteur
+/// traduction). Elles appartiennent à l'app, pas aux vues : changer de page, de vue ou fermer le lecteur
 /// ne les arrête pas, et leur résultat est écrit dans le cache même si la page n'est plus affichée. Seul
 /// « Arrêter » (pastille, double confirmation) les annule.
 @MainActor
@@ -86,7 +86,7 @@ final class AITaskCenter: ObservableObject {
             var journalFailure: String?
             var cancelled = false
             do {
-                if modelId == ModelSpec.ovisocr2.id || modelId == ModelSpec.qwen3vl4b.id {
+                if modelId == ModelSpec.ovisocr2.id || PageTranslator.models.contains(where: { $0.id == modelId }) {
                     try await DiagnosticThreadHook.withContext(Self.pageVLMContext(modelId: modelId, key: key)) {
                         try await work(job.id)
                     }
@@ -123,7 +123,7 @@ final class AITaskCenter: ObservableObject {
         let parts = key.split(separator: "|", maxSplits: 3, omittingEmptySubsequences: false)
         guard parts.count >= 2, !parts[1].isEmpty else { return nil }
         switch (modelId, parts[0], parts.count) {
-        case (ModelSpec.ovisocr2.id, "layout", 3), (ModelSpec.qwen3vl4b.id, "translate", 3):
+        case (ModelSpec.ovisocr2.id, "layout", 3), (ModelSpec.qwen35chat4b.id, "translate", 3), (ModelSpec.hymt3.id, "translate", 3):
             guard let page = Int(parts[2]), page >= 0 else { return nil }
             return .init(documentID: String(parts[1]), page: page)
         case (ModelSpec.ovisocr2.id, "verify", 2):
@@ -164,9 +164,9 @@ final class AITaskCenter: ObservableObject {
 
     static func modelName(_ id: String) -> String {
         switch id {
-        case ModelSpec.ovisocr2.id: return "OvisOCR2"
+        case ModelSpec.ovisocr2.id: return String(localized: "Lecture IA")
         case ModelSpec.glmocr.id: return "GLM-OCR"
-        case ModelSpec.qwen3vl4b.id: return "Qwen3-VL"
+        case ModelSpec.hymt3.id: return "Hy-MT3"
         case ModelSpec.qwen35chat4b.id: return "Qwen3.5"
         default: return LocalModels.name(id) ?? id
         }
@@ -295,8 +295,8 @@ struct AITaskPill: View {
         .onChange(of: visible) { enabled in
             if enabled { monitor.start() } else { monitor.stop() }
         }
-        .popover(isPresented: $showList) { list }
-        .alert(stopTitle, isPresented: $confirm1) {
+        .appPopover(isPresented: $showList) { list }
+        .appAlert(stopTitle, isPresented: $confirm1) {
             Button("Continuer la tâche", role: .cancel) {}
             Button("Arrêter", role: .destructive) {
                 // Laisser la 1re alerte se fermer avant la 2e.
@@ -305,13 +305,13 @@ struct AITaskPill: View {
         } message: {
             Text("Le travail déjà fait sur la page en cours sera perdu.")
         }
-        .alert("Arrêter l'analyse du document ?", isPresented: $confirmAnalysisStop) {
+        .appAlert("Arrêter l'analyse du document ?", isPresented: $confirmAnalysisStop) {
             Button("Continuer", role: .cancel) {}
             Button("Arrêter", role: .destructive) { analysis.cancel() }
         } message: {
             Text("Le travail déjà fait sur la page en cours sera perdu.")
         }
-        .alert("Vraiment arrêter ?", isPresented: $confirm2) {
+        .appAlert("Vraiment arrêter ?", isPresented: $confirm2) {
             Button("Non, continuer", role: .cancel) {}
             Button("Oui, arrêter", role: .destructive) {
                 if stopAll { center.cancelAll() } else if let stopping { center.cancel(stopping.id) }
@@ -334,24 +334,25 @@ struct AITaskPill: View {
 
     private var badges: [Badge] {
         ([
-            (ModelSpec.ovisocr2, "OvisOCR2"),
+            (ModelSpec.ovisocr2, String(localized: "Lecture IA")),
             (ModelSpec.glmocr, "GLM-OCR"),
-            (ModelSpec.qwen3vl4b, "Qwen3-VL"),
+            (ModelSpec.hymt3, "Hy-MT3"),
             (ModelSpec.qwen35chat4b, "Qwen3.5")
         ] + LocalModels.specs().map { ($0, $0.title) }).compactMap { spec, name in
-            let url = ModelStore.shared.directory(spec)
+            // Une seule pastille pour le kit de lecture, quel que soit son modèle du moment.
+            let folders = (spec.id == ModelSpec.ovisocr2.id ? [spec] + ModelSpec.duoModels : [spec]).map(ModelStore.shared.directory)
+            let loading = monitor.status?.loading.map(folders.contains) ?? false, loaded = monitor.status?.loaded.map(folders.contains) ?? false
             let jobs = center.jobs.filter { $0.modelId == spec.id }
             let phase = analysis.progress?.phase ?? ""
             let analysisActivity: String? = switch spec.id {
-            case ModelSpec.ovisocr2.id where phase == String(localized: "Lecture OvisOCR2"): "analyse"
+            case ModelSpec.ovisocr2.id where phase == String(localized: "Lecture IA"): "analyse"
             case ModelSpec.glmocr.id where phase == String(localized: "Lecture GLM-OCR"): "analyse"
-            case ModelSpec.qwen3vl4b.id where phase == String(localized: "Lecture Qwen3-VL-4B"): "analyse"
-            case ModelSpec.qwen3vl4b.id where phase == String(localized: "Traduction (Qwen3-VL)"): "traduction"
+            case _ where phase == String(localized: "Traduction") && spec.id == PageTranslator.current?.model.id: "traduction"
             default: nil
             }
-            if monitor.status?.loading == url { return Badge(id: spec.id, name: name, activity: "chargement", active: true) }
-            if monitor.status?.loaded == url, monitor.status?.inUse == true {
-                let chatActive = spec.id == ModelSpec.qwen3vl4b.id || ModelSpec.isQwen35Family(spec.id)
+            if loading { return Badge(id: spec.id, name: name, activity: "chargement", active: true) }
+            if loaded, monitor.status?.inUse == true {
+                let chatActive = ModelSpec.isQwen35Family(spec.id)
                 let activity = jobs.count > 1 ? "\(jobs.count) tâches" : jobs.first?.activity ?? analysisActivity
                     ?? (chatActive ? "chat" : "utilisée")
                 return Badge(id: spec.id, name: name, activity: activity, active: true)
@@ -359,7 +360,7 @@ struct AITaskPill: View {
             if !jobs.isEmpty || analysisActivity != nil {
                 return Badge(id: spec.id, name: name, activity: "en attente", active: false)
             }
-            if monitor.status?.loaded == url { return Badge(id: spec.id, name: name, activity: "chargée", active: false) }
+            if loaded { return Badge(id: spec.id, name: name, activity: "chargée", active: false) }
             return nil
         }
     }
@@ -369,6 +370,7 @@ struct AITaskPill: View {
             Text("Activité des IA").font(.headline)
             if Diagnostics.filesReady {   // bloqué (DEC-07) : pas de feuille de journal vide
                 Button("Voir le journal de diagnostic") { showJournal = true }
+                    .buttonStyle(.bordered)
                     .font(.subheadline)
             }
             Text(Diagnostics.filesReady
@@ -394,6 +396,7 @@ struct AITaskPill: View {
                             // Popover fermé avant l'alerte (sinon iOS 16 n'affiche rien, recette 1.4.2, essai 4.4).
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { confirmAnalysisStop = true }
                         }
+                        .buttonStyle(.bordered)
                     }
                     Text("\(p.phase) · page \(p.done) sur \(p.total) · étape commencée il y a \(AIActivityText.duration(Date().timeIntervalSince(p.phaseStarted)))\(p.cancelling ? String(localized: " · arrêt demandé") : "")")
                         .font(.caption).foregroundStyle(.secondary)
@@ -411,7 +414,7 @@ struct AITaskPill: View {
                             Text(detail(job)).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("Arrêter", role: .destructive) { ask(job) }
+                        Button("Arrêter", role: .destructive) { ask(job) }.buttonStyle(.bordered)
                     }
                     if let p = job.progress, p.total > 0 {
                         ProgressView(value: Double(p.done), total: Double(p.total)) {
@@ -439,7 +442,7 @@ struct AITaskPill: View {
                 }
             }
             if center.jobs.count > 1 {
-                Button("Tout arrêter", role: .destructive) { ask(nil) }.font(.subheadline.weight(.semibold))
+                Button("Tout arrêter", role: .destructive) { ask(nil) }.buttonStyle(.bordered).font(.subheadline.weight(.semibold))
             }
             if !center.recent.isEmpty {
                 Divider()
@@ -468,7 +471,7 @@ struct AITaskPill: View {
         }
         .padding(16)
         .frame(minWidth: 360)
-        .sheet(isPresented: $showJournal) { DiagnosticLogView() }
+        .appSheet(isPresented: $showJournal) { DiagnosticLogView() }
         .onAppear { Diagnostics.log("Ouverture des tâches : \(center.jobs.count) en cours", "ui") }
     }
 

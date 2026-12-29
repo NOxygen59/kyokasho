@@ -14,7 +14,7 @@ struct TrashView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 if model.trashedDocuments.isEmpty {
                     Text("La corbeille est vide.").foregroundStyle(.secondary)
                 }
@@ -30,11 +30,11 @@ struct TrashView: View {
                             .buttonStyle(.bordered)
                     }
                     .swipeActions {
-                        Button(role: .destructive) { forever = document } label: { Label("Supprimer", systemImage: "trash.slash") }
+                        Button(role: .destructive) { forever = document } label: { Label("Supprimer", systemImage: "trash.slash") }.tint(.red)
                         Button { model.restoreFromTrash(document) } label: { Label("Restaurer", systemImage: "arrow.uturn.backward") }
                             .tint(.green)
                     }
-                    .contextMenu {
+                    .appContextMenu {
                         Button { model.restoreFromTrash(document) } label: { Label("Restaurer", systemImage: "arrow.uturn.backward") }
                         Button(role: .destructive) { forever = document } label: { Label("Supprimer définitivement", systemImage: "trash.slash") }
                     }

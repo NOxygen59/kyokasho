@@ -88,7 +88,7 @@ struct UpdateBanner: View {
                     }
                 }
                 Spacer()
-                Button("Plus tard") { update.dismiss() }.foregroundStyle(Atelier.textSecondary)
+                Button("Plus tard") { update.dismiss() }.buttonStyle(.bordered).foregroundStyle(Atelier.textSecondary)
                 switch installer.state {
                 case .downloading:
                     HStack(spacing: 6) { ProgressView(); Text("Téléchargement…") }.foregroundStyle(Atelier.textSecondary)

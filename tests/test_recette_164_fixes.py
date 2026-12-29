@@ -44,15 +44,15 @@ class Recette164FixesTests(unittest.TestCase):
         self.assertIn("dismissed[doc.id] != doc.lastPageIndex", row)
         self.assertIn(".fixedSize(horizontal: false, vertical: true)", row)
         self.assertIn('Text("Retirer de Reprendre")', row)
-        # Retour d'usage du 24/11 : rangée repliable en pastilles rondes, choix gardé.
+        # Retour d'usage du 24/11 : rangée repliable en pastilles, choix gardé (couverture et titre court depuis le 13/12).
         self.assertIn('@AppStorage("library.resumeCollapsed")', row)
-        self.assertIn("DocumentTileBar.glyph(document.title)", row)
-        # Demande du 24/11 : ✕ rouge tant que l'onglet est ouvert, gris ensuite ; pastille bleue repliée = onglet ouvert.
-        self.assertIn("isOpen ? Color(.systemRed) : Atelier.textSecondary", row)
+        self.assertIn("ResumeRow.shortTitle(document.title)", row)
+        # Demande du 17/12 : « Fermer » tant que le livre est ouvert, ✕ ensuite ; pastille bleue = onglet ouvert.
+        self.assertIn('Label("Fermer", systemImage: "book.fill")', row)
         # Mesure SSH du 24/11 : rouvrir un livre retiré de Reprendre l'y remet.
         self.assertIn("ResumeRow.forgetDismissal(openDocumentId)", source("App/AppModel.swift"))
         self.assertIn("all.removeValue(forKey: id)", row)
-        self.assertIn("if model.tabs.ids.contains(document.id) {\n                                            Circle().fill(Color(.systemBlue))", row)
+        self.assertEqual(row.count("model.tabs.ids.contains(document.id) { ResumeOpenDot()"), 2)  # pastille et couverture
 
     def test_bars_tried_by_view_that_fits_only_hold_the_relay(self):
         # Point 13 : les versions écartées par ViewThatFits restent en vie sous iOS 16 ; leurs boutons ne doivent
@@ -62,7 +62,7 @@ class Recette164FixesTests(unittest.TestCase):
             screen.split("private func bottomTools(", 1)[1].split("private func bottomTail(", 1)[0],
             screen.split("private func annotationTools(", 1)[1].split("private enum AnnotationTool", 1)[0],
             screen.split("private func newActionsCapsule(", 1)[1].split("if monitorEnabled && monitorShown", 1)[0],
-            screen.split("private func newPageArrow(", 1)[1].split("private func railDivider", 1)[0],
+            screen.split("private func newPageArrow(", 1)[1].split("static func colorName", 1)[0],
         ]
         for body in bodies:
             for action in ("selectAnnotationTool(", "stopAnnotating()", "startAnnotating()", "reader.toggleBookmark()",
@@ -76,7 +76,8 @@ class Recette164FixesTests(unittest.TestCase):
         nav = source("App/Reader/ReaderController+Navigation.swift")
         self.assertIn("model.latestReadingPage[id] = page", nav)
         host = source("App/Reader/DocumentTabsBar.swift")
-        self.assertIn("Self.atLatestPage(document, model.latestReadingPage[id])", host)
+        self.assertIn("return model.latestReadingPage[id]", host)
+        self.assertIn("Self.atLatestPage(document, page(for: id))", host)
         app = source("App/AppModel.swift")
         self.assertEqual(app.count("latestReadingPage = [:]"), 2)
 

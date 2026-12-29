@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class LegacyLineCorrectionTests(unittest.TestCase):
     def test_dialog_captures_the_ocr_and_source_when_it_opens(self):
         panel = (ROOT / "App/Study/StudyPanel.swift").read_text(encoding="utf-8")
-        menu = panel[panel.index(".contextMenu {"):panel.index(".sheet(isPresented: $showVerify)")]
+        menu = panel[panel.index(".appContextMenu {"):panel.index(".appSheet(isPresented: $showVerify)")]
         self.assertIn("LineCorrectionDraft(index: index, page: page, source: reader.focusSource)", menu)
         self.assertIn("original: editingLine.page, source: editingLine.source", menu)
 

@@ -153,6 +153,11 @@ extension ReaderController {
     }
 
     func deleteHighlight(_ highlight: Highlight) {
+        removeDisplayedHighlight(highlight)
+        model.persist { try $0.deleteHighlight(id: highlight.id) }
+    }
+
+    func removeDisplayedHighlight(_ highlight: Highlight) {
         highlights.removeAll { $0.id == highlight.id }
         if let pdf {
             for page in pages(forSource: highlight.pageIndex, in: pdf) {
@@ -161,7 +166,6 @@ extension ReaderController {
                 }
             }
         }
-        model.persist { try $0.deleteHighlight(id: highlight.id) }
     }
 
     var allHighlights: [Highlight] { highlights }

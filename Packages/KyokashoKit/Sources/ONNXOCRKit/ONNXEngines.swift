@@ -229,7 +229,7 @@ public struct NDLOCREngine: OCREngine {
         self.store = store
     }
 
-    public var isAvailable: Bool { store.isInstalled(.ndlocr) }
+    public var isAvailable: Bool { store.isInstalled(.ndlocr) || store.hasNDLOCRv1 }
 
     public func recognize(_ input: OCRInput) async throws -> OCRPage {
         try OCRThreadInstrumentation.measure(.ocrEngine) { try recognizeSync(input) }
@@ -275,7 +275,7 @@ public struct NDLOCREngine: OCREngine {
 
     /// Page posée dans un carré (noir), réduite à 800 × 800, normalisation ImageNet.
     func detect(_ image: RGBImage) throws -> [Detection] {
-        let model = try SessionCache.shared.model(store.url(.ndlocr, "deim.onnx"))
+        let model = try SessionCache.shared.model(store.ndlocrURL("deim.onnx"))
         let side = 800
         let square = max(image.width, image.height)
         let tensor = image.padded(width: square, height: square, fill: 0).resized(width: side, height: side)
@@ -297,7 +297,10 @@ public struct NDLOCREngine: OCREngine {
             guard !rect.isNull, rect.width >= 2, rect.height >= 2 else { continue }
             result.append(Detection(rect: rect, score: scores[i], charCount: i < counts.count ? counts[i] : 100))
         }
-        return result
+        // Le détecteur (surtout v2) rend parfois deux cadres pour une même ligne : le meilleur score reste.
+        var kept: [Detection] = []
+        for d in result.sorted(by: { $0.score > $1.score }) where !kept.contains(where: { LayoutDetector.iou($0.rect, d.rect) > 0.6 }) { kept.append(d) }
+        return kept
     }
 
     /// Cascade : petit modèle pour les lignes courtes, plus grand si le texte déborde.
@@ -309,7 +312,7 @@ public struct NDLOCREngine: OCREngine {
         if Double(line.height) > Double(line.width) * 0.8 { line = line.rotatedCounterClockwise() }
         while true {
             let t = tiers[tier]
-            let model = try SessionCache.shared.model(store.url(.ndlocr, t.file))
+            let model = try SessionCache.shared.model(store.ndlocrURL(t.file))
             // BGR, (pixel / 127,5) − 1, étiré à 24 × largeur du modèle.
             let tensor = line.resized(width: t.width, height: 24).chw(mean: [1, 1, 1], std: [1, 1, 1], scale: 1 / 127.5, bgr: true)
             let name = try model.inputNames().first ?? "images"

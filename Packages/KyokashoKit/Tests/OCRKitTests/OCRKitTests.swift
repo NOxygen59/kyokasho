@@ -122,12 +122,12 @@ final class EngineTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? OCRError, .noTextLayer)
         }
-        XCTAssertEqual(OCRService.resolve(.auto, url: url, pageIndex: 0), OCREngineID.vision)
+        XCTAssertEqual(OCRService.resolve(usesPDFText: true, url: url, pageIndex: 0), OCREngineID.vision)
     }
 
     func testVisionReadsJapanese() async throws {
         let url = try makeTextPDF(lines: ["照明計画を考える。", "空間の印象"], size: 34)
-        XCTAssertEqual(OCRService.resolve(.auto, url: url, pageIndex: 0), OCREngineID.pdfText)
+        XCTAssertEqual(OCRService.resolve(usesPDFText: true, url: url, pageIndex: 0), OCREngineID.pdfText)
         let page = try await VisionOCREngine().recognize(.pdfPage(url: url, index: 0))
         let reference = "照明計画を考える。空間の印象"
         let cer = CharacterErrorRate.cer(reference: reference, hypothesis: page.text)
@@ -222,11 +222,22 @@ final class ServiceTests: XCTestCase {
     }
 
     func testSettingsDecodeOCR() throws {
-        let s = try JSONDecoder().decode(ReaderSettings.self, from: Data(#"{"ocrEngine":"vision"}"#.utf8))
-        XCTAssertEqual(s.ocrEngine, .vision)
+        // Ancien moteur général : relu sans erreur, sans effet (PLAN-KITS-OCR-001).
+        let s = try JSONDecoder().decode(ReaderSettings.self, from: Data(#"{"ocrEngine":"vision","autoCrop":true}"#.utf8))
+        XCTAssertTrue(s.usesPDFText)
+        XCTAssertTrue(s.autoCrop)
         var o = ReaderSettingsOverride()
         o.ocrEngine = .pdfText
-        XCTAssertEqual(ReaderSettings.default.applying(o).ocrEngine, .pdfText)
+        XCTAssertTrue(ReaderSettings.default.applying(o).usesPDFText)
+        // Livre qui lisait ses pages avec un moteur de scan : le texte du PDF y reste refusé.
+        for engine in [OCREngineChoice.vision, .ndlocr, .ppocr5, .glmocr] {
+            o.ocrEngine = engine
+            XCTAssertFalse(ReaderSettings.default.applying(o).usesPDFText)
+        }
+        o.usesPDFText = true
+        XCTAssertNil(o.ocrEngine)
+        o.usesPDFText = false
+        XCTAssertFalse(ReaderSettings.default.applying(try JSONDecoder().decode(ReaderSettingsOverride.self, from: JSONEncoder().encode(o))).usesPDFText)
         let app = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"textReader":{"fontSize":99}}"#.utf8))
         XCTAssertEqual(app.textReader.fontSize, 48, "borné")
     }

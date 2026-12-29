@@ -4,6 +4,7 @@
 import DictionaryKit
 import OCRKit
 import ReaderCore
+import StudyKit
 import SwiftUI
 import WebKit
 
@@ -74,6 +75,11 @@ struct FuriganaTextView: View {
     let formatted: Bool
     var regions: [OCRLayout.Region] = []
     var hoverReset = 0
+    var fontSize = 17
+    /// Caractères surlignés de chaque ligne (texte brut seulement) : la tournure d'une phrase de grammaire.
+    var marked: Range<Int>? = nil
+    /// Lectures données (texte brut d'une seule ligne) au lieu de celles que l'app déduit.
+    var readings: [ReadingCheck.Ruby]? = nil
     var onLookup: (PanelLookupEvent) -> Void
     @EnvironmentObject private var dictionary: DictionaryModel
     @State private var html = ""
@@ -109,7 +115,7 @@ struct FuriganaTextView: View {
         RubyWebView(html: html, height: $height, hoverReset: hoverReset, onLookup: onLookup)
             .frame(height: height)
             .modifier(OCRScrollDiagnostics())
-            .task(id: "\(page.hashValue)|\(formatted)|\(regions.hashValue)|\(tint.rawValue)|\(morphology.state == .ready)") { await build() }
+            .task(id: "\(page.hashValue)|\(formatted)|\(regions.hashValue)|\(tint.rawValue)|\(morphology.state == .ready)|\(marked.map { "\($0)" } ?? "")|\(readings.hashValue)") { await build() }
     }
 
     private func build() async {
@@ -120,8 +126,8 @@ struct FuriganaTextView: View {
             // Brut : une unité = une ligne OCR, ses caractères douteux sont soulignés.
             let doubt = formatted ? [] : Set(page.lines[u].doubt ?? [])
             let segments = await dictionary.segment(unit.text, cancellable: true)
-            let rubies = TextFurigana.rubies(unit.text, segments: segments)
-            let inner = Self.markup(unit.text, rubies: rubies, wordStarts: Self.wordStarts(unit.text, segments: segments), doubt: doubt)
+            let rubies = readings.map { $0.filter { Array(unit.text)[$0.range].contains(where: Furigana.isKanji) }.map { ($0.range, $0.reading) } } ?? TextFurigana.rubies(unit.text, segments: segments)
+            let inner = Self.markup(unit.text, rubies: rubies, wordStarts: Self.wordStarts(unit.text, segments: segments), doubt: doubt, marked: formatted ? nil : marked)
             if unit.tag == "td" {
                 if openRow != unit.row { body += (openRow == nil ? "<table>" : "</tr>") + "<tr>"; openRow = unit.row }
                 body += "<td>\(inner)</td>"
@@ -133,7 +139,7 @@ struct FuriganaTextView: View {
         if openRow != nil { body += "</tr></table>" }
         // Construction remplacée entre-temps (autre page, autre affichage) : on n'écrase pas la nouvelle.
         guard !Task.isCancelled else { return }
-        html = Self.page(body, vertical: Self.isVertical(page))
+        html = Self.page(body, vertical: Self.isVertical(page), fontSize: fontSize)
     }
 
     /// Pour chaque caractère, début du mot du dictionnaire qui le contient (segments de `Translator.segment`) :
@@ -152,11 +158,12 @@ struct FuriganaTextView: View {
     /// pas de calcul d'index en JavaScript, qui compte autrement les caractères composés) ; kanji avec lecture
     /// dans `<ruby>`.
     static func markup(_ text: String, rubies: [(range: Range<Int>, reading: String)], wordStarts: [Int]? = nil,
-                       doubt: Set<Int> = []) -> String {
+                       doubt: Set<Int> = [], marked: Range<Int>? = nil) -> String {
         let chars = Array(text)
         func span(_ i: Int) -> String {
             let from = wordStarts.flatMap { $0.count == chars.count ? $0[i] : nil } ?? i
-            return "<span\(doubt.contains(i) ? " class=\"doubt\"" : "") data-q=\"\(escape(String(chars[from..<min(chars.count, from + 24)])))\">\(escape(String(chars[i])))</span>"
+            let look = doubt.contains(i) ? " class=\"doubt\"" : marked?.contains(i) == true ? " class=\"marked\"" : ""
+            return "<span\(look) data-s=\"\(from)\" data-q=\"\(escape(String(chars[from..<min(chars.count, from + 24)])))\">\(escape(String(chars[i])))</span>"
         }
         var starts: [Int: (Range<Int>, String)] = [:]
         for r in rubies where r.range.upperBound <= chars.count && !r.range.isEmpty { starts[r.range.lowerBound] = (r.range, r.reading) }
@@ -175,6 +182,18 @@ struct FuriganaTextView: View {
         return out
     }
 
+    /// Texte français échappé dont chaque mot est touchable (`span[data-q]`, mêmes événements que le japonais) :
+    /// le toucher ouvre sa définition dans le dictionnaire français → français (PLAN-DICO-FR-001).
+    static func frenchMarkup(_ s: String) -> String {
+        var out = "", last = s.startIndex
+        for range in FrenchLookup.words(in: s) {
+            let word = escape(String(s[range]))
+            out += escape(String(s[last..<range.lowerBound])) + "<span data-q=\"\(word)\">\(word)</span>"
+            last = range.upperBound
+        }
+        return out + escape(String(s[last...]))
+    }
+
     static func escape(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
@@ -186,19 +205,24 @@ struct FuriganaTextView: View {
         return vertical > horizontal && vertical > 0
     }
 
-    static func page(_ body: String, vertical: Bool = false) -> String {
+    static func page(_ body: String, vertical: Bool = false, fontSize: Int = 17) -> String {
         let text = UIColor(Atelier.textPrimary).hexString, accent = UIColor(Atelier.Tint.japanese).hexString
         let line = UIColor(Atelier.hairline).hexString
         return """
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=5,user-scalable=yes">
         <style>
-        html,body{margin:0;background:transparent;color:\(text);font:17px/2.1 "Hiragino Mincho ProN",serif;-webkit-user-select:none}
+        html,body{margin:0;background:transparent;color:\(text);font:\(fontSize)px/2.1 "Hiragino Mincho ProN",serif;-webkit-user-select:none}
+        /* Les marges du premier et du dernier bloc comptent dans la hauteur du corps : sorties de lui, elles manquaient à la
+           mesure, et la dernière ligne de la page était coupée (recette 1.8.4 (137)). */
+        body{display:flow-root}
         body.vertical{writing-mode:vertical-rl;text-orientation:mixed;height:460px;max-width:100%;overflow-x:auto;overflow-y:hidden}
         body.vertical ruby{ruby-position:over}
         p,h2,h3,td{margin:0 0 .6em} h2{font-size:1.35em} h3{font-size:1.15em}
-        table{border-collapse:collapse;margin:.4em 0 .8em} td{border:1px solid \(line);padding:2px 8px}
+        table{border-collapse:collapse;margin:.4em 0 .8em} td,th{border:1px solid \(line);padding:2px 8px}
         rt{font-size:.5em;color:\(FuriganaLayer.Tint.current.panelHex)} span[data-q]{cursor:pointer} span.hit{background:\(accent)55;border-radius:3px}
+        span.marked{background:\(accent)40}
         span.doubt{text-decoration:underline solid #ff9f0a;background:#ff9f0a2e}
+        div.deepl{font:15px/1.45 -apple-system,system-ui,sans-serif;white-space:pre-wrap}
         </style></head><body\(vertical ? " class=\"vertical\"" : "")>\(body)
         <script>
         function size(){window.webkit.messageHandlers.kyokasho.postMessage({type:'height',value:document.body.scrollHeight})}
@@ -268,7 +292,9 @@ struct RubyWebView: UIViewRepresentable {
             return
         }
         context.coordinator.lastHTML = html
+        context.coordinator.reloads = 0
         context.coordinator.switchGeneration.advance()
+        context.coordinator.zoomAnchor = nil
         context.coordinator.loaded = false
         context.coordinator.shownLanguage = nil
         Diagnostics.log("Chargement HTML OCR : \(html.utf8.count) octets", "ocr-scroll")
@@ -298,12 +324,15 @@ struct RubyWebView: UIViewRepresentable {
       open(s,false);
     });
     var hovered=null;
+    function block(s){return s.closest('p,div,li,td,th,blockquote,h1,h2,h3,h4,h5,h6')}
+    /* Autre caractère du même mot (même début, même bloc) : la fiche reste. Deux fois le même mot : deux débuts. */
+    function sameWord(a,b){return a&&a.dataset.s===b.dataset.s&&a.dataset.q===b.dataset.q&&block(a)===block(b)}
     function endHover(){if(hovered){hovered=null; hit(null); post({type:'hoverEnd'})}}
     window.__kyokashoResetHover=function(){hovered=null; hit(null)};
     document.addEventListener('mousemove',function(e){
       if(e.buttons){return}
       var s=e.target.closest?e.target.closest('span[data-q]'):null;
-      if(e.shiftKey&&s){if(s!==hovered){hovered=s; open(s,true)}} else {endHover()}
+      if(e.shiftKey&&s){if(s!==hovered){var same=sameWord(hovered,s); hovered=s; if(!same){open(s,true)}}} else {endHover()}
     },{passive:true});
     document.addEventListener('mouseleave',endHover);
     """
@@ -334,6 +363,7 @@ struct RubyWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         var parent: RubyWebView
         var lastHTML = ""
+        var reloads = 0
         var lastHoverReset = 0
         weak var controller: WKUserContentController?
         var offsetObservation: NSKeyValueObservation?
@@ -346,8 +376,13 @@ struct RubyWebView: UIViewRepresentable {
         /// JavaScript ou un décalage différé d'une bascule plus ancienne est ignoré (revue de Codex, #78).
         var switchGeneration = LatestGeneration()
         private var contentSizeObservation: NSKeyValueObservation?
+        private var overflowCheck: DispatchWorkItem?
         var diagnosticsEnabled = false
         private var lastNativeScroll = Date.distantPast
+        /// Point du texte à garder sous les doigts pendant un pincement : ordonnée CSS, et place dans la partie visible du panneau.
+        var zoomAnchor: (css: CGFloat, viewport: CGFloat, placedAt: CGFloat?)?
+        /// Numéro du pincement : les rappels différés d'un pincement précédent ne touchent pas le point visé du suivant.
+        private var pinch = 0
 
         func setDiagnostics(_ view: WKWebView, enabled: Bool) {
             guard diagnosticsEnabled != enabled else { return }
@@ -372,25 +407,91 @@ struct RubyWebView: UIViewRepresentable {
         /// Suit la fin des pincements et la taille du contenu pour garder un seul défilement vertical.
         func attachScrollPolicy(_ view: WKWebView) {
             view.scrollView.pinchGestureRecognizer?.addTarget(self, action: #selector(pinchChanged(_:)))
-            contentSizeObservation = view.scrollView.observe(\.contentSize, options: [.new]) { [weak self] scroll, _ in
-                DispatchQueue.main.async { self?.applyScrollPolicy(scroll) }
+            contentSizeObservation = view.scrollView.observe(\.contentSize, options: [.old, .new]) { [weak self, weak view] scroll, change in
+                // WebKit repose souvent la même taille, même après une simple question de `checkOverflow` : sans ce test, les
+                // deux se relanceraient sans fin.
+                let changed = change.oldValue != change.newValue
+                DispatchQueue.main.async {
+                    guard let self, let view else { return }
+                    // La taille change aussi quand le zoom revient à 1 (page rechargée, ouverture animée) : sans nouvelle
+                    // mesure, le cadre gardait la hauteur de l'ancien zoom. Pendant un pincement, `pinchChanged` s'en charge.
+                    if !changed || scroll.isZooming || scroll.isZoomBouncing { self.applyScrollPolicy(scroll) } else { self.fitHeight(view) }
+                }
             }
         }
 
         func detachScrollPolicy(_ view: WKWebView) {
+            overflowCheck?.cancel()
             view.scrollView.pinchGestureRecognizer?.removeTarget(self, action: #selector(pinchChanged(_:)))
             contentSizeObservation?.invalidate()
             contentSizeObservation = nil
         }
 
-        /// Fin de pincement : la hauteur suit le nouveau zoom. Seconde mesure après le rebond éventuel vers 1×.
+        /// Pincement : retient le point sous les doigts. À la fin, la hauteur suit le nouveau zoom, puis le panneau est
+        /// défilé pour remettre ce point à sa place. Seconde mesure après le rebond éventuel vers 1×.
         @objc func pinchChanged(_ gesture: UIPinchGestureRecognizer) {
-            guard gesture.state == .ended || gesture.state == .cancelled,
-                  let web = gesture.view?.superview as? WKWebView else { return } // vue du geste : le scrollView de la vue web
-            fitHeight(web)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self, weak web] in
-                if let web { self?.fitHeight(web) }
+            guard let web = gesture.view?.superview as? WKWebView else { return } // vue du geste : le scrollView de la vue web
+            switch gesture.state {
+            case .began, .changed:
+                // Un doigt levé avant l'autre : le centre saute sur le doigt restant, on garde le dernier à deux doigts.
+                // Trackpad : aucun doigt compté (`UIApplicationSupportsIndirectInputEvents`), le centre est le pointeur.
+                guard gesture.numberOfTouches != 1, let outer = Self.enclosingScrollView(of: web) else { return }
+                if gesture.state == .began {
+                    pinch += 1
+                    zoomAnchor = (gesture.location(in: web.scrollView).y / max(web.scrollView.zoomScale, 0.01), 0, nil)
+                }
+                zoomAnchor?.viewport = gesture.location(in: outer).y - outer.contentOffset.y
+                followZoomOut(web, outer)
+            case .ended, .cancelled:
+                fitHeight(web)
+                restoreZoomAnchor(web)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self, weak web, pinch] in
+                    // Nouveau pincement commencé, même déjà fini : sa propre fin remesurera.
+                    guard let self, let web, self.pinch == pinch, !web.scrollView.isZooming else { return }
+                    self.fitHeight(web)
+                    // WebKit a pu revenir à 1× en recevant le nouveau cadre : même point, nouveau zoom.
+                    if self.zoomAnchor?.placedAt == web.scrollView.zoomScale { self.zoomAnchor = nil } else { self.restoreZoomAnchor(web, last: true) }
+                }
+            default: break
             }
+        }
+
+        /// En dézoomant, le texte devient plus court que son cadre, gardé pendant le geste : WebKit le colle alors en haut, et
+        /// tout remontait jusqu'à la fin du pincement (recette 1.8.6 (141)). Le panneau suit le point visé, image par image.
+        private func followZoomOut(_ web: WKWebView, _ outer: UIScrollView) {
+            let scroll = web.scrollView
+            guard let anchor = zoomAnchor, scroll.contentSize.height <= scroll.bounds.height + 1 else { return }
+            let top = outer.convert(CGPoint.zero, from: web).y - scroll.contentOffset.y
+            Self.scroll(outer, to: PanelScroll.anchored(top: top, css: anchor.css, zoom: scroll.zoomScale, viewport: anchor.viewport))
+        }
+
+        /// Attend la fin du rebond et la pose du nouveau cadre par SwiftUI (`tries` images au plus), puis défile le panneau.
+        /// Le décalage propre de la vue web, perdu quand son cadre grandit, passe ainsi au panneau.
+        private func restoreZoomAnchor(_ web: WKWebView, tries: Int = 40, last: Bool = false) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + (tries == 40 ? 0 : 0.016)) { [weak self, weak web, pinch] in
+                guard let self, let web, self.pinch == pinch, let anchor = self.zoomAnchor, !web.scrollView.isZooming else { return }
+                guard tries > 0, let outer = Self.enclosingScrollView(of: web) else {
+                    self.zoomAnchor = nil
+                    return self.applyScrollPolicy(web.scrollView)
+                }
+                let scroll = web.scrollView
+                if !scroll.isZoomBouncing { self.fitHeight(web); outer.superview?.layoutIfNeeded() }
+                guard !scroll.isZoomBouncing, !outer.isDragging,
+                      abs(web.bounds.height - (self.cssHeight * scroll.zoomScale).rounded(.up)) <= 1 else {
+                    return self.restoreZoomAnchor(web, tries: tries - 1, last: last)
+                }
+                if last { self.zoomAnchor = nil } else { self.zoomAnchor?.placedAt = scroll.zoomScale }
+                scroll.contentOffset.y = 0
+                let top = outer.convert(CGPoint.zero, from: web).y
+                Self.scroll(outer, to: PanelScroll.anchored(top: top, css: anchor.css, zoom: scroll.zoomScale, viewport: anchor.viewport))
+            }
+        }
+
+        /// Défilement du panneau à `y`, borné à son contenu.
+        static func scroll(_ outer: UIScrollView, to y: CGFloat) {
+            let y = PanelScroll.clamped(y, content: outer.contentSize.height, viewport: outer.bounds.height,
+                                        top: outer.adjustedContentInset.top, bottom: outer.adjustedContentInset.bottom)
+            outer.setContentOffset(CGPoint(x: outer.contentOffset.x, y: y), animated: false)
         }
 
         /// Hauteur du cadre = hauteur CSS × zoom : le contenu ne dépasse jamais verticalement, donc la vue web
@@ -399,6 +500,32 @@ struct RubyWebView: UIViewRepresentable {
             let target = (cssHeight * web.scrollView.zoomScale).rounded(.up)
             if target > 0, abs(target - parent.height) > 1 { parent.height = target }
             applyScrollPolicy(web.scrollView)
+            checkOverflow(web)
+        }
+
+        /// Filet : une fois la hauteur posée, demande à la page si elle déborde encore de son cadre, et l'agrandit alors.
+        /// Les deux valeurs viennent de la même mise en page : jamais une ancienne taille comparée à une nouvelle.
+        private func checkOverflow(_ web: WKWebView) {
+            overflowCheck?.cancel()
+            guard loaded else { return }
+            let work = DispatchWorkItem { [weak self, weak web] in
+                guard let self, let web else { return }
+                let token = self.switchGeneration.value
+                web.evaluateJavaScript("[document.documentElement.scrollHeight,document.documentElement.clientHeight]") { [weak self, weak web] result, _ in
+                    // Pincement commencé entre-temps : la vue ne change pas de taille sous les doigts, `pinchChanged` reprend après.
+                    guard let self, let web, !web.scrollView.isZooming, !web.scrollView.isZoomBouncing,
+                          self.switchGeneration.isCurrent(token), let sizes = result as? [Double], sizes.count == 2,
+                          sizes[0] > sizes[1] + 1 else { return }
+                    let taller = CGFloat(sizes[0]) > self.cssHeight + 1
+                    // Hauteur juste mais cadre posé avec un ancien zoom : à reposer aussi. Déjà demandé : rien, sinon sans fin.
+                    guard taller || abs((self.cssHeight * web.scrollView.zoomScale).rounded(.up) - self.parent.height) > 1 else { return }
+                    Diagnostics.log("Texte OCR plus haut que son cadre : \(Int(sizes[0])), mesuré \(Int(self.cssHeight))", "ocr-scroll")
+                    if taller { self.cssHeight = CGFloat(sizes[0]) }
+                    self.fitHeight(web)
+                }
+            }
+            overflowCheck = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
         }
 
         /// Geste de la vue web actif seulement s'il y a un déplacement horizontal possible (zoom ou contenu large).
@@ -406,7 +533,7 @@ struct RubyWebView: UIViewRepresentable {
         func applyScrollPolicy(_ scroll: UIScrollView) {
             let horizontal = scroll.zoomScale > 1.01 || scroll.contentSize.width > scroll.bounds.width + 1
             if scroll.isScrollEnabled != horizontal { scroll.isScrollEnabled = horizontal }
-            if scroll.contentOffset.y != 0, scroll.contentSize.height <= scroll.bounds.height + 1 {
+            if zoomAnchor == nil, scroll.contentOffset.y != 0, scroll.contentSize.height <= scroll.bounds.height + 1 {
                 scroll.contentOffset.y = 0
             }
         }
@@ -437,17 +564,14 @@ struct RubyWebView: UIViewRepresentable {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self, weak outer] in
                     guard let self, self.switchGeneration.isCurrent(token), let outer else { return }
                     outer.superview?.layoutIfNeeded()
-                    let inset = outer.adjustedContentInset
-                    let maxY = max(-inset.top, outer.contentSize.height - outer.bounds.height + inset.bottom)
-                    let y = min(max(outer.contentOffset.y + delta, -inset.top), maxY)
-                    outer.setContentOffset(CGPoint(x: outer.contentOffset.x, y: y), animated: false)
+                    Self.scroll(outer, to: outer.contentOffset.y + delta)
                 }
             }
         }
 
         /// Défilement du panneau qui contient la vue web (premier `UIScrollView` parent).
-        static func enclosingScrollView(of web: WKWebView) -> UIScrollView? {
-            var view = web.superview
+        static func enclosingScrollView(of inner: UIView) -> UIScrollView? {
+            var view = inner.superview
             while let current = view {
                 if let scroll = current as? UIScrollView { return scroll }
                 view = current.superview
@@ -469,6 +593,7 @@ struct RubyWebView: UIViewRepresentable {
             loaded = true
             // Page à deux langues : afficher la langue demandée entre-temps, sans chercher à garder une position.
             if let language = parent.language { switchLanguage(webView, french: language, keepPosition: false) }
+            fitHeight(webView) // Page finie : le filet de `checkOverflow` peut enfin passer.
             setDiagnostics(webView, enabled: parent.diagnosticsEnabled)
             if diagnosticsEnabled {
                 webView.evaluateJavaScript(RubyWebView.scrollDiagnosticScript, completionHandler: nil)
@@ -481,6 +606,13 @@ struct RubyWebView: UIViewRepresentable {
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
             Diagnostics.log("Processus HTML OCR terminé", "ocr-scroll")
+            // iOS a repris la mémoire de la page : elle resterait blanche. Deux essais au plus pour un même texte.
+            guard !lastHTML.isEmpty, reloads < 2 else { return }
+            reloads += 1
+            switchGeneration.advance()
+            loaded = false
+            shownLanguage = nil
+            webView.loadHTMLString(lastHTML, baseURL: nil)
         }
 
         init(_ parent: RubyWebView) { self.parent = parent }

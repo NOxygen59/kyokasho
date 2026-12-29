@@ -87,6 +87,19 @@ public enum PresentationLayout {
         return order
     }
 
+    /// Première page de la planche (double page) qui contient `index` : 0, 2, 4… ou, couverture seule, −1 (vide à sa gauche), 1, 3…
+    public static func spreadStart(of index: Int, firstPageAlone: Bool) -> Int {
+        firstPageAlone ? (index + 1) / 2 * 2 - 1 : index / 2 * 2
+    }
+
+    /// Les deux côtés de cette planche, de gauche à droite à l'écran, dans un livre de `count` pages présentées. Une page seule est du
+    /// côté où elle serait dans un vrai livre : couverture à droite (à gauche en japonais), dernière page de l'autre côté. Son voisin
+    /// est un numéro hors du livre.
+    public static func spreadLeaves(first: Int, count: Int, rightToLeft: Bool) -> [Int] {
+        let isAlone = first < 0 || first + 1 >= count
+        return rightToLeft && isAlone ? [first + 1, first] : [first, first + 1]
+    }
+
     /// Une page est « large » (probable scan de double page) si sa largeur dépasse sa hauteur de 15 %.
     public static func isWide(_ size: CGSize) -> Bool {
         size.height > 0 && size.width / size.height > 1.15

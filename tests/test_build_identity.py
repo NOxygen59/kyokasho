@@ -49,6 +49,7 @@ class BuildIdentityTests(unittest.TestCase):
         lex.copy_lexicons(self.root, self.app, "ios", self.root / "lexique-interieur.zip", "2026-11-10.1")
         data = build_manifest.app_manifest(ROOT, self.app, "9.9.9", "999", "REVUE-FINALE-abcdef1.md")
         self.assertEqual([l["revision"] for l in data["lexiques"]], ["2026-11-10.1.en.1", "2026-11-10.1"])
+        self.assertTrue(data["publiable"])
         text = json.dumps(data, ensure_ascii=False)
         self.assertNotIn(str(Path.home()), text)
         self.assertNotIn(self.tmp.name, text)

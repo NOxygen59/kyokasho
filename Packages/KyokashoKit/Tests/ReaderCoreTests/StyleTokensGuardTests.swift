@@ -61,7 +61,7 @@ final class StyleTokensGuardTests: XCTestCase {
         XCTAssertTrue(verification.contains("} else if !self.closed, let candidate = await self.candidateOCR(source: source) {"))
         // Étape 2, partie 1 : les écritures d'une relecture ou d'une suggestion portent la génération des pages capturée
         // au début du travail (pas d'écriture sous un index devenu une autre page).
-        XCTAssertEqual(ocrFile.components(separatedBy: "expectedGeneration: generation").count, 3, "refineOCR et rereadDoubtful")
+        XCTAssertEqual(ocrFile.components(separatedBy: "expectedGeneration: generation").count, 4, "refineOCR, rereadDoubtful et relecture avec le kit")
         XCTAssertTrue(verification.contains("try await service.store(page, documentId: documentId, pageIndex: source, expectedGeneration: generation)"))
         // Étape 2, partie 2 : cache plus ancien refusé ; file ensureOCR à jeton ; page posée annulable ; relecture lancée
         // une fois ; autre page d'une double page rafraîchie.
@@ -108,10 +108,9 @@ final class StyleTokensGuardTests: XCTestCase {
             ("Reader/ReaderScreen.swift", "private func openStudy(_ tab: StudyPanel.Tab) {\n        guard capabilities.study"),
             ("Library/DocumentScan.swift", "guard document.capabilities.study, UserDefaults"),
             ("Reader/ReaderController+Search.swift", "func search(_ query: String) {\n        guard document.capabilities.textAnalysis"),
-            ("Reader/ReaderController+OCR.swift", "func ocr(engine: String) async throws -> OCRPage {\n        guard document.capabilities.textAnalysis"),
             ("Reader/ReaderController+OCR.swift", "if document.capabilities.textAnalysis {\n            let url = fileURL\n            let total = document.pageCount\n            let documentID = document.id\n            pageTextTask"),
             ("AppModel.swift", "capabilities.pageEditing == true else { return }"),
-            ("Reader/ReaderScreen.swift", "if capabilities.pageEditing {\n                                    // #49"),
+            ("Reader/ReaderScreen.swift", "if capabilities.pageEditing {\n                // #49"),
         ] {
             let source = try String(contentsOf: app.appendingPathComponent(file), encoding: .utf8)
             XCTAssertTrue(source.contains(guardText), "\(file) : \(guardText)")
@@ -146,39 +145,42 @@ final class StyleTokensGuardTests: XCTestCase {
         XCTAssertTrue(root.contains("AnalysisDurationBanner()"))
     }
 
-    /// La liste demandée reste complète : un oubli dans `all` rendrait un style impossible à choisir.
-    func testStylePickerContainsEveryRequestedStyle() throws {
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../../../App/Design/Styles.swift").standardizedFileURL
-        let source = try String(contentsOf: file, encoding: .utf8)
-        let expected = [("atelier", "atelier"), ("brutalism", "brutalism"), ("glass", "glass"),
-                        ("synthwave", "synthwave"), ("swiss", "swiss"), ("wabisabi", "wabiSabi"),
-                        ("clay", "clay"), ("neumorphism", "neumorphism"), ("ethereal", "ethereal"),
-                        ("minimalism", "minimalism"), ("editorial", "editorial"), ("luxury", "luxury"),
-                        ("victorian", "victorian"), ("maximalism", "maximalism"), ("cybercore", "cybercore"),
-                        ("cyberpunk", "cyberpunk"), ("y2k", "y2k"), ("pixel", "pixel"),
-                        ("scrapbook", "scrapbook"), ("sketch", "sketch"), ("bohemian", "bohemian"),
-                        ("surrealism", "surrealism"), ("bento", "bento")]
-        for (id, symbol) in expected {
-            XCTAssertTrue(source.contains("AppStyle(id: \"\(id)\""), "Style absent : \(id)")
-            XCTAssertTrue(source.contains(".\(symbol)"), "Style non exposé dans AppStyle.all : \(id)")
-        }
+    /// Décision de NOxygen59 (14/12/2026) : un thème choisi décide de tout, aucun style ne se règle à part.
+    func testThemeIsTheOnlyAppearanceChoice() throws {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../App").standardizedFileURL
+        let themes = try String(contentsOf: app.appendingPathComponent("Design/Themes.swift"), encoding: .utf8)
+        for gone in ["style.id", "select(style:", "AppStyle.all", "showa"] { XCTAssertFalse(themes.contains(gone), gone) }
+        let styles = try String(contentsOf: app.appendingPathComponent("Design/Styles.swift"), encoding: .utf8)
+        XCTAssertTrue(styles.contains("static var current: AppStyle { Theme.current.style }"))
+        let migration = try XCTUnwrap(themes.range(of: "Self.migrateStoredThemes()"))
+        let read = try XCTUnwrap(themes.range(of: "string(forKey: \"theme.id\")"))
+        XCTAssertLessThan(migration.lowerBound, read.lowerBound, "Remplacer les anciens thèmes avant de lire le choix")
     }
 
-    /// Revue Claude de 05108d3 : un univers n'impose pas son fond à toutes les palettes, et aucun aperçu n'utilise un
-    /// symbole absent d'iOS 16 (nom en simple chaîne : ni le compilateur ni un rendu Mac ne le voient).
-    func testPaletteKeepsItsBackdropAndSymbolsExistOnIOS16() throws {
-        let design = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../../../App/Design").standardizedFileURL
-        let backdrop = try String(contentsOf: design.appendingPathComponent("ThemeBackdrop.swift"), encoding: .utf8)
-        let imposed = try XCTUnwrap(backdrop.range(of: "private var effectiveBackdrop"))
-        let end = try XCTUnwrap(backdrop.range(of: "default: return theme.backdrop"))
-        let cases = backdrop[imposed.upperBound..<end.lowerBound]
-        for id in ["atelier", "wabisabi", "swiss", "brutalism", "synthwave", "luxury"] {
-            XCTAssertFalse(cases.contains("\"\(id)\""), "\(id) ne doit pas imposer son fond")
+    /// Polices et symboles des thèmes : seuls des noms vérifiés pour iOS 16.0 sont admis. Ni le compilateur ni le Mac ne
+    /// signalent une police ou un symbole absent de l'iPad (Riso, recette 1.6.6).
+    func testThemeFontsAndSymbolsExistOnIOS16() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../App/Design/Themes.swift").standardizedFileURL
+        let source = try String(contentsOf: file, encoding: .utf8)
+        func found(_ pattern: String) throws -> Set<String> {
+            let regex = try NSRegularExpression(pattern: pattern)
+            return Set(regex.matches(in: source, range: NSRange(source.startIndex..., in: source)).compactMap {
+                Range($0.range(at: 1), in: source).map { String(source[$0]) }
+            })
         }
-        let themes = try String(contentsOf: design.appendingPathComponent("Themes.swift"), encoding: .utf8)
-        XCTAssertFalse(themes.contains("return \"sun.horizon\""))
+        let fonts = try found(#"\.named\("([^"]+)"\)"#)
+        XCTAssertEqual(fonts, ["HoeflerText-Black", "HoeflerText-BlackItalic", "Cochin-Bold", "Futura-Bold", "Baskerville",
+                               "Rockwell-Bold", "Copperplate-Bold", "AmericanTypewriter-Bold", "BodoniSvtyTwoITCTT-Bold",
+                               "Didot-Italic"])
+        let symbols = try found(#"case "[a-z]+": return "([^"]+)""#)
+        let known: Set<String> = ["bird", "bolt.fill", "chair.lounge", "circle.circle", "circle.grid.3x3.fill",
+                                      "circle.hexagongrid", "cloud", "drop", "flame", "leaf", "leaf.fill",
+                                      "moon.haze", "pencil.line", "photo.artframe", "scribble.variable", "scroll",
+                                      "seal", "shield", "square.grid.3x3", "sun.max", "tram", "water.waves"]
+        XCTAssertFalse(symbols.isEmpty)
+        XCTAssertEqual(symbols.subtracting(known), [], "Symbole à vérifier pour iOS 16.0 avant de l'ajouter ici")
     }
 
     /// Recette 1.6.6 (ligne 2) : Riso invisible sur l'iPad. Un contour de glyphe n'a pas de police de secours : une police
@@ -196,7 +198,8 @@ final class StyleTokensGuardTests: XCTestCase {
 
     /// Fichier → nombre d'usages permis, chacun vérifié à la main le 29/10/2026.
     private let allowed: [String: Int] = [
-        "Design/Styles.swift": 1,            // voile du style Atelier
+        "Design/AppLayers.swift": 1,         // blanc sur le bouton rouge d'une action destructrice, dans tous les thèmes
+        "Design/Styles.swift": 3,            // voile par défaut, graisse `.black` des titres larges (SwiftUI et UIKit)
         "Design/Themes.swift": 3,            // encres par défaut des palettes nuit
         "Design/ThemeBackdrop.swift": 1,     // dessin du fond « collines », propre à ce motif
         "Reader/ResourceMonitor.swift": 2,   // masque de dégradé (opacité seulement)
@@ -246,17 +249,18 @@ final class StyleTokensGuardTests: XCTestCase {
     func testInterfaceReliefAndBordersUseStyleTokens() throws {
         XCTAssertEqual(try count(#"\.shadow\("#), [:], "Ombre en dur : utiliser atelierShadow")
         // Sur un contenu avec du texte, l'ombre franche le dédouble : passer par atelierShapeShadow.
-        XCTAssertEqual(try count(#"\.atelierShadow\("#), ["Design/Atelier.swift": 3, "Design/ThemePreview.swift": 1, "Library/LibraryView.swift": 1])
+        XCTAssertEqual(try count(#"\.atelierShadow\("#), ["Design/Atelier.swift": 3, "Design/ThemeArt.swift": 1, "Design/ThemePreview.swift": 1,
+                                                              "Library/ArchHome.swift": 1, "Library/AzurHome.swift": 1, "Library/AquarelleHome.swift": 1, "Library/ChromeHome.swift": 1, "Library/CorbeauHome.swift": 1, "Library/EstampeHome.swift": 2, "Library/HerbierHome.swift": 3, "Library/VermillonHome.swift": 2, "Library/LibraryView.swift": 1, "Library/OverdriveHome.swift": 1, "Library/RoseHome.swift": 3, "Library/TokyoHome.swift": 1])
         XCTAssertEqual(try count(#"\.background\(\.[A-Za-z]+Material"#), [:], "Matière en dur : utiliser Atelier.material")
         // Fond dessiné du thème (motifs) et trait posé sur la page.
-        XCTAssertEqual(try count(#"lineWidth: [0-9]"#), ["Design/ThemeBackdrop.swift": 13, "Reader/ReaderScreen.swift": 1],
+        XCTAssertEqual(try count(#"lineWidth: [0-9]"#), ["Design/ThemeBackdrop.swift": 6, "Reader/ReaderScreen.swift": 1],
                        "Bordure en dur : utiliser Atelier.border(_:)")
     }
 
     /// Lot 2c : le texte latin de l'interface passe par `Atelier.font` (famille du style). Restent `.system` les
-    /// textes à famille voulue (`design:` chasse fixe, arrondie) et le texte de la page choisi dans les réglages.
+    /// textes à famille voulue (`design:` chasse fixe, arrondie). P-28 E2 : l'aperçu des réglages de police OCR (sans effet) est retiré.
     func testInterfaceFontsUseStyleToken() throws {
-        XCTAssertEqual(try count(#"\.system\(size: (?:(?!design:)[^)])*\)"#), ["Reader/OCRTextViews.swift": 1],
+        XCTAssertEqual(try count(#"\.system\(size: (?:(?!design:)[^)])*\)"#), [:],
                        "Police système en dur : utiliser Atelier.font(_:weight:)")
     }
 
@@ -287,10 +291,11 @@ final class StyleTokensGuardTests: XCTestCase {
         func read(_ path: String) throws -> String { try String(contentsOf: app.appendingPathComponent(path), encoding: .utf8) }
         // Panneau de gauche : outils d'étude masqués en Manga ; sections Manga puis CBZ.
         let library = try read("Library/LibraryView.swift")
-        // Recette 1.5.8 : trois gardes (étude, images vers PDF, banc d'essai) depuis la nouvelle colonne de gauche.
-        // PLAN-REFONTE-001 E3 : deux de plus dans la nouvelle présentation (banc d'essai de la colonne, Images vers PDF
-        // du menu Importer).
-        XCTAssertEqual(library.components(separatedBy: "if space != .manga {").count, 6)
+        // Une seule garde dans l'écran depuis la barre commune (17/12/2026) : Images vers PDF du menu Importer. Les outils
+        // d'étude sont masqués par la barre, qui reçoit `reviewCount` vide en Manga.
+        XCTAssertEqual(library.components(separatedBy: "if space != .manga {").count, 2)
+        XCTAssertTrue(library.contains("reviewCount: space == .manga ? nil : review.counts.total"))
+        XCTAssertTrue(try read("Library/HomeControls.swift").contains("study: content.reviewCount != nil"))
         XCTAssertTrue(library.contains("return LibrarySections.groupManga(loose)")) // PLAN-T5-001 E2 : hors dossier
         // Tableau de bord : coins arrondis même pour un style à angles droits.
         XCTAssertTrue(library.contains("static var dashboardRadius: CGFloat { max(Atelier.corner(26), 18) }"))

@@ -177,6 +177,59 @@ extension PageShiftRecoveryTests {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), ["secret.md"])
     }
 
+    func testInvalidCardLinkDetachesWithoutChangingReview() async throws {
+        try await withFixture { model, doc, root in
+            var card = try seed(model, doc)
+            let store = model.review.store
+            try store.setSourcePages(documentId: doc.id, pages: [card.id!: 99])
+            let merged = root.appendingPathComponent("input.pdf")
+            try writePDF(merged, pages: 4)
+            try await PageShift.apply(model, document: doc, merged: merged, offset: 2, newCount: 4)
+            card.sourcePage = nil
+            XCTAssertEqual(try store.card(id: card.id!), card)
+            XCTAssertEqual(try store.history(cardId: card.id!).count, 1)
+        }
+    }
+
+    func testModifiedTargetRefusedEvenWithSamePageCountOnReplay() async throws {
+        try await withFixture { model, doc, root in
+            let (plan, source) = try replacementPlan(root, pages: 3)
+            let target = model.storage.url(for: plan.newDocumentId)
+            let modified = try Data(contentsOf: source) + Data("\n% local".utf8)
+            try modified.write(to: target)
+            let importer = DocumentImporter(storage: model.storage, database: model.database)
+            XCTAssertThrowsError(try importer.replace(documentId: doc.id, withFileAt: source))
+            try writeReplacementJournal(root, oldId: doc.id, oldCount: doc.pageCount, oldSize: doc.fileSize, plan: plan)
+            PageShift.reconcile(model)
+            XCTAssertNil(PageShift.pendingDocumentId)
+            XCTAssertNotNil(try model.database.document(id: doc.id))
+            XCTAssertEqual(try Data(contentsOf: target), modified)
+        }
+    }
+
+    func testDriveRestoresTargetBeforeMergeAndOnReplay() async throws {
+        for replay in [false, true] {
+            try await withFixture { model, doc, root in
+                let (plan, source) = try replacementPlan(root, pages: 3)
+                let importer = DocumentImporter(storage: model.storage, database: model.database)
+                let target = try importer.importFile(at: source, displayName: "B").document
+                model.trash.put(target.id, at: .distantPast)
+                if replay {
+                    try writeReplacementJournal(root, oldId: doc.id, oldCount: doc.pageCount, oldSize: doc.fileSize, plan: plan)
+                    PageShift.reconcile(model)
+                } else {
+                    model.trashedDocuments = [target]
+                    _ = try await PageShift.withDriveReplacement(model, documentId: doc.id, replacement: plan) {
+                        XCTAssertFalse(model.trash.contains(target.id))
+                        return try importer.replace(documentId: doc.id, withFileAt: source)
+                    }
+                }
+                XCTAssertFalse(model.trash.contains(target.id))
+                XCTAssertNil(try model.database.document(id: doc.id))
+            }
+        }
+    }
+
     /// S4 — lecture IA numérotée hors des pages du document : refus avant toute mutation.
     func testS4OutOfRangeAIReadingStopsTheAddition() async throws {
         try await withFixture { model, doc, root in
@@ -365,6 +418,32 @@ extension PageShiftRecoveryTests {
         }
     }
 
+    /// S7 bis — même arrêt pour les pages en boucle gardées (repérées, écartées, à réexaminer), même sans aucun vote.
+    func testS7LoopPageOutsideTheDocumentStopsTheAddition() async throws {
+        func scan(_ pages: [Int]) -> RepetitionDetector.Scan {
+            RepetitionDetector.scan(pages: pages, readers: ["ovisocr2"], ocrReader: "ovisocr2",
+                                    read: { _, _ in String(repeating: "の", count: 100) }, corrected: { _ in false })
+        }
+        for kind in ["repérée", "écartée", "à réexaminer"] {
+            try await withFixture { model, doc, root in
+                let card = try seed(model, doc)
+                let url = DocumentAnalysisService.folder.appendingPathComponent(doc.id + ".json")
+                var report = DocumentAnalysis(documentId: doc.id)
+                report.loopCheck = LoopCheck(date: Date(), scan: scan(kind == "repérée" ? [7] : []))
+                if kind == "écartée" { report.loopRejected = scan([7]).loops }
+                if kind == "à réexaminer" { report.loopCheck?.pending = [7] }
+                let bytes = try JSONEncoder().encode(report)
+                try bytes.write(to: url)
+                let merged = root.appendingPathComponent("input.pdf")
+                try writePDF(merged, pages: 4)
+                await assertThrowsAsync({ try await PageShift.apply(model, document: doc, merged: merged, offset: 2, newCount: 4) }, kind)
+                XCTAssertEqual(try Data(contentsOf: url), bytes, kind)
+                XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(journalName).path), kind)
+                _ = card
+            }
+        }
+    }
+
     // MARK: Reprise (R) — après reprise, `verify` passe : rien de perdu, rien de décalé deux fois.
 
     /// R1 — interruption au point a, reprise interrompue au point b, puis reprise libre : 14 × 13 = 182 couples.
@@ -480,14 +559,50 @@ extension PageShiftRecoveryTests {
         }
     }
 
-    /// R6 — copie de travail orpheline (interruption avant le journal) : l'ajout suivant réussit avec une
+    /// Échec sans arrêt de l'app, avant le journal (stockage plein) : les copies des deux PDF ne restent pas.
+    func testFailedPreparationLeavesNoCopy() async throws {
+        try await withFixture { model, doc, root in
+            let card = try seed(model, doc)
+            try await interruptedApply(model, doc, root, at: "journal.before")
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("PageShift").path), [])
+            XCTAssertNil(model.storageRecoveryError)
+            try assertUnshifted(model, doc, card)
+        }
+    }
+
+    /// Le livre fermé par une opération en échec se rouvre quand son journal est mis de côté, sans redémarrer l'app.
+    func testSettingTheJournalAsideReopensTheDocument() async throws {
+        try await withFixture { model, fixture, root in
+            let card = try seed(model, fixture)
+            // Taille réelle, comme dans l'app : la mise de côté la compare à celle du fichier.
+            var doc = fixture
+            doc.fileSize = try XCTUnwrap(PageShift.storedSize(FileManager.default.attributesOfItem(atPath: model.storage.url(for: doc.id).path)))
+            try model.database.save(doc)
+            try await interruptedApply(model, doc, root, at: "database.before")
+            let page = OCRPage(engine: OCREngineID.vision, lines: [], durationMs: 1)
+            await assertThrowsAsync({ try await model.ocr.store(page, documentId: doc.id, pageIndex: 0) }, "fermé tant que le journal existe")
+            PageShift.setAsideRejectedJournal(model)
+            XCTAssertNil(model.storageRecoveryError)
+            var reopened = false
+            for _ in 0..<200 where !reopened {
+                do { try await model.ocr.store(page, documentId: doc.id, pageIndex: 0); reopened = true }
+                catch { try await Task.sleep(nanoseconds: 5_000_000) }
+            }
+            XCTAssertTrue(reopened, "lecture et corrections acceptées")
+            try assertUnshifted(model, doc, card)
+        }
+    }
+
+    /// R6 — copie de travail orpheline (app tuée avant le journal, donc sans nettoyage) : l'ajout suivant réussit avec une
     /// nouvelle transaction ; l'orpheline reste en place, jamais réutilisée.
     func testR6OrphanWorkspaceBeforeJournalIsNeitherReusedNorBlocking() async throws {
         try await withFixture { model, doc, root in
             let card = try seed(model, doc)
-            try await interruptedApply(model, doc, root, at: "journal.before")
-            XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(journalName).path))
             let workspaces = root.appendingPathComponent("PageShift")
+            let orphan = workspaces.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: orphan, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: model.storage.url(for: doc.id), to: orphan.appendingPathComponent("original.pdf"))
+            try writePDF(root.appendingPathComponent("input.pdf"), pages: 4)
             let orphans = try FileManager.default.contentsOfDirectory(atPath: workspaces.path)
             XCTAssertEqual(orphans.count, 1)
             let orphanContent = try inventory(workspaces.appendingPathComponent(orphans[0]))

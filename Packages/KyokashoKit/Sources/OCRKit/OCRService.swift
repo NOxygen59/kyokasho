@@ -58,19 +58,35 @@ public actor OCRService {
         engines.first { $0.id == id }
     }
 
-    /// Moteur réel pour un choix : `auto` = texte du PDF s'il existe, sinon Vision.
-    public nonisolated static func resolve(_ choice: OCREngineChoice, url: URL, pageIndex: Int) -> String {
-        switch choice {
-        case .pdfText: return OCREngineID.pdfText
-        case .vision: return OCREngineID.vision
-        case .ppocr5: return OCREngineID.ppocr5
-        case .ndlocr: return OCREngineID.ndlocr
-        case .glmocr: return OCREngineID.glmocr
-        case .auto:
-            if PDFTextEngine.hasTextLayer(url: url, pageIndex: pageIndex) { return OCREngineID.pdfText }
-            // Scan : NDLOCR (fait pour les livres japonais), sinon PP-OCRv5, sinon Apple Vision.
-            for id in [OCREngineID.ndlocr, OCREngineID.ppocr5] where engine(id)?.isAvailable == true { return id }
-            return OCREngineID.vision
+    /// Moteur d'une nouvelle lecture de la page (`OCRSelectionPolicy.engineToRead`), hors d'un lecteur ouvert.
+    public nonisolated static func resolve(usesPDFText: Bool, url: URL, pageIndex: Int) -> String {
+        OCRSelectionPolicy.engineToRead(pinned: nil, hasTextLayer: usesPDFText && PDFTextEngine.hasTextLayer(url: url, pageIndex: pageIndex),
+                                        isInstalled: { engine($0)?.isAvailable == true })
+    }
+
+    /// Lecture déjà faite que la règle unique retient, hors d'un lecteur ouvert : celle que la page affiche.
+    public func retained(documentId: String, url: URL, pageIndex: Int, usesPDFText: Bool) async -> OCRPage? {
+        let hasText = usesPDFText ? await Task.detached { PDFTextEngine.hasTextLayer(url: url, pageIndex: pageIndex) }.value : false
+        let found = OCRSelectionPolicy.lookupOrder(pinned: nil, hasTextLayer: hasText)
+            .compactMap { cached(documentId: documentId, pageIndex: pageIndex, engine: $0) }
+        return OCRSelectionPolicy.retained(among: found, choiceOrder: OCRSelectionPolicy.cacheOrder(pinned: nil, hasTextLayer: hasText))
+    }
+
+    /// Lecture de départ d'une analyse : la lecture retenue, sinon une nouvelle. Une correction à la main reste donc le texte de
+    /// départ : corriger une autre lecture à côté la ferait passer derrière (relecture R2 de `24dbced1`). Une lecture Apple
+    /// Vision non corrigée cède la place au kit s'il est installé.
+    public func startingPage(documentId: String, url: URL, pageIndex: Int, usesPDFText: Bool) async throws -> OCRPage {
+        let kept = await retained(documentId: documentId, url: url, pageIndex: pageIndex, usesPDFText: usesPDFText)
+        if let kept, kept.hasManualEdits || (kept.engine != OCREngineID.vision && !kept.lines.isEmpty) { return kept }
+        let engine = await Task.detached { Self.resolve(usesPDFText: usesPDFText, url: url, pageIndex: pageIndex) }.value
+        let fresh = try await page(documentId: documentId, url: url, pageIndex: pageIndex, engine: engine)
+        return fresh.lines.isEmpty ? kept ?? fresh : fresh
+    }
+
+    /// Une lecture OCR de la page, de n'importe quel moteur, contient du texte.
+    private func hasReadText(documentId: String, pageIndex: Int) -> Bool {
+        [OCREngineID.ndlocr, OCREngineID.ppocr5, OCREngineID.glmocr, OCREngineID.vision].contains {
+            cached(documentId: documentId, pageIndex: pageIndex, engine: $0)?.lines.isEmpty == false
         }
     }
 
@@ -82,7 +98,20 @@ public actor OCRService {
         else { return nil }
         var fixed = OCRTargetLanguage.forDocument(documentId) == .japanese ? JapaneseOCRText.normalize(page) : page
         fixed.lines = fixed.lines.map { $0.downgradingDuplicateBoxes() }
-        return fixed
+        // Page lue avant que ses corrections mises de côté (cours remplacé) n'y soient remises. Jamais pendant une lecture de
+        // cette page : son résultat écraserait la page corrigée, et la réserve serait déjà vidée.
+        let reading = "\(documentId)#\(pageIndex)#\(engine)#"
+        guard documentsBeingReplaced[documentId] == nil, !running.keys.contains(where: { $0.hasPrefix(reading) }),
+              let stashed = StashedCorrections.applied(to: fixed, documentId: documentId, pageIndex: pageIndex) else { return fixed }
+        do {
+            try database.save(OCRResultRecord(documentId: documentId, pageIndex: pageIndex, engine: engine,
+                                              json: encoder.encode(stashed.page), durationMs: stashed.page.durationMs))
+            stashed.commit()
+            return stashed.page
+        } catch {
+            DiagnosticCenter.shared.emit(.erreur, .fallback("ocr_corrections_ecriture", zone: .ocr, error: error, ref: nil))
+            return fixed // Réserve gardée : nouvel essai à la prochaine lecture du cache.
+        }
     }
 
     public func additionalRotation(documentId: String, pageIndex: Int) -> Int {
@@ -134,11 +163,13 @@ public actor OCRService {
         }
         if let existing = running[key] {
             trace.joined() // E4 L4 : lecture en cours rejointe
+            let outcome = outcomes[key]
             let result = try await wait(for: existing, key: key)
             guard documentsBeingReplaced[documentId] == nil,
                   documentGeneration[documentId, default: 0] == generation,
                   !Task.isCancelled else { throw CancellationError() }
-            return result
+            // Même page que le créateur, corrections remises comprises ; s'il n'a pas encore écrit, la réserve est intacte.
+            return outcome?.page ?? StashedCorrections.applied(to: result, documentId: documentId, pageIndex: pageIndex)?.page ?? result
         }
         guard let implementation = Self.engine(engine) else { throw OCRError.pageUnavailable }
         let process = postProcess
@@ -168,9 +199,11 @@ public actor OCRService {
             return result
         }
         running[key] = task
+        let outcome = Outcome()
+        outcomes[key] = outcome
         trace.launched() // E4 L4 : nouvelle lecture lancée
         // Seulement si la clé désigne encore cette lecture (un appelant arrivé après l'abandon a pu la remplacer).
-        defer { if running[key] == task { running[key] = nil; waiters[key] = nil } }
+        defer { if running[key] == task { running[key] = nil; waiters[key] = nil; outcomes[key] = nil } }
         let result = try await wait(for: task, key: key)
         // La tâche détachée peut terminer même si son appelant a été annulé pendant PageShift : génération et
         // changement de pages en cours protègent l'écriture.
@@ -181,7 +214,13 @@ public actor OCRService {
               !task.isCancelled, running[key] == task else { throw CancellationError() }
         // Une lecture menée à terme est mise en cache même si son créateur est parti (revue T3 Codex) : un coappelant
         // qui l'attendait (analyse du document) l'a reçue, et une lecture abandonnée a déjà levé dans la tâche.
-        let json = try encoder.encode(result)
+        // Corrections d'un cours remplacé : rapprochées, écrites, puis retirées de la réserve sans suspension.
+        let stashed = StashedCorrections.applied(to: result, documentId: documentId, pageIndex: pageIndex)
+        let final = stashed?.page ?? result
+        // Rien trouvé là où une autre lecture a du texte : pas enregistré, sinon la page vide passerait devant ce texte dans le
+        // lecteur, la recherche et l'export, ou écraserait une lecture corrigée (relecture R2 de `2c71f6a0`).
+        if final.lines.isEmpty, hasReadText(documentId: documentId, pageIndex: pageIndex) { return final }
+        let json = try encoder.encode(final)
         do {
             try database.save(OCRResultRecord(documentId: documentId, pageIndex: pageIndex, engine: engine,
                                               json: json, durationMs: result.durationMs))
@@ -190,8 +229,26 @@ public actor OCRService {
             // c'est une annulation, pas une erreur à afficher.
             throw CancellationError()
         }
+        stashed?.commit()
+        outcome.page = final
         guard !Task.isCancelled else { throw CancellationError() }
-        return result
+        return final
+    }
+
+    /// Page enregistrée par le créateur d'une lecture, partagée avec ceux qui l'attendent. Lue et écrite sur l'acteur seulement.
+    private final class Outcome { var page: OCRPage? }
+    private var outcomes: [String: Outcome] = [:]
+
+    /// « Relire avec le kit » sur une page corrigée, une fois la nouvelle lecture enregistrée : les lectures corrigées des autres
+    /// moteurs ne passent plus devant elle. Leur texte reste, seule la marque « corrigé à la main » part.
+    public func releaseCorrections(documentId: String, pageIndex: Int, keeping engine: String, expectedGeneration: UInt64) throws {
+        for other in try database.ocrEngines(documentId: documentId, pageIndex: pageIndex) where other != engine {
+            guard var page = cached(documentId: documentId, pageIndex: pageIndex, engine: other), page.hasManualEdits else { continue }
+            for index in page.lines.indices { page.lines[index].edited = nil }
+            // Date d'origine : l'export prend la lecture la plus récente, qui doit rester celle du kit.
+            let read = try database.ocrResult(documentId: documentId, pageIndex: pageIndex, engine: other)?.createdAt ?? Date()
+            try store(page, documentId: documentId, pageIndex: pageIndex, expectedGeneration: expectedGeneration, createdAt: read)
+        }
     }
 
     /// Génération des index de pages du document : change à chaque ajout ou suppression de pages (`beginPageMutation`).
@@ -206,7 +263,7 @@ public actor OCRService {
     ///     `pageIndex` peut désigner une autre page : l'écriture est refusée (`CancellationError`), sans notification
     ///     (étape 2 de la reconstruction de l'OCR ; revue Codex de d87e048, §2). `nil` : refus seulement pendant le
     ///     changement de pages, comme avant.
-    public func store(_ page: OCRPage, documentId: String, pageIndex: Int, expectedGeneration: UInt64? = nil) throws {
+    public func store(_ page: OCRPage, documentId: String, pageIndex: Int, expectedGeneration: UInt64? = nil, createdAt: Date = Date()) throws {
         guard documentsBeingReplaced[documentId] == nil else { throw CancellationError() }
         if let expectedGeneration, documentGeneration[documentId, default: 0] != expectedGeneration {
             throw CancellationError()
@@ -219,14 +276,15 @@ public actor OCRService {
         let stashed = StashedCorrections.applied(to: normalized, documentId: documentId, pageIndex: pageIndex)
         let final = stashed?.page ?? normalized
         try database.save(OCRResultRecord(documentId: documentId, pageIndex: pageIndex, engine: final.engine,
-                                          json: try encoder.encode(final), durationMs: final.durationMs))
+                                          json: try encoder.encode(final), durationMs: final.durationMs, createdAt: createdAt))
         stashed?.commit()
         NotificationCenter.default.post(name: Self.cacheUpdated, object: nil,
                                         userInfo: ["documentId": documentId, "pageIndex": pageIndex, "engine": normalized.engine])
     }
 
     /// Pages (source) dont le texte OCR contient `query`, avec un extrait autour.
-    /// Un seul résultat par page et par moteur préféré (premier moteur de `engines` qui a la page).
+    /// Un seul résultat par page : version corrigée, sinon premier moteur de `engines` qui a du texte pour la page. Le texte
+    /// du PDF ne compte que corrigé : PDFKit cherche déjà dans l'original, et ses pages rempliraient la liste en double.
     // FDR-6.2 : décode toutes les pages → index FTS5 (GRDB) rempli à l'enregistrement. Voir § 6 étape 6.
     /// `nonisolated` (recette 1.6.4, point 11) : la recherche ne fait plus la queue derrière les lectures OCR en cours de
     /// l'acteur, qui pouvaient la retarder au point que la carte affichait « Aucun résultat ». Elle ne lit que la base
@@ -241,10 +299,12 @@ public actor OCRService {
         for record in records {
             guard let rank = engines.firstIndex(of: record.engine),
                   let stored = try? decoder.decode(OCRPage.self, from: record.json),
-                  let page = stored.readable(atAdditionalRotation: rotations[record.pageIndex] ?? 0)
+                  let page = stored.readable(atAdditionalRotation: rotations[record.pageIndex] ?? 0), !page.lines.isEmpty,
+                  record.engine != OCREngineID.pdfText || page.hasManualEdits
             else { continue }
+            // Version corrigée à la main d'abord, comme à l'écran ; sinon ordre des moteurs.
             if let current = bestByPage[record.pageIndex], let currentRank = engines.firstIndex(of: current.engine),
-               currentRank <= rank { continue }
+               current.hasManualEdits == page.hasManualEdits ? currentRank <= rank : current.hasManualEdits { continue }
             bestByPage[record.pageIndex] = japanese ? JapaneseOCRText.normalize(page) : page
         }
         var results: [(Int, String)] = []

@@ -34,7 +34,7 @@ struct PDFMergeView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 Section {
                     if items.isEmpty {
                         Text("Ajoute au moins deux PDF. Range-les en les faisant glisser : ils seront fusionnés de haut en bas.")
@@ -71,7 +71,7 @@ struct PDFMergeView: View {
                     }
                     .disabled(items.count < 2 || merging)
                     if let result {
-                        Button { showExporter = true } label: { Label("Enregistrer dans Fichiers", systemImage: "folder") }
+                        Button { showExporter = true } label: { Label("Enregistrer ou envoyer le fichier", systemImage: "folder") }
                         Button { importResult(result) } label: {
                             Label(imported ? String(localized: "Importé dans la bibliothèque") : String(localized: "Importer dans Kyōkasho"),
                                   systemImage: imported ? "checkmark.circle" : "books.vertical")
@@ -87,14 +87,14 @@ struct PDFMergeView: View {
             .navigationTitle("Fusionner des PDF")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
-            .sheet(isPresented: $showPicker) {
+            .systemSheet(isPresented: $showPicker) {
                 DocumentPicker { urls in add(urls) }.ignoresSafeArea()
             }
-            .sheet(isPresented: $showExporter) {
-                if let result { DocumentExporter(url: result).ignoresSafeArea() }
+            .appSheet(isPresented: $showExporter, size: .framed) {
+                if let result { ExportWindow(files: [result]) }
             }
-            .confirmationDialog("PDF fusionné (\(totalPages) pages)", isPresented: $showChoice, titleVisibility: .visible) {
-                Button("Enregistrer dans Fichiers") { showExporter = true }
+            .appConfirmation("PDF fusionné (\(totalPages) pages)", isPresented: $showChoice) {
+                Button("Enregistrer ou envoyer le fichier") { showExporter = true }
                 Button("Importer dans Kyōkasho") { if let result { importResult(result) } }
                 Button("Plus tard", role: .cancel) {}
             }
@@ -181,15 +181,4 @@ struct PDFMergeView: View {
             model.importFiles([copy], cleanUp: true, openWhenSingle: false)
         }
     }
-}
-
-/// « Enregistrer dans Fichiers » : sélecteur d'emplacement d'iOS (copie du fichier).
-struct DocumentExporter: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        UIDocumentPickerViewController(forExporting: [url], asCopy: true)
-    }
-
-    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
 }

@@ -34,6 +34,12 @@ targets:
         excludes:
           - "Config/Local.xcconfig"
           - "Config/Secrets.plist"
+          - "Themes"
+      # Images et films des thèmes, copiés tels quels (dossier absent d'une copie publique du code).
+      - path: App/Themes
+        type: folder
+        buildPhase: resources
+        optional: true
     dependencies:
       - package: KyokashoKit
         product: ReaderCore
@@ -49,6 +55,10 @@ targets:
         product: ONNXOCRKit
       - package: KyokashoKit
         product: MorphologyKit
+      - package: KyokashoKit
+        product: GrammarKit
+      - package: KyokashoKit
+        product: StudyKit
       - package: GLMOCRKit
         product: GLMOCRKit
       - sdk: PDFKit.framework
@@ -61,8 +71,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fr.noxygen59.kyokasho
         PRODUCT_NAME: Kyokasho
-        MARKETING_VERSION: "1.6.8"
-        CURRENT_PROJECT_VERSION: "129"
+        MARKETING_VERSION: "1.9.0"
+        CURRENT_PROJECT_VERSION: "148"
         INFOPLIST_FILE: App/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIconNavy AppIconJade AppIconCharcoal"

@@ -74,7 +74,8 @@ final class EnergyMeter {
     private func loadedModels(_ status: AIModelStatus) -> String {
         guard let loaded = status.loaded else { return "" }
         let specs: [(ModelSpec, String)] = [(.ovisocr2, "OvisOCR2"), (.glmocr, "GLM-OCR"),
-                                            (.qwen3vl4b, "Qwen3-VL"), (.qwen35chat4b, "Qwen3.5")]
+                                            (.qwen35chat4b, "Qwen3.5"), (.hymt3, "Hy-MT3"),
+                                            (.ovisocr3, "OvisOCR3"), (.paddleocrvl, "PaddleOCR-VL")]
             // Modèles importés (PLAN-MODLOC-001, E3) : jamais nommés dans le relevé (PLAN-DIAG-001, DEC-01).
             + LocalModels.specs().map { ($0, "modèle importé") }
         return specs.filter { ModelStore.shared.directory($0.0) == loaded }.map(\.1).joined(separator: "+")
@@ -155,7 +156,7 @@ struct EnergySummaryView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 if Diagnostics.filesReady { DiagnosticExportButton() }
                 if let report {
                     if report.activities.isEmpty {

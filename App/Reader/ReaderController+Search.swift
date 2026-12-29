@@ -9,6 +9,13 @@ import PencilKit
 import ReaderCore
 import UIKit
 
+/// Pages que « Lire tout le document » n'a pas pu lire, par livre, jusqu'à la prochaine relance.
+@MainActor
+final class DocumentReadFailures: ObservableObject {
+    static let shared = DocumentReadFailures()
+    @Published var pages: [String: Int] = [:]
+}
+
 /// `ReaderController` : recherche, image de la page pour l'IA.
 extension ReaderController {
     // MARK: Recherche
@@ -45,7 +52,8 @@ extension ReaderController {
     }
 
     /// Moteurs fouillés par la recherche, dans son ordre de préférence (repris par le surlignage bref).
-    static let searchEngines = [OCREngineID.glmocr, OCREngineID.ndlocr, OCREngineID.ppocr5, OCREngineID.vision]
+    /// Le texte du PDF n'y compte que corrigé à la main (`OCRService.search`) : sinon, PDFKit le trouve déjà.
+    static let searchEngines = [OCREngineID.glmocr, OCREngineID.ndlocr, OCREngineID.ppocr5, OCREngineID.vision, OCREngineID.pdfText]
 
     func search(_ query: String) {
         guard document.capabilities.textAnalysis, let pdf else { return }
@@ -97,18 +105,13 @@ extension ReaderController {
     /// extrait, sauf `skipping` (déjà trouvées dans l'OCR). Mêmes règles de comparaison que la recherche OCR.
     nonisolated static func aiTextHits(_ query: String, documentId: String, pageCount: Int,
                                        skipping: Set<Int>) -> [(page: Int, context: String)] {
-        // Seulement les pages qui ont une lecture IA ou une correction (un seul parcours du dossier, pas une ouverture
-        // de fichier par page).
-        let folder = DocumentAITextStore.folder.appendingPathComponent(documentId, isDirectory: true)
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        let readers = [ModelSpec.ovisocr2.id, DocumentAITextStore.correctedReader]
-        let pages = Set(names.compactMap { name -> Int? in
-            guard name.hasSuffix(".md"), let dash = name.lastIndex(of: "-"),
-                  readers.contains(String(name[..<dash])) else { return nil }
-            return Int(name[name.index(after: dash)...].dropLast(3))
-        })
         var results: [(Int, String)] = []
-        for page in pages.sorted() where page < pageCount && !skipping.contains(page) {
+        let pages: [Int]
+        do { pages = try DocumentAITextStore.readPages(documentId: documentId) } catch {
+            Diagnostics.failure("lectures_ia_liste", zone: .lecteur, error: error, documentId: documentId, once: true)
+            return []
+        }
+        for page in pages where page < pageCount && !skipping.contains(page) {
             guard let text = DocumentAITextStore.read(documentId: documentId, reader: ModelSpec.ovisocr2.id, page: page),
                   let range = text.range(of: query, options: [.caseInsensitive, .widthInsensitive, .diacriticInsensitive])
             else { continue }
@@ -125,19 +128,26 @@ extension ReaderController {
         let url = fileURL
         let documentId = document.id
         let count = document.pageCount
-        let choice = settings.ocrEngine
+        let usesPDFText = settings.usesPDFText
         let service = model.ocr
         documentOCRProgress = (0, count)
+        DocumentReadFailures.shared.pages[documentId] = nil
         documentOCRTask = Task { [weak self] in
+            var failures = ReadFailureCount()
             for page in 0..<count {
                 if Task.isCancelled { break }
-                let engine = await Task.detached(priority: .utility) {
-                    OCRService.resolve(choice, url: url, pageIndex: page)
-                }.value
-                _ = try? await service.page(documentId: documentId, url: url, pageIndex: page, engine: engine)
+                // Page corrigée ou déjà lue : gardée. Une lecture brute à côté passerait devant elle à l'export et en recherche.
+                do {
+                    _ = try await service.startingPage(documentId: documentId, url: url, pageIndex: page, usesPDFText: usesPDFText)
+                } catch {
+                    // Déjà au journal, une ligne par page (`OCRPageJourney`).
+                    failures.add(error, stopped: Task.isCancelled)
+                }
                 await MainActor.run { self?.documentOCRProgress = (page + 1, count) }
             }
+            let failed = failures.pages
             await MainActor.run {
+                if !Task.isCancelled, failed > 0 { DocumentReadFailures.shared.pages[documentId] = failed }
                 self?.documentOCRProgress = nil
                 self?.documentOCRTask = nil
                 // G2 : lecteur fermé ou lecture annulée, rien à relancer.
@@ -174,23 +184,23 @@ extension ReaderController {
     /// Page scannée : le mot est retrouvé dans l'OCR en cache et surligné par une annotation **temporaire** (dans le
     /// repère de la page, elle suit le zoom et le défilement), retirée après 2 s, au résultat suivant ou à la fermeture.
     /// Rien n'est enregistré : ni dans les surlignages de l'utilisateur, ni dans le fichier.
-    /// Contre-revues Codex : moteurs essayés **dans l'ordre de la recherche** (`OCRService.search` garde le premier qui
-    /// a la page : même texte, même première occurrence que l'extrait) ; lecture du cache par le service, **sans** tenir
+    /// Contre-revues Codex : moteurs essayés **dans l'ordre de la recherche** (`OCRService.search` garde la version
+    /// corrigée, sinon le premier qui a du texte : même texte, même première occurrence que l'extrait) ; lecture du cache par le service, **sans** tenir
     /// le lecteur ; page coupée : chaque morceau va sur la moitié qu'il touche ; jamais de déplacement de la vue.
     private func flashOCRMatch(source: Int, query: String) {
         guard !query.isEmpty else { return }
         let service = model.ocr, documentId = document.id
         let engines = Self.searchEngines
         searchFlashTask = Task { @MainActor [weak self] in
-            var groups: [[NormBox]] = []
+            // Même choix que `OCRService.search` : version corrigée, sinon premier moteur qui a du texte.
+            var chosen: OCRPage?
             for engine in engines {
                 guard !Task.isCancelled else { return }
-                if let page = await service.cached(documentId: documentId, pageIndex: source, engine: engine) {
-                    // Premier moteur qui a la page, comme la recherche : on s'arrête là, trouvé ou non.
-                    groups = page.matchBoxes(of: query)
-                    break
-                }
+                guard let page = await service.cached(documentId: documentId, pageIndex: source, engine: engine), !page.lines.isEmpty else { continue }
+                if OCRSelectionPolicy.isCorrected(page) { chosen = page; break }
+                if chosen == nil, engine != OCREngineID.pdfText { chosen = page }
             }
+            let groups = chosen?.matchBoxes(of: query) ?? []
             guard !Task.isCancelled, !groups.isEmpty, let self, let frame = self.pageFrame(ofSource: source),
                   let pdf = self.pdf else { return }
             let rects = groups.compactMap { group in

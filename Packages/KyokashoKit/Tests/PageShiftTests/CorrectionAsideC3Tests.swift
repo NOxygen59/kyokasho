@@ -64,6 +64,12 @@ extension PageShiftRecoveryTests {
             XCTAssertEqual(pending.map { $0.entry }, [KeptCorrection(original: "相対湿度", corrected: "相対湿度計")])
             XCTAssertFalse(FileManager.default.fileExists(atPath: correctionsFolder(root, doc.id).path),
                            "le dossier porte l'identifiant du document relu ensuite, pas l'ancien")
+            XCTAssertEqual(BookChats.moves.last, [doc.id, plan.newDocumentId], "les conversations suivent le livre")
+            // Paquet importé par-dessus : le livre reste, ses corrections en attente aussi. Livre supprimé : elles partent.
+            PageShift.removeCopies(documentId: plan.newDocumentId, keepingCorrections: true)
+            XCTAssertEqual(CorrectionAsideStore.shared.pendingCorrections(documentId: plan.newDocumentId, pageIndex: 0, engine: "vision").count, 1)
+            PageShift.removeCopies(documentId: plan.newDocumentId)
+            XCTAssertEqual(CorrectionAsideStore.shared.pendingCorrections(documentId: plan.newDocumentId, pageIndex: 0, engine: "vision").count, 0)
         }
     }
 

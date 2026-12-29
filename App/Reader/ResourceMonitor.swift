@@ -21,6 +21,8 @@ final class ResourceMonitor: ObservableObject {
         let cpu: Double
         let ramMB: Double
         let fps: Double
+        /// Part du fil de l'interface, pour la liste « qui prend quoi » (PLAN-MONITEUR-LISTE-001).
+        var mainCPU: Double = 0
     }
 
     enum Metric: String, CaseIterable, Identifiable {
@@ -29,6 +31,21 @@ final class ResourceMonitor: ObservableObject {
         var title: String { self == .cpu ? "CPU" : self == .ram ? "RAM" : "FPS" }
         var unit: String { self == .cpu ? "%" : self == .ram ? String(localized: "Mo") : "i/s" }
         func value(_ s: Sample) -> Double { self == .cpu ? s.cpu : self == .ram ? s.ramMB : s.fps }
+        func text(_ s: Sample) -> String {
+            switch self {
+            case .cpu: return String(format: "%.0f %%", s.cpu)
+            case .ram: return String(format: String(localized: "%.0f Mo"), s.ramMB)
+            case .fps: return String(format: "%.0f", s.fps)
+            }
+        }
+        /// Gabarit de largeur : le CPU ne dépasse jamais 1000 % (8 cœurs), la RAM 9999 Mo (iPad de 8 Go), le FPS 999.
+        var widestValue: String {
+            switch self {
+            case .cpu: return String(format: "%.0f %%", 1000.0)
+            case .ram: return String(format: String(localized: "%.0f Mo"), 9999.0)
+            case .fps: return "999"
+            }
+        }
     }
 
     @Published private(set) var samples: [Sample] = []
@@ -82,7 +99,7 @@ final class ResourceMonitor: ObservableObject {
         // `sample` tourne sur le fil principal : son propre fil est celui de l'interface.
         let cpu = Self.cpuUsage(mainThread: pthread_mach_thread_np(pthread_self()))
         let ram = Diagnostics.footprintMB()
-        samples.append(Sample(id: counter, cpu: cpu.total, ramMB: ram, fps: fps))
+        samples.append(Sample(id: counter, cpu: cpu.total, ramMB: ram, fps: fps, mainCPU: cpu.main))
         if samples.count > 90 { samples.removeFirst(samples.count - 90) }
         activities = ActivityCenter.shared.snapshot()
         record(cpu: cpu, ram: ram, fps: fps)
@@ -156,10 +173,24 @@ struct ResourceMonitorPanel: View {
     var embedded = false
     /// Accueil seulement : la liste des activités, relevée tant que le panneau reste déplié.
     var showsActivities = false
-    @ObservedObject private var monitor = ResourceMonitor.shared
+    /// Colonne étroite de l'accueil illustré : une valeur par ligne.
+    var stacked = false
+    /// Posé sur l'image d'un accueil : replié, une ligne ; déplié, une petite courbe puis une valeur par ligne.
+    var onArt = false
+    /// Hauteur au-delà de laquelle la liste des activités défile, pour ne pas couvrir les commandes sous le panneau.
+    var activitiesHeight: CGFloat?
+    /// Lecteur : la liste garde toujours cette hauteur et défile dedans, pour que le panneau déplié ne grandisse pas
+    /// quand des lignes apparaissent (NOxygen59, 18/12/2026 : « une liste déroulante dans la liste déroulante »).
+    var fixedActivitiesHeight = false
+    /// Jamais observé ici : le panneau, donc tout l'accueil autour, se recalculait à chaque relevé (140 ms par seconde, app au
+    /// repos, 29/12/2026). Seuls `MonitorValue` et `MonitorChart`, posés dans un cadre qui ne change pas, suivent les mesures.
+    private let monitor = ResourceMonitor.shared
     @AppStorage(ResourceMonitor.shownKey) private var shown = false
     @AppStorage("monitor.detailed") private var detailed = false
+    /// La liste « qui prend quoi » se replie seule, graphique gardé (NOxygen59, 18/12/2026). Choix gardé.
+    @AppStorage("monitor.listShown") private var listShown = true
     @AppStorage("monitor.metric") private var metric = ResourceMonitor.Metric.cpu
+    @State private var listHeight: CGFloat = 32
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Lu pour être redessiné quand la palette change (voir `EnvironmentValues.themeRevision`) : sans cela, le texte
@@ -168,10 +199,33 @@ struct ResourceMonitorPanel: View {
     var body: some View {
         let _ = themeRevision
         VStack(alignment: .leading, spacing: 6) {
-            if detailed && !expandsDown { chart }
-            header
-            if detailed && expandsDown { chart }
-            if detailed && showsActivities { MonitorActivityList().transition(unfoldTransition) }
+            if onArt {
+                artPanel
+            } else {
+                if detailed && !expandsDown { chart }
+                header
+                if detailed && expandsDown { chart }
+            }
+            if detailed && showsActivities {
+                Button { listShown.toggle() } label: {
+                    Label { Text("Détail") } icon: { Image(systemName: listShown ? "chevron.down" : "chevron.right") }
+                        .font(Atelier.font(11, weight: .semibold)).foregroundStyle(Atelier.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(listShown ? Text("Replier le détail") : Text("Déplier le détail"))
+            }
+            if detailed && showsActivities && listShown {
+                if let activitiesHeight {
+                    ScrollView { MonitorActivityList().background(GeometryReader { list in
+                        Color.clear.onAppear { listHeight = list.size.height }.onChange(of: list.size.height) { listHeight = $0 }
+                    }) }
+                    .frame(height: fixedActivitiesHeight ? activitiesHeight : min(listHeight, activitiesHeight)).padding(.trailing, 8).padding(.bottom, 4)
+                    .transition(unfoldTransition)
+                } else {
+                    MonitorActivityList().transition(unfoldTransition)
+                }
+            }
         }
         .font(.system(size: 11, weight: .semibold, design: .monospaced))
         .foregroundStyle(Atelier.textPrimary)
@@ -196,36 +250,77 @@ struct ResourceMonitorPanel: View {
 
     @ViewBuilder
     private var header: some View {
-        if valuesOnOwnRow {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Image(systemName: "gauge.with.dots.needle.33percent").foregroundStyle(Atelier.Tint.read)
-                    Spacer(minLength: 4)
+        if stacked {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 0) {
+                    MonitorLogo().font(Atelier.font(16, weight: .semibold))
+                    Spacer(minLength: 0)
                     headerButtons
                 }
-                .buttonStyle(.plain)
-                HStack(spacing: 4) { values(stretched: true) }
-            }
-        } else {
-            HStack(spacing: 8) {
-                Image(systemName: "gauge.with.dots.needle.33percent").foregroundStyle(Atelier.Tint.read)
-                values(stretched: false)
-                if fillsWidth { Spacer(minLength: 4) }
-                headerButtons
+                VStack(spacing: 8) { values(stretched: true) }
+                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                    .padding(.bottom, 6)
             }
             .buttonStyle(.plain)
+        } else if valuesOnOwnRow {
+            twoRows
+        } else if fillsWidth && showsActivities {
+            // Accueil en Slide Over : une seule ligne y était plus large que la fenêtre et poussait tout l'accueil.
+            ViewThatFits(in: .horizontal) { oneRow; twoRows }
+        } else {
+            oneRow
         }
     }
 
     @ViewBuilder
-    private func values(stretched: Bool) -> some View {
-        if let s = monitor.last {
-            value(.cpu, String(format: "%.0f %%", s.cpu), stretched: stretched)
-            value(.ram, String(format: String(localized: "%.0f Mo"), s.ramMB), stretched: stretched)
-            value(.fps, String(format: "%.0f", s.fps), stretched: stretched)
-        } else {
-            Text("Mesure…").foregroundStyle(Atelier.textTertiary)
+    private var artPanel: some View {
+        HStack(spacing: 7) {
+            MonitorLogo()
+            if detailed { Text("Moniteur").font(Atelier.font(13, weight: .bold)) } else { values(stretched: false) }
+            Spacer(minLength: 0)
+            headerButtons
         }
+        .buttonStyle(.plain)
+        if detailed {
+            MonitorChart { s in
+                AreaMark(x: .value("t", s.id), y: .value(metric.title, metric.value(s))).foregroundStyle(Atelier.Tint.read.opacity(0.3))
+                LineMark(x: .value("t", s.id), y: .value(metric.title, metric.value(s))).foregroundStyle(Atelier.Tint.read)
+            }
+            .chartYAxis { AxisMarks { _ in AxisGridLine() } }
+            .frame(height: 48).padding(.trailing, 8)
+            .accessibilityLabel("\(metric.title), 90 dernières secondes")
+            .transition(unfoldTransition)
+            VStack(spacing: 2) { values(stretched: true) }.font(.system(size: 13, weight: .semibold, design: .monospaced))
+                .buttonStyle(.plain).padding(.trailing, 8).padding(.bottom, 4)
+                .transition(unfoldTransition)
+        }
+    }
+
+    private var twoRows: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                MonitorLogo()
+                Spacer(minLength: 4)
+                headerButtons
+            }
+            .buttonStyle(.plain)
+            HStack(spacing: 4) { values(stretched: true) }
+        }
+    }
+
+    private var oneRow: some View {
+        HStack(spacing: 8) {
+            MonitorLogo()
+            values(stretched: false)
+            if fillsWidth { Spacer(minLength: 4) }
+            headerButtons
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func values(stretched: Bool) -> some View {
+        ForEach(ResourceMonitor.Metric.allCases) { value($0, stretched: stretched) }
     }
 
     @ViewBuilder
@@ -234,7 +329,7 @@ struct ResourceMonitorPanel: View {
         Button { detailed.toggle() } label: {
             Image(systemName: "chevron.down")
                 .font(Atelier.font(14, weight: .bold))
-                .rotationEffect(.degrees((detailed ? 180 : 0) + (expandsDown ? 0 : 180)))
+                .rotationEffect(.degrees((detailed ? 180 : 0) + (expandsDown || onArt ? 0 : 180)))
                 .frame(width: 40, height: 32)
                 .contentShape(Rectangle())
         }
@@ -250,15 +345,15 @@ struct ResourceMonitorPanel: View {
     }
 
     private var chart: some View {
-        Chart(monitor.samples) { s in
+        MonitorChart { s in
             LineMark(x: .value("t", s.id), y: .value(metric.title, metric.value(s)))
                 .foregroundStyle(Atelier.Tint.read)
                 .interpolationMethod(.monotone)
             AreaMark(x: .value("t", s.id), y: .value(metric.title, metric.value(s)))
                 .foregroundStyle(Atelier.Tint.read.opacity(0.3))
         }
-        .chartXAxis(.hidden)
         .chartYAxis { AxisMarks(position: .leading) { _ in AxisGridLine(); AxisValueLabel() } }
+        .padding(.top, 8) // le chiffre du haut dépasse du graphique : le fondu le coupait en deux
         .frame(width: fillsWidth ? nil : 260, height: 110)
         .frame(maxWidth: fillsWidth ? .infinity : nil)
         // Seul le graphique est atténué : 50 %, avec un fondu vers son bord extérieur.
@@ -284,13 +379,16 @@ struct ResourceMonitorPanel: View {
 
     /// Valeur de l'en-tête ; en mode détaillé, la toucher choisit la courbe affichée (mesure choisie mise en avant).
     @ViewBuilder
-    private func value(_ m: ResourceMonitor.Metric, _ text: String, stretched: Bool = false) -> some View {
+    private func value(_ m: ResourceMonitor.Metric, stretched: Bool = false) -> some View {
         let label = HStack(spacing: 3) {
             Text(m.title).foregroundStyle(detailed && metric == m ? Atelier.Tint.read : Atelier.textTertiary)
-            Text(text)
+            if stacked || (onArt && detailed) { Spacer(minLength: 4) }
+            // Largeur fixe, celle de la plus grande valeur possible (police à chasse fixe) : la barre du lecteur ne
+            // bouge plus de gauche à droite quand les chiffres changent (demande de NOxygen59, 08/12/2026).
+            Text(m.widestValue).hidden().overlay(alignment: .trailing) { MonitorValue(metric: m) }
         }
         .lineLimit(1)
-        .fixedSize()
+        .fixedSize(horizontal: !stacked && !(onArt && detailed), vertical: true)
         if detailed {
             Button { metric = m } label: {
                 label.padding(.horizontal, 5).padding(.vertical, 2)
@@ -302,6 +400,28 @@ struct ResourceMonitorPanel: View {
         } else {
             label
         }
+    }
+}
+
+/// Chiffre du moniteur, seul à changer chaque seconde. Avant la première mesure, un tiret.
+private struct MonitorValue: View {
+    let metric: ResourceMonitor.Metric
+    @ObservedObject private var monitor = ResourceMonitor.shared
+
+    var body: some View { Text(monitor.last.map(metric.text) ?? "–") }
+}
+
+/// Courbe du moniteur : `Color.clear` donne la place, la courbe se dessine par-dessus sans rien demander à la page.
+private struct MonitorChart<Marks: ChartContent>: View {
+    @ChartContentBuilder let marks: (ResourceMonitor.Sample) -> Marks
+
+    var body: some View { Color.clear.overlay { Live(marks: marks) } }
+
+    private struct Live: View {
+        let marks: (ResourceMonitor.Sample) -> Marks
+        @ObservedObject private var monitor = ResourceMonitor.shared
+
+        var body: some View { Chart(monitor.samples, content: marks).chartXAxis(.hidden) }
     }
 }
 
@@ -351,26 +471,18 @@ private struct MonitorActivityList: View {
     @Environment(\.themeRevision) private var themeRevision
     var body: some View {
         let _ = themeRevision
+        let lines = breakdown
         VStack(alignment: .leading, spacing: 4) {
-            if monitor.activities.isEmpty && tasks.jobs.isEmpty && modelName == nil {
+            if lines.allSatisfy(\.isRest) {
                 Text("Aucune tâche coûteuse en cours").foregroundStyle(Atelier.textSecondary)
             }
-            ForEach(monitor.activities, id: \.kind) { row in
-                line(ActivityCenter.Kind(rawValue: row.kind)?.title ?? row.kind, detail: row.detail, value: value(row))
-            }
-            ForEach(tasks.jobs) { job in
-                line(job.title, detail: job.activity, value: job.progress.map { "\($0.done)/\($0.total)" } ?? String(localized: "en cours"))
-            }
-            if let modelName {
-                line(String(localized: "Modèle IA chargé"), detail: modelName,
-                     value: modelMB.map { String(localized: "compteur MLX \($0) Mo") } ?? String(localized: "chargé"))
-            }
-            if cacheMB > 0 {
-                line(String(localized: "Images de pages gardées"), detail: nil, value: String(localized: "\(cacheMB) Mo estimés"))
+            ForEach(lines, id: \.title) { row in
+                // Sans chiffre, le détail sert de valeur : pas de doublon sous le titre.
+                line(row.title, detail: row.cpu == nil && row.memoryMB == nil ? nil : row.detail, value: value(row))
             }
             if let last = monitor.last {
                 // Le compteur MLX est partagé, et compte autrement que l'empreinte : rien n'en est soustrait (contre-revue de ff60a3a).
-                line(String(localized: "Empreinte totale de l'app"), detail: nil, value: String(localized: "\(Int(last.ramMB)) Mo"))
+                line("phys_footprint (total)", detail: nil, value: String(localized: "\(Int(last.ramMB)) Mo"))
             }
         }
         .font(Atelier.font(11))
@@ -379,9 +491,40 @@ private struct MonitorActivityList: View {
         .onChange(of: monitor.last?.id) { _ in refresh() }
     }
 
-    private func value(_ row: ActivityLedger.Row) -> String {
-        if let seconds = row.cpuSeconds { return String(format: String(localized: "%.2f s de calcul finies"), seconds) }
-        return String(localized: "\(Int(row.busyShare * 100)) % du temps")
+    /// Qui prend quoi (PLAN-MONITEUR-LISTE-001), sous les noms techniques (demande de NOxygen59, 18/12/2026).
+    /// CPU en % : seulement le fil principal, mesuré au même instant que le total. Les travaux du registre (`kyo.<type>`)
+    /// ne donnent leur temps processeur qu'à la fin : affiché en secondes finies, jamais converti en % (revue Codex :
+    /// 3 s finies d'un coup faisaient 300 %). Mémoire : compteur MLX (toute l'IA ensemble) et caches d'images estimés.
+    /// Le reste est la différence avec le total, jamais négative ; sa mémoire n'est qu'approchée (compteurs différents).
+    private var breakdown: [MonitorBreakdown.Line] {
+        guard let last = monitor.last else { return [] }
+        var usages = monitor.activities.map { row in
+            MonitorBreakdown.Usage(
+                title: "kyo.\(row.kind)",
+                detail: row.cpuSeconds.map { String(format: String(localized: "%.2f s de calcul finies"), $0) }
+                    ?? String(localized: "\(Int(row.busyShare * 100)) % du temps"))
+        }
+        usages.append(.init(title: "main thread (UI)", cpu: last.mainCPU))
+        // Numérotées : deux tâches de même titre ne fusionnent pas (relecture finale Codex, 1.8.2).
+        for (n, job) in tasks.jobs.enumerated() {
+            usages.append(.init(title: "AITaskCenter #\(n + 1) · \(job.title)",
+                                detail: job.progress.map { "\($0.done)/\($0.total)" } ?? job.activity))
+        }
+        if let modelName {
+            usages.append(.init(title: "MLX GPU active", detail: modelName, memoryMB: modelMB))
+        }
+        if cacheMB > 0 {
+            usages.append(.init(title: "ToneCache + ScanSharpening", memoryMB: cacheMB, memoryEstimated: true))
+        }
+        return MonitorBreakdown.lines(usages, totalCPU: last.cpu, footprintMB: Int(last.ramMB),
+                                      restTitle: String(localized: "phys_footprint − attribué"))
+    }
+
+    private func value(_ row: MonitorBreakdown.Line) -> String {
+        var parts: [String] = []
+        if let cpu = row.cpu { parts.append(String(format: "%.0f %%", cpu)) }
+        if let mb = row.memoryMB { parts.append(row.memoryEstimated ? String(localized: "≈ \(mb) Mo") : String(localized: "\(mb) Mo")) }
+        return parts.isEmpty ? (row.detail ?? String(localized: "en cours")) : parts.joined(separator: "  ")
     }
 
     private func refresh() {
@@ -401,6 +544,50 @@ private struct MonitorActivityList: View {
             }
             Spacer(minLength: 4)
             Text(ui: value).foregroundStyle(Atelier.textSecondary).lineLimit(1)
+        }
+    }
+}
+
+/// Logo du moniteur : un clic ouvre une petite fenêtre qui dit ce que veut dire chaque nom de la liste (NOxygen59,
+/// 18/12/2026). Elle se ferme dès que le pointeur (souris, trackpad) en sort, ou d'un toucher ailleurs.
+private struct MonitorLogo: View {
+    @State private var open = false
+
+    /// Noms techniques du moniteur et leur sens. Nom et sens sont des clés du catalogue, lues telles quelles (sans
+    /// format : le « % » du texte n'est pas un paramètre) ; un nom sans traduction reste tel quel.
+    static let glossary: [(name: String, meaning: String)] = [
+        ("CPU", "Somme des fils de l'app. 100 % = un cœur plein ; 8 cœurs, donc 800 % au plus."),
+        ("RAM · phys_footprint", "Mémoire comptée par iPadOS pour l'app. C'est elle qui fait fermer l'app si elle dépasse la limite."),
+        ("FPS", "Images affichées par seconde (60 ou 120 au plus). Plus bas : l'écran saccade."),
+        ("main thread (UI)", "Fil principal : dessine l'interface et reçoit les gestes. Chargé, l'app répond mal."),
+        ("kyo.<travail>", "Travail de fond de Kyōkasho : pageRender (dessin des pages), pageText (texte), tone (teinte), sharpening (nettoyage des scans), furigana, ocr, thumbnails (miniatures), analysis, aiReading (lecture IA). En secondes de calcul finies, ou en % du temps actif."),
+        ("AITaskCenter", "Tâches IA en file (lecture de page, traduction), avec leur avancement."),
+        ("MLX GPU active", "Mémoire occupée par l'IA locale (MLX), tous modèles ensemble : iPadOS ne la sépare pas par modèle."),
+        ("ToneCache + ScanSharpening", "Images de pages gardées en mémoire (teinte, nettoyage des scans). Estimation, d'où ≈."),
+        ("phys_footprint − attribué", "Ce qui reste du total sans propriétaire connu : PDFKit, système, interface… Approché, d'où ≈."),
+    ]
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            Image(systemName: "gauge.medium").foregroundStyle(Atelier.Tint.read).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Ce que veulent dire les noms du moniteur"))
+        .appPopover(isPresented: $open) {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Self.glossary, id: \.name) { entry in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: Bundle.main.localizedString(forKey: entry.name, value: nil, table: nil)).font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        Text(verbatim: Bundle.main.localizedString(forKey: entry.meaning, value: nil, table: nil))
+                            .font(Atelier.font(12)).foregroundStyle(Atelier.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .padding(14)
+            .frame(width: 340)
+            // Le pointeur quitte la fenêtre : elle disparaît (rien ne se passe tant qu'il n'y est pas entré).
+            .onHover { inside in if !inside { open = false } }
         }
     }
 }

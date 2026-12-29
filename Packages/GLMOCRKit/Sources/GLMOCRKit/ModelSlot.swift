@@ -4,6 +4,14 @@
 import Foundation
 import OCRKit
 
+/// L'IA locale ne peut pas démarrer maintenant : texte à montrer tel quel, avec ce que l'utilisateur peut faire.
+public struct LocalAINotReady: LocalizedError {
+    public let errorDescription: String?
+    static var busy: Self {
+        Self(errorDescription: String(localized: "L'IA locale est déjà occupée (lecture, analyse ou discussion). Réessaie quand elle aura fini.", bundle: .main))
+    }
+}
+
 /// État et décisions du modèle MLX gardé (PLAN-DIAG-001 E4, lot L11, `E4-L11-CONTRAT.md` § 2) : **l'acteur** qui
 /// remplace l'ancien acteur `GLMModel`, déplacé à l'identique, sans MLX. Les effets MLX lui sont injectés par la façade
 /// `GLMModel` ; les tests passent par ce même code avec des effets factices.
@@ -93,6 +101,17 @@ actor ModelSlot<Container: Sendable> {
             release()
             throw error
         }
+    }
+
+    /// Comme `acquire`, mais refuse au lieu de remplacer un modèle en service (traduction d'un mot pendant une analyse).
+    func acquireIfFree(directory: URL) async throws -> Container {
+        try requireFree(for: directory)
+        return try await acquire(directory: directory, extraEOSTokens: [])
+    }
+
+    /// Lève si un autre modèle travaille ou se charge ; le même modèle se partage.
+    func requireFree(for directory: URL) throws {
+        guard users == 0 && loading == nil || (loading?.dir ?? loaded?.0) == directory else { throw LocalAINotReady.busy }
     }
 
     func release() {

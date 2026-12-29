@@ -28,6 +28,26 @@ FROZEN_CALLERS = {
     "App/KyokashoApp.swift": "e5864c26a9c03d7c1ab41918de685480c4de49e9b303f959f957c771e72b36a2",
     "App/AppModel.swift": "60d9b614161e1194f2941c7537ee9e2ebfa8eb45072f8c06b65e4fa4bb6330c2",
 }
+# Fenêtres dessinées par l'app (demande de NOxygen59 du 29/12/2026, maquette acceptée le même jour) : seuls ces mots ont
+# changé. Remis à l'ancien nom, chaque fichier doit retrouver l'empreinte de la base.
+WINDOW_NAMES = (
+    ("                .appScreenRoot()\n", ""), ("            .groupLook(margin: 20)\n", ""), (".groupLook(margin: 20)", ""),
+    ('.appConfirmation("Mettre ce journal de côté ?", isPresented: $confirmingAside) {',
+     '.confirmationDialog("Mettre ce journal de côté ?", isPresented: $confirmingAside,\n'
+     '                                            titleVisibility: .visible) {'),
+    (".appAlert(", ".alert("), (".systemSheet(", ".sheet("), (".appDismissDisabled(", ".interactiveDismissDisabled("),
+)
+# Vitesse (accord de NOxygen59 du 29/12/2026, « et oui tu peux modifier ») : `AppModel` n'annonce que ce qui change. Même principe.
+QUIET_ANNOUNCES = (
+    ("                // Cette liste arrive à chaque page tournée (position enregistrée) : n'annoncer que ce qui change, sinon l'accueil, caché\n"
+     "                // derrière le livre, se redessine en entier (mesuré le 29/12/2026).\n"
+     "                let trashed = all.filter { self.trash.contains($0.id) }\n"
+     "                if trashed != self.trashedDocuments { self.trashedDocuments = trashed }\n",
+     "                self.trashedDocuments = all.filter { self.trash.contains($0.id) }\n"),
+    ("                var tabs = self.tabs\n                tabs.keep(only: Set(list.map(\\.id)))\n"
+     "                if tabs != self.tabs { self.tabs = tabs }\n",
+     "                self.tabs.keep(only: Set(list.map(\\.id)))\n"),
+)
 BASE_PAGESHIFT = "5e0d6d20494c2b0e46bc6ed62a57c66803f6efb39d5dde2cfc83473c9c570219"
 BASE_PENDING = "9458526ebb0234b48262b6658bfa6a8805b402f1b9f015ba0c77ec48cef0bc0b"
 
@@ -54,12 +74,15 @@ BASE_FUNCTION = {"    private static func shift(": "    private static func run(
 # Git, donc aussi sur l'archive des mutants de test. Un retour anticipé, un appel ajouté ou déplacé change l'empreinte.
 REGIONS = {
     PAGESHIFT: {
-        "    static func withDriveReplacement<T>(": "6e894a7ae33e78441918be5627e1276c78f670448363c02ce9affe74abe35f45",
+        # Données fragiles 17/12, 3239aab : cible Drive, empreinte à la reprise, cartes hors pagination (écarts ci-dessous).
+        "    static func withDriveReplacement<T>(": "66514d715119e5ea228455df2b3a0f25068b640daa1a3416a453d8114f163011",
         "    private static func complete(": "8f0f83735b00f01c345cf3598f9ce0c99a6c87e892d713512deb56ce76f32f02",
         "    private static func installFiles(": "18dcf111b00e80ae0283b1c2ceac94c320fbce574e89a07652f4fdada198f7ae",
-        "    private static func completeReplacement(": "09c0ff27abf67ebcec9b0c298aa80598e1a3531de73b588cf508894c9c310668",
+        "    private static func completeReplacement(": "a6b0c2f92d6235840f6b7975a84236d65904742e48fef0b765176f07d678006d",
         "    static func reconcile(": "887082029e5073ccfc9c26241de400499cce2a8f707b6d279103011aa75e3bac",
-        "    private static func prepareAndComplete(": "5e68656ad4080f2a0c2d97302f9b83eb7e4dbdc1528ac72d2f7f1ee461dcd706",
+        # Amendement R-8 (recette 1.7.0, 14/12/2026) : les pages en boucle suivent leur page, pages restaurées comprises, et leurs numéros sont vérifiés avant. Le texte des illustrations suit aussi. Revue Codex du lot.
+        # Accord de NOxygen59 du 25/12/2026 (« Oui, les quatre ») : copies retirées si aucun journal n'a été écrit.
+        "    private static func prepareAndComplete(": "b752f669af7b3a22ca0a1117d2584ca9193937a6ac85ccf2277dec0fa85b8ae1",
         "    private static func save(": "40f841219e3e7fa243297246fbb541439df35df2aa4787d261a153510d6a3ca8",
         "    private static func shift(": "29f6c1c538c048d9895c4f1d6b3f6670fe33fee6ac7611a2c25d76a3530c2986",
         "    private static func run(": "e07547d56943a4caacd6f7831d625e6a66bd14c478eeca76f3b36a4b86b5afdd",
@@ -72,12 +95,12 @@ REGIONS = {
 # Et l'écart à la base est exactement celui relu en revue (empreinte du diff unifié sans contexte), `installFiles`
 # compris (écart vide). Vérifié seulement avec Git.
 BASE_DELTAS = {
-    "    static func withDriveReplacement<T>(": "e7548c1a1ccc542d2b2a105e2243877f1a022ab02802a8cb3c49a7008d5aeaf4",
+    "    static func withDriveReplacement<T>(": "a731f531529da2c2f1fcbe6cbb9da3a7125f386f3a443d55a42ec449f8b3490f",
     "    private static func complete(": "8fe57bc6e12049ede5e3f350519403897d099960f0e3f69d162917e552bfb4ce",
     "    private static func installFiles(": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "    private static func completeReplacement(": "6c296ddf4613914945767b3dbee72d6d77ad1b7296e24d0c5a5cf5d7e402b661",
+    "    private static func completeReplacement(": "09908535d9a35d6670bddee9b63fa3822b885ef3be3cb89df1a999041d612702",
     "    static func reconcile(": "338b8f44b6301d760a0592e076ce6ca56a9e070187ad4c6ac438200f85d2ed44",
-    "    private static func prepareAndComplete(": "718725e6c568f511b3e0cb0d5b24e91f3caf46e526b1bf1df8152163e03b0a3b",
+    "    private static func prepareAndComplete(": "b0401635412cddf5792ef62fb2d0ccda5c7d264c3b89f7eea01648d704ecb713",
     "    private static func save(": "09c829efd530069596bf4b185005ae49d37d2d89ab1fd8c37aa47e8f129adbbd",
     "    private static func shift(": "7021afad8c451291280fc56266a7445bf8522f1baa13d123f6c6f6dd912f249e",
 }
@@ -149,7 +172,10 @@ class DiagnosticE4L10WiringTests(unittest.TestCase):
 
     def test_frozen_callers_and_pending_unchanged(self):
         for name, digest in FROZEN_CALLERS.items():
-            self.assertEqual(hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), digest, name)
+            content = raw(ROOT / name)
+            for now, then in WINDOW_NAMES + QUIET_ANNOUNCES:
+                content = content.replace(now, then)
+            self.assertEqual(hashlib.sha256(content.encode()).hexdigest(), digest, name)
         text = raw(PAGESHIFT)
         start = text.index("    struct Pending: Codable {")
         pending = text[start:text.index("\n    }\n", start) + 7]

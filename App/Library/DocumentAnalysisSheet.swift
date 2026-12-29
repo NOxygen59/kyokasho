@@ -6,13 +6,28 @@ import OCRKit
 import ReaderCore
 import SwiftUI
 
-/// Bibliothèque → document → « Analyser le document entier » : lancement, progression, fiabilité, désaccords.
+/// « Texte du livre » (appui long dans la bibliothèque, ou ⋯ → « Ce livre » dans le lecteur) : langue et texte du PDF du
+/// livre, analyse du document entier, corrections et traduction.
 struct DocumentAnalysisSheet: View {
-    let document: LibraryDocument
+    private let source: LibraryDocument
+    /// Le livre avec le choix fait ici : l'analyse et la traduction lancées de cet écran suivent le choix tout de suite.
+    private var document: LibraryDocument {
+        var current = source
+        current.settingsOverride.ocrEngine = engine
+        return current
+    }
+    /// Enregistre le moteur du livre (`nil` : réglage général) et dit si l'écriture a réussi. Fourni par l'appelant : le
+    /// lecteur ouvert a sa propre copie du document, à mettre à jour avec la base.
+    private let setEngine: @MainActor (OCREngineChoice?) async -> Bool
+    @State private var engine: OCREngineChoice?
+    /// Écriture du moteur refusée, dite ici : l'alerte générale de l'app se perd derrière cette feuille.
+    @State private var engineRefused = false
+    /// Une seule écriture à la fois : sa réponse concerne donc toujours le choix affiché. Elle arrive toujours.
+    @State private var savingEngine = false
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var service = DocumentAnalysisService.shared
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(DocumentAnalysisService.useQwenKey) private var useQwen = false
+    @AppStorage(ReadingKit.key) private var kit = ReadingKit.auto.rawValue
     @State private var confirmOvisAll = false
     /// Choix appliqués depuis l'ouverture de la fenêtre, le plus récent en dernier : « Annuler le dernier choix »
     /// reste possible jusqu'à la fermeture (#41).
@@ -29,6 +44,12 @@ struct DocumentAnalysisSheet: View {
     @State private var removingTranslation: TranslationLanguage?
     @State private var translationMessage: String?
 
+    init(document: LibraryDocument, setEngine: @escaping @MainActor (OCREngineChoice?) async -> Bool) {
+        source = document
+        self.setEngine = setEngine
+        _engine = State(initialValue: document.settingsOverride.ocrEngine)
+    }
+
     private var running: DocumentAnalysisService.Progress? {
         service.progress?.documentId == document.id ? service.progress : nil
     }
@@ -39,8 +60,11 @@ struct DocumentAnalysisSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if running == nil { languageSection }
+            ThemedList {
+                if running == nil {
+                    languageSection
+                    engineSection
+                }
                 if let p = running {
                     progressSection(p)
                 } else if let report, !report.pages.isEmpty {
@@ -49,20 +73,22 @@ struct DocumentAnalysisSheet: View {
                     startSection
                 }
                 ovisCorrectionsSection
-                if let error = service.lastError { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
+                if let error = service.lastError, service.errorDocumentId ?? document.id == document.id { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
             }
-            .navigationTitle("Analyse · \(document.title)")
+            .task { await service.refreshLoops(document.id) }
+            .disabled(savingEngine)  // ni second choix ni analyse avant la réponse
+            .navigationTitle("Texte du livre · \(document.title)")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
-            .sheet(isPresented: $showRelaunch) { relaunchForm }
-            .confirmationDialog("Accepter les corrections OvisOCR2 ?", isPresented: $confirmOvisAll) {
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() }.disabled(savingEngine) } }
+            .appDismissDisabled(savingEngine)
+            .appSheet(isPresented: $showRelaunch) { relaunchForm }
+            .appConfirmation("Accepter les corrections de l'IA ?", isPresented: $confirmOvisAll) {
                 Button("Corriger tout le document") { service.applyOvisToDocument(document, model: model) }
             } message: {
-                Text("Seules les pages déjà lues par OvisOCR2 sont utilisées. Les lignes corrigées à la main et celles qui ressemblent à des formules sont conservées. La comparaison reste automatique : vérifie ensuite les passages importants sur la page originale.")
+                Text("Seules les pages déjà lues par l'IA sont utilisées. Les lignes corrigées à la main et celles qui ressemblent à des formules sont conservées. La comparaison reste automatique : vérifie ensuite les passages importants sur la page originale.")
             }
-            .confirmationDialog(removingTranslation.map { $0 == .french ? String(localized: "Supprimer la traduction en français ?") : String(localized: "Supprimer la traduction en anglais ?") } ?? "",
-                                isPresented: Binding(get: { removingTranslation != nil }, set: { if !$0 { removingTranslation = nil } }),
-                                titleVisibility: .visible) {
+            .appConfirmation(removingTranslation.map { $0 == .french ? String(localized: "Supprimer la traduction en français ?") : String(localized: "Supprimer la traduction en anglais ?") } ?? "",
+                                isPresented: Binding(get: { removingTranslation != nil }, set: { if !$0 { removingTranslation = nil } })) {
                 Button("Supprimer", role: .destructive) {
                     guard let language = removingTranslation else { return }
                     do {
@@ -73,7 +99,7 @@ struct DocumentAnalysisSheet: View {
                     }
                 }
             } message: {
-                Text("Toutes les pages traduites dans cette langue sont effacées de l'appareil (une traduction exportée ailleurs n'est pas touchée). Les lectures OvisOCR2, l'analyse et l'autre langue restent. On peut retraduire plus tard.")
+                Text("Toutes les pages traduites dans cette langue sont effacées de l'appareil (une traduction exportée ailleurs n'est pas touchée). Les lectures IA, l'analyse et l'autre langue restent. On peut retraduire plus tard.")
             }
         }
     }
@@ -86,11 +112,40 @@ struct DocumentAnalysisSheet: View {
         }
     }
 
+    /// Même réglage que « Moteur » dans « Ce document ».
+    private var engineSection: some View {
+        Section {
+            Toggle("Utiliser le texte du PDF", isOn: Binding(get: { document.settingsOverride.usesPDFText }, set: { on in
+                var override = document.settingsOverride
+                override.usesPDFText = on
+                chooseEngine(override.ocrEngine)
+            }))
+            if engineRefused {
+                Text("Le choix n'a pas pu être enregistré. Le précédent est gardé.").foregroundStyle(.red).font(.footnote)
+            }
+        } footer: { Text(PDFTextNote.text) }
+    }
+
+    private func chooseEngine(_ choice: OCREngineChoice?) {
+        guard !savingEngine, choice != engine else { return }
+        let previous = engine
+        engine = choice
+        engineRefused = false
+        savingEngine = true
+        Task {
+            if await !setEngine(choice) {
+                engine = previous
+                engineRefused = true
+            }
+            savingEngine = false
+        }
+    }
+
     private var ovisCorrectionsSection: some View {
         let read = DocumentKnowledge.readCount(document)
         return Section {
             Button { confirmOvisAll = true } label: {
-                Label("Accepter les corrections Ovis pour tout le document", systemImage: "text.badge.checkmark")
+                Label("Accepter les corrections de la lecture IA pour tout le document", systemImage: "text.badge.checkmark")
             }
             .disabled(read == 0 || service.progress != nil)
             if let done = service.correctionsDone {
@@ -100,31 +155,32 @@ struct DocumentAnalysisSheet: View {
         } header: {
             Text("Corrections du texte")
         } footer: {
-            Text("\(read) page(s) sur \(document.pageCount) déjà lues par OvisOCR2. Utilise uniquement ces lectures enregistrées ; aucun nouveau scan n'est lancé. Les formules et tes retouches manuelles sont exclues.")
+            Text("\(read) page(s) sur \(document.pageCount) déjà lues par l'IA. Utilise uniquement ces lectures enregistrées ; aucun nouveau scan n'est lancé. Les formules et tes retouches manuelles sont exclues.")
         }
     }
 
     // MARK: Avant
+
+    /// Même choix avant la première analyse et à la relance.
+    @ViewBuilder private var kitSection: some View {
+        if ReadingKit.allCases.filter({ $0.isInstalled() }).count > 1 {
+            Section { ReadingKitPicker() }
+        }
+    }
 
     private var startSection: some View {
         let readers = DocumentAnalysisService.readers
         let minutes = max(1, document.pageCount * readers.count * 45 / 60)
         return Group {
             Section {
-                Text("Chaque page est lue par ton OCR habituel **et** par \(readers.isEmpty ? String(localized: "aucun autre modèle") : readers.map(Self.name).joined(separator: String(localized: " et "))). Une ligne est confirmée quand deux lectures indépendantes donnent le même texte ; à la fin, une note de fiabilité et la liste des désaccords, avec un choix conseillé.")
+                Text("Chaque page est lue par ton OCR habituel **et** par \(readers.isEmpty ? String(localized: "aucun autre modèle") : readers.map { $0 == ModelSpec.ovisocr2.id ? DocumentAnalysisService.reader(ReadingKit.current ?? .ovis2) : $0 }.map(Self.name).joined(separator: String(localized: " et "))). Une ligne est confirmée quand deux lectures indépendantes donnent le même texte ; à la fin, une note de fiabilité et la liste des désaccords, avec un choix conseillé.")
                     .font(.footnote)
                 if readers.isEmpty {
-                    Text("Télécharge OvisOCR2 (et si tu veux GLM-OCR) dans Réglages → Modèles d'IA et outils.")
+                    Text("Installe un kit IA dans Réglages → IA et texte des pages.")
                         .font(.footnote).foregroundStyle(.orange)
                 }
             }
-            if Qwen3VLReader().isAvailable {
-                Section {
-                    Toggle("Ajouter Qwen3-VL-4B (gros modèle)", isOn: $useQwen)
-                } footer: {
-                    Text("Comprend le sens, mais sur ce manuel il lit moins bien qu'OvisOCR2 (襖 lu « 桜 ») et demande deux fois plus de mémoire et de temps. À essayer en complément, pas indispensable.")
-                }
-            }
+            kitSection
             Section {
                 LabeledContent("Pages", value: "\(document.pageCount)")
                 LabeledContent("Durée estimée", value: minutes >= 60 ? String(localized: "≈ \(minutes / 60) h \(minutes % 60) min") : String(localized: "≈ \(minutes) min"))
@@ -173,13 +229,20 @@ struct DocumentAnalysisSheet: View {
         let advised = open.filter { $0.1.advised != nil && $0.1.advised != $0.1.baseKey }
         Section {
             HStack {
-                Text("\(report.reliabilityPercent, specifier: "%.1f") %")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundStyle(report.reliability > 0.97 ? .green : report.reliability > 0.9 ? .orange : .red)
+                if report.isMeasured {
+                    Text("\(report.reliabilityPercent, specifier: "%.1f") %")
+                        .font(Atelier.font(34, weight: .bold, design: .rounded))
+                        .foregroundStyle(report.reliability > 0.97 ? .green : report.reliability > 0.9 ? .orange : .red)
+                } else {
+                    Text("Fiabilité non mesurée").font(Atelier.font(17, weight: .semibold))
+                }
                 VStack(alignment: .leading) {
                     Text("lignes confirmées par au moins deux lectures").font(.footnote)
                     Text("\(open.count) désaccord(s) à voir · \(report.engines.map(Self.name).joined(separator: ", "))")
                         .font(.caption).foregroundStyle(.secondary)
+                    if !report.loops.isEmpty {
+                        Text("\(report.loops.count) page(s) en boucle, comptées comme non fiables").font(.caption).foregroundStyle(.orange)
+                    }
                     if report.errorPages > 0 || report.uncheckedPages > 0 {
                         Text("\(report.errorPages) page(s) en erreur · \(report.uncheckedPages) page(s) sans comparaison possible")
                             .font(.caption).foregroundStyle(.orange)
@@ -202,7 +265,7 @@ struct DocumentAnalysisSheet: View {
             }
             Button { service.start(document, model: model) } label: { Label("Relancer l'analyse (pages manquantes)", systemImage: "arrow.clockwise") }
             Button { prepareRelaunch(); showRelaunch = true } label: { Label("Relancer avec des choix…", systemImage: "slider.horizontal.3") }
-            if Qwen3VLReader().isAvailable {
+            if PageTranslator.current != nil {
                 // Une ligne par langue : chaque traduction a ses fichiers ; l'anglais en plus du français.
                 ForEach(TranslationLanguage.allCases) { language in
                     let t = DocumentAnalysisService.translationCount(document, in: language)
@@ -230,7 +293,7 @@ struct DocumentAnalysisSheet: View {
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 if let run = report.runs?.last { Text(Self.describe(run, document: document)).font(.caption.weight(.semibold)) }
-                Text("Choix conseillé : la lecture d'OvisOCR2, sauf si deux autres lectures s'accordent contre elle ; sans OvisOCR2, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. Ton OCR habituel reste le texte de base ; tu peux aussi choisir un autre moteur pour ce document (lecteur → « … » → réglages de ce document).")
+                Text("Choix conseillé : la lecture de l'IA, sauf si deux autres lectures s'accordent contre elle ; sans elle, la majorité des lectures, ou, à égalité, celle que ton dictionnaire comprend le mieux. La lecture du kit de base reste le texte de départ.")
             }
         }
         if let images = report.imageText, !images.isEmpty {
@@ -244,14 +307,15 @@ struct DocumentAnalysisSheet: View {
             } header: {
                 Text("Texte vu dans les images")
             } footer: {
-                Text("PDF à texte intégré : lignes qu'OvisOCR2 lit en plus, en général dans les illustrations. Le texte complet s'affiche dans la mise en page IA du panneau Texte.")
+                Text("PDF à texte intégré : lignes que l'IA lit en plus, en général dans les illustrations. Le texte complet s'affiche dans la mise en page IA du panneau Texte.")
             }
         }
-        let worst = report.pages.values.filter { $0.lines - $0.unchecked > 0 }.sorted { $0.reliability < $1.reliability }.prefix(8)
+        let worst = report.pages.values.filter { $0.lines - $0.unchecked > 0 }
+            .map { (page: $0, reliability: report.reliability(of: $0)) }.sorted { $0.reliability < $1.reliability }.prefix(8)
         if !worst.isEmpty {
             Section("Pages les moins sûres") {
-                ForEach(Array(worst)) { page in
-                    LabeledContent("Page \(document.pageLabel(page.source))", value: "\(Int(page.reliability * 100)) %")
+                ForEach(Array(worst), id: \.page.source) { item in
+                    LabeledContent("Page \(document.pageLabel(item.page.source))", value: "\(Int(item.reliability * 100)) %")
                 }
             }
         }
@@ -345,19 +409,22 @@ struct DocumentAnalysisSheet: View {
 
     private var relaunchForm: some View {
         NavigationStack {
-            Form {
-                Section("Modèles") {
-                    ForEach(DocumentAnalysisService.readers, id: \.self) { reader in
-                        Toggle(Self.name(reader), isOn: Binding(
-                            get: { relaunchReaders.contains(reader) },
-                            set: { if $0 { relaunchReaders.insert(reader) } else { relaunchReaders.remove(reader) } }))
+            ThemedForm {
+                kitSection
+                    .onChange(of: kit) { _ in relaunchReaders = Set(DocumentAnalysisService.readers) }
+                if DocumentAnalysisService.readers.count > 1 {
+                    Section("Modèles") {
+                        ForEach(DocumentAnalysisService.readers, id: \.self) { reader in
+                            Toggle(Self.name(reader), isOn: Binding(
+                                get: { relaunchReaders.contains(reader) },
+                                set: { if $0 { relaunchReaders.insert(reader) } else { relaunchReaders.remove(reader) } }))
+                        }
                     }
                 }
                 Section {
                     Toggle("Tout le document", isOn: $relaunchAll)
                     if !relaunchAll {
-                        Stepper("De la page \(relaunchFrom)", value: $relaunchFrom, in: 1...max(1, relaunchTo))
-                        Stepper("à la page \(relaunchTo)", value: $relaunchTo, in: relaunchFrom...max(relaunchFrom, document.pageCount))
+                        PageRangeFields(first: $relaunchFrom, last: $relaunchTo, count: document.pageCount)
                     }
                 } header: {
                     Text("Pages")
@@ -387,4 +454,22 @@ struct DocumentAnalysisSheet: View {
     }
 
     static func name(_ engine: String) -> String { DocumentAnalysisService.name(engine) }
+}
+
+extension AppModel {
+    /// Moteur OCR propre à un livre ; `nil` : réglage général. Répond après l'écriture ; `false` : refusée, rien n'a changé.
+    /// L'échec va à l'appelant, pas à `lastError` : l'alerte générale ne s'ouvre pas derrière la feuille et bloquerait les suivantes.
+    func setOCREngine(_ documentId: String, _ engine: OCREngineChoice?) async -> Bool {
+        await withCheckedContinuation { done in
+            persist { database in
+                do {
+                    try database.updateOCREngine(documentId: documentId, engine: engine)
+                    done.resume(returning: true)
+                } catch {
+                    Diagnostics.failure("moteur_livre_non_enregistre", zone: .ocr, error: error, documentId: documentId)
+                    done.resume(returning: false)
+                }
+            }
+        }
+    }
 }

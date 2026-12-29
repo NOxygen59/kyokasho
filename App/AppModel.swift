@@ -217,7 +217,10 @@ final class AppModel: ObservableObject {
                 // Une suppression en cours ne doit pas faire réapparaître le livre un instant.
                 let all = list.filter { !self.deletingIds.contains($0.id) }
                 // Corbeille : ces documents existent toujours mais quittent la bibliothèque.
-                self.trashedDocuments = all.filter { self.trash.contains($0.id) }
+                // Cette liste arrive à chaque page tournée (position enregistrée) : n'annoncer que ce qui change, sinon l'accueil, caché
+                // derrière le livre, se redessine en entier (mesuré le 29/12/2026).
+                let trashed = all.filter { self.trash.contains($0.id) }
+                if trashed != self.trashedDocuments { self.trashedDocuments = trashed }
                 let list = all.filter { !self.trash.contains($0.id) }
                 self.purgeExpiredTrashOnce(all)
                 if self.openDocumentId != nil, Self.onlyReadingPositionChanged(self.documents, list) {
@@ -234,7 +237,9 @@ final class AppModel: ObservableObject {
                     self.openNote(documentId: waiting.documentId, noteId: waiting.noteId)
                 }
                 // C1.3 : un document disparu (corbeille, suppression ailleurs) n'a plus d'onglet.
-                self.tabs.keep(only: Set(list.map(\.id)))
+                var tabs = self.tabs
+                tabs.keep(only: Set(list.map(\.id)))
+                if tabs != self.tabs { self.tabs = tabs }
                 // Revue R2 #96 : une bibliothèque lue mais vide doit pouvoir retirer tous les rappels de notes.
                 self.libraryLoaded = true
             }

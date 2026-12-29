@@ -67,7 +67,7 @@ struct PageAdditionHistorySection: View {
         } header: {
             Text("Ajouts de pages")
         } footer: {
-            Text("« Ajouter des pages… » (appui long sur le livre dans la bibliothèque). Les ajouts faits avant cette version ne sont pas listés.")
+            Text("« Ajouter des pages… » (appui long sur le livre, puis Pages). Les ajouts faits avant cette version ne sont pas listés.")
         }
         .onAppear { log = PageAdditionHistory.load(documentId) }
     }

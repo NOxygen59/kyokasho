@@ -18,12 +18,16 @@ import UIKit
 ///
 /// ↑/↓ sont aussi captées, sans action : sinon le focus clavier d'iPadOS les utilisait pour entrer dans la bulle du
 /// numéro de page, qui passait en saisie, et ←/→ ne tournaient plus les pages (recette du 28/10, RET-052).
+///
+/// Le cahier du Lexique a le même besoin (recherche, numéro de page) : l'écran affiché donne sa façon de tourner.
 @MainActor
 final class ReaderArrowKeys {
     static let shared = ReaderArrowKeys()
 
-    /// Lecteur affiché ; `nil` hors lecteur.
-    private weak var reader: ReaderController?
+    /// Lecteur ou cahier affiché ; `nil` ailleurs.
+    private weak var owner: AnyObject?
+    /// Tourne la page de l'écran affiché ; `true` : flèche ←.
+    private var turnPage: ((Bool) -> Void)?
     private weak var host: UIViewController?
     /// Champ en cours d'édition (notification de début d'édition), `nil` sinon.
     private weak var editingField: AnyObject?
@@ -58,19 +62,21 @@ final class ReaderArrowKeys {
         }
     }
 
-    /// Le lecteur apparaît dans une fenêtre : les commandes vont sur son contrôleur racine.
-    func attach(reader: ReaderController, window: UIWindow) {
-        self.reader = reader
+    /// L'écran apparaît dans une fenêtre : les commandes vont sur son contrôleur racine.
+    func attach(owner: AnyObject, window: UIWindow, turn: @escaping (Bool) -> Void) {
+        self.owner = owner
+        turnPage = turn
         if host !== window.rootViewController { remove() }
         host = window.rootViewController
         refresh()
     }
 
-    /// Le lecteur disparaît : plus aucune commande.
-    func detach(reader: ReaderController) {
-        guard self.reader === reader else { return }
+    /// L'écran disparaît : plus aucune commande.
+    func detach(owner: AnyObject) {
+        guard self.owner === owner else { return }
         remove()
-        self.reader = nil
+        self.owner = nil
+        turnPage = nil
         host = nil
     }
 
@@ -86,14 +92,14 @@ final class ReaderArrowKeys {
     }
 
     private func refresh() {
-        let active = reader != nil && host != nil && editingField == nil && !webOpen
+        let active = owner != nil && host != nil && editingField == nil && !webOpen
         if active && !installed, let host {
             commands.forEach(host.addKeyCommand)
             installed = true
             Diagnostics.log("Flèches clavier actives sur \(String(describing: type(of: host)))", "clavier")
         } else if !active && installed {
             remove()
-            Diagnostics.log("Flèches clavier retirées (\(editingField != nil ? "saisie" : webOpen ? "navigateur" : "lecteur fermé"))", "clavier")
+            Diagnostics.log("Flèches clavier retirées (\(editingField != nil ? "saisie" : webOpen ? "navigateur" : "écran fermé"))", "clavier")
         }
     }
 
@@ -102,14 +108,10 @@ final class ReaderArrowKeys {
         installed = false
     }
 
-    /// ← (`towardLeft`) ou → : même sens que les boutons-flèches à l'écran (`ReaderScreen.pageArrow`) ; en lecture de
-    /// droite à gauche, ← avance.
     fileprivate func turn(towardLeft: Bool) {
-        guard let reader else { return }
-        let forward = reader.settings.direction == .rightToLeft ? towardLeft : !towardLeft
-        Diagnostics.log("Flèche \(towardLeft ? "←" : "→") : page \(forward ? "suivante" : "précédente") ; "
-                        + "premier répondeur = \(FirstResponder.name())", "clavier")
-        forward ? reader.next() : reader.previous()
+        guard owner != nil, let turnPage else { return }
+        Diagnostics.log("Flèche \(towardLeft ? "←" : "→") ; premier répondeur = \(FirstResponder.name())", "clavier")
+        turnPage(towardLeft)
     }
 }
 
@@ -126,7 +128,7 @@ extension UIApplication {
 
     /// ↑/↓ : rien, volontairement (voir `ReaderArrowKeys`) ; seulement pour que le focus clavier ne les reçoive pas.
     @objc func kyokashoArrowIgnored(_ sender: UIKeyCommand) {
-        MainActor.assumeIsolated { Diagnostics.log("Flèche ↑/↓ ignorée (lecteur)", "clavier") }
+        MainActor.assumeIsolated { Diagnostics.log("Flèche ↑/↓ ignorée", "clavier") }
     }
 }
 
@@ -148,31 +150,52 @@ extension UIResponder {
     }
 }
 
-/// Vue invisible du lecteur : donne sa fenêtre à `ReaderArrowKeys` et retire les commandes à la fermeture.
+/// Vue invisible de l'écran à pages : donne sa fenêtre à `ReaderArrowKeys` et retire les commandes à la fermeture.
 struct ReaderArrowKeysHost: UIViewRepresentable {
-    let reader: ReaderController
+    /// Objet qui vit aussi longtemps que l'écran : il dit à qui sont les commandes.
+    let owner: AnyObject
+    /// `true` : flèche ←. Ne doit pas retenir `owner`.
+    let turn: (Bool) -> Void
+
+    init(owner: AnyObject, turn: @escaping (Bool) -> Void) {
+        self.owner = owner
+        self.turn = turn
+    }
+
+    /// Même sens que les boutons-flèches à l'écran (`ReaderScreen.pageArrow`) ; en lecture de droite à gauche, ← avance.
+    init(reader: ReaderController) {
+        self.init(owner: reader) { [weak reader] towardLeft in
+            guard let reader else { return }
+            let forward = reader.settings.direction == .rightToLeft ? towardLeft : !towardLeft
+            forward ? reader.next() : reader.previous()
+        }
+    }
 
     func makeUIView(context: Context) -> HostView {
         let view = HostView()
-        view.reader = reader
+        updateUIView(view, context: context)
         view.isUserInteractionEnabled = false
         return view
     }
 
-    func updateUIView(_ view: HostView, context: Context) { view.reader = reader }
+    func updateUIView(_ view: HostView, context: Context) {
+        view.owner = owner
+        view.turn = turn
+    }
 
     static func dismantleUIView(_ view: HostView, coordinator: ()) {
-        if let reader = view.reader { ReaderArrowKeys.shared.detach(reader: reader) }
+        if let owner = view.owner { ReaderArrowKeys.shared.detach(owner: owner) }
     }
 
     final class HostView: UIView {
-        weak var reader: ReaderController?
+        weak var owner: AnyObject?
+        var turn: ((Bool) -> Void)?
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            guard let reader else { return }
-            if let window { ReaderArrowKeys.shared.attach(reader: reader, window: window) }
-            else { ReaderArrowKeys.shared.detach(reader: reader) }
+            guard let owner, let turn else { return }
+            if let window { ReaderArrowKeys.shared.attach(owner: owner, window: window, turn: turn) }
+            else { ReaderArrowKeys.shared.detach(owner: owner) }
         }
     }
 }

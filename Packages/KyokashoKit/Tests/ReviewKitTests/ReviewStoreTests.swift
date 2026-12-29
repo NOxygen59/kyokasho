@@ -57,6 +57,21 @@ final class ReviewStoreTests: XCTestCase {
         XCTAssertNil(try store.card(id: XCTUnwrap(other.id))?.sourcePage)
     }
 
+    /// Tableau de bord : un jour sans révision vaut zéro, la courbe ne relie pas deux jours éloignés.
+    func testStatsCountDaysWithoutReview() throws {
+        let settings = ReviewSettings(), card = try add("猫")
+        let old = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: -9, to: now))
+        for date in [old, now] {
+            var entry = try ReviewEntry(cardId: XCTUnwrap(card.id), grade: .good, state: .review, reviewedAt: date, elapsedDays: 1, scheduledDays: 3, stability: 1, difficulty: 5, duration: 2)
+            try store.writer.write { try entry.insert($0) }
+        }
+        let stats = try store.stats(settings: settings, now: now)
+        XCTAssertEqual(stats.reviewsPerDay.count, 30)
+        XCTAssertEqual(stats.reviewsPerDay.values.filter { $0 == 0 }.count, 28)
+        XCTAssertEqual(stats.reviewsPerDay[settings.dayStart(for: old)], 1)
+        XCTAssertEqual(stats.reviewsPerDay.values.reduce(0, +), 2)
+    }
+
     func testSeed() throws {
         XCTAssertEqual(try store.decks().map(\.name), ["Kyōkasho"])
         XCTAssertEqual(try store.templates().map(\.name), [NoteTemplate.japaneseWord.name])
@@ -114,6 +129,22 @@ final class ReviewStoreTests: XCTestCase {
         }
     }
 
+    /// Une carte en apprentissage due juste après le changement de jour : ni comptée ni montrée avant, les deux après.
+    func testLearnAheadStopsAtTheDayChange() throws {
+        let settings = ReviewSettings()
+        let change = settings.dayStart(for: now).addingTimeInterval(86400)
+        var card = try add("一")
+        card.state = .learning
+        card.due = change.addingTimeInterval(300)
+        try store.update(card)
+        for grammarOnly in [false, true] {
+            XCTAssertEqual(try store.next(grammarOnly: grammarOnly, settings: settings, now: change.addingTimeInterval(-300)), .done)
+        }
+        XCTAssertEqual(try store.counts(settings: settings, now: change.addingTimeInterval(-300)).total, 0)
+        XCTAssertEqual(try store.counts(settings: settings, now: change).total, 1)
+        guard case .card = try store.next(settings: settings, now: change) else { return XCTFail("due dans cinq minutes, le même jour") }
+    }
+
     func testCounts() throws {
         let settings = ReviewSettings()
         for w in ["一", "二", "三"] { try add(w) }
@@ -135,6 +166,40 @@ final class ReviewStoreTests: XCTestCase {
         XCTAssertEqual(try store.history(cardId: before.id!).count, 0)
         XCTAssertEqual(try store.card(id: before.id!)?.state, .new)
         XCTAssertEqual(try store.card(id: before.id!)?.reps, 0)
+    }
+
+    /// Carte corrigée après la réponse : « Annuler » rend l'échéance, pas l'ancien texte.
+    func testUndoKeepsLaterEdit() throws {
+        let before = try add("猫")
+        let (after, log) = try ReviewScheduler().review(before, grade: .good, now: now)
+        let saved = try store.record(after, log: log)
+        var edited = after
+        edited.fields["Sens"] = "chat"
+        try store.saveEdited(edited)
+
+        let back = try store.undo(restoring: before, logId: try XCTUnwrap(saved.id))
+        let card = try XCTUnwrap(try store.card(id: before.id!))
+        XCTAssertEqual(back, card, "la carte rendue est celle enregistrée")
+        XCTAssertEqual(card.fields["Sens"], "chat")
+        XCTAssertEqual(card.reps, 0)
+        XCTAssertEqual(card.state, .new)
+    }
+
+    func testNextReviewFollowsCalendarDays() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let evening = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 23)))
+        var card = try add("窓")
+        XCTAssertEqual(card.nextReview(now: evening, calendar: calendar), .nextSession)
+        card.state = .review
+        for (hours, expected) in [(-1.0, StudyCard.NextReview.now), (0.5, .today), (2, .tomorrow), (24, .tomorrow)] {
+            card.due = evening.addingTimeInterval(hours * 3600)
+            XCTAssertEqual(card.nextReview(now: evening, calendar: calendar), expected, "\(hours) h")
+        }
+        card.due = evening.addingTimeInterval(26 * 3600)
+        XCTAssertEqual(card.nextReview(now: evening, calendar: calendar), .later(card.due))
+        card.suspended = true
+        XCTAssertEqual(card.nextReview(now: evening, calendar: calendar), .suspended)
     }
 
     func testMedia() throws {

@@ -173,6 +173,18 @@ public struct StudyCard: Codable, Identifiable, Hashable, Sendable, FetchableRec
         }
         return key.components(separatedBy: "|").first ?? key
     }
+
+    /// Quand la carte reviendra, en jours du calendrier (« demain » dès minuit passé).
+    public enum NextReview: Equatable, Sendable { case suspended, nextSession, now, today, tomorrow, later(Date) }
+
+    public func nextReview(now: Date = Date(), calendar: Calendar = .current) -> NextReview {
+        if suspended { return .suspended }
+        if state == .new { return .nextSession }
+        if due <= now { return .now }
+        if calendar.isDate(due, inSameDayAs: now) { return .today }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(due, inSameDayAs: tomorrow) { return .tomorrow }
+        return .later(due)
+    }
 }
 
 /// Historique des révisions (une ligne par réponse).

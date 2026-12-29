@@ -194,7 +194,9 @@ public final class DictionaryDatabase: @unchecked Sendable {
     // MARK: Dictionnaires
 
     public func dictionaries() throws -> [DictionaryInfo] {
-        try writer.read { db in try DictionaryInfo.order(Column("priority"), Column("title")).fetchAll(db) }
+        try writer.read { db in
+            try DictionaryInfo.order(Column("priority"), Column("title")).fetchAll(db).filter { $0.format != Self.provisionalFormat }
+        }
     }
 
     public func dictionary(title: String) throws -> DictionaryInfo? {
@@ -253,8 +255,10 @@ public final class DictionaryDatabase: @unchecked Sendable {
             var result: [DictionaryWord] = []
             var seen = Set<String>()
             for column in ["expression", "reading"] {
+                // Index imposé, comme `lexiconRows` : sinon SQLite lit toutes les entrées des dictionnaires et les trie (1,7 s sur Mac,
+                // le 27/12/2026, contre quelques millisecondes).
                 let sql = """
-                    SELECT expression, reading, glossary FROM term
+                    SELECT expression, reading, glossary FROM term INDEXED BY term_\(column)
                     WHERE \(column) >= ? AND \(column) < ? AND dictionaryId IN (\(marks))
                     ORDER BY \(column), id LIMIT ?
                     """
@@ -314,6 +318,19 @@ public final class DictionaryDatabase: @unchecked Sendable {
         }
     }
 
+    /// Mots d'un dictionnaire qui contiennent ce texte, les mieux notés d'abord. Aucun index ne sert à chercher au milieu d'un mot :
+    /// toutes les entrées de ce dictionnaire sont lues (5 ms pour JMdict français, 0,3 s pour Jitendex, sur Mac).
+    public func words(containing text: String, dictionaryId: Int64, limit: Int) throws -> [TermRow] {
+        try writer.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT id, expression, reading, definitionTags, rules, score, glossary, sequence, termTags FROM term INDEXED BY term_dictionary
+                WHERE dictionaryId = ? AND instr(expression, ?) > 0 ORDER BY score DESC, id LIMIT ?
+                """, arguments: [dictionaryId, text, limit])
+                .map { TermRow(id: $0[0], dictionaryId: dictionaryId, expression: $0[1], reading: $0[2], definitionTags: $0[3], rules: $0[4],
+                               score: $0[5], glossary: $0[6], sequence: $0[7], termTags: $0[8]) }
+        }
+    }
+
     public func kanji(_ character: String, dictionaryIds: Set<Int64>) throws -> [KanjiRow] {
         try writer.read { db in
             try Row.fetchAll(db, sql: "SELECT dictionaryId, character, onyomi, kunyomi, tags, meanings, stats FROM kanji WHERE character = ?",
@@ -351,6 +368,61 @@ public final class DictionaryDatabase: @unchecked Sendable {
         tagCacheLock.withLock { tagCache[dictionaryId] = rows }
         return rows
     }
+
+    /// Format d'un import en cours, ou d'une version remplacée pas encore effacée. Un dictionnaire publié a toujours 1, 2 ou 3 :
+    /// cette valeur prouve l'origine de la ligne, quel que soit son titre.
+    static let provisionalFormat = 0
+    /// Début des titres provisoires de ce lancement : ceux d'un autre lancement sont des restes.
+    static let importSession = "\u{1}import:" + UUID().uuidString + ":"
+    static func provisionalTitle() -> String { importSession + UUID().uuidString }
+
+    /// Restes d'un import arrêté brutalement, ou d'une ancienne version dont l'effacement a échoué.
+    func interruptedImports() throws -> [Int64] {
+        try writer.read { db in try DictionaryInfo.fetchAll(db) }
+            .filter { $0.format == Self.provisionalFormat && !$0.title.hasPrefix(Self.importSession) }.compactMap(\.id)
+    }
+
+    /// Bascule d'un import fini, en une transaction : il prend son vrai titre et, s'il remplace un dictionnaire, sa place et son
+    /// état. Le titulaire est relu ici : un autre import a pu le remplacer entre-temps. Rend l'identifiant de l'ancien, à effacer.
+    func publish(_ info: DictionaryInfo) throws -> (info: DictionaryInfo, replaced: Int64?) {
+        let result: (DictionaryInfo, Int64?) = try writer.write { db in
+            var info = info
+            // Un ZIP réduit à son index n'est jamais publié, même sous un titre nouveau : le catalogue efface ensuite
+            // l'édition précédente, dont le titre porte une autre date.
+            guard info.termCount + info.termMetaCount + info.kanjiCount + info.kanjiMetaCount > 0 else {
+                throw DictionaryImporter.ImportError.emptyOrDamaged
+            }
+            // Ni une mise à jour qui a perdu tous ses mots ou tous ses kanji : des fréquences seules ne remplacent pas des définitions.
+            let base = DictionaryCatalog.baseTitle(info.title)
+            for edition in try DictionaryInfo.fetchAll(db)
+            where edition.id != info.id && edition.format != Self.provisionalFormat && DictionaryCatalog.baseTitle(edition.title) == base {
+                guard (edition.termCount == 0 || info.termCount > 0) && (edition.kanjiCount == 0 || info.kanjiCount > 0) else {
+                    throw DictionaryImporter.ImportError.emptyOrDamaged
+                }
+            }
+            let old = try DictionaryInfo.filter(Column("title") == info.title).fetchOne(db)
+            if let old {
+                try db.execute(sql: "UPDATE dictionary SET title = ?, format = ?, enabled = 0 WHERE id = ?",
+                               arguments: [Self.provisionalTitle(), Self.provisionalFormat, old.id])
+                info.priority = old.priority
+                info.enabled = old.enabled
+            } else {
+                // Priorité donnée maintenant : la liste a pu changer pendant l'import.
+                info.priority = try Int.fetchOne(db, sql: "SELECT COALESCE(MAX(priority) + 1, 0) FROM dictionary WHERE id <> ?",
+                                                 arguments: [info.id]) ?? 0
+            }
+            try info.update(db)
+            return (info, old?.id)
+        }
+        generationLock.withLock { publishedGeneration += 1 }
+        clearCaches()
+        return result
+    }
+
+    /// Avance à chaque bascule : `Translator` ne garde pas les identifiants d'un dictionnaire remplacé.
+    var generation: Int { generationLock.withLock { publishedGeneration } }
+    private var publishedGeneration = 0
+    private let generationLock = NSLock()
 
     public func clearCaches() {
         tagCacheLock.withLock { tagCache.removeAll() }

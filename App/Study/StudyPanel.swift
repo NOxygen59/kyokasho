@@ -25,9 +25,6 @@ struct StudyPanel: View {
     var close: () -> Void
     /// Colonne de droite : largeur fixe ; fenêtre ou plein écran (`DetachedPanel`) : toute la place donnée.
     var fixedWidth = true
-    /// Nouvelle présentation (PLAN-REFONTE-001, E2) : carte claire, onglets titrés, en-tête allégé.
-    @AppStorage(NewLayout.storageKey) private var newLayoutPreference = NewLayout.defaultEnabled
-    private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -59,7 +56,7 @@ struct StudyPanel: View {
                     Image(systemName: "xmark").font(Atelier.font(14, weight: .semibold))
                         .foregroundStyle(Atelier.textSecondary)
                         .frame(minWidth: 22, minHeight: 22)
-                        .modifier(NewLayoutCloseTarget(on: newLayout))
+                        .modifier(NewLayoutCloseTarget())
                 }
                 .padding(.leading, 6)
                 .accessibilityLabel("Fermer le panneau d'étude")
@@ -68,16 +65,13 @@ struct StudyPanel: View {
                         (.notes, "text.bubble", String(localized: "Notes")), (.marks, "bookmark", String(localized: "Repères")),
                         (.chat, "bubble.left.and.bubble.right", String(localized: "Chat"))]
                 .filter { $0.0 != .chat || chatAllowed }
-            if newLayout {
-                NewLayoutTabs(items: tabs.map { ($0.0, $0.2) }, selection: $tab)
-            } else {
-                PillTabs(items: tabs, selection: $tab, tint: tint)
-            }
+            NewLayoutTabs(items: tabs.map { ($0.0, $0.2) }, selection: $tab)
             Group {
                 switch tab {
                 case .text: StudyTextTab(reader: reader, openLineEditor: openLineEditor, openDocumentSettings: openDocumentSettings)
                 case .vocab:
-                    DictionarySearchView(dictionary: model.dictionary, added: model.review.keys, compact: true) { term in
+                    DictionarySearchView(dictionary: model.dictionary, added: model.review.keys, compact: true,
+                                         books: BookShelf(app: model) { [model] in CardTrip.visit($0, page: $1, in: model) }) { term in
                         let sentence = reader.ocrPage?.lines.first { $0.text.contains(term.matchedText) }?.text
                         return model.review.add(term,
                                          sentence: sentence,
@@ -91,9 +85,18 @@ struct StudyPanel: View {
                 case .marks: StudyMarksTab(reader: reader, openSearch: openSearch)
                 // Onglet repris d'un document précédent : pas de chat sur un manga.
                 case .chat where !chatAllowed: StudyTextTab(reader: reader, openLineEditor: openLineEditor, openDocumentSettings: openDocumentSettings)
-                case .chat: QwenChatView(document: reader.document, embedded: true,
+                case .chat: QwenChatView(document: reader.document,
                                          focusPage: reader.document.pageLabel(reader.focusSource),
                                          openPage: { reader.go(toSource: $0) },
+                                         openBook: { book in
+                                             let serial = model.openRequestSerial
+                                             Task {
+                                                 await QwenChatView.stopped()
+                                                 guard model.openRequestSerial == serial else { return }
+                                                 ReaderTabHandoff.shared.prepare()
+                                                 model.openDocumentId = book.id
+                                             }
+                                         }, startsWithThisBook: true,
                                          saveToNotes: { text in
                                              reader.saveNote(PageComment(documentId: reader.document.id, pageIndex: reader.focusSource,
                                                                          body: String(localized: "Chat IA :\n") + text),
@@ -106,7 +109,7 @@ struct StudyPanel: View {
         .padding(16)
         .frame(width: fixedWidth ? Atelier.panelWidth : nil)
         .frame(maxWidth: fixedWidth ? nil : .infinity, maxHeight: .infinity)
-        .modifier(NewLayoutPanel(on: newLayout))
+        .modifier(NewLayoutPanel())
         // Onglet Chat repris d'un document qui l'avait : ramené sur Texte dès la reprise, titre et pilules compris
         // (revue après recette 1.4.8, P3 1).
         .onAppear(perform: normalizeTab)
@@ -124,14 +127,6 @@ struct StudyPanel: View {
     /// Chat possible pour ce document (pas de manga) et mode propriétaire déverrouillé (PLAN-MODLOC-001, DEC-03).
     private var chatAllowed: Bool { reader.document.capabilities.chat && ownerUnlocked }
 
-    private var tint: Color {
-        switch tab {
-        case .text, .vocab: return Atelier.Tint.japanese
-        case .notes: return Atelier.Tint.annotate
-        case .marks: return Atelier.Tint.read
-        case .chat: return Atelier.Tint.ai
-        }
-    }
 }
 
 // MARK: - Texte + traduction
@@ -151,13 +146,15 @@ final class StudyMenuActions {
 
 struct StudyTextTab: View {
     @EnvironmentObject private var model: AppModel
+    /// Observé ici : `model` n'annonce pas une carte créée, et le ✓ de la fiche n'apparaîtrait pas.
+    @EnvironmentObject private var review: ReviewModel
     @ObservedObject var reader: ReaderController
     var openLineEditor: () -> Void
     /// « Pagination et réglages de ce document », présentée par `ReaderScreen` (recette 1.5.3 : aussi dans le menu Texte).
     var openDocumentSettings: (() -> Void)? = nil
     /// `reader.rereading` vient d'ici.
-    @ObservedObject private var aiTasks = AITaskCenter.shared
     @ObservedObject private var deepl = DeepLService.shared
+    @ObservedObject private var readFailures = DocumentReadFailures.shared
     @State private var translation: String?
     /// Texte qui a servi à `translation` : une correction du texte de la page (C3.1) rend la traduction périmée, elle
     /// n'est plus affichée (revue DeepSeek #10).
@@ -190,7 +187,6 @@ struct StudyTextTab: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var translating = false
     @State private var translateError: String?
-    @State private var showCompare = false
     @State private var menuActions = StudyMenuActions()
     @State private var query = ""
     @State private var matches: [PageTextSearch.Match] = []
@@ -212,22 +208,21 @@ struct StudyTextTab: View {
     /// Réglages d'`AILayoutView` (mêmes clés) : la traduction affichée est celle que copie le bouton.
     @AppStorage("study.aiLayoutFrench") private var aiLayoutTranslation = false
     @AppStorage("study.translationLanguage") private var translationLanguage = TranslationLanguage.french.rawValue
-    /// Nouvelle présentation (E2, maquette E0) : une ligne Mis en forme / Brut / ✦, ⌕ et ⋯ au lieu de la rangée de
-    /// pilules ; champ de recherche dans la page affiché à la demande ; corrections IA en bandeau.
-    @AppStorage(NewLayout.storageKey) private var newLayoutPreference = NewLayout.defaultEnabled
-    private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference }
+    /// En-tête (E2, maquette E0) : une ligne Mis en forme / Brut / ✦, ⌕ et ⋯ ; champ de recherche dans la page
+    /// affiché à la demande. Les corrections de l'IA sont dans le menu du moteur (bandeau retiré, recette 1.8.0).
     @State private var searchShown = false
+    /// Agrandissement du texte sans furigana, gardé d'une page à l'autre tant que le panneau reste ouvert.
+    @State private var textScale: CGFloat = 1
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if newLayout { newTextHeader }
+            newTextHeader
             // Barre de langue de la mise en page IA, hors du défilement : visible même en bas de la page (#17).
             if aiLayout, query.isEmpty, reader.ocrPage != nil { AILayoutLanguageBar(reader: reader) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if reader.ocrPage != nil && (!newLayout || searchShown || !query.isEmpty) { PageSearchField(query: $query) }
-                    if newLayout { engineMismatchNote } else { engineRow }
-                    if newLayout { newVerificationBanner } else { verificationRow }
+                    if reader.ocrPage != nil && (searchShown || !query.isEmpty) { PageSearchField(query: $query) }
+                    kitNote
                     switch (reader.ocrPage, reader.ocrState) {
                     case (_, .running):
                         HStack(spacing: 10) { ProgressView().tint(Atelier.Tint.japanese); Text("Lecture de la page…") }
@@ -239,6 +234,9 @@ struct StudyTextTab: View {
                     case (_, _) where !query.isEmpty && reader.ocrPage != nil:
                         PageSearchResults(matches: matches)
                     case (let page?, _):
+                        #if os(iOS) && !targetEnvironment(macCatalyst)
+                        OCRDictionaryCard(dictionary: model.dictionary)
+                        #endif
                         if let layoutError, formatted {
                             Text(layoutError).font(.caption).foregroundStyle(Atelier.textTertiary)
                         }
@@ -250,7 +248,8 @@ struct StudyTextTab: View {
                             FuriganaTextView(page: page, formatted: formatted, regions: regions, hoverReset: hoverReset) { handleLookup($0) }
                                 .id(formatted)
                         } else if formatted {
-                            FormattedOCRText(page: page, regions: regions)
+                            FormattedOCRText(page: page, regions: regions, scale: textScale)
+                                .background(TextPinch(scale: $textScale))
                         } else {
                             // Brut : une ligne par ligne lue, caractères douteux soulignés, appui long → corriger.
                             // C1.8 (audit du 09/11/2026) : `LazyVStack`, les lignes hors écran ne sont plus créées d'un
@@ -258,11 +257,12 @@ struct StudyTextTab: View {
                             LazyVStack(alignment: .leading, spacing: 7) {
                                 ForEach(Array(page.lines.enumerated()), id: \.offset) { index, line in
                                     Text(Self.marked(line))
-                                        .font(Atelier.jp)
+                                        .font(Atelier.jpFont(scale: textScale))
                                         .foregroundStyle(Atelier.textPrimary)
                                         .textSelection(.enabled)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .contextMenu {
+                                        .background(TextPinch.Block())
+                                        .appContextMenu {
                                             Button {
                                                 lineDraft = line.text
                                                 editingLine = LineCorrectionDraft(index: index, page: page, source: reader.focusSource)
@@ -272,12 +272,21 @@ struct StudyTextTab: View {
                                         }
                                 }
                             }
+                            .background(TextPinch(scale: $textScale))
                         }
                         translationBlock(for: page.text)
                     default:
+                        #if os(iOS) && !targetEnvironment(macCatalyst)
+                        OCRStateCard(icon: "text.viewfinder", title: "Page pas encore lue",
+                                     detail: "Le texte de cette page n'a pas été reconnu.") {
+                            Button("Lire la page") { reader.runOCR() }
+                                .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
+                        }
+                        #else
                         Text("La page n'a pas encore été lue.").foregroundStyle(Atelier.textSecondary)
                         Button { reader.runOCR() } label: { Label("Lire la page", systemImage: "text.viewfinder") }
                             .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese))
+                        #endif
                     }
                     documentOCRRow
                 }
@@ -288,6 +297,8 @@ struct StudyTextTab: View {
             }
         }
         .overlay(alignment: .bottomTrailing) { copyButton }
+        // Les résultats de la page quittée ne restent pas affichés pendant la nouvelle recherche.
+        .onChange(of: reader.focusSource) { _ in matches = [] }
         .task(id: "\(query)|\(reader.focusSource)|\(reader.ocrPage?.hashValue ?? 0)") {
             guard let page = reader.ocrPage, !query.isEmpty else { matches = []; return }
             try? await Task.sleep(nanoseconds: 150_000_000)
@@ -308,7 +319,7 @@ struct StudyTextTab: View {
         // OvisOCR2 par défaut, une seule fois (#39) ; ensuite le choix de l'utilisateur reste.
         .onAppear {
             let defaults = UserDefaults.standard
-            if OvisDefaultView.shouldSwitch(ovisInstalled: OvisOCR2Reader().isAvailable,
+            if OvisDefaultView.shouldSwitch(ovisInstalled: ReadingKit.current != nil,
                                             alreadyApplied: defaults.bool(forKey: OvisDefaultView.appliedKey)) {
                 aiLayout = true
                 defaults.set(true, forKey: OvisDefaultView.appliedKey)
@@ -316,24 +327,24 @@ struct StudyTextTab: View {
         }
         .overlay(alignment: .topLeading) { bubbleOverlay }
         .onDisappear { menuActions.detach() }
+        .onDisappear { lookup?.settle() }
         .onChange(of: shift.pressed) { pressed in
             // Bulle ouverte au survol avec Maj : relâcher Maj la ferme (Issue #13).
-            if !pressed, bubble?.hover == true { closeBubble() }
+            if !pressed, bubble?.hover == true, lookup?.held != true { closeBubble() }
         }
-        .onChange(of: reader.focusSource) { _ in closeBubble() }
-        .sheet(item: $presentedLookup, onDismiss: { lookup?.clear() }) { lookup in
+        .onChange(of: reader.focusSource) { _ in closeBubble(pageChanged: true) }
+        .appSheet(item: $presentedLookup, size: .framed, onDismiss: { lookup?.clear() }) { lookup in
             // Fenêtre compacte du dictionnaire (mot touché dans le texte à furigana).
-            LookupPopup(session: lookup, added: model.review.keys, showsWordCard: true, onAddCard: { term in
+            LookupPopup(session: lookup, added: review.keys, onAddCard: { term in
                 model.review.add(term, sentence: reader.ocrPage?.lines.first { $0.text.contains(term.matchedText) }?.text,
                                  source: "\(reader.document.title) · p. \(reader.document.pageLabel(reader.focusSource))",
                                  image: nil, documentId: reader.document.id, page: reader.focusSource,
                                  dictionary: model.dictionary)
-            }, close: { presentedLookup = nil })
+            }, library: model, close: { presentedLookup = nil })
             .environmentObject(model.dictionary)
-            .presentationDetents([.medium, .large])
             .preferredColorScheme(Theme.current.colorScheme)
         }
-        .alert("Corriger la ligne", isPresented: Binding(get: { editingLine != nil }, set: { if !$0 { editingLine = nil } })) {
+        .appAlert("Corriger la ligne", isPresented: Binding(get: { editingLine != nil }, set: { if !$0 { editingLine = nil } })) {
             TextField("Texte de la ligne", text: $lineDraft)
             Button("Annuler", role: .cancel) { editingLine = nil }
             Button("Garder") {
@@ -346,76 +357,7 @@ struct StudyTextTab: View {
         } message: {
             Text("Ta correction est gardée ; la relecture automatique n'y touchera plus.")
         }
-        .sheet(isPresented: $showVerify) { VerifySheet(reader: reader).preferredColorScheme(Theme.current.colorScheme) }
-        .sheet(isPresented: $showCompare) { CompareEnginesView(reader: reader).environmentObject(model).environmentObject(model.dictionary).environmentObject(model.review) }
-    }
-
-    @ViewBuilder
-    private var verificationRow: some View {
-        if OvisOCR2Reader().isAvailable {
-            let current = reader.verifications.filter { reader.shownSources.contains($0.source) }
-            let count = current.reduce(0) { $0 + $1.suggestions.count }
-            HStack(spacing: 10) {
-                Button {
-                    if !aiTasks.isRunning(reader.verifyKey) &&
-                        (reader.verifyState != .done || current.count != reader.shownSources.count) {
-                        reader.verifyShownPages()
-                    }
-                    showVerify = true
-                } label: {
-                    Label(count > 0 ? String(localized: "Corrections IA (\(count))") : String(localized: "Corrections IA"),
-                          systemImage: "checkmark.seal")
-                }
-                Button {
-                    reader.verifyShownPages(force: true)
-                    showVerify = true
-                } label: {
-                    Label("Rescanner", systemImage: "arrow.clockwise")
-                }
-                .disabled(aiTasks.isRunning(reader.verifyKey))
-            }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(Atelier.Tint.ai)
-            Text("Comparer au texte OCR de la page · accepter les corrections dans la vérification.")
-                .font(.caption2).foregroundStyle(Atelier.textTertiary)
-        }
-        // Hors de la condition : corriger le texte ne dépend d'aucun modèle.
-        Button { openLineEditor() } label: {
-            Label("Corriger le texte", systemImage: "pencil")
-        }
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(Atelier.Tint.ai)
-        .disabled(reader.ocrPage == nil || reader.ocrState == .running)
-    }
-
-    /// Nouvelle présentation (maquette E0, recette 1.6.4 point 8) : une seule ligne « ✓ N corrections proposées par
-    /// l'IA », Voir et ↻ Rescanner ; « Corriger le texte » passe dans le menu ⋯. Mêmes actions que `verificationRow`.
-    @ViewBuilder
-    private var newVerificationBanner: some View {
-        if OvisOCR2Reader().isAvailable {
-            let current = reader.verifications.filter { reader.shownSources.contains($0.source) }
-            let count = current.reduce(0) { $0 + $1.suggestions.count }
-            HStack(spacing: 8) {
-                Label(count > 0 ? String(localized: "\(count) corrections proposées par l'IA") : String(localized: "Corrections IA"),
-                      systemImage: "checkmark.seal")
-                    .font(Atelier.font(13, weight: .semibold)).foregroundStyle(Atelier.textPrimary)
-                    .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                NewLayoutPillButton(icon: nil, title: String(localized: "Voir"), active: true, selectable: false) {
-                    if !aiTasks.isRunning(reader.verifyKey) &&
-                        (reader.verifyState != .done || current.count != reader.shownSources.count) {
-                        reader.verifyShownPages()
-                    }
-                    showVerify = true
-                }
-                NewLayoutIconButton(icon: "arrow.clockwise", label: String(localized: "Rescanner"), size: 44) {
-                    reader.verifyShownPages(force: true)
-                    showVerify = true
-                }
-                .disabled(aiTasks.isRunning(reader.verifyKey))
-            }
-            .padding(.vertical, 6).padding(.leading, 12).padding(.trailing, 6)
-            .background(NewLayoutInk.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: Atelier.corner(14), style: .continuous))
-        }
+        .appSheet(isPresented: $showVerify) { VerifySheet(reader: reader).preferredColorScheme(Theme.current.colorScheme) }
     }
 
     /// Zones de mise en page de la page de travail (modèle choisi, gardées en mémoire par page).
@@ -434,15 +376,19 @@ struct StudyTextTab: View {
     private var bubbleAnimation: Animation { reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.18, dampingFraction: 0.9) }
 
     private func handleLookup(_ event: PanelLookupEvent) {
+        guard lookup?.presenting != true else { return }
         switch event {
+        case .open(_, _, let hover) where hover && lookup?.held == true: return
         case .open(let text, let wordRect, let hover):
             let session = lookup ?? LookupSession(dictionary: model.dictionary)
             lookup = session
             // Même mot déjà ouvert au survol : rien à refaire (évite de relancer la recherche à chaque mouvement).
-            if let bubble, bubble.hover, hover, bubble.wordRect == wordRect { return }
-            session.start(text)
-            pointerInBubble = false
+            // Revenu dessus avant la fermeture différée : elle ne s'applique plus.
             hoverGate.opened()
+            session.isPointerOnWord = { true }
+            if let bubble, bubble.hover, hover, bubble.wordRect == wordRect { return }
+            session.start(text, hover: hover)
+            pointerInBubble = false
             if let current = bubble, HoverBubbleGate.reusesBubble(currentIsHover: current.hover, incomingIsHover: hover) {
                 // Autre mot survolé : la même bulle suit le pointeur, sans rejouer son apparition (RET-042, #61).
                 var moved = PanelBubble(session: session, wordRect: wordRect, hover: hover)
@@ -453,11 +399,13 @@ struct StudyTextTab: View {
             }
         case .hoverEnd:
             guard bubble?.hover == true else { return }
+            // Parti du mot dès maintenant : le délai de fermeture ne compte pas comme du temps passé dessus.
+            lookup?.isPointerOnWord = { false }
             // Laisser le temps au pointeur d'entrer dans la bulle (elle est collée au mot). Si un autre mot s'ouvre
             // entre-temps, cette fermeture ne s'applique plus (RET-042, #61).
             let token = hoverGate.token
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                if hoverGate.shouldClose(token: token), bubble?.hover == true, !pointerInBubble { closeBubble() }
+                if hoverGate.shouldClose(token: token), bubble?.hover == true, !pointerInBubble, lookup?.held != true { closeBubble() }
             }
         case .tapOutside:
             closeBubble()
@@ -465,12 +413,13 @@ struct StudyTextTab: View {
     }
 
     /// Ferme la bulle ; `keepSession` quand la vue agrandie reprend la même session.
-    private func closeBubble(keepSession: Bool = false) {
-        guard bubble != nil else { return }
+    private func closeBubble(keepSession: Bool = false, pageChanged: Bool = false) {
+        guard let open = bubble, pageChanged || !open.session.presenting else { return }
         withAnimation(bubbleAnimation) { bubble = nil }
         pointerInBubble = false
         hoverReset &+= 1
         if !keepSession {
+            open.session.settle()
             // Après l'animation de sortie, pour ne pas vider la bulle pendant qu'elle disparaît.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { if bubble == nil, presentedLookup == nil { lookup?.clear() } }
         }
@@ -485,27 +434,23 @@ struct StudyTextTab: View {
                 // La bulle « sort » du mot : ancre de l'animation sur le mot, en haut ou en bas selon le placement.
                 let anchor = UnitPoint(x: frame.width > 0 ? min(max((word.midX - frame.minX) / frame.width, 0), 1) : 0.5,
                                        y: frame.minY >= word.maxY ? 0 : 1)
-                LookupPopup(session: bubble.session, added: model.review.keys, showsWordCard: true, onAddCard: { term in
+                LookupPopup(session: bubble.session, added: review.keys, onAddCard: { term in
                     model.review.add(term, sentence: reader.ocrPage?.lines.first { $0.text.contains(term.matchedText) }?.text,
                                      source: "\(reader.document.title) · p. \(reader.document.pageLabel(reader.focusSource))",
                                      image: nil, documentId: reader.document.id, page: reader.focusSource,
                                      dictionary: model.dictionary)
-                }, compact: true, close: { closeBubble() })
+                }, library: model, expand: {
+                    let session = bubble.session
+                    closeBubble(keepSession: true)
+                    session.isPointerOnWord = { true }
+                    presentedLookup = session
+                }, close: { closeBubble() })
                 .environmentObject(model.dictionary)
-                .overlay(alignment: .bottomTrailing) {
-                    Button {
-                        let session = bubble.session
-                        closeBubble(keepSession: true)
-                        presentedLookup = session
-                    } label: {
-                        Label("Agrandir", systemImage: "arrow.up.left.and.arrow.down.right").font(.caption.weight(.semibold))
-                    }
-                    .buttonStyle(.borderedProminent).tint(Atelier.Tint.japanese).controlSize(.small)
-                    .padding(8)
-                }
                 .frame(width: frame.width, height: frame.height)
                 .onHover { inside in
-                    if inside { pointerInBubble = true } else if pointerInBubble { closeBubble() }
+                    bubble.session.isPointerOnWord = { inside }
+                    // Plusieurs mots ouverts : la liste de Retour dépasse de la bulle, y aller ne la ferme pas.
+                    if inside { pointerInBubble = true } else if pointerInBubble, !bubble.session.held, !bubble.session.canGoBack { closeBubble() }
                 }
                 .offset(x: frame.minX, y: frame.minY)
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.85, anchor: anchor).combined(with: .opacity))
@@ -520,7 +465,7 @@ struct StudyTextTab: View {
         guard formatted, reader.ocrPage != nil, engine != .geometry else { regions = []; return }
         guard engine.isAvailable() else {
             regions = []
-            layoutError = String(localized: "\(engine.title) n'est pas téléchargé (Réglages → Modèles) : mise en page par géométrie.")
+            layoutError = String(localized: "\(engine.title) n'est pas téléchargé (Réglages → IA et texte des pages → Améliorer un scan) : mise en page par géométrie.")
             return
         }
         let key = "\(reader.document.id)-\(reader.focusSource)-\(engine.rawValue)"
@@ -546,11 +491,6 @@ struct StudyTextTab: View {
             regions = []
             layoutError = String(localized: "Mise en page : \(error.localizedDescription) (géométrie utilisée).")
         }
-    }
-
-    /// Moteur affiché, moteur choisi et correction (recette iPad 1.5.3, retour 2.10) : voir `OCREngineIndicator`.
-    private var indicator: OCREngineIndicator {
-        OCREngineIndicator(page: reader.ocrPage, pinned: reader.pinnedEngines[reader.focusSource], setting: reader.settings.ocrEngine)
     }
 
     /// En-tête du texte : menu des moteurs, affichage, mise en page, furigana. Recette iPad 1.5.3 (retour 2.10) : dans la
@@ -599,54 +539,29 @@ struct StudyTextTab: View {
     /// « Lu par NDLOCR · page 52 » : discret, sous la ligne d'affichage. En mise en page IA, le texte vient d'OvisOCR2.
     private var newSourceLine: String {
         let page = reader.document.pageLabel(reader.focusSource)
-        if aiLayout { return String(localized: "Mise en page IA (OvisOCR2) · page \(page)") }
-        guard let engine = indicator.shown else { return String(localized: "Page \(page)") }
+        if aiLayout { return String(localized: "Mise en page IA · page \(page)") }
+        guard let engine = reader.ocrPage?.engine else { return String(localized: "Page \(page)") }
         return String(localized: "Lu par \(OCREngineID.displayName(engine)) · page \(page)")
-    }
-
-    private var engineRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
-                    engineMenu
-                    displayPicker.frame(maxWidth: 230)
-                    layoutMenu
-                    furiganaToggle
-                    Spacer(minLength: 0)
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        engineMenu
-                        Spacer(minLength: 0)
-                        layoutMenu
-                        furiganaToggle
-                    }
-                    displayPicker.frame(maxWidth: .infinity)
-                }
-            }
-            engineMismatchNote
-        }
-        .foregroundStyle(Atelier.textPrimary)
     }
 
     /// Menu du panneau Texte. Ordre demandé par NOxygen59 (recette 1.5.3, retour 2.10) : OvisOCR2 en haut (mise en page
     /// IA, vérification), puis les moteurs, puis les actions, puis les réglages du document.
     private var engineMenu: some View {
-        let indicator = indicator
+        let shown = reader.ocrPage?.engine, corrected = reader.ocrPage.map(OCRSelectionPolicy.isCorrected) ?? false
         // Les actions ne capturent ni la vue ni le lecteur (voir `StudyMenuActions`) : relais faible et liaisons.
         let actions = menuActions
         actions.reader = reader
         actions.openDocumentSettings = openDocumentSettings
-        let aiLayoutBinding = $aiLayout, showVerifyBinding = $showVerify, showCompareBinding = $showCompare
-        let verifyTitle = reader.shownSources.count > 1 ? String(localized: "Vérifier la double page (OvisOCR2)") : String(localized: "Vérifier la page (OvisOCR2)")
-        let pinned = reader.pinnedEngines[reader.focusSource].flatMap { reader.settings.ocrEngine.rawValue != $0 ? $0 : nil }
+        let aiLayoutBinding = $aiLayout, showVerifyBinding = $showVerify
+        let verifyTitle = reader.shownSources.count > 1 ? String(localized: "Vérifier la double page avec l'IA") : String(localized: "Vérifier la page avec l'IA")
+        // Sans kit, relire avec Apple Vision redonnerait la même chose : `kitNote` propose alors de l'installer.
+        let canReread = shown != nil && ReaderController.isInstalled(OCREngineID.ndlocr)
         let hasDocumentSettings = openDocumentSettings != nil
-        let aiLayoutOn = aiLayout
         return Menu {
-            if OvisOCR2Reader().isAvailable {
+            if ReadingKit.current != nil {
                 // Sa lecture s'affiche dans « Mise en page IA » (#39).
                 Button { aiLayoutBinding.wrappedValue = true } label: {
-                    Label("OvisOCR2 (mise en page IA)", systemImage: "sparkles.rectangle.stack")
+                    Label("Mise en page par l'IA", systemImage: "sparkles.rectangle.stack")
                 }
                 Button {
                     actions.reader?.verifyShownPages()
@@ -656,30 +571,22 @@ struct StudyTextTab: View {
                 }
                 Divider()
             }
-            ForEach([OCREngineID.pdfText, OCREngineID.vision] + OCREngineMenu.extra, id: \.self) { id in
-                // Quitter la mise en page IA : sinon le texte du moteur choisi resterait caché.
-                Button { aiLayoutBinding.wrappedValue = false; actions.reader?.runOCR(engine: id) } label: {
-                    // Coche : le moteur du texte affiché, le même que le libellé du menu. Ni coche ni « (choisi) » en
-                    // « Mise en page IA » : le texte lu vient d'OvisOCR2 (revue DeepSeek de 2a9da9e, A5).
-                    Label(!aiLayoutOn && indicator.differs && id == indicator.chosen
-                            ? String(localized: "\(OCREngineID.displayName(id)) (choisi)") : OCREngineID.displayName(id),
-                          systemImage: !aiLayoutOn && id == indicator.shown ? "checkmark" : OCREngineMenu.icon(id))
+            // Le kit de base remplace tout choix de moteur (PLAN-KITS-OCR-001). Une page corrigée demande une confirmation.
+            if canReread {
+                if corrected {
+                    Menu {
+                        Button("Relire et effacer mes corrections", role: .destructive) {
+                            aiLayoutBinding.wrappedValue = false
+                            actions.reader?.runOCR(engine: OCREngineID.ndlocr, force: true)
+                        }
+                    } label: { Label("Relire avec le kit", systemImage: "arrow.clockwise") }
+                } else {
+                    Button {
+                        // Quitter la mise en page IA : sinon le nouveau texte resterait caché.
+                        aiLayoutBinding.wrappedValue = false
+                        actions.reader?.runOCR(engine: OCREngineID.ndlocr, force: true)
+                    } label: { Label("Relire avec le kit", systemImage: "arrow.clockwise") }
                 }
-            }
-            Divider()
-            // Moteur choisi ci-dessus : retenu pour cette page seulement ; ici, pour tout le document.
-            if let pinned {
-                Button {
-                    actions.reader?.keepPinnedEngineForDocument()
-                } label: {
-                    Label("Garder \(OCREngineID.displayName(pinned)) pour ce document", systemImage: "pin")
-                }
-            }
-            Button { actions.reader?.runOCR(engine: actions.reader?.ocrPage?.engine, force: true) } label: {
-                Label("Relancer", systemImage: "arrow.clockwise")
-            }
-            Button { showCompareBinding.wrappedValue = true } label: {
-                Label("Comparer les moteurs", systemImage: "square.split.2x1")
             }
             if hasDocumentSettings {
                 Divider()
@@ -688,53 +595,26 @@ struct StudyTextTab: View {
                 }
             }
         } label: {
-            // Icône et nom du moteur du texte **affiché** ; crayon si ce texte est corrigé à la main.
-            HStack(spacing: 5) {
-                Image(systemName: OCREngineMenu.icon(indicator.shown))
-                Text(indicator.shown.map(OCREngineID.displayName) ?? String(localized: "Moteur"))
-                    .lineLimit(1)
-                if indicator.corrected { Image(systemName: "pencil").font(Atelier.font(11, weight: .bold)) }
-                Image(systemName: "chevron.down").font(Atelier.font(10, weight: .bold))
+            // Icône et nom de ce qui a lu le texte **affiché** ; crayon si ce texte est corrigé à la main.
+            HStack(spacing: 8) {
+                Label(shown.map(Self.readerName) ?? String(localized: "Lecture"), systemImage: OCREngineMenu.icon(shown))
+                if corrected { Image(systemName: "pencil").font(Atelier.font(12, weight: .bold)) }
             }
-            .font(Atelier.font(13, weight: .semibold))
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(Atelier.surfaceHigh, in: Capsule())
         }
-        .fixedSize()
-        .accessibilityLabel(engineAccessibilityLabel(indicator))
+        .accessibilityLabel(shown.map { String(localized: "Page lue par : \(Self.readerName($0))") } ?? String(localized: "Lecture"))
     }
 
-    /// VoiceOver annonce aussi la correction et l'écart avec le choix (audit DeepSeek du 08/11/2026).
-    private func engineAccessibilityLabel(_ indicator: OCREngineIndicator) -> String {
-        guard let shown = indicator.shown else { return String(localized: "Moteur OCR") }
-        var label = String(localized: "Moteur OCR : \(OCREngineID.displayName(shown))")
-        if indicator.corrected { label += String(localized: ", corrigé à la main") }
-        if indicator.differs, let chosen = indicator.chosen { label += String(localized: ", choisi : \(OCREngineID.displayName(chosen))") }
-        return label
+    /// Le kit de base porte son nom ; une lecture plus ancienne garde celui de son moteur.
+    private static func readerName(_ engine: String) -> String {
+        engine == OCREngineID.ndlocr ? String(localized: "Kit de base") : OCREngineID.displayName(engine)
     }
 
-    /// Le texte affiché ne vient pas du moteur choisi : le dire au lieu de laisser un logo qui semble contredire le choix.
-    /// Pas en « Mise en page IA » : le texte lu vient alors d'OvisOCR2, le moteur OCR n'y décide pas de l'affichage ; ni sans
-    /// texte lu (revue DeepSeek de 39d31d3) ; ni pendant une lecture ou après un échec, quand le panneau n'affiche pas ce
-    /// texte (revue DeepSeek de 2a9da9e, A4).
-    @ViewBuilder
-    private var engineMismatchNote: some View {
-        let indicator = indicator
-        if aiLayout || reader.ocrPage == nil || reader.ocrState != .idle {
-            EmptyView()
-        } else if indicator.differs, let shown = indicator.shown, let chosen = indicator.chosen {
-            Text(indicator.corrected
-                 ? String(localized: "Choisi : \(OCREngineID.displayName(chosen)). Affiché : ta correction (sur \(OCREngineID.displayName(shown))), qui passe toujours d'abord.")
-                 : String(localized: "Choisi : \(OCREngineID.displayName(chosen)). Affiché : \(OCREngineID.displayName(shown)), la dernière lecture réussie."))
-                .font(.caption2).foregroundStyle(Atelier.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-        } else if let pinned = reader.pinnedEngines[reader.focusSource], reader.settings.ocrEngine.rawValue != pinned {
-            // Relecture de 6cc15fc (P3-a) : un moteur choisi dans le menu ne vaut que pour sa page (décision D2) ; la
-            // page suivante revient au réglage. Le dire avant qu'on tourne la page.
-            Text("Choix valable pour cette page seulement. « Garder \(OCREngineID.displayName(pinned)) pour ce document » dans le menu l'étend à tout le document.")
-                .font(.caption2).foregroundStyle(Atelier.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+    /// Page lue par Apple Vision faute de kit : le dire, et l'installer d'ici (PLAN-KITS-OCR-001, D1). Pas en « Mise en page
+    /// IA », dont le texte vient d'une autre lecture.
+    @ViewBuilder private var kitNote: some View {
+        #if !targetEnvironment(macCatalyst)
+        if !aiLayout, reader.ocrPage?.engine == OCREngineID.vision { MissingKitNote() }
+        #endif
     }
 
     private var displayPicker: some View {
@@ -773,26 +653,12 @@ struct StudyTextTab: View {
             Menu {
                 LayoutEnginePicker(selection: engineBinding)
             } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "rectangle.3.group")
-                    Text(LayoutEngineMenu.engine(layoutEngineRaw).shortTitle)
-                        .strikethrough(!LayoutEngineMenu.engine(layoutEngineRaw).isAvailable())
-                        .lineLimit(1)
-                }
-                .font(Atelier.font(13, weight: .semibold))
-                .padding(.horizontal, 8).padding(.vertical, 6)
-                .background(Atelier.surfaceHigh, in: Capsule())
+                Label {
+                    Text(LayoutEngineMenu.engine(layoutEngineRaw).shortTitle).strikethrough(!LayoutEngineMenu.engine(layoutEngineRaw).isAvailable())
+                } icon: { Image(systemName: "rectangle.3.group") }
             }
-            .fixedSize()
             .accessibilityLabel("Moteur de mise en page : \(LayoutEngineMenu.engine(layoutEngineRaw).title)")
         }
-    }
-
-    private var furiganaToggle: some View {
-        Toggle(isOn: $furigana) { Text("ふりがな").font(Atelier.font(13, weight: .semibold)) }
-            .toggleStyle(.button)
-            .fixedSize()
-            .accessibilityLabel("Furigana sur le texte extrait")
     }
 
     /// Bouton « Copier » en bas à droite du panneau (recette iPad 1.5.3, 7.1 à 7.4) : la copie depuis la page échoue ou
@@ -879,7 +745,7 @@ struct StudyTextTab: View {
                 if GLMOCREngine().isAvailable {
                     Button("Relire avec l'IA") { reader.rereadDoubtful(force: true) }
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(Atelier.Tint.ai)
+                        .buttonStyle(.bordered).tint(Atelier.Tint.ai)
                 }
             }
             .foregroundStyle(Atelier.textSecondary)
@@ -920,10 +786,9 @@ struct StudyTextTab: View {
                 }
             }
             if let shown {
-                Text(shown)
-                    .font(Atelier.font(15))
-                    .foregroundStyle(Atelier.textPrimary)
-                    .textSelection(.enabled)
+                // Chaque mot français ouvre sa définition (dictionnaire français → français, PLAN-DICO-FR-001), dans la
+                // même bulle que le japonais. Le bouton ci-dessus copie toujours toute la traduction.
+                TranslationWordsView(text: shown, hoverReset: hoverReset) { handleLookup($0) }
                 Text("DeepL").font(.caption2).foregroundStyle(Atelier.textTertiary)
             } else if let translateError {
                 Text(translateError).font(.footnote).foregroundStyle(Atelier.textSecondary)
@@ -938,7 +803,7 @@ struct StudyTextTab: View {
                     .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.ai))
                     .disabled(translating)
                 } else {
-                    Text("Traduction DeepL : ajoute ta clé dans Réglages → Traduction.")
+                    Text("Traduction DeepL : ajoute ta clé dans Réglages → IA et texte des pages → Options avancées → Traduction en ligne.")
                         .font(.footnote).foregroundStyle(Atelier.textTertiary)
                 }
             }
@@ -965,6 +830,9 @@ struct StudyTextTab: View {
                 .foregroundStyle(Atelier.Tint.japanese)
                 Text("Rend les pages photo (scans) cherchables. Une seule fois : le résultat est gardé.")
                     .font(.caption).foregroundStyle(Atelier.textTertiary)
+                if let failed = readFailures.pages[reader.document.id] {
+                    Text("\(failed) page(s) n'ont pas pu être lues. Relance pour réessayer.").font(.caption).foregroundStyle(.red)
+                }
             }
         }
     }
@@ -1019,23 +887,25 @@ struct LayoutEnginePicker: View {
 struct FormattedOCRText: View {
     let page: OCRPage
     var regions: [OCRLayout.Region] = []
+    var scale: CGFloat = 1
     @State private var blocks: [OCRLayout.Block] = []
 
     var body: some View {
+        let jp = Atelier.jpFont(scale: scale)
         VStack(alignment: .leading, spacing: 12) {
             ForEach(blocks.indices, id: \.self) { i in
-                switch blocks[i] {
+                Group { switch blocks[i] {
                 case .heading(let level, let text):
-                    Text(text).font(Atelier.font(level == 1 ? 22 : 18, weight: .bold))
+                    Text(text).font(Atelier.font((level == 1 ? 22 : 18) * scale, weight: .bold))
                         .foregroundStyle(Atelier.textPrimary).padding(.top, i == 0 ? 0 : 6)
                 case .paragraph(let text):
-                    Text(text).font(Atelier.jp).lineSpacing(7).foregroundStyle(Atelier.textPrimary)
+                    Text(text).font(jp).lineSpacing(7 * scale).foregroundStyle(Atelier.textPrimary)
                 case .table(let rows):
                     Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
                         ForEach(rows.indices, id: \.self) { r in
                             GridRow {
                                 ForEach(rows[r].indices, id: \.self) { c in
-                                    Text(rows[r][c]).font(r == 0 ? Atelier.jp.bold() : Atelier.jp)
+                                    Text(rows[r][c]).font(r == 0 ? jp.bold() : jp)
                                         .padding(.horizontal, 8).padding(.vertical, 5)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                         .overlay(Rectangle().strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1)))
@@ -1044,7 +914,8 @@ struct FormattedOCRText: View {
                         }
                     }
                     .foregroundStyle(Atelier.textPrimary)
-                }
+                } }
+                .background(TextPinch.Block())
             }
         }
         .textSelection(.enabled)
@@ -1075,9 +946,6 @@ struct StudyNotesTab: View {
     @State private var editingID: String?
     @State private var editText = ""
     @FocusState private var editFocused: Bool
-    /// Nouvelle présentation (maquette E0) : notes en cartes, « Ajouter » en grand bouton.
-    @AppStorage(NewLayout.storageKey) private var newLayoutPreference = NewLayout.defaultEnabled
-    private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference }
 
     private var page: Int { reader.focusSource }
     private let drafts = NoteDraftStore.shared
@@ -1088,9 +956,8 @@ struct StudyNotesTab: View {
                 if draft.isEmpty {
                     Text("Note sur cette page…").foregroundStyle(Atelier.textTertiary).padding(.top, 8).padding(.leading, 5)
                 }
-                TextEditor(text: $draft)
+                TextEditor(text: Binding(get: { draft }, set: { draft = $0; saveDraft($0) }))
                     .focused($focused)
-                    .onChange(of: draft) { saveDraft($0) }
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 90, maxHeight: 140)
                     .foregroundStyle(Atelier.textPrimary)
@@ -1098,15 +965,9 @@ struct StudyNotesTab: View {
             .padding(8)
             .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.smallRadius, style: .continuous))
             HStack {
-                Group {
-                    if newLayout {
-                        NewLayoutPillButton(icon: "plus", title: String(localized: "Ajouter"), active: true, selectable: false) { add() }
-                    } else {
-                        Button("Ajouter") { add() }
-                            .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.annotate))
-                    }
-                }
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                // Notes en cartes, « Ajouter » en grand bouton (maquette E0).
+                NewLayoutPillButton(icon: "plus", title: String(localized: "Ajouter"), active: true, selectable: false) { add() }
+                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Button { reader.newNote() } label: { Label("Flottante", systemImage: "note.text.badge.plus") }
                     .font(Atelier.font(13, weight: .semibold))
                     .foregroundStyle(Atelier.Tint.annotate)
@@ -1134,7 +995,7 @@ struct StudyNotesTab: View {
                 }
             }
         }
-        .sheet(item: $markdownFile) { ActivityShareSheet(url: $0.url) }
+        .appSheet(item: $markdownFile, size: .framed) { ExportWindow(files: [$0.url]) }
         .onAppear { loadDraft(page); refreshPending() }
         .onChange(of: page) { loadDraft($0); refreshPending() }
     }
@@ -1180,7 +1041,7 @@ struct StudyNotesTab: View {
         do {
             try drafts.setDraft(text, documentId: reader.document.id, page: draftPage)
         } catch {
-            Diagnostics.error("Brouillon de note non enregistré : \(Diagnostics.describe(error))", "notes")
+            Diagnostics.failure("brouillon_ecriture", zone: .notes, error: error, documentId: reader.document.id)
         }
         refreshPending()
     }
@@ -1222,6 +1083,7 @@ struct StudyNotesTab: View {
                             .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.annotate))
                             .keyboardShortcut(.return, modifiers: .command)
                         Button("Annuler") { editingID = nil }
+                            .buttonStyle(.bordered)
                             .font(Atelier.font(13, weight: .semibold))
                             .keyboardShortcut(.cancelAction)
                     }
@@ -1246,10 +1108,10 @@ struct StudyNotesTab: View {
                 .accessibilityLabel("Modifier la note")
             }
         }
-        .modifier(NewLayoutCardRow(on: newLayout))
+        .modifier(NewLayoutCardRow())
         .contentShape(Rectangle())
         .onTapGesture { if editingID != comment.id { reader.openNote = comment } }
-        .contextMenu {
+        .appContextMenu {
             Button { startEdit(comment) } label: { Label("Modifier le texte", systemImage: "square.and.pencil") }
             Button { reader.openNote = comment } label: { Label("Ouvrir en fenêtre (dessin)", systemImage: "macwindow") }
             if showPage { Button { reader.go(toSource: comment.pageIndex) } label: { Label("Aller à la page", systemImage: "arrow.right") } }
@@ -1274,7 +1136,23 @@ struct StudyNotesTab: View {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return }
         reader.saveNote(PageComment(documentId: reader.document.id, pageIndex: page, body: body), creation: true)
-        draft = "" // `onChange` efface aussi le brouillon enregistré de cette page.
+        // Seule la vue est vidée : le fichier reste intact jusqu'à confirmation SQL.
+        // saveNote ajoute la nouvelle note en fin de liste, sans suspension.
+        guard let note = reader.notes.last else { return }
+        let submitted = draft
+        draft = ""
+        Task { @MainActor in
+            await reader.model.drainWrites()
+            do {
+                let saved = try drafts.finishAddition(submitted, note: note, database: reader.model.database)
+                if !saved, draftPage == note.pageIndex, draft.isEmpty {
+                    draft = drafts.draft(documentId: note.documentId, page: note.pageIndex)
+                }
+                refreshPending()
+            } catch {
+                Diagnostics.failure("brouillon_ajout", zone: .notes, error: error, documentId: note.documentId)
+            }
+        }
         focused = false
     }
 }
@@ -1282,9 +1160,7 @@ struct StudyNotesTab: View {
 struct StudyMarksTab: View {
     @ObservedObject var reader: ReaderController
     var openSearch: () -> Void
-    /// Nouvelle présentation (maquette E0) : repères en cartes, page en tête de ligne.
-    @AppStorage(NewLayout.storageKey) private var newLayoutPreference = NewLayout.defaultEnabled
-    private var newLayout: Bool { NewLayout.isAvailable && newLayoutPreference }
+    // Repères en cartes, page en tête de ligne (maquette E0).
 
     var body: some View {
         ScrollView {
@@ -1293,8 +1169,8 @@ struct StudyMarksTab: View {
                     Label("Rechercher dans le document", systemImage: "magnifyingglass")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)
-                        .frame(minHeight: newLayout ? 44 : nil)
-                        .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: newLayout ? Atelier.corner(22) : Atelier.smallRadius,
+                        .frame(minHeight: 44)
+                        .background(Atelier.surfaceHigh, in: RoundedRectangle(cornerRadius: Atelier.corner(22),
                                                                             style: .continuous))
                 }
                 .foregroundStyle(Atelier.textPrimary)
@@ -1322,10 +1198,10 @@ struct StudyMarksTab: View {
                 Image(systemName: icon).foregroundStyle(tint)
                 Text(title).lineLimit(2).foregroundStyle(Atelier.textPrimary)
                 Spacer()
-                Text(reader.document.pageLabel(page)).font(newLayout ? Atelier.font(14, weight: .bold).monospacedDigit() : Atelier.mono)
-                    .foregroundStyle(newLayout ? NewLayoutInk.accent : Atelier.textTertiary)
+                Text(reader.document.pageLabel(page)).font(Atelier.font(14, weight: .bold).monospacedDigit())
+                    .foregroundStyle(NewLayoutInk.accent)
             }
-            .modifier(NewLayoutCardRow(on: newLayout))
+            .modifier(NewLayoutCardRow())
         }
         .buttonStyle(.plain)
     }
@@ -1390,7 +1266,7 @@ struct OCRLineEditor: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            ThemedList {
                 if outdated {
                     Label("Le texte de cette page a changé pendant ta correction : rien n'a été enregistré. Ferme cet écran et recommence.",
                           systemImage: "exclamationmark.triangle.fill")
@@ -1398,7 +1274,7 @@ struct OCRLineEditor: View {
                 }
                 if ovisOriginal != nil, original != nil {
                     Picker("Texte", selection: $kind) {
-                        Text("Lecture OvisOCR2").tag(Source.ovis)
+                        Text("Lecture IA").tag(Source.ovis)
                         Text("Lignes de l'OCR").tag(Source.ocr)
                     }
                     .pickerStyle(.segmented)
@@ -1437,21 +1313,21 @@ struct OCRLineEditor: View {
                     Button("Garder") { save() }.disabled(outdated)
                 }
             }
-            .interactiveDismissDisabled(isDirty)
-            .alert("Abandonner les modifications ?", isPresented: $confirmingDiscard) {
+            .appDismissDisabled(isDirty)
+            .appAlert("Abandonner les modifications ?", isPresented: $confirmingDiscard) {
                 Button("Abandonner", role: .destructive) { dismiss() }
                 Button("Continuer", role: .cancel) {}
             } message: {
                 Text("Le texte que tu viens de corriger ne sera pas enregistré.")
             }
-            .alert("Annuler les corrections ?", isPresented: $confirmingUndo) {
+            .appAlert("Annuler les corrections ?", isPresented: $confirmingUndo) {
                 Button("Annuler les corrections", role: .destructive) {
                     reader.undoCorrections()
                     dismiss()
                 }
                 Button("Retour", role: .cancel) {}
             } message: {
-                Text("La page revient à ce que l'OCR et OvisOCR2 avaient lu, sans rien relancer.")
+                Text("La page revient à ce que l'OCR et l'IA avaient lu, sans rien relancer.")
             }
         }
     }
@@ -1473,3 +1349,35 @@ struct OCRLineEditor: View {
         dismiss()
     }
 }
+
+/// Traduction DeepL dont chaque mot est touchable (PLAN-DICO-FR-001) : mêmes événements et même bulle que le texte
+/// japonais (`RubyWebView`), hauteur suivie pour s'insérer dans le panneau.
+private struct TranslationWordsView: View {
+    let text: String
+    var hoverReset = 0
+    var onLookup: (PanelLookupEvent) -> Void
+    @State private var height: CGFloat = 40
+
+    var body: some View {
+        RubyWebView(html: FuriganaTextView.page("<div class=\"deepl\" lang=\"fr\">\(FuriganaTextView.frenchMarkup(text))</div>"),
+                    height: $height, hoverReset: hoverReset, onLookup: onLookup)
+            .frame(height: height)
+    }
+}
+
+#if !targetEnvironment(macCatalyst)
+/// Vue à part : la progression du téléchargement ne redessine que cette note, pas tout le panneau.
+private struct MissingKitNote: View {
+    @ObservedObject private var downloads = ModelDownloads.shared
+
+    var body: some View {
+        if !downloads.has(ModelSpec.baseKit) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Lu avec Apple Vision, qui se trompe plus sur le japonais vertical. Le kit de base lit mieux.")
+                    .font(.caption).foregroundStyle(Atelier.textSecondary).fixedSize(horizontal: false, vertical: true)
+                KitInstallButton(models: ModelSpec.baseKit)
+            }
+        }
+    }
+}
+#endif
