@@ -323,7 +323,7 @@ final class PaperTurn: NSObject {
             cancel()
             return false
         }
-        guard let book, let page = reader.pdf?.page(at: target) else { return false }
+        guard let book, reader.pdfView.superview != nil, let page = reader.pdf?.page(at: target) else { return false }
         let next = start(of: target)
         guard next == neighbour(after: true) || next == neighbour(after: false) else { return false }
         begin()
@@ -380,8 +380,8 @@ final class PaperTurn: NSObject {
         book.view.isHidden = false
     }
 
-    /// iOS n'annonce pas toujours la fin d'un geste abandonné : la photo resterait posée sur la vraie page. Deux passages sans doigt de
-    /// suite, pour ne jamais toucher aux feuilles pendant que l'une d'elles finit de tomber.
+    /// Secours : iOS n'annonce pas toujours la fin d'un geste abandonné, et la photo resterait posée sur la vraie page. iOS ne dit pas si
+    /// une feuille tombe encore ; deux passages sans doigt de suite, 1,6 s au moins, lui en laissent largement le temps.
     private func watch(_ id: Int, wasIdle: Bool = false) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
             guard let self, id == self.turn, self.isTurning, let book = self.book else { return }
