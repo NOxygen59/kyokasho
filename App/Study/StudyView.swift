@@ -254,6 +254,7 @@ struct StudyView: View {
 
     /// Ce qui manque pour remplir la liste, et ce qui est en train de se lire.
     @ViewBuilder private var notes: some View {
+        BundledBaseRow(isFull: false)
         if library.isReading || grammar.progress != nil {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
@@ -264,7 +265,7 @@ struct StudyView: View {
         }
         if grammar.analyzerMissing {
             hint(String(localized: "Pour trouver les mots de tes manuels, installe l'analyseur japonais (Réglages → IA et texte des pages → Comprendre le japonais → MeCab + UniDic)."))
-        } else if kind != .lessons, index.words.isEmpty {
+        } else if kind != .lessons, index.words.isEmpty, library.bundledState != .new {
             hint(String(localized: "Les mots et les kanjis viennent de tes manuels : importe un manuel \(level) déjà analysé, ou lance sa lecture."))
         }
     }

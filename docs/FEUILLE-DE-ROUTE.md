@@ -201,7 +201,7 @@ s'il y en a, sinon l'étape suivante non cochée (§ 7 bis puis § 8). Pas de si
 2. `docs/releases/vX.Y.Z.md` (Installation / Modifications / Vérifié – non vérifié), ligne en haut du tableau
    « Versions » du README, ligne « État » en tête de ce fichier.
 3. `git add -A && git commit -m "Version X.Y.Z (…)"` ; sur ce commit : `./scripts/verifier_tout.sh` à 0 et relecture
-   finale `VERDICT : OK` ([CI-ET-LIVRAISON.md](CI-ET-LIVRAISON.md)) ; puis `xcodegen generate -q && ./build_ipa.sh`,
+   finale `VERDICT : OK` ([CI-ET-LIVRAISON.md](CI-ET-LIVRAISON.md)) ; puis `xcodegen generate -q && KYOKASHO_PUBLIC=1 ./build_ipa.sh` (sans la base des manuels, jamais publiée),
    `git tag vX.Y.Z && git push origin HEAD --tags` (sur accord de l'utilisateur) et `gh release create vX.Y.Z dist/Kyokasho-X.Y.Z.tipa --title "Kyōkasho X.Y.Z — …"
    --notes-file docs/releases/vX.Y.Z.md`.
 4. `~/Projets-iPad/kyokasho-modeles/latest.json` (`version`, `build`, `page`, `notes`), commit + push, contrôle :

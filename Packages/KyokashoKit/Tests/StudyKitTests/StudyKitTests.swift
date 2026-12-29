@@ -741,6 +741,30 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(try other.progress(), StudyProgress())
     }
 
+    /// La base livrée se propose, s'installe, puis ne se propose plus ; un livre mieux contrôlé la repropose, un livre retiré la complète.
+    func testBundledBaseIsOfferedUntilItIsHere() throws {
+        let mac = StudyFolder(work.appendingPathComponent("a")), pad = StudyFolder(work.appendingPathComponent("b"))
+        func card(_ control: Int) -> BundledBase { BundledBase(manuals: ["livre", "autre"].map { .init(id: $0, title: "T", level: "N5", control: control) }) }
+        for id in ["livre", "autre"] {
+            var book = Self.book(3)
+            (book.id, book.control) = (id, 2)
+            try mac.save(book)
+        }
+        func books() throws -> [StudyBook] { try pad.bookIds().map { try pad.book($0) } }
+        XCTAssertEqual(card(2).state(of: try books()), .new)
+        try pad.save(Self.book(3)) // lu sur l'iPad, jamais contrôlé
+        XCTAssertEqual(card(2).state(of: try books()), .new)
+        let zip = work.appendingPathComponent("base.zip"), folder = work.appendingPathComponent("w")
+        try mac.export(to: zip)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        _ = try pad.add(contentsOf: zip, work: folder)
+        XCTAssertEqual(card(2).state(of: try books()), .installed)
+        XCTAssertEqual(card(3).state(of: try books()), .newer)
+        XCTAssertEqual(card(1).state(of: try books()), .installed) // une app plus ancienne ne propose pas de revenir en arrière
+        try pad.remove("autre")
+        XCTAssertEqual(card(2).state(of: try books()), .partial)
+    }
+
     func testImportRefusesPathsThatEscape() throws {
         let zip = work.appendingPathComponent("piege.zip"), data = Data("x".utf8)
         let archive = try Archive(url: zip, accessMode: .create)

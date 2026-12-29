@@ -1,6 +1,226 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Base fournie avec l'app": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base fournie avec l'app"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base included with the app"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用自带的学习库"
+          }
+        }
+      }
+    },
+    "Installée": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installée"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装"
+          }
+        }
+      }
+    },
+    "Installation…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installation…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installing…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在安装…"
+          }
+        }
+      }
+    },
+    "Du N5 au N1 : leçons, mots, kanjis et phrases vérifiées.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du N5 au N1 : leçons, mots, kanjis et phrases vérifiées."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "N5 to N1: lessons, words, kanji and checked sentences."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "N5 至 N1：课程、单词、汉字和已核对的例句。"
+          }
+        }
+      }
+    },
+    "Une version mieux vérifiée est dans l'app. Tes choix et ton suivi restent.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une version mieux vérifiée est dans l'app. Tes choix et ton suivi restent."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A better-checked version is in the app. Your choices and progress stay."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用内有核对得更仔细的版本。你的选择和进度会保留。"
+          }
+        }
+      }
+    },
+    "Il manque des manuels de cette base. Les compléter ne change pas les autres.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il manque des manuels de cette base. Les compléter ne change pas les autres."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some textbooks from this base are missing. Adding them does not change the others."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缺少此学习库中的部分教材。补全不会改动其他教材。"
+          }
+        }
+      }
+    },
+    "Installer la base": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer la base"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install the base"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装学习库"
+          }
+        }
+      }
+    },
+    "Mettre la base à jour": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre la base à jour"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update the base"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新学习库"
+          }
+        }
+      }
+    },
+    "Compléter": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compléter"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补全"
+          }
+        }
+      }
+    },
+    "Installation impossible : %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installation impossible : %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not install: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法安装：%@"
+          }
+        }
+      }
+    },
     "Étudier, passer un examen, garder sa base": {
       "localizations": {
         "fr": {
@@ -1695,24 +1915,24 @@
         }
       }
     },
-    "Phrases gardées pour l'examen : %lld, soit %lld examen(s) sans revoir la même.": {
+    "Phrases gardées pour l'examen : %lld, soit jusqu'à %lld examen(s) sans revoir la même.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Phrases gardées pour l'examen : %lld, soit %lld examen(s) sans revoir la même."
+            "value": "Phrases gardées pour l'examen : %lld, soit jusqu'à %lld examen(s) sans revoir la même."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sentences kept for the exam: %lld, enough for %lld exam(s) without repeats."
+            "value": "Sentences kept for the exam: %lld, enough for up to %lld exam(s) without repeats."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为考试保留的句子：%lld，可供 %lld 次考试不重复。"
+            "value": "为考试保留的句子：%lld，最多可供 %lld 次考试不重复。"
           }
         }
       }

@@ -21,6 +21,8 @@ class CheckIPadPackageTests(unittest.TestCase):
         (app / "grammaire-ninjal.json").touch()
         (app / "fiches-ninjal.json").touch()
         (app / "kanjivg.tsv").touch()
+        (app / "base-etude.zip").touch()
+        (app / "base-etude.json").touch()
         with (app / "Info.plist").open("wb") as target:
             plistlib.dump({"CFBundleLocalizations": ["fr", "en"]}, target)
         return app
@@ -28,6 +30,15 @@ class CheckIPadPackageTests(unittest.TestCase):
     def test_clean_package_passes(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertEqual(problems(self.make_app(Path(folder))), [])
+
+    def test_manuals_never_leave_in_a_public_package(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = self.make_app(Path(folder))
+            self.assertEqual(len(problems(app, public=True)), 2)
+            (app / "base-etude.zip").unlink()
+            (app / "base-etude.json").unlink()
+            self.assertEqual(problems(app, public=True), [])
+            self.assertEqual(problems(app), ["Base des manuels absente : base-etude.zip", "Base des manuels absente : base-etude.json"])
 
     def test_mac_only_content_is_reported(self):
         with tempfile.TemporaryDirectory() as folder:

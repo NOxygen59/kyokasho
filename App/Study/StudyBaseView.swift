@@ -62,6 +62,7 @@ struct StudyBaseView: StudyPage {
     private var books: some View {
         let known = library.shelf.books.filter { $0.layout != nil }, unknown = library.unknownLayouts
         return VStack(alignment: .leading, spacing: 0) {
+            BundledBaseRow(isFull: true).padding(.bottom, library.bundledState == nil ? 0 : 18)
             Text("Mes manuels").font(Atelier.display(20)).foregroundStyle(Atelier.textPrimary)
             if known.isEmpty { note(String(localized: "Aucun manuel reconnu pour l'instant. Importe un manuel de japonais déjà analysé sur ton Mac, ou lance sa lecture ici.")) }
             ForEach(known) { row($0) }

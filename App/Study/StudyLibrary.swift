@@ -122,6 +122,9 @@ final class StudyLibrary: ObservableObject {
     /// Les dernières réponses de l'examen ne sont qu'en mémoire.
     @Published private(set) var isDraftUnsaved = false
     private var isProgressRead = false
+    /// Le kit a été lu : avant, une étagère vide ne dit pas qu'il n'y a rien.
+    @Published private(set) var isOpen = false
+    @Published private(set) var isInstalling = false
     /// Déplacements demandés que le disque n'a pas encore notés.
     private var unnoted: [StudyFolder.Move] = []
     private var refreshing: Task<Void, Never>?
@@ -197,6 +200,7 @@ final class StudyLibrary: ObservableObject {
         damaged = Set(read.damaged.map(\.0)).union(damaged.intersection([Self.progressFile]))
         for (id, error) in read.damaged { Diagnostics.failure("etude_livre_lecture", zone: .revision, error: error, documentId: id.isEmpty ? nil : id, once: true) }
         shelf = read.shelf
+        isOpen = true
         do {
             attempts = try Self.folder.attempts { Diagnostics.failure("etude_examens_lecture", zone: .revision, error: $0, documentId: nil, once: true) }
         } catch { Diagnostics.failure("etude_examens_lecture", zone: .revision, error: error, documentId: nil, once: true) }
@@ -619,7 +623,27 @@ final class StudyLibrary: ObservableObject {
         }
     }
 
-    func add(_ archive: URL) async throws -> StudyFolder.Imported {
+    /// Base livrée dans l'app par `build_ipa.sh` ; absente d'une app publiée ou lancée depuis Xcode.
+    private static let bundled: (card: BundledBase, archive: URL)? = {
+        guard let card = Bundle.main.url(forResource: "base-etude", withExtension: "json"), let archive = Bundle.main.url(forResource: "base-etude", withExtension: "zip") else { return nil }
+        do { return (try JSONDecoder().decode(BundledBase.self, from: Data(contentsOf: card)), archive) } catch {
+            Diagnostics.failure("etude_base_fournie", zone: .revision, error: error, documentId: nil, once: true)
+            return nil
+        }
+    }()
+    /// `nil` : pas de base livrée, ou le kit n'est pas encore lu.
+    var bundledState: BundledBase.State? { isOpen ? Self.bundled?.card.state(of: shelf.books) : nil }
+
+    /// Le même import qu'un fichier choisi à la main : rien n'est écrasé, les choix et le suivi restent.
+    func installBundled() async throws {
+        guard !isInstalling, let archive = Self.bundled?.archive else { return }
+        isInstalling = true
+        defer { isInstalling = false }
+        _ = try await add(archive, isExported: false)
+    }
+
+    /// `isExported` : base exportée par l'app, qui rend les choix et le suivi d'un fichier abîmé ; la base livrée n'en a pas.
+    func add(_ archive: URL, isExported: Bool = true) async throws -> StudyFolder.Imported {
         let journey = DiagnosticJourney(.importation, "etude_import")
         let analyzer = MorphologyService.shared.mecab
         do {
@@ -638,7 +662,7 @@ final class StudyLibrary: ObservableObject {
                     self.progress = self.progress.merging(added.progress)
                     do {
                         try self.saveProgress()
-                        self.setAside = 0
+                        if isExported { self.setAside = 0 }
                     } catch { result = .failure(error) } // à refaire : l'import ne double rien
                 }
                 await self.readFolder()

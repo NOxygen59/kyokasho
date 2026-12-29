@@ -67,7 +67,7 @@ L'onglet « Mot » montre aussi les kanjis du mot (toucher pour ouvrir leur ongl
 
 **Examen** : dans « Étudier », « Passer un examen ». Choisir un niveau, puis « Examen blanc » (corrigé à la fin), « Entraînement » (10 questions, corrigées tout de suite) ou « Mes erreurs ». Les questions viennent seulement des manuels. Une ou deux phrases par leçon, quand il y en a assez, sont gardées pour l'examen et n'apparaissent nulle part dans le cours. Le résultat n'est pas une note officielle du JLPT. Il manque l'écoute, la lecture de textes et l'emploi des mots.
 
-**Ma base** : dans « Étudier ». Elle contient les manuels déjà lus, leurs mots et leurs phrases. « Importer » ajoute une base ou un manuel analysé sur le Mac, « Exporter ma base » en garde une copie. « À vérifier » montre une phrase douteuse à côté de sa page : la corriger, la valider ou l'écarter.
+**Ma base** : dans « Étudier ». Une base du N5 au N1 est fournie avec l'app : « Installer la base », puis « Mettre la base à jour » quand une version mieux vérifiée arrive. Elle contient les manuels déjà lus, leurs mots et leurs phrases. « Importer » ajoute une base ou un manuel analysé sur le Mac, « Exporter ma base » en garde une copie. « À vérifier » montre une phrase douteuse à côté de sa page : la corriger, la valider ou l'écarter.
 
 **Cartes** : créer une carte depuis un mot ou avec « … » → « Cette page » → « Créer des cartes de cette page », vérifier lecture et sens, puis réviser dans « Révisions » (calcul FSRS). Rythme : Réglages → Japonais et révision → Cartes de révision, avec une limite à part pour la grammaire. L'export `.apkg` envoie les cartes vers Anki, sans synchronisation retour ; essayer avec quelques cartes d'abord.
 
