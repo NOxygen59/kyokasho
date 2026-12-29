@@ -172,7 +172,10 @@ fi
 # but produced no further output » de xcodebuild sont un bruit connu, sans échec (analyse avant candidate 1.5.5).
 IOS_ERREURS="$(grep -cE '\.swift:[0-9]+:[0-9]+: error' "$JOURNAUX/ios.log")"
 # Simple avertissement pour Swift 5, mais l'iPad est sous iOS 16 : un usage réservé à plus récent peut y arrêter l'app.
-if grep -qE '\.swift:[0-9]+:[0-9]+: .*only available in iOS' "$JOURNAUX/ios.log"; then
+# Un fichier inchangé n'est pas recompilé et n'avertit plus : dater le fautif du jour le fait ressortir au passage suivant.
+IOS_RECENT="$(grep -E '\.swift:[0-9]+:[0-9]+: .*only available in iOS' "$JOURNAUX/ios.log" | cut -d: -f1 | sort -u)"
+if [ -n "$IOS_RECENT" ]; then
+  printf '%s\n' "$IOS_RECENT" | tr '\n' '\0' | xargs -0 touch
   IOS_RESULTAT="usage réservé à un iOS plus récent (voir journaux/ios.log)"
   ajouter_echec "iOS 16"
 fi
