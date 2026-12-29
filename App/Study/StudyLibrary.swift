@@ -526,11 +526,14 @@ final class StudyLibrary: ObservableObject {
         }
     }
 
-    /// Questions ratées, pas encore réussies depuis, les plus récentes d'abord.
+    /// Questions ratées, pas encore réussies depuis, les plus récentes d'abord. Une phrase écartée depuis n'est plus demandée.
     func mistakes(_ level: String) -> [ExamQuestion] {
         var settled: Set<String> = [], out: [ExamQuestion] = []
         for attempt in attempts where attempt.level == level {
-            for (index, question) in attempt.questions.enumerated() where settled.insert(question.id).inserted && !attempt.isRight(index) { out.append(question) }
+            for (index, question) in attempt.questions.enumerated() where settled.insert(question.id).inserted && !attempt.isRight(index) {
+                if let book = question.sentence.book, shelf.choices[book]?.rejected.contains(String(question.sentence.key.dropFirst(book.count + 1))) == true { continue }
+                out.append(question)
+            }
         }
         return out
     }

@@ -135,10 +135,12 @@ final class ExamBuilderTests: XCTestCase {
 
     func testAlsoRightIsNeverAskedAgain() {
         let target = Self.pool.first { $0.lesson == "ために" }!
-        let builder = ExamBuilder(known: Self.known, lookups: nil, alsoRight: ["form:\(target.key)": ["前に"], "order:\(target.key)": [""]])
+        // « 前には » est la même tournure que « 前に » : l'une jugée juste, l'autre ne revient pas non plus.
+        let other = Self.nouns.enumerated().map { Self.sentence(10 + $0, noun: $1.0, reading: $1.1, lesson: "前に", pattern: "前には", meaning: "before") }
+        let builder = ExamBuilder(known: Self.known + other, lookups: nil, alsoRight: ["form:\(target.key)": ["前に"], "order:\(target.key)": [""]])
         for seed in 0..<60 {
             var random = SeededRandom(UInt64(seed))
-            XCTAssertFalse(builder.question(.form, target, using: &random)!.choices.contains("前に"))
+            XCTAssertTrue(builder.question(.form, target, using: &random)!.choices.allSatisfy { !$0.hasPrefix("前に") })
             XCTAssertNil(builder.question(.order, target, using: &random))
         }
     }
@@ -181,6 +183,12 @@ final class ExamBuilderTests: XCTestCase {
         XCTAssertEqual(builder.questions([.reading: 2, .form: 2], isFilled: true, from: Self.pool, using: &random).map(\.part), [.form, .form, .form, .form], "une partie sans phrase laisse ses questions aux autres")
         XCTAssertEqual(builder.capacity(of: Self.pool)[.reading], 0)
         XCTAssertEqual(builder.capacity(of: Self.pool)[.form], Self.pool.count)
+        let silent = Self.sentence(50, noun: "練習", reading: "れんしゅう", lesson: "ために", pattern: "ために", meaning: "purpose", translation: "")
+        XCTAssertEqual([ExamPart.word, .form].map { builder.capacity(of: [silent])[$0] }, [0, 0], "sans traduction, pas de question")
+        // 572 phrases, mais 16 à remettre dans l'ordre : trois examens, pas cent.
+        XCTAssertEqual(ExamBuilder.fresh([.order: 5], capacity: [.order: 16], sentences: 572), 3)
+        XCTAssertEqual(ExamBuilder.fresh([.word: 7, .form: 12], capacity: [.word: 500, .form: 500], sentences: 100), 5, "une phrase ne sert qu'une fois")
+        XCTAssertEqual(ExamBuilder.fresh([.order: 0], capacity: [:], sentences: 9), 0)
     }
 
     func testScore() {

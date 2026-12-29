@@ -529,6 +529,15 @@ final class StudyKitTests: XCTestCase {
             XCTAssertEqual(try pad.choices("livre").rejected, rejected, "contrôle \(control)")
             XCTAssertEqual(try pad.choices("livre").approved, rejected.isEmpty ? ["l#2"] : [])
         }
+        // Réparée ici, elle n'est plus fautive : elle reste. La réparation venue de la base elle-même ne la protège pas.
+        let fix = StudyChoices.Correction(original: "虫", ja: "虫だ", reading: "むしだ")
+        for (theirs, rejected) in [([:], Set<String>()), (["l#3": fix], ["l#3"])] {
+            var mine = StudyChoices(), other = StudyChoices()
+            mine.corrected = ["l#3": fix]
+            (other.rejected, other.corrected) = (["l#3"], theirs)
+            mine.merge(other, isChecked: true)
+            XCTAssertEqual(mine.rejected, rejected)
+        }
         try mac.save(book(["鳥", "猫", "虫"], control: 1), StudyChoices())
         XCTAssertTrue(now.isCurrent(pages: [0: "a", 1: "b"], hasAnalyzer: true))
         XCTAssertFalse(book(["猫"]).isCurrent(pages: [0: "b"], hasAnalyzer: true))

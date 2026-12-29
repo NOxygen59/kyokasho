@@ -89,8 +89,16 @@ public struct ExamBuilder {
     public func capacity(of pool: [ExamSentence]) -> [ExamPart: Int] {
         var random = SeededRandom(1)
         let words = lookups == nil ? 0 : pool.filter { !kanji($0).isEmpty }.count
-        return [.reading: words, .writing: words, .word: pool.filter { !targets($0).isEmpty }.count, .form: pool.filter { $0.mark != nil }.count,
+        return [.reading: words, .writing: words, .word: pool.filter { !$0.translation.isEmpty && !targets($0).isEmpty }.count,
+                .form: pool.filter { !$0.translation.isEmpty && $0.mark != nil }.count,
                 .order: pool.filter { order($0, using: &random) != nil }.count]
+    }
+
+    /// Combien d'examens de suite avant de revoir une phrase : la partie la plus pauvre décide.
+    public static func fresh(_ planned: [ExamPart: Int], capacity: [ExamPart: Int], sentences: Int) -> Int {
+        let total = planned.values.reduce(0, +)
+        guard total > 0 else { return 0 }
+        return planned.filter { $0.value > 0 }.map { (capacity[$0.key] ?? 0) / $0.value }.reduce(sentences / total, min)
     }
 
     public func question(_ part: ExamPart, _ sentence: ExamSentence, using random: inout some RandomNumberGenerator) -> ExamQuestion? {
@@ -270,16 +278,16 @@ public struct ExamBuilder {
         guard !sentence.translation.isEmpty, let mark = sentence.mark, mark.count < sentence.ja.count else { return nil }
         let here = Self.spot(sentence.ja, mark), right = here.text, meaning = sentence.keywords
         let banned = alsoRight["form:\(sentence.key)"] ?? []
-        // Ni la même tournure, ni un sens voisin : elles iraient aussi.
+        // Ni la même tournure, ni un sens voisin, ni une déjà jugée juste ici, sous aucune de ses écritures : elles iraient aussi.
         // Une fiche est en français, un manuel en anglais : leurs sens ne se comparent pas, donc ils ne se mélangent pas.
-        let others = forms.filter { $0.isCard == (sentence.book == nil) && $0.lesson != sentence.title && meaning.isDisjoint(with: $0.meaning) }.shuffled(using: &random)
+        let others = forms.filter { $0.isCard == (sentence.book == nil) && $0.lesson != sentence.title && meaning.isDisjoint(with: $0.meaning) && !$0.spots.contains { banned.contains($0.text) } }.shuffled(using: &random)
         // D'abord celles que leurs phrases placent entre les mêmes lettres, puis après la même : les autres se voient tout de suite.
         let ranks: [(Spot) -> Bool] = [{ $0.before == here.before && $0.after == here.after }, { $0.before == here.before }, { _ in true }]
         var wrong: [String] = [], used: Set<String> = []
         for isFit in ranks {
             for form in others where wrong.count < 3 && !used.contains(form.lesson) {
                 // Ni une écriture plus courte ou plus longue de la bonne réponse, ou d'une autre.
-                let fits = form.spots.filter { spot in isFit(spot) && !banned.contains(spot.text) && !(wrong + [right]).contains { $0.contains(spot.text) || spot.text.contains($0) } }
+                let fits = form.spots.filter { spot in isFit(spot) && !(wrong + [right]).contains { $0.contains(spot.text) || spot.text.contains($0) } }
                 guard let spot = fits.randomElement(using: &random) else { continue }
                 wrong.append(spot.text)
                 used.insert(form.lesson)
