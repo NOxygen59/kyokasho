@@ -67,8 +67,9 @@ Copyright (C) 2024-2026 Yomitan Authors, (C) 2020-2022 Yomichan Authors. https:/
   BSD choisie. Code source copié sans changement dans `Packages/KyokashoKit/Sources/MeCabC` (sauf `config.h`,
   écrit pour iOS) ; texte de la licence dans `Sources/MeCabC/LICENSE-BSD`. https://github.com/taku910/mecab
 - **UniDic 2.1.2** (via **unidic-lite 1.0.8**, Paul McCann, MIT) — UniDic Consortium, licence triple GPL / LGPL /
-  **BSD** : BSD choisie. **Pas dans le dépôt ni dans l'app** : téléchargé à la demande depuis PyPI
-  (`unidic-lite-1.0.8.tar.gz`, SHA-256 vérifié). https://github.com/polm/unidic-lite
+  **BSD** : BSD choisie. **Pas dans le dépôt** : téléchargé à la demande depuis PyPI
+  (`unidic-lite-1.0.8.tar.gz`, SHA-256 vérifié). https://github.com/polm/unidic-lite Depuis la 1.9.1, l'app contient les accents
+  de ses mots, réunis à ceux de Kanjium (voir « Accents des mots »).
 
 ## MLX récent sur iOS 16 + OvisOCR2 (0.8.4)
 
@@ -175,3 +176,50 @@ PERFORMANCE OF THIS SOFTWARE.
 - Modifications : l'app contient un extrait (`kanjivg.tsv`) : tracés et premiers composants de 6 431 kanji, sans les variantes
   d'écriture ni les numéros. **Cet extrait reste sous CC BY-SA 3.0**, comme sa première ligne le dit ; le code qui le lit n'en dépend pas.
   L'archive n'est pas dans le dépôt : `tools/build_kanji_strokes.py` la lit au moment de construire l'app.
+
+## Accents des mots (1.9.1)
+
+- **Kanjium** : © Uros O., `accents.txt` du dépôt au 03/10/2026 (commit `9ebca458`), <https://github.com/mifunetoshiro/kanjium>. Mention demandée par
+  l'auteur : « The pitch accent notation, verb particle data, phonetics, homonyms and other additions or modifications to EDICT, KANJIDIC or
+  KRADFILE were provided by Uros O. through his free database. »
+- **UniDic 2.1.2** : © The UniDic Consortium, licence BSD choisie (voir « Analyseur japonais »).
+- Licence du fichier de l'app, `accents.tsv` : [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), comme sa première ligne le dit ; le code
+  qui le lit n'en dépend pas.
+- Usage : courbe d'intonation dans les fiches, les listes et les cartes.
+- Modifications : les deux listes sont réunies (284 916 mots) ; lectures en hiragana, sans les noms de personnes, ni les mots où les deux
+  sources se contredisent. Le fichier n'est pas dans le dépôt : `tools/build_pitch_accents.py` le fabrique.
+
+Texte de la licence BSD d'UniDic :
+
+```text
+Copyright (c) 2011-2013, The UniDic Consortium
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+ * Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+ * Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the
+   distribution.
+
+ * Neither the name of the UniDic Consortium nor the names of its
+   contributors may be used to endorse or promote products derived
+   from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```

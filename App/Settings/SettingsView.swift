@@ -502,6 +502,7 @@ struct AboutView: View {
                 credit("MeCab", "Taku Kudo · NTT", "BSD", "https://github.com/taku910/mecab")
                 credit(String(localized: "UniDic (dictionnaire téléchargé)"), "UniDic Consortium", "BSD", "https://clrd.ninjal.ac.jp/unidic/")
                 credit("unidic-lite", "Paul McCann", "MIT", "https://github.com/polm/unidic-lite")
+                credit(String(localized: "Kanjium (accents des mots, réunis à ceux d'UniDic)"), "Uros O.", "CC BY-SA 4.0", "https://github.com/mifunetoshiro/kanjium")
             }
             Section("OCR") {
                 credit(String(localized: "ONNX Runtime"), "Microsoft", "MIT", "https://github.com/NOxygen59/onnxruntime-swift-package-manager")

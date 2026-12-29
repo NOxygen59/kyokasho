@@ -606,6 +606,7 @@ final class LookupSession: ObservableObject {
         if let htmlCache, htmlCache.key == key { return htmlCache.html }
         var renderer = dictionary.renderer()
         renderer.rubies = { Furigana.rubies(for: $0).map { ($0.utf16, $0.reading) } }
+        renderer.accents = { DictionaryModel.accents?.downsteps($0, reading: $1) ?? [] }
         let html: String
         switch current {
         case .terms where tab == .examples: html = renderer.page(examples: examples, dictionaries: dictionary.dictionaries)

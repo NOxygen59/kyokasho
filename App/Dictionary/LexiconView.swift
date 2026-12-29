@@ -269,7 +269,7 @@ struct LexiconView: View {
                                 open(word.expression, word.sortReading)
                                 // Le cahier s'ouvre à ce mot quand on quitte la recherche.
                                 notebook.show(expression: word.expression, reading: word.sortReading)
-                            } label: { LexiconRow(word: word) }
+                            } label: { LexiconRow(word: word, accents: dictionaryModel.downsteps(word.expression, word.sortReading)) }
                                 .buttonStyle(.plain)
                             rowActions(word)
                         }
@@ -354,18 +354,19 @@ struct LexiconView: View {
 /// Une ligne du Lexique : forme japonaise avec sa lecture au-dessus, puis le sens en français et en anglais.
 struct LexiconRow: View {
     let word: LexiconWord
+    var accents: [Int] = []
 
     var body: some View {
         // Large (paysage) : trois colonnes ; étroit (portrait, Split View) : la forme puis les sens dessous.
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
-                FuriganaWord(expression: word.expression, segments: word.furigana).frame(width: 220, alignment: .leading)
+                form.frame(width: 220, alignment: .leading)
                 sense(.french, tag: "FR").frame(maxWidth: .infinity, alignment: .leading)
                 sense(.english, tag: "EN").frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(minWidth: 620)
             VStack(alignment: .leading, spacing: 4) {
-                FuriganaWord(expression: word.expression, segments: word.furigana)
+                form
                 sense(.french, tag: "FR")
                 sense(.english, tag: "EN")
             }
@@ -374,6 +375,10 @@ struct LexiconRow: View {
         .padding(.horizontal, 10).padding(.vertical, 8)
         .background(Atelier.surfaceHigh.opacity(0.65), in: RoundedRectangle(cornerRadius: Atelier.smallRadius))
         .accessibilityElement(children: .combine)
+    }
+
+    private var form: some View {
+        PitchedWord(reading: word.sortReading, downsteps: accents) { FuriganaWord(expression: word.expression, segments: word.furigana) }
     }
 
     /// DEC-02 : « — » quand la langue n'a pas de sens pour ce mot ; rien n'est recopié ni traduit.

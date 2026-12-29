@@ -20,6 +20,8 @@ def problems(app, public=False):
             found.append(f"Grammaire absente : {name}")
     if not (app / "kanjivg.tsv").is_file():
         found.append("Tracés des kanji absents : kanjivg.tsv")
+    if not (app / "accents.tsv").is_file():
+        found.append("Accents des mots absents : accents.tsv")
     for name in ("base-etude.zip", "base-etude.json"):
         if public and list(app.rglob(name)):
             found.append(f"Texte de manuels dans un paquet public : {name}")

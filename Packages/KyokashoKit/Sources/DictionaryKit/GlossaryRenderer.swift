@@ -36,6 +36,9 @@ public struct GlossaryRenderer: Sendable {
     public var rubies: (@Sendable (String) -> [(range: NSRange, reading: String)])?
     let inflectionName: @Sendable (String) -> String
 
+    /// Accents fournis avec l'app, par écriture et lecture : montrés quand aucun dictionnaire d'accents n'a le mot.
+    public var accents: (@Sendable (String, String) -> [Int])?
+
     public init(options: Options = Options(), inflectionName: @escaping @Sendable (String) -> String = { $0 }) {
         self.options = options
         self.inflectionName = inflectionName
@@ -174,8 +177,11 @@ public struct GlossaryRenderer: Sendable {
     /// Accents, fréquences et prononciation.
     private func details(_ t: TermResult) -> String {
         var h = ""
-        if options.showPitch, !t.pitches.isEmpty {
-            h += "<div class=\"pitches\">" + uniquePitches(t.pitches).map { pitchHTML($0, reading: t.reading) }.joined() + "</div>"
+        let pitches = !options.showPitch ? [] : t.pitches.isEmpty ? (accents?(t.expression, t.reading) ?? []).map {
+            TermResult.Pitch(dictionaryTitle: "UniDic · Kanjium", downstep: $0, pattern: nil, tags: [])
+        } : t.pitches
+        if !pitches.isEmpty {
+            h += "<div class=\"pitches\">" + uniquePitches(pitches).map { pitchHTML($0, reading: t.reading) }.joined() + "</div>"
         }
         if options.showFrequencies, !t.frequencies.isEmpty {
             h += "<div class=\"freqs\">" + t.frequencies.map { "<span class=\"freq\"><b>\(escape($0.dictionaryTitle))</b> \(escape($0.display))</span>" }.joined() + "</div>"

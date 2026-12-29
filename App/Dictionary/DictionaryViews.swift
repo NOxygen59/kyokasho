@@ -283,6 +283,7 @@ struct DictionarySearchView: View {
     private func wordRow(_ expression: String, reading: String, gloss: String = "",
                          kind: DictionaryModel.SavedEntry.Kind = .word) -> some View {
         let entry = DictionaryModel.SavedEntry(kind: kind, expression: expression, reading: reading)
+        let accents = kind == .word ? dictionaryModel.downsteps(expression, reading) : []
         return HStack(spacing: 8) {
             Button {
                 if kind == .kanji { openKanji(expression) } else { openWord(expression, reading: reading) }
@@ -291,8 +292,10 @@ struct DictionarySearchView: View {
                 HStack(spacing: 10) {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(expression).font(.custom("HiraginoSans-W6", size: compact ? 16 : 19))
-                                .foregroundStyle(Atelier.textPrimary)
+                            PitchedWord(reading: reading.isEmpty ? expression : reading, downsteps: accents) {
+                                Text(expression).font(.custom("HiraginoSans-W6", size: compact ? 16 : 19))
+                                    .foregroundStyle(Atelier.textPrimary)
+                            }
                             if !reading.isEmpty && reading != expression {
                                 Text(reading).font(.footnote).foregroundStyle(Atelier.textTertiary)
                             }
@@ -516,7 +519,7 @@ struct ProfileSettings: View {
         Stepper("Taille du texte : \(Int(dictionaryModel.profile.display.fontSize))", value: $dictionaryModel.profile.display.fontSize, in: 12...28)
         Toggle("Furigana", isOn: $dictionaryModel.profile.display.showFurigana)
         Toggle("Fréquences", isOn: $dictionaryModel.profile.display.showFrequencies)
-        Toggle("Accent (graphique)", isOn: $dictionaryModel.profile.display.showPitch)
+        Toggle("Courbe d'intonation (fiches, listes, cartes)", isOn: $dictionaryModel.profile.display.showPitch)
         Toggle("Étiquettes", isOn: $dictionaryModel.profile.display.showTags)
         Toggle("Définitions compactes", isOn: $dictionaryModel.profile.display.compactGlossary)
         // Sans clé ni traduction gardée, la fiche ne montre pas DeepL : rien à couper.

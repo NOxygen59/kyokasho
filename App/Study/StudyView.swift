@@ -354,8 +354,15 @@ struct StudyView: View {
         row(.kanji(kanji.character), String(kanji.character), words.kanji[kanji.character]?.meaning ?? "", "\(kanji.words.count)", dot: nil, isInReview: review.keys.contains(words.key(kanji.character)))
     }
 
+    /// Lecture et accents d'un mot ; rien pour une leçon ou un kanji.
+    private func curve(_ target: StudyPlace) -> (reading: String, accents: [Int]) {
+        guard case .word(let base) = target else { return ("", []) }
+        let reading = words.brief(base).reading
+        return (reading, dictionary.downsteps(base, reading))
+    }
+
     private func row(_ target: StudyPlace, _ title: String, _ detail: String, _ count: String, dot: StudyLibrary.Status?, isInReview: Bool = false, isFlagged: Bool = false) -> some View {
-        let isOn = place == target || library.path.first == target
+        let isOn = place == target || library.path.first == target, curve = curve(target)
         return Button { isTyping = false; library.go(to: target, fresh: true) } label: {
             HStack(spacing: 10) {
                 if let dot {
@@ -364,7 +371,9 @@ struct StudyView: View {
                         .accessibilityLabel(dot == .done ? "Faite" : dot == .started ? "Commencée" : "Pas commencée")
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: title).font(.custom("HiraMinProN-W6", size: 18)).foregroundStyle(Atelier.textPrimary).lineLimit(1)
+                    PitchedWord(reading: curve.reading, downsteps: curve.accents) {
+                        Text(verbatim: title).font(.custom("HiraMinProN-W6", size: 18)).foregroundStyle(Atelier.textPrimary).lineLimit(1)
+                    }
                     if !detail.isEmpty { Text(verbatim: detail).font(Atelier.font(13)).foregroundStyle(Atelier.textSecondary).lineLimit(1) }
                 }
                 Spacer(minLength: 4)

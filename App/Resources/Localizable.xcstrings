@@ -26273,24 +26273,178 @@
         }
       }
     },
-    "Accent (graphique)": {
+    "Kanjium (accents des mots, réunis à ceux d'UniDic)": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pitch accent (graph)"
-          }
-        },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accent (graphique)"
+            "value": "Kanjium (accents des mots, réunis à ceux d'UniDic)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanjium (word accents, merged with UniDic's)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "声调（图表）"
+            "value": "Kanjium（单词音调，与 UniDic 的数据合并）"
+          }
+        }
+      }
+    },
+    "Accent de Tokyo. Le point creux est la particule qui suit (が, は…).": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accent de Tokyo. Le point creux est la particule qui suit (が, は…)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokyo accent. The hollow dot is the particle that follows (が, は…)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "东京口音。空心点表示后面的助词（が、は…）。"
+          }
+        }
+      }
+    },
+    "Commence bas, monte et reste haut, même sur la particule.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commence bas, monte et reste haut, même sur la particule."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts low, rises and stays high, even on the particle."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开头低，随后升高并保持，助词也读高音。"
+          }
+        }
+      }
+    },
+    "Courbe d'intonation (fiches, listes, cartes)": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Courbe d'intonation (fiches, listes, cartes)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pitch curve (entries, lists, cards)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音调曲线（词条、列表、卡片）"
+          }
+        }
+      }
+    },
+    "Monte après « %@ », puis redescend après « %@ ».": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monte après « %1$@ », puis redescend après « %2$@ »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rises after “%1$@”, then falls after “%2$@”."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在“%1$@”之后升高，在“%2$@”之后下降。"
+          }
+        }
+      }
+    },
+    "Monte après « %@ », puis redescend sur la particule.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monte après « %@ », puis redescend sur la particule."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rises after “%@”, then falls on the particle."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在“%@”之后升高，到助词时下降。"
+          }
+        }
+      }
+    },
+    "Plusieurs accents possibles : le plus courant d'abord.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plusieurs accents possibles : le plus courant d'abord."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Several accents are possible: the most common first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可能有多种音调：最常用的在前。"
+          }
+        }
+      }
+    },
+    "« %@ » haut, puis ça descend.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » haut, puis ça descend."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” is high, then it falls."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”读高音，随后下降。"
           }
         }
       }

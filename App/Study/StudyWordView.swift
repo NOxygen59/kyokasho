@@ -43,7 +43,13 @@ struct StudyWordView: StudyPage {
 
     @ViewBuilder private func word(_ base: String) -> some View {
         let place = library.word(base), known = words.words[base], reading = known?.reading ?? place?.reading ?? ""
-        head(base, size: 54, reading == base ? "" : reading, known?.meaning ?? place?.meaning ?? "")
+        let meaning = known?.meaning ?? place?.meaning ?? "", accents = dictionary.downsteps(base, reading)
+        if accents.isEmpty { head(base, size: 54, reading == base ? "" : reading, meaning) } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 28) { intonation(base, reading, meaning, accents) }
+                VStack(alignment: .leading, spacing: 14) { intonation(base, reading, meaning, accents) }
+            }
+        }
         let characters = StudyLibrary.characters([base])
         if !characters.isEmpty {
             section(String(localized: "Ses kanjis")) {
@@ -91,6 +97,17 @@ struct StudyWordView: StudyPage {
     }
 
     // MARK: - Morceaux
+
+    /// Le mot, sa courbe, puis son sens et la courbe en mots.
+    @ViewBuilder private func intonation(_ base: String, _ reading: String, _ meaning: String, _ accents: [Int]) -> some View {
+        Text(verbatim: base).font(.custom("HiraMinProN-W6", size: 48)).foregroundStyle(Atelier.textPrimary).textSelection(.enabled).fixedSize()
+        PitchView(reading: reading, downsteps: accents, step: 34)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: meaning).font(Atelier.font(20)).foregroundStyle(Atelier.textPrimary)
+            Text(verbatim: PitchView.explanation(reading, accents)).font(Atelier.font(14)).foregroundStyle(Atelier.textSecondary)
+        }
+        .frame(idealWidth: 260, maxWidth: .infinity, alignment: .leading) // sans largeur idéale, la phrase entière ne tiendrait jamais à côté
+    }
 
     private func head(_ title: String, size: CGFloat, _ reading: String, _ meaning: String) -> some View {
         VStack(spacing: 6) {

@@ -139,6 +139,27 @@ struct StudyLessonView: StudyPage {
 
     // MARK: - Mots et kanjis
 
+    /// Un mot, sa courbe (sa lecture si l'accent est inconnu) et son sens.
+    private func line(_ base: String) -> some View {
+        let word = words.brief(base), accents = dictionary.downsteps(base, word.reading)
+        return Button { library.go(to: .word(base), from: .item(item.id)) } label: {
+            HStack(spacing: 16) {
+                Text(verbatim: (review.keys.contains(words.key(base, in: review.keys)) ? "✓ " : "") + base).font(.custom("HiraMinProN-W6", size: 22)).foregroundStyle(Atelier.textPrimary)
+                    .frame(width: 150, alignment: .leading)
+                Group {
+                    if accents.isEmpty { Text(verbatim: word.reading == base ? "" : word.reading).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary) } else {
+                        PitchView(reading: word.reading, downsteps: accents)
+                    }
+                }
+                .frame(width: 200, alignment: .leading)
+                Text(verbatim: word.meaning).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.vertical, 6).frame(minHeight: 54).contentShape(Rectangle())
+            .overlay(alignment: .bottom) { Rectangle().fill(Atelier.hairline).frame(height: 1) }
+        }
+        .buttonStyle(.plain)
+    }
+
     @ViewBuilder private var vocabulary: some View {
         let list = library.shelf.index[item.level]?.words(ofLesson: item.id) ?? []
         let fresh = list.map(\.base).filter { words.words[$0] != nil && !review.keys.contains(words.key($0, in: review.keys)) }
@@ -148,7 +169,7 @@ struct StudyLessonView: StudyPage {
                  : String(localized: "Aucun mot sûr dans cette leçon."))
         } else {
             section(String(localized: "Mots de cette leçon")) {
-                FlowLayout { ForEach(list) { word in chip((review.keys.contains(words.key(word.base, in: review.keys)) ? "✓ " : "") + word.base, words.short(word.base)) { library.go(to: .word(word.base), from: .item(item.id)) } } }
+                VStack(spacing: 0) { ForEach(list) { line($0.base) } }
             }
             section(String(localized: "Kanjis de cette leçon")) {
                 FlowLayout { ForEach(characters, id: \.self) { character in chip(String(character), words.kanji[character]?.meaning ?? "") { library.go(to: .kanji(character), from: .item(item.id)) } } }

@@ -21,6 +21,7 @@ class CheckIPadPackageTests(unittest.TestCase):
         (app / "grammaire-ninjal.json").touch()
         (app / "fiches-ninjal.json").touch()
         (app / "kanjivg.tsv").touch()
+        (app / "accents.tsv").touch()
         (app / "base-etude.zip").touch()
         (app / "base-etude.json").touch()
         with (app / "Info.plist").open("wb") as target:
@@ -55,7 +56,9 @@ class CheckIPadPackageTests(unittest.TestCase):
             app = self.make_app(Path(folder))
             (app / "lexique-interieur-en.zip").unlink()
             (app / "kanjivg.tsv").unlink()
-            self.assertEqual(problems(app), ["Lexique absent : lexique-interieur-en.zip", "Tracés des kanji absents : kanjivg.tsv"])
+            (app / "accents.tsv").unlink()
+            self.assertEqual(problems(app), ["Lexique absent : lexique-interieur-en.zip", "Tracés des kanji absents : kanjivg.tsv",
+                                             "Accents des mots absents : accents.tsv"])
 
 
 if __name__ == "__main__":
