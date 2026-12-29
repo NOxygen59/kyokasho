@@ -47,4 +47,12 @@ final class ScreenStallsTests: XCTestCase {
         seen.frame(at: 5)
         XCTAssertEqual(seen.count, 0)
     }
+
+    func testStallJustOverTheThresholdCountsEvenWhenItRoundsDown() {
+        var stalls = ScreenStalls()
+        stalls.frame(at: 1)
+        stalls.frame(at: 1.2504)
+        XCTAssertEqual(stalls.count, 1)
+        XCTAssertEqual(stalls.worstMs, 250)
+    }
 }

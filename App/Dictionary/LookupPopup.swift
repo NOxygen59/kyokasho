@@ -175,7 +175,7 @@ final class LookupSession: ObservableObject {
         Task {
             let kanji = await dictionary.kanji(character)
             // Pas de dictionnaire de kanji : ce que les autres disent de ce caractère.
-            let results = kanji == nil ? await dictionary.lookup(character) : []
+            let results = kanji == nil ? await Self.measured { await self.dictionary.lookup(character) } : []
             guard round == kanjiRound else { return }
             shown.kanji[character] = kanji.map(Page.kanji) ?? .terms(query: character, results: results)
             if kanji != nil { dictionary.remember(.init(kind: .kanji, expression: character, reading: "")) }
@@ -487,16 +487,14 @@ final class LookupSession: ObservableObject {
             stack.removeLast()
             return
         }
-        let journey = DiagnosticJourney(.dictionnaire, "dictionnaire_recherche")
         Task { [weak self] in
-            let activity = ActivityCenter.shared.begin(.dictionary)
-            let results = await Task.detached(priority: .userInitiated) {
-                DictionaryOperations.findTerms(translator, word, options: options,
-                                               find: { try $0.findFrenchTerms($1, options: $2) })
-            }.value
-            ActivityCenter.shared.end(activity)
-            guard let self, requestID == token, !stack.isEmpty else { journey.cancel("dictionnaire_recherche"); return }
-            journey.succeed("dictionnaire_recherche", counts: [DiagnosticCount("resultats", results.count)])
+            let results = await Self.measured {
+                await Task.detached(priority: .userInitiated) {
+                    DictionaryOperations.findTerms(translator, word, options: options,
+                                                   find: { try $0.findFrenchTerms($1, options: $2) })
+                }.value
+            }
+            guard let self, requestID == token, !stack.isEmpty else { return }
             stack[stack.count - 1] = .terms(query: word, results: results)
         }
     }
@@ -518,27 +516,34 @@ final class LookupSession: ObservableObject {
         push(text, preferredReading: preferredReading)
     }
 
+    /// Toute recherche de mots de la fiche passe ici : un travail et un parcours, finis dès que le dictionnaire a répondu.
+    /// Le succès atteste une recherche finie, même si un autre mot l'a remplacée à l'écran ; une panne de lecture a déjà sa
+    /// propre ligne (`DictionaryOperations`).
+    private static func measured(_ search: @MainActor () async -> [TermResult]) async -> [TermResult] {
+        let journey = DiagnosticJourney(.dictionnaire, "dictionnaire_recherche")
+        let activity = ActivityCenter.shared.begin(.dictionary)
+        let results = await search()
+        ActivityCenter.shared.end(activity)
+        journey.succeed("dictionnaire_recherche", counts: [DiagnosticCount("resultats", results.count)])
+        return results
+    }
+
     /// `refreshing` : la page affichée reste en place jusqu'aux résultats, sans couper une traduction en cours.
     func push(_ text: String, preferredReading: String? = nil, refreshing: Bool = false) {
         let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
         requestID = UUID()
         let request = requestID
-        // Le succès atteste une recherche finie ; une panne de lecture a déjà sa propre ligne (`DictionaryOperations`).
-        let journey = DiagnosticJourney(.dictionnaire, "dictionnaire_recherche")
         if !refreshing { stack.append(.loading(query)) }
         let depth = stack.count
         Task {
-            let activity = ActivityCenter.shared.begin(.dictionary)
-            var results = await dictionary.lookup(query)
-            ActivityCenter.shared.end(activity)
-            guard requestID == request, stack.count == depth else { journey.cancel("dictionnaire_recherche"); return }
+            var results = await Self.measured { await self.dictionary.lookup(query) }
+            guard requestID == request, stack.count == depth else { return }
             if let preferredReading, let index = results.firstIndex(where: {
                 $0.expression == query && $0.reading == preferredReading
             }), index != 0 {
                 results.insert(results.remove(at: index), at: 0)
             }
-            journey.succeed("dictionnaire_recherche", counts: [DiagnosticCount("resultats", results.count)])
             stack[depth - 1] = .terms(query: query, results: results)
             if depth == 1 { match = Match(request: request, length: results.first?.matchLength ?? 0) }
             if let first = results.first {
@@ -560,7 +565,7 @@ final class LookupSession: ObservableObject {
                 stack[depth - 1] = .kanji(k)
                 dictionary.remember(.init(kind: .kanji, expression: character, reading: ""))
             } else if requestID == request, stack.count == depth {
-                let results = await dictionary.lookup(character)
+                let results = await Self.measured { await self.dictionary.lookup(character) }
                 guard requestID == request, stack.count == depth else { return }
                 stack[depth - 1] = .terms(query: character, results: results)
             }

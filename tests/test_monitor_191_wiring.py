@@ -46,21 +46,24 @@ class Monitor191WiringTests(unittest.TestCase):
         self.assertIn("(UIApplication.willResignActiveNotification, false), (UIApplication.didBecomeActiveNotification, true)", self.monitor)
         self.assertNotRegex(self.monitor, r"@Published[^\n]*stalls")
 
-    def test_word_search_has_one_outcome_on_every_exit(self):
-        push = read("App/Dictionary/LookupPopup.swift").split("    func push(", 1)[1].split("func pushKanji", 1)[0]
-        self.assertEqual(push.count('DiagnosticJourney(.dictionnaire, "dictionnaire_recherche")'), 1)
-        self.assertIn('guard requestID == request, stack.count == depth else { journey.cancel("dictionnaire_recherche"); return }', push)
-        self.assertEqual(push.count('journey.succeed("dictionnaire_recherche", counts: [DiagnosticCount("resultats", results.count)])'), 1)
-        self.assertNotIn("Diagnostics.log(", push)
+    def test_every_word_search_is_measured_once(self):
+        popup = read("App/Dictionary/LookupPopup.swift")
+        measured = popup.split("    private static func measured(", 1)[1].split("\n    }\n", 1)[0]
+        steps = ['DiagnosticJourney(.dictionnaire, "dictionnaire_recherche")', "begin(.dictionary)", "await search()",
+                 "ActivityCenter.shared.end(activity)", 'journey.succeed("dictionnaire_recherche", counts: [DiagnosticCount("resultats", results.count)])']
+        self.assertEqual([measured.index(step) for step in steps], sorted(measured.index(step) for step in steps))
+        self.assertNotRegex(measured, r"\bguard\b|\bthrows\b")
+        for step in (steps[0], steps[1]):
+            self.assertEqual(popup.count(step), 1)
+        # Mot japonais, repli des deux pages de kanji ; la recherche en français lit le dictionnaire sans `lookup`.
+        self.assertEqual(popup.count("Self.measured { await self.dictionary.lookup("), 3)
+        self.assertEqual(popup.count("dictionary.lookup("), 3, "une recherche non mesurée")
+        french = popup.split("    func pushFrench(", 1)[1].split("    func start(", 1)[0]
+        self.assertLess(french.index("await Self.measured {"), french.index("DictionaryOperations.findTerms("))
 
-    def test_french_search_is_measured_too(self):
-        french = read("App/Dictionary/LookupPopup.swift").split("    func pushFrench(", 1)[1].split("    func start(", 1)[0]
-        refused = french.index("stack.removeLast()")
-        opened = french.index('DiagnosticJourney(.dictionnaire, "dictionnaire_recherche")')
-        self.assertLess(refused, opened, "rien n'est ouvert quand la recherche ne part pas")
-        self.assertIn('!stack.isEmpty else { journey.cancel("dictionnaire_recherche"); return }', french)
-        self.assertEqual(french.count('journey.succeed("dictionnaire_recherche", counts: [DiagnosticCount("resultats", results.count)])'), 1)
-        self.assertLess(french.index("begin(.dictionary)"), french.index("ActivityCenter.shared.end(activity)"))
+    def test_explanations_scroll_when_the_window_is_too_low(self):
+        logo = self.monitor.split("private struct MonitorLogo", 1)[1]
+        self.assertRegex(logo, r"ViewThatFits\(in: \.vertical\) \{\s+entries\s+ScrollView \{ entries \}\s+\}")
 
     def test_recent_works_are_closed_by_a_defer(self):
         for path, kind, count in (("App/Study/StudyLibrary.swift", "study", 1), ("App/Dictionary/LookupPopup.swift", "translation", 1),
@@ -70,12 +73,6 @@ class Monitor191WiringTests(unittest.TestCase):
                 pattern = (r"let activity = ActivityCenter\.shared\.begin\(\." + kind
                            + r"\)\n\s+defer \{ ActivityCenter\.shared\.end\(activity\) \}")
                 self.assertEqual(len(re.findall(pattern, read(path))), count)
-        # La recherche finit avec la lecture du dictionnaire, pas après le temps passé sur le mot.
-        push = read("App/Dictionary/LookupPopup.swift").split("    func push(", 1)[1].split("func pushKanji", 1)[0]
-        lookup = push.index("await dictionary.lookup(query)")
-        self.assertLess(push.index("begin(.dictionary)"), lookup)
-        self.assertLess(lookup, push.index("ActivityCenter.shared.end(activity)"))
-        self.assertLess(push.index("ActivityCenter.shared.end(activity)"), push.index("guard requestID == request"))
 
 
 if __name__ == "__main__":

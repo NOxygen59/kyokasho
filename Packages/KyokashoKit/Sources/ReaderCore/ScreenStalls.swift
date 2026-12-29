@@ -20,10 +20,10 @@ public struct ScreenStalls: Equatable, Sendable {
         guard isActive else { return }
         defer { previous = now }
         guard let previous else { return }
-        let ms = Int(((now - previous) * 1_000).rounded())
-        guard ms > DiagnosticMainThreadProbe.thresholdMs else { return }
+        let ms = (now - previous) * 1_000
+        guard ms > Double(DiagnosticMainThreadProbe.thresholdMs) else { return }
         count += 1
-        worstMs = max(worstMs, ms)
+        worstMs = max(worstMs, Int(ms.rounded()))
     }
 
     /// Moniteur fermé puis rouvert : le temps passé fermé ne compte pas, le bilan reste.

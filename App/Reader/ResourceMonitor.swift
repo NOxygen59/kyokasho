@@ -611,20 +611,28 @@ private struct MonitorLogo: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Ce que veulent dire les noms du moniteur"))
         .appPopover(isPresented: $open) {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Self.glossary, id: \.name) { entry in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(verbatim: Bundle.main.localizedString(forKey: entry.name, value: nil, table: nil)).font(.system(size: 12, weight: .semibold, design: .monospaced))
-                        Text(verbatim: Bundle.main.localizedString(forKey: entry.meaning, value: nil, table: nil))
-                            .font(Atelier.font(12)).foregroundStyle(Atelier.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+            // Texte agrandi ou écran bas : la liste défile au lieu d'être coupée.
+            ViewThatFits(in: .vertical) {
+                entries
+                ScrollView { entries }
             }
-            .padding(14)
             .frame(width: 340)
             // Le pointeur quitte la fenêtre : elle disparaît (rien ne se passe tant qu'il n'y est pas entré).
             .onHover { inside in if !inside { open = false } }
         }
+    }
+
+    private var entries: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Self.glossary, id: \.name) { entry in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: Bundle.main.localizedString(forKey: entry.name, value: nil, table: nil)).font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    Text(verbatim: Bundle.main.localizedString(forKey: entry.meaning, value: nil, table: nil))
+                        .font(Atelier.font(12)).foregroundStyle(Atelier.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(14)
     }
 }
