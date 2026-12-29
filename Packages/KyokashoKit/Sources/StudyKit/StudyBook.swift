@@ -269,20 +269,39 @@ public extension StudyBook {
             // L'analyseur japonais est arrivé depuis : ses mots viennent de la relecture, phrase par phrase.
             let twins = Dictionary(read.sentences.map { ("\($0.page) \($0.ja)", $0) }, uniquingKeysWith: { first, _ in first })
             book.sentences = book.sentences.map { sentence in
-                guard var twin = twins["\(sentence.page) \(sentence.ja)"] else { return sentence }
-                (twin.id, twin.lesson) = (sentence.id, sentence.lesson)
+                // Lue sous une autre leçon, sa tournure serait celle de l'autre.
+                guard var twin = twins["\(sentence.page) \(sentence.ja)"], twin.lesson == sentence.lesson else { return sentence }
+                twin.id = sentence.id
                 return twin
             }
-            book.hasWords = true
+            // Faux tant qu'une phrase attend ses mots : `ManualReader.applying` les lui donne.
+            book.hasWords = !book.sentences.contains { $0.words.isEmpty }
         }
-        // La suite d'une leçon partie serait donnée à celle d'avant.
-        let doubtful = Set(zip(book.lessons, book.lessons.dropFirst()).filter { now[$1.page] == nil }.map(\.0.id))
-        let ids = Set(lessons.map(\.id)), numbers = Set(sentences.map(\.id)), words = Set(entries.map(\.id))
+        let ids = Set(lessons.map(\.id)), words = Set(entries.map(\.id))
         let added = read.entries.filter { fresh.contains($0.page) && !words.contains($0.id) }, examples = Set(added.map(\.sentence)), parts = Set(added.map(\.lesson))
         book.entries += added
-        book.lessons += read.lessons.filter { !ids.contains($0.id) && (isWordList ? parts.contains($0.id) : fresh.contains($0.page)) }
-        let owners = Set(book.lessons.map(\.id)).subtracting(doubtful)
-        book.sentences += read.sentences.filter { isWordList ? examples.contains($0.id) : fresh.contains($0.page) && owners.contains($0.lesson) && !numbers.contains($0.id) }
+        for (index, lesson) in read.lessons.enumerated() where !ids.contains(lesson.id) && (isWordList ? parts.contains(lesson.id) : fresh.contains(lesson.page)) {
+            // À sa place dans le livre : après la leçon qui la précède, et après celles qui sont parties de là.
+            let before = index == 0 ? nil : book.lessons.lastIndex { $0.id == read.lessons[index - 1].id }
+            let places = (before.map { $0 + 1 } ?? 0)...book.lessons.count
+            book.lessons.insert(lesson, at: places.first { $0 == book.lessons.count || now[book.lessons[$0].page] != nil }!)
+        }
+        if isWordList {
+            book.sentences += read.sentences.filter { examples.contains($0.id) }
+            return book
+        }
+        // Une suite lue plus tard rejoint sa leçon, sauf à côté d'une leçon partie : elle peut être la sienne.
+        let gone = book.lessons.map { now[$0.page] == nil }
+        let owners = Set(book.lessons.indices.filter { !ids.contains(book.lessons[$0].id) || !gone[max($0 - 1, 0)] && !gone[$0] && !gone[min($0 + 1, gone.count - 1)] }.map { book.lessons[$0].id })
+        var numbers = Set(sentences.map(\.id))
+        let texts = Set(sentences.map { "\($0.lesson) \($0.ja)" })
+        for var sentence in read.sentences where fresh.contains(sentence.page) && owners.contains(sentence.lesson) && !texts.contains("\(sentence.lesson) \(sentence.ja)") {
+            // Même règle que le lecteur pour un numéro déjà pris.
+            var number = Int(sentence.id.dropFirst(sentence.lesson.count + 1)) ?? 0
+            while !numbers.insert("\(sentence.lesson)#\(number)").inserted { number += 100 }
+            sentence.id = "\(sentence.lesson)#\(number)"
+            book.sentences.append(sentence)
+        }
         return book
     }
 

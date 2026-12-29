@@ -95,6 +95,7 @@ public enum ManualReader {
     /// `analysing` : l'analyseur japonais vient d'arriver, une phrase gardée d'une page absente n'a pas encore ses mots.
     public static func applying(_ choices: StudyChoices, to book: StudyBook, tokens: ((String) -> [MeCab.Token])?, analysing: Bool = false) -> StudyBook {
         var book = book
+        if analysing, tokens != nil { book.hasWords = true }
         for index in book.sentences.indices {
             var sentence = book.sentences[index]
             if let correction = choices.corrected[sentence.id], correction.original == sentence.ja { (sentence.ja, sentence.reading) = (correction.ja, correction.reading) }
