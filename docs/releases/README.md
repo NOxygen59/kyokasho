@@ -3,7 +3,8 @@
 
 # Versions de Kyōkasho
 
-Une ligne par version, de la plus récente à la plus ancienne. Notes complètes : fichiers `v….md` de ce dossier.
+Une ligne par version, de la plus récente à la plus ancienne. Notes complètes : fichiers `v….md` de ce dossier,
+ou page de la release quand il n'y a pas de fichier.
 Depuis la 1.8.0, les releases contiennent le code et les notes, sans `.tipa` : les images de certains thèmes ne peuvent
 pas être publiées.
 
@@ -27,7 +28,7 @@ pas être publiées.
 | **1.6.2** | [v1.6.2](https://github.com/NOxygen59/kyokasho/releases/tag/v1.6.2) | Suite des corrections de la 1.6 |
 | **1.6.1** | [v1.6.1](https://github.com/NOxygen59/kyokasho/releases/tag/v1.6.1) | Correction des bugs (pré-version) |
 | **1.5.9** | [v1.5.9](https://github.com/NOxygen59/kyokasho/releases/tag/v1.5.9) | Rappels de notes et annotations exactes à l'export |
-| **1.4.0 → 1.5.6** | builds de test, non publiées | Candidates installées et recettées sur l'iPad (builds 77 à 94) : OCR des pages reconstruit (un moteur par page, corrections à la main prioritaires), CBZ et espace Manga, thèmes et identités, tableau de bord et moniteur, sauvegarde et restauration complètes prouvées, panneau Texte et copie, remplacement des cours Google Drive sans perte, Lexique (tous les mots des dictionnaires), aide des gestes, rappel de luminosité, diagnostic de batterie. Détail : fenêtre « Nouveautés » de l'app et [plan directeur](docs/PLAN-DIRECTEUR.md) |
+| **1.4.0 → 1.5.6** | builds de test, non publiées | Candidates installées et recettées sur l'iPad (builds 77 à 94) : OCR des pages reconstruit (un moteur par page, corrections à la main prioritaires), CBZ et espace Manga, thèmes et identités, tableau de bord et moniteur, sauvegarde et restauration complètes prouvées, panneau Texte et copie, remplacement des cours Google Drive sans perte, Lexique (tous les mots des dictionnaires), aide des gestes, rappel de luminosité, diagnostic de batterie. Détail : fenêtre « Nouveautés » de l'app et [plan directeur](../PLAN-DIRECTEUR.md) |
 | **1.3** | [v1.3](https://github.com/NOxygen59/kyokasho/releases/tag/v1.3) | OCR japonais mieux normalisé, langue du document choisie à l'import, réglages OCR réorganisés |
 | **1.2.4** | [v1.2.4](https://github.com/NOxygen59/kyokasho/releases/tag/v1.2.4) | Chat sur la page demandée, corrections OCR du livre entier, formules lisibles, fenêtre OCR et trackpad améliorés |
 | **1.2.3** | [v1.2.3](https://github.com/NOxygen59/kyokasho/releases/tag/v1.2.3) | Chat recentré sur les questions, texte vertical avec furigana, bascule rapide et relecture OCR accessible |

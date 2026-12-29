@@ -44,7 +44,8 @@ Toutes les versions : [docs/releases](docs/releases/README.md).
 - **Comprendre** : furigana, dictionnaires Yomitan au toucher ou au survol, fiche à onglets avec kanji, tracés, exemples et
   phrases de ses propres livres, grammaire de N5 à N1, traducteur.
 - **Étudier** : les manuels de l'utilisateur deviennent des leçons, des listes de mots et des examens blancs ; cartes de
-  révision FSRS et export Anki. Les phrases japonaises viennent toujours d'un livre, jamais d'une IA.
+  révision FSRS et export Anki. Les phrases japonaises des examens viennent de ses livres ou des fiches de grammaire
+  du NINJAL, jamais d'une IA.
 - **Discuter** : IA locale, hors ligne, sur la page, le livre entier ou sans livre ; voix hors ligne.
 - **Garder** : sauvegarde complète et restauration, Google Drive en lecture seule, corbeille.
 - **Suivre** : temps de lecture, moniteur de performances, journal de diagnostic sans aucun contenu personnel.
@@ -53,7 +54,7 @@ Les textes tirés des manuels et les images de certains thèmes ne sont pas dans
 
 ## Compiler et installer sur l'iPad
 
-Prérequis sur le Mac : Xcode (testé avec Xcode 27.2), [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+Prérequis sur le Mac : Xcode (testé avec Xcode 27.3), [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 et [ldid](https://github.com/ProcursusTeam/ldid) : `brew install xcodegen ldid`.
 
 ```bash
