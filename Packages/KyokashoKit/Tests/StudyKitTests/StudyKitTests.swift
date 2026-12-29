@@ -507,6 +507,8 @@ final class StudyKitTests: XCTestCase {
         var longer = more
         (longer.pages[3], longer.sentences) = ("e", more.sentences + [sentence("T-2#2", 3, "馬")])
         XCTAssertEqual(grown.renewed(by: longer, count: 4).sentences, grown.sentences)
+        // Lue en même temps que le titre de « d », cette suite reste aussi douteuse ; la phrase de la page du titre, non.
+        XCTAssertEqual(less.renewed(by: longer, count: 4).sentences, grown.sentences)
         // La page de « b » revient : chaque leçon garde le nom sous lequel son suivi est rangé.
         let full = grown.renewed(by: book([0: "a", 1: "b", 2: "c", 3: "d"], [lesson("T", 0, "a"), lesson("T-2", 1, "b"), lesson("T-3", 3, "d")], whole.sentences + [sentence("T-3#1", 3, "犬")]), count: 4)
         XCTAssertEqual(full.lessons.map(\.id), ["T", "T-2", dog])
@@ -537,6 +539,11 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(next("X#2", 2).last?.id, "X#2")
         XCTAssertEqual(next("X#1", 2).last?.id, "X#101")
         XCTAssertEqual(next("X#9", 1).map(\.ja), found.sentences.map(\.ja))
+        // Lue deux fois sur la même page, une phrase n'entre qu'une fois ; lue sans l'analyseur, elle attend ses mots.
+        var twice = book([0: "a", 1: "x", 2: "w", 3: "c"], [lesson("A", 0, "a"), lesson("X", 1, "x"), lesson("C", 3, "c")], [sentence("X#1", 1, "犬"), sentence("X#2", 2, "馬"), sentence("X#102", 2, "馬")])
+        twice.hasWords = false
+        XCTAssertEqual(found.renewed(by: twice, count: 4).sentences.filter { $0.ja == "馬" }.count, 1)
+        XCTAssertFalse(found.renewed(by: twice, count: 4).hasWords)
         let last = found.renewed(by: book([0: "a", 1: "x", 2: "y"], [lesson("A", 0, "a"), lesson("X", 1, "x")], [sentence("X#1", 1, "犬"), sentence("X#2", 2, "馬")]), count: 3)
         XCTAssertEqual(Set(last.sentences.map(\.ja)), ["鳥", "猫", "虫", "犬"])
         // Le reste n'est plus reconnu comme un manuel : rien ne part. La page revient : la relecture suffit.

@@ -253,9 +253,9 @@ public extension StudyBook {
     /// Le livre après une relecture. Toutes ses pages sont là : la relecture le remplace. Sinon il reste tel quel, car le lecteur ne voit
     /// plus le titre d'une leçon dont la page est partie ; ce que donnent les pages jamais lues s'y ajoute.
     /// shortcut: une page corrigée après un retrait ne change plus ce qu'elle avait donné ; « Ma base » le corrige.
-    func renewed(by reading: StudyBook, count: Int? = nil) -> StudyBook {
+    func renewed(by reading: StudyBook, count total: Int? = nil) -> StudyBook {
         let now = reading.present
-        var book = following(pages: now, count: count)
+        var book = following(pages: now, count: total)
         let read = reading.named(after: book), places = Set(book.lessons.map(\.page) + book.sentences.map(\.page) + book.entries.map(\.page))
         guard places.contains(where: { now[$0] == nil }) || read.lessons.isEmpty && !lessons.isEmpty else { return read }
         let known = Set(pages.values), fresh = Set(now.filter { !known.contains($0.value) && !places.contains($0.key) }.keys)
@@ -286,22 +286,23 @@ public extension StudyBook {
             let places = (before.map { $0 + 1 } ?? 0)...book.lessons.count
             book.lessons.insert(lesson, at: places.first { $0 == book.lessons.count || now[book.lessons[$0].page] != nil }!)
         }
-        if isWordList {
-            book.sentences += read.sentences.filter { examples.contains($0.id) }
-            return book
+        let count = book.sentences.count
+        if isWordList { book.sentences += read.sentences.filter { examples.contains($0.id) } } else {
+            // À côté d'une leçon partie, une page sans titre peut être sa suite : elle n'est donnée à personne.
+            let gone = book.lessons.map { now[$0.page] == nil }
+            let sure = Set(book.lessons.indices.filter { !gone[max($0 - 1, 0)] && !gone[$0] && !gone[min($0 + 1, gone.count - 1)] }.map { book.lessons[$0].id })
+            let titles = Dictionary(book.lessons.map { ($0.id, $0.page) }, uniquingKeysWith: { first, _ in first })
+            var numbers = Set(sentences.map(\.id)), texts = Set(sentences.map { "\($0.lesson) \($0.ja)" })
+            for var sentence in read.sentences where fresh.contains(sentence.page) && (sure.contains(sentence.lesson) || titles[sentence.lesson] == sentence.page) {
+                guard texts.insert("\(sentence.lesson) \(sentence.ja)").inserted else { continue }
+                // Même règle que le lecteur pour un numéro déjà pris.
+                var number = Int(sentence.id.dropFirst(sentence.lesson.count + 1)) ?? 0
+                while !numbers.insert("\(sentence.lesson)#\(number)").inserted { number += 100 }
+                sentence.id = "\(sentence.lesson)#\(number)"
+                book.sentences.append(sentence)
+            }
         }
-        // Une suite lue plus tard rejoint sa leçon, sauf à côté d'une leçon partie : elle peut être la sienne.
-        let gone = book.lessons.map { now[$0.page] == nil }
-        let owners = Set(book.lessons.indices.filter { !ids.contains(book.lessons[$0].id) || !gone[max($0 - 1, 0)] && !gone[$0] && !gone[min($0 + 1, gone.count - 1)] }.map { book.lessons[$0].id })
-        var numbers = Set(sentences.map(\.id))
-        let texts = Set(sentences.map { "\($0.lesson) \($0.ja)" })
-        for var sentence in read.sentences where fresh.contains(sentence.page) && owners.contains(sentence.lesson) && !texts.contains("\(sentence.lesson) \(sentence.ja)") {
-            // Même règle que le lecteur pour un numéro déjà pris.
-            var number = Int(sentence.id.dropFirst(sentence.lesson.count + 1)) ?? 0
-            while !numbers.insert("\(sentence.lesson)#\(number)").inserted { number += 100 }
-            sentence.id = "\(sentence.lesson)#\(number)"
-            book.sentences.append(sentence)
-        }
+        if !read.hasWords, book.sentences.count > count { book.hasWords = false }
         return book
     }
 
