@@ -52,6 +52,8 @@ final class CardTemplateTests: XCTestCase {
         XCTAssertEqual(render("", "{{furigana:Furigana}}" + own).back, "TRAIT", "le trait remplace le numéro")
         XCTAssertEqual(render("", "{{furigana:Furigana}}" + own, accent: "[0] [2]").back, "TRAIT<span class=\"pitch\">[0] [2]</span>")
         XCTAssertEqual(render("", "{{#if Accent}}{{furigana:Furigana}} {{Accent}}{{/if}}").back, "TRAIT [2]", "un modèle personnel garde ses conditions")
+        XCTAssertEqual(render("", "{{#if Phrase}}{{furigana:Furigana}}{{/if}}" + own).back, "<span class=\"pitch\">[2]</span>", "trait absent : le numéro reste")
+        XCTAssertEqual(render("", "{{furigana:Furigana}}{{trait}}{{MotAvecTrait}}").back, "TRAIT", "aucun champ du modèle n'est masqué")
         XCTAssertEqual(render("", "{{kana:Furigana}}" + own).back, "はし<span class=\"pitch\">[2]</span>", "pas de place pour le trait : rien ne change")
         let sides = render("{{furigana:Furigana}} {{kana:Furigana}}", "{{FrontSide}}|{{furigana:Furigana}}")
         XCTAssertFalse(sides.front.contains("TRAIT"))
