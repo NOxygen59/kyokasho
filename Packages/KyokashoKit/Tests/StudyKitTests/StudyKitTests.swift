@@ -549,6 +549,30 @@ final class StudyKitTests: XCTestCase {
         // « C » vient juste après une leçon partie, mais sa place est connue : sa suite est à elle.
         let middle = start.renewed(by: book([0: "a", 1: "z"], [lesson("A", 0, "a"), lesson("Z", 1, "z")], []), count: 2)
         XCTAssertEqual(middle.renewed(by: book([0: "a", 1: "z", 2: "zz"], [lesson("A", 0, "a"), lesson("Z", 1, "z")], [sentence("Z#2", 2, "馬")]), count: 3).sentences.last?.id, "Z#2")
+        // Une page connue où un titre apparaît enfin n'ajoute rien, et ne dérange pas le rang des autres.
+        let late = without.renewed(by: book([0: "a", 1: "k", 2: "x", 3: "c"], [lesson("A", 0, "a"), lesson("K", 1, "k"), lesson("X", 2, "x"), lesson("C", 3, "c")], []), count: 4)
+        XCTAssertEqual(late.lessons.map(\.id), ["A", "K", "X", "C", "Z"])
+        var known = without
+        known.pages[1] = "k"
+        XCTAssertEqual(known.renewed(by: book([0: "a", 1: "k", 2: "x", 3: "c"], late.lessons.dropLast(), []), count: 4).lessons.map(\.id), ["A", "X", "C", "Z"])
+        // Une leçon découverte à côté d'une leçon partie, qui part quand l'autre revient : le rang de l'une et de l'autre est inconnu, et la
+        // suite de la première n'est pas donnée à la leçon d'avant.
+        // Une majuscule est une page de titre ; « w », la suite de X, et un point est une page pas encore lue.
+        func pages(_ all: String) -> StudyBook {
+            let read = all.enumerated().filter { $0.element != "." }
+            let titles = read.filter(\.element.isUppercase).map { lesson("\($0.element)", $0.offset, "") }
+            let examples = read.filter { "Xw".contains($0.element) }.map { page in
+                sentence((titles.last { $0.page <= page.offset }?.id ?? "") + "#\(page.offset + 1)", page.offset, page.element == "X" ? "犬" : "馬")
+            }
+            return book(Dictionary(uniqueKeysWithValues: read.map { ($0.offset, "\($0.element)") }), titles, examples)
+        }
+        let mixed = pages("DAp.s.qBrC").renewed(by: pages("ApXs.qrC"), count: 8), back = mixed.renewed(by: pages("ApXs.qBrC"), count: 9)
+        XCTAssertEqual(back.lessons.map(\.id), ["D", "A", "B", "X", "C"], "X est rangée après B, qui était partie : c'est faux, et l'app le sait")
+        for from in [back, mixed] {
+            let after = from.renewed(by: pages("ApswqBrC"), count: 8)
+            XCTAssertEqual(after.sentences.map(\.ja), ["犬"])
+            XCTAssertEqual(Set(after.lessons.filter { $0.page < 0 }.map(\.id)), ["D", "X"])
+        }
         // Lue deux fois sur la même page, une phrase n'entre qu'une fois ; lue sans l'analyseur, elle attend ses mots.
         var twice = book([0: "a", 1: "x", 2: "w", 3: "c"], [lesson("A", 0, "a"), lesson("X", 1, "x"), lesson("C", 3, "c")], [sentence("X#1", 1, "犬"), sentence("X#2", 2, "馬"), sentence("X#102", 2, "馬")])
         twice.hasWords = false

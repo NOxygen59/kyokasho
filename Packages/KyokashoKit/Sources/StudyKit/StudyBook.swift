@@ -125,7 +125,7 @@ public struct StudyLesson: Codable, Identifiable, Hashable, Sendable {
     public let notes: [String]
     /// La fiche de l'app qui a le même sens, choisie à la relecture : « そうだ » est « on dirait » ou « on dit que ». Vide : aucune. `nil` : pas relu.
     public internal(set) var card: String?
-    /// Vrai : découverte à côté d'une leçon partie. Rien ne dit laquelle venait d'abord, ni à qui est une suite sans titre.
+    /// Vrai : découverte à côté d'une leçon partie, et rien ne dit laquelle venait d'abord. L'ordre du livre n'est plus certain.
     public internal(set) var isLoose: Bool?
 }
 
@@ -279,22 +279,26 @@ public extension StudyBook {
             // Faux tant qu'une phrase attend ses mots : `ManualReader.applying` les lui donne.
             book.hasWords = !book.sentences.contains { $0.words.isEmpty }
         }
-        let ids = Set(lessons.map(\.id)), words = Set(entries.map(\.id))
+        let words = Set(entries.map(\.id))
         let added = read.entries.filter { fresh.contains($0.page) && !words.contains($0.id) }, examples = Set(added.map(\.sentence)), parts = Set(added.map(\.lesson))
         book.entries += added
-        for (index, var lesson) in read.lessons.enumerated() where !ids.contains(lesson.id) && (isWordList ? parts.contains(lesson.id) : fresh.contains(lesson.page)) {
+        let seen = Set(read.lessons.map(\.id))
+        var next = 0
+        for var lesson in read.lessons {
+            if let index = book.lessons.firstIndex(where: { $0.id == lesson.id }) { next = index + 1; continue }
+            guard isWordList ? parts.contains(lesson.id) : fresh.contains(lesson.page) else { continue }
             // À sa place dans le livre : après la leçon qui la précède, et après celles qui sont parties de là.
-            let before = index == 0 ? nil : book.lessons.lastIndex { $0.id == read.lessons[index - 1].id }
-            let next = before.map { $0 + 1 } ?? 0
-            let place = book.lessons[next...].firstIndex { now[$0.page] != nil } ?? book.lessons.count
-            if place > next || before.map({ book.lessons[$0].isLoose == true }) == true { lesson.isLoose = true }
+            let place = book.lessons[next...].firstIndex { seen.contains($0.id) } ?? book.lessons.count
+            if place > next { lesson.isLoose = true }
             book.lessons.insert(lesson, at: place)
+            next = place + 1
         }
         let count = book.sentences.count
         if isWordList { book.sentences += read.sentences.filter { examples.contains($0.id) } } else {
-            // À côté d'une leçon partie, une page sans titre peut être sa suite : elle n'est donnée à personne.
-            let nexts = book.lessons.dropFirst().map { now[$0.page] != nil } + [true]
-            let sure = Set(zip(book.lessons, nexts).filter { $1 && $0.isLoose != true && now[$0.page] != nil }.map(\.0.id))
+            // Une page sans titre est la suite de la leçon lue avant elle, sauf si la suivante du livre est partie : elle peut être la
+            // sienne. Quand l'ordre du livre n'est plus certain, une telle page n'est donnée à personne.
+            let nexts = book.lessons.dropFirst().map { seen.contains($0.id) } + [true]
+            let sure = book.lessons.contains { $0.isLoose == true } ? [] : Set(zip(book.lessons, nexts).filter(\.1).map(\.0.id))
             let titles = Dictionary(book.lessons.map { ($0.id, $0.page) }, uniquingKeysWith: { first, _ in first })
             var numbers = Set(sentences.map(\.id)), texts = Set(sentences.map { "\($0.lesson) \($0.ja)" })
             for var sentence in read.sentences where fresh.contains(sentence.page) && (sure.contains(sentence.lesson) || titles[sentence.lesson] == sentence.page) {
