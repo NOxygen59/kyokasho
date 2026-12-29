@@ -10,6 +10,7 @@ COPY="$(mktemp -d)"
 trap 'rm -rf "$COPY"' EXIT
 cp -Rc "$ROOT/App" "$ROOT/Packages" "$ROOT/docs" "$ROOT/scripts" "$ROOT/tools" "$ROOT/project.yml" "$COPY/"
 cd "$COPY/Packages/KyokashoKit"
+find Sources Tests -name '*.swift' -exec perl -pi -e 's/\bURL\(string: /adresse16(/g; s/\bURLComponents\(string: /parties16(/g' {} +
 for target in Sources/*/ Tests/*/; do
   if ls "$target"*.swift >/dev/null 2>&1; then cp "$ROOT/scripts/essai_ios16/Rendu16.swift" "$target"; fi
 done

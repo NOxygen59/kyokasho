@@ -59,6 +59,16 @@ final class CardLinksTests: XCTestCase {
         for absent in ["咅", "crédit", "", "部屋", "食"] { XCTAssertNil(drawings.drawing(of: absent), absent) }
     }
 
+    /// Codé ou non : sous iOS 16, `URLComponents` refusait le second.
+    func testLinkValue() {
+        for href in ["?query=%E7%9B%B8%E6%92%B2&primary_reading=%E3%81%99%E3%82%82%E3%81%86", "?query=相撲&primary_reading=すもう"] {
+            XCTAssertEqual(GlossaryRenderer.linkValue("query", in: href), "相撲")
+            XCTAssertEqual(GlossaryRenderer.linkValue("primary_reading", in: href), "すもう")
+        }
+        XCTAssertEqual(GlossaryRenderer.linkValue("query", in: "?query=100%&x"), "100%")
+        for href in ["https://exemple.fr/?query=相撲", "?=", "?", "?query", ""] { XCTAssertNil(GlossaryRenderer.linkValue("query", in: href)) }
+    }
+
     private func database() throws -> (DictionaryDatabase, [DictionaryInfo]) {
         let database = try DictionaryDatabase.inMemory()
         func add(_ title: String, terms: [[Any]] = [], kanji: [[Any]] = []) throws {

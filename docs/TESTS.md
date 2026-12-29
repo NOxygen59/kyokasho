@@ -96,6 +96,10 @@ des textes d'Objective-C rangés en UTF-16 : une position (`String.Index`) prise
 arrête l'app. C'est ce qui fermait la 1.9.0 (147) à chaque ouverture, sans un seul test en échec sur Mac. Le script rejoue les tests dans une
 copie jetable où ces fonctions répondent comme sous iOS 16. Avec `KYOKASHO_ATELIER` et `KYOKASHO_UNIDIC`, il lit aussi les vrais manuels.
 
+Il refuse aussi, comme avant iOS 17, les adresses qui contiennent un caractère non codé (`URL(string:)` et `URLComponents(string:)`).
+
+Il ne couvre que `KyokashoKit` : ni `App`, ni `GLMOCRKit`, ni ce qui dépend de SwiftUI, d'UIKit ou de PDFKit.
+
 **Règle :** une position ne sert que dans le texte où elle a été prise. Pour passer à un autre texte, compter les caractères.
 
 ### Vérification complète en une commande

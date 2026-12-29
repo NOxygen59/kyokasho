@@ -317,6 +317,17 @@ public struct GlossaryRenderer: Sendable {
         }
     }
 
+    /// Valeur d'un lien interne, `?query=相撲部屋&primary_reading=すもうべや`. Découpé à la main : avant iOS 17, `URLComponents` refuse un
+    /// lien dont le japonais n'est pas codé.
+    static func linkValue(_ name: String, in href: String) -> String? {
+        guard href.hasPrefix("?") else { return nil }
+        for part in href.dropFirst().split(separator: "&") {
+            let pair = part.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            if pair.count == 2, pair[0] == name { return pair[1].removingPercentEncoding ?? pair[1] }
+        }
+        return nil
+    }
+
     static let allowedTags: Set<String> = ["br", "ruby", "rt", "rp", "table", "thead", "tbody", "tfoot", "tr", "td", "th",
                                            "span", "div", "ol", "ul", "li", "details", "summary", "a", "img"]
     static let allowedStyles: Set<String> = ["fontStyle", "fontWeight", "fontSize", "color", "background", "backgroundColor",
@@ -361,7 +372,7 @@ public struct GlossaryRenderer: Sendable {
             if let lang = obj["lang"] as? String { attrs += " lang=\"\(attr(lang))\"" }
             if tag == "a", let href = obj["href"] as? String {
                 // Liens internes Yomitan « ?query=… » → nouvelle recherche ; liens externes → Safari.
-                if href.hasPrefix("?"), let q = URLComponents(string: "x://x" + href)?.queryItems?.first(where: { $0.name == "query" })?.value {
+                if let q = Self.linkValue("query", in: href) {
                     attrs += " data-query=\"\(attr(q))\" href=\"#\""
                 } else if href.hasPrefix("http") {
                     attrs += " href=\"\(attr(href))\" target=\"_blank\""

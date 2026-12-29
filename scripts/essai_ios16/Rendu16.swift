@@ -23,3 +23,8 @@ extension StringProtocol {
     var precomposedStringWithCanonicalMapping: String { rendu16((String(self) as NSString).precomposedStringWithCanonicalMapping) }
     var decomposedStringWithCanonicalMapping: String { rendu16((String(self) as NSString).decomposedStringWithCanonicalMapping) }
 }
+
+// Avant iOS 17, une adresse qui contient un caractère non codé (du japonais, une espace) est refusée au lieu d'être codée. Le script
+// met ces fonctions à la place de `URL(string:)` et `URLComponents(string:)`.
+func adresse16(_ text: String) -> URL? { URL(string: text, encodingInvalidCharacters: false) }
+func parties16(_ text: String) -> URLComponents? { URLComponents(string: text, encodingInvalidCharacters: false) }

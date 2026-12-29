@@ -350,6 +350,7 @@ final class PaperTurn: NSObject {
     private func begin() {
         turn += 1
         isTurning = true
+        watch(turn)
         guard let reader, let book, let host = reader.pdfView.superview else { return }
         if reader.lookupRequest != nil { reader.endLookup() }
         // Après les photos, prises à la place de départ.
@@ -378,6 +379,16 @@ final class PaperTurn: NSObject {
         reader.pdfView.layer.mask = CALayer()
         book.view.backgroundColor = reader.pdfView.backgroundColor
         book.view.isHidden = false
+    }
+
+    /// iOS n'annonce pas toujours la fin d'un geste abandonné : la photo resterait posée sur la vraie page. Deux passages sans doigt de
+    /// suite, pour ne jamais toucher aux feuilles pendant que l'une d'elles finit de tomber.
+    private func watch(_ id: Int, wasIdle: Bool = false) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+            guard let self, id == self.turn, self.isTurning, let book = self.book else { return }
+            let isHeld = book.gestureRecognizers.contains { $0.state == .began || $0.state == .changed }
+            if wasIdle, !isHeld { self.cancel() } else { self.watch(id, wasIdle: !isHeld) }
+        }
     }
 
     /// PDFKit centre une page seule (couverture, fin) : sa planche glisse pour s'ouvrir au milieu, sinon la moitié sort de l'écran.

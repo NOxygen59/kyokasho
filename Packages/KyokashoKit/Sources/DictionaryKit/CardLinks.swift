@@ -87,9 +87,8 @@ public struct CardLinks: Sendable {
     private static func target(_ node: Any) -> (String, String)? {
         if let list = node as? [Any] { return list.lazy.compactMap(target).first }
         guard let object = node as? [String: Any] else { return nil }
-        if let href = object["href"] as? String, href.hasPrefix("?"), let items = URLComponents(string: "x://x" + href)?.queryItems,
-           let query = items.first(where: { $0.name == "query" })?.value, !query.isEmpty {
-            return (query, items.first { $0.name == "primary_reading" }?.value ?? "")
+        if let href = object["href"] as? String, let query = GlossaryRenderer.linkValue("query", in: href), !query.isEmpty {
+            return (query, GlossaryRenderer.linkValue("primary_reading", in: href) ?? "")
         }
         return target(object["content"] ?? [])
     }
