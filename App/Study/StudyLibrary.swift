@@ -150,10 +150,13 @@ final class StudyLibrary: ObservableObject {
     /// Lit le kit une fois. Au lancement : les phrases gardées pour l'examen doivent être masquées partout dès le premier mot cherché.
     func load() async {
         if let loading { return await loading.value }
+        let journey = DiagnosticJourney(.revision, "etude_ouverture")
         let task = enqueue {
             self.readProgress()
             await self.finishMoves()
             await self.readFolder()
+            // Chaque livre illisible a déjà sa ligne `etude_livre_lecture`.
+            journey.succeed("etude_ouverture", counts: [DiagnosticCount("livres", self.shelf.books.count), DiagnosticCount("illisibles", self.damaged.count)])
         }
         loading = task
         await task.value
@@ -401,9 +404,23 @@ final class StudyLibrary: ObservableObject {
     /// `origin` : la leçon montrée d'office n'est pas dans le chemin ; sans elle, pas de bouton pour y revenir.
     func go(to place: StudyPlace, fresh: Bool = false, from origin: StudyPlace? = nil) {
         screen = .study
+        let before = path.last
         if fresh { path = [] } else if path.isEmpty, let origin { path = [origin] }
         if path.last != place { path.append(place) }
-        if case .item(let id) = place, let item = item(id) { open(item) }
+        guard case .item(let id) = place, let item = item(id) else { return }
+        if before != place {
+            opening?.cancel("etude_lecon")
+            opening = DiagnosticJourney(.revision, "etude_lecon")
+        }
+        open(item)
+    }
+
+    /// Leçon demandée, pas encore affichée : du toucher à la page dessinée.
+    private var opening: DiagnosticJourney?
+
+    func shown() {
+        opening?.succeed("etude_lecon")
+        opening = nil
     }
 
     /// Première leçon pas encore faite, dans l'ordre des livres.

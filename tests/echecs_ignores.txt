@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 NOxygen59
+# Nombre de `try?` par fichier de l'app, relevé le 29/12/2026 (hors `Task.sleep` et commentaires). Lu par
+# test_diagnostic_191_wiring.py : un nombre qui monte demande de relier l'échec au diagnostic, ou de dire pourquoi l'ignorer.
+1 App/Dictionary/DictionaryModel.swift
+2 App/Dictionary/LookupWebView.swift
+5 App/Dictionary/MorphologyService.swift
+1 App/Dictionary/NotebookModel.swift
+1 App/Drive/DriveViews.swift
+3 App/Drive/GoogleDrive.swift
+7 App/Library/AddPagesView.swift
+1 App/Library/CacheCleaner.swift
+4 App/Library/DocumentAITextStore.swift
+4 App/Library/DocumentAnalysisService.swift
+1 App/Library/DocumentExport.swift
+1 App/Library/DocumentKnowledge.swift
+2 App/Library/DocumentPackageService.swift
+1 App/Library/ExportWindow.swift
+10 App/Library/ImagesToPDFView.swift
+1 App/Library/LibraryView.swift
+8 App/Library/PDFMergeView.swift
+8 App/Library/PageShift.swift
+4 App/Library/RemovePagesView.swift
+6 App/Library/ThumbnailCache.swift
+1 App/Reader/NoteWindow.swift
+1 App/Reader/PageTone.swift
+4 App/Reader/ReaderController+Display.swift
+1 App/Reader/ReaderController+Verification.swift
+18 App/Reader/ReaderController.swift
+1 App/Reader/ReaderSheets.swift
+3 App/Reader/ScanSharpening.swift
+4 App/Review/CardWebView.swift
+1 App/Review/PageCardsView.swift
+1 App/Review/ReviewScreen.swift
+3 App/Review/ReviewSettingsView.swift
+2 App/Settings/AIChatSettingsView.swift
+1 App/Settings/AIKitsSections.swift
+6 App/Settings/AIModelViews.swift
+2 App/Settings/AppUpdate.swift
+10 App/Settings/BenchView.swift
+3 App/Settings/GitHubUpdate.swift
+2 App/Settings/SettingsView.swift
+8 App/Settings/StorageUsage.swift
+1 App/Study/AILayoutView.swift
+1 App/Study/DeepL.swift

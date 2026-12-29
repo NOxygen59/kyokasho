@@ -48,6 +48,7 @@ final class StudyWords: ObservableObject {
         for word in listed { content.combine([word.base, word.reading, word.meaning]); content.combine(word.kana) }
         let key = Self.key(dictionary) + "|\(content.finalize())"
         guard key != loaded, let database = dictionary.database else { return }
+        let journey = DiagnosticJourney(.dictionnaire, "etude_mots")
         let ids = dictionary.activeTermDictionaryIds, kanjiIds = Self.kanjiDictionaries(dictionary)
         let wanted = listed.map { (expression: $0.base, readingHint: $0.reading) }, characters = Set(indexes.flatMap(\.kanji).map(\.character))
         // Le mot français choisi par NOxygen59 passe avant celui des dictionnaires.
@@ -75,11 +76,12 @@ final class StudyWords: ObservableObject {
         do {
             let found = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
             // Un calcul abandonné ne remplace pas celui qui l'a suivi.
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { journey.cancel("etude_mots"); return }
             (ranks, words, kanji) = (found.2, found.0, found.1)
             kanaKeys = StudyIndex.kanaSpellings(listed).mapValues { $0.flatMap { kana in [kana, ""].map { StudyCard.key(expression: kana, reading: $0) } } }
             loaded = key
-        } catch is CancellationError { return } catch { Diagnostics.failure("etude_mots", zone: .dictionnaire, error: error, documentId: nil, once: true) }
+            journey.succeed("etude_mots", counts: [DiagnosticCount("resultats", words.count)])
+        } catch is CancellationError { journey.cancel("etude_mots") } catch { journey.fail("etude_mots", error) }
     }
 
     /// Ce qu'il faut aux questions sur les kanjis ; `nil` sans dictionnaire de kanji.

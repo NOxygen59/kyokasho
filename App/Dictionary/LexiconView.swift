@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import DictionaryKit
 import ReviewKit
 import SwiftUI
@@ -330,17 +331,21 @@ struct LexiconView: View {
     /// `LexiconFeed.accept` (numéro de demande) : jamais de mots d'une ancienne liste dans la nouvelle.
     private func loadNext() async {
         guard let start = feed.beginLoading() else { return }
+        let journey = DiagnosticJourney(.dictionnaire, "lexique_liste")
         do {
             let page = try await dictionaryModel.lexiconPage(after: start.after, prefix: start.prefix)
             if feed.accept(page, request: start.request) {
                 loadError = nil
                 // Cartes déjà créées pour ces mots : ✓ sur la ligne, sans attendre l'ouverture d'une fiche.
                 review.loadKeys(page.words.map(cardKey))
-            }
+                journey.succeed("lexique_liste", counts: [DiagnosticCount("resultats", page.words.count)])
+            } else { journey.cancel("lexique_liste") }
         } catch is CancellationError {
             feed.fail(request: start.request)
+            journey.cancel("lexique_liste")
         } catch {
             feed.fail(request: start.request)
+            journey.fail("lexique_liste", error)
             if feed.request == start.request { loadError = error.localizedDescription }
         }
     }

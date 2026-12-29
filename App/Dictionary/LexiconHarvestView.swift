@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import DictionaryKit
 import GLMOCRKit
 import OCRKit
@@ -147,15 +148,28 @@ struct LexiconHarvestView: View {
 
     private func importGlossary(_ result: Result<URL, Error>) {
         error = nil
-        guard case .success(let url) = result else { return }
+        let journey = DiagnosticJourney(.dictionnaire, "lexique_fichier")
+        let url: URL
+        switch result {
+        case .success(let picked): url = picked
+        case .failure(let error): journey.fail("lexique_fichier", error); return
+        }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url),
-              let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .shiftJIS) else {
-            error = String(localized: "Fichier illisible (UTF-8 ou Shift-JIS attendu).")
+        let unreadable = String(localized: "Fichier illisible (UTF-8 ou Shift-JIS attendu).")
+        let data: Data
+        do { data = try Data(contentsOf: url) } catch {
+            journey.fail("lexique_fichier", error)
+            self.error = unreadable
+            return
+        }
+        guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .shiftJIS) else {
+            journey.refuse("lexique_fichier", cause: .donneesInvalides)
+            error = unreadable
             return
         }
         let found = LexiconCandidates.parse(text)
+        journey.succeed("lexique_fichier", counts: [DiagnosticCount("resultats", found.count)])
         if found.isEmpty { error = String(localized: "Aucun terme reconnu : une ligne par terme, « terme ; lecture ; sens ».") }
         merge(found)
     }

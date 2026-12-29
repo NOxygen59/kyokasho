@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import DiagnosticKit
 import Foundation
 import Network
 
@@ -98,8 +99,17 @@ final class DeepLService: ObservableObject {
         return String(localized: "\(n(u.used)) / \(n(u.limit)) caractères ce mois-ci")
     }
 
-    /// Quota du mois (caractères utilisés / limite).
+    /// Quota du mois (caractères utilisés / limite). Les deux appelants ignorent l'échec : il est noté ici, une fois par cause.
     func usage() async throws -> (used: Int, limit: Int) {
+        do { return try await fetchUsage() } catch {
+            if !DiagnosticCause.from(error).isCancellation {
+                Diagnostics.failure("deepl_quota", zone: .traduction, error: error, documentId: nil, once: true)
+            }
+            throw error
+        }
+    }
+
+    private func fetchUsage() async throws -> (used: Int, limit: Int) {
         guard let key = keychain.read() else { throw DeepLError.noKey }
         let host = key.hasSuffix(":fx") ? "https://api-free.deepl.com" : "https://api.deepl.com"
         var request = URLRequest(url: URL(string: host + "/v2/usage")!)
