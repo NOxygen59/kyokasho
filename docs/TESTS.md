@@ -88,6 +88,16 @@ Selon le lot, on ajoute :
 
 Relever le code de sortie de chaque commande. Avec `tee`, `set -o pipefail` le conserve. Résumer ensuite le tout dans la **fiche de preuve locale** de [CI-ROADMAP.md](CI-ROADMAP.md), en commentaire de la PR. Les journaux restent dans `~/kyokasho-journaux/`, hors du dépôt, et ne sont jamais publiés en entier.
 
+## Essai « comme iOS 16 »
+
+`scripts/essai_ios16.sh`, à lancer avant chaque candidate. L'iPad est sous iOS 16.6.1, et aucun iPad simulé en iOS 16 ne s'installe sur ce
+Mac (Apple le réserve à macOS 26 et avant). Sous iOS 16, `components(separatedBy:)`, `replacingOccurrences` et `trimmingCharacters` rendent
+des textes d'Objective-C rangés en UTF-16 : une position (`String.Index`) prise dans un texte et utilisée dans un autre y tombe ailleurs, ou
+arrête l'app. C'est ce qui fermait la 1.9.0 (147) à chaque ouverture, sans un seul test en échec sur Mac. Le script rejoue les tests dans une
+copie jetable où ces fonctions répondent comme sous iOS 16. Avec `KYOKASHO_ATELIER` et `KYOKASHO_UNIDIC`, il lit aussi les vrais manuels.
+
+**Règle :** une position ne sert que dans le texte où elle a été prise. Pour passer à un autre texte, compter les caractères.
+
 ### Vérification complète en une commande
 
 `scripts/verifier_tout.sh` rejoue les contrôles locaux dans l'ordre, depuis la racine du dépôt, et laisse une trace

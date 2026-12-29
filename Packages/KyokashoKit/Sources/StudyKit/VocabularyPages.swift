@@ -271,16 +271,21 @@ enum VocabularyPages {
     /// « A: » devant une réplique.
     private static func isLabel(_ word: String) -> Bool { word.range(of: "^[A-Z][:：]$", options: .regularExpression) != nil }
 
-    /// « yesvâng », « Ann.Tôi » : l'IA a parfois collé les deux langues. Un début qu'aucune syllabe vietnamienne ne permet est de l'anglais.
+    /// « Ann.Tôi » : l'IA a parfois collé les deux langues.
     private static func unglued(_ line: String) -> String {
-        line.replacingOccurrences(of: "([.?!])(?=[\\p{L}])", with: "$1 ", options: .regularExpression).components(separatedBy: " ").map { word -> String in
-            let head = String(word.prefix { !isForeign(String($0)) })
-            // « đ » ouvre toujours la syllabe : la coupure est juste devant.
-            if head.count > 2, word.dropFirst(head.count).first?.lowercased() == "đ" { return head + " " + word.dropFirst(head.count) }
-            guard head.count < word.count, head.count > 2, head.range(of: "^(?:\(onset))?[uoiy]?[aeiouy]?$", options: [.regularExpression, .caseInsensitive]) == nil,
-                  let cut = head.range(of: "(?:\(onset))[uoiyae]{0,2}$", options: [.regularExpression, .caseInsensitive]) else { return word }
-            return head[..<cut.lowerBound] + " " + word[cut.lowerBound...]
-        }.joined(separator: " ")
+        line.replacingOccurrences(of: "([.?!])(?=[\\p{L}])", with: "$1 ", options: .regularExpression)
+            .components(separatedBy: " ").map(ungluedWord).joined(separator: " ")
+    }
+
+    /// « yesvâng » : un début qu'aucune syllabe vietnamienne ne permet est de l'anglais.
+    static func ungluedWord(_ word: String) -> String {
+        let head = String(word.prefix { !isForeign(String($0)) })
+        // « đ » ouvre toujours la syllabe : la coupure est juste devant.
+        if head.count > 2, word.dropFirst(head.count).first?.lowercased() == "đ" { return head + " " + word.dropFirst(head.count) }
+        guard head.count < word.count, head.count > 2, head.range(of: "^(?:\(onset))?[uoiy]?[aeiouy]?$", options: [.regularExpression, .caseInsensitive]) == nil,
+              let cut = head.range(of: "(?:\(onset))[uoiyae]{0,2}$", options: [.regularExpression, .caseInsensitive]) else { return word }
+        // `cut` ne vaut que dans `head` : sous iOS 16, `word` est rangé autrement et la même position peut tomber après sa fin.
+        return head[..<cut.lowerBound] + " " + head[cut.lowerBound...] + word.dropFirst(head.count)
     }
     private static let onset = "ngh|ng|nh|ch|gh|kh|ph|qu|th|tr|b|c|d|g|h|k|l|m|n|p|r|s|t|v|x"
 

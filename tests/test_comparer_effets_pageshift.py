@@ -24,6 +24,13 @@ c = comparer
 K = lambda cle: cle.replace("%40", "@")  # clé écrite `%40` dans le source (garde-fou anti-fuite, voir c.AROBASE)
 
 
+def dossier_temporaire(test: unittest.TestCase, prefixe: str = "comparer-essai-") -> Path:
+    """Dossier effacé en fin de test : sans cela, chaque passage en laissait des centaines sur le Mac."""
+    dossier = tempfile.TemporaryDirectory(prefix=prefixe)
+    test.addCleanup(dossier.cleanup)
+    return Path(dossier.name)
+
+
 def pdf(contenu: str, date: str) -> bytes:
     return f"%PDF-1.4 {contenu} /CreationDate (D:{date}) /ID [<{date}>]".encode()
 
@@ -58,7 +65,7 @@ def instantane(dossier: Path, *, carte_vers: str, archive_de: str, generation: s
 
 class ComparateurGardeLesLiens(unittest.TestCase):
     def etat(self, **kw) -> dict:
-        tmp = Path(tempfile.mkdtemp(prefix="comparer-essai-"))
+        tmp = dossier_temporaire(self)
         return instantane(tmp / "phase", **kw)
 
     def test_deux_generations_equivalentes_sont_egales(self):
@@ -74,7 +81,7 @@ class ComparateurGardeLesLiens(unittest.TestCase):
                             self.etat(carte_vers="a", archive_de="b", generation="g2"))
 
     def test_empreinte_sans_fichier_porteur_n_est_pas_confondue(self):
-        tmp = Path(tempfile.mkdtemp(prefix="comparer-essai-")) / "phase"
+        tmp = dossier_temporaire(self) / "phase"
         (tmp / "racine").mkdir(parents=True)
         (tmp / "racine" / "a.txt").write_text("x" * 3)
         inst = comparer.Instantane(tmp)
@@ -134,7 +141,7 @@ def ecrire(dossier: Path, phases: dict) -> Path:
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="comparer-essai-"))
+        self.tmp = dossier_temporaire(self)
 
     def etats(self, phases: dict, nom: str) -> list[dict]:
         return c.scenario(ecrire(self.tmp / nom, phases))[0]
@@ -400,7 +407,7 @@ class ArobaseEncode(unittest.TestCase):
     décodé à la lecture ; un `@` brut ou un `%40` déjà dans le texte à écrire arrête."""
 
     def setUp(self):
-        self.f = Path(tempfile.mkdtemp(prefix="comparer-arobase-")) / "x_l10.txt"
+        self.f = dossier_temporaire(self, "comparer-arobase-") / "x_l10.txt"
 
     def test_aller_retour_exact(self):
         texte = K("A\t`a%40journal.after`\tm%4\n")

@@ -854,6 +854,10 @@ final class VocabularyPagesTests: XCTestCase {
         XCTAssertEqual(VocabularyPages.english(["tiếng ồn", "吵闹"]), "")
         XCTAssertEqual(VocabularyPages.english(["popularđược thích"]), "popular")
         XCTAssertEqual(VocabularyPages.english(["I may go so far."]), "I may go so far.")
+        // Sous iOS 16, `components(separatedBy:)` rend des textes d'Objective-C, rangés en UTF-16 : une position prise dans un autre
+        // texte y tombe après la fin, et l'app s'arrêtait à chaque ouverture (1.9.0 (147), 29/12/2026).
+        let bridged = Array("……………khấ".utf16)
+        XCTAssertEqual(VocabularyPages.ungluedWord(NSString(characters: bridged, length: bridged.count) as String), "…………… khấ")
     }
 
     /// Le livre n'imprime que la lecture des kanjis : la ligne entière se refait, et une lecture absente se voit.
