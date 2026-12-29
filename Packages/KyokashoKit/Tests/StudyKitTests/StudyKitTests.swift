@@ -679,6 +679,16 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(long.following(pages: [0: "a", 1: "relue", 2: "c"], count: 6).sentences.map(\.page), [2, 2, 1])
         XCTAssertEqual(long.following(pages: [0: "a", 1: "relue", 2: "ajoutée", 3: "c"], count: 7).sentences.map(\.page), [3, 3, 1])
         XCTAssertEqual(long.following(pages: [0: "a", 1: "b", 2: "c"], count: 5).count, 5)
+        // Deux pages au même texte : un intercalaire retiré puis remis entre elles, puis l'une des deux.
+        var twins = long
+        (twins.pages, twins.count) = ([0: "a", 1: "b", 2: "i", 3: "c", 4: "d", 5: "b", 6: "e"], 7)
+        for (index, page) in [1, 5, 3].enumerated() { twins.sentences[index].page = page }
+        let cut = twins.following(pages: [0: "a", 1: "b", 2: "c", 3: "d", 4: "b", 5: "e"], count: 6)
+        XCTAssertEqual(cut.sentences.map(\.page), [1, 4, 2])
+        XCTAssertEqual(cut.following(pages: twins.pages, count: 7).sentences.map(\.page), [1, 5, 3])
+        let single = twins.following(pages: [0: "a", 1: "i", 2: "c", 3: "d", 4: "b", 5: "e"], count: 6)
+        XCTAssertEqual(single.sentences.map(\.page), [-1, 4, 2])
+        XCTAssertEqual(single.following(pages: twins.pages, count: 7).sentences.map(\.page), [1, 5, 3])
         var copy = long
         copy.id = "copie"
         try mac.save(copy)

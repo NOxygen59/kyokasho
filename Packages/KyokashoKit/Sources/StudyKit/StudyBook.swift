@@ -230,8 +230,15 @@ public extension StudyBook {
     /// retirée restent : la base ne perd rien quand un document change.
     /// `count` : pages du document ; sans lui, une page pas encore lue n'est pas une page retirée.
     func following(pages now: [Int: String], count: Int? = nil) -> StudyBook {
-        let places = Dictionary(grouping: now.keys, by: { now[$0] }).filter { $0.value.count == 1 }
-        let found = pages.compactMapValues { places[$0]?.first }, taken = Set(found.values), known = found.filter { $0.key >= 0 }
+        let places = Dictionary(grouping: now.keys) { now[$0] ?? "" }
+        var found: [Int: Int] = [:], known: [Int: Int] = [:]
+        for (text, old) in Dictionary(grouping: pages.keys, by: { pages[$0] ?? "" }) {
+            // Des pages au même texte se suivent dans l'ordre, tant qu'il y en a autant ; elles ne servent pas de repère aux autres.
+            guard let new = places[text], new.count == old.count else { continue }
+            for (before, after) in zip(old.sorted(), new.sorted()) { found[before] = after }
+            if let page = old.first, old.count == 1, page >= 0 { known[page] = new[0] }
+        }
+        let taken = Set(found.values)
         // Les deux bouts du document encadrent aussi une page.
         var marks: [Int: Int] = [:], ends = known.merging([-1: -1]) { page, _ in page }
         if let old = self.count, let count { ends[old] = count }
