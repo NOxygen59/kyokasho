@@ -21,8 +21,10 @@ public struct ExamLookups: Sendable {
 /// mauvaises réponses sont des mots, des lectures ou des tournures, jamais des phrases. Une question dont une autre réponse
 /// connue irait aussi n'est pas posée.
 public struct ExamBuilder {
-    /// Une façon d'écrire la tournure d'une leçon, relevée dans une de ses phrases.
-    private struct Form { let lesson: String, text: String, meaning: Set<String>, joints: Set<Character>, isCard: Bool }
+    /// La tournure d'une leçon, et toutes les façons dont ses phrases l'écrivent.
+    private struct Form { let lesson: String, meaning: Set<String>, spots: [Spot], isCard: Bool }
+    /// Une façon de l'écrire, avec ce qui la précède et ce qui la suit dans sa phrase.
+    private struct Spot: Hashable { let text: String, before: Character, after: Character }
 
     private let lookups: ExamLookups?
     private let alsoRight: [String: Set<String>]
@@ -49,12 +51,10 @@ public struct ExamBuilder {
         self.uses = uses
         self.contexts = contexts
         forms = Dictionary(grouping: known.filter { $0.mark != nil }, by: { "\($0.book ?? "")/\($0.lesson)" }).values.flatMap { sentences -> [Form] in
-            let all = sentences.compactMap { sentence in sentence.mark.map { (text: String(Array(sentence.ja)[$0]), joint: Self.joint(sentence.ja, $0.lowerBound)) } }
             guard let first = sentences.first else { return [] }
-            // L'écriture la plus fréquente de la leçon.
-            guard let text = Dictionary(grouping: all, by: \.text).max(by: { ($0.value.count, $1.key) < ($1.value.count, $0.key) })?.key else { return [] }
-            return [Form(lesson: first.title, text: text, meaning: first.keywords, joints: Set(all.map(\.joint)), isCard: first.book == nil)]
-        }.sorted { ($0.lesson, $0.text) < ($1.lesson, $1.text) }
+            let spots = Set(sentences.compactMap { sentence in sentence.mark.map { Self.spot(sentence.ja, $0) } })
+            return [Form(lesson: first.title, meaning: first.keywords, spots: spots.sorted { ($0.text, $0.before, $0.after) < ($1.text, $1.before, $1.after) }, isCard: first.book == nil)]
+        }.sorted { ($0.lesson, $0.spots.first?.text ?? "") < ($1.lesson, $1.spots.first?.text ?? "") }
     }
 
     /// Autant de questions que demandé, ou moins si la base n'en a pas assez. Chaque phrase sert une fois ; les jamais posées
@@ -265,30 +265,51 @@ public struct ExamBuilder {
 
     // MARK: - 文法形式
 
+    /// Posée avec la traduction, comme un mot : entre deux tournures qui s'accrochent là, elle seule dit laquelle est la bonne.
     private func form(_ sentence: ExamSentence, using random: inout some RandomNumberGenerator) -> ExamQuestion? {
-        guard let mark = sentence.mark, mark.count < sentence.ja.count else { return nil }
-        let text = Array(sentence.ja), right = String(text[mark]), joint = Self.joint(sentence.ja, mark.lowerBound), meaning = sentence.keywords
+        guard !sentence.translation.isEmpty, let mark = sentence.mark, mark.count < sentence.ja.count else { return nil }
+        let here = Self.spot(sentence.ja, mark), right = here.text, meaning = sentence.keywords
         let banned = alsoRight["form:\(sentence.key)"] ?? []
-        let others = forms.filter { form in
-            // Ni la même tournure, ni une plus courte ou plus longue, ni un sens voisin : elles iraient aussi.
-            // Une fiche est en français, un manuel en anglais : leurs sens ne se comparent pas, donc ils ne se mélangent pas.
-            form.isCard == (sentence.book == nil) && form.lesson != sentence.title && !banned.contains(form.text) && !form.text.contains(right) && !right.contains(form.text) && meaning.isDisjoint(with: form.meaning)
-        }.shuffled(using: &random)
-        // D'abord celles qui s'accrochent au même genre de mot : les autres se voient tout de suite.
-        var wrong: [String] = []
-        for form in others.filter({ $0.joints.contains(joint) }) + others.filter({ !$0.joints.contains(joint) }) where wrong.count < 3 {
-            if !wrong.contains(form.text), !wrong.contains(where: { $0.contains(form.text) || form.text.contains($0) }) { wrong.append(form.text) }
+        // Ni la même tournure, ni un sens voisin : elles iraient aussi.
+        // Une fiche est en français, un manuel en anglais : leurs sens ne se comparent pas, donc ils ne se mélangent pas.
+        let others = forms.filter { $0.isCard == (sentence.book == nil) && $0.lesson != sentence.title && meaning.isDisjoint(with: $0.meaning) }.shuffled(using: &random)
+        // D'abord celles que leurs phrases placent entre les mêmes lettres, puis après la même : les autres se voient tout de suite.
+        let ranks: [(Spot) -> Bool] = [{ $0.before == here.before && $0.after == here.after }, { $0.before == here.before }, { _ in true }]
+        var wrong: [String] = [], used: Set<String> = []
+        for isFit in ranks {
+            for form in others where wrong.count < 3 && !used.contains(form.lesson) {
+                // Ni une écriture plus courte ou plus longue de la bonne réponse, ou d'une autre.
+                let fits = form.spots.filter { spot in isFit(spot) && !banned.contains(spot.text) && !(wrong + [right]).contains { $0.contains(spot.text) || spot.text.contains($0) } }
+                guard let spot = fits.randomElement(using: &random) else { continue }
+                wrong.append(spot.text)
+                used.insert(form.lesson)
+            }
         }
         guard wrong.count == 3 else { return nil }
         return question(.form, sentence, mark, right: right, wrong: wrong, using: &random)
     }
 
-    /// Ce qui précède la tournure : la dernière lettre s'il s'agit d'un kana, sinon « nom ».
-    private static func joint(_ text: String, _ index: Int) -> Character {
-        let text = Array(text)
-        guard index > 0 else { return "^" }
-        return text[index - 1].unicodeScalars.allSatisfy { (0x3041...0x3096).contains($0.value) } ? text[index - 1] : "N"
+    private static func spot(_ sentence: String, _ mark: Range<Int>) -> Spot {
+        let text = Array(sentence)
+        return Spot(text: String(text[mark]), before: before(text, mark.lowerBound), after: after(text, mark.upperBound))
     }
+
+    /// Ce qui précède la tournure : « N » après un nom, « る » après un verbe ou « り » après son radical, quelle que soit sa dernière
+    /// lettre ; sinon cette lettre.
+    private static func before(_ text: [Character], _ index: Int) -> Character {
+        guard index > 0 else { return "^" }
+        let last = text[index - 1]
+        if "うくぐすつぬぶむる".contains(last) { return "る" }
+        if "きぎしちびみりえけげせべめれ".contains(last) { return "り" }
+        return isHiragana(last) ? last : "N"
+    }
+
+    /// Ce qui la suit : la fin de la phrase, un nom, ou la lettre.
+    private static func after(_ text: [Character], _ index: Int) -> Character {
+        guard index < text.count, !"。！？!?」".contains(text[index]) else { return "。" }
+        return isHiragana(text[index]) || text[index] == "、" ? text[index] : "N"
+    }
+    private static func isHiragana(_ letter: Character) -> Bool { letter.unicodeScalars.allSatisfy { (0x3041...0x3096).contains($0.value) } }
 
     /// Mots porteurs d'un sens écrit en anglais ou en français : deux tournures qui en partagent un sont trop proches.
     static func keywords(_ meaning: String) -> Set<String> {

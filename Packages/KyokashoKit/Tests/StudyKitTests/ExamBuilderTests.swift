@@ -69,12 +69,30 @@ final class ExamBuilderTests: XCTestCase {
     /// Le bon mot se choisit d'après la traduction : sans elle, pas de question.
     func testWordNeedsATranslation() {
         let builder = ExamBuilder(known: Self.known, lookups: nil)
-        func asked(_ translation: String) -> Bool {
+        func asked(_ part: ExamPart, _ translation: String) -> Bool {
             let sentence = Self.sentence(50, noun: "練習", reading: "れんしゅう", lesson: "ために", pattern: "ために", meaning: "purpose", translation: translation)
-            return (0..<20).contains { seed in var random = SeededRandom(UInt64(seed)); return builder.question(.word, sentence, using: &random) != nil }
+            return (0..<20).contains { seed in var random = SeededRandom(UInt64(seed)); return builder.question(part, sentence, using: &random) != nil }
         }
-        XCTAssertTrue(asked("traduite"))
-        XCTAssertFalse(asked(""))
+        for part in [ExamPart.word, .form] {
+            XCTAssertTrue(asked(part, "traduite"))
+            XCTAssertFalse(asked(part, ""))
+            XCTAssertTrue(ExamQuestion(part: part, sentence: Self.pool[0], zone: 0..<1, choices: [], answer: 0, order: []).isTranslated)
+        }
+    }
+
+    /// Une tournure que ses phrases placent entre les mêmes lettres passe avant les autres : celles-là se voient sans comprendre la phrase.
+    func testWrongFormsFitTheirPlace() {
+        func sentence(_ pattern: String, _ ja: String, _ meaning: String) -> ExamSentence {
+            let start = ja.range(of: pattern)!, mark = ja.distance(from: ja.startIndex, to: start.lowerBound)..<ja.distance(from: ja.startIndex, to: start.upperBound)
+            return ExamSentence(key: "livre/\(pattern)#1", book: "livre", page: 1, lesson: pattern, title: pattern, meaning: meaning, level: "N2", ja: ja, translation: "t", rubies: [], mark: mark, words: [], cuts: [])
+        }
+        let fit = [sentence("つもりだ", "町へ行くつもりだ。", "intention"), sentence("はずだ", "もう着くはずだ。", "logique"), sentence("そうだ", "雨が降るそうだ。", "rumeur")]
+        let unfit = [sentence("ながら", "食べながら話す。", "ensemble"), sentence("によって", "人によって違う。", "selon"), sentence("たまま", "立ったまま寝る。", "inchangé"), sentence("くせに", "子どものくせに強い。", "reproche")]
+        let builder = ExamBuilder(known: fit + unfit, lookups: nil), asked = sentence("かもしれない", "来るかもしれない。", "hypothèse")
+        for seed in 0..<20 {
+            var random = SeededRandom(UInt64(seed))
+            XCTAssertEqual(builder.question(.form, asked, using: &random).map { Set($0.choices) }, ["かもしれない", "つもりだ", "はずだ", "そうだ"])
+        }
     }
 
     /// Un sens traduit et l'autre pas : les deux tournures voisines se reconnaissent par le sens du manuel.

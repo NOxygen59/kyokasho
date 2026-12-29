@@ -152,7 +152,7 @@ final class KitWorkshopTests: XCTestCase {
             for (id, read) in try data("lectures.json").map({ try JSONDecoder().decode([String: ReadSentence].self, from: $0) }) ?? [:] {
                 let index = try XCTUnwrap(book.sentences.firstIndex { $0.id == id }, id)
                 book.sentences[index] = read.applied(to: book.sentences[index], tokens: mecab.tokens)
-                choices.approved.insert(id)
+                if !choices.rejected.contains(id) { choices.approved.insert(id) } // écartée ensuite : son japonais est fautif
             }
             XCTAssertTrue(choices.approved.isDisjoint(with: choices.rejected), "\(folder.lastPathComponent) : phrase validée et écartée")
             // Une correction qui ne change que la lecture serait recalculée sur l'iPad, sans la relecture ni les mots entiers : la phrase est déjà juste.

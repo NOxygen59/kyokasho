@@ -517,6 +517,19 @@ final class StudyKitTests: XCTestCase {
         let now = try pad.book("livre")
         XCTAssertEqual(now.sentences.map(\.ja), ["鳥", "猫", "虫"])
         XCTAssertEqual(try pad.choices("livre").approved, ["l#2"], "le choix suit sa phrase")
+        // La base refaite écarte une phrase validée ici : fautive, elle s'en va. Une base pas mieux contrôlée ne défait pas ce choix.
+        for (control, rejected) in [(1, Set<String>()), (2, ["l#2"])] {
+            var faulty = StudyChoices()
+            faulty.rejected = ["l#2"]
+            try mac.save(book(["鳥", "猫", "虫"], control: control), faulty)
+            let zip = work.appendingPathComponent("base\(control).zip"), folder = work.appendingPathComponent("w\(control)")
+            try mac.export(to: zip)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            _ = try pad.add(contentsOf: zip, work: folder)
+            XCTAssertEqual(try pad.choices("livre").rejected, rejected, "contrôle \(control)")
+            XCTAssertEqual(try pad.choices("livre").approved, rejected.isEmpty ? ["l#2"] : [])
+        }
+        try mac.save(book(["鳥", "猫", "虫"], control: 1), StudyChoices())
         XCTAssertTrue(now.isCurrent(pages: [0: "a", 1: "b"], hasAnalyzer: true))
         XCTAssertFalse(book(["猫"]).isCurrent(pages: [0: "b"], hasAnalyzer: true))
         XCTAssertEqual(now.following(pages: [0: "z", 1: "a", 2: "b"]).sentences[0].page, 2, "une page ajoutée devant décale le livre")

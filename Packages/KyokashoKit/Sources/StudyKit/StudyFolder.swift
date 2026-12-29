@@ -158,7 +158,7 @@ public struct StudyFolder: Sendable {
         book.id = mine.book.id
         book.french = mine.book.french.merging(other.book.french) { _, new in new } // une base refaite sur le Mac apporte ses corrections
         var choices = mine.choices.following(mine.book, to: book)
-        choices.merge(other.choices.following(other.book, to: book))
+        choices.merge(other.choices.following(other.book, to: book), isChecked: other.book.control > mine.book.control)
         book = correcting(book, choices)
         return (book, book.reserving(choices))
     }

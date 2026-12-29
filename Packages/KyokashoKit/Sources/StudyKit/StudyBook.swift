@@ -178,10 +178,11 @@ public struct StudyChoices: Codable, Equatable, Sendable {
     public init() {}
 
     /// Union de deux séries de choix (import d'une base) : ce qui est réservé ou écarté d'un côté le reste. `self` l'emporte.
-    public mutating func merge(_ other: StudyChoices) {
+    /// `isChecked` : l'autre vient d'un livre mieux contrôlé ; ce qu'il écarte est fautif, même validé ici.
+    public mutating func merge(_ other: StudyChoices, isChecked: Bool = false) {
         reserved.formUnion(other.reserved)
-        approved.formUnion(other.approved.subtracting(rejected))
-        rejected.formUnion(other.rejected.subtracting(approved))
+        rejected.formUnion(isChecked ? other.rejected : other.rejected.subtracting(approved))
+        approved = approved.union(other.approved).subtracting(rejected)
         corrected.merge(other.corrected) { mine, _ in mine }
     }
 

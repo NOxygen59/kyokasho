@@ -77,6 +77,8 @@ public struct ExamQuestion: Codable, Identifiable, Hashable, Sendable {
     public let order: [Int]
     /// 表記 : le mot en kana, montré à la place de celui en kanji.
     public var kana: String? = nil
+    /// La traduction se lit avec la question : elle seule dit laquelle des réponses possibles est la bonne.
+    public var isTranslated: Bool { part == .word || part == .form }
     /// Place de l'étoile dans `order`.
     public static let star = 2
 
