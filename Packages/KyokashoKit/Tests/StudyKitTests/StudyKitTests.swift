@@ -689,6 +689,18 @@ final class StudyKitTests: XCTestCase {
         let single = twins.following(pages: [0: "a", 1: "i", 2: "c", 3: "d", 4: "b", 5: "e"], count: 6)
         XCTAssertEqual(single.sentences.map(\.page), [-1, 4, 2])
         XCTAssertEqual(single.following(pages: twins.pages, count: 7).sentences.map(\.page), [1, 5, 3])
+        // Un scan en double retiré : l'autre garde son lien, et le doublon retrouve le sien en revenant.
+        (twins.pages, twins.count) = ([0: "a", 1: "b", 2: "b", 3: "c"], 4)
+        for (index, page) in [1, 2, 3].enumerated() { twins.sentences[index].page = page }
+        let once = twins.following(pages: [0: "a", 1: "b", 2: "c"], count: 3)
+        XCTAssertEqual(Set(once.sentences.map(\.page)), [1, -1, 2])
+        XCTAssertEqual(Set(once.following(pages: twins.pages, count: 4).sentences.map(\.page)), [1, 2, 3])
+        XCTAssertEqual(once.following(pages: twins.pages, count: 4).pages, twins.pages)
+        let neither = twins.following(pages: [0: "a", 1: "c"], count: 2)
+        XCTAssertEqual(neither.sentences.map(\.page), [-1, -2, 1])
+        XCTAssertEqual(Set(neither.following(pages: twins.pages, count: 4).sentences.map(\.page)), [1, 2, 3])
+        // Des pages rangées autrement gardent leurs phrases.
+        XCTAssertEqual(long.following(pages: [0: "c", 1: "a", 2: "b"], count: 6).sentences.map(\.page), [0, 0, 2])
         var copy = long
         copy.id = "copie"
         try mac.save(copy)

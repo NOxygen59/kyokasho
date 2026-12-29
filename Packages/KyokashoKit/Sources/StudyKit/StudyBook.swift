@@ -230,13 +230,23 @@ public extension StudyBook {
     /// retirée restent : la base ne perd rien quand un document change.
     /// `count` : pages du document ; sans lui, une page pas encore lue n'est pas une page retirée.
     func following(pages now: [Int: String], count: Int? = nil) -> StudyBook {
-        let places = Dictionary(grouping: now.keys) { now[$0] ?? "" }
-        var found: [Int: Int] = [:], known: [Int: Int] = [:]
-        for (text, old) in Dictionary(grouping: pages.keys, by: { pages[$0] ?? "" }) {
-            // Des pages au même texte se suivent dans l'ordre, tant qu'il y en a autant ; elles ne servent pas de repère aux autres.
-            guard let new = places[text], new.count == old.count else { continue }
-            for (before, after) in zip(old.sorted(), new.sorted()) { found[before] = after }
-            if let page = old.first, old.count == 1, page >= 0 { known[page] = new[0] }
+        // Les pages restées dans le même ordre, même quand plusieurs ont le même texte ; elles servent de repère aux autres.
+        let old = present.keys.sorted(), new = now.keys.sorted()
+        var removed: Set<Int> = [], added: Set<Int> = []
+        for change in new.map({ now[$0] ?? "" }).difference(from: old.map { pages[$0] ?? "" }) {
+            switch change {
+            case .remove(let offset, _, _): removed.insert(offset)
+            case .insert(let offset, _, _): added.insert(offset)
+            }
+        }
+        let known = Dictionary(uniqueKeysWithValues: zip(old.indices.filter { !removed.contains($0) }.map { old[$0] }, new.indices.filter { !added.contains($0) }.map { new[$0] }))
+        // Puis celles qui reviennent, ou qui ont changé de place.
+        var found = known, free = Dictionary(grouping: added.sorted().map { new[$0] }) { now[$0] ?? "" }
+        for page in pages.keys.sorted() where known[page] == nil {
+            if let text = pages[page], let place = free[text]?.first {
+                found[page] = place
+                free[text]?.removeFirst()
+            }
         }
         let taken = Set(found.values)
         // Les deux bouts du document encadrent aussi une page.
