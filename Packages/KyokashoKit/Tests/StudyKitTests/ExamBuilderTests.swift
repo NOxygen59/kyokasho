@@ -188,6 +188,7 @@ final class ExamBuilderTests: XCTestCase {
         // 572 phrases, mais 16 à remettre dans l'ordre : trois examens, pas cent.
         XCTAssertEqual(ExamBuilder.fresh([.order: 5], capacity: [.order: 16], sentences: 572), 3)
         XCTAssertEqual(ExamBuilder.fresh([.word: 7, .form: 12], capacity: [.word: 500, .form: 500], sentences: 100), 5, "une phrase ne sert qu'une fois")
+        XCTAssertEqual(ExamBuilder.fresh([.reading: 5, .writing: 5], capacity: [.reading: 30, .writing: 30], sentences: 80), 3, "les kanjis se lisent et s'écrivent dans les mêmes phrases")
         XCTAssertEqual(ExamBuilder.fresh([.order: 0], capacity: [:], sentences: 9), 0)
     }
 

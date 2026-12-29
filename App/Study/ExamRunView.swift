@@ -240,7 +240,8 @@ struct ExamResultView: StudyPage {
             }
             note(String(localized: "N'est pas une note officielle du JLPT."))
             VStack(alignment: .leading, spacing: 10) {
-                if !wrong.isEmpty { Button("Refaire mes erreurs") { library.shownAttempt = nil; onRedo(wrong.map { attempt.questions[$0] }) }.buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese)) }
+                let again = wrong.map { attempt.questions[$0] }.filter { !library.isRejected($0.sentence) }
+                if !again.isEmpty { Button("Refaire mes erreurs") { library.shownAttempt = nil; onRedo(again) }.buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese)) }
                 let lessons = toReview, bases = wordsToReview
                 if !lessons.isEmpty || !bases.isEmpty {
                     NewLayoutPillButton(icon: "rectangle.stack.badge.plus", title: String(localized: "Mettre en révision · \(lessons.count + bases.count)"), selectable: false) { add(lessons, bases) }.disabled(busy)

@@ -526,13 +526,18 @@ final class StudyLibrary: ObservableObject {
         }
     }
 
+    /// Écartée depuis l'examen, qui garde sa copie des phrases.
+    func isRejected(_ sentence: ExamSentence) -> Bool {
+        guard let book = sentence.book else { return false }
+        return shelf.choices[book]?.rejected.contains(String(sentence.key.dropFirst(book.count + 1))) ?? false
+    }
+
     /// Questions ratées, pas encore réussies depuis, les plus récentes d'abord. Une phrase écartée depuis n'est plus demandée.
     func mistakes(_ level: String) -> [ExamQuestion] {
         var settled: Set<String> = [], out: [ExamQuestion] = []
         for attempt in attempts where attempt.level == level {
             for (index, question) in attempt.questions.enumerated() where settled.insert(question.id).inserted && !attempt.isRight(index) {
-                if let book = question.sentence.book, shelf.choices[book]?.rejected.contains(String(question.sentence.key.dropFirst(book.count + 1))) == true { continue }
-                out.append(question)
+                if !isRejected(question.sentence) { out.append(question) }
             }
         }
         return out

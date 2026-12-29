@@ -94,11 +94,13 @@ public struct ExamBuilder {
                 .order: pool.filter { order($0, using: &random) != nil }.count]
     }
 
-    /// Combien d'examens de suite avant de revoir une phrase : la partie la plus pauvre décide.
+    /// Combien d'examens de suite avant de revoir une phrase : la partie la plus pauvre décide. Lire et écrire les kanjis
+    /// puisent dans les mêmes phrases.
     public static func fresh(_ planned: [ExamPart: Int], capacity: [ExamPart: Int], sentences: Int) -> Int {
         let total = planned.values.reduce(0, +)
         guard total > 0 else { return 0 }
-        return planned.filter { $0.value > 0 }.map { (capacity[$0.key] ?? 0) / $0.value }.reduce(sentences / total, min)
+        let kanji = (planned[.reading] ?? 0) + (planned[.writing] ?? 0)
+        return planned.filter { $0.value > 0 }.map { (capacity[$0.key] ?? 0) / ($0.key == .reading || $0.key == .writing ? kanji : $0.value) }.reduce(sentences / total, min)
     }
 
     public func question(_ part: ExamPart, _ sentence: ExamSentence, using random: inout some RandomNumberGenerator) -> ExamQuestion? {
