@@ -342,6 +342,21 @@ class IPadUXTests(unittest.TestCase):
         self.assertIn("for document in changed {", read)
         self.assertNotIn("for document in documents", read)
 
+    def test_study_hides_a_changed_book_until_it_is_read_again(self):
+        model = (ROOT / "App/Grammar/GrammarModel.swift").read_text()
+        read, rest = model.split("func readBooks(", 1)[1].split("private func publish(", 1)
+        # Livre changé : caché avant d'être relu, une de ses phrases est peut-être gardée pour l'examen.
+        hidden = read.index("if isUnshown || !changed.isEmpty { guard await publish(run) else { return } }")
+        self.assertLess(read.index("stamps = found"), hidden)
+        self.assertLess(hidden, read.index("for document in changed {"))
+        self.assertIn("let snapshot = BookMatches.current(cache, stamps: stamps)", rest)
+        # Page illisible : le livre est repris à la prochaine ouverture.
+        self.assertIn("if !isWhole { stamps[id] = UUID().uuidString }", read)
+        self.assertNotIn("DocumentAITextStore.read(", read)
+        # Le dossier : un accès à la fois.
+        self.assertIn("await onDisk { BookMatches.saved(", read)
+        self.assertIn("await onDisk { do { try book.save(", rest)
+
     def test_study_titles_show_their_readings(self):
         lesson, point, words, rows = ((ROOT / path).read_text() for path in (
             "App/Study/StudyLessonView.swift", "App/Grammar/GrammarPointView.swift", "App/Study/StudyWordView.swift", "App/Study/StudyView.swift"))

@@ -755,8 +755,8 @@ extension AppDatabase {
     /// Change dès qu'un texte reconnu du livre s'ajoute, se refait, change de page ou s'efface. Aucun de ces textes n'est lu.
     public func ocrStamp(documentId: String) throws -> String {
         try writer.read { db in
-            try String.fetchOne(db, sql: "SELECT COUNT(*) || ' ' || TOTAL(pageIndex) || ' ' || COALESCE(MAX(createdAt), '') FROM ocrResult WHERE documentId = ?",
-                                arguments: [documentId]) ?? ""
+            try String.fetchAll(db, sql: "SELECT pageIndex || ' ' || engine || ' ' || createdAt FROM ocrResult WHERE documentId = ? ORDER BY pageIndex, engine",
+                                arguments: [documentId]).joined(separator: "\n")
         }
     }
 

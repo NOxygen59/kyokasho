@@ -145,7 +145,11 @@ final class NotebookModel: ObservableObject {
         let work = Task.detached(priority: .utility) { () throws -> (texts: Int, words: Set<Int32>) in
             var texts: [String] = []
             for document in documents {
-                let scanned = Self.scannedText(document.id, database)
+                let scanned: [Int: String]
+                do { scanned = try Self.scannedText(document.id, database) } catch {
+                    Diagnostics.failure("cahier_livre_lecture", zone: .dictionnaire, error: error, documentId: document.id, once: true)
+                    scanned = [:]
+                }
                 for page in 0..<document.pages {
                     try Task.checkCancellation()
                     guard let text = DocumentAITextStore.read(documentId: document.id, reader: ModelSpec.ovisocr2.id, page: page) ?? scanned[page] else { continue }
@@ -172,19 +176,14 @@ final class NotebookModel: ObservableObject {
 
     /// Texte OCR des pages d'un livre, au moteur préféré de la recherche. `text` : comment l'écrire (lignes, ou paragraphes).
     nonisolated static func scannedText(_ id: String, _ database: AppDatabase,
-                                        text: (OCRPage) -> String = { $0.lines.map(\.text).joined(separator: "\n") }) -> [Int: String] {
-        do {
-            let decoder = JSONDecoder()
-            var best: [Int: (rank: Int, text: String)] = [:]
-            for record in try database.ocrResults(documentId: id) {
-                guard let rank = ReaderController.searchEngines.firstIndex(of: record.engine), rank < best[record.pageIndex]?.rank ?? .max else { continue }
-                best[record.pageIndex] = (rank, text(try decoder.decode(OCRPage.self, from: record.json)))
-            }
-            return best.mapValues(\.text)
-        } catch {
-            Diagnostics.failure("cahier_livre_lecture", zone: .dictionnaire, error: error, documentId: id, once: true)
-            return [:]
+                                        text: (OCRPage) -> String = { $0.lines.map(\.text).joined(separator: "\n") }) throws -> [Int: String] {
+        let decoder = JSONDecoder()
+        var best: [Int: (rank: Int, text: String)] = [:]
+        for record in try database.ocrResults(documentId: id) {
+            guard let rank = ReaderController.searchEngines.firstIndex(of: record.engine), rank < best[record.pageIndex]?.rank ?? .max else { continue }
+            best[record.pageIndex] = (rank, text(try decoder.decode(OCRPage.self, from: record.json)))
         }
+        return best.mapValues(\.text)
     }
 
     // MARK: Choix et découpage

@@ -101,6 +101,9 @@ public enum Furigana {
             for (key, reading) in alone[word].map({ [(word, $0)] }) ?? inside {
                 for at in run.indices where run[at...].starts(with: key) {
                     let zone = at ..< at + key.count
+                    // 何か月, 何か国語 : un compteur garde なん. 日本人形 : une lecture qui dépasse est celle d'un autre mot.
+                    if key == "何か", zone.upperBound < run.count, "月国所年条".contains(run[zone.upperBound]) { continue }
+                    if found.contains(where: { $0.0.overlaps(zone) && $0.0.clamped(to: zone) != $0.0 }) { continue }
                     found.removeAll { $0.0.overlaps(zone) }
                     found += align(key, reading).map { ($0.lowerBound + at ..< $0.upperBound + at, $1) }
                 }

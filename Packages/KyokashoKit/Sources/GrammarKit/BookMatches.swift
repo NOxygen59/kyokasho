@@ -25,6 +25,11 @@ public struct BookMatches: Codable, Sendable {
         try JSONEncoder().encode(self).write(to: folder.appendingPathComponent(id + ".json"), options: .atomic)
     }
 
+    /// Les livres lus en entier dans leur état actuel.
+    public static func current(_ books: [String: BookMatches], stamps: [String: String]) -> [String: BookMatches] {
+        books.filter { id, book in book.stamp.map { $0 == stamps[id] } ?? false }
+    }
+
     /// Les livres déjà lus de cette façon. Les fichiers qui ne servent plus sont effacés.
     public static func saved(in folder: URL, books: Set<String>, rules: String) -> [String: BookMatches] {
         var out: [String: BookMatches] = [:]

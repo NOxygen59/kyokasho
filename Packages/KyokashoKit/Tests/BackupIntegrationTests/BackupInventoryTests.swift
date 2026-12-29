@@ -85,6 +85,7 @@ extension BackupRoundTripTests {
         "App/Settings/GitHubUpdate.swift": ("cache : Caches/Update", ["Update"]),
         "App/Reader/ScanSharpening.swift": ("cache : Caches/Sharpened", ["Sharpened"]),
         "App/Reader/ReaderController.swift": ("cache : Caches/Equalized", ["Equalized", "\\(documentId)-\\(stamp)"]),
+        "App/Grammar/GrammarModel.swift": ("cache : Caches/Grammaire (tournures trouvées dans chaque livre, relues au besoin)", ["Grammaire"]),
         "App/Drive/GoogleDrive.swift": ("temporaire : tmp/<UUID>/", []),
         "App/Library/AddPagesView.swift": ("temporaire : tmp/AddPages-<UUID>/", ["AddPages-\\(UUID().uuidString)", "merged.pdf"]),
         "App/Library/PDFMergeView.swift": ("temporaire : tmp/Merge-<UUID>/", ["Merge-\\(UUID().uuidString)"]),

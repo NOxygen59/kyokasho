@@ -385,6 +385,8 @@ final class FuriganaTests: XCTestCase {
         XCTAssertEqual(label("〜たる(者)"), ["者=もの"])
         XCTAssertEqual(label("on emploie 時, pas 場合."), ["時=とき", "場合=ばあい"])
         XCTAssertEqual(label("ex. 日本人ならば ; 何も"), ["日本人=にほんじん", "何=なに"])
+        XCTAssertEqual(label("何かと ; 何か月"), ["何=なに", "何=なん", "月=げつ"])
+        XCTAssertFalse(label("日本人形").contains("日本人=にほんじん"))
         XCTAssertEqual(label("oser ; ばこそ"), [])
     }
 

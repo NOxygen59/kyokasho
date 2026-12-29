@@ -21,6 +21,12 @@ final class BookMatchesTests: XCTestCase {
         XCTAssertEqual(book.pages[3]?.matches, [match])
     }
 
+    func testOnlyABookReadWholeInItsPresentStateIsShown() {
+        let books = ["lu": BookMatches(rules: "149", stamp: "a"), "changé": BookMatches(rules: "149", stamp: "a"),
+                     "interrompu": BookMatches(rules: "149"), "inconnu": BookMatches(rules: "149")]
+        XCTAssertEqual(Array(BookMatches.current(books, stamps: ["lu": "a", "changé": "b", "interrompu": "a"]).keys), ["lu"])
+    }
+
     func testARemovedBookOtherRulesAndADamagedFileAreForgotten() throws {
         XCTAssertTrue(BookMatches.saved(in: folder, books: ["livre"], rules: "149").isEmpty, "première ouverture : pas encore de dossier")
         for id in ["livre", "retiré"] { try BookMatches(rules: "149", stamp: "a").save(id, in: folder) }

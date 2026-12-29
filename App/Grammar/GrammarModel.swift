@@ -62,12 +62,15 @@ final class GrammarModel: ObservableObject {
     private var translation: Task<Void, Never>?
     /// Ce que chaque livre a donné. Aussi sur le disque : au lancement suivant, seul un livre ajouté ou changé est relu.
     private var cache: [String: BookMatches] = [:]
+    /// État de chaque livre au dernier relevé. Seul un livre lu en entier dans cet état se montre.
+    private var stamps: [String: String] = [:]
     private var isLoaded = false
     /// `cache` a changé depuis le dernier affichage : l'écran a pu se fermer avant.
     private var isUnshown = false
     private nonisolated static let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Grammaire", isDirectory: true)
     /// Une autre version de l'app peut chercher autrement : elle relit les livres une fois.
     private nonisolated static let rules = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+    private var lastAccess: Task<Void, Never>?
     /// Lecture en cours : un écran refermé puis rouvert vite n'en laisse qu'une publier.
     private var reading = UUID()
 
@@ -97,16 +100,18 @@ final class GrammarModel: ObservableObject {
         guard let mecab = MorphologyService.shared.mecab else { analyzerMissing = true; return }
         analyzerMissing = false
         if !isLoaded {
-            let saved = await Task.detached(priority: .utility) { BookMatches.saved(in: Self.folder, books: books, rules: Self.rules) }.value
+            let saved = await onDisk { BookMatches.saved(in: Self.folder, books: books, rules: Self.rules) }
             guard reading == run, !Task.isCancelled else { return }
             cache.merge(saved) { now, _ in now }
             (isLoaded, isUnshown) = (true, true)
         }
         // Relevé avant de lire : un texte changé pendant la lecture la fait refaire la fois suivante.
-        let stamps = await Task.detached(priority: .utility) { documents.reduce(into: [:]) { $0[$1.id] = Self.stamp($1.id, pageCount: $1.pageCount, database) } }.value
+        let found = await Task.detached(priority: .utility) { documents.reduce(into: [:]) { $0[$1.id] = Self.stamp($1.id, pageCount: $1.pageCount, database) } }.value
         guard reading == run, !Task.isCancelled else { return }
-        if isUnshown { guard await publish(run) else { return } }
+        stamps = found
         let changed = documents.filter { cache[$0.id]?.stamp != stamps[$0.id] }
+        // Un livre changé se cache avant d'être relu : une de ses phrases est peut-être gardée pour l'examen depuis.
+        if isUnshown || !changed.isEmpty { guard await publish(run) else { return } }
         guard !changed.isEmpty else { return }
         let journey = DiagnosticJourney(.dictionnaire, "grammaire_livres")
         progress = 0
@@ -116,30 +121,40 @@ final class GrammarModel: ObservableObject {
         for document in changed {
             let id = document.id, known = cache[id]?.pages ?? [:]
             cache[id] = BookMatches(rules: Self.rules, pages: known)
-            let scanned = await Task.detached(priority: .utility) { NotebookModel.scannedText(id, database, text: OCRLayout.plainText) }.value
+            let scanned = await Task.detached(priority: .utility) { () -> [Int: String]? in
+                do { return try NotebookModel.scannedText(id, database, text: OCRLayout.plainText) } catch { Self.failed(error, id); return nil }
+            }.value
+            var isWhole = scanned != nil
             // Par paquets : le pourcentage avance pendant un long livre.
             for start in stride(from: 0, to: document.pageCount, by: 25) {
                 let pages = start..<min(start + 25, document.pageCount)
-                let work = Task.detached(priority: .utility) { () throws -> [Int: BookMatches.Page] in
-                    var out: [Int: BookMatches.Page] = [:]
+                let work = Task.detached(priority: .utility) { () throws -> (pages: [Int: BookMatches.Page], isWhole: Bool) in
+                    var out: [Int: BookMatches.Page] = [:], isWhole = true
                     for page in pages {
                         try Task.checkCancellation()
-                        guard let text = DocumentAITextStore.read(documentId: id, reader: ModelSpec.ovisocr2.id, page: page).map(AILayout.plainText) ?? scanned[page] else { continue }
+                        let read: String?
+                        do { read = try DocumentAITextStore.ovisReadForExport(documentId: id, page: page).map(AILayout.plainText) ?? scanned?[page] } catch {
+                            // Illisible pour l'instant : ni une page sans texte, ni une raison d'en prendre un autre.
+                            Self.failed(error, id)
+                            isWhole = false
+                            continue
+                        }
+                        guard let text = read else { continue }
                         let shown = ReservedSentences.hide(text, documentId: id, page: page)
                         let hash = StudyBook.fingerprint(shown)
                         // Une page dont le texte n'a pas changé n'est pas analysée deux fois.
                         if let same = known[page], same.text == hash { out[page] = same; continue }
                         out[page] = BookMatches.Page(text: hash, matches: GrammarBook.shared.matches(in: shown, mecab.tokens))
                     }
-                    return out
+                    return (out, isWhole)
                 }
                 do {
                     let found = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
                     try Task.checkCancellation()
                     guard reading == run else { throw CancellationError() }
                     // Page sans texte désormais : son ancien résultat s'en va aussi.
-                    for page in pages { cache[id]?.pages[page] = found[page] }
-                    isUnshown = true
+                    for page in pages { cache[id]?.pages[page] = found.pages[page] }
+                    isWhole = isWhole && found.isWhole
                 } catch {
                     if reading == run { await save(id) }
                     journey.cancel("grammaire_livres") // seule erreur : l'annulation
@@ -150,17 +165,19 @@ final class GrammarModel: ObservableObject {
             }
             let inside = cache[id]?.pages.filter { $0.key < document.pageCount } ?? [:]
             cache[id]?.pages = inside
+            // Une page n'a pas pu être lue : le reste se montre, et le livre est repris à la prochaine ouverture.
+            if !isWhole { stamps[id] = UUID().uuidString }
             cache[id]?.stamp = stamps[id]
+            isUnshown = true
             await save(id)
-            // Avec ce que la fois précédente avait trouvé dans les livres suivants : la liste ne se vide pas en se rouvrant.
             guard await publish(run) else { journey.cancel("grammaire_livres"); return }
         }
         journey.succeed("grammaire_livres")
     }
 
-    /// Montre ce que contient `cache`. Faux : écran refermé, ou lecture plus récente.
+    /// Montre les livres de `cache` à jour. Faux : écran refermé, ou lecture plus récente.
     private func publish(_ run: UUID) async -> Bool {
-        let snapshot = cache
+        let snapshot = BookMatches.current(cache, stamps: stamps)
         let list = await Task.detached(priority: .utility) { Self.group(snapshot) }.value
         guard !Task.isCancelled, reading == run else { return false }
         (sightings, pageCounts, pagesRead) = (list.sightings, list.pages, snapshot.values.reduce(0) { $0 + $1.pages.count })
@@ -170,9 +187,19 @@ final class GrammarModel: ObservableObject {
 
     private func save(_ id: String) async {
         guard let book = cache[id] else { return }
-        await Task.detached(priority: .utility) {
-            do { try book.save(id, in: Self.folder) } catch { Diagnostics.failure("grammaire_livres", zone: .dictionnaire, error: error, documentId: id, once: true) }
-        }.value
+        await onDisk { do { try book.save(id, in: Self.folder) } catch { Self.failed(error, id) } }
+    }
+
+    /// Un accès au dossier à la fois, dans l'ordre demandé : une écriture en retard ne remplace pas la suivante.
+    private func onDisk<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+        let before = lastAccess
+        let access = Task.detached(priority: .utility) { await before?.value; return work() }
+        lastAccess = Task { _ = await access.value }
+        return await access.value
+    }
+
+    private nonisolated static func failed(_ error: Error, _ id: String) {
+        Diagnostics.failure("grammaire_livres", zone: .dictionnaire, error: error, documentId: id, once: true)
     }
 
     /// Change dès que le texte d'un livre, ou ce qui en est gardé pour l'examen, change. N'ouvre aucune page.
@@ -181,7 +208,7 @@ final class GrammarModel: ObservableObject {
             return StudyBook.fingerprint([String(pageCount), OCRTargetLanguage.forDocument(id).rawValue, ReservedSentences.stamp(id),
                                           try DocumentAITextStore.stamp(documentId: id), try database.ocrStamp(documentId: id)].joined(separator: "\n"))
         } catch {
-            Diagnostics.failure("grammaire_livres", zone: .dictionnaire, error: error, documentId: id, once: true)
+            failed(error, id)
             return UUID().uuidString // état inconnu : le livre est relu
         }
     }

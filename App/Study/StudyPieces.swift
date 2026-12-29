@@ -8,7 +8,6 @@ import ReaderCore
 import ReviewKit
 import StudyKit
 import SwiftUI
-import YomitanKit
 
 /// Une fiche d'« Étudier » : mêmes titres, mêmes textes, mêmes liens pour une leçon, une tournure, un mot ou un kanji.
 @MainActor

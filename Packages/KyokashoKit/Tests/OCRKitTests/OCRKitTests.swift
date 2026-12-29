@@ -179,6 +179,12 @@ final class ServiceTests: XCTestCase {
         _ = try await service.page(documentId: "d", url: url, pageIndex: 0, engine: OCREngineID.vision)
         XCTAssertNotEqual(try db.ocrStamp(documentId: "d"), stamp, "un texte de plus : le livre a changé")
         XCTAssertEqual(Set(try db.ocrEngines(documentId: "d", pageIndex: 0)), [OCREngineID.pdfText, OCREngineID.vision])
+        // Une page refaite après un retour en arrière de l'horloge : la date la plus récente du livre ne bouge pas.
+        var redone = try XCTUnwrap(db.ocrResult(documentId: "d", pageIndex: 0, engine: OCREngineID.pdfText))
+        let before = try db.ocrStamp(documentId: "d")
+        redone.createdAt = Date(timeIntervalSince1970: 0)
+        try db.save(redone)
+        XCTAssertNotEqual(try db.ocrStamp(documentId: "d"), before)
         // Ancien format (sans version) : ignoré, donc refait.
         try db.save(OCRResultRecord(documentId: "d", pageIndex: 0, engine: "old",
                                     json: Data(#"{"engine":"old","lines":[],"durationMs":1}"#.utf8), durationMs: 1))
