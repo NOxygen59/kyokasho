@@ -90,6 +90,11 @@ final class PitchAccentsTests: XCTestCase {
         XCTAssertTrue(page([kanaOwn]).contains("NHK"), "son dessin reste aussi")
         let shape = page([term([.init(dictionaryTitle: "NHK", downstep: 0, pattern: "LH", tags: [])])])
         XCTAssertTrue(shape.contains(list) && !shape.contains(trace), "un motif garde son seul dessin")
+        let big = renderer.page(word: [term([])], source: nil, dictionaries: [])
+        XCTAssertTrue(big.contains("--n:2.34") && big.contains(".after{width:.34em;margin-right:-.34em}"), "le bout de trait a sa place, et ne passe jamais seul à la ligne")
+        renderer.options.showFurigana = false
+        let plain = renderer.page(terms: [term([])], dictionaries: [])
+        XCTAssertTrue(plain.contains(trace) && !plain.contains("<rt>") && plain.contains("<span class=\"reading\">へや</span>"), "furigana coupés : le trait et la lecture à côté restent")
         renderer.options.showPitch = false
         XCTAssertFalse(renderer.page(terms: [term([])], dictionaries: []).contains(trace))
     }

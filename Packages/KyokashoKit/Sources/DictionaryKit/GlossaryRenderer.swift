@@ -63,7 +63,7 @@ public struct GlossaryRenderer: Sendable {
     /// toucher ouvre leur fiche.
     public func page(word terms: [TermResult], source: String?, dictionaries: [DictionaryInfo], query: String? = nil) -> String {
         guard let first = terms.first else { return page(terms: terms, dictionaries: dictionaries, query: query) }
-        var body = "<article class=\"term\"><div class=\"headword big\" lang=\"ja\" style=\"--n:\(first.expression.count)\">\(headword(first))</div>"
+        var body = "<article class=\"term\"><div class=\"headword big\" lang=\"ja\" style=\"--n:\(first.expression.count)\(voice(first) == nil ? "" : ".34")\">\(headword(first))</div>"
             + Self.frenchPlace + inflection(first) + definitions(first, index: 0, source: source)
         // Ses kanjis, puis ses phrases dans les livres, puis ses mots proches : posés par l'app (`rows`).
         body += (0...2).map { Self.linkPlace($0) }.joined()
@@ -234,12 +234,12 @@ public struct GlossaryRenderer: Sendable {
                 JapaneseText.isKanji(c) ? "<a class=\"k\" data-kanji=\"\(attr(String(c)))\">\(escape(String(c)))</a>" : escape(String(c))
             }.joined()
         }
-        // Le trait suit chaque kana lu : sans furigana au-dessus d'un kanji, il n'aurait rien à suivre.
-        if let voice = voice(t), options.showFurigana || voice.pieces.allSatisfy(\.reading.isEmpty) {
-            let look = "class=\"voice\"", color = "var(--jp)"
-            return "<span class=\"\(voice.pieces.allSatisfy(\.reading.isEmpty) ? "voiced bare" : "voiced")\">" + voice.pieces.map { piece in
-                "<span>" + (piece.reading.isEmpty ? kanjiLinked(piece.text) : "<ruby>\(kanjiLinked(piece.text))<rt>\(escape(piece.reading))</rt></ruby>") + piece.svg(look, color: color) + "</span>"
+        if let voice = voice(t) {
+            let look = "class=\"voice\"", color = "var(--jp)", isBare = !options.showFurigana || voice.pieces.allSatisfy(\.reading.isEmpty)
+            return "<span class=\"\(isBare ? "voiced bare" : "voiced")\">" + voice.pieces.map { piece in
+                "<span>" + (isBare || piece.reading.isEmpty ? kanjiLinked(piece.text) : "<ruby>\(kanjiLinked(piece.text))<rt>\(escape(piece.reading))</rt></ruby>") + piece.svg(look, color: color) + "</span>"
             }.joined() + "<span class=\"after\">&#8203;" + voice.particle.svg(look, color: color) + "</span></span>"
+                + (options.showFurigana || t.reading.isEmpty || t.reading == t.expression ? "" : "<span class=\"reading\">\(escape(t.reading))</span>")
         }
         guard options.showFurigana, t.reading != t.expression else {
             return "<span class=\"expr\">\(kanjiLinked(t.expression))</span>"
@@ -572,7 +572,7 @@ public struct GlossaryRenderer: Sendable {
         header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
         .headword{font-size:1.75em;line-height:1.5;font-family:"Hiragino Mincho ProN","Hiragino Sans",serif}
         .headword rt{font-size:.42em;color:var(--fg2);font-family:"Hiragino Sans",sans-serif}
-        .voiced>span{position:relative;display:inline-block} .voiced>.after{width:.34em}
+        .voiced>span{position:relative;display:inline-block} .voiced>.after{width:.34em;margin-right:-.34em}
         .voice{position:absolute;left:0;bottom:1.72em;width:100%;height:.14em;overflow:visible;pointer-events:none} .voiced.bare .voice{bottom:1.3em}
         .headword.big .voice{bottom:1.45em} .headword.big .bare .voice{bottom:1.2em}
         .headword .reading{font-size:.6em;color:var(--fg2);margin-left:10px}
