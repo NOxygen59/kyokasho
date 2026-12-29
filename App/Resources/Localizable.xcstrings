@@ -4137,6 +4137,28 @@
         }
       }
     },
+    "Dans ton manuel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans ton manuel"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In your textbook"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你的教材中"
+          }
+        }
+      }
+    },
     "Dans ton manuel · p. %@": {
       "localizations": {
         "fr": {

@@ -304,7 +304,7 @@ final class StudyLibrary: ObservableObject {
         for page in try DocumentAITextStore.readPages(documentId: id) { pages[page] = try DocumentAITextStore.ovisReadForExport(documentId: id, page: page) }
         guard !pages.isEmpty else { return (date, nil) }
         let now = ManualReader.fingerprints(pages)
-        if var kept, kept.control > 0, kept.pages != now || pageCount > 0 && kept.lastPage >= pageCount {
+        if var kept, kept.control > 0 && kept.present != now || pageCount > 0 && kept.lastPage >= pageCount && kept.isCurrent(pages: now, hasAnalyzer: analyzer != nil) {
             kept = kept.following(pages: now, count: pageCount > 0 ? pageCount : nil)
             kept.title = title
             let choices = kept.reserving(try folder.choices(id))
@@ -323,8 +323,9 @@ final class StudyLibrary: ObservableObject {
         starting()
         let journey = DiagnosticJourney(.revision, "etude_livre", ref: DiagnosticCenter.shared.ref(id))
         do {
-            let read = try ManualReader.read(id: id, title: title, pages: pages, tokens: analyzer.map { $0.tokens })
+            var read = try ManualReader.read(id: id, title: title, pages: pages, tokens: analyzer.map { $0.tokens })
             let remains = try folder.remains(of: id)
+            if let kept { read = read.keeping(missingFrom: kept.following(pages: now, count: pageCount > 0 ? pageCount : nil), remains.choices) }
             var choices = remains.choices
             if let kept { choices = choices.following(kept, to: read) }
             var book = ManualReader.applying(choices, to: read, tokens: analyzer.map { $0.tokens })

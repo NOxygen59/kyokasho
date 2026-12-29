@@ -154,7 +154,8 @@ public struct StudyFolder: Sendable {
 
     /// Deux lectures d'un même livre : la mieux contrôlée reste, avec les choix des deux, qui suivent le texte de leurs phrases.
     private func joined(_ mine: Version, _ other: Version, _ correcting: Correcting) -> Version {
-        var book = other.book.control > mine.book.control ? other.book.following(pages: mine.book.pages) : mine.book
+        let followed = other.book.following(pages: mine.book.present)
+        var book = other.book.control > mine.book.control ? followed : mine.book.control > 0 ? mine.book : mine.book.keeping(missingFrom: followed, other.choices)
         book.id = mine.book.id
         book.french = mine.book.french.merging(other.book.french) { _, new in new } // une base refaite sur le Mac apporte ses corrections
         var choices = mine.choices.following(mine.book, to: book)
@@ -360,7 +361,7 @@ public struct StudyFolder: Sendable {
     - `livres/<identifiant>/livre.json` : titre, niveau, mise en page reconnue (`layout`), version du lecteur. `control` : contrôlé à la main,
       l'app ne le relit plus.
     - `livres/<identifiant>/lecons.jsonl` : une leçon par ligne. `id` (titre, stable), `number`, `title`, `reading`, `page`
-      (à partir de 0), `meaning`, `forms` (constructions), `notes`.
+      (à partir de 0 ; négatif : page retirée du document, le reste est gardé), `meaning`, `forms` (constructions), `notes`.
     - `livres/<identifiant>/phrases.jsonl` : une phrase par ligne. `id` = `<leçon>#<numéro>`, `ja`, `reading` (ligne de lecture du
       livre), `translation`, `page`, `rubies` (furigana), `mark` (place de la tournure), `words`, `cuts` (où la phrase se coupe).
       `state` : `sure` (la lecture du livre confirme la phrase), `plausible` (bonne pour le cours, une lecture inhabituelle),
@@ -370,7 +371,7 @@ public struct StudyFolder: Sendable {
     - `livres/<identifiant>/francais.json` : `texte du manuel` → `texte en français`, pour les sens, remarques et traductions.
     - `livres/<identifiant>/choix.json` : les choix faits à la main. `reserved` = phrases gardées pour l'examen, jamais montrées dans
       le cours ; `approved`, `rejected`, `corrected`.
-    - `livres/<identifiant>/pages.json` : empreinte du texte de chaque page, pour ne relire que ce qui change.
+    - `livres/<identifiant>/pages.json` : empreinte du texte de chaque page, pour ne relire que ce qui change. Numéro négatif : page retirée.
     - `livres/illisible.…/` et `suivi-illisible-….txt` : fichiers abîmés, gardés à côté. L'app ne les lit pas.
     - `suivi.json` et `examens/` : leçons vues, phrases déjà posées, examens passés.
 

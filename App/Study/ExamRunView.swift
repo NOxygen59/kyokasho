@@ -276,7 +276,7 @@ struct ExamResultView: StudyPage {
                 if let item { link(String(localized: "Leçon \(item.title)")) { library.go(to: .item(item.id), fresh: true) } }
                 else if let entry { link(String(localized: "Mot \(entry.word)")) { library.go(to: .word(entry.base), fresh: true) } }
                 else if sentence.book == nil { link(String(localized: "Fiche \(sentence.title)")) { library.go(to: .point(sentence.lesson), fresh: true) } }
-                if let book = sentence.book, let page = sentence.page, app.documents.contains(where: { $0.id == book }) {
+                if let book = sentence.book, let page = sentence.page, app.canOpen(page, of: book) {
                     link(String(localized: "Ouvrir la p. \(app.pageLabel(page, of: book))")) { onOpenPage(book, page) }
                 }
                 if attempt.answers[index] != nil, question.part != .order { link(String(localized: "Ma réponse marchait aussi")) { accept(index) } }

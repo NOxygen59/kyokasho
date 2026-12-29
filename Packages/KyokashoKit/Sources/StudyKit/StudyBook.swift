@@ -18,9 +18,9 @@ public struct StudySentence: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// `<leçon>#<numéro dans la leçon>` : stable quand la page est relue ou corrigée.
-    public let id: String
-    public let lesson: String
-    /// Page du document, à partir de 0.
+    public internal(set) var id: String
+    public internal(set) var lesson: String
+    /// Page du document, à partir de 0 ; négative : elle en a été retirée.
     public var page: Int
     public var ja: String
     /// Ligne de lecture du livre, en kana ou en lettres latines.
@@ -72,7 +72,7 @@ public struct StudyEntry: Codable, Identifiable, Hashable, Sendable {
     public let id: String
     public var page: Int
     /// Partie du livre, dans `StudyBook.lessons`.
-    public let lesson: String
+    public internal(set) var lesson: String
     /// « 勉強〈する〉 », « [お]見合い ».
     public let word: String
     /// Forme à chercher : « 勉強 », « 見合い ».
@@ -112,7 +112,7 @@ public struct StudyEntry: Codable, Identifiable, Hashable, Sendable {
 /// Une leçon d'un manuel : une tournure, son sens, sa construction et ses phrases.
 public struct StudyLesson: Codable, Identifiable, Hashable, Sendable {
     /// Le titre, suivi de « -2 » s'il revient dans le livre. Ne dépend pas de la page.
-    public let id: String
+    public internal(set) var id: String
     public let number: Int
     public let title: String
     /// Lecture du titre, en kana ; vide s'il n'a pas de kanji.
@@ -216,29 +216,81 @@ public struct StudyChoices: Codable, Equatable, Sendable {
 public extension StudyBook {
     /// Faux : une page a changé, l'app lit mieux qu'avant, ou l'analyseur japonais est arrivé depuis.
     func isCurrent(pages now: [Int: String], hasAnalyzer: Bool) -> Bool {
-        pages == now && (control > 0 || version == Self.readerVersion && (hasWords || !hasAnalyzer))
+        present == now && (control > 0 || version == Self.readerVersion && (hasWords || !hasAnalyzer))
     }
 
     /// Dernière page qui porte une phrase ou un mot.
     var lastPage: Int { max(sentences.map(\.page).max() ?? -1, entries.map(\.page).max() ?? -1) }
 
-    /// Le livre contrôlé quand ses pages ont changé : ses leçons, ses phrases et ses mots suivent celles qui ont bougé.
+    /// Pages du document. Dans `pages`, une page retirée garde son empreinte sous un numéro négatif : si elle revient, elle est reconnue.
+    var present: [Int: String] { pages.filter { $0.key >= 0 } }
+
+    /// Le livre quand ses pages ont changé : ses leçons, ses phrases et ses mots suivent celles qui ont bougé. Ceux d'une page
+    /// retirée restent : la base ne perd rien quand un document change.
     /// `count` : pages du document ; sans lui, une page pas encore lue n'est pas une page retirée.
     func following(pages now: [Int: String], count: Int? = nil) -> StudyBook {
         let places = Dictionary(grouping: now.keys, by: { now[$0] }).filter { $0.value.count == 1 }
         let found = pages.compactMapValues { places[$0]?.first }, taken = Set(found.values)
-        /// `nil` : la page a été retirée du document.
-        func place(_ page: Int) -> Int? {
-            if let new = found[page] { return new }
+        var gone = pages.filter { $0.key < 0 && found[$0.key] == nil }, marks: [Int: Int] = [:]
+        func place(_ page: Int) -> Int {
+            if let new = found[page] ?? marks[page] { return new }
+            if page < 0 { return page }
             // Relue depuis : à la même distance de la page connue la plus proche. Une autre page connue y est déjà : celle-ci n'existe plus.
-            let near = found.min { (abs($0.key - page), $0.key) < (abs($1.key - page), $1.key) }, new = near.map { page + $0.value - $0.key } ?? page
-            return new < 0 || new >= count ?? .max || taken.contains(new) ? nil : new
+            let near = found.filter { $0.key >= 0 }.min { (abs($0.key - page), $0.key) < (abs($1.key - page), $1.key) }, new = near.map { page + $0.value - $0.key } ?? page
+            guard new < 0 || new >= count ?? .max || taken.contains(new) else { return new }
+            let mark = (gone.keys.min() ?? 0) - 1
+            (gone[mark], marks[page]) = (pages[page] ?? "", mark)
+            return mark
         }
         var book = self
-        book.lessons = lessons.map { var lesson = $0; lesson.page = place(lesson.page) ?? lesson.page; return lesson }
-        book.sentences = sentences.compactMap { sentence in place(sentence.page).map { var sentence = sentence; sentence.page = $0; return sentence } }
-        book.entries = entries.compactMap { entry in place(entry.page).map { var entry = entry; entry.page = $0; return entry } }
-        book.pages = now
+        book.lessons = lessons.map { var lesson = $0; lesson.page = place(lesson.page); return lesson }
+        book.sentences = sentences.map { var sentence = $0; sentence.page = place(sentence.page); return sentence }
+        book.entries = entries.map { var entry = $0; entry.page = place(entry.page); return entry }
+        book.pages = now.merging(gone) { page, _ in page }
+        return book
+    }
+
+    /// Une relecture, avec ce que les pages absentes avaient donné avant elle : retirées du document, ou plus lisibles.
+    /// `old` : la lecture d'avant, passée par `following`. Relue, une leçon peut avoir renuméroté ses phrases : c'est le texte qui dit
+    /// ce qui est déjà là.
+    func keeping(missingFrom old: StudyBook, _ choices: StudyChoices) -> StudyBook {
+        func isMissing(_ page: Int) -> Bool { page < 0 || pages[page] == nil }
+        // Les pages retirées des deux lectures ne se confondent pas.
+        let last = min(pages.keys.min() ?? 0, 0)
+        func mark(_ page: Int) -> Int { page < 0 ? page + last : page }
+        func free(_ id: String, _ taken: Set<String>, _ mark: String) -> String {
+            taken.contains(id) ? (2...).lazy.map { "\(id)\(mark)\($0)" }.first { !taken.contains($0) }! : id
+        }
+        var book = self
+        for (page, text) in old.pages where page < 0 { book.pages[mark(page)] = text }
+        var homes: [String: String] = [:], ids = Set(lessons.map(\.id))
+        let owners = Set(old.sentences.filter { isMissing($0.page) }.map(\.lesson) + old.entries.filter { isMissing($0.page) }.map(\.lesson))
+        for var lesson in old.lessons where isMissing(lesson.page) || owners.contains(lesson.id) {
+            if let here = lessons.first(where: { $0.title == lesson.title && (isMissing(lesson.page) ? $0.meaning == lesson.meaning : $0.page == lesson.page) }) {
+                homes[lesson.id] = here.id
+            } else {
+                let id = free(lesson.id, ids, "-")
+                homes[lesson.id] = id
+                ids.insert(id)
+                (lesson.id, lesson.page) = (id, mark(lesson.page))
+                book.lessons.append(lesson)
+            }
+        }
+        let words = Set(entries.map(\.id)), texts = Dictionary(grouping: sentences, by: \.lesson).mapValues { Set($0.map(\.ja)) }
+        var numbers = Set(sentences.map(\.id))
+        for var entry in old.entries where isMissing(entry.page) && !words.contains(entry.id) {
+            (entry.lesson, entry.page) = (homes[entry.lesson] ?? entry.lesson, mark(entry.page))
+            book.entries.append(entry)
+        }
+        for var sentence in old.sentences where isMissing(sentence.page) {
+            let home = homes[sentence.lesson] ?? sentence.lesson, there = texts[home] ?? []
+            // La phrase d'un mot porte son numéro : elle suit son mot, relu ou gardé.
+            guard !there.contains(sentence.ja), !there.contains(choices.corrected[sentence.id]?.original ?? sentence.ja),
+                  !isWordList || !numbers.contains(sentence.id) else { continue }
+            (sentence.lesson, sentence.id, sentence.page) = (home, free(sentence.id, numbers, "-"), mark(sentence.page))
+            numbers.insert(sentence.id)
+            book.sentences.append(sentence)
+        }
         return book
     }
 
@@ -294,7 +346,7 @@ public extension StudyBook {
                   lesson == nil || sentence.lesson == lesson, let owner = lessons[sentence.lesson] else { return nil }
             // Dans un livre de mots, la correction rappelle le mot, pas la partie du livre.
             let entry = entries[sentence.id]
-            return ExamSentence(key: "\(id)/\(sentence.id)", book: id, page: sentence.page, lesson: owner.id, title: entry?.word ?? owner.title, meaning: entry.map { french($0) ?? $0.meaning } ?? inFrench(owner.meaning), origin: owner.meaning, level: level,
+            return ExamSentence(key: "\(id)/\(sentence.id)", book: id, page: sentence.page < 0 ? nil : sentence.page, lesson: owner.id, title: entry?.word ?? owner.title, meaning: entry.map { french($0) ?? $0.meaning } ?? inFrench(owner.meaning), origin: owner.meaning, level: level,
                                 ja: sentence.ja, translation: inFrench(sentence.translation), rubies: sentence.rubies, mark: sentence.mark, words: sentence.words, cuts: sentence.cuts)
         }
     }

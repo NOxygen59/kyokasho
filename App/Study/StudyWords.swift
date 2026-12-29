@@ -123,7 +123,14 @@ final class StudyWords: ObservableObject {
 
     // MARK: - Cartes
 
-    private struct Place: Hashable { let book: String, page: Int }
+    private struct Place: Hashable {
+        let book: String, page: Int
+        /// Mot sans phrase, ou phrase dont la page a été retirée : une carte sans livre.
+        init(_ book: StudyBook?, _ sentence: StudySentence?) {
+            let page = sentence?.page ?? -1
+            (self.book, self.page) = page < 0 ? ("", 0) : (book?.id ?? "", page)
+        }
+    }
 
     func key(_ word: String) -> String { StudyCard.key(expression: word, reading: words[word]?.reading ?? "") }
     /// La carte qui existe déjà pour ce mot, faite en kana avant l'arrivée d'un livre qui l'écrit en kanjis ; sinon celle à créer.
@@ -145,7 +152,7 @@ final class StudyWords: ObservableObject {
                 let term = await app.dictionary.lookup(base).first { $0.expression == base && $0.reading == known.reading }
                 let example = StudyLibrary.shared.sentences(with: base, in: lesson, limit: 1).first
                 let sentence = example?.sentence.ja ?? "", source = example.map { app.source($0.book, page: $0.sentence.page) } ?? ""
-                byPage[Place(book: example?.book.id ?? "", page: example?.sentence.page ?? 0), default: []].append(
+                byPage[Place(example?.book, example?.sentence), default: []].append(
                     term.map { CardFields.make(term: EnglishSenses.term($0, withFrench: FrenchWords.shared.french(for: $0)), sentence: sentence, source: source) }
                         ?? CardFields.lexicon(expression: base, reading: known.reading, meaning: known.meaning, sentence: sentence, source: source))
             }
@@ -166,7 +173,8 @@ final class StudyWords: ObservableObject {
             let word = StudyLibrary.shared.kanji(character)?.words.first, example = word.flatMap { StudyLibrary.shared.sentences(with: $0, limit: 1).first }
             let fields = CardFields.lexicon(expression: String(character), reading: known.readings, meaning: known.meaning, sentence: example?.sentence.ja ?? "",
                                             source: example.map { app.source($0.book, page: $0.sentence.page) } ?? "")
-            _ = try await review.addPageCards([fields], documentId: example?.book.id ?? "", page: example?.sentence.page ?? 0)
+            let place = Place(example?.book, example?.sentence)
+            _ = try await review.addPageCards([fields], documentId: place.book, page: place.page)
             _ = journey.succeed("etude_cartes")
         } catch {
             _ = journey.fail("etude_cartes", error)
@@ -176,7 +184,9 @@ final class StudyWords: ObservableObject {
 }
 
 extension AppModel {
-    /// « JLPT N2 · p. 74 » ; un livre retiré de la bibliothèque garde son titre et le numéro de sa page.
-    func source(_ book: StudyBook, page: Int) -> String { "\(book.title) · p. \(pageLabel(page, of: book.id))" }
+    /// « JLPT N2 · p. 74 » ; un livre retiré de la bibliothèque garde son titre et le numéro de sa page, une page retirée le titre seul.
+    func source(_ book: StudyBook, page: Int) -> String { page < 0 ? book.title : "\(book.title) · p. \(pageLabel(page, of: book.id))" }
+    /// Le livre est dans la bibliothèque, et il a encore cette page.
+    func canOpen(_ page: Int, of book: String) -> Bool { page >= 0 && documents.contains { $0.id == book } }
     func pageLabel(_ page: Int, of book: String) -> String { documents.first { $0.id == book }?.pageLabel(page) ?? "\(page + 1)" }
 }

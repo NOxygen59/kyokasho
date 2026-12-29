@@ -72,7 +72,7 @@ struct StudyWordView: StudyPage {
                         VStack(alignment: .leading, spacing: 0) {
                             StudySentenceText(text: found.sentence.ja, mark: found.mark, readings: found.sentence.rubies) { looking = .init(text: $0) }
                             Text(verbatim: found.book.inFrench(found.sentence.translation)).font(Atelier.font(15)).foregroundStyle(Atelier.textSecondary).textSelection(.enabled)
-                            if app.documents.contains(where: { $0.id == found.book.id }) {
+                            if app.canOpen(found.sentence.page, of: found.book.id) {
                                 link(app.source(found.book, page: found.sentence.page)) { onOpenPage(found.book.id, found.sentence.page) }
                             } else { note(app.source(found.book, page: found.sentence.page)) }
                         }

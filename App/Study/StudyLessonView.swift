@@ -80,7 +80,7 @@ struct StudyLessonView: StudyPage {
                 if !foreign.isEmpty { OnDeviceTranslation(source: foreign.joined(separator: "\n"), from: "en", label: String(localized: "En français")) }
             }
         }
-        section(String(localized: "Dans ton manuel · p. \(app.pageLabel(lesson.page, of: book))")) {
+        section(lesson.page < 0 ? String(localized: "Dans ton manuel") : String(localized: "Dans ton manuel · p. \(app.pageLabel(lesson.page, of: book))")) {
             if sentences.isEmpty { note(String(localized: "Aucune phrase sûre pour cette leçon : regarde sa page, ou vérifie ses phrases dans « Ma base ».")) }
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(isUnfolded ? sentences : Array(sentences.prefix(2))) { sentence in
@@ -97,7 +97,7 @@ struct StudyLessonView: StudyPage {
                 if sentences.count > 2 {
                     link(isUnfolded ? String(localized: "Voir moins") : String(localized: "Voir les \(sentences.count) phrases")) { library.unfolded.formSymmetricDifference([item.id]) }
                 }
-                if app.documents.contains(where: { $0.id == book }) {
+                if app.canOpen(lesson.page, of: book) {
                     link(String(localized: "Ouvrir la p. \(app.pageLabel(lesson.page, of: book))")) { onOpenPage(book, lesson.page) }
                 }
             }

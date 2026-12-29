@@ -93,7 +93,7 @@ struct StudyBaseView: StudyPage {
             if book.layout != nil {
                 Text(verbatim: [book.isWordList ? String(localized: "\(book.entries.count) mots") : String(localized: "\(book.lessons.count) leçons"), usable > 0 ? String(localized: "\(usable) phrases sûres") : "", waiting > 0 ? String(localized: "\(waiting) à vérifier") : ""].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(Atelier.font(14).monospacedDigit()).foregroundStyle(Atelier.textSecondary)
-            } else { Text("\(book.pages.count) pages lues").font(Atelier.font(14).monospacedDigit()).foregroundStyle(Atelier.textSecondary) }
+            } else { Text("\(book.present.count) pages lues").font(Atelier.font(14).monospacedDigit()).foregroundStyle(Atelier.textSecondary) }
             if !isHere {
                 HStack(spacing: 14) {
                     // Un livre fabriqué avec la base (les mots des phrases de grammaire) n'a pas de PDF à chercher.
@@ -141,7 +141,7 @@ struct StudyBaseView: StudyPage {
             }
             .disabled(busy).padding(.top, 14)
             HStack(spacing: 18) {
-                if app.documents.contains(where: { $0.id == entry.book.id }) { link(String(localized: "Ouvrir la p. \(app.pageLabel(sentence.page, of: entry.book.id))")) { onOpenPage(entry.book.id, sentence.page) } }
+                if app.canOpen(sentence.page, of: entry.book.id) { link(String(localized: "Ouvrir la p. \(app.pageLabel(sentence.page, of: entry.book.id))")) { onOpenPage(entry.book.id, sentence.page) } }
                 if all.count > 1 { link(String(localized: "Plus tard")) { edited = nil; position = (place + 1) % all.count } }
             }
         }

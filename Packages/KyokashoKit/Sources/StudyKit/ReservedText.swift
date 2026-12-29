@@ -32,7 +32,9 @@ public struct ReservedText: Sendable {
     /// Une phrase tient sur une ligne, ou sur deux pour un dialogue : chaque ligne qui en fait partie s'en va.
     public func hiding(in text: String, page: Int) -> String {
         if let table = tables[page] { return table }
-        guard let hidden = pages[page] else { return text }
+        // Sa page a été retirée, puis peut-être remise ailleurs : une telle phrase se cache partout.
+        let hidden = (pages[page] ?? []) + pages.filter { $0.key < 0 }.flatMap(\.value)
+        guard !hidden.isEmpty else { return text }
         // Un tableau tient sur une seule ligne : chacune de ses rangées se juge à part.
         return text.replacingOccurrences(of: "<tr", with: "\n<tr").components(separatedBy: "\n").filter { raw in
             let line = Self.compact(raw)
