@@ -361,6 +361,8 @@ final class StudyKitTests: XCTestCase {
         var choices = StudyChoices()
         choices.reserved = ["つもりで#2", "つもりで#3"]
         let hidden = ReservedText(book, choices)
+        XCTAssertEqual(hidden.fingerprint, ReservedText(book, choices).fingerprint)
+        XCTAssertNotEqual(hidden.fingerprint, ReservedText(book, StudyChoices()).fingerprint, "une phrase gardée de plus : le texte à lire change")
         let third = hidden.hiding(in: Self.pages[3]!, page: 3), fourth = hidden.hiding(in: Self.pages[4]!, page: 4)
         // La 2 est un dialogue sur deux lignes : elles s'en vont toutes les deux, avec la lecture et la traduction.
         for gone in ["山へ行くの", "登るつもりで", "やまへいくの", "going to the mountain"] { XCTAssertFalse(third.contains(gone), gone) }

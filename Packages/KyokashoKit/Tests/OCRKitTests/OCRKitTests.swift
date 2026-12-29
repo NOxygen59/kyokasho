@@ -173,8 +173,11 @@ final class ServiceTests: XCTestCase {
         XCTAssertEqual(cached, first)
         XCTAssertEqual(try db.ocrEngines(documentId: "d", pageIndex: 0), [OCREngineID.pdfText])
         XCTAssertEqual(try db.ocrCacheStats().results, 1)
+        let stamp = try db.ocrStamp(documentId: "d")
+        XCTAssertEqual(try db.ocrStamp(documentId: "d"), stamp, "relire ne change rien")
         // Un autre moteur ne remplace pas le premier.
         _ = try await service.page(documentId: "d", url: url, pageIndex: 0, engine: OCREngineID.vision)
+        XCTAssertNotEqual(try db.ocrStamp(documentId: "d"), stamp, "un texte de plus : le livre a changé")
         XCTAssertEqual(Set(try db.ocrEngines(documentId: "d", pageIndex: 0)), [OCREngineID.pdfText, OCREngineID.vision])
         // Ancien format (sans version) : ignoré, donc refait.
         try db.save(OCRResultRecord(documentId: "d", pageIndex: 0, engine: "old",

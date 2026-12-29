@@ -20,6 +20,8 @@ final class ReservedSentences: @unchecked Sendable {
     func set(_ texts: [String: ReservedText]) { lock.withLock { self.texts = texts } }
     func set(_ text: ReservedText, for id: String) { lock.withLock { texts[id] = text } }
 
+    static func stamp(_ documentId: String) -> String { shared.lock.withLock { shared.texts[documentId] }?.fingerprint ?? "" }
+
     /// Le texte sans ces phrases. La page du manuel, elle, reste entière.
     static func hide(_ text: String, documentId: String, page: Int) -> String {
         let hidden = shared.lock.withLock { shared.texts[documentId] }

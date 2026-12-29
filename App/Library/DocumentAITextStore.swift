@@ -116,6 +116,18 @@ enum DocumentAITextStore {
         }).sorted()
     }
 
+    /// Change dès qu'une page lue par l'IA ou corrigée à la main s'ajoute, se refait ou s'efface, sans en ouvrir une seule. Les
+    /// traductions n'y comptent pas.
+    static func stamp(documentId: String) throws -> String {
+        let files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(at: folder.appendingPathComponent(documentId, isDirectory: true), includingPropertiesForKeys: [.contentModificationDateKey])
+        } catch where DiagnosticFileError.isMissing(error) { return "" } // aucune page lue
+        return try files.filter { file in [ModelSpec.ovisocr2.id, correctedReader].contains { file.lastPathComponent.hasPrefix($0 + "-") } }.map { file in
+            "\(file.lastPathComponent) \(try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate?.timeIntervalSinceReferenceDate ?? 0)"
+        }.sorted().joined(separator: "\n")
+    }
+
     static func read(documentId: String, reader: String, page: Int) -> String? {
         if reader == ModelSpec.ovisocr2.id,
            let corrected = try? String(contentsOf: url(documentId: documentId, reader: correctedReader, page: page), encoding: .utf8) {

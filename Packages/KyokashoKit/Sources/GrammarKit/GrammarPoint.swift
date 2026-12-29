@@ -36,7 +36,7 @@ public struct GrammarPoint: Codable, Identifiable, Hashable, Sendable {
 
 /// Le recueil embarqué et son repérage.
 public struct GrammarBook: Sendable {
-    public struct Match: Hashable, Sendable {
+    public struct Match: Codable, Hashable, Sendable {
         public let point: String
         /// Phrase entière, sans saut de ligne, et zone de la tournure dans cette phrase (index UTF-16).
         public let sentence: String

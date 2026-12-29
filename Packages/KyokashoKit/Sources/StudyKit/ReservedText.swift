@@ -24,6 +24,11 @@ public struct ReservedText: Sendable {
         }
     }
 
+    /// Change dès que ce qui est caché change ; la même d'un lancement à l'autre.
+    public var fingerprint: String {
+        StudyBook.fingerprint("\(pages.sorted { $0.key < $1.key }.map { ($0.key, $0.value) })\(tables.sorted { $0.key < $1.key }.map { ($0.key, $0.value) })")
+    }
+
     /// Une phrase tient sur une ligne, ou sur deux pour un dialogue : chaque ligne qui en fait partie s'en va.
     public func hiding(in text: String, page: Int) -> String {
         if let table = tables[page] { return table }
