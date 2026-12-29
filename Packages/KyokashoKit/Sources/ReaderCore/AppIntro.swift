@@ -147,7 +147,7 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.9.0", "2026-12-28", published: false, String(localized: "Étudier, passer un examen, garder sa base", bundle: .main), added: [
+    public static let current = ReleaseNotes("1.9.0", "2026-12-29", published: false, String(localized: "Étudier, passer un examen, garder sa base", bundle: .main), added: [
             String(localized: "Étudier : tes manuels de grammaire et de mots deviennent un cours, de N5 à N1. Chaque leçon montre le sens, la construction, les phrases de ton livre, ses mots et ses kanjis, puis quelques questions.", bundle: .main),
             String(localized: "Examen : un examen blanc par niveau, fait seulement avec des phrases de tes manuels. Des phrases sont gardées exprès : elles n'apparaissent nulle part dans le cours.", bundle: .main),
             String(localized: "Ma base : une base du N5 au N1 est fournie avec l'app. Touche « Étudier », « Ma base », puis « Installer la base ». Une phrase douteuse se vérifie avec sa page.", bundle: .main),
