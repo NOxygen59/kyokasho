@@ -32,7 +32,7 @@ class BuildPitchAccentsTests(unittest.TestCase):
     def test_an_accent_that_depends_on_the_use_is_not_mixed(self):
         # 多分 : 1 pour « peut-être » (adverbe), 0 pour « beaucoup » (nom) ; l'app ne sait pas lequel est lu.
         rows = [row("多分", "タブン", "0,1"), row("大体", "ダイタイ", "3"), row("大事", "ダイジ", "1,3")]
-        kanjium = "多分\tたぶん\t(名;形動)0,(副)1\n大事\tだいじ\t(名)1,3,(形動)0,3\n大体\tだいたい\t(副)0,(名)0,2\n結構\tけっこう\t(名)0,3,(副)1\n"
+        kanjium = "多分\tたぶん\t(名;形動)0,(副)1\n大事\tだいじ\t(名)1,3,(形動)0,3\n大体\tだいたい\t(副)0,(名)0,2\n結構\tけっこう\t(名)0,3,(副)1\n案外\tあんがい\t(名)0,(副)9\n"
         self.assertEqual(self.merged(rows, kanjium), {("大事", "だいじ"): "3"})
 
     def test_two_words_written_alike_are_not_guessed(self):

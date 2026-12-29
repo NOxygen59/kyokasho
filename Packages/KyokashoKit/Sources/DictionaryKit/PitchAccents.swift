@@ -49,6 +49,12 @@ public struct PitchCurve: Equatable, Sendable {
         highs = (0...morae.count).map { JapaneseText.isMoraPitchHigh($0, downstep: downstep) }
     }
 
+    /// Les chutes d'un champ de carte écrit par l'app : « [0] [3] », ou vide. `nil` : un texte écrit à la main.
+    public static func numbers(_ field: String) -> [Int]? {
+        let found = field.split(separator: " ").compactMap { Int($0.dropFirst().dropLast()) }
+        return found.map { "[\($0)]" }.joined(separator: " ") == field ? found : nil
+    }
+
     /// Dessin pour une carte, dans la couleur du texte. Tout est en SVG : le modèle de carte habille les `span` à sa façon.
     public var svg: String {
         let step = 24.0, top = 7.0, bottom = 23.0, width = Double(highs.count) * step

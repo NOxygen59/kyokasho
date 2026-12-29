@@ -24,11 +24,10 @@ extension DictionaryModel {
     /// à la main reste ; la carte enregistrée ne change pas.
     func withPitch(_ fields: [String: String]) -> [String: String] {
         let word = fields["Mot"] ?? "", reading = fields["Lecture"] ?? ""
-        let own = (fields["Accent"] ?? "").split(separator: " ").map { Int($0.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))) }
-        guard profile.display.showPitch, !own.contains(nil) else { return fields }
-        let accents = own.isEmpty ? downsteps(word, reading) : own.compactMap { $0 }
+        guard profile.display.showPitch, let own = PitchCurve.numbers(fields["Accent"] ?? "") else { return fields }
+        let accents = own.isEmpty ? downsteps(word, reading) : own
         let curves = accents.compactMap { PitchCurve(reading: reading.isEmpty ? word : reading, downstep: $0)?.svg }
-        return curves.isEmpty ? fields : fields.merging(["Accent": curves.joined(separator: " ")]) { $1 }
+        return curves.isEmpty || curves.count < accents.count ? fields : fields.merging(["Accent": curves.joined(separator: " ")]) { $1 }
     }
 }
 

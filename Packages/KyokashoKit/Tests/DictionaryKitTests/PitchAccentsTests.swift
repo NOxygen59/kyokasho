@@ -46,6 +46,13 @@ final class PitchAccentsTests: XCTestCase {
         XCTAssertNil(PitchCurve(reading: "はし", downstep: 3), "accent plus loin que le mot")
     }
 
+    func testOnlyTheNumbersWrittenByTheAppBecomeCurves() {
+        XCTAssertEqual(PitchCurve.numbers(""), [])
+        XCTAssertEqual(PitchCurve.numbers("[2]"), [2])
+        XCTAssertEqual(PitchCurve.numbers("[0] [3]"), [0, 3])
+        for text in ["1", "1]", "[1", "[1],[2]", "[1]  [2]", "[1] ?", "haut", " "] { XCTAssertNil(PitchCurve.numbers(text), text) }
+    }
+
     func testCardDrawingHasNoSpanAndEscapesTheReading() {
         let svg = PitchCurve(reading: "へや", downstep: 2)!.svg
         XCTAssertTrue(svg.hasPrefix("<svg") && svg.hasSuffix("</svg>") && !svg.contains("<span"), "« .meta span » du modèle de carte l'habillerait")

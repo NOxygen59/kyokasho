@@ -35,7 +35,9 @@ def hiragana(text):
 def places(text, reading):
     """« 3,0 » : 3 puis 0, sans ce qui dépasse le mot. « (名)3,0,(副)3 » : 3, le seul bon pour tous les emplois."""
     count = sum(c not in SMALL for c in reading)
-    uses = [found for part in re.split(r"\([^)]*\)", text) if (found := [int(n) for n in re.findall(r"\d+", part) if int(n) <= count])]
+    parts = re.split(r"\([^)]*\)", text)
+    # Un emploi dont aucune place ne tient dans le mot compte quand même : rien n'est alors commun à tous.
+    uses = [[int(n) for n in re.findall(r"\d+", part) if int(n) <= count] for part in (parts if parts[0] else parts[1:])]
     return [n for n in dict.fromkeys(uses[0]) if all(n in found for found in uses)] if uses else []
 
 
