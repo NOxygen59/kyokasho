@@ -321,9 +321,9 @@ public struct GlossaryRenderer: Sendable {
     /// lien dont le japonais n'est pas codé.
     static func linkValue(_ name: String, in href: String) -> String? {
         guard href.hasPrefix("?") else { return nil }
-        for part in href.dropFirst().split(separator: "&") {
-            let pair = part.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
-            if pair.count == 2, pair[0] == name { return pair[1].removingPercentEncoding ?? pair[1] }
+        for part in href.dropFirst().prefix(while: { $0 != "#" }).split(separator: "&") {
+            let pair = part.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map { $0.removingPercentEncoding ?? String($0) }
+            if pair[0] == name { return pair.count == 2 ? pair[1] : nil }
         }
         return nil
     }

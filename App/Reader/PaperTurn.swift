@@ -348,10 +348,9 @@ final class PaperTurn: NSObject {
 
     /// Photographie la planche affichée, la pose sur les feuilles et cache la vraie page dessous.
     private func begin() {
+        guard let reader, let book, let host = reader.pdfView.superview else { return }
         turn += 1
         isTurning = true
-        watch(turn)
-        guard let reader, let book, let host = reader.pdfView.superview else { return }
         if reader.lookupRequest != nil { reader.endLookup() }
         // Après les photos, prises à la place de départ.
         defer { openLonePage(in: host) }
@@ -475,7 +474,10 @@ extension PaperTurn: UIPageViewControllerDataSource, UIPageViewControllerDelegat
         return (after ? self.leaves(next).first : self.leaves(next).last).map(sheet)
     }
 
-    func pageViewController(_ controller: UIPageViewController, willTransitionTo pending: [UIViewController]) { begin() }
+    func pageViewController(_ controller: UIPageViewController, willTransitionTo pending: [UIViewController]) {
+        begin()
+        watch(turn)
+    }
 
     func pageViewController(_ controller: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController],
                             transitionCompleted completed: Bool) {

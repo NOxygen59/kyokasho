@@ -66,7 +66,8 @@ final class CardLinksTests: XCTestCase {
             XCTAssertEqual(GlossaryRenderer.linkValue("primary_reading", in: href), "すもう")
         }
         XCTAssertEqual(GlossaryRenderer.linkValue("query", in: "?query=100%&x"), "100%")
-        for href in ["https://exemple.fr/?query=相撲", "?=", "?", "?query", ""] { XCTAssertNil(GlossaryRenderer.linkValue("query", in: href)) }
+        XCTAssertEqual(GlossaryRenderer.linkValue("query", in: "?x=1&%71uery=a%26b%23c#note&query=non"), "a&b#c")
+        for href in ["https://exemple.fr/?query=相撲", "?=", "?", "?query", "?query&query=non", "?x=1#a&query=non", ""] { XCTAssertNil(GlossaryRenderer.linkValue("query", in: href)) }
     }
 
     private func database() throws -> (DictionaryDatabase, [DictionaryInfo]) {
