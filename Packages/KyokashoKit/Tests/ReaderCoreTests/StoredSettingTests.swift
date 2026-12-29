@@ -48,4 +48,16 @@ final class StoredSettingTests: XCTestCase {
         XCTAssertEqual(count, 1)
         XCTAssertEqual(StoredSetting.named(key).value as? String, "x")
     }
+
+    /// Relecture Codex du 29/12/2026 : écrire par l'objet lui-même prévenait sur le fil de l'écriture.
+    func testValueSetFromAnotherThreadIsToldOnTheMainOne() {
+        let setting = StoredSetting.named(key), written = expectation(description: "écrit")
+        var threads: [Bool] = []
+        let watch = setting.objectWillChange.sink { threads.append(Thread.isMainThread) }
+        defer { watch.cancel() }
+        DispatchQueue.global().async { setting.value = "y"; written.fulfill() }
+        wait(for: [written], timeout: 2)
+        settle()
+        XCTAssertEqual(threads, [true])
+    }
 }

@@ -15,8 +15,9 @@ struct ActivityShareSheet: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let controller = UIActivityViewController(activityItems: files, applicationActivities: nil)
         controller.completionWithItemsHandler = { _, isSent, _, error in
-            // Fenêtre fermée sans choix : ni envoi, ni erreur.
+            // Fenêtre fermée sans choix : ni envoi, ni erreur. Certaines apps rendent aussi une annulation comme une erreur.
             if let error {
+                if (error as? CocoaError)?.code == .userCancelled { return }
                 Diagnostics.failure("export_partage", zone: .export, error: error, documentId: nil)
                 onFailure(error)
             } else if isSent { onSent() }

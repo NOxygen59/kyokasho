@@ -42,7 +42,8 @@ public final class StoredSetting: ObservableObject {
         get { UserDefaults.standard.object(forKey: key) }
         set {
             UserDefaults.standard.set(newValue, forKey: key)
-            refresh()
+            // Sur un autre fil, `listener` s'en charge, sur le fil principal : une vue ne se prévient pas d'ailleurs.
+            if Thread.isMainThread { refresh() }
         }
     }
 

@@ -15,14 +15,15 @@ from copy_study_base import copy  # noqa: E402
 
 
 class CopyStudyBaseTests(unittest.TestCase):
-    def make(self, root, books, parts=("pages.json", "lecons.jsonl", "phrases.jsonl")):
+    def make(self, root, books, parts=("pages.json", "lecons.jsonl", "phrases.jsonl"), pages="{}", folder="livres/{}"):
         path = Path(root) / "Ma base.zip"
         with zipfile.ZipFile(path, "w") as archive:
             archive.writestr("LISEZ-MOI.md", "x")
             for book in books:
-                archive.writestr(f"livres/{book['id']}/livre.json", json.dumps(book))
+                place = folder.format(book["id"])
+                archive.writestr(f"{place}/livre.json", json.dumps(book))
                 for part in parts:
-                    archive.writestr(f"livres/{book['id']}/{part}", "")
+                    archive.writestr(f"{place}/{part}", pages if part == "pages.json" else "")
         return path, hashlib.sha256(path.read_bytes()).hexdigest()
 
     def test_card_lists_the_manuals(self):
@@ -41,6 +42,14 @@ class CopyStudyBaseTests(unittest.TestCase):
             path, digest = self.make(root, [{"id": "a", "title": "A", "level": "N1"}], parts=("lecons.jsonl", "phrases.jsonl"))
             with self.assertRaises(SystemExit):
                 copy(path, digest, root)
+            path, digest = self.make(root, [{"id": "a", "title": "A", "level": "N1", "layout": "mots"}]) # livre de mots sans mots
+            with self.assertRaises(SystemExit):
+                copy(path, digest, root)
+            # Pages vides, dossier au nom d'un autre manuel, dossier de trop : l'app ne lirait rien (relecture Codex, 29/12/2026).
+            for wrong in ({"pages": ""}, {"pages": "[]"}, {"folder": "livres/x{}"}, {"folder": "base/livres/{}"}):
+                path, digest = self.make(root, [{"id": "a", "title": "A", "level": "N1"}], **wrong)
+                with self.assertRaises(SystemExit, msg=wrong):
+                    copy(path, digest, root)
             path, digest = self.make(root, [])
             with self.assertRaises(SystemExit):
                 copy(path, digest, root)
