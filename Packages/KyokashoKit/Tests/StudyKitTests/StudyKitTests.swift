@@ -494,13 +494,35 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(less.sentences.map(\.id), ["T#1", "T-2#1", "T-2#2"])
         XCTAssertEqual(less.sentences.map(\.page), [0, -1, 1])
         XCTAssertEqual(less.lessons.map(\.meaning), ["a", "b"])
-        // Une page nouvelle : sa leçon s'ajoute sous un nom libre, une seule fois. Une page connue, lue autrement, n'ajoute rien.
+        // Une page nouvelle : sa leçon s'ajoute sous un nom libre, une seule fois, et la suite lue plus tard la rejoint.
         let more = book([0: "a", 1: "c", 2: "d"], [lesson("T", 0, "A"), lesson("T-2", 2, "d")], [sentence("T#1", 0, "鳥"), sentence("T#2", 1, "虫"), sentence("T-2#1", 2, "犬")])
-        let grown = less.renewed(by: more, count: 3)
-        XCTAssertEqual(grown.sentences.map(\.id), ["T#1", "T-2#1", "T-2#2", "T-2-2#1"])
-        XCTAssertEqual(grown.sentences.last?.lesson, "T-2-2")
+        let grown = less.renewed(by: more, count: 3), dog = grown.lessons[2].id
+        XCTAssertEqual(grown.sentences.map(\.id), ["T#1", "T-2#1", "T-2#2", dog + "#1"])
+        XCTAssertFalse(["T", "T-2"].contains(dog))
         XCTAssertEqual(grown.lessons.map(\.meaning), ["a", "b", "d"])
         XCTAssertEqual(grown.renewed(by: more, count: 3).sentences, grown.sentences)
+        var next = more
+        next.pages[3] = "e"
+        next.sentences.append(sentence("T-2#2", 3, "馬"))
+        XCTAssertEqual(grown.renewed(by: next, count: 4).sentences.last?.id, dog + "#2")
+        next.sentences.append(sentence("T-2#9", 2, "羊"))
+        XCTAssertEqual(grown.renewed(by: next, count: 4).sentences.last?.id, dog + "#2", "une page déjà lue n'ajoute rien")
+        // « a » est suivie d'une leçon partie : une page nouvelle sans titre peut être la suite de l'une ou de l'autre.
+        XCTAssertEqual(less.renewed(by: book([0: "a", 1: "c", 2: "f"], more.lessons.dropLast(), more.sentences.dropLast() + [sentence("T#3", 2, "牛")]), count: 3).sentences, less.sentences)
+        // La page de « b » revient : chaque leçon garde le nom sous lequel son suivi est rangé.
+        let full = grown.renewed(by: book([0: "a", 1: "b", 2: "c", 3: "d"], [lesson("T", 0, "a"), lesson("T-2", 1, "b"), lesson("T-3", 3, "d")], whole.sentences + [sentence("T-3#1", 3, "犬")]), count: 4)
+        XCTAssertEqual(full.lessons.map(\.id), ["T", "T-2", dog])
+        XCTAssertEqual(full.sentences.map(\.id), ["T#1", "T-2#1", "T-2#2", dog + "#1"])
+        // Pas assez de pages pour reconnaître le manuel : la page nouvelle attend, et sa leçon arrive avec la suivante.
+        let waiting = less.renewed(by: book([0: "a", 1: "c", 2: "d"], [], [], layout: nil), count: 3)
+        XCTAssertFalse(waiting.isCurrent(pages: more.pages, hasAnalyzer: true))
+        XCTAssertEqual(waiting.renewed(by: more, count: 3).lessons.map(\.meaning), ["a", "b", "d"])
+        // L'analyseur arrive après le retrait : les phrases restées prennent leurs mots.
+        var plain = whole, analysed = more
+        plain.hasWords = false
+        analysed.sentences[1].cuts = [0]
+        XCTAssertEqual(plain.renewed(by: analysed, count: 3).sentences.first { $0.ja == "虫" }?.cuts, [0])
+        XCTAssertEqual(plain.renewed(by: analysed, count: 3).sentences.first { $0.ja == "虫" }?.lesson, "T-2")
         // Le reste n'est plus reconnu comme un manuel : rien ne part. La page revient : la relecture suffit.
         XCTAssertEqual(whole.renewed(by: book([0: "a", 1: "c"], [], [], layout: nil), count: 2).sentences.count, 3)
         XCTAssertEqual(less.renewed(by: whole, count: 3).sentences, whole.sentences)

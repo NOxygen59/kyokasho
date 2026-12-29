@@ -250,37 +250,66 @@ public extension StudyBook {
         return book
     }
 
-    /// Le livre après une relecture. Toutes ses pages sont là : la relecture le remplace. Sinon il reste tel quel, avec ses numéros, car
-    /// le lecteur ne voit plus le titre d'une leçon dont la page est partie ; les leçons et les mots des pages nouvelles s'y ajoutent.
-    /// shortcut: une page corrigée après un retrait ne change plus une leçon déjà connue ; « Ma base » la corrige.
-    func renewed(by read: StudyBook, count: Int? = nil) -> StudyBook {
-        let now = read.present
+    /// Le livre après une relecture. Toutes ses pages sont là : la relecture le remplace. Sinon il reste tel quel, car le lecteur ne voit
+    /// plus le titre d'une leçon dont la page est partie ; ce que donnent les pages jamais lues s'y ajoute.
+    /// shortcut: une page corrigée après un retrait ne change plus ce qu'elle avait donné ; « Ma base » le corrige.
+    func renewed(by reading: StudyBook, count: Int? = nil) -> StudyBook {
+        let now = reading.present
         var book = following(pages: now, count: count)
-        let places = book.lessons.map(\.page) + book.sentences.map(\.page) + book.entries.map(\.page)
+        let read = reading.named(after: book), places = Set(book.lessons.map(\.page) + book.sentences.map(\.page) + book.entries.map(\.page))
         guard places.contains(where: { now[$0] == nil }) || read.lessons.isEmpty && !lessons.isEmpty else { return read }
-        (book.title, book.version, book.hasWords) = (read.title, read.version, read.hasWords)
-        guard read.layout == layout else { return book }
-        let known = Set(pages.values), fresh = Set(now.filter { !known.contains($0.value) }.keys), words = Set(entries.map(\.id))
+        let known = Set(pages.values), fresh = Set(now.filter { !known.contains($0.value) && !places.contains($0.key) }.keys)
+        (book.title, book.version) = (read.title, read.version)
+        guard read.layout == layout else {
+            // Trop peu de pages pour reconnaître le livre : les nouvelles restent à lire.
+            for page in fresh { book.pages[page] = nil }
+            return book
+        }
+        if !hasWords, read.hasWords {
+            // L'analyseur japonais est arrivé depuis : ses mots viennent de la relecture, phrase par phrase.
+            let twins = Dictionary(read.sentences.map { ("\($0.page) \($0.ja)", $0) }, uniquingKeysWith: { first, _ in first })
+            book.sentences = book.sentences.map { sentence in
+                guard var twin = twins["\(sentence.page) \(sentence.ja)"] else { return sentence }
+                (twin.id, twin.lesson) = (sentence.id, sentence.lesson)
+                return twin
+            }
+            book.hasWords = true
+        }
+        // La suite d'une leçon partie serait donnée à celle d'avant.
+        let doubtful = Set(zip(book.lessons, book.lessons.dropFirst()).filter { now[$1.page] == nil }.map(\.0.id))
+        let ids = Set(lessons.map(\.id)), numbers = Set(sentences.map(\.id)), words = Set(entries.map(\.id))
         let added = read.entries.filter { fresh.contains($0.page) && !words.contains($0.id) }, examples = Set(added.map(\.sentence)), parts = Set(added.map(\.lesson))
-        var ids = Set(lessons.map(\.id))
-        for var lesson in read.lessons {
-            let here = book.lessons.first { $0.title == lesson.title && (isWordList || $0.meaning == lesson.meaning) }
-            guard isWordList ? parts.contains(lesson.id) : here == nil && fresh.contains(lesson.page) else { continue }
-            let old = lesson.id
-            if let here { lesson = here } else {
-                if ids.contains(old) { lesson.id = (2...).lazy.map { "\(old)-\($0)" }.first { !ids.contains($0) }! }
-                ids.insert(lesson.id)
-                book.lessons.append(lesson)
-            }
-            for var entry in added where entry.lesson == old {
-                entry.lesson = lesson.id
-                book.entries.append(entry)
-            }
-            for var sentence in read.sentences where sentence.lesson == old && (isWordList ? examples.contains(sentence.id) : fresh.contains(sentence.page)) {
-                sentence.lesson = lesson.id
-                if !isWordList { sentence.id = lesson.id + sentence.id.dropFirst(old.count) }
-                book.sentences.append(sentence)
-            }
+        book.entries += added
+        book.lessons += read.lessons.filter { !ids.contains($0.id) && (isWordList ? parts.contains($0.id) : fresh.contains($0.page)) }
+        let owners = Set(book.lessons.map(\.id)).subtracting(doubtful)
+        book.sentences += read.sentences.filter { isWordList ? examples.contains($0.id) : fresh.contains($0.page) && owners.contains($0.lesson) && !numbers.contains($0.id) }
+        return book
+    }
+
+    /// Une relecture où chaque leçon garde le nom qu'elle avait dans `old`, passé par `following` : son suivi y est rangé. Une leçon
+    /// nouvelle prend un nom que personne n'a eu.
+    private func named(after old: StudyBook) -> StudyBook {
+        // Le titre d'une partie d'un livre de mots ne revient pas ; celui d'une leçon de grammaire, si.
+        func place(_ lesson: StudyLesson) -> String { isWordList ? lesson.title : "\(lesson.page) \(lesson.title)" }
+        let before = Dictionary(grouping: old.lessons, by: place)
+        var names: [String: String] = [:], taken: Set<String> = []
+        for lesson in lessons {
+            if let same = before[place(lesson)], same.count == 1, taken.insert(same[0].id).inserted { names[lesson.id] = same[0].id }
+        }
+        let here = Set(old.lessons.filter { pages[$0.page] != nil }.map(\.id)).subtracting(taken)
+        taken.formUnion(old.lessons.map(\.id))
+        for lesson in lessons where names[lesson.id] == nil {
+            let id = here.contains(lesson.id) || !taken.contains(lesson.id) ? lesson.id : (2...).lazy.map { "\(lesson.id)-\($0)" }.first { !taken.contains($0) }!
+            taken.insert(id)
+            names[lesson.id] = id
+        }
+        var book = self
+        for index in lessons.indices { book.lessons[index].id = names[lessons[index].id]! }
+        for index in entries.indices { book.entries[index].lesson = names[entries[index].lesson] ?? entries[index].lesson }
+        for index in sentences.indices {
+            let old = sentences[index].lesson, name = names[old] ?? old
+            book.sentences[index].lesson = name
+            if !isWordList { book.sentences[index].id = name + sentences[index].id.dropFirst(old.count) }
         }
         return book
     }

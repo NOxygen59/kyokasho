@@ -328,7 +328,7 @@ final class StudyLibrary: ObservableObject {
             if let kept { read = kept.renewed(by: read, count: pageCount > 0 ? pageCount : nil) }
             var choices = remains.choices
             if let kept { choices = choices.following(kept, to: read) }
-            var book = ManualReader.applying(choices, to: read, tokens: analyzer.map { $0.tokens })
+            var book = ManualReader.applying(choices, to: read, tokens: analyzer.map { $0.tokens }, analysing: kept?.hasWords == false)
             book.french = remains.french
             choices = book.reserving(choices)
             try folder.save(book, choices, isRepair: remains.isDamaged)

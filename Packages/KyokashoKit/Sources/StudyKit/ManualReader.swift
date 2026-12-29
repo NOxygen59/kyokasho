@@ -92,12 +92,13 @@ public enum ManualReader {
     }
 
     /// Remet les corrections faites à la main sur un livre relu. `choices` a déjà suivi le livre (`StudyChoices.following`).
-    public static func applying(_ choices: StudyChoices, to book: StudyBook, tokens: ((String) -> [MeCab.Token])?) -> StudyBook {
+    /// `analysing` : l'analyseur japonais vient d'arriver, une phrase gardée d'une page absente n'a pas encore ses mots.
+    public static func applying(_ choices: StudyChoices, to book: StudyBook, tokens: ((String) -> [MeCab.Token])?, analysing: Bool = false) -> StudyBook {
         var book = book
         for index in book.sentences.indices {
-            guard let correction = choices.corrected[book.sentences[index].id], correction.original == book.sentences[index].ja else { continue }
             var sentence = book.sentences[index]
-            (sentence.ja, sentence.reading) = (correction.ja, correction.reading)
+            if let correction = choices.corrected[sentence.id], correction.original == sentence.ja { (sentence.ja, sentence.reading) = (correction.ja, correction.reading) }
+            else if !analysing || tokens == nil || !sentence.words.isEmpty { continue }
             book.sentences[index] = checked(sentence, in: book, tokens: tokens)
         }
         return book

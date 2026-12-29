@@ -153,9 +153,10 @@ public struct StudyFolder: Sendable {
     public typealias Correcting = (StudyBook, StudyChoices) -> StudyBook
 
     /// Deux lectures d'un même livre : la mieux contrôlée reste, avec les choix des deux, qui suivent le texte de leurs phrases.
-    private func joined(_ mine: Version, _ other: Version, _ correcting: Correcting) -> Version {
+    /// `moving` : `mine` est une simple lecture du nouveau document ; `other` sait aussi ce qu'il y avait sur les pages retirées.
+    private func joined(_ mine: Version, _ other: Version, _ correcting: Correcting, moving: Bool = false) -> Version {
         var book = other.book.control > mine.book.control ? other.book.following(pages: mine.book.present)
-            : mine.book.control > 0 ? mine.book : other.book.renewed(by: mine.book)
+            : moving && mine.book.control == 0 ? other.book.renewed(by: mine.book) : mine.book
         book.id = mine.book.id
         book.french = mine.book.french.merging(other.book.french) { _, new in new } // une base refaite sur le Mac apporte ses corrections
         var choices = mine.choices.following(mine.book, to: book)
@@ -178,7 +179,7 @@ public struct StudyFolder: Sendable {
             try setAside(new)
             return try FileManager.default.moveItem(at: folder(old), to: folder(new))
         }
-        let both = joined(there, moved, correcting)
+        let both = joined(there, moved, correcting, moving: true)
         try save(both.book, both.choices)
         try remove(old)
     }
