@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 NOxygen59
+"""Le total des leçons faites et le bilan des points faibles (maquette validée, choix A : page de l'examen)."""
+import unittest
+from pathlib import Path
+
+STUDY = Path(__file__).resolve().parents[1] / "App" / "Study"
+
+
+class BalanceTests(unittest.TestCase):
+    def test_the_balance_sits_under_the_ticket_and_scrolls(self):
+        exam = (STUDY / "StudyExamView.swift").read_text()
+        column = exam.split("ticket; balance")[0].rsplit("ScrollView {", 1)
+        self.assertEqual(len(column), 2, "à l'horizontale, le bilan dépasse de l'écran sans défilement")
+        self.assertLess(len(column[1]), 80)
+
+    def test_mistakes_and_balance_come_from_one_place(self):
+        exam = (STUDY / "StudyExamView.swift").read_text()
+        self.assertIn("library.balance(level).missed", exam)
+        self.assertEqual(exam.count("mode: .mistakes, limit: nil"), 1, "la tuile « Mes erreurs » et le bouton du bilan lancent le même exercice")
+
+    def test_a_lesson_only_opened_is_not_done(self):
+        summary = (STUDY / "StudyView.swift").read_text().split("var summary: some View")[1][:1200]
+        self.assertIn("library.status($0, grammar) == .done", summary)
+
+
+if __name__ == "__main__":
+    unittest.main()

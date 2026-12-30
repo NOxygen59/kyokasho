@@ -63,7 +63,7 @@ private struct ExamSetupView: StudyPage {
     private static let trainingMix: [ExamPart: Int] = [.reading: 2, .writing: 1, .word: 2, .form: 3, .order: 2]
     private var parts: [ExamPart] { ExamPart.allCases.filter { !skipped.split(separator: " ").contains(Substring($0.rawValue)) } }
     private var pool: (known: [ExamSentence], reserved: [ExamSentence]) { sentences[level].map { ($0.known, $0.reserved) } ?? ([], []) }
-    private var mistakes: [ExamQuestion] { library.mistakes(level) }
+    private var mistakes: [ExamQuestion] { library.balance(level).missed }
     /// Questions prévues par partie ; moins si la base n'a pas de quoi.
     private var planned: [ExamPart: Int] { Dictionary(uniqueKeysWithValues: parts.map { ($0, min($0.count, capacity?[$0] ?? $0.count)) }) }
     private var total: Int {
@@ -88,7 +88,10 @@ private struct ExamSetupView: StudyPage {
             }
             HStack(alignment: .top, spacing: 26) {
                 ScrollView { settings.padding(.trailing, 6).padding(.bottom, 20).disabled(busy) }.frame(maxWidth: 640)
-                ticket.frame(maxWidth: 460)
+                ScrollView {
+                    VStack(spacing: 20) { ticket; balance }.padding(1).padding(.bottom, 20)
+                }
+                .frame(maxWidth: 460)
             }
         }
         // MeCab arrivé, manuel ajouté ou option changée : les nombres se refont.
@@ -235,9 +238,66 @@ private struct ExamSetupView: StudyPage {
         .overlay(alignment: .bottom) { Rectangle().fill(Atelier.hairline).frame(height: 1) }
     }
 
+    // MARK: - Bilan
+
+    /// Ses points faibles au niveau choisi (maquette validée par NOxygen59, 30/12/2026, choix A).
+    private var balance: some View {
+        let balance = library.balance(level), lessons = balance.lessons.compactMap { lesson in place(lesson).map { (lesson: lesson, place: $0) } }.prefix(6)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("Tes points faibles · \(level)").font(Atelier.display(20)).foregroundStyle(Atelier.textPrimary)
+            if balance.answered == 0 { note(String(localized: "Rien encore à ce niveau : passe un examen ou fais un entraînement.")) } else {
+                note(String(localized: "d'après tes \(balance.answered) dernières réponses"))
+                VStack(spacing: 0) {
+                    ForEach(Array(balance.parts.enumerated()), id: \.element.part) { place, part in
+                        // La plus faible ressort, sauf si tout est juste.
+                        row(part, isWeak: part.share.map { $0 < 0.6 || place == 0 && $0 < 1 } ?? false)
+                    }
+                }
+                .padding(.top, 8)
+                if !lessons.isEmpty {
+                    section(String(localized: "Leçons à revoir")) {
+                        FlowLayout {
+                            ForEach(lessons, id: \.place) { lesson, place in
+                                chip(lesson.title, lesson.missed == 1 ? String(localized: "1 ratée") : String(localized: "\(lesson.missed) ratées"), reading: "") { library.go(to: place, fresh: true) }
+                            }
+                        }
+                    }
+                }
+                if !balance.missed.isEmpty {
+                    Button(balance.missed.count == 1 ? String(localized: "Refaire la question ratée") : String(localized: "Refaire \(min(20, balance.missed.count)) questions ratées")) { redo() }
+                        .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese)).disabled(busy).padding(.top, 18)
+                }
+            }
+        }
+        .padding(20).frame(maxWidth: .infinity, alignment: .leading).atelierPanel()
+    }
+
+    private func row(_ part: ExamBalance.Part, isWeak: Bool) -> some View {
+        HStack(spacing: 12) {
+            (Text(verbatim: part.part.japanese).font(.custom("HiraMinProN-W6", size: 16)).foregroundColor(Atelier.textPrimary) + Text(verbatim: "  " + part.part.french).font(Atelier.font(13)).foregroundColor(Atelier.textSecondary))
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            if let share = part.share {
+                StudyBar(share: share, tint: isWeak ? Atelier.Tint.japanese : Atelier.Tint.read).frame(width: 110)
+                Text(verbatim: share.formatted(.percent.precision(.fractionLength(0)))).font(Atelier.font(15, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(isWeak ? Atelier.Tint.japanese : Atelier.textPrimary).frame(width: 52, alignment: .trailing)
+            } else {
+                Text("pas encore assez de réponses").font(Atelier.font(13)).foregroundStyle(Atelier.textTertiary).multilineTextAlignment(.trailing).frame(width: 174, alignment: .trailing)
+            }
+        }
+        .frame(minHeight: 38).accessibilityElement(children: .combine)
+    }
+
+    /// `nil` : son livre n'est plus là.
+    private func place(_ lesson: ExamBalance.Lesson) -> StudyPlace? {
+        guard let book = lesson.book else { return .point(lesson.id) }
+        return library.item(StudyIndex.key(book: book, lesson: lesson.id)).map { .item($0.id) }
+    }
+
+    private func redo() { onDrill(ExamAttempt(level: level, mode: .mistakes, limit: nil, questions: Array(mistakes.prefix(20)))) }
+
     private func start() {
         message = nil
-        if mode == .mistakes { return onDrill(ExamAttempt(level: level, mode: .mistakes, limit: nil, questions: Array(mistakes.prefix(20)))) }
+        if mode == .mistakes { return redo() }
         // Figés au toucher : l'examen est celui de la convocation.
         let level = level, mode = mode, isTimed = isTimed, isExam = mode == .exam, wanted = isExam ? planned.filter { $0.value > 0 } : Self.trainingMix
         let source = StudyExams.Pool(known: pool.known, asked: isExam ? pool.reserved : trainingPool), revision = library.shelf.revision

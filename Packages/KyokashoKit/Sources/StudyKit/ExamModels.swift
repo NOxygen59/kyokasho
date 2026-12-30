@@ -131,6 +131,50 @@ public struct ExamAttempt: Codable, Identifiable, Sendable {
     }
 }
 
+/// Où NOxygen59 en est à un niveau, d'après sa dernière réponse à chaque question : refaite juste, elle ne compte plus comme ratée.
+public struct ExamBalance: Sendable {
+    public struct Part: Sendable {
+        public let part: ExamPart
+        public fileprivate(set) var right = 0, total = 0
+        /// `nil` : trop peu de réponses pour en dire quelque chose.
+        public var share: Double? { total < 5 ? nil : Double(right) / Double(total) }
+    }
+    public struct Lesson: Sendable {
+        /// `nil` : fiche de l'app.
+        public let book: String?
+        public let id, title: String
+        public fileprivate(set) var missed: Int
+    }
+    /// Toutes les parties, la plus faible d'abord ; celles sans assez de réponses à la fin.
+    public let parts: [Part]
+    /// Les plus récentes d'abord.
+    public let missed: [ExamQuestion]
+    /// Leçons dont la tournure est ratée, les plus ratées d'abord. Un kanji ou un mot raté ne dit rien de la leçon de sa phrase.
+    public let lessons: [Lesson]
+    public var answered: Int { parts.reduce(0) { $0 + $1.total } }
+
+    /// `attempts` : le plus récent d'abord. `isRejected` : phrase écartée depuis, elle ne compte plus.
+    public init(_ attempts: [ExamAttempt], level: String, isRejected: (ExamSentence) -> Bool) {
+        var settled: Set<String> = [], missed: [ExamQuestion] = [], lessons: [Lesson] = []
+        var parts = Dictionary(uniqueKeysWithValues: ExamPart.allCases.map { ($0, Part(part: $0)) })
+        for attempt in attempts where attempt.level == level {
+            for (index, question) in attempt.questions.enumerated() where settled.insert(question.id).inserted && !isRejected(question.sentence) {
+                parts[question.part]?.total += 1
+                if attempt.isRight(index) { parts[question.part]?.right += 1; continue }
+                missed.append(question)
+                guard question.part == .form || question.part == .order else { continue }
+                let sentence = question.sentence
+                if let place = lessons.firstIndex(where: { $0.book == sentence.book && $0.id == sentence.lesson }) { lessons[place].missed += 1 } else {
+                    lessons.append(Lesson(book: sentence.book, id: sentence.lesson, title: sentence.title, missed: 1))
+                }
+            }
+        }
+        self.missed = missed
+        self.lessons = lessons.sorted { $0.missed > $1.missed }
+        self.parts = ExamPart.allCases.compactMap { parts[$0] }.sorted { ($0.share ?? 2) < ($1.share ?? 2) }
+    }
+}
+
 /// Ce que NOxygen59 a déjà vu et fait, tous livres réunis.
 public struct StudyProgress: Codable, Equatable, Sendable {
     public struct Lesson: Codable, Equatable, Sendable {

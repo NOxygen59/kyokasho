@@ -67,6 +67,19 @@ extension StudyPage {
     }
 }
 
+/// Une part de 0 à 1. Le nombre est toujours écrit à côté.
+struct StudyBar: View {
+    let share: Double
+    var tint = Atelier.Tint.japanese
+
+    var body: some View {
+        GeometryReader { geo in
+            Capsule().fill(Atelier.surfaceHigh).overlay(alignment: .leading) { Capsule().fill(tint).frame(width: geo.size.width * CGFloat(share)) }
+        }
+        .frame(height: 8).accessibilityHidden(true)
+    }
+}
+
 /// Un titre, une construction ou une explication, avec la lecture au-dessus de ses kanjis. Passe à la ligne entre deux mots.
 struct StudyRubyText: View {
     let text: String

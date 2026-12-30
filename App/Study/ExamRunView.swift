@@ -231,10 +231,7 @@ struct ExamResultView: StudyPage {
                         Text(verbatim: "\(part.right) / \(part.total)").font(Atelier.font(14).monospacedDigit())
                     }
                     .foregroundStyle(Atelier.textPrimary)
-                    GeometryReader { geo in
-                        Capsule().fill(Atelier.surfaceHigh).overlay(alignment: .leading) { Capsule().fill(Atelier.Tint.japanese).frame(width: geo.size.width * CGFloat(part.right) / CGFloat(part.total)) }
-                    }
-                    .frame(height: 8)
+                    StudyBar(share: Double(part.right) / Double(part.total))
                 }
                 .padding(.top, 16)
             }

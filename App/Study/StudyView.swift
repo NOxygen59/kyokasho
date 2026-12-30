@@ -236,7 +236,7 @@ struct StudyView: View {
                 }
             }
             HStack {
-                Text(verbatim: summary).font(Atelier.font(13).monospacedDigit()).foregroundStyle(Atelier.textSecondary).lineLimit(1)
+                summary.font(Atelier.font(13).monospacedDigit()).foregroundStyle(Atelier.textSecondary).lineLimit(1)
                 Spacer(minLength: 6)
                 filters
             }
@@ -244,14 +244,23 @@ struct StudyView: View {
         .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 2)
     }
 
-    private var summary: String {
+    @ViewBuilder private var summary: some View {
         switch kind {
-        case .words: return String(localized: "\(index.words.count) mots de tes manuels \(level)")
-        case .kanji: return String(localized: "\(index.kanji.count) kanjis de tes manuels \(level)")
+        case .words: Text("\(index.words.count) mots de tes manuels \(level)")
+        case .kanji: Text("\(index.kanji.count) kanjis de tes manuels \(level)")
         case .lessons:
-            let books = library.shelf.books.filter { $0.level == level && !$0.lessons.isEmpty && !$0.isWordList }
-            if books.isEmpty { return String(localized: "\(items.count) fiches de l'app") }
-            return String(localized: "\(books.reduce(0) { $0 + $1.lessons.count }) leçons") + " · " + (books.count == 1 ? books[0].title : String(localized: "\(books.count) manuels"))
+            // Les leçons de ses manuels ; sans manuel à ce niveau, les fiches de l'app. « Faite » : le rond plein de la liste.
+            let own = items.filter { $0.book != nil }, counted = own.isEmpty ? items : own
+            let done = counted.filter { library.status($0, grammar) == .done }.count
+            VStack(alignment: .leading, spacing: 6) {
+                switch (own.isEmpty, done < 2) {
+                case (true, true): Text("**\(done)** fiche faite sur **\(counted.count)**")
+                case (true, false): Text("**\(done)** fiches faites sur **\(counted.count)**")
+                case (false, true): Text("**\(done)** leçon faite sur **\(counted.count)**")
+                case (false, false): Text("**\(done)** leçons faites sur **\(counted.count)**")
+                }
+                StudyBar(share: Double(done) / Double(max(1, counted.count)))
+            }
         }
     }
 

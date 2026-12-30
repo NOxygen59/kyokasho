@@ -599,16 +599,7 @@ final class StudyLibrary: ObservableObject {
         return shelf.choices[book]?.rejected.contains(String(sentence.key.dropFirst(book.count + 1))) ?? false
     }
 
-    /// Questions ratées, pas encore réussies depuis, les plus récentes d'abord. Une phrase écartée depuis n'est plus demandée.
-    func mistakes(_ level: String) -> [ExamQuestion] {
-        var settled: Set<String> = [], out: [ExamQuestion] = []
-        for attempt in attempts where attempt.level == level {
-            for (index, question) in attempt.questions.enumerated() where settled.insert(question.id).inserted && !attempt.isRight(index) {
-                if !isRejected(question.sentence) { out.append(question) }
-            }
-        }
-        return out
-    }
+    func balance(_ level: String) -> ExamBalance { ExamBalance(attempts, level: level, isRejected: isRejected) }
 
     // MARK: - Ma base
 
