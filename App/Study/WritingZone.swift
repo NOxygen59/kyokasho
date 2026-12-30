@@ -21,6 +21,8 @@ enum WritingPlace: String {
     fileprivate static let side: CGFloat = 320
     /// Toutes les feuilles vivantes : rien ne dit laquelle SwiftUI jettera.
     fileprivate let canvases = NSHashTable<PKCanvasView>.weakObjects()
+    /// Celle où l'on vient d'écrire. Elle seule change l'encre : une feuille qui s'en va peut encore signaler son vieux dessin.
+    fileprivate weak var writer: PKCanvasView?
     /// Le mot ou le kanji du coin.
     fileprivate var page: String?
 
@@ -33,6 +35,7 @@ enum WritingPlace: String {
     fileprivate func turn(to new: String) {
         guard new != page else { return }
         page = new
+        writer = nil
         ink = PKDrawing()
     }
 }
@@ -69,15 +72,20 @@ struct WritingCorner: View {
 
 /// La même zone dans la fenêtre commune de l'app : on la déplace, on l'agrandit.
 struct WritingWindow: View {
-    private static let size = CGSize(width: 320, height: 364)
+    private static let size = CGSize(width: 374, height: 364)
     @Binding var place: WritingPlace
     let fingerDraws: Bool
     let area: CGSize
 
     var body: some View {
-        AppWindow(key: "window.writing", title: WritingPlace.label, area: area, initial: Self.size, minimum: CGSize(width: 240, height: 284), narrowBelow: 0,
+        AppWindow(key: "window.writing", title: WritingPlace.label, area: area, initial: Self.size, minimum: CGSize(width: 294, height: 284), narrowBelow: 0,
                   start: CGPoint(x: area.width - Self.size.width - 24, y: area.height - Self.size.height - 24), onClose: { WritingPad.shared.erase(); place = .folded }) {
-            WritingSheet(page: nil, fingerDraws: fingerDraws).overlay(alignment: .topLeading) { WritingEraser().padding(6) }.padding(10)
+            // À côté de la feuille, pas dessus : un trait dessous serait caché, et écrire là effacerait tout.
+            HStack(alignment: .top, spacing: 10) {
+                WritingEraser()
+                WritingSheet(page: nil, fingerDraws: fingerDraws)
+            }
+            .padding(10)
         }
     }
 }
@@ -140,7 +148,7 @@ private final class PadCanvas: PKCanvasView {
     }
 
     func keepInk() {
-        guard shown != .zero, window != nil else { return }
+        guard WritingPad.shared.writer === self else { return }
         WritingPad.shared.ink = drawing.transformed(using: fit.inverted())
     }
 }
@@ -151,6 +159,7 @@ private struct WritingCanvas: UIViewRepresentable {
 
     /// Un objet à part : une feuille qui est son propre délégué fait tourner PencilKit en rond jusqu'au plantage.
     final class Listener: NSObject, PKCanvasViewDelegate {
+        func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) { WritingPad.shared.writer = canvasView }
         func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) { (canvasView as? PadCanvas)?.keepInk() }
     }
 

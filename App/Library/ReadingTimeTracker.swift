@@ -68,7 +68,7 @@ final class ReadingTimeTracker: ObservableObject {
     }
 
     /// Étudier, un examen ou une carte révisée : le jour compte dans la série, sans temps de lecture.
-    func studied(at moment: Date = Date()) {
+    func studied(at moment: Date) {
         guard !studyDays.contains(where: { Calendar.current.isDate($0, inSameDayAs: moment) }) else { return }
         studyDays.append(moment)
         UserDefaults.standard.set(studyDays, forKey: Self.studyDaysKey)
