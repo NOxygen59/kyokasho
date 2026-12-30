@@ -17,6 +17,9 @@ class StudySearchTests(unittest.TestCase):
         task = VIEW.split(".task(id: searchKey) {")[1].split(".task(id:")[0]
         self.assertIn("if !Task.isCancelled { found = answer }", task)
 
+    def test_nothing_found_is_said_only_of_the_text_on_screen(self):
+        self.assertIn("if found.key == searchKey, found.lessons.isEmpty", VIEW)
+
 
 if __name__ == "__main__":
     unittest.main()

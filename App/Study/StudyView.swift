@@ -55,7 +55,9 @@ struct StudyView: View {
         }
         .task(id: searchKey) {
             guard isSearching else { found = nil; return }
-            let answer = await Self.find(search, library.shelf, words.words, words.kanji)
+            let key = searchKey
+            var answer = await Self.find(search, library.shelf, words.words, words.kanji)
+            answer.key = key
             if !Task.isCancelled { found = answer }
         }
         .task(id: scenePhase) {
@@ -341,12 +343,15 @@ struct StudyView: View {
 
     /// Tous niveaux, du plus facile au plus difficile, dans les trois listes à la fois ; ce qui dit exactement le texte cherché passe devant.
     private struct Found: Sendable {
+        /// Recherche à laquelle ceci répond.
+        var key = ""
         var lessons: [StudyItem] = [], words: [String] = [], kanji: [Character] = []
     }
 
     @ViewBuilder private var results: some View {
         if let found {
-            if found.lessons.isEmpty, found.words.isEmpty, found.kanji.isEmpty { hint(String(localized: "Rien ne correspond.")) }
+            // « Rien » ne se dit que du texte affiché, pas de celui d'avant.
+            if found.key == searchKey, found.lessons.isEmpty, found.words.isEmpty, found.kanji.isEmpty { hint(String(localized: "Rien ne correspond.")) }
             if !found.lessons.isEmpty { title(String(localized: "Leçons")); ForEach(found.lessons.prefix(60)) { row($0) } }
             if !found.words.isEmpty {
                 title(String(localized: "Mots"))
