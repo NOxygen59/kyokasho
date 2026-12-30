@@ -126,7 +126,7 @@ private struct ExamSetupView: StudyPage {
                 HStack(spacing: 8) {
                     card(ExamAttempt.Mode.exam.name, String(localized: "corrigé à la fin"), isOn: mode == .exam) { mode = .exam; message = nil }
                     card(ExamAttempt.Mode.training.name, String(localized: "10 questions, corrigées tout de suite"), isOn: mode == .training) { mode = .training; message = nil }
-                    card(ExamAttempt.Mode.mistakes.name, mistakes.isEmpty ? String(localized: "aucune à refaire") : String(localized: "\(mistakes.count) questions ratées à refaire"), isOn: mode == .mistakes) { mode = .mistakes; message = nil }
+                    card(ExamAttempt.Mode.mistakes.name, mistakes.isEmpty ? String(localized: "aucune à refaire") : mistakes.count == 1 ? String(localized: "1 question ratée à refaire") : String(localized: "\(mistakes.count) questions ratées à refaire"), isOn: mode == .mistakes) { mode = .mistakes; message = nil }
                 }
             }
             if mode == .exam {
@@ -246,7 +246,7 @@ private struct ExamSetupView: StudyPage {
         return VStack(alignment: .leading, spacing: 0) {
             Text("Tes points faibles · \(level)").font(Atelier.display(20)).foregroundStyle(Atelier.textPrimary)
             if balance.answered == 0 { note(String(localized: "Aucune réponse à ce niveau pour l'instant : passe un examen ou fais un entraînement.")) } else {
-                note(String(localized: "d'après tes \(balance.answered) dernières réponses"))
+                note(balance.answered == 1 ? String(localized: "d'après ta seule réponse") : String(localized: "d'après tes \(balance.answered) dernières réponses"))
                 VStack(spacing: 0) {
                     ForEach(Array(balance.parts.enumerated()), id: \.element.part) { place, part in
                         // La plus faible ressort, sauf si tout est juste.
@@ -288,10 +288,10 @@ private struct ExamSetupView: StudyPage {
         .frame(minHeight: 38).accessibilityElement(children: .combine)
     }
 
-    /// `nil` : son livre n'est plus là.
+    /// Sa ligne dans la liste : l'ouvrir la marque « Commencée ». Une fiche expliquée par un manuel n'en a pas. `nil` : son livre n'est plus là.
     private func place(_ lesson: ExamBalance.Lesson) -> StudyPlace? {
-        guard let book = lesson.book else { return .point(lesson.id) }
-        return library.item(StudyIndex.key(book: book, lesson: lesson.id)).map { .item($0.id) }
+        if let item = library.item(lesson.book.map { StudyIndex.key(book: $0, lesson: lesson.id) } ?? "fiche/\(lesson.id)") { return .item(item.id) }
+        return lesson.book == nil ? .point(lesson.id) : nil
     }
 
     private func redo() { onDrill(ExamAttempt(level: level, mode: .mistakes, limit: nil, questions: Array(mistakes.prefix(20)))) }

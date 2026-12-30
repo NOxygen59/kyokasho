@@ -56,6 +56,7 @@ struct StudyView: View {
             guard scenePhase == .active else { return }
             try? await Task.sleep(nanoseconds: UInt64(ReadingSessionLog.minSeconds) * 1_000_000_000)
             // En boucle : un examen commencé avant minuit compte aussi pour le nouveau jour, au même seuil.
+            // shortcut: fermé dans la seconde qui suit ce seuil, le nouveau jour est perdu ; relever aussi à la fermeture si ça se voit un jour.
             while !Task.isCancelled {
                 ReadingTimeTracker.shared.studied(at: Date().addingTimeInterval(-TimeInterval(ReadingSessionLog.minSeconds)))
                 try? await Task.sleep(nanoseconds: 1_000_000_000)

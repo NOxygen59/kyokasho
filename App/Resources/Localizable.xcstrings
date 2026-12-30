@@ -3301,6 +3301,50 @@
         }
       }
     },
+    "d'après ta seule réponse": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "d'après ta seule réponse"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "based on your only answer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根据你唯一的回答"
+          }
+        }
+      }
+    },
+    "1 question ratée à refaire": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 question ratée à refaire"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 missed question to redo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 道错题待重做"
+          }
+        }
+      }
+    },
     "%lld leçons": {
       "localizations": {
         "fr": {

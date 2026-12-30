@@ -24,6 +24,10 @@ class BalanceTests(unittest.TestCase):
         card = (STUDY / "StudyExamView.swift").read_text().split("private var balance: some View")[1].split("private func row(")[0]
         self.assertIn("\n            if !balance.missed.isEmpty {", card, "le bouton ne dépend pas du nombre de réponses données")
 
+    def test_a_card_opens_as_its_row_in_the_list(self):
+        place = (STUDY / "StudyExamView.swift").read_text().split("private func place(")[1].split("private func redo")[0]
+        self.assertIn('?? "fiche/\\(lesson.id)") { return .item(item.id) }', place, "ouverte autrement, la fiche restait « Pas commencée »")
+
     def test_a_lesson_only_opened_is_not_done(self):
         summary = (STUDY / "StudyView.swift").read_text().split("var summary: some View")[1][:1200]
         self.assertIn("library.status($0, grammar) == .done", summary)
