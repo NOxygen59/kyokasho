@@ -1,6 +1,226 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Intonations, écriture à la main et points faibles": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intonations, écriture à la main et points faibles"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pitch accents, handwriting and weak points"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声调、手写与薄弱点"
+          }
+        }
+      }
+    },
+    "Intonations : un trait fin sur les furigana montre si la voix monte ou descend, dans Étudier, le Dictionnaire, Mes mots et au dos des cartes. Un accent inconnu ne s'affiche pas.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intonations : un trait fin sur les furigana montre si la voix monte ou descend, dans Étudier, le Dictionnaire, Mes mots et au dos des cartes. Un accent inconnu ne s'affiche pas."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pitch accents: a thin line above the furigana shows whether the voice rises or falls, in Study, the Dictionary, My words and on the back of cards. An unknown accent is not shown."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声调：假名上方的细线表示声音的升降，出现在学习、词典、我的单词和卡片背面。未知的声调不会显示。"
+          }
+        }
+      }
+    },
+    "Écrire à la main : dans Étudier, le crayon ouvre une case à côté du mot, ou une fenêtre à déplacer. Rien n'est noté ni gardé.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écrire à la main : dans Étudier, le crayon ouvre une case à côté du mot, ou une fenêtre à déplacer. Rien n'est noté ni gardé."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handwriting: in Study, the pencil opens a box next to the word, or a window you can move. Nothing is graded or saved."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手写：在学习中，点铅笔可在单词旁打开书写格，或打开可移动的窗口。不评分，也不保存。"
+          }
+        }
+      }
+    },
+    "Leçons faites : leur nombre et une barre en haut de la liste. Une leçon est faite avec « Je connais déjà » ou 80 % dans « S'entraîner ».": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leçons faites : leur nombre et une barre en haut de la liste. Une leçon est faite avec « Je connais déjà » ou 80 % dans « S'entraîner »."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lessons done: their number and a bar at the top of the list. A lesson is done with “I already know it” or 80% in “Practise”."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成的课程：列表顶部显示数量和进度条。选择“我已经会了”或在“练习一下”中达到 80% 即算完成。"
+          }
+        }
+      }
+    },
+    "Points faibles : la page de l'examen classe les cinq parties, de la plus faible à la plus forte, avec les leçons à revoir et tes questions ratées à refaire.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points faibles : la page de l'examen classe les cinq parties, de la plus faible à la plus forte, avec les leçons à revoir et tes questions ratées à refaire."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weak points: the exam page ranks the five parts from weakest to strongest, with the lessons to review and your missed questions to redo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "薄弱点：考试页面将五个部分从最弱到最强排列，并列出要复习的课程和可重做的错题。"
+          }
+        }
+      }
+    },
+    "Leçons : les kanjis des titres, des constructions et des explications ont leurs furigana.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leçons : les kanjis des titres, des constructions et des explications ont leurs furigana."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lessons: the kanji in titles, patterns and explanations have their furigana."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "课程：标题、句型和说明中的汉字都标有假名。"
+          }
+        }
+      }
+    },
+    "Série de jours : Étudier, les examens et les cartes révisées comptent aussi.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Série de jours : Étudier, les examens et les cartes révisées comptent aussi."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Day streak: Study, exams and reviewed cards now count too."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连续天数：学习、考试和复习过的卡片也计入。"
+          }
+        }
+      }
+    },
+    "Moniteur : le détail montre la mémoire restante, la chaleur, les blocages, et le temps pour ouvrir un livre ou chercher un mot.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moniteur : le détail montre la mémoire restante, la chaleur, les blocages, et le temps pour ouvrir un livre ou chercher un mot."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monitor: the details show the memory left, heat, freezes, and the time taken to open a book or look up a word."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "监视器：详情显示剩余内存、发热、卡顿，以及打开书籍或查词所需的时间。"
+          }
+        }
+      }
+    },
+    "Étudier : tes livres ne sont relus que s'ils sont nouveaux ou changés, et la recherche ne bloque plus à chaque lettre.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Étudier : tes livres ne sont relus que s'ils sont nouveaux ou changés, et la recherche ne bloque plus à chaque lettre."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study: your books are only read again when they are new or changed, and the search no longer freezes at each letter."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "学习：只有新增或更改过的书才会重新读取，搜索时也不再每输入一个字就卡顿。"
+          }
+        }
+      }
+    },
+    "Ma base : retirer un livre ou une page de l'app n'efface plus ses leçons.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ma base : retirer un livre ou une page de l'app n'efface plus ses leçons."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My base: removing a book or a page from the app no longer erases its lessons."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的资料库：从应用中移除书籍或页面不再删除其课程。"
+          }
+        }
+      }
+    },
     "Vitesse : les livres et le dictionnaire s'ouvrent plus vite, et leurs pages se tournent sans attendre.": {
       "localizations": {
         "fr": {

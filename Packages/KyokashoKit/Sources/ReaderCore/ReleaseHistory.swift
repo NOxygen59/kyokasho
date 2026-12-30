@@ -9,6 +9,23 @@ import Foundation
 /// développeur.
 enum ReleaseHistory {
     static let past: [ReleaseNotes] = [
+        // Candidates 1.9.0 (146 à 148), non publiées ; la 147 se fermait à l'ouverture sous iOS 16.
+        ReleaseNotes("1.9.0", "2026-12-29", published: false, String(localized: "Étudier, passer un examen, garder sa base", bundle: .main), added: [
+                String(localized: "Étudier : tes manuels de grammaire et de mots deviennent un cours, de N5 à N1. Chaque leçon montre le sens, la construction, les phrases de ton livre, ses mots et ses kanjis, puis quelques questions.", bundle: .main),
+                String(localized: "Examen : un examen blanc par niveau, fait seulement avec des phrases de tes manuels. Des phrases sont gardées exprès : elles n'apparaissent nulle part dans le cours.", bundle: .main),
+                String(localized: "Ma base : une base du N5 au N1 est fournie avec l'app. Touche « Étudier », « Ma base », puis « Installer la base ». Une phrase douteuse se vérifie avec sa page.", bundle: .main),
+                String(localized: "Grammaire : 913 fiches, dont 586 tirées de la base du NINJAL et traduites en français. L'explication officielle reste en bas de la fiche.", bundle: .main),
+                String(localized: "Mots et kanjis : leurs fiches sont reliées entre elles, aux leçons et aux pages de tes livres. « Traduire » y est replié au départ : touche-le pour l'ouvrir.", bundle: .main),
+                String(localized: "Fenêtres : questions, menus, listes et réglages sont dessinés par l'app, aux couleurs et aux formes de ton thème. Les réglages ont deux colonnes et une recherche.", bundle: .main),
+                String(localized: "Barre du haut : « Lexique » s'appelle maintenant « Dictionnaire ». L'ancien « Dictionnaire », la liste de tes mots gardés, s'appelle « Mes mots ».", bundle: .main),
+                String(localized: "Thèmes clairs : Clair, Sombre ou Comme l'iPad.", bundle: .main),
+                String(localized: "Bibliothèque : « Sélectionner » puis « Exporter » enregistre plusieurs documents d'un coup. Un fichier exporté peut se garder dans Fichiers › Kyōkasho › Exports.", bundle: .main),
+            ], fixed: [
+                String(localized: "Vitesse : les livres et le dictionnaire s'ouvrent plus vite, et leurs pages se tournent sans attendre.", bundle: .main),
+                String(localized: "Lecture des pages : une page que l'IA refusait à chaque essai est relue à une autre taille.", bundle: .main),
+                String(localized: "Cahier et cartes : plus de liens ni de code interne collés aux sens.", bundle: .main),
+                String(localized: "Cartes de grammaire : ce qui tombe d'un verbe est barré proprement.", bundle: .main),
+            ]),
         // Candidates 1.8.7 (144 et 145), non publiées, livrées le 27/12.
         ReleaseNotes("1.8.7", "2026-12-27", published: false, String(localized: "Grammaire et traducteur", bundle: .main), added: [
                 String(localized: "Grammaire : 327 fiches de N5 à N1, à filtrer par niveau, à apprendre, en révision ou connues. L'app montre où elles apparaissent dans les pages déjà lues de tes livres. « À réviser » en fait une carte.", bundle: .main),

@@ -147,21 +147,17 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
 
     /// La version en cours de préparation : seulement ce qu'elle change (décision de NOxygen59 du 04/11/2026). C'est
     /// elle que montre la fenêtre « Nouveautés » ; les versions précédentes vont dans `ReleaseHistory`.
-    public static let current = ReleaseNotes("1.9.0", "2026-12-29", published: false, String(localized: "Étudier, passer un examen, garder sa base", bundle: .main), added: [
-            String(localized: "Étudier : tes manuels de grammaire et de mots deviennent un cours, de N5 à N1. Chaque leçon montre le sens, la construction, les phrases de ton livre, ses mots et ses kanjis, puis quelques questions.", bundle: .main),
-            String(localized: "Examen : un examen blanc par niveau, fait seulement avec des phrases de tes manuels. Des phrases sont gardées exprès : elles n'apparaissent nulle part dans le cours.", bundle: .main),
-            String(localized: "Ma base : une base du N5 au N1 est fournie avec l'app. Touche « Étudier », « Ma base », puis « Installer la base ». Une phrase douteuse se vérifie avec sa page.", bundle: .main),
-            String(localized: "Grammaire : 913 fiches, dont 586 tirées de la base du NINJAL et traduites en français. L'explication officielle reste en bas de la fiche.", bundle: .main),
-            String(localized: "Mots et kanjis : leurs fiches sont reliées entre elles, aux leçons et aux pages de tes livres. « Traduire » y est replié au départ : touche-le pour l'ouvrir.", bundle: .main),
-            String(localized: "Fenêtres : questions, menus, listes et réglages sont dessinés par l'app, aux couleurs et aux formes de ton thème. Les réglages ont deux colonnes et une recherche.", bundle: .main),
-            String(localized: "Barre du haut : « Lexique » s'appelle maintenant « Dictionnaire ». L'ancien « Dictionnaire », la liste de tes mots gardés, s'appelle « Mes mots ».", bundle: .main),
-            String(localized: "Thèmes clairs : Clair, Sombre ou Comme l'iPad.", bundle: .main),
-            String(localized: "Bibliothèque : « Sélectionner » puis « Exporter » enregistre plusieurs documents d'un coup. Un fichier exporté peut se garder dans Fichiers › Kyōkasho › Exports.", bundle: .main),
+    public static let current = ReleaseNotes("1.9.1", "2026-12-30", published: false, String(localized: "Intonations, écriture à la main et points faibles", bundle: .main), added: [
+            String(localized: "Intonations : un trait fin sur les furigana montre si la voix monte ou descend, dans Étudier, le Dictionnaire, Mes mots et au dos des cartes. Un accent inconnu ne s'affiche pas.", bundle: .main),
+            String(localized: "Écrire à la main : dans Étudier, le crayon ouvre une case à côté du mot, ou une fenêtre à déplacer. Rien n'est noté ni gardé.", bundle: .main),
+            String(localized: "Leçons faites : leur nombre et une barre en haut de la liste. Une leçon est faite avec « Je connais déjà » ou 80 % dans « S'entraîner ».", bundle: .main),
+            String(localized: "Points faibles : la page de l'examen classe les cinq parties, de la plus faible à la plus forte, avec les leçons à revoir et tes questions ratées à refaire.", bundle: .main),
+            String(localized: "Leçons : les kanjis des titres, des constructions et des explications ont leurs furigana.", bundle: .main),
+            String(localized: "Série de jours : Étudier, les examens et les cartes révisées comptent aussi.", bundle: .main),
+            String(localized: "Moniteur : le détail montre la mémoire restante, la chaleur, les blocages, et le temps pour ouvrir un livre ou chercher un mot.", bundle: .main),
         ], fixed: [
-            String(localized: "Vitesse : les livres et le dictionnaire s'ouvrent plus vite, et leurs pages se tournent sans attendre.", bundle: .main),
-            String(localized: "Lecture des pages : une page que l'IA refusait à chaque essai est relue à une autre taille.", bundle: .main),
-            String(localized: "Cahier et cartes : plus de liens ni de code interne collés aux sens.", bundle: .main),
-            String(localized: "Cartes de grammaire : ce qui tombe d'un verbe est barré proprement.", bundle: .main),
+            String(localized: "Étudier : tes livres ne sont relus que s'ils sont nouveaux ou changés, et la recherche ne bloque plus à chaque lettre.", bundle: .main),
+            String(localized: "Ma base : retirer un livre ou une page de l'app n'efface plus ses leçons.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.
