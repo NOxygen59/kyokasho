@@ -128,8 +128,8 @@ struct DashboardView: View {
             }
             if stats.sessionCount == 0 {
                 BentoNote(String(localized: "Rien sur cette période."))
-                // Étudier ou réviser sans lire : la série continue, elle se voit aussi ici.
-                if stats.currentStreak > 0 { streakTile(stats) }
+                // Étudier ou réviser sans lire : la série et son record se voient aussi ici.
+                if stats.bestStreak > 0 { streakTile(stats) }
             } else {
                 heroRow(wide: wide,
                         hero: BentoTile(icon: "clock.fill", title: String(localized: "Temps de lecture"),

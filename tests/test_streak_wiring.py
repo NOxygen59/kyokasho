@@ -15,7 +15,7 @@ class StreakTests(unittest.TestCase):
 
     def test_the_dashboard_shows_a_streak_without_reading(self):
         empty = (APP / "Library/DashboardView.swift").read_text().split("if stats.sessionCount == 0 {")[1].split("} else {")[0]
-        self.assertIn("streakTile(stats)", empty)
+        self.assertIn("if stats.bestStreak > 0 { streakTile(stats) }", empty)
 
     def test_studying_and_reviewing_both_mark_the_day(self):
         for name in ("Study/StudyView.swift", "Review/ReviewScreen.swift"):
