@@ -169,11 +169,11 @@ private final class PadCanvas: PKCanvasView {
     }
 
     func handOver() {
-        let pad = WritingPad.shared, count = drawing.strokes.count
+        let pad = WritingPad.shared, ink = pad.ink.strokes, count = drawing.strokes.count
         guard shown != .zero, count != known, pad.canvases.contains(self) else { return }
         let mine = drawing.transformed(using: fit.inverted()).strokes
-        // Moins de traits qu'avant : le geste « annuler » d'iPadOS.
-        pad.ink.strokes = count > known ? pad.ink.strokes + mine.dropFirst(known) : mine
+        // Moins de traits qu'avant : le geste « annuler » d'iPadOS. Lui seul s'en va, pas ce qu'une autre feuille vient de rendre.
+        pad.ink.strokes = count > known ? ink + mine.dropFirst(known) : Array(ink.prefix(count) + ink.dropFirst(known))
         known = count
     }
 
