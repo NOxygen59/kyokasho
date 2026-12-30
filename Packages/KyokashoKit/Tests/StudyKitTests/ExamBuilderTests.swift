@@ -210,26 +210,35 @@ final class ExamBuilderTests: XCTestCase {
                                         rubies: [], mark: nil, words: [], cuts: [])
             return ExamQuestion(part: part, sentence: sentence, zone: 0..<1, choices: ["a", "b", "c", "d"], answer: 0, order: [])
         }
-        func attempt(_ asked: [(ExamQuestion, Int?)], level: String = "N2") -> ExamAttempt {
-            var attempt = ExamAttempt(level: level, mode: .exam, limit: nil, questions: asked.map(\.0))
+        func attempt(_ asked: [(ExamQuestion, Int?)], level: String = "N2", mode: ExamAttempt.Mode = .exam) -> ExamAttempt {
+            var attempt = ExamAttempt(level: level, mode: mode, limit: nil, questions: asked.map(\.0))
             attempt.answers = asked.map(\.1)
             return attempt
         }
         let forms = (0..<6).map { question(.form, $0, lesson: $0 < 3 ? "ために" : "ばかり") }, kanji = (10..<15).map { question(.reading, $0) }
-        // La plus récente d'abord : 0 et 1 refaites juste, 2 ratée à nouveau, 5 sans réponse.
+        // La plus récente d'abord : 0 et 1 refaites juste, 2 ratée à nouveau, 5 laissée blanche.
         let recent = attempt([(forms[0], 0), (forms[1], 0), (forms[2], 3)])
         let old = attempt([(forms[0], 1), (forms[1], 1), (forms[2], 0), (forms[3], 1), (forms[4], 2), (forms[5], nil)] + kanji.map { ($0, 0) } + [(question(.word, 20), 1)])
         let balance = ExamBalance([recent, old, attempt([(question(.order, 30), 1)], level: "N1")], level: "N2") { _ in false }
-        XCTAssertEqual(balance.answered, 12)
+        XCTAssertEqual(balance.answered, 11)
         XCTAssertEqual(balance.parts.map(\.part), [.form, .reading, .writing, .word, .order], "la plus faible d'abord, puis celles sans assez de réponses")
-        XCTAssertEqual(balance.parts.map(\.share), [2.0 / 6, 1, nil, nil, nil], "moins de cinq réponses : pas de pourcentage")
+        XCTAssertEqual(balance.parts.map(\.share), [2.0 / 5, 1, nil, nil, nil], "moins de cinq réponses : pas de pourcentage")
         XCTAssertEqual(balance.missed.map(\.sentence.key), ["livre/2", "livre/3", "livre/4", "livre/5", "livre/20"])
         XCTAssertEqual(balance.lessons.map(\.id), ["ばかり", "ために"], "un mot raté ne dit rien de la tournure de sa phrase")
-        XCTAssertEqual(balance.lessons.map(\.missed), [3, 1])
+        XCTAssertEqual(balance.lessons.map(\.missed), [2, 1])
+        // Une copie blanche se refait dans « Mes erreurs », mais ne dit rien de lui et ne cache pas ses vraies réponses.
+        let blank = ExamBalance([attempt(forms.map { ($0, nil) }), recent, old], level: "N2") { _ in false }
+        XCTAssertEqual(blank.answered, 11)
+        XCTAssertEqual(blank.parts.first?.share, 2.0 / 5)
+        XCTAssertEqual(blank.missed.count, 7)
+        // À l'entraînement, une réponse vide est « Je ne sais pas ».
+        let unknown = ExamBalance([attempt([(forms[5], nil)], mode: .training), recent, old], level: "N2") { _ in false }
+        XCTAssertEqual(unknown.answered, 12)
+        XCTAssertEqual(unknown.lessons.map(\.missed), [3, 1])
         // Une phrase écartée depuis était peut-être fausse : elle ne compte ni pour ni contre.
         let cleaned = ExamBalance([recent, old], level: "N2") { $0.key == "livre/3" }
-        XCTAssertEqual(cleaned.answered, 11)
-        XCTAssertEqual(cleaned.lessons.map(\.missed), [2, 1])
+        XCTAssertEqual(cleaned.answered, 10)
+        XCTAssertEqual(cleaned.lessons.map(\.missed), [1, 1])
         XCTAssertEqual(ExamBalance([], level: "N2") { _ in false }.answered, 0)
     }
 }

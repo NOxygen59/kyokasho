@@ -147,7 +147,7 @@ public struct ExamBalance: Sendable {
     }
     /// Toutes les parties, la plus faible d'abord ; celles sans assez de réponses à la fin.
     public let parts: [Part]
-    /// Les plus récentes d'abord.
+    /// À refaire, les plus récentes d'abord, questions laissées blanches comprises.
     public let missed: [ExamQuestion]
     /// Leçons dont la tournure est ratée, les plus ratées d'abord. Un kanji ou un mot raté ne dit rien de la leçon de sa phrase.
     public let lessons: [Lesson]
@@ -155,13 +155,15 @@ public struct ExamBalance: Sendable {
 
     /// `attempts` : le plus récent d'abord. `isRejected` : phrase écartée depuis, elle ne compte plus.
     public init(_ attempts: [ExamAttempt], level: String, isRejected: (ExamSentence) -> Bool) {
-        var settled: Set<String> = [], missed: [ExamQuestion] = [], lessons: [Lesson] = []
+        var graded: Set<String> = [], given: Set<String> = [], missed: [ExamQuestion] = [], lessons: [Lesson] = []
         var parts = Dictionary(uniqueKeysWithValues: ExamPart.allCases.map { ($0, Part(part: $0)) })
         for attempt in attempts where attempt.level == level {
-            for (index, question) in attempt.questions.enumerated() where settled.insert(question.id).inserted && !isRejected(question.sentence) {
+            for (index, question) in attempt.questions.enumerated() where !isRejected(question.sentence) {
+                if graded.insert(question.id).inserted, !attempt.isRight(index) { missed.append(question) }
+                // Laissée blanche dans un examen, elle compte fausse sur la copie mais n'est pas une réponse. Ailleurs, c'est « Je ne sais pas ».
+                guard attempt.answers[index] != nil || attempt.mode != .exam, given.insert(question.id).inserted else { continue }
                 parts[question.part]?.total += 1
                 if attempt.isRight(index) { parts[question.part]?.right += 1; continue }
-                missed.append(question)
                 guard question.part == .form || question.part == .order else { continue }
                 let sentence = question.sentence
                 if let place = lessons.firstIndex(where: { $0.book == sentence.book && $0.id == sentence.lesson }) { lessons[place].missed += 1 } else {

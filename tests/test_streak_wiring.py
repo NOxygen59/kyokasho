@@ -21,6 +21,10 @@ class StreakTests(unittest.TestCase):
         for name in ("Study/StudyView.swift", "Review/ReviewScreen.swift"):
             self.assertIn("ReadingTimeTracker.shared.studied(", (APP / name).read_text(), name)
 
+    def test_a_session_across_midnight_marks_both_days(self):
+        task = (APP / "Study/StudyView.swift").read_text().split(".task(id: scenePhase) {")[1].split(".task(id:")[0]
+        self.assertIn("while !Task.isCancelled {", task, "un examen commencé avant minuit perdait le nouveau jour")
+
 
 if __name__ == "__main__":
     unittest.main()
