@@ -17,7 +17,8 @@ class BalanceTests(unittest.TestCase):
     def test_mistakes_and_balance_come_from_one_place(self):
         exam = (STUDY / "StudyExamView.swift").read_text()
         self.assertIn("library.balance(level).missed", exam)
-        self.assertEqual(exam.count("mode: .mistakes, limit: nil"), 1, "la tuile « Mes erreurs » et le bouton du bilan lancent le même exercice")
+        self.assertIn("if mode == .mistakes { return redo() }", exam, "la tuile « Mes erreurs » et le bouton du bilan lancent le même exercice")
+        self.assertIn("questions ratées\")) { redo() }", exam)
 
     def test_a_lesson_only_opened_is_not_done(self):
         summary = (STUDY / "StudyView.swift").read_text().split("var summary: some View")[1][:1200]
