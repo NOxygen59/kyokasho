@@ -3103,24 +3103,24 @@
         }
       }
     },
-    "Rien encore à ce niveau : passe un examen ou fais un entraînement.": {
+    "Aucune réponse à ce niveau pour l'instant : passe un examen ou fais un entraînement.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rien encore à ce niveau : passe un examen ou fais un entraînement."
+            "value": "Aucune réponse à ce niveau pour l'instant : passe un examen ou fais un entraînement."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nothing at this level yet: take an exam or a practice session."
+            "value": "No answers at this level yet: take an exam or a practice session."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此级别还没有数据：请参加考试或做练习。"
+            "value": "此级别还没有回答：请参加考试或做练习。"
           }
         }
       }

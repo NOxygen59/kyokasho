@@ -24,6 +24,7 @@ class StreakTests(unittest.TestCase):
     def test_a_session_across_midnight_marks_both_days(self):
         task = (APP / "Study/StudyView.swift").read_text().split(".task(id: scenePhase) {")[1].split(".task(id:")[0]
         self.assertIn("while !Task.isCancelled {", task, "un examen commencé avant minuit perdait le nouveau jour")
+        self.assertIn("studied(at: Date().addingTimeInterval(-TimeInterval(ReadingSessionLog.minSeconds)))", task, "le nouveau jour compte cinq secondes après minuit, pas avant")
 
 
 if __name__ == "__main__":

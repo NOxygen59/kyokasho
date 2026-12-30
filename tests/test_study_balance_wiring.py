@@ -20,6 +20,10 @@ class BalanceTests(unittest.TestCase):
         self.assertIn("if mode == .mistakes { return redo() }", exam, "la tuile « Mes erreurs » et le bouton du bilan lancent le même exercice")
         self.assertIn("questions ratées\")) { redo() }", exam)
 
+    def test_a_blank_copy_can_still_be_redone(self):
+        card = (STUDY / "StudyExamView.swift").read_text().split("private var balance: some View")[1].split("private func row(")[0]
+        self.assertIn("\n            if !balance.missed.isEmpty {", card, "le bouton ne dépend pas du nombre de réponses données")
+
     def test_a_lesson_only_opened_is_not_done(self):
         summary = (STUDY / "StudyView.swift").read_text().split("var summary: some View")[1][:1200]
         self.assertIn("library.status($0, grammar) == .done", summary)

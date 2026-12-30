@@ -53,12 +53,12 @@ struct StudyView: View {
         }
         .task(id: scenePhase) {
             // Même seuil que la lecture : ouvert puis refermé, Étudier ne fait pas un jour de série.
-            // En boucle : un examen commencé avant minuit compte aussi pour le nouveau jour.
             guard scenePhase == .active else { return }
+            try? await Task.sleep(nanoseconds: UInt64(ReadingSessionLog.minSeconds) * 1_000_000_000)
+            // En boucle : un examen commencé avant minuit compte aussi pour le nouveau jour, au même seuil.
             while !Task.isCancelled {
-                let opened = Date()
-                try? await Task.sleep(nanoseconds: UInt64(ReadingSessionLog.minSeconds) * 1_000_000_000)
-                if !Task.isCancelled { ReadingTimeTracker.shared.studied(at: opened) }
+                ReadingTimeTracker.shared.studied(at: Date().addingTimeInterval(-TimeInterval(ReadingSessionLog.minSeconds)))
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
         .task(id: "\(StudyWords.key(dictionary))|\(library.shelf.revision)") {

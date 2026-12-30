@@ -245,7 +245,7 @@ private struct ExamSetupView: StudyPage {
         let balance = library.balance(level), lessons = balance.lessons.compactMap { lesson in place(lesson).map { (lesson: lesson, place: $0) } }.prefix(6)
         return VStack(alignment: .leading, spacing: 0) {
             Text("Tes points faibles · \(level)").font(Atelier.display(20)).foregroundStyle(Atelier.textPrimary)
-            if balance.answered == 0 { note(String(localized: "Rien encore à ce niveau : passe un examen ou fais un entraînement.")) } else {
+            if balance.answered == 0 { note(String(localized: "Aucune réponse à ce niveau pour l'instant : passe un examen ou fais un entraînement.")) } else {
                 note(String(localized: "d'après tes \(balance.answered) dernières réponses"))
                 VStack(spacing: 0) {
                     ForEach(Array(balance.parts.enumerated()), id: \.element.part) { place, part in
@@ -254,19 +254,20 @@ private struct ExamSetupView: StudyPage {
                     }
                 }
                 .padding(.top, 8)
-                if !lessons.isEmpty {
-                    section(String(localized: "Leçons à revoir")) {
-                        FlowLayout {
-                            ForEach(lessons, id: \.place) { lesson, place in
-                                chip(lesson.title, lesson.missed == 1 ? String(localized: "1 ratée") : String(localized: "\(lesson.missed) ratées"), reading: "") { library.go(to: place, fresh: true) }
-                            }
+            }
+            if !lessons.isEmpty {
+                section(String(localized: "Leçons à revoir")) {
+                    FlowLayout {
+                        ForEach(lessons, id: \.place) { lesson, place in
+                            chip(lesson.title, lesson.missed == 1 ? String(localized: "1 ratée") : String(localized: "\(lesson.missed) ratées"), reading: "") { library.go(to: place, fresh: true) }
                         }
                     }
                 }
-                if !balance.missed.isEmpty {
-                    Button(balance.missed.count == 1 ? String(localized: "Refaire la question ratée") : String(localized: "Refaire \(min(20, balance.missed.count)) questions ratées")) { redo() }
-                        .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese)).disabled(busy).padding(.top, 18)
-                }
+            }
+            // Même après une copie toute blanche : ses questions restent à refaire.
+            if !balance.missed.isEmpty {
+                Button(balance.missed.count == 1 ? String(localized: "Refaire la question ratée") : String(localized: "Refaire \(min(20, balance.missed.count)) questions ratées")) { redo() }
+                    .buttonStyle(AtelierButtonStyle(tint: Atelier.Tint.japanese)).disabled(busy).padding(.top, 18)
             }
         }
         .padding(20).frame(maxWidth: .infinity, alignment: .leading).atelierPanel()
