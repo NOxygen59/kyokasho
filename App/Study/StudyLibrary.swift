@@ -261,19 +261,21 @@ final class StudyLibrary: ObservableObject {
         for document in app.documents where !trashed.contains(document.id) && !document.isInMangaSpace {
             let id = document.id, title = document.title, pageCount = document.pageCount
             if onlyNew, book(id) != nil { continue }
-            if await enqueue({ await self.readBook(id, title: title, pageCount: pageCount, analyzer) }).value { isChanged = true }
+            if await enqueue({ await self.readBook(id, title: title, pageCount: pageCount, app.database, analyzer) }).value { isChanged = true }
         }
         if isChanged { await enqueue { await self.rebuild(self.shelf) }.value }
         isReading = false
     }
 
     /// Vrai : le livre a changé ; les listes se refont une fois tous les livres lus.
-    private func readBook(_ id: String, title: String, pageCount: Int, _ analyzer: MeCab?) async -> Bool {
+    private func readBook(_ id: String, title: String, pageCount: Int, _ database: AppDatabase, _ analyzer: MeCab?) async -> Bool {
+        // Ses pages changent en ce moment : à la prochaine ouverture.
+        guard !PageShift.isBusy(id) else { return false }
         let kept = book(id), last = checked[id]
         // Le même dossier, mais MeCab vient d'arriver : à relire quand même.
         let isStale = kept.map { !$0.hasWords && analyzer != nil } ?? false
         do {
-            let found = try await Task.detached(priority: .utility) { try Self.read(id, title: title, pageCount: pageCount, kept: kept, analyzer: analyzer, unless: isStale ? nil : last) { Task { @MainActor in self.isReading = true } } }.value
+            let found = try await Task.detached(priority: .utility) { try Self.read(id, title: title, pageCount: pageCount, database, kept: kept, analyzer: analyzer, unless: isStale ? nil : last) { Task { @MainActor in self.isReading = true } } }.value
             checked[id] = found.date
             guard let read = found.book else { return false }
             damaged.remove(id)
@@ -291,7 +293,7 @@ final class StudyLibrary: ObservableObject {
     }
 
     /// Un manuel lu et rangé dans le kit ; `nil` si rien n'a changé.
-    private nonisolated static func read(_ id: String, title: String, pageCount: Int, kept: StudyBook?, analyzer: MeCab?, unless last: Date?,
+    private nonisolated static func read(_ id: String, title: String, pageCount: Int, _ database: AppDatabase, kept: StudyBook?, analyzer: MeCab?, unless last: Date?,
                                          starting: () -> Void) throws -> (date: Date?, book: (book: StudyBook, choices: StudyChoices, isRepair: Bool)?) {
         // Hors de portée à l'ouverture, lisible maintenant : il revient tel quel, jamais remplacé par une relecture.
         if kept == nil, let back = try folder.intact(id) { return (nil, (back.book, back.book.reserving(back.choices), false)) }
@@ -299,15 +301,18 @@ final class StudyLibrary: ObservableObject {
         do {
             date = try DocumentAITextStore.folder.appendingPathComponent(id, isDirectory: true).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         } catch where DiagnosticFileError.isMissing(error) { return (nil, nil) } // aucune page lue par l'IA
-        let count = pageCount > 0 ? pageCount : nil
-        if let last, last == date, kept?.title == title, count == nil || kept?.count == count { return (date, nil) }
+        let count = pageCount > 0 ? pageCount : nil, edition = try database.layoutVersion(documentId: id)
+        if let last, last == date, kept?.title == title, kept?.edition == edition { return (date, nil) }
         var pages: [Int: String] = [:]
         for page in try DocumentAITextStore.readPages(documentId: id) { pages[page] = try DocumentAITextStore.ovisReadForExport(documentId: id, page: page) }
         guard !pages.isEmpty else { return (date, nil) }
+        let targets = try kept?.edition.flatMap { try database.pageMapping(documentId: id, fromVersion: $0) }?.targets
+        // Des pages sont parties ou venues pendant cette lecture : elle mêle peut-être les deux états.
+        guard try database.layoutVersion(documentId: id) == edition else { return (nil, nil) }
         let now = ManualReader.fingerprints(pages)
-        if var kept, kept.control > 0 && kept.present != now || count != nil && kept.count != count && kept.isCurrent(pages: now, hasAnalyzer: analyzer != nil) {
-            kept = kept.following(pages: now, count: count)
-            kept.title = title
+        if var kept, kept.control > 0 && !kept.matches(now) || kept.edition != edition && kept.isCurrent(pages: now, hasAnalyzer: analyzer != nil) {
+            kept = kept.following(pages: now, count: count, targets: targets)
+            (kept.title, kept.edition) = (title, edition)
             let choices = kept.reserving(try folder.choices(id))
             try folder.save(kept, choices)
             // Ses phrases ont changé de page : le masque aussi, avant que la liste ne se refasse.
@@ -325,9 +330,10 @@ final class StudyLibrary: ObservableObject {
         let journey = DiagnosticJourney(.revision, "etude_livre", ref: DiagnosticCenter.shared.ref(id))
         do {
             var read = try ManualReader.read(id: id, title: title, pages: pages, tokens: analyzer.map { $0.tokens })
-            read.count = count
+            (read.count, read.edition) = (count, edition)
             let remains = try folder.remains(of: id)
-            if let kept { read = kept.renewed(by: read) }
+            if let kept { read = kept.renewed(by: read, targets: targets) }
+            read.edition = edition
             var choices = remains.choices
             if let kept { choices = choices.following(kept, to: read) }
             var book = ManualReader.applying(choices, to: read, tokens: analyzer.map { $0.tokens }, analysing: kept?.hasWords == false)

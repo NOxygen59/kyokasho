@@ -147,6 +147,10 @@ public struct StudyBook: Codable, Identifiable, Sendable {
     public var pages: [Int: String]
     /// Pages du document à la dernière lecture, lues ou non ; `nil` : pas noté.
     public var count: Int?
+    /// Version des pages du document (`layoutVersion`) que suivent les numéros de page ; `nil` : pas notée, ou celle d'un autre appareil.
+    public var edition: Int?
+    /// Vrai : la dernière relecture n'avait pas toutes les pages du livre ; il sera relu en entier dès qu'elles y seront toutes.
+    public internal(set) var isPartial: Bool?
     public var lessons: [StudyLesson]
     public var sentences: [StudySentence]
     /// Mots numérotés d'un livre de mots ; vide pour un manuel de grammaire.
@@ -220,28 +224,27 @@ public struct StudyChoices: Codable, Equatable, Sendable {
 public extension StudyBook {
     /// Faux : une page a changé, l'app lit mieux qu'avant, ou l'analyseur japonais est arrivé depuis.
     func isCurrent(pages now: [Int: String], hasAnalyzer: Bool) -> Bool {
-        present == now && (control > 0 || version == Self.readerVersion && (hasWords || !hasAnalyzer))
+        matches(now) && (control > 0 || version == Self.readerVersion && (hasWords || !hasAnalyzer) && !(isPartial == true && contentPages.allSatisfy { now[$0] != nil }))
     }
+
+    /// Une page sans texte n'a pas changé : tournée pour être relue, elle attend sa lecture et garde son ancienne empreinte.
+    func matches(_ now: [Int: String]) -> Bool { now.allSatisfy { pages[$0.key] == $0.value } }
 
     /// Pages du document. Dans `pages`, une page retirée garde son empreinte sous un numéro négatif : si elle revient, elle est reconnue.
     var present: [Int: String] { pages.filter { $0.key >= 0 } }
 
     /// Le livre quand ses pages ont changé : ses leçons, ses phrases et ses mots suivent celles qui ont bougé. Ceux d'une page
     /// retirée restent : la base ne perd rien quand un document change.
+    /// `targets` : où est passée chaque ancienne page, d'après l'app elle-même ; `nil`, retirée. Sans lui (PDF remplacé, base venue
+    /// d'ailleurs), le texte des pages le dit au mieux.
     /// `count` : pages du document ; sans lui, une page pas encore lue n'est pas une page retirée.
-    func following(pages now: [Int: String], count: Int? = nil) -> StudyBook {
-        // Les pages restées dans le même ordre, même quand plusieurs ont le même texte ; elles servent de repère aux autres.
-        let old = present.keys.sorted(), new = now.keys.sorted()
-        var removed: Set<Int> = [], added: Set<Int> = []
-        for change in new.map({ now[$0] ?? "" }).difference(from: old.map { pages[$0] ?? "" }) {
-            switch change {
-            case .remove(let offset, _, _): removed.insert(offset)
-            case .insert(let offset, _, _): added.insert(offset)
-            }
-        }
-        let known = Dictionary(uniqueKeysWithValues: zip(old.indices.filter { !removed.contains($0) }.map { old[$0] }, new.indices.filter { !added.contains($0) }.map { new[$0] }))
+    func following(pages now: [Int: String], count: Int? = nil, targets: [Int?]? = nil) -> StudyBook {
+        let known = targets.map { targets in
+            Dictionary(uniqueKeysWithValues: Set(present.keys).union(contentPages).compactMap { page in targets.indices.contains(page) ? targets[page].map { (page, $0) } : nil })
+        } ?? alignment(with: now)
+        let kept = Set(known.values)
         // Puis celles qui reviennent, ou qui ont changé de place.
-        var found = known, free = Dictionary(grouping: added.sorted().map { new[$0] }) { now[$0] ?? "" }
+        var found = known, free = Dictionary(grouping: now.keys.filter { !kept.contains($0) }.sorted()) { now[$0] ?? "" }
         for page in pages.keys.sorted() where known[page] == nil {
             if let text = pages[page], let place = free[text]?.first {
                 found[page] = place
@@ -253,6 +256,8 @@ public extension StudyBook {
         var marks: [Int: Int] = [:], ends = known.merging([-1: -1]) { page, _ in page }
         if let old = self.count, let count { ends[old] = count }
         var gone = pages.filter { $0.key < 0 && found[$0.key] == nil }
+        var waiting: [Int: String] = [:]
+        for (page, new) in known where now[new] == nil { waiting[new] = pages[page] }
         func place(_ page: Int) -> Int {
             if let new = found[page] ?? marks[page] { return new }
             if page < 0 { return page }
@@ -260,7 +265,7 @@ public extension StudyBook {
             let before = ends.filter { $0.key < page }.max { $0.key < $1.key }, after = ends.filter { $0.key > page }.min { $0.key < $1.key }
             let isCut = before.map { before in after.map { $0.value - $0.key < before.value - before.key } ?? false } ?? false
             let near = known.min { (abs($0.key - page), $0.key) < (abs($1.key - page), $1.key) }, new = near.map { page + $0.value - $0.key } ?? page
-            guard isCut || new < 0 || new >= count ?? .max || taken.contains(new) else { return new }
+            guard targets != nil || isCut || new < 0 || new >= count ?? .max || taken.contains(new) else { return new }
             let mark = (gone.keys.min() ?? 0) - 1
             (gone[mark], marks[page]) = (pages[page] ?? "", mark)
             return mark
@@ -269,20 +274,36 @@ public extension StudyBook {
         book.lessons = lessons.map { var lesson = $0; lesson.page = place(lesson.page); return lesson }
         book.sentences = sentences.map { var sentence = $0; sentence.page = place(sentence.page); return sentence }
         book.entries = entries.map { var entry = $0; entry.page = place(entry.page); return entry }
-        book.pages = now.merging(gone) { page, _ in page }
+        book.pages = now.merging(gone) { page, _ in page }.merging(waiting) { page, _ in page }
         book.count = count ?? self.count
         return book
+    }
+
+    private var contentPages: Set<Int> { Set(lessons.map(\.page) + sentences.map(\.page) + entries.map(\.page)) }
+
+    /// Les pages restées dans le même ordre, même quand plusieurs ont le même texte ; elles servent de repère aux autres.
+    private func alignment(with now: [Int: String]) -> [Int: Int] {
+        let old = present.keys.sorted(), new = now.keys.sorted()
+        var removed: Set<Int> = [], added: Set<Int> = []
+        for change in new.map({ now[$0] ?? "" }).difference(from: old.map { pages[$0] ?? "" }) {
+            switch change {
+            case .remove(let offset, _, _): removed.insert(offset)
+            case .insert(let offset, _, _): added.insert(offset)
+            }
+        }
+        return Dictionary(uniqueKeysWithValues: zip(old.indices.filter { !removed.contains($0) }.map { old[$0] }, new.indices.filter { !added.contains($0) }.map { new[$0] }))
     }
 
     /// Le livre après une relecture. Toutes ses pages sont là : la relecture le remplace. Sinon il reste tel quel, car le lecteur ne voit
     /// plus le titre d'une leçon dont la page est partie ; ce que donnent les pages jamais lues s'y ajoute.
     /// shortcut: une page corrigée après un retrait ne change plus ce qu'elle avait donné ; « Ma base » le corrige.
-    func renewed(by reading: StudyBook) -> StudyBook {
+    func renewed(by reading: StudyBook, targets: [Int?]? = nil) -> StudyBook {
         let now = reading.present
-        var book = following(pages: now, count: reading.count)
-        let read = reading.named(after: book), places = Set(book.lessons.map(\.page) + book.sentences.map(\.page) + book.entries.map(\.page))
+        var book = following(pages: now, count: reading.count, targets: targets)
+        let read = reading.named(after: book), places = book.contentPages
         guard places.contains(where: { now[$0] == nil }) || read.lessons.isEmpty && !lessons.isEmpty else { return read }
         let known = Set(pages.values), fresh = Set(now.filter { !known.contains($0.value) && !places.contains($0.key) }.keys)
+        book.isPartial = true
         (book.title, book.version) = (read.title, read.version)
         guard read.layout == layout else {
             // Trop peu de pages pour reconnaître le livre : les nouvelles restent à lire.

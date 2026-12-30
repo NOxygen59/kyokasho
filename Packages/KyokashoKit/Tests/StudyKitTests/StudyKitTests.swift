@@ -626,8 +626,10 @@ final class StudyKitTests: XCTestCase {
                       sentences: texts.enumerated().map { StudySentence(id: "l#\($0.offset + 1)", lesson: "l", page: 1, ja: $0.element, reading: "", translation: "", state: .sure) }, control: control)
         }
         let mac = StudyFolder(work.appendingPathComponent("a")), pad = StudyFolder(work.appendingPathComponent("b"))
-        try mac.save(book(["鳥", "猫", "虫"], control: 1))
-        try pad.save(book(["猫", "大"]))
+        var (theirs, mine) = (book(["鳥", "猫", "虫"], control: 1), book(["猫", "大"]))
+        (theirs.edition, mine.edition) = (9, 5)
+        try mac.save(theirs)
+        try pad.save(mine)
         var choices = StudyChoices()
         choices.approved = ["l#1"]
         try pad.save(choices, for: "livre")
@@ -637,6 +639,7 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(try pad.add(contentsOf: zip, work: folder).merged, 1)
         let now = try pad.book("livre")
         XCTAssertEqual(now.sentences.map(\.ja), ["鳥", "猫", "虫"])
+        XCTAssertEqual(now.edition, 5, "ses pages suivent le document d'ici")
         XCTAssertEqual(try pad.choices("livre").approved, ["l#2"], "le choix suit sa phrase")
         // La base refaite écarte une phrase validée ici : fautive, elle s'en va. Une base pas mieux contrôlée ne défait pas ce choix.
         for (control, rejected) in [(1, Set<String>()), (2, ["l#2"])] {
@@ -703,9 +706,23 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(long.following(pages: [0: "c", 1: "a", 2: "b"], count: 6).sentences.map(\.page), [0, 0, 2])
         var copy = long
         copy.id = "copie"
+        (copy.edition, copy.isPartial) = (3, true)
         try mac.save(copy)
         XCTAssertEqual(try mac.book("copie").count, 6)
-        try mac.remove("copie")
+        XCTAssertEqual(try mac.book("copie").edition, 3)
+        XCTAssertEqual(try mac.book("copie").isPartial, true)
+        // Un autre document a pris sa place : le numéro de version de l'ancien ne dit plus rien.
+        try mac.move(from: "copie", to: "remplace")
+        XCTAssertNil(try mac.book("remplace").edition)
+        try mac.remove("remplace")
+        // L'app dit où sont passées les pages : la 2 est partie, la 1 attend sa lecture et garde son empreinte.
+        let turned = long.following(pages: [1: "c"], targets: [0, nil, 1])
+        XCTAssertEqual(turned.sentences.map(\.page), [1, 1, -1])
+        XCTAssertEqual(turned.pages, [0: "a", 1: "c", -1: "b"])
+        // Une page sans empreinte garde aussi ses phrases à leur place.
+        var bare = long
+        bare.pages[2] = nil
+        XCTAssertEqual(bare.following(pages: [0: "a", 1: "b"], targets: [0, 1, 2]).sentences.map(\.page), [2, 2, 1])
         long.count = nil
         // Deux changements de suite n'y touchent plus ; l'examen pose toujours la phrase, sans lien vers sa page.
         long.lessons = [StudyLesson(id: "l", number: 1, title: "T", reading: "", page: 2, meaning: "", forms: [], notes: [])]
@@ -733,7 +750,9 @@ final class StudyKitTests: XCTestCase {
         let mine = StudyFolder(work.appendingPathComponent("a")), other = StudyFolder(work.appendingPathComponent("b"))
         var choices = StudyChoices()
         choices.rejected = ["l#4"]
-        try mine.save(Self.book(5), choices)
+        var whole = Self.book(5)
+        whole.edition = 3
+        try mine.save(whole, choices)
         let zip = work.appendingPathComponent("base.zip"), out = work.appendingPathComponent("w")
         try mine.export(to: zip)
         let half = other.root.appendingPathComponent("livres/.en-cours-livre", isDirectory: true)
@@ -743,6 +762,7 @@ final class StudyKitTests: XCTestCase {
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         XCTAssertEqual(try other.add(contentsOf: zip, work: out).added, 1)
         XCTAssertEqual(try other.book("livre").sentences.count, 5)
+        XCTAssertNil(try other.book("livre").edition, "la version des pages est celle de l'autre appareil")
         XCTAssertEqual(try other.choices("livre").rejected, ["l#4"])
         XCTAssertFalse(FileManager.default.fileExists(atPath: half.path))
         // Le livre récrit garde les choix et le français déjà là.
