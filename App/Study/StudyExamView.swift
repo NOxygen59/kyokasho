@@ -204,7 +204,7 @@ private struct ExamSetupView: StudyPage {
                 if mode == .exam {
                     ForEach(parts, id: \.self) { line($0.japanese, "\(planned[$0] ?? 0)", isJapanese: true) }
                 } else { line(mode == .training ? String(localized: "Mélange, d'après tes leçons vues") : String(localized: "Tes questions ratées"), "\(total)") }
-                line(String(localized: "Total"), String(localized: "\(total) questions"), isStrong: true)
+                line(String(localized: "Total"), total == 1 ? String(localized: "1 question") : String(localized: "\(total) questions"), isStrong: true)
                 line(String(localized: "Durée"), mode == .exam && isTimed ? String(localized: "\(minutes) min") : String(localized: "libre"), isStrong: true)
             }
             .padding(.vertical, 14)

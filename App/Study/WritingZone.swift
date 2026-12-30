@@ -43,7 +43,7 @@ enum WritingPlace: String {
     }
 
     /// Les feuilles d'avant ne comptent plus : un trait livré après coup ne revient pas.
-    fileprivate func close() {
+    func close() {
         page = nil
         canvases.removeAllObjects()
         ink = PKDrawing()

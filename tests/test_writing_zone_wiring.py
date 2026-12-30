@@ -32,6 +32,8 @@ class WritingZoneTests(unittest.TestCase):
         self.assertIn("require(toFail: drawingGestureRecognizer)", zone, "le défilement de la page prenait le trait")
         self.assertIn(".padding([.bottom, .trailing], 28)", zone, "la poignée de la fenêtre prenait les traits du coin")
         self.assertNotIn("dataRepresentation", zone)
+        study = (Path(__file__).resolve().parents[1] / "App/Study/StudyView.swift").read_text()
+        self.assertEqual(study.count("writing = .window"), study.count("WritingPad.shared.close()"), "les traits du mot d'avant revenaient dans la fenêtre")
         self.assertNotIn(".monoline", zone, "réservé à iOS 17")
 
 

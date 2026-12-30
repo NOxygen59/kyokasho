@@ -28,7 +28,8 @@ final class StudyWords: ObservableObject {
     private(set) var ranks: [String: Int] = [:]
     /// Clés d'une carte faite quand ce mot n'était connu qu'en kana.
     private var kanaKeys: [String: [String]] = [:]
-    private var loaded = ""
+    /// Change avec ce qui est chargé.
+    private(set) var loaded = ""
     private var lookups: (key: String, value: ExamLookups)?
 
     /// Les dictionnaires consultés : change quand l'un d'eux arrive, part ou est mis à jour.

@@ -1893,6 +1893,28 @@
         }
       }
     },
+    "1 question": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 question"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 question"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 道题"
+          }
+        }
+      }
+    },
     "%lld questions": {
       "localizations": {
         "fr": {

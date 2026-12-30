@@ -1301,6 +1301,17 @@ final class StudyIndexEntriesTests: XCTestCase {
         XCTAssertEqual(StudySearch.best("maison", [easy, hard]), ["家庭", "家", "毎日"], "le plus facile, puis le plus court")
         XCTAssertEqual(StudySearch.best("maiso", [easy, hard]), ["家庭", "毎日", "家"])
     }
+
+    /// La lettre suivante abandonne la recherche en cours : elle s'arrête au lieu de finir pour rien.
+    func testAbandonedSearchStops() async {
+        let search = Task { () -> [String] in
+            while !Task.isCancelled { await Task.yield() }
+            return StudySearch.best("maison", [[(name: "家", fields: ["maison"])]])
+        }
+        search.cancel()
+        let found = await search.value
+        XCTAssertEqual(found, [])
+    }
 }
 
 private extension StudyBook {

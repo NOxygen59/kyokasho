@@ -27,6 +27,8 @@ struct StudyView: View {
     @AppStorage("study.inBooks") private var isInBooks = false
     @AppStorage("study.writing") private var writing = WritingPlace.folded
     @State private var query = ""
+    /// Réponse à la recherche, montrée jusqu'à la suivante ; `nil` : pas encore cherché.
+    @State private var found: Found?
     @FocusState private var isTyping: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -50,6 +52,11 @@ struct StudyView: View {
         .task(id: MorphologyService.shared.state == .ready) {
             await library.refresh(app)
             await grammar.readBooks(app)
+        }
+        .task(id: searchKey) {
+            guard isSearching else { found = nil; return }
+            let answer = await Self.find(search, library.shelf, words.words, words.kanji)
+            if !Task.isCancelled { found = answer }
         }
         .task(id: scenePhase) {
             // Même seuil que la lecture : ouvert puis refermé, Étudier ne fait pas un jour de série.
@@ -77,7 +84,12 @@ struct StudyView: View {
                 panel.overlay(alignment: .bottomTrailing) {
                     // Une leçon n'a pas de coin où déplier la zone : elle s'ouvre tout de suite en fenêtre.
                     if !hasCorner, writing != .window {
-                        NewLayoutRoundButton(icon: WritingPlace.icon, label: WritingPlace.label) { writing = .window }.padding(16)
+                        NewLayoutRoundButton(icon: WritingPlace.icon, label: WritingPlace.label) {
+                            // On n'y vient pas du coin d'un mot : ses traits ne suivent pas.
+                            WritingPad.shared.close()
+                            writing = .window
+                        }
+                        .padding(16)
                     }
                 }
             }
@@ -328,46 +340,50 @@ struct StudyView: View {
     }
 
     /// Tous niveaux, du plus facile au plus difficile, dans les trois listes à la fois ; ce qui dit exactement le texte cherché passe devant.
+    private struct Found: Sendable {
+        var lessons: [StudyItem] = [], words: [String] = [], kanji: [Character] = []
+    }
+
     @ViewBuilder private var results: some View {
-        let text = search, all = GrammarBook.levels
-        let lessons = foundLessons(text), found = all.compactMap { library.shelf.index[$0] }, bases = foundWords(text, found), characters = foundKanji(text, found).compactMap(\.first)
-        if lessons.isEmpty, bases.isEmpty, characters.isEmpty { hint(String(localized: "Rien ne correspond.")) }
-        if !lessons.isEmpty { title(String(localized: "Leçons")); ForEach(lessons.prefix(60)) { row($0) } }
-        if !bases.isEmpty {
-            title(String(localized: "Mots"))
-            ForEach(bases.prefix(60), id: \.self) { base in row(.word(base), base, words.brief(base).meaning, "", dot: nil) }
-        }
-        if !characters.isEmpty {
-            title(String(localized: "Kanji"))
-            ForEach(characters.prefix(30), id: \.self) { row(.kanji($0), String($0), words.kanji[$0]?.meaning ?? "", "", dot: nil) }
+        if let found {
+            if found.lessons.isEmpty, found.words.isEmpty, found.kanji.isEmpty { hint(String(localized: "Rien ne correspond.")) }
+            if !found.lessons.isEmpty { title(String(localized: "Leçons")); ForEach(found.lessons.prefix(60)) { row($0) } }
+            if !found.words.isEmpty {
+                title(String(localized: "Mots"))
+                ForEach(found.words.prefix(60), id: \.self) { base in row(.word(base), base, words.brief(base).meaning, "", dot: nil) }
+            }
+            if !found.kanji.isEmpty {
+                title(String(localized: "Kanji"))
+                ForEach(found.kanji.prefix(30), id: \.self) { row(.kanji($0), String($0), words.kanji[$0]?.meaning ?? "", "", dot: nil) }
+            }
         }
     }
 
-    private func foundLessons(_ text: String) -> [StudyItem] {
+    /// Ce que la recherche lit : elle repart quand le texte, la base ou les dictionnaires changent.
+    private var searchKey: String { isSearching ? "\(search)|\(library.shelf.revision)|\(words.loaded)" : "" }
+
+    /// Hors du fil de l'écran : comparer le texte à toute la base bloquait chaque lettre tapée. La lettre suivante abandonne la recherche en cours.
+    nonisolated private static func find(_ text: String, _ shelf: StudyLibrary.Shelf, _ words: [String: StudyWords.Word], _ kanji: [Character: StudyWords.Kanji]) async -> Found {
         var ranked: [[StudyItem]] = [[], []]
-        for item in GrammarBook.levels.flatMap({ library.shelf.items[$0] ?? [] }) {
+        for item in GrammarBook.levels.flatMap({ shelf.items[$0] ?? [] }) {
+            if Task.isCancelled { return Found() }
             var fields = [item.title, item.meaning]
             if let lesson = item.lesson { fields += [lesson.meaning, lesson.reading] }
             if let point = item.explained { fields += [point.title, point.meaning] }
             if let rank = StudySearch.rank(text, in: fields) { ranked[rank].append(item) }
         }
-        return ranked[0] + ranked[1]
-    }
-
-    private func foundWords(_ text: String, _ found: [StudyIndex]) -> [String] {
-        StudySearch.best(text, found.map { index in
+        let indexes = GrammarBook.levels.compactMap { shelf.index[$0] }
+        let bases = StudySearch.best(text, indexes.map { index in
             index.words.map { word in
-                let known = words.words[word.base]
+                let known = words[word.base]
                 return (name: word.base, fields: [word.base, known?.reading ?? word.reading, known?.meaning ?? word.meaning])
             }
         })
-    }
-
-    /// Un kanji écrit dans le texte cherché est trouvé tout de suite.
-    private func foundKanji(_ text: String, _ found: [StudyIndex]) -> [String] {
-        StudySearch.best(text, found.map { index in
-            index.kanji.map { (name: String($0.character), fields: [words.kanji[$0.character]?.meaning ?? "", text.contains($0.character) ? text : ""]) }
+        // Un kanji écrit dans le texte cherché est trouvé tout de suite.
+        let characters = StudySearch.best(text, indexes.map { index in
+            index.kanji.map { (name: String($0.character), fields: [kanji[$0.character]?.meaning ?? "", text.contains($0.character) ? text : ""]) }
         })
+        return Found(lessons: ranked[0] + ranked[1], words: bases, kanji: characters.compactMap(\.first))
     }
 
     private func hint(_ text: String) -> some View {

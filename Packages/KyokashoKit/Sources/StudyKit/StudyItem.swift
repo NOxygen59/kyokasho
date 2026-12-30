@@ -107,11 +107,12 @@ public enum StudySearch {
     }
 
     /// Un mot entier d'abord, puis du niveau le plus facile au plus difficile, puis le plus court. `levels` : ce qui porte chaque nom, un niveau
-    /// après l'autre ; un nom vu à plusieurs niveaux garde sa meilleure place.
+    /// après l'autre ; un nom vu à plusieurs niveaux garde sa meilleure place. Vide si la tâche est abandonnée.
     public static func best(_ text: String, _ levels: [[(name: String, fields: [String])]]) -> [String] {
         var places: [String: (rank: Int, level: Int)] = [:]
         for (level, items) in levels.enumerated() {
             for item in items where places[item.name]?.rank != 0 {
+                if Task.isCancelled { return [] }
                 guard let rank = rank(text, in: item.fields), rank < places[item.name]?.rank ?? .max else { continue }
                 places[item.name] = (rank, level)
             }
