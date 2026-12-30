@@ -105,6 +105,12 @@ struct DashboardView: View {
 
     // MARK: Lecture
 
+    private func streakTile(_ stats: ReadingStats) -> BentoTile<AnyView> {
+        BentoTile(icon: "flame.fill", title: String(localized: "Série en cours"),
+                  value: String(localized: "\(stats.currentStreak) j"), tint: Atelier.Tint.annotate,
+                  caption: String(localized: "Meilleure série") + " · " + String(localized: "\(stats.bestStreak) j"))
+    }
+
     @ViewBuilder
     private func readingSection(wide: Bool) -> some View {
         let stats = ReadingStats(sessions: readingTime.log.sessions, studyDays: readingTime.studyDays, period: period, filter: filter)
@@ -122,6 +128,8 @@ struct DashboardView: View {
             }
             if stats.sessionCount == 0 {
                 BentoNote(String(localized: "Rien sur cette période."))
+                // Étudier ou réviser sans lire : la série continue, elle se voit aussi ici.
+                if stats.currentStreak > 0 { streakTile(stats) }
             } else {
                 heroRow(wide: wide,
                         hero: BentoTile(icon: "clock.fill", title: String(localized: "Temps de lecture"),
@@ -131,9 +139,7 @@ struct DashboardView: View {
                         },
                         small: [
                             todayTile,
-                            BentoTile(icon: "flame.fill", title: String(localized: "Série en cours"),
-                                      value: String(localized: "\(stats.currentStreak) j"), tint: Atelier.Tint.annotate,
-                                      caption: String(localized: "Meilleure série") + " · " + String(localized: "\(stats.bestStreak) j")),
+                            streakTile(stats),
                             BentoTile(icon: "chart.line.uptrend.xyaxis", title: String(localized: "Par jour lu"),
                                       value: ReadingClock.format(stats.averagePerActiveDay), tint: Atelier.Tint.japanese,
                                       caption: daysRead(stats)),

@@ -22,6 +22,7 @@ class WritingZoneTests(unittest.TestCase):
         # SwiftUI fabrique deux feuilles et en jette une : le trait partait avec, ou arrivait coupé dans une feuille plus petite.
         self.assertIn("WritingPad.shared.ink.transformed(using: fit)", zone)
         self.assertIn("drawing.transformed(using: fit.inverted())", zone)
+        self.assertIn(".aspectRatio(1, contentMode: .fit)", zone, "au-delà du carré, un trait disparaissait dans le coin")
 
     def test_pencil_only_unless_asked_and_nothing_is_kept(self):
         zone = (APP / "Study/WritingZone.swift").read_text()

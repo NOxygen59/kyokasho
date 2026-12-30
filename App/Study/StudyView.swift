@@ -54,8 +54,9 @@ struct StudyView: View {
         .task(id: scenePhase) {
             // Même seuil que la lecture : ouvert puis refermé, Étudier ne fait pas un jour de série.
             guard scenePhase == .active else { return }
+            let opened = Date()
             try? await Task.sleep(nanoseconds: UInt64(ReadingSessionLog.minSeconds) * 1_000_000_000)
-            if !Task.isCancelled { ReadingTimeTracker.shared.studied() }
+            if !Task.isCancelled { ReadingTimeTracker.shared.studied(at: opened) }
         }
         .task(id: "\(StudyWords.key(dictionary))|\(library.shelf.revision)") {
             await words.load(GrammarBook.levels.compactMap { library.shelf.index[$0] }, dictionary)

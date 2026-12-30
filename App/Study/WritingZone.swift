@@ -19,14 +19,14 @@ enum WritingPlace: String {
     /// Dans une feuille de `side` points de côté : le coin et la fenêtre n'ont pas la même taille.
     fileprivate var ink = PKDrawing()
     fileprivate static let side: CGFloat = 320
-    /// La feuille à l'écran.
-    fileprivate weak var canvas: PKCanvasView?
+    /// Toutes les feuilles vivantes : rien ne dit laquelle SwiftUI jettera.
+    fileprivate let canvases = NSHashTable<PKCanvasView>.weakObjects()
     /// Le mot ou le kanji du coin.
     fileprivate var page: String?
 
     func erase() {
         ink = PKDrawing()
-        canvas?.drawing = ink
+        canvases.allObjects.forEach { $0.drawing = ink }
     }
 
     /// Le coin commence vide à chaque nouveau mot.
@@ -109,25 +109,21 @@ private struct WritingSheet: View {
             }
             .clipShape(shape)
             .overlay { shape.strokeBorder(Atelier.hairline, lineWidth: Atelier.border(1)).allowsHitTesting(false) }
+            // Carrée partout : un trait fait au bord d'une grande fenêtre tient aussi dans le coin.
+            .aspectRatio(1, contentMode: .fit)
     }
 }
 
 private final class PadCanvas: PKCanvasView {
     private var shown = CGSize.zero
 
-    /// De la feuille de référence à celle-ci : même dessin, centré, aussi grand que la place le permet.
-    private var fit: CGAffineTransform {
-        let scale = min(shown.width, shown.height) / WritingPad.side
-        return CGAffineTransform(translationX: (shown.width - WritingPad.side * scale) / 2, y: (shown.height - WritingPad.side * scale) / 2)
-            .scaledBy(x: scale, y: scale)
-    }
+    /// De la feuille de référence à celle-ci : toutes sont carrées.
+    private var fit: CGAffineTransform { CGAffineTransform(scaleX: shown.width / WritingPad.side, y: shown.width / WritingPad.side) }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        guard window != nil else { return }
-        WritingPad.shared.canvas = self
         // Dépliée, la zone est dans une page qui défile : sans cela, le défilement prenait le trait (même parade que `InkPageView`).
-        var view = superview
+        var view = window == nil ? nil : superview
         while let current = view {
             (current as? UIScrollView)?.panGestureRecognizer.require(toFail: drawingGestureRecognizer)
             view = current.superview
@@ -138,11 +134,13 @@ private final class PadCanvas: PKCanvasView {
         super.layoutSubviews()
         guard bounds.size != shown, bounds.width > 0, bounds.height > 0 else { return }
         shown = bounds.size
+        // Aussi épais en petit qu'en grand, une fois la feuille agrandie.
+        tool = PKInkingTool(.pen, color: UIColor(Atelier.textPrimary), width: min(shown.width / 30, PKInkingTool.InkType.pen.validWidthRange.upperBound))
         drawing = WritingPad.shared.ink.transformed(using: fit)
     }
 
     func keepInk() {
-        guard shown != .zero, WritingPad.shared.canvas === self else { return }
+        guard shown != .zero, window != nil else { return }
         WritingPad.shared.ink = drawing.transformed(using: fit.inverted())
     }
 }
@@ -162,12 +160,12 @@ private struct WritingCanvas: UIViewRepresentable {
         if let page { WritingPad.shared.turn(to: page) }
         let canvas = PadCanvas()
         canvas.delegate = context.coordinator
+        WritingPad.shared.canvases.add(canvas)
         canvas.backgroundColor = .clear
         canvas.isOpaque = false
         canvas.isScrollEnabled = false
         // PencilKit inverse les couleurs en sombre : l'encre est déjà celle du thème.
         canvas.overrideUserInterfaceStyle = .light
-        canvas.tool = PKInkingTool(.pen, color: UIColor(Atelier.textPrimary), width: 6)
         return canvas
     }
 

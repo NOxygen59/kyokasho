@@ -13,9 +13,13 @@ class StreakTests(unittest.TestCase):
             source = (APP / name).read_text()
             self.assertEqual(source.count("ReadingStats("), source.count("studyDays: readingTime.studyDays"), name)
 
+    def test_the_dashboard_shows_a_streak_without_reading(self):
+        empty = (APP / "Library/DashboardView.swift").read_text().split("if stats.sessionCount == 0 {")[1].split("} else {")[0]
+        self.assertIn("streakTile(stats)", empty)
+
     def test_studying_and_reviewing_both_mark_the_day(self):
         for name in ("Study/StudyView.swift", "Review/ReviewScreen.swift"):
-            self.assertIn("ReadingTimeTracker.shared.studied()", (APP / name).read_text(), name)
+            self.assertIn("ReadingTimeTracker.shared.studied(", (APP / name).read_text(), name)
 
 
 if __name__ == "__main__":
