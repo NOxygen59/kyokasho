@@ -311,6 +311,34 @@ extension AppDatabase {
         }
     }
 
+    /// Les pages d'un document, pour qui les a vues dans un état passé.
+    public struct PageMoves: Equatable, Sendable {
+        /// Repère de l'état actuel : la dernière opération, sinon la version. Il ne se confond pas avec celui d'un autre historique.
+        public var state: String
+        /// Identifiants des pages dans l'état demandé, dans l'ordre ; `nil` : cet état n'est pas dans l'historique.
+        public var before: [String]?
+        public var now: [String]
+    }
+
+    /// `state` : le repère rendu la dernière fois. `nil` : document inconnu.
+    public func pageMoves(documentId: String, since state: String? = nil) throws -> PageMoves? {
+        try writer.read { db in
+            guard let row = try Row.fetchOne(db, sql: "SELECT pageCount, layoutVersion FROM document WHERE id = ?", arguments: [documentId]) else { return nil }
+            let version: Int = row["layoutVersion"], count: Int = row["pageCount"]
+            let last = try String.fetchOne(db, sql: "SELECT id FROM pageEdit WHERE documentId = ? AND versionAfter = ?", arguments: [documentId, version])
+            var now = try PageIdentity.filter(Column("documentId") == documentId).order(Column("position")).fetchAll(db).map(\.pageId)
+            // Aucune opération depuis l'import : les pages n'ont pas encore d'identifiant.
+            if now.isEmpty { now = (0..<count).map(String.init) }
+            var moves = PageMoves(state: last ?? "v\(version)", before: nil, now: now)
+            if state == moves.state { moves.before = now } else if let state {
+                let from = try state.hasPrefix("v") ? Int(state.dropFirst())
+                    : Int.fetchOne(db, sql: "SELECT versionAfter FROM pageEdit WHERE documentId = ? AND id = ?", arguments: [documentId, state])
+                moves.before = try from.flatMap { try Self.chain(db, documentId: documentId, from: $0, to: version) }?.first?.pageOrder
+            }
+            return moves
+        }
+    }
+
     /// Efface l'archive d'une suppression à son échéance (rejouable). L'opération reste dans l'historique.
     public func purgeArchive(editId: String, at date: Date = Date()) throws {
         try writer.write { db in

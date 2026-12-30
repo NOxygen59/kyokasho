@@ -147,8 +147,10 @@ public struct StudyBook: Codable, Identifiable, Sendable {
     public var pages: [Int: String]
     /// Pages du document à la dernière lecture, lues ou non ; `nil` : pas noté.
     public var count: Int?
-    /// Version des pages du document (`layoutVersion`) que suivent les numéros de page ; `nil` : pas notée, ou celle d'un autre appareil.
-    public var edition: Int?
+    /// État des pages du document que suivent les numéros de page (`AppDatabase.PageMoves`) ; `nil` : pas noté, ou celui d'un autre appareil.
+    public var pageState: String?
+    /// Identifiant de chaque page retirée, sous son numéro négatif : remise, elle ne se confond pas avec une autre au même texte.
+    public internal(set) var removedIds: [Int: String]?
     /// Vrai : la dernière relecture n'avait pas toutes les pages du livre ; il sera relu en entier dès qu'elles y seront toutes.
     public internal(set) var isPartial: Bool?
     public var lessons: [StudyLesson]
@@ -235,18 +237,23 @@ public extension StudyBook {
 
     /// Le livre quand ses pages ont changé : ses leçons, ses phrases et ses mots suivent celles qui ont bougé. Ceux d'une page
     /// retirée restent : la base ne perd rien quand un document change.
-    /// `targets` : où est passée chaque ancienne page, d'après l'app elle-même ; `nil`, retirée. Sans lui (PDF remplacé, base venue
-    /// d'ailleurs), le texte des pages le dit au mieux.
+    /// `ids` : les identifiants que l'app donne aux pages, avant et maintenant, dans l'ordre. Sans eux (PDF remplacé, base venue
+    /// d'ailleurs), le texte des pages dit au mieux où elles sont passées.
     /// `count` : pages du document ; sans lui, une page pas encore lue n'est pas une page retirée.
-    func following(pages now: [Int: String], count: Int? = nil, targets: [Int?]? = nil) -> StudyBook {
-        let known = targets.map { targets in
-            Dictionary(uniqueKeysWithValues: Set(present.keys).union(contentPages).compactMap { page in targets.indices.contains(page) ? targets[page].map { (page, $0) } : nil })
-        } ?? alignment(with: now)
-        let kept = Set(known.values)
+    func following(pages now: [Int: String], count: Int? = nil, ids: (before: [String], now: [String])? = nil) -> StudyBook {
+        var known: [Int: Int] = [:]
+        if let ids {
+            let places = Dictionary(zip(ids.now, 0...), uniquingKeysWith: { first, _ in first })
+            for page in Set(pages.keys).union(contentPages) {
+                known[page] = (ids.before.indices.contains(page) ? ids.before[page] : removedIds?[page]).flatMap { places[$0] }
+            }
+        } else { known = alignment(with: now) }
+        let kept = Set(known.values), lost = pages.keys.filter { known[$0] == nil }.sorted()
         // Puis celles qui reviennent, ou qui ont changé de place.
         var found = known, free = Dictionary(grouping: now.keys.filter { !kept.contains($0) }.sorted()) { now[$0] ?? "" }
-        for page in pages.keys.sorted() where known[page] == nil {
-            if let text = pages[page], let place = free[text]?.first {
+        for page in lost {
+            // L'app sait où sont les siennes : une page ajoutée au même texte n'en remplace une que sans hésitation.
+            if let text = pages[page], let place = free[text]?.first, ids == nil || free[text]?.count == 1 && lost.filter({ pages[$0] == text }).count == 1 {
                 found[page] = place
                 free[text]?.removeFirst()
             }
@@ -258,6 +265,7 @@ public extension StudyBook {
         var gone = pages.filter { $0.key < 0 && found[$0.key] == nil }
         var waiting: [Int: String] = [:]
         for (page, new) in known where now[new] == nil { waiting[new] = pages[page] }
+        var goneIds = ids == nil ? nil : removedIds?.filter { gone[$0.key] != nil }
         func place(_ page: Int) -> Int {
             if let new = found[page] ?? marks[page] { return new }
             if page < 0 { return page }
@@ -265,9 +273,10 @@ public extension StudyBook {
             let before = ends.filter { $0.key < page }.max { $0.key < $1.key }, after = ends.filter { $0.key > page }.min { $0.key < $1.key }
             let isCut = before.map { before in after.map { $0.value - $0.key < before.value - before.key } ?? false } ?? false
             let near = known.min { (abs($0.key - page), $0.key) < (abs($1.key - page), $1.key) }, new = near.map { page + $0.value - $0.key } ?? page
-            guard targets != nil || isCut || new < 0 || new >= count ?? .max || taken.contains(new) else { return new }
+            guard ids != nil || isCut || new < 0 || new >= count ?? .max || taken.contains(new) else { return new }
             let mark = (gone.keys.min() ?? 0) - 1
             (gone[mark], marks[page]) = (pages[page] ?? "", mark)
+            if let ids, ids.before.indices.contains(page) { goneIds = (goneIds ?? [:]).merging([mark: ids.before[page]]) { id, _ in id } }
             return mark
         }
         var book = self
@@ -275,7 +284,7 @@ public extension StudyBook {
         book.sentences = sentences.map { var sentence = $0; sentence.page = place(sentence.page); return sentence }
         book.entries = entries.map { var entry = $0; entry.page = place(entry.page); return entry }
         book.pages = now.merging(gone) { page, _ in page }.merging(waiting) { page, _ in page }
-        book.count = count ?? self.count
+        (book.count, book.removedIds) = (count ?? self.count, goneIds)
         return book
     }
 
@@ -297,9 +306,9 @@ public extension StudyBook {
     /// Le livre après une relecture. Toutes ses pages sont là : la relecture le remplace. Sinon il reste tel quel, car le lecteur ne voit
     /// plus le titre d'une leçon dont la page est partie ; ce que donnent les pages jamais lues s'y ajoute.
     /// shortcut: une page corrigée après un retrait ne change plus ce qu'elle avait donné ; « Ma base » le corrige.
-    func renewed(by reading: StudyBook, targets: [Int?]? = nil) -> StudyBook {
+    func renewed(by reading: StudyBook, ids: (before: [String], now: [String])? = nil) -> StudyBook {
         let now = reading.present
-        var book = following(pages: now, count: reading.count, targets: targets)
+        var book = following(pages: now, count: reading.count, ids: ids)
         let read = reading.named(after: book), places = book.contentPages
         guard places.contains(where: { now[$0] == nil }) || read.lessons.isEmpty && !lessons.isEmpty else { return read }
         let known = Set(pages.values), fresh = Set(now.filter { !known.contains($0.value) && !places.contains($0.key) }.keys)

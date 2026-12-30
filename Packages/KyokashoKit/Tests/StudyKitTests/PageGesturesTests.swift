@@ -6,10 +6,10 @@ import XCTest
 final class PageGesturesTests: XCTestCase {
     private struct Page {
         let uid: Int, isTitle: Bool, lesson: Int, isBlank: Bool
-        var version = 0
-        /// Les pages blanches ont toutes le même texte.
-        var print: String { isBlank ? "blanche" : "page \(uid) \(version)" }
-        var texts: [String] { isBlank ? [] : ["\(uid) a \(version)", "\(uid) b \(version)"] }
+        var version = 0, isTwin = false
+        /// Les pages blanches ont toutes le même texte, les pages jumelles aussi.
+        var print: String { isBlank ? "blanche" : isTwin ? "jumelle \(version)" : "page \(uid) \(version)" }
+        var texts: [String] { isBlank ? [] : ["\(isTwin ? "?" : "\(uid)") a \(version)", "\(isTwin ? "?" : "\(uid)") b \(version)"] }
     }
 
     /// Ce que le lecteur de l'app tire du document : une page sans titre suit la leçon lue avant elle.
@@ -20,7 +20,7 @@ final class PageGesturesTests: XCTestCase {
             if page.isTitle { lessons.append(StudyLesson(id: "L\(page.uid)", number: 1, title: "L\(page.uid)", reading: "", page: position, meaning: "", forms: [], notes: [])) }
             guard let lesson = lessons.last?.id else { continue }
             for text in page.texts {
-                sentences.append(StudySentence(id: "\(lesson)#\(sentences.filter { $0.lesson == lesson }.count + 1)", lesson: lesson, page: position, ja: text, reading: "", translation: "", state: .sure))
+                sentences.append(StudySentence(id: "\(lesson)#\(sentences.filter { $0.lesson == lesson }.count + 1)", lesson: lesson, page: position, ja: text, reading: "", translation: "\(page.uid)", state: .sure))
             }
         }
         var book = StudyBook(id: "livre", title: "T", level: "N5", layout: lessons.isEmpty ? nil : "x", version: StudyBook.readerVersion, hasWords: true, pages: pages, lessons: lessons, sentences: sentences)
@@ -38,10 +38,10 @@ final class PageGesturesTests: XCTestCase {
 
         func check(_ book: StudyBook, _ full: [Page], _ document: [Page], _ unread: Set<Int>, isControlled: Bool, _ trail: String) {
             states += 1
-            let texts = book.sentences.map(\.ja), uids = Set(texts.map { Int($0.prefix(1))! })
+            let texts = book.sentences.map(\.ja), uids = Set(book.sentences.map { Int($0.translation)! })
             func fail(_ message: String) { failures[message, default: []].append(trail) }
             if !uids.isSuperset(of: known) { fail("phrase perdue") }
-            if Set(texts).count != texts.count { fail("phrase en double") }
+            if Set(book.sentences.map { "\($0.translation) \($0.ja)" }).count != texts.count { fail("phrase en double") }
             // Relue autrement à côté d'une page retirée, une leçon peut rester en deux versions, sous deux noms.
             let titles = Dictionary(book.lessons.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in fail("leçons au même nom"); return first })
             if Set(titles.values) != Set(full.filter(\.isTitle).map { "L\($0.uid)" }) { fail("leçon perdue ou en trop") }
@@ -51,29 +51,28 @@ final class PageGesturesTests: XCTestCase {
             let now = read(document, unread: unread)
             if now.layout != nil, !book.isCurrent(pages: now.pages, hasAnalyzer: true) { fail("livre inchangé à relire") }
             for sentence in book.sentences {
-                let uid = Int(sentence.ja.prefix(1))!
+                let uid = Int(sentence.translation)!
                 if titles[sentence.lesson] != "L\(full[uid].lesson)" { fail("mauvaise leçon") }
-                if sentence.page >= 0, sentence.page >= document.count || document[sentence.page].uid != uid { fail("mauvaise page") }
+                // Une page ajoutée au même texte peut remplacer celle qui est partie.
+                if sentence.page >= 0, sentence.page >= document.count || document[sentence.page].uid != uid && !document[sentence.page].texts.contains(sentence.ja) { fail("mauvaise page") }
+                if sentence.page < 0, isControlled, document.contains(where: { $0.uid == uid }) { fail("lien perdu") }
             }
         }
 
-        /// `track` : la page que désigne chaque numéro du livre ; `nil`, retirée depuis, même si elle est revenue. C'est ce que note l'app.
-        func go(_ book: StudyBook, _ track: [Int?], _ full: [Page], _ here: Set<Int>, _ unread: Set<Int>, _ left: Int, _ trail: String) {
+        /// `seen` : les pages du document au dernier passage par Étudier. L'app note leurs identifiants.
+        func go(_ book: StudyBook, _ seen: [Int], _ full: [Page], _ here: Set<Int>, _ unread: Set<Int>, _ left: Int, _ trail: String) {
             guard left > 0 else { return }
             func then(_ word: String, _ full: [Page], _ here: Set<Int>, _ unread: Set<Int>) {
                 let document = full.filter { here.contains($0.uid) }, now = read(document, unread: unread), trail = "\(trail), \(word)"
-                let track = track.map { $0.flatMap { here.contains($0) ? $0 : nil } }
-                var next = book, nextTrack = track
-                if !now.pages.isEmpty { // sans une page lue, l'app laisse le livre tel quel
-                    let targets = track.map { uid in document.firstIndex { $0.uid == uid } }, isMoved = track != document.map(\.uid)
-                    if book.control > 0 && !book.matches(now.pages) || isMoved && book.isCurrent(pages: now.pages, hasAnalyzer: true) {
-                        next = book.following(pages: now.pages, count: now.count, targets: targets)
-                    } else if !book.isCurrent(pages: now.pages, hasAnalyzer: true) { next = book.renewed(by: now, targets: targets) }
-                    nextTrack = document.map(\.uid)
-                    check(next, full, document, unread, isControlled: book.control > 0, trail)
-                }
-                go(next, nextTrack, full, here, unread, left - 1, trail)
-                if left > 1 { go(book, track, full, here, unread, left - 1, trail + " sans ouvrir Étudier") }
+                var next = book
+                let ids = (before: seen.map(String.init), now: document.map { "\($0.uid)" })
+                // Mêmes choix que `StudyLibrary.read`.
+                if book.control > 0 && !book.matches(now.pages) || ids.before != ids.now && (now.pages.isEmpty || book.isCurrent(pages: now.pages, hasAnalyzer: true)) {
+                    next = book.following(pages: now.pages, count: now.count, ids: ids)
+                } else if !now.pages.isEmpty, !book.isCurrent(pages: now.pages, hasAnalyzer: true) { next = book.renewed(by: now, ids: ids) }
+                check(next, full, document, unread, isControlled: book.control > 0, trail)
+                go(next, document.map(\.uid), full, here, unread, left - 1, trail)
+                if left > 1 { go(book, seen, full, here, unread, left - 1, trail + " sans ouvrir Étudier") }
             }
             for uid in 0..<size {
                 guard here.contains(uid) else { then("remettre \(uid)", full, here.union([uid]), unread); continue }
@@ -96,11 +95,13 @@ final class PageGesturesTests: XCTestCase {
             for later in [nil] + full.filter({ size == 4 && !$0.isTitle }).map({ Optional($0.uid) }) {
                 let here = Set(0..<size).subtracting([later].compactMap { $0 })
                 known = Set(full.filter { !$0.isBlank && here.contains($0.uid) }.map(\.uid))
-                for control in [0, 1] {
+                // Des pages au même texte ne se distinguent que dans un livre contrôlé : le lecteur de l'app n'en garde qu'une.
+                for (control, isTwin) in [(0, false), (1, false), (1, true)] {
+                    for index in full.indices where !full[index].isTitle { full[index].isTwin = isTwin }
                     var book = read(full.filter { here.contains($0.uid) }, unread: [])
                     book.control = control
                     let name = full.map { ($0.isTitle ? "titre" : $0.isBlank ? "blanche" : "suite") + (later == $0.uid ? " à venir" : "") }.joined(separator: ", ")
-                    go(book, full.map(\.uid).filter(here.contains), full, here, [], gestures, "[\(name)] \(control > 0 ? "contrôlé" : "lu par l'app")")
+                    go(book, full.map(\.uid).filter(here.contains), full, here, [], gestures, "[\(name)] \(isTwin ? "contrôlé, suites jumelles" : control > 0 ? "contrôlé" : "lu par l'app")")
                 }
             }
         }

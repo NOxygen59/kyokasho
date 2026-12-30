@@ -21,7 +21,7 @@ public struct StudyFolder: Sendable {
     private var exams: URL { root.appendingPathComponent("examens", isDirectory: true) }
     private func folder(_ id: String) -> URL { books.appendingPathComponent(id, isDirectory: true) }
 
-    private struct Cover: Codable { let id, title, level: String; let layout: String?; let version: Int; let hasWords: Bool; let control, count, edition: Int?; let isPartial: Bool? }
+    private struct Cover: Codable { let id, title, level: String; let layout: String?; let version: Int; let hasWords: Bool; let control, count: Int?; let isPartial: Bool?; let pageState: String?; let removedIds: [Int: String]? }
 
     private static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -52,7 +52,7 @@ public struct StudyFolder: Sendable {
                          sentences: try readLines(folder.appendingPathComponent("phrases.jsonl")), entries: cover.layout == VocabularyPages.name ? try optional { try readLines(folder.appendingPathComponent("mots.jsonl")) } ?? [] : [],
                          french: try french(id), control: cover.control ?? 0)
         // Le livre d'un document remplacé garde l'ancien identifiant jusqu'à sa première écriture : ses pages ne sont plus les mêmes.
-        (book.count, book.edition, book.isPartial) = (cover.count, cover.id == id ? cover.edition : nil, cover.isPartial)
+        (book.count, book.isPartial, book.removedIds, book.pageState) = (cover.count, cover.isPartial, cover.removedIds, cover.id == id ? cover.pageState : nil)
         guard book.sentences.allSatisfy(\.isWellFormed), Set(book.entries.map(\.id)).count == book.entries.count, Set(book.sentences.map(\.id)).count == book.sentences.count, Set(book.lessons.map(\.id)).count == book.lessons.count else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -89,7 +89,7 @@ public struct StudyFolder: Sendable {
         try write(lines(book.lessons), folder.appendingPathComponent("lecons.jsonl"))
         try write(lines(book.sentences), folder.appendingPathComponent("phrases.jsonl"))
         if book.isWordList { try write(lines(book.entries), folder.appendingPathComponent("mots.jsonl")) }
-        try write(Self.encoder.encode(Cover(id: book.id, title: book.title, level: book.level, layout: book.layout, version: book.version, hasWords: book.hasWords, control: book.control > 0 ? book.control : nil, count: book.count, edition: book.edition, isPartial: book.isPartial)),
+        try write(Self.encoder.encode(Cover(id: book.id, title: book.title, level: book.level, layout: book.layout, version: book.version, hasWords: book.hasWords, control: book.control > 0 ? book.control : nil, count: book.count, isPartial: book.isPartial, pageState: book.pageState, removedIds: book.removedIds)),
                   folder.appendingPathComponent("livre.json"))
         // Triés : le fichier ne change que si les choix changent.
         if choices != StudyChoices() { try write(Self.encoder.encode(Sorted(choices)), folder.appendingPathComponent("choix.json")) }
@@ -159,7 +159,7 @@ public struct StudyFolder: Sendable {
     private func joined(_ mine: Version, _ other: Version, _ correcting: Correcting, moving: Bool = false) -> Version {
         var book = other.book.control > mine.book.control ? other.book.following(pages: mine.book.present, count: mine.book.count)
             : moving && mine.book.control == 0 ? other.book.renewed(by: mine.book) : mine.book
-        (book.id, book.edition) = (mine.book.id, mine.book.edition)
+        (book.id, book.pageState) = (mine.book.id, mine.book.pageState)
         book.french = mine.book.french.merging(other.book.french) { _, new in new } // une base refaite sur le Mac apporte ses corrections
         var choices = mine.choices.following(mine.book, to: book)
         choices.merge(other.choices.following(other.book, to: book), isChecked: other.book.control > mine.book.control)
@@ -296,7 +296,7 @@ public struct StudyFolder: Sendable {
         let here = Set(try bookIds()), known = Set(try self.attempts().map(\.id))
         let books = try ids.map { id -> (version: Version, isRepair: Bool) in
             var theirs = (book: try other.book(id), choices: try other.choices(id))
-            theirs.book.edition = nil // celle du document sur l'autre appareil
+            theirs.book.pageState = nil // celui du document sur l'autre appareil
             if let mine = try intact(id) { return (joined(mine, theirs, correcting), false) }
             // Abîmé ici : son français suit le texte, il reste ; ses choix, eux, ne savent plus à quelles phrases ils vont.
             let kept = try remains(of: id)
@@ -376,7 +376,7 @@ public struct StudyFolder: Sendable {
     - `livres/<identifiant>/choix.json` : les choix faits à la main. `reserved` = phrases gardées pour l'examen, jamais montrées dans
       le cours ; `approved`, `rejected`, `corrected`.
     - `livres/<identifiant>/pages.json` : empreinte du texte de chaque page, pour ne relire que ce qui change. Numéro négatif : page retirée.
-      `edition` dans `livre.json` : version des pages du document sur cet appareil ; ne sert pas ailleurs.
+      `pageState` et `removedIds` dans `livre.json` : état des pages du document sur cet appareil ; ils ne servent pas ailleurs.
     - `livres/illisible.…/` et `suivi-illisible-….txt` : fichiers abîmés, gardés à côté. L'app ne les lit pas.
     - `suivi.json` et `examens/` : leçons vues, phrases déjà posées, examens passés.
 

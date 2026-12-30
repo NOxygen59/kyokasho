@@ -243,6 +243,41 @@ final class PageRestorationTests: XCTestCase {
         XCTAssertNil(try db.pageMapping(documentId: "d2", fromVersion: 0), "remplacement : chaîne rompue")
     }
 
+    /// « Ma base » suit les pages par leur identifiant : une page remise retrouve sa place, même retirée et remise d'un coup.
+    func testPageMovesNameEveryPageOfAPastState() throws {
+        func moves(since state: String?) throws -> AppDatabase.PageMoves { try XCTUnwrap(db.pageMoves(documentId: "d", since: state)) }
+        let first = try moves(since: nil)
+        XCTAssertNil(first.before)
+        XCTAssertEqual(first.now.count, 6)
+        XCTAssertEqual(try moves(since: first.state).before, first.now, "jamais modifié : les pages dans l'ordre")
+        try remove([1], id: "s1")
+        let one = try moves(since: first.state), original = try XCTUnwrap(one.before)
+        XCTAssertEqual(original.count, 6)
+        XCTAssertEqual(one.now, original.enumerated().filter { $0.offset != 1 }.map(\.element))
+        try remove([3], id: "s2")
+        try restore("s1", id: "r1")
+        let back = try moves(since: first.state)
+        XCTAssertEqual([back.before, try moves(since: one.state).before], [original, one.now])
+        XCTAssertEqual(back.now, original.enumerated().filter { $0.offset != 4 }.map(\.element))
+        XCTAssertEqual(try moves(since: back.state).before, back.now)
+        XCTAssertEqual(Set([first, one, back].map(\.state)).count, 3)
+        // Le même PDF effacé puis réimporté repart de zéro : l'ancien état n'est plus le sien, même au même nombre d'opérations.
+        try db.deleteDocument(id: "d")
+        XCTAssertNil(try db.pageMoves(documentId: "d"))
+        try setUpAgain()
+        XCTAssertNil(try moves(since: one.state).before)
+        try remove([2], id: "s3")
+        XCTAssertNotEqual(try moves(since: nil).state, one.state)
+        XCTAssertNil(try moves(since: one.state).before)
+        // Remplacé par un autre PDF : la chaîne est rompue.
+        let last = try moves(since: nil).state
+        try db.writer.write { try $0.execute(sql: "UPDATE document SET layoutVersion = layoutVersion + 1; DELETE FROM pageIdentity") }
+        XCTAssertNil(try moves(since: last).before)
+        XCTAssertNotEqual(try moves(since: nil).state, last)
+    }
+
+    private func setUpAgain() throws { try db.save(LibraryDocument(id: "d", title: "Test", originalFileName: "t.pdf", pageCount: 6, fileSize: 1)) }
+
     func testPrintedNumbersAndManualPageOne() throws {
         XCTAssertNil(try db.printedNumbers()["d"])
         try remove([3], id: "s1")
