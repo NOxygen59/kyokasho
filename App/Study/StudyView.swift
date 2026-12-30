@@ -25,6 +25,7 @@ struct StudyView: View {
     @AppStorage("study.status") private var status = StudyFilter.Status.all
     @AppStorage("study.order") private var order = StudyFilter.Order.book
     @AppStorage("study.inBooks") private var isInBooks = false
+    @AppStorage("study.writing") private var writing = WritingPlace.folded
     @State private var query = ""
     @FocusState private var isTyping: Bool
     @Environment(\.dismiss) private var dismiss
@@ -61,8 +62,22 @@ struct StudyView: View {
             header
             HStack(alignment: .top, spacing: Atelier.gap) {
                 list.frame(width: 330)
-                panel
+                panel.overlay(alignment: .bottomTrailing) {
+                    // Une leçon n'a pas de coin où déplier la zone : elle s'ouvre tout de suite en fenêtre.
+                    if !hasCorner, writing != .window {
+                        NewLayoutRoundButton(icon: WritingPlace.icon, label: WritingPlace.label) { writing = .window }.padding(16)
+                    }
+                }
             }
+        }
+        // Au-dessus de la fiche, pas dedans : l'identité de la fiche change à chaque page, et ce qui est écrit partirait avec.
+        .overlay { GeometryReader { geo in if writing == .window { WritingWindow(place: $writing, fingerDraws: app.drawWithFinger, area: geo.size) } } }
+    }
+
+    private var hasCorner: Bool {
+        switch place {
+        case .word, .kanji: return true
+        default: return false
         }
     }
 
@@ -123,6 +138,8 @@ struct StudyView: View {
                 }
             }
             .padding(20)
+            // Les dernières lignes remontent au-dessus du bouton.
+            .padding(.bottom, hasCorner ? 0 : 52)
         }
         .id(place).atelierPanel()
         .task(id: place) { library.shown(place) }.onDisappear { library.hidden(place) }

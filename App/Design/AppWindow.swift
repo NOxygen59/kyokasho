@@ -17,6 +17,8 @@ struct AppWindow<Content: View>: View {
     let minimum: CGSize
     /// Sous cette largeur, la fenêtre prend toute la place : flottante, elle ne laisserait rien voir derrière elle.
     let narrowBelow: CGFloat
+    /// Place de la première ouverture ; `nil` : au milieu.
+    let start: CGPoint?
     /// Vrai : quitte le plein écran (il faut toucher ce qu'il y a derrière).
     let leavesFull: Bool
     /// En-tête touché ou déplacé : la fenêtre passe devant l'autre.
@@ -36,7 +38,7 @@ struct AppWindow<Content: View>: View {
 
     /// `key` : préfixe des réglages où la position et la taille sont retenues.
     init(key: String, title: String, area: CGSize, initial: CGSize,
-         minimum: CGSize = CGSize(width: Atelier.panelWidth, height: 320), narrowBelow: CGFloat = 720,
+         minimum: CGSize = CGSize(width: Atelier.panelWidth, height: 320), narrowBelow: CGFloat = 720, start: CGPoint? = nil,
          leavesFull: Bool = false, onFront: @escaping () -> Void = {}, onClose: @escaping () -> Void,
          @ViewBuilder content: @escaping () -> Content) {
         self.title = title
@@ -44,6 +46,7 @@ struct AppWindow<Content: View>: View {
         self.initial = initial
         self.minimum = minimum
         self.narrowBelow = narrowBelow
+        self.start = start
         self.leavesFull = leavesFull
         self.onFront = onFront
         self.onClose = onClose
@@ -58,7 +61,7 @@ struct AppWindow<Content: View>: View {
     var body: some View {
         let narrow = area.width < narrowBelow
         let floating = !full && !narrow
-        let base = FloatingPanelGeometry.opening(origin: x < 0 ? nil : CGPoint(x: x, y: y),
+        let base = FloatingPanelGeometry.opening(origin: x < 0 ? start : CGPoint(x: x, y: y),
                                                  size: width < 0 ? nil : CGSize(width: width, height: height),
                                                  initial: initial, area: area, minimum: minimum)
         let resized = FloatingPanelGeometry.resized(base, by: resize, area: area, minimum: minimum)

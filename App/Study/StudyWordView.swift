@@ -20,6 +20,7 @@ struct StudyWordView: StudyPage {
     @EnvironmentObject private var review: ReviewModel
     @ObservedObject private var library = StudyLibrary.shared
     @ObservedObject private var words = StudyWords.shared
+    @AppStorage("study.writing") private var writing = WritingPlace.folded
     @State private var looking: StudyLookup.Word?
     @State private var busy = false
     @State private var error: String?
@@ -45,8 +46,8 @@ struct StudyWordView: StudyPage {
     @ViewBuilder private func word(_ base: String) -> some View {
         let place = library.word(base), known = words.words[base], reading = known?.reading ?? place?.reading ?? ""
         let meaning = known?.meaning ?? place?.meaning ?? "", accents = dictionary.downsteps(base, reading)
-        VStack(spacing: 6) {
-            FuriganaWord(base, reading, size: 54, within: 480, dictionary, showsParticle: true)
+        writable {
+            FuriganaWord(base, reading, size: 54, within: writing == .corner ? 340 : 480, dictionary, showsParticle: true)
                 .appContextMenu { Button { UIPasteboard.general.string = base } label: { Label("Copier", systemImage: "doc.on.doc") } }
             Text(verbatim: meaning).font(Atelier.font(20)).foregroundStyle(Atelier.textPrimary).multilineTextAlignment(.center)
             if !accents.isEmpty { Text(verbatim: intonation(reading.isEmpty ? base : reading, accents[0])).font(Atelier.font(13)).foregroundStyle(Atelier.textTertiary).multilineTextAlignment(.center) }
@@ -57,7 +58,6 @@ struct StudyWordView: StudyPage {
                 }
             }
         }
-        .frame(maxWidth: .infinity)
         let characters = StudyLibrary.characters([base])
         if !characters.isEmpty {
             section(String(localized: "Ses kanjis")) {
@@ -120,12 +120,19 @@ struct StudyWordView: StudyPage {
     }
 
     private func head(_ title: String, size: CGFloat, _ reading: String, _ meaning: String) -> some View {
-        VStack(spacing: 6) {
-            Text(verbatim: reading).font(.custom("HiraMinProN-W3", size: 19)).foregroundStyle(Atelier.textSecondary)
+        writable {
+            Text(verbatim: reading).font(.custom("HiraMinProN-W3", size: 19)).foregroundStyle(Atelier.textSecondary).multilineTextAlignment(.center)
             Text(verbatim: title).font(.custom("HiraMinProN-W6", size: size)).foregroundStyle(Atelier.textPrimary).textSelection(.enabled)
             Text(verbatim: meaning).font(Atelier.font(20)).foregroundStyle(Atelier.textPrimary).multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity)
+    }
+
+    /// Le haut de la page et la zone pour écrire, côte à côte : elle ne cache rien.
+    @ViewBuilder private func writable<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        let head = VStack(spacing: 6, content: content).frame(maxWidth: .infinity), corner = WritingCorner(place: $writing, page: "\(subject)", fingerDraws: app.drawWithFinger)
+        if writing == .corner { HStack(alignment: .top, spacing: 12) { head; corner } } else {
+            head.padding(.horizontal, WritingPlace.buttonSize + 12).overlay(alignment: .topTrailing) { corner }
+        }
     }
 
     @ViewBuilder private func lessons(_ items: [StudyItem]) -> some View {
