@@ -29,6 +29,7 @@ struct StudyView: View {
     @State private var query = ""
     @FocusState private var isTyping: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     /// Réviser, ou aller voir une page : l'accueil s'en charge une fois cet écran fermé.
     let onReview: (_ grammarOnly: Bool) -> Void
     let onOpenPage: (_ book: String, _ page: Int) -> Void
@@ -49,6 +50,12 @@ struct StudyView: View {
         .task(id: MorphologyService.shared.state == .ready) {
             await library.refresh(app)
             await grammar.readBooks(app)
+        }
+        .task(id: scenePhase) {
+            // Même seuil que la lecture : ouvert puis refermé, Étudier ne fait pas un jour de série.
+            guard scenePhase == .active else { return }
+            try? await Task.sleep(nanoseconds: UInt64(ReadingSessionLog.minSeconds) * 1_000_000_000)
+            if !Task.isCancelled { ReadingTimeTracker.shared.studied() }
         }
         .task(id: "\(StudyWords.key(dictionary))|\(library.shelf.revision)") {
             await words.load(GrammarBook.levels.compactMap { library.shelf.index[$0] }, dictionary)

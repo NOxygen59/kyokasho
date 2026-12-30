@@ -15,9 +15,12 @@ import SwiftUI
 final class ReadingTimeTracker: ObservableObject {
     static let shared = ReadingTimeTracker()
     static let sessionsKey = "stats.v2.readingSessions"
+    static let studyDaysKey = "stats.v2.studyDays"
 
     @Published private(set) var clock: ReadingClock
     private(set) var log: ReadingSessionLog
+    /// Un moment par jour passé dans Étudier ou à réviser : ces jours comptent dans la série (demande de NOxygen59, 30/12/2026).
+    @Published private(set) var studyDays = UserDefaults.standard.array(forKey: studyDaysKey) as? [Date] ?? []
     /// Document à l'écran, `nil` lecteur fermé.
     private var documentId: String?
     /// Document de la séance en cours (gardé jusqu'à son arrêt, même si `documentId` est déjà remis à `nil`).
@@ -62,6 +65,14 @@ final class ReadingTimeTracker: ObservableObject {
     func wordLookedUp() {
         guard clock.startedAt != nil else { return }
         sessionLookups += 1
+    }
+
+    /// Étudier, un examen ou une carte révisée : le jour compte dans la série, sans temps de lecture.
+    func studied() {
+        let now = Date()
+        guard !studyDays.contains(where: { Calendar.current.isDate($0, inSameDayAs: now) }) else { return }
+        studyDays.append(now)
+        UserDefaults.standard.set(studyDays, forKey: Self.studyDaysKey)
     }
 
     /// Temps par espace à cet instant, séance en cours comprise. `documents` : toute la bibliothèque, corbeille comprise.

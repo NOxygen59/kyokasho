@@ -42,17 +42,18 @@ public struct ReadingStats: Equatable, Sendable {
     public private(set) var weekdays = [TimeInterval](repeating: 0, count: 7)
     /// Les plus lus d'abord. Identifiant vide : documents effacés, regroupés.
     public private(set) var documents: [DocumentTime] = []
-    /// Jours consécutifs lus jusqu'à aujourd'hui, ou jusqu'à hier si rien n'a encore été lu aujourd'hui.
+    /// Jours consécutifs lus ou étudiés jusqu'à aujourd'hui, ou jusqu'à hier si rien n'a encore été fait aujourd'hui.
     public private(set) var currentStreak = 0
     public private(set) var bestStreak = 0
 
     public var averagePerActiveDay: TimeInterval { activeDays > 0 ? total / Double(activeDays) : 0 }
     public var averageSession: TimeInterval { sessionCount > 0 ? total / Double(sessionCount) : 0 }
 
-    public init(sessions: [ReadingSession], period: Period, filter: Filter = .everything,
+    /// `studyDays` : moments passés dans Étudier ou à réviser. Ils comptent dans la série seulement, et pas dans celle des mangas.
+    public init(sessions: [ReadingSession], studyDays: [Date] = [], period: Period, filter: Filter = .everything,
                 now: Date = Date(), calendar: Calendar = .current) {
         let kept = sessions.filter { Self.matches($0, filter) }
-        computeStreaks(kept, now: now, calendar: calendar)
+        computeStreaks(kept.map(\.start) + (filter == .manga ? [] : studyDays), now: now, calendar: calendar)
         let today = calendar.startOfDay(for: now)
         let firstDay: Date
         switch period {
@@ -120,8 +121,8 @@ public struct ReadingStats: Equatable, Sendable {
         }
     }
 
-    private mutating func computeStreaks(_ sessions: [ReadingSession], now: Date, calendar: Calendar) {
-        let days = Set(sessions.map { calendar.startOfDay(for: $0.start) })
+    private mutating func computeStreaks(_ moments: [Date], now: Date, calendar: Calendar) {
+        let days = Set(moments.map { calendar.startOfDay(for: $0) })
         var run = 0
         var previous: Date?
         for day in days.sorted() {

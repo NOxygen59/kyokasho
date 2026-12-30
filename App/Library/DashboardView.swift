@@ -107,7 +107,7 @@ struct DashboardView: View {
 
     @ViewBuilder
     private func readingSection(wide: Bool) -> some View {
-        let stats = ReadingStats(sessions: readingTime.log.sessions, period: period, filter: filter)
+        let stats = ReadingStats(sessions: readingTime.log.sessions, studyDays: readingTime.studyDays, period: period, filter: filter)
         let retired = readingTime.log.retired
         let archived = filter == .everything ? retired.total : filter == .manga ? retired.manga : retired.total - retired.manga
         VStack(alignment: .leading, spacing: Self.gap) {

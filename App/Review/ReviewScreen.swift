@@ -323,6 +323,7 @@ struct ReviewScreen: View {
                                                  duration: duration)
             if let id = saved.id { undoStack.append(Undo(before: card, logId: id, grade: grade)) }
             reviewed += 1
+            ReadingTimeTracker.shared.studied()
             if grade == .again { again += 1 }
             advance(excluding: card.id)
         } catch {

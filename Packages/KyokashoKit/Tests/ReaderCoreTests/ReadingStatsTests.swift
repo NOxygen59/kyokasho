@@ -50,6 +50,20 @@ final class ReadingStatsTests: XCTestCase {
         XCTAssertEqual(result.hours[8], 300)
     }
 
+    /// Demande du 30/12/2026 : un jour passé dans Étudier ou à réviser compte dans la série, sans compter comme de la lecture.
+    func testStudyDaysKeepTheStreak() {
+        let read = [session(date(10), 600), session(date(8), 600)], studied = [date(9, 23), date(9, 8), date(7)]
+        func result(_ filter: ReadingStats.Filter) -> ReadingStats {
+            ReadingStats(sessions: read, studyDays: studied, period: .week, filter: filter, now: date(10, 20), calendar: calendar)
+        }
+        XCTAssertEqual(result(.study).currentStreak, 4)
+        XCTAssertEqual(result(.everything).bestStreak, 4)
+        XCTAssertEqual(result(.study).activeDays, 2)
+        XCTAssertEqual(result(.study).total, 1200)
+        XCTAssertEqual(result(.manga).currentStreak, 0, "la série des mangas reste celle des mangas")
+        XCTAssertEqual(stats(read).currentStreak, 1)
+    }
+
     /// Accueil et tableau de bord partagent ce calcul : une séance qui passe minuit se partage entre les deux jours.
     func testTimeOfADayIsCutAtMidnight() {
         let late = session(date(9, 23).addingTimeInterval(50 * 60), 40 * 60), manga = session(date(10, 8), 300, "m", scope: .manga)

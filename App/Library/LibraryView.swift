@@ -847,7 +847,7 @@ struct LibraryView: View {
     /// calculs que le tableau de bord, `ReadingStats` sur 7 jours, espace affiché), puis le total d'avant.
     private var statsCardContent: some View {
         let now = Date()
-        let stats = ReadingStats(sessions: readingTime.log.sessions, period: .week, filter: readingFilter)
+        let stats = ReadingStats(sessions: readingTime.log.sessions, studyDays: readingTime.studyDays, period: .week, filter: readingFilter)
         let today = readToday(at: now)
         let time = readingTime.breakdown(documents: model.documents + model.trashedDocuments, at: now)
         return VStack(alignment: .leading, spacing: 8) {
