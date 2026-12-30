@@ -242,13 +242,15 @@ public extension StudyBook {
     /// `count` : pages du document ; sans lui, une page pas encore lue n'est pas une page retirée.
     func following(pages now: [Int: String], count: Int? = nil, ids: (before: [String], now: [String])? = nil) -> StudyBook {
         func id(_ page: Int) -> String? { ids.flatMap { $0.before.indices.contains(page) ? $0.before[page] : removedIds?[page] } }
-        var known: [Int: Int] = [:]
+        var known: [Int: Int] = [:], settled: Set<Int> = []
         if let ids {
             let places = Dictionary(zip(ids.now, 0...), uniquingKeysWith: { first, _ in first })
             for page in Set(pages.keys).union(contentPages) { known[page] = id(page).flatMap { places[$0] } }
+            // Déjà là la dernière fois, même jamais lue : ce n'est pas une page qui revient.
+            settled = Set(ids.before.compactMap { places[$0] })
         } else { known = alignment(with: now) }
         // Puis celles qui reviennent, ou qui ont changé de place ; une page dont l'identifiant est connu ne se retrouve que par lui.
-        let kept = Set(known.values), lost = pages.keys.filter { known[$0] == nil && id($0) == nil }.sorted()
+        let kept = settled.union(known.values), lost = pages.keys.filter { known[$0] == nil && id($0) == nil }.sorted()
         var found = known, free = Dictionary(grouping: now.keys.filter { !kept.contains($0) }.sorted()) { now[$0] ?? "" }
         for page in lost {
             // Avec les identifiants, la place d'une page partie avant eux ne se devine que sans hésitation.

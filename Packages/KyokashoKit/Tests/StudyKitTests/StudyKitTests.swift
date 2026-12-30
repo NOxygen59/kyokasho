@@ -728,9 +728,10 @@ final class StudyKitTests: XCTestCase {
             XCTAssertEqual(other.removedIds, [-1: "B"])
             XCTAssertEqual(other.following(pages: [2: "c", 3: "b", 1: "b"], ids: (["A", "C", "D"], ["A", "B", "C", "D"])).sentences.map(\.page), [2, 2, 1])
         }
-        // Partie avant que l'app ne note les identifiants : son texte la retrouve, sauf s'il en désigne deux.
+        // Partie avant que l'app ne note les identifiants : son texte la retrouve, sauf s'il en désigne deux, ou une page déjà là.
         var older = turned
         older.removedIds = nil
+        XCTAssertEqual(older.following(pages: [1: "c", 2: "b"], ids: (["A", "C", "D"], ["A", "C", "D"])).sentences.map(\.page), [1, 1, -1])
         XCTAssertEqual(older.following(pages: [2: "c", 1: "b"], ids: (["A", "C"], ["A", "B", "C"])).sentences.map(\.page), [2, 2, 1])
         XCTAssertEqual(older.following(pages: [2: "c", 1: "b", 3: "b"], ids: (["A", "C"], ["A", "B", "C", "D"])).sentences.map(\.page), [2, 2, -1])
         // Une page sans empreinte garde aussi ses phrases à leur place.
