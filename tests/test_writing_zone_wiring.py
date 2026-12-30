@@ -30,6 +30,7 @@ class WritingZoneTests(unittest.TestCase):
         zone = (APP / "Study/WritingZone.swift").read_text()
         self.assertIn("fingerDraws ? .anyInput : .pencilOnly", zone)
         self.assertIn("require(toFail: drawingGestureRecognizer)", zone, "le défilement de la page prenait le trait")
+        self.assertIn(".padding([.bottom, .trailing], 28)", zone, "la poignée de la fenêtre prenait les traits du coin")
         self.assertNotIn("dataRepresentation", zone)
         self.assertNotIn(".monoline", zone, "réservé à iOS 17")
 

@@ -95,7 +95,8 @@ struct WritingWindow: View {
                 WritingEraser()
                 WritingSheet(page: nil, fingerDraws: fingerDraws)
             }
-            .padding(10)
+            // La poignée d'agrandissement de la fenêtre mord sur son coin : un trait commencé là la redimensionnait.
+            .padding([.top, .leading], 10).padding([.bottom, .trailing], 28)
         }
     }
 }
