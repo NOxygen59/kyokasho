@@ -721,11 +721,18 @@ final class StudyKitTests: XCTestCase {
         XCTAssertEqual(turned.sentences.map(\.page), [1, 1, -1])
         XCTAssertEqual(turned.pages, [0: "a", 1: "c", -1: "b"])
         XCTAssertEqual(turned.removedIds, [-1: "B"])
-        // Une page ajoutée au texte de la page partie la remplace ; deux, on ne sait plus laquelle.
-        XCTAssertEqual(turned.following(pages: [1: "c", 2: "b"], ids: (["A", "C"], ["A", "C", "D"])).sentences.map(\.page), [1, 1, 2])
-        let doubled = turned.following(pages: [1: "c", 2: "b", 3: "b"], ids: (["A", "C"], ["A", "C", "D", "E"]))
-        XCTAssertEqual(doubled.sentences.map(\.page), [1, 1, -1])
-        XCTAssertEqual(doubled.removedIds, [-1: "B"])
+        // Une autre page au même texte, ajoutée ou lue seulement maintenant, n'est pas la page partie : seule la vraie la reprend.
+        for ids in [(["A", "C"], ["A", "C", "D"]), (["A", "C", "D"], ["A", "C", "D"])] {
+            let other = turned.following(pages: [1: "c", 2: "b"], ids: ids)
+            XCTAssertEqual(other.sentences.map(\.page), [1, 1, -1])
+            XCTAssertEqual(other.removedIds, [-1: "B"])
+            XCTAssertEqual(other.following(pages: [2: "c", 3: "b", 1: "b"], ids: (["A", "C", "D"], ["A", "B", "C", "D"])).sentences.map(\.page), [2, 2, 1])
+        }
+        // Partie avant que l'app ne note les identifiants : son texte la retrouve, sauf s'il en désigne deux.
+        var older = turned
+        older.removedIds = nil
+        XCTAssertEqual(older.following(pages: [2: "c", 1: "b"], ids: (["A", "C"], ["A", "B", "C"])).sentences.map(\.page), [2, 2, 1])
+        XCTAssertEqual(older.following(pages: [2: "c", 1: "b", 3: "b"], ids: (["A", "C"], ["A", "B", "C", "D"])).sentences.map(\.page), [2, 2, -1])
         // Une page sans empreinte garde aussi ses phrases à leur place.
         var bare = long
         bare.pages[2] = nil

@@ -53,8 +53,7 @@ final class PageGesturesTests: XCTestCase {
             for sentence in book.sentences {
                 let uid = Int(sentence.translation)!
                 if titles[sentence.lesson] != "L\(full[uid].lesson)" { fail("mauvaise leçon") }
-                // Une page ajoutée au même texte peut remplacer celle qui est partie.
-                if sentence.page >= 0, sentence.page >= document.count || document[sentence.page].uid != uid && !document[sentence.page].texts.contains(sentence.ja) { fail("mauvaise page") }
+                if sentence.page >= 0, sentence.page >= document.count || document[sentence.page].uid != uid { fail("mauvaise page") }
                 if sentence.page < 0, isControlled, document.contains(where: { $0.uid == uid }) { fail("lien perdu") }
             }
         }

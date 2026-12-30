@@ -241,18 +241,17 @@ public extension StudyBook {
     /// d'ailleurs), le texte des pages dit au mieux où elles sont passées.
     /// `count` : pages du document ; sans lui, une page pas encore lue n'est pas une page retirée.
     func following(pages now: [Int: String], count: Int? = nil, ids: (before: [String], now: [String])? = nil) -> StudyBook {
+        func id(_ page: Int) -> String? { ids.flatMap { $0.before.indices.contains(page) ? $0.before[page] : removedIds?[page] } }
         var known: [Int: Int] = [:]
         if let ids {
             let places = Dictionary(zip(ids.now, 0...), uniquingKeysWith: { first, _ in first })
-            for page in Set(pages.keys).union(contentPages) {
-                known[page] = (ids.before.indices.contains(page) ? ids.before[page] : removedIds?[page]).flatMap { places[$0] }
-            }
+            for page in Set(pages.keys).union(contentPages) { known[page] = id(page).flatMap { places[$0] } }
         } else { known = alignment(with: now) }
-        let kept = Set(known.values), lost = pages.keys.filter { known[$0] == nil }.sorted()
-        // Puis celles qui reviennent, ou qui ont changé de place.
+        // Puis celles qui reviennent, ou qui ont changé de place ; une page dont l'identifiant est connu ne se retrouve que par lui.
+        let kept = Set(known.values), lost = pages.keys.filter { known[$0] == nil && id($0) == nil }.sorted()
         var found = known, free = Dictionary(grouping: now.keys.filter { !kept.contains($0) }.sorted()) { now[$0] ?? "" }
         for page in lost {
-            // L'app sait où sont les siennes : une page ajoutée au même texte n'en remplace une que sans hésitation.
+            // Avec les identifiants, la place d'une page partie avant eux ne se devine que sans hésitation.
             if let text = pages[page], let place = free[text]?.first, ids == nil || free[text]?.count == 1 && lost.filter({ pages[$0] == text }).count == 1 {
                 found[page] = place
                 free[text]?.removeFirst()
@@ -276,7 +275,7 @@ public extension StudyBook {
             guard ids != nil || isCut || new < 0 || new >= count ?? .max || taken.contains(new) else { return new }
             let mark = (gone.keys.min() ?? 0) - 1
             (gone[mark], marks[page]) = (pages[page] ?? "", mark)
-            if let ids, ids.before.indices.contains(page) { goneIds = (goneIds ?? [:]).merging([mark: ids.before[page]]) { id, _ in id } }
+            if let id = id(page) { goneIds = (goneIds ?? [:]).merging([mark: id]) { id, _ in id } }
             return mark
         }
         var book = self

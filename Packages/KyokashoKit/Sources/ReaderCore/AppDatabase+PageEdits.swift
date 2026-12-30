@@ -325,15 +325,18 @@ extension AppDatabase {
         try writer.read { db in
             guard let row = try Row.fetchOne(db, sql: "SELECT pageCount, layoutVersion FROM document WHERE id = ?", arguments: [documentId]) else { return nil }
             let version: Int = row["layoutVersion"], count: Int = row["pageCount"]
-            let last = try String.fetchOne(db, sql: "SELECT id FROM pageEdit WHERE documentId = ? AND versionAfter = ?", arguments: [documentId, version])
+            func name(_ version: Int) throws -> String {
+                try String.fetchOne(db, sql: "SELECT id FROM pageEdit WHERE documentId = ? AND versionAfter = ?", arguments: [documentId, version]) ?? "v\(version)"
+            }
             var now = try PageIdentity.filter(Column("documentId") == documentId).order(Column("position")).fetchAll(db).map(\.pageId)
             // Aucune opération depuis l'import : les pages n'ont pas encore d'identifiant.
             if now.isEmpty { now = (0..<count).map(String.init) }
-            var moves = PageMoves(state: last ?? "v\(version)", before: nil, now: now)
+            var moves = PageMoves(state: try name(version), before: nil, now: now)
             if state == moves.state { moves.before = now } else if let state {
                 let from = try state.hasPrefix("v") ? Int(state.dropFirst())
                     : Int.fetchOne(db, sql: "SELECT versionAfter FROM pageEdit WHERE documentId = ? AND id = ?", arguments: [documentId, state])
-                moves.before = try from.flatMap { try Self.chain(db, documentId: documentId, from: $0, to: version) }?.first?.pageOrder
+                // Le même numéro de version peut venir d'un autre historique.
+                if let from, try name(from) == state { moves.before = try Self.chain(db, documentId: documentId, from: from, to: version)?.first?.pageOrder }
             }
             return moves
         }

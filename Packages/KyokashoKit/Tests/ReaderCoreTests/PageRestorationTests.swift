@@ -273,7 +273,13 @@ final class PageRestorationTests: XCTestCase {
         let last = try moves(since: nil).state
         try db.writer.write { try $0.execute(sql: "UPDATE document SET layoutVersion = layoutVersion + 1; DELETE FROM pageIdentity") }
         XCTAssertNil(try moves(since: last).before)
-        XCTAssertNotEqual(try moves(since: nil).state, last)
+        let replaced = try moves(since: nil).state
+        XCTAssertEqual(replaced, "v2")
+        // Ce PDF-là effacé puis réimporté : une opération finit à la version du remplacement, qui n'en avait pas.
+        try db.deleteDocument(id: "d")
+        try setUpAgain()
+        for id in ["s4", "s5", "s6"] { try remove([0], id: id) }
+        XCTAssertNil(try moves(since: replaced).before)
     }
 
     private func setUpAgain() throws { try db.save(LibraryDocument(id: "d", title: "Test", originalFileName: "t.pdf", pageCount: 6, fileSize: 1)) }
