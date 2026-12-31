@@ -94,16 +94,18 @@ public struct CardSentence: Equatable, Sendable {
     }
 
     /// La phrase peut servir à demander la lecture : le mot y est, en kanjis, entier, et rien ne donne la réponse. Au doute, la carte montre le mot seul.
-    public func asksReading(_ reading: String) -> Bool {
+    public func asksReading(of word: String, _ reading: String) -> Bool {
         let chars = Array(text)
-        guard let mark, hasKanji(String(chars[mark])) else { return false }
-        func isKanji(_ index: Int) -> Bool { chars.indices.contains(index) && hasKanji(String(chars[index])) }
-        // 出来る, 目立つ, 人々 : le mot fait peut-être partie d'un autre, qui se lit autrement.
-        if isKanji(mark.lowerBound), isKanji(mark.lowerBound - 1) { return false }
-        if isKanji(mark.upperBound - 1), isKanji(mark.upperBound) { return false }
-        // Une lecture courte (き) est partout dans une phrase : elle ne compte qu'entre parenthèses.
+        func isKanji(_ character: Character) -> Bool { hasKanji(String(character)) }
+        // La conjugaison garde les kanjis. Sinon le gras désigne un autre mot, celui d'avant une correction de la carte.
+        guard let mark, hasKanji(word), chars[mark].filter(isKanji) == word.filter(isKanji) else { return false }
+        // 出来る, 目立つ, 3人, 人々 : le mot fait peut-être partie d'un autre, qui se lit autrement.
+        if isKanji(chars[mark.lowerBound]), let before = chars[..<mark.lowerBound].last, isKanji(before) || before.isNumber { return false }
+        if isKanji(chars[mark.upperBound - 1]), let after = chars[mark.upperBound...].first, isKanji(after) { return false }
+        // Une lecture courte (き) est partout dans une phrase : elle ne compte que seule entre deux signes.
         func kana(_ text: String) -> String { text.applyingTransform(.hiraganaToKatakana, reverse: false) ?? text }
-        if reading.count > 2, kana(text).contains(kana(reading)) { return false }
+        let given = NSRegularExpression.escapedPattern(for: kana(reading))
+        if kana(text).range(of: reading.count > 2 ? given : "(?<!\\p{L})\(given)(?!\\p{L})", options: .regularExpression) != nil { return false }
         return text.range(of: "\\p{Han}\\p{Hiragana}*\\s*[(（\\[［〔《〈【{｛][^)）\\]］〕》〉】}｝]*[\\p{Hiragana}\\p{Katakana}]", options: .regularExpression) == nil
     }
 
