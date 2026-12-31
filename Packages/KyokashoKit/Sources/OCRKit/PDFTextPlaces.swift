@@ -14,7 +14,7 @@ public extension PDFPage {
 public final class PDFTextPlaces {
     /// Tel que PDFKit le rend : à passer par `TwinKanji.plain` avant de le lire.
     public let text: NSString
-    private let page: PDFPage
+    public let page: PDFPage
     private lazy var signs: [(location: Int, rect: CGRect)] = {
         var signs: [(Int, CGRect)] = [], i = 0
         while i < text.length {

@@ -873,7 +873,7 @@ final class ReaderController: NSObject, ObservableObject {
         // 1. Texte intégré du PDF (lu une fois par page, gardé pour le survol).
         let places: PDFTextPlaces
         let pageHasText: Bool
-        if let cached = pageStringCache, cached.index == index {
+        if let cached = pageStringCache, cached.index == index, cached.places.page === page {
             places = cached.places
             pageHasText = cached.hasText
         } else {

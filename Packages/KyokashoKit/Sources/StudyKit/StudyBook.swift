@@ -225,12 +225,16 @@ public struct StudyChoices: Codable, Equatable, Sendable {
         }
         // La liste de l'ancien livre a été coupée : le texte d'une correction dit encore laquelle c'était. Sinon le numéro ne vaut que pour la
         // même lecture, ou tant qu'aucune autre phrase ne le porte.
-        let isSameReading = old.version == new.version && old.control == new.control && old.pages == new.pages, lost = missing(in: old)
+        let lost = missing(in: old)
+        var numbered: Set<String> = []
         for id in lost {
             let known = [corrected[id]?.original, corrected[id]?.ja].compactMap { $0 }, text = now[id]?.ja
             if let text, known.contains(text) { continue }
-            if let twins = known.lazy.compactMap({ texts[$0] }).first, twins.count == 1 { renamed[id] = twins[0].id } else if text != nil, !isSameReading { changed.insert(id) }
+            if let twins = known.lazy.compactMap({ texts[$0] }).first, twins.count == 1 { renamed[id] = twins[0].id } else if text != nil { numbered.insert(id) }
         }
+        // Une seule phrase retrouvée sous un autre numéro : les numéros ont bougé, ils ne disent plus rien des autres.
+        let isSameReading = old.version == new.version && old.control == new.control && old.pages == new.pages && renamed.isEmpty
+        if !isSameReading { changed.formUnion(numbered) }
         // Un choix dont le texte n'est plus là s'en va : son numéro peut désigner une autre phrase, déjà montrée.
         let kept = Set(old.sentences.map(\.id)).union(lost).subtracting(changed)
         func moved(_ ids: Set<String>) -> Set<String> { Set(ids.intersection(kept).map { renamed[$0] ?? $0 }) }

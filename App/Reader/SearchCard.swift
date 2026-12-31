@@ -46,6 +46,10 @@ struct SearchCardOverlay: View {
             .padding(.trailing, right)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isPresented)
         }
+        // Livre reconstruit (sens de lecture, pages coupées) : ses résultats sont partis avec l'ancien document.
+        .onReceive(NotificationCenter.default.publisher(for: .readerContentReady)) { _ in
+            if !submittedTerm.isEmpty { reader.search(submittedTerm) }
+        }
     }
 }
 

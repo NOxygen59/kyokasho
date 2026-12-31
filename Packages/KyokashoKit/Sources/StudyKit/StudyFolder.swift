@@ -155,16 +155,20 @@ public struct StudyFolder: Sendable {
     /// Remet sur un livre les corrections faites à la main ; donné par l'appelant, qui a l'analyseur japonais.
     public typealias Correcting = (StudyBook, StudyChoices) -> StudyBook
 
-    /// Deux lectures d'un même livre : la mieux contrôlée reste, ou celle dont la liste de phrases est entière, avec les choix des deux, qui suivent le texte de leurs phrases.
+    /// Deux lectures d'un même livre : la mieux contrôlée reste, avec les choix des deux, qui suivent le texte de leurs phrases. Une liste de
+    /// phrases coupée ne remplace jamais une liste entière ; à contrôle égal, l'entière remplace la coupée.
     /// `moving` : `mine` est une simple lecture du nouveau document ; `other` sait aussi ce qu'il y avait sur les pages retirées.
     private func joined(_ mine: Version, _ other: Version, _ correcting: Correcting, moving: Bool = false) -> Version {
-        let isMended = other.book.control == mine.book.control && Self.isCut(mine) && !Self.isCut(other)
-        var book = other.book.control > mine.book.control || isMended ? other.book.following(pages: mine.book.present, count: mine.book.count)
+        let isMineCut = Self.isCut(mine), isOtherCut = Self.isCut(other), gain = other.book.control - mine.book.control
+        let takesOther = isMineCut == isOtherCut ? gain > 0 : isMineCut && gain >= 0
+        var book = takesOther ? other.book.following(pages: mine.book.present, count: mine.book.count)
             : moving && mine.book.control == 0 ? other.book.renewed(by: mine.book) : mine.book
         (book.id, book.pageState) = (mine.book.id, mine.book.pageState)
         book.french = mine.book.french.merging(other.book.french) { _, new in new } // une base refaite sur le Mac apporte ses corrections
         var choices = mine.choices.following(mine.book, to: book)
-        choices.merge(other.choices.following(other.book, to: book), isChecked: other.book.control > mine.book.control)
+        choices.merge(other.choices.following(other.book, to: book), isChecked: gain > 0)
+        // Liste entière : un choix qui n'y retrouve pas sa phrase la ferait passer pour coupée.
+        if !(takesOther ? isOtherCut : isMineCut) { choices = choices.known(in: book) }
         book = correcting(book, choices)
         return (book, book.reserving(choices))
     }
@@ -273,7 +277,7 @@ public struct StudyFolder: Sendable {
 
     /// La copie rendue d'un examen dont le commencement est resté : l'app s'est arrêtée entre les deux.
     public func submittedDraft() throws -> ExamAttempt? {
-        guard let draft = try storedDraft(), let copy = try? attempt("\(draft.id.uuidString).json"), copy.finished != nil else { return nil }
+        guard let draft = try storedDraft(), let copy = try? attempt("\(draft.id.uuidString).json"), copy.id == draft.id, copy.finished != nil else { return nil }
         return copy
     }
 

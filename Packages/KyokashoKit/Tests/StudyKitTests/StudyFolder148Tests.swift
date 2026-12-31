@@ -185,7 +185,11 @@ final class StudyFolder148Tests: XCTestCase {
         read.sentences = [whole.sentences[0], whole.sentences[1], whole.sentences[3], whole.sentences[2]].enumerated().map { place, sentence in
             StudySentence(id: "l#\(place + 1)", lesson: "l", page: sentence.page, ja: sentence.ja, reading: sentence.reading, translation: sentence.translation, state: sentence.state)
         }
-        XCTAssertEqual(choices.following(cut, to: read).corrected.keys.sorted(), ["l#4"], "Même pages : le texte passe avant le numéro.")
+        var refused = choices
+        (refused.reserved, refused.rejected) = ([], ["l#4"])
+        let same = refused.following(cut, to: read)
+        XCTAssertEqual(same.corrected.keys.sorted(), ["l#4"], "Mêmes pages : le texte passe avant le numéro.")
+        XCTAssertEqual(same.rejected, [], "l#4 est maintenant l'oiseau : le refus de la fleur ne le masque pas.")
         var other = StudyBook(id: "source", title: "Nuage", level: "N5", layout: "essai", version: 1, hasWords: false, pages: [0: "a", 2: "z"], lessons: whole.lessons, sentences: read.sentences, control: 2)
         let moved = choices.following(cut, to: other)
         XCTAssertEqual(moved.corrected.keys.sorted(), ["l#4"])
@@ -195,6 +199,38 @@ final class StudyFolder148Tests: XCTestCase {
         other.sentences.removeLast(2)
         XCTAssertEqual(choices.following(cut, to: other), choices)
         XCTAssertEqual(choices.following(cut, to: other).known(in: other).reserved, [])
+    }
+
+    /// Une base mieux contrôlée, mais coupée : la liste entière d'ici reste, avec ses corrections.
+    func testACutImportNeverReplacesAWholeList() throws {
+        let archive = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".zip")
+        defer { try? FileManager.default.removeItem(at: archive) }
+        let whole = try folder.book("source"), choices = try folder.choices("source")
+        var better = whole
+        better.control = whole.control + 1
+        try folder.save(better, choices)
+        try cutSentences(2)
+        try folder.export(to: archive)
+        try folder.save(whole, choices)
+        for number in 1...2 {
+            _ = try folder.add(contentsOf: archive, work: root.appendingPathComponent("import \(number)"), correcting: { ManualReader.applying($1, to: $0, tokens: nil) })
+            XCTAssertEqual(try folder.book("source").sentences.map(\.id), whole.sentences.map(\.id))
+            XCTAssertEqual(try folder.choices("source"), choices)
+        }
+        XCTAssertFalse(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("livres").path).contains { $0.hasPrefix("illisible.") })
+    }
+
+    /// Une copie rangée sous le nom d'un autre examen ne dit rien de celui-ci.
+    func testADraftIsNotDroppedForTheCopyOfAnother() throws {
+        let draft = try XCTUnwrap(folder.draft())
+        var other = ExamAttempt(level: draft.level, mode: draft.mode, limit: draft.limit, questions: draft.questions)
+        other.finished = Date()
+        try folder.save(other)
+        let exams = root.appendingPathComponent("examens"), url = exams.appendingPathComponent("\(draft.id.uuidString).json")
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+        try FileManager.default.moveItem(at: exams.appendingPathComponent("\(other.id.uuidString).json"), to: url)
+        XCTAssertNil(try folder.submittedDraft())
+        XCTAssertEqual(try folder.draft()?.id, draft.id)
     }
 
     /// La 148 s'est arrêtée après l'écriture de la copie, avant l'effacement du brouillon.
