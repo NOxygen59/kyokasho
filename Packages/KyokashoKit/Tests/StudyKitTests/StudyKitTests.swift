@@ -1193,6 +1193,33 @@ final class StudyIndexEntriesTests: XCTestCase {
         XCTAssertEqual(StudyIndex([(book("cours", LessonPages.name, [sentence]), StudyChoices()), (words, StudyChoices())]).word("ため")?.lessons.count, 1)
     }
 
+    /// Les phrases d'un mot : le niveau facile d'abord, le livre de mots avant le cours, et la phrase tout en kana de sa ligne.
+    func testExamplesOfAWord() throws {
+        func book(_ id: String, _ level: String, _ layout: String, _ sentences: [StudySentence]) -> StudyBook {
+            StudyBook(id: id, title: id, level: level, layout: layout, version: 1, hasWords: true, pages: [:], lessons: [], sentences: sentences)
+        }
+        func sentence(_ id: String, _ ja: String, _ base: String? = nil) -> StudySentence {
+            let words = base.map { [StudyWord(start: 0, end: 1, tail: 2, base: $0, reading: "", isSure: true, kind: "名詞", form: "")] } ?? []
+            return StudySentence(id: id, lesson: "a", page: 0, ja: ja, reading: "", translation: "", state: .sure, words: words)
+        }
+        func entry(_ number: Int, _ word: String, _ reading: String) -> StudyEntry {
+            var draft = VocabularyPages.Draft(number: number, page: 0, section: 0)
+            (draft.word, draft.reading) = (word, reading)
+            return StudyEntry(draft, lesson: "a", nil)
+        }
+        var list = book("mots", "N4", VocabularyPages.name, [sentence("mot#1", "まどをあける"), sentence("mot#2", "ためになる", "ため")])
+        list.entries = [entry(1, "窓", "まど"), entry(2, "ため", "ため")]
+        let examples = StudyExamples([book("dur", "N1", "x", [sentence("a#1", "窓辺", "窓")]), book("cours", "N4", "x", [sentence("a#1", "窓だ", "窓"), sentence("a#2", "窓よ", "窓"), sentence("a#3", "ため息", "ため")]), list])
+        func found(_ base: String, _ limit: Int = 9, _ isWanted: (StudyBook, StudySentence) -> Bool = { _, _ in true }) -> [String] {
+            examples.sentences(with: base, limit: limit, where: isWanted).map { "\($0.sentence.ja) \($0.mark.map { "\($0.lowerBound)-\($0.upperBound)" } ?? "")" }
+        }
+        XCTAssertEqual(found("窓"), ["まどをあける 0-2", "窓だ 0-2", "窓よ 0-2", "窓辺 0-2"])
+        XCTAssertEqual(found("窓", 2), ["まどをあける 0-2", "窓だ 0-2"])
+        XCTAssertEqual(found("窓", 1) { book, sentence in book.id == "cours" && sentence.id != "a#1" }, ["窓よ 0-2"])
+        XCTAssertEqual(found("ため"), ["ためになる 0-2"], "« ため息 » n'illustre pas « ため »")
+        XCTAssertEqual(found("absent"), [])
+    }
+
     /// « 青い » : bleu au N5, immature au N1. Les deux se lisent, le plus facile d'abord ; un sens déjà dit ne se répète pas, une autre lecture se montre.
     func testEverySenseOfAWord() throws {
         func index(_ level: String, _ meanings: [String], _ french: [String: String]) -> StudyIndex {

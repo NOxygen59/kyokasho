@@ -59,6 +59,7 @@ final class StudyLibrary: ObservableObject {
         fileprivate(set) var items: [String: [StudyItem]] = [:]
         fileprivate(set) var index: [String: StudyIndex] = [:]
         fileprivate(set) var places: [String: StudyItem] = [:]
+        fileprivate(set) var examples = StudyExamples()
         /// Phrases que le livre ne confirme pas et que personne n'a encore regardées.
         fileprivate(set) var toCheck: [(book: StudyBook, sentence: StudySentence)] = []
         /// Par livre : phrases montrées dans le cours, et phrases à vérifier.
@@ -89,6 +90,7 @@ final class StudyLibrary: ObservableObject {
             shelf.items = items
             shelf.places = Dictionary(items.values.flatMap { $0 }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             shelf.index = Dictionary(grouping: shelf.unified, by: \.level).mapValues { StudyIndex($0.map { ($0, shelf.choices[$0.id] ?? StudyChoices()) }) }
+            shelf.examples = StudyExamples(shelf.unified)
             shelf.toCheck = shelf.books.flatMap { book -> [(book: StudyBook, sentence: StudySentence)] in
                 let choices = shelf.choices[book.id] ?? StudyChoices()
                 return book.sentences.filter { [.doubtful, .incomplete].contains($0.state) && !choices.approved.contains($0.id) && !choices.rejected.contains($0.id) }.map { (book, $0) }
@@ -515,20 +517,11 @@ final class StudyLibrary: ObservableObject {
     }
 
     /// Phrases du cours où ce mot est lu, dans une leçon ou partout ; jamais une phrase gardée pour l'examen.
-    func sentences(with base: String, in lesson: String? = nil, limit: Int) -> [(book: StudyBook, sentence: StudySentence, mark: Range<Int>?)] {
-        var out: [(book: StudyBook, sentence: StudySentence, mark: Range<Int>?)] = []
-        // Le livre le plus facile d'abord, et le livre de mots avant les autres : sa phrase est faite pour ce mot.
-        for book in shelf.unified.sorted(by: { ($1.level, $0.isWordList ? 0 : 1) < ($0.level, $1.isWordList ? 0 : 1) }) {
-            // Un livre de mots écrit souvent sa phrase tout en kana : l'analyseur n'y retrouve pas toujours le mot, le livre si.
-            let choices = choices(book.id), own = Dictionary(book.entries.filter { $0.base == base }.map { ($0.sentence, $0.reading) }, uniquingKeysWith: { first, _ in first })
-            for sentence in book.sentences where lesson == nil || lesson == StudyIndex.key(book: book.id, lesson: sentence.lesson) {
-                let word = sentence.words.first { $0.base == base }
-                guard own[sentence.id] != nil || word != nil && !StudySpelling.tools.contains(base), book.isUsable(sentence, choices), !choices.reserved.contains(sentence.id) else { continue }
-                out.append((book, sentence, word.map { $0.start..<max($0.end, $0.tail) } ?? own[sentence.id].flatMap { StudySpelling.place(of: base, reading: $0, in: sentence.ja) }))
-                if out.count == limit { return out }
-            }
+    func sentences(with base: String, in lesson: String? = nil, limit: Int) -> [StudyExamples.Found] {
+        shelf.examples.sentences(with: base, limit: limit) { book, sentence in
+            let choices = choices(book.id)
+            return (lesson == nil || lesson == StudyIndex.key(book: book.id, lesson: sentence.lesson)) && book.isUsable(sentence, choices) && !choices.reserved.contains(sentence.id)
         }
-        return out
     }
 
     /// Kanjis de ces mots, dans l'ordre, une fois chacun.
