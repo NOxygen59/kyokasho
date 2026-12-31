@@ -320,7 +320,7 @@ final class LookupSession: ObservableObject {
         // Le mot gardé, touché une seconde fois : il ne l'est plus, ses propositions restent.
         // Champ vidé puis validé : pareil. Sans mot gardé, rien à retirer.
         case "write" where text == kept?.text ?? "": break
-        case "pick" where text == kept?.text, "write" where text.isEmpty: keep(nil, for: sense, choices: choices)
+        case "pick" where text == kept?.text && kept?.isFromAI == true, "write" where text.isEmpty: keep(nil, for: sense, choices: choices)
         case "pick", "write":
             if asked == sense { stopFrench() }
             let word = action == "write" ? KeptWord.written(text, for: sense, choices: choices) : KeptWord(sense: sense, text: text, choices: choices)
@@ -1166,7 +1166,7 @@ struct LookupPopup: View {
     }
 
     private func line(_ sense: KeptWord.Sense, title: String, gloss: String = "", canAsk: Bool) -> some View {
-        FrenchWordLine(title: title, gloss: gloss, row: session.row(for: sense), kept: frenchWords.words[sense]?.text,
+        FrenchWordLine(title: title, gloss: gloss, row: session.row(for: sense), kept: frenchWords.words[sense],
                        canAsk: canAsk) { act($0, $1, on: sense) }
     }
 

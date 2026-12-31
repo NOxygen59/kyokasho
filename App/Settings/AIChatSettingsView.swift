@@ -139,7 +139,7 @@ struct AIChatSettingsView: View {
         }
         .navigationTitle("Chat \(AIChatSettingsStore.name(modelID))")
         .onAppear(perform: load)
-        .onDisappear { speech.stop(prefix: "essai-voix") }
+        .stopsSpeechOnClose("essai-voix")
         .onChange(of: modelID) { _ in load() }
         .onChange(of: settings) { AIChatSettingsStore.save($0, for: modelID, general: general) }
     }

@@ -56,7 +56,7 @@ struct ReviewScreen: View {
         .background(Atelier.canvas.ignoresSafeArea())
         .overlay {
             GeometryReader { geo in
-                if writing == .window, offersWriting {
+                if writing == .window, offersWriting(in: geo.size.width - Atelier.gap * 2) {
                     WritingWindow(place: $writing, pad: pad, isOnCard: true, fingerDraws: model.drawWithFinger, area: geo.size)
                 }
             }
@@ -145,10 +145,11 @@ struct ReviewScreen: View {
         }
     }
 
-    /// À l'étape 書, la carte a déjà ses cases.
-    private var offersWriting: Bool {
+    /// À l'étape 書, la carte a déjà ses cases ; trop étroite, elle n'a pas la place. Même règle que le coin, qui ouvre la fenêtre.
+    private func offersWriting(in width: CGFloat) -> Bool {
         guard let card = current, let template = template(for: card) else { return false }
-        return !template.isOriginal || CardStep.of(card, writes: review.settings.asksWriting) != .write
+        guard template.isOriginal else { return width >= WritingCorner.minimumCard }
+        return CardFace.width(in: width) >= WritingCorner.minimumCard && CardStep.of(card, writes: review.settings.asksWriting) != .write
     }
 
     private func sides(of card: StudyCard, _ template: NoteTemplate) -> (front: String, back: String) {

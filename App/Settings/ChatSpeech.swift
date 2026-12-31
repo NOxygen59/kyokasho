@@ -6,6 +6,7 @@ import Combine
 import OCRKit
 import ONNXOCRKit
 import ReaderCore
+import SwiftUI
 
 /// Lecture à voix haute des réponses du chat, observable par l'écran.
 ///
@@ -54,9 +55,18 @@ final class ChatSpeech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
         speakWithSystem(text, key: key, language: language)
     }
 
+    /// Écrans affichés, et le début des clés de leurs lectures.
+    private var screens: [UUID: String] = [:]
+
+    fileprivate func appeared(_ screen: UUID, prefix: String) { screens[screen] = prefix }
+
     /// Écran fermé (choix de NOxygen59, 31/12/2026) : sa lecture s'arrête, même avant son premier son. Celle d'un autre écran continue.
-    func stop(prefix: String) {
-        if let key = current?.key ?? appKey, key.hasPrefix(prefix) { silence() }
+    fileprivate func disappeared(_ screen: UUID, prefix: String) {
+        screens[screen] = nil
+        // Un panneau changé de côté ou détaché part d'un endroit et revient à l'autre : le temps de voir s'il revient.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [self] in
+            if !screens.values.contains(prefix), let key = current?.key ?? appKey, key.hasPrefix(prefix) { silence() }
+        }
     }
 
     private func silence() {
@@ -136,5 +146,20 @@ final class ChatSpeech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
                 self.speakingKey = nil
             }
         }
+    }
+}
+
+extension View {
+    /// Fermer cet écran arrête sa lecture à voix haute. `prefix` : le début de ses clés.
+    func stopsSpeechOnClose(_ prefix: String) -> some View { modifier(SpeechScreen(prefix: prefix)) }
+}
+
+private struct SpeechScreen: ViewModifier {
+    let prefix: String
+    @State private var screen = UUID()
+
+    func body(content: Content) -> some View {
+        content.onAppear { ChatSpeech.shared.appeared(screen, prefix: prefix) }
+            .onDisappear { ChatSpeech.shared.disappeared(screen, prefix: prefix) }
     }
 }

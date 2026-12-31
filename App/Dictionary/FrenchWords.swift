@@ -56,7 +56,7 @@ struct FrenchWordLine: View {
     /// Le sens anglais ; vide pour le mot lui-même.
     var gloss = ""
     let row: FrenchRow
-    let kept: String?
+    let kept: KeptWord?
     /// `false` : aucun traducteur installé, seul le crayon reste.
     let canAsk: Bool
     /// `go`, `stop`, `pick`, `pen`, `unpen`, `write` (`LookupSession.act`) et `book`, à la fiche.
@@ -87,11 +87,11 @@ struct FrenchWordLine: View {
                 .padding(.bottom, 6)
             }
             if let note { Text(verbatim: note).menuNote() }
-            if let kept, !choices.contains(where: { $0.text == kept }) {
-                (Text("Ta traduction :") + Text(verbatim: " \(kept)").bold().foregroundColor(Atelier.textPrimary)).menuNote()
+            if let kept, !kept.isFromAI || !choices.contains(where: { $0.text == kept.text }) {
+                ((kept.isFromAI ? Text("Traduction de l'IA :") : Text("Ta traduction :")) + Text(verbatim: " \(kept.text)").bold().foregroundColor(Atelier.textPrimary)).menuNote()
             }
             if writing {
-                TranslationField(text: kept ?? "") { text in
+                TranslationField(text: kept?.text ?? "") { text in
                     writing = false
                     act("write", text)
                 }
@@ -115,7 +115,7 @@ struct FrenchWordLine: View {
             if canAsk, !choices.isEmpty {
                 Button { act("go", "") } label: { MenuPill { Image(systemName: "arrow.clockwise") } }.accessibilityLabel("Refaire")
             }
-            if let kept, FrenchRow.isSingleWord(kept) {
+            if let kept, FrenchRow.isSingleWord(kept.text) {
                 Button { act("book", "") } label: { MenuPill { Image(systemName: "book.closed") } }
                     .accessibilityLabel("Consulter le dictionnaire français")
             }
@@ -124,7 +124,7 @@ struct FrenchWordLine: View {
 
     /// Proposition et, dessous, la question qui l'a donnée.
     private func pill(_ text: String, _ source: String) -> some View {
-        let selected = text == kept
+        let selected = text == kept?.text && kept?.isFromAI == true // tapé par lui, le même mot de l'IA n'est pas choisi
         return Button { writing = false; act("pick", text) } label: {
             VStack(spacing: 3) {
                 HStack(spacing: 5) {

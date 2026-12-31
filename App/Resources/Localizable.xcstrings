@@ -10742,6 +10742,13 @@
         }
       }
     },
+    "Traduction de l'IA :": {
+      "localizations": {
+        "fr": { "stringUnit": { "state": "translated", "value": "Traduction de l'IA :" } },
+        "en": { "stringUnit": { "state": "translated", "value": "AI translation:" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "AI 翻译：" } }
+      }
+    },
     "Traduction de l'IA de l'iPad": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "iPad AI translation" } },

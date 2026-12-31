@@ -63,6 +63,7 @@ class WritingZoneTests(unittest.TestCase):
         # Relecture Codex du 31/12/2026.
         self.assertIn(".padding(.leading, fits && writing == .corner ? WritingCorner.margin : 0)", screen, "la zone cachait une carte dessinée par son propriétaire")
         self.assertIn("let fits = geo.size.width >= WritingCorner.minimumCard", screen, "en petite fenêtre, il ne restait presque rien de la carte")
+        self.assertIn("if writing == .window, offersWriting(in: geo.size.width - Atelier.gap * 2)", screen, "la fenêtre restait sur une carte étroite")
         self.assertIn("if place == .window {", zone.split("struct WritingCorner")[1].split("struct WritingWindow")[0], "la seconde case, cachée, s'effaçait à l'aveugle")
         self.assertIn("if excluding == nil, let before, let current, before.id == current.id", screen, "« Cartes » vidait la feuille sans changer de question")
 

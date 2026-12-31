@@ -88,6 +88,11 @@ class DictionaryCardTests(unittest.TestCase):
         self.assertIn('action == "write" ? KeptWord.written(text, for: sense, choices: choices)', popup)
         # « Déjà choisi » : il garde son origine, sinon un mot de l'IA passait dans « Ta traduction ».
         self.assertIn("return .ask(old: old(for: sense).map(\\.text))", popup)
+        # Le menu et la fiche disent la même origine, même après « Refaire » (relecture Codex du 31/12/2026).
+        self.assertIn('case "pick" where text == kept?.text && kept?.isFromAI == true', popup)
+        menu = (ROOT / "App/Dictionary/FrenchWords.swift").read_text(encoding="utf-8")
+        self.assertIn("let selected = text == kept?.text && kept?.isFromAI == true", menu)
+        self.assertIn("if let kept, !kept.isFromAI || !choices.contains(where: { $0.text == kept.text })", menu)
         self.assertIn("choices += old(for: sense).first { $0.text == text }?.choices.filter { $0.text == text } ?? []", popup)
 
     def test_missing_audio_is_said(self):

@@ -369,6 +369,7 @@ struct QwenChatView: View {
         }
         // Écran quitté : réponse arrêtée, modèle déchargé.
         .onDisappear(perform: stop)
+        .stopsSpeechOnClose(speechOwner)
         .onReceive(NotificationCenter.default.publisher(for: Self.leaving)) { _ in stop() }
     }
 
@@ -559,9 +560,8 @@ struct QwenChatView: View {
     static func leave() { NotificationCenter.default.post(name: leaving, object: nil) }
     private static let leaving = Notification.Name("QwenChatView.leaving")
 
-    /// Quitte ce chat : voix, réponse et chargement arrêtés, puis IA déchargée. Sans effet de plus si on l'appelle deux fois.
+    /// Quitte ce chat : réponse et chargement arrêtés, puis IA déchargée. Sans effet de plus si on l'appelle deux fois.
     private func stop() {
-        speech.stop(prefix: speechOwner)
         answering?.cancel()
         modelSwitch?.cancel()
         save()
