@@ -559,8 +559,9 @@ struct QwenChatView: View {
     static func leave() { NotificationCenter.default.post(name: leaving, object: nil) }
     private static let leaving = Notification.Name("QwenChatView.leaving")
 
-    /// Quitte ce chat : réponse et chargement arrêtés, puis IA déchargée. Sans effet de plus si on l'appelle deux fois.
+    /// Quitte ce chat : voix, réponse et chargement arrêtés, puis IA déchargée. Sans effet de plus si on l'appelle deux fois.
     private func stop() {
+        speech.stop(prefix: speechOwner)
         answering?.cancel()
         modelSwitch?.cancel()
         save()
@@ -927,9 +928,12 @@ struct QwenChatView: View {
         show(String(localized: "Copié"))
     }
 
+    /// Début des clés de ce chat.
+    private var speechOwner: String { "\(document?.id ?? "libre")|" }
+
     /// Une réponse précise : conversation et place du message, pas son texte.
     private func speechKey(_ index: Int) -> String {
-        "\(document?.id ?? "libre")|\(selectedConversation?.uuidString ?? "-")|\(index)"
+        "\(speechOwner)\(selectedConversation?.uuidString ?? "-")|\(index)"
     }
 
     private func speak(_ text: String, index: Int) {

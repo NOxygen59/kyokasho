@@ -47,7 +47,7 @@ struct TranslatorView: View {
         .onChange(of: translator.text) { if $0.count > TextTranslation.maxLength { translator.text = String($0.prefix(TextTranslation.maxLength)) } }
         // iPadOS coupe l'app si le processeur graphique travaille en arrière-plan.
         .onChange(of: scenePhase) { if $0 == .background { translator.stop() } }
-        .onDisappear { translator.stop() }
+        .onDisappear { translator.stop(); speech.stop(prefix: Self.speechKey) }
         .task(id: session.currentTerms.map(\.id).joined(separator: ";")) { review.loadKeys(session.currentTerms.map(\.id)) }
         .appSheet(isPresented: $showEntry, size: .framed, onDismiss: { session.clear() }) {
             LookupPopup(session: session, added: review.keys, onAddCard: onAddCard, shelf: shelf, close: { showEntry = false })

@@ -35,16 +35,7 @@ final class ChatSpeech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
     /// Même réponse demandée ou lue : arrête. Sinon : arrête ce qui est lu et lit cette réponse.
     func toggle(_ text: String, key: String, language: String = "fr-FR") {
         let same = current?.key == key || appKey == key
-        if current != nil || synthesizer.isSpeaking {
-            current = nil
-            speakingKey = nil
-            synthesizer.stopSpeaking(at: .immediate)
-        }
-        if appKey != nil {
-            appKey = nil
-            speakingKey = nil
-            SupertonicSpeaker.shared.stop()
-        }
+        silence()
         guard !same else { return }
         // Voix de l'app choisie et installée : elle lit ; si elle refuse avant le premier son (modèle IA au travail,
         // mémoire, modèle abîmé), la voix d'iPadOS prend le relais.
@@ -61,6 +52,24 @@ final class ChatSpeech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate 
             return
         }
         speakWithSystem(text, key: key, language: language)
+    }
+
+    /// Écran fermé (choix de NOxygen59, 31/12/2026) : sa lecture s'arrête, même avant son premier son. Celle d'un autre écran continue.
+    func stop(prefix: String) {
+        if let key = current?.key ?? appKey, key.hasPrefix(prefix) { silence() }
+    }
+
+    private func silence() {
+        if current != nil || synthesizer.isSpeaking {
+            current = nil
+            speakingKey = nil
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+        if appKey != nil {
+            appKey = nil
+            speakingKey = nil
+            SupertonicSpeaker.shared.stop()
+        }
     }
 
     private func speakWithSystem(_ text: String, key: String, language: String) {

@@ -45,6 +45,23 @@ class ChatSpeechButtonTests(unittest.TestCase):
         self.assertIn('reading ? Text("Arrêter la lecture") : Text("Lire à voix haute")', self.view)
         self.assertNotIn("Self.speaker.isSpeaking", self.view)
 
+    def test_closing_a_screen_stops_its_voice(self):
+        """Choix de NOxygen59 (31/12/2026) : chat ou traducteur fermé, la voix s'arrête. Chaque écran n'arrête que la sienne."""
+        stop = self.speech.split("func stop(prefix: String) {", 1)[1].split("\n    }\n", 1)[0]
+        # Demandée mais pas encore entendue : arrêtée aussi, donc jamais d'après `speakingKey`.
+        self.assertIn("current?.key ?? appKey, key.hasPrefix(prefix)", stop)
+        self.assertNotIn("speakingKey", stop)
+        silence = self.speech.split("private func silence() {", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("synthesizer.stopSpeaking(at: .immediate)", silence)
+        self.assertIn("SupertonicSpeaker.shared.stop()", silence)
+        leaving = self.view.split("    private func stop() {", 1)[1].split("\n    }\n", 1)[0]
+        self.assertIn("speech.stop(prefix: speechOwner)", leaving)
+        self.assertIn('"\\(speechOwner)\\(selectedConversation', self.view)
+        translator = (ROOT / "App/Study/TranslatorView.swift").read_text(encoding="utf-8")
+        self.assertIn(".onDisappear { translator.stop(); speech.stop(prefix: Self.speechKey) }", translator)
+        settings = (ROOT / "App/Settings/AIChatSettingsView.swift").read_text(encoding="utf-8")
+        self.assertIn('.onDisappear { speech.stop(prefix: "essai-voix") }', settings)
+
 
 
 class ChatVoiceChoiceTests(unittest.TestCase):
