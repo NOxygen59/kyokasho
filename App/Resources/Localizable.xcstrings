@@ -287,24 +287,24 @@
         }
       }
     },
-    "Étudier : une phrase corrigée à la main n'est plus perdue si un fichier est abîmé, et un examen rendu n'est plus proposé une deuxième fois.": {
+    "Étudier : si une phrase corrigée à la main ne se retrouve plus, l'ancienne version du livre est gardée. Après un arrêt de l'app, un examen déjà rendu et enregistré n'est plus proposé.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Study: a sentence you corrected by hand is no longer lost if a file is damaged, and a submitted exam is no longer offered a second time."
+            "value": "Study: if a sentence you corrected by hand can no longer be found, the previous version of the book is kept. If the app stops, an exam already submitted and saved is no longer offered again."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Étudier : une phrase corrigée à la main n'est plus perdue si un fichier est abîmé, et un examen rendu n'est plus proposé une deuxième fois."
+            "value": "Étudier : si une phrase corrigée à la main ne se retrouve plus, l'ancienne version du livre est gardée. Après un arrêt de l'app, un examen déjà rendu et enregistré n'est plus proposé."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "学习：即使文件损坏，你手动更正的句子也不会丢失；已提交的考试不会再次出现。"
+            "value": "学习：如果找不到你手动更正过的句子，会保留该书的旧版本。应用意外停止后，已提交并保存的考试不会再次出现。"
           }
         }
       }

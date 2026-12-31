@@ -155,7 +155,7 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
             String(localized: "Lecteur : toucher un mot d'un PDF ouvre le bon mot, et le surlignage ne déborde plus.", bundle: .main),
             String(localized: "Page papier : plus d'ancienne page qui reste collée en tournant vite, et les surlignages gardent leur couleur sur un fond sombre.", bundle: .main),
             String(localized: "Recherche dans un livre : abandonnée, elle s'arrête tout de suite. Ses résultats restent quand tu changes le sens de lecture.", bundle: .main),
-            String(localized: "Étudier : une phrase corrigée à la main n'est plus perdue si un fichier est abîmé, et un examen rendu n'est plus proposé une deuxième fois.", bundle: .main),
+            String(localized: "Étudier : si une phrase corrigée à la main ne se retrouve plus, l'ancienne version du livre est gardée. Après un arrêt de l'app, un examen déjà rendu et enregistré n'est plus proposé.", bundle: .main),
         ])
 
     /// Notes de `version` (« 1.3.2 », sans le numéro de build) : la version elle-même, jamais une build de test.
