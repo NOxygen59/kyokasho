@@ -51,7 +51,7 @@ struct DiagnosticExportJournal {
         // UX-C : cartes, aller-retour vers le livre, traduction d'un mot, téléchargement des modèles.
         "carte_modification", "carte_modification_doublon", "carte_suppression", "carte_page", "carte_page_retour",
         "carte_page_gardee", "carte_du_mot_lecture", "carte_relecture", "carte_notes_lecture", "carte_brouillon_lecture",
-        "carte_brouillon_ecriture", "revision_reponse", "revision_retour", "revision_carte_suivante", "revision_annulables", "revision_reprise",
+        "carte_brouillon_ecriture", "revision_reponse", "revision_retour", "revision_carte_suivante", "revision_annulables", "revision_sens", "revision_reprise",
         "revision_reprise_carte", "mot_fr", "mot_fr_garde", "mot_fr_lecture", "mot_fr_modele", "mot_fr_non_unique", "mot_fr_obsolete", "mot_fr_simulateur",
         "texte_fr", "texte_fr_modele", "texte_fr_obsolete", "texte_fr_simulateur", "texte_fr_vide",
         "modele_telechargement", "modele_suppression",

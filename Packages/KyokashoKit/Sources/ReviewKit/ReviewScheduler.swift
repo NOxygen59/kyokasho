@@ -28,6 +28,8 @@ public struct ReviewSettings: Codable, Equatable, Sendable {
     public var includeImage = true
     /// Audio du mot sur la carte (téléchargé une fois, puis local).
     public var includeAudio = true
+    /// Un mot bien retenu se demande par écrit, au Pencil.
+    public var asksWriting = true
 
     public init() {}
 
@@ -48,6 +50,7 @@ public struct ReviewSettings: Codable, Equatable, Sendable {
         ankiMobileNoteType = (try? c.decode(String.self, forKey: .ankiMobileNoteType)) ?? d.ankiMobileNoteType
         includeImage = (try? c.decode(Bool.self, forKey: .includeImage)) ?? d.includeImage
         includeAudio = (try? c.decode(Bool.self, forKey: .includeAudio)) ?? d.includeAudio
+        asksWriting = (try? c.decode(Bool.self, forKey: .asksWriting)) ?? d.asksWriting
     }
 
     /// Début de la « journée de révision » contenant `date`.
