@@ -86,6 +86,9 @@ class DictionaryCardTests(unittest.TestCase):
         self.assertLess(popup.index("if case .choices(let shown, _)? = french[sense] { choices = shown }"), popup.index('case "go": ask(sense)'))
         self.assertIn('keep(nil, for: sense, choices: choices)', popup)
         self.assertIn('action == "write" ? KeptWord.written(text, for: sense, choices: choices)', popup)
+        # « Déjà choisi » : il garde son origine, sinon un mot de l'IA passait dans « Ta traduction ».
+        self.assertIn("return .ask(old: old(for: sense).map(\\.text))", popup)
+        self.assertIn("choices += old(for: sense).first { $0.text == text }?.choices.filter { $0.text == text } ?? []", popup)
 
     def test_missing_audio_is_said(self):
         popup = read("App/Dictionary/LookupPopup.swift")

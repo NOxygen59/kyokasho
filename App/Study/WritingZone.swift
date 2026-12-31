@@ -75,6 +75,8 @@ struct WritingCorner: View {
     private static let side: CGFloat = 176
     /// Ce qu'elle prend à gauche d'une carte, dépliée, et en bas, repliée.
     static let margin = 18 + side + 12 + WritingPlace.buttonSize + 16, foldedMargin: CGFloat = 74
+    /// Carte plus étroite (petite fenêtre) : pas de zone, il ne resterait presque rien pour le texte.
+    static let minimumCard: CGFloat = 640
     @Binding var place: WritingPlace
     var pad = WritingPad.shared
     let page: String?

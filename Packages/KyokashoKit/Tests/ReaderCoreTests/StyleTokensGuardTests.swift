@@ -21,7 +21,7 @@ final class StyleTokensGuardTests: XCTestCase {
         let library = try String(contentsOf: app.deletingLastPathComponent().appendingPathComponent("Library/LibraryView.swift"), encoding: .utf8)
         XCTAssertTrue(library.contains("onDismiss: { themes.settingsClosed() }"), "Appliquer l'apparence à la fermeture des Réglages")
         let themes = try String(contentsOf: app.deletingLastPathComponent().appendingPathComponent("Design/Themes.swift"), encoding: .utf8)
-        XCTAssertTrue(themes.contains("if appliedChoice == choice { applyTextSizeIfIdle() } else { applyAppearance() }"), "Un thème choisi s'applique tout de suite")
+        XCTAssertTrue(themes.contains("func settingsClosed() {\n        if appliedChoice == choice { applyTextSizeIfIdle() } else { applyAppearance() }"), "Un thème choisi s'applique tout de suite")
     }
 
     /// Revue Codex de 40952cf : un calcul de furigana annulé à la fermeture ne doit pas être publié. Contrôle du source :

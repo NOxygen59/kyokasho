@@ -51,7 +51,7 @@ class WritingZoneTests(unittest.TestCase):
     def test_a_card_offers_it_at_every_step(self):
         """Choix de NOxygen59 (31/12/2026, maquette 1A) : écrire aussi quand la carte ne le demande pas."""
         zone, face, screen = (APP / "Study/WritingZone.swift").read_text(), (APP / "Review/CardFace.swift").read_text(), (APP / "Review/ReviewScreen.swift").read_text()
-        self.assertIn("step != .write && width >= 640", face, "à l'étape 書, la carte a déjà ses cases")
+        self.assertIn("step != .write && width >= WritingCorner.minimumCard", face, "à l'étape 書, la carte a déjà ses cases")
         # Après la carte qui se retourne, donc par-dessus : l'écriture reste à côté de la réponse, et un trait ne retourne pas la carte.
         self.assertLess(face.index(".onTapGesture { if !showAnswer, step != .write { reveal() } }"), face.index("WritingCorner(place: $writing, pad: pad"))
         self.assertIn("side(fits: false, leading: leading(size.width), bottom: bottom(size.width)) { answer(inner) }", face, "le coin déplié cachait la réponse")
@@ -61,7 +61,8 @@ class WritingZoneTests(unittest.TestCase):
         self.assertNotIn("WritingPad.shared.", zone.split("struct WritingCorner")[1], "la fenêtre des révisions vidait la feuille d'Étudier")
         self.assertIn('writingKey = "review.writing"', screen)
         # Relecture Codex du 31/12/2026.
-        self.assertIn(".padding(.leading, writing == .corner ? WritingCorner.margin : 0)", screen, "la zone cachait une carte dessinée par son propriétaire")
+        self.assertIn(".padding(.leading, fits && writing == .corner ? WritingCorner.margin : 0)", screen, "la zone cachait une carte dessinée par son propriétaire")
+        self.assertIn("let fits = geo.size.width >= WritingCorner.minimumCard", screen, "en petite fenêtre, il ne restait presque rien de la carte")
         self.assertIn("if place == .window {", zone.split("struct WritingCorner")[1].split("struct WritingWindow")[0], "la seconde case, cachée, s'effaçait à l'aveugle")
         self.assertIn("if excluding == nil, let before, let current, before.id == current.id", screen, "« Cartes » vidait la feuille sans changer de question")
 

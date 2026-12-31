@@ -86,6 +86,17 @@ class AppWindowsWiringTests(unittest.TestCase):
         reader = (APP / "Reader/ReaderController.swift").read_text(encoding="utf-8")
         self.assertIn("if let placing = placingAnchorFor, openNote?.id != placing.id { placingAnchorFor = nil }", reader)
 
+    def test_a_note_open_twice_keeps_every_word(self):
+        """Une note se modifie dans sa fenêtre et dans le panneau : la frappe de l'une ne remet pas l'ancien texte de l'autre."""
+        panel, window = (APP / "Study/StudyPanel.swift").read_text(encoding="utf-8"), (APP / "Reader/NoteWindow.swift").read_text(encoding="utf-8")
+        self.assertIn("{ [editedBody] body in if let body, editText == editedBody { editText = body } }", panel)
+        self.assertIn("if let id, id == editingID, let note = reader.notes.first(where: { $0.id == id }) { saveEdit(note) }", panel)
+        start = panel.split("private func startEdit(", 1)[1].split("\n    }\n", 1)[0]
+        self.assertLess(start.index("{ saveEdit(other) }"), start.index("editText = comment.body"))
+        self.assertIn("if reader.openNote?.id == comment.id { reader.openNote = nil }", start)
+        self.assertIn("context.coordinator.show(note.body)", window)
+        self.assertIn("guard pendingText == nil, let textView, textView.markedTextRange == nil, textView.text != body else { return }", window)
+
     def test_closing_the_settings_does_not_cut_a_chat_for_a_text_size(self):
         themes, library = (APP / "Design/Themes.swift").read_text(encoding="utf-8"), (APP / "Library/LibraryView.swift").read_text(encoding="utf-8")
         self.assertIn("onDismiss: { themes.settingsClosed() }", library)

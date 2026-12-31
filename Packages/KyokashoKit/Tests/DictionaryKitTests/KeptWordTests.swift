@@ -133,8 +133,15 @@ final class KeptWordTests: XCTestCase {
         let new = KeptWord.Sense(expression: "鴨居", reading: "かもい", dictionary: "Jitendex.org", text: "lintel (grooved)")
         let words = [KeptWord(sense: old, text: "linteau", choices: []),
                      KeptWord(sense: .init(expression: "敷居", reading: "しきい", text: "sill"), text: "seuil", choices: [])]
-        XCTAssertEqual(KeptWord.orphans(of: new, shown: [new], in: words), ["linteau"])
+        XCTAssertEqual(KeptWord.orphans(of: new, shown: [new], in: words).map(\.text), ["linteau"])
         XCTAssertEqual(KeptWord.orphans(of: new, shown: [new, old], in: words), [])
+        // Reproposé avec son origine ; tapé à la main pour un sens et choisi pour un autre, il est à lui.
+        let choices = KeptWord.choices(english: "linteau", japanese: nil)
+        let chosen = KeptWord(sense: old, text: "linteau", choices: choices)
+        var other = old
+        other.text += " (autre)"
+        XCTAssertEqual(KeptWord.orphans(of: new, shown: [new], in: [chosen]).map(\.isFromAI), [true])
+        XCTAssertEqual(KeptWord.orphans(of: new, shown: [new], in: [chosen, .written("linteau", for: other, choices: choices)]).map(\.isFromAI), [false])
     }
 
     func testKeptWordIsEscapedInThePage() {

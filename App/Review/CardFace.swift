@@ -76,7 +76,7 @@ struct CardFace: View {
         .onDisappear { sound.stop() }
     }
 
-    private func offersCorner(_ width: CGFloat) -> Bool { step != .write && width >= 640 }
+    private func offersCorner(_ width: CGFloat) -> Bool { step != .write && width >= WritingCorner.minimumCard }
 
     /// Marge à gauche du texte : le coin déplié ne cache rien.
     private func leading(_ width: CGFloat) -> CGFloat { offersCorner(width) && writing == .corner ? WritingCorner.margin : 56 }

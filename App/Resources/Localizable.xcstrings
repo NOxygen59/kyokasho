@@ -10865,24 +10865,24 @@
         }
       }
     },
-    "Traduite en haut de la fiche.": {
+    "Traduite sous le dictionnaire.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traduite en haut de la fiche."
+            "value": "Traduite sous le dictionnaire."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Translated at the top of the card."
+            "value": "Translated below the dictionary."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "译文显示在词条顶部。"
+            "value": "译文显示在词典下方。"
           }
         }
       }

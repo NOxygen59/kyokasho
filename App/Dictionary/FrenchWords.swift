@@ -181,8 +181,8 @@ struct FrenchTextLine: View {
                     }
                 }
             }
-            // Le texte est dans la page, avant les explications, où ses mots se touchent.
-            if case .done = state { Text("Traduite en haut de la fiche.").menuNote() }
+            // Le texte est dans la page, sous le dictionnaire, où ses mots se touchent.
+            if case .done = state { Text("Traduite sous le dictionnaire.").menuNote() }
             if let note { Text(verbatim: note).menuNote() }
         }
         .buttonStyle(PressScale())

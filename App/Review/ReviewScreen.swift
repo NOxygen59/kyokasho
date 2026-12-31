@@ -122,14 +122,19 @@ struct ReviewScreen: View {
                 } else {
                     // Modèle modifié par son propriétaire : la carte telle qu'il l'a dessinée.
                     let sides = sides(of: card, template), frontSounds = CardHTML.sounds(in: sides.front)
-                    CardWebView(html: CardHTML.page(css: template.css, body: showAnswer ? sides.back : sides.front), mediaRoot: review.store.mediaRoot,
-                                autoplay: showAnswer ? CardHTML.sounds(in: sides.back).filter { !frontSounds.contains($0) } : frontSounds,
-                                onTap: { if !showAnswer { reveal() } })
-                        // Sa page prend la place que « Écrire » lui laisse : rien n'est caché dessous.
-                        .padding(.leading, writing == .corner ? WritingCorner.margin : 0)
-                        .padding(.bottom, writing == .folded ? WritingCorner.foldedMargin : 0)
-                        .atelierPanel()
-                        .overlay(alignment: .bottomLeading) { WritingCorner(place: $writing, pad: pad, page: nil, isOnCard: true, fingerDraws: model.drawWithFinger).padding(18) }
+                    GeometryReader { geo in
+                        let fits = geo.size.width >= WritingCorner.minimumCard
+                        CardWebView(html: CardHTML.page(css: template.css, body: showAnswer ? sides.back : sides.front), mediaRoot: review.store.mediaRoot,
+                                    autoplay: showAnswer ? CardHTML.sounds(in: sides.back).filter { !frontSounds.contains($0) } : frontSounds,
+                                    onTap: { if !showAnswer { reveal() } })
+                            // Sa page prend la place que « Écrire » lui laisse : rien n'est caché dessous.
+                            .padding(.leading, fits && writing == .corner ? WritingCorner.margin : 0)
+                            .padding(.bottom, fits && writing == .folded ? WritingCorner.foldedMargin : 0)
+                            .atelierPanel()
+                            .overlay(alignment: .bottomLeading) {
+                                if fits { WritingCorner(place: $writing, pad: pad, page: nil, isOnCard: true, fingerDraws: model.drawWithFinger).padding(18) }
+                            }
+                    }
                 }
             }
             // Une question, une carte neuve : ni son dos ni son écriture ne passent à la suivante, et une correction se voit.

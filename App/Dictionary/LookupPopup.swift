@@ -293,12 +293,14 @@ final class LookupSession: ObservableObject {
         if let row = french[sense] { return row }
         // Les propositions d'alors restent sous les yeux : changer d'avis ne relance pas l'IA.
         if let kept = words[sense] { return kept.choices.isEmpty ? .ask(old: []) : .choices(kept.choices, note: nil) }
-        var old = KeptWord.orphans(of: sense, shown: Set(places.map(\.sense)), in: words.values)
-        // Réponses reçues avant l'ajout d'un dictionnaire : elles restent proposées.
-        if case .choices(let choices, _)? = french[KeptWord.Sense(expression: sense.expression)] {
-            old += choices.map(\.text).filter { !old.contains($0) }
-        }
-        return .ask(old: old)
+        return .ask(old: old(for: sense).map(\.text))
+    }
+
+    /// Mots « déjà choisis » pour un sens disparu, puis réponses reçues avant l'ajout d'un dictionnaire : elles restent proposées.
+    private func old(for sense: KeptWord.Sense) -> [KeptWord] {
+        let old = KeptWord.orphans(of: sense, shown: Set(places.map(\.sense)), in: FrenchWords.shared.words.values)
+        guard case .choices(let choices, _)? = french[KeptWord.Sense(expression: sense.expression)] else { return old }
+        return old + choices.filter { choice in !old.contains { $0.text == choice.text } }.map { KeptWord(sense: sense, text: $0.text, choices: [$0]) }
     }
 
     /// Geste sur une ligne. `book` est à la fiche, qui sait ouvrir les dictionnaires.
@@ -308,6 +310,10 @@ final class LookupSession: ObservableObject {
         // Propositions sous les yeux, sinon celles gardées avec le mot : garder ou retirer un mot ne les perd pas.
         var choices = kept?.choices ?? []
         if case .choices(let shown, _)? = french[sense] { choices = shown }
+        // « Déjà choisi » : il garde son origine, sinon un mot de l'IA passerait pour le sien.
+        if action == "pick", !choices.contains(where: { $0.text == text }) {
+            choices += old(for: sense).first { $0.text == text }?.choices.filter { $0.text == text } ?? []
+        }
         switch action {
         case "go": ask(sense)
         case "stop": stopFrench()

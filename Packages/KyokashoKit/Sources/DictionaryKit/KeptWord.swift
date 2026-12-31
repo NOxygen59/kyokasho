@@ -61,13 +61,13 @@ public struct KeptWord: Codable, Equatable, Sendable {
     }
 
     /// Mots gardés pour cette graphie et cette lecture dont le sens n'est plus dans la fiche (dictionnaire mis à jour) :
-    /// à reproposer, jamais à appliquer seuls.
-    public static func orphans<Words: Sequence>(of sense: Sense, shown: Set<Sense>, in words: Words) -> [String] where Words.Element == KeptWord {
+    /// à reproposer, jamais à appliquer seuls. Même mot tapé pour un sens et choisi pour un autre : le tapé, c'est le sien.
+    public static func orphans<Words: Sequence>(of sense: Sense, shown: Set<Sense>, in words: Words) -> [KeptWord] where Words.Element == KeptWord {
         var seen: Set<String> = []
         return words.filter {
             $0.sense.expression == sense.expression && !shown.contains($0.sense)
                 && ($0.sense.reading == sense.reading || $0.sense.reading.isEmpty)
-        }.map(\.text).sorted().filter { seen.insert($0).inserted }
+        }.sorted { ($0.text, $0.isFromAI ? 1 : 0) < ($1.text, $1.isFromAI ? 1 : 0) }.filter { seen.insert($0.text).inserted }
     }
 }
 
