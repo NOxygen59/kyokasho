@@ -27,6 +27,8 @@ struct ReviewScreen: View {
     @State private var showBrowser = false
     /// « Plus » : la carte entière.
     @State private var showWhole = false
+    /// Une feuille par question.
+    @State private var pad = WritingPad()
     /// Les cartes de grammaire seulement.
     var grammarOnly = false
     /// Séance ouverte depuis « Étudier » : elle y ramène.
@@ -107,7 +109,7 @@ struct ReviewScreen: View {
         if let card = current, let template = template(for: card) {
             Group {
                 if template.isOriginal {
-                    CardFace(card: card, writes: review.settings.asksWriting, remaining: remaining, showAnswer: showAnswer, reveal: reveal)
+                    CardFace(card: card, writes: review.settings.asksWriting, remaining: remaining, showAnswer: showAnswer, pad: pad, reveal: reveal)
                 } else {
                     // Modèle modifié par son propriétaire : la carte telle qu'il l'a dessinée.
                     let sides = sides(of: card, template), frontSounds = CardHTML.sounds(in: sides.front)
@@ -117,8 +119,8 @@ struct ReviewScreen: View {
                         .atelierPanel()
                 }
             }
-            // Une révision, une carte neuve : ni son dos ni son écriture ne passent à la suivante.
-            .id("\(card.id ?? 0)-\(card.reps)")
+            // Une question, une carte neuve : ni son dos ni son écriture ne passent à la suivante, et une correction se voit.
+            .id(pad.id)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             finished.frame(maxWidth: .infinity, maxHeight: .infinity).atelierPanel()
@@ -259,7 +261,7 @@ struct ReviewScreen: View {
             current = card
             later = nil
             // Texte modifié depuis : la question d'abord.
-            showAnswer = session.showAnswer && card.fields == session.card.fields
+            if card.fields == session.card.fields { (showAnswer, pad) = (session.showAnswer, session.pad) }
             shownAt = Date()
             journey.succeed("revision_reprise")
             return true
@@ -273,6 +275,7 @@ struct ReviewScreen: View {
     }
 
     private func leave() {
+        guard !isCovered else { return }
         #if os(iOS) && !targetEnvironment(macCatalyst)
         CardTrip.shared.reopensStudy = isFromStudy
         #endif
@@ -282,7 +285,7 @@ struct ReviewScreen: View {
     #if os(iOS) && !targetEnvironment(macCatalyst)
     /// L'accueil ouvre le livre une fois cet écran fermé.
     private func visit(_ card: StudyCard, _ documentId: String, _ page: Int) {
-        CardTrip.shared.session = ReviewSession(card: card, showAnswer: showAnswer, undoStack: undoStack, reviewed: reviewed, again: again, grammarOnly: grammarOnly, isFromStudy: isFromStudy)
+        CardTrip.shared.session = ReviewSession(card: card, showAnswer: showAnswer, undoStack: undoStack, reviewed: reviewed, again: again, grammarOnly: grammarOnly, isFromStudy: isFromStudy, pad: pad)
         CardTrip.shared.start(documentId: documentId, page: page, from: .review)
         dismiss()
     }
@@ -292,7 +295,10 @@ struct ReviewScreen: View {
         review.templates.first { $0.id == card.templateId } ?? review.defaultTemplate
     }
 
-    private func reveal() { showAnswer = true }
+    /// Le clavier reste actif derrière une fenêtre ouverte.
+    private var isCovered: Bool { showWhole || showBrowser }
+
+    private func reveal() { if !isCovered { showAnswer = true } }
 
     private func refreshCounts() {
         review.refresh()
@@ -321,12 +327,12 @@ struct ReviewScreen: View {
             current = nil
         }
         showAnswer = false
+        pad = WritingPad()
         shownAt = Date()
     }
 
     private func answer(_ grade: Grade) {
-        // Le clavier reste actif derrière une fenêtre ouverte.
-        guard let card = current, showAnswer, !showWhole, !showBrowser else { return }
+        guard let card = current, showAnswer, !isCovered else { return }
         let now = Date()
         // Durée plafonnée à 60 s (une pause ne fausse pas les stats), comme Anki.
         let duration = min(60, now.timeIntervalSince(shownAt))
@@ -359,7 +365,7 @@ struct ReviewScreen: View {
     }
 
     private func undo() {
-        guard let last = undoStack.last else { return }
+        guard !isCovered, let last = undoStack.last else { return }
         do {
             // Son texte a pu être modifié depuis la réponse : c'est la carte de maintenant qui revient.
             current = try ReviewJourney.undo(restoring: last.before, logId: last.logId, store: review.store)
@@ -369,6 +375,7 @@ struct ReviewScreen: View {
             refreshCounts()
             later = nil
             showAnswer = false
+            pad = WritingPad()
             shownAt = Date()
         } catch {
             self.error = error.localizedDescription

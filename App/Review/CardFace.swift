@@ -16,6 +16,8 @@ struct CardFace: View {
     private let isGrammar: Bool, steps: [CardStep], step: CardStep, sentence: CardSentence
     let remaining: Int
     let showAnswer: Bool
+    /// Ce qu'il écrit pour cette question.
+    let pad: WritingPad
     let reveal: () -> Void
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var review: ReviewModel
@@ -25,8 +27,8 @@ struct CardFace: View {
     @State private var written: UIImage?
     @State private var sound = CardSound()
 
-    init(card: StudyCard, writes: Bool, remaining: Int, showAnswer: Bool, reveal: @escaping () -> Void) {
-        (self.card, self.remaining, self.showAnswer, self.reveal) = (card, remaining, showAnswer, reveal)
+    init(card: StudyCard, writes: Bool, remaining: Int, showAnswer: Bool, pad: WritingPad, reveal: @escaping () -> Void) {
+        (self.card, self.remaining, self.showAnswer, self.pad, self.reveal) = (card, remaining, showAnswer, pad, reveal)
         fields = GrammarCard.shown(card)
         isGrammar = GrammarCard.isGrammar(card)
         steps = CardStep.steps(of: card, writes: writes)
@@ -38,7 +40,6 @@ struct CardFace: View {
     static func width(in available: CGFloat) -> CGFloat { min(max(0, available - 72), 820) }
 
     private var word: String { fields["Mot"] ?? "" }
-    private var page: String { "carte-\(card.id ?? 0)-\(card.reps)" }
 
     var body: some View {
         GeometryReader { geo in
@@ -53,6 +54,7 @@ struct CardFace: View {
                 .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
         .onAppear {
+            if showAnswer { showWriting() }
             guard !isGrammar else { rubies = sentence.rubies; return }
             let chars = Array(sentence.text)
             rubies = ReaderCore.Furigana.rubies(for: sentence.text).filter { chars[$0.range].contains(where: ReaderCore.Furigana.isKanji) }.map { .init(range: $0.range, reading: $0.reading) }
@@ -60,11 +62,15 @@ struct CardFace: View {
         .task { meaning = await foundMeaning() }
         .onChange(of: showAnswer) { shown in
             guard shown else { return }
-            if step == .write { written = WritingPad.shared.picture(boxes: word.count) }
+            showWriting()
             if let name = CardHTML.sounds(in: fields["Audio"] ?? "").first { sound.play(name, in: review.store.mediaRoot) }
         }
-        .onDisappear { sound.stop(); WritingPad.shared.leave(page) }
+        // PencilKit livre parfois le dernier trait après « Montrer la réponse ».
+        .onReceive(pad.changed) { if showAnswer { showWriting() } }
+        .onDisappear { sound.stop() }
     }
+
+    private func showWriting() { if step == .write { written = pad.picture(boxes: word.count) } }
 
     // MARK: - Devant
 
@@ -79,12 +85,12 @@ struct CardFace: View {
                 bareWord(width)
             }
         case .read:
-            if sentence.mark == nil {
-                hint(String(localized: "Comment se lit ce mot ?"))
-                bareWord(width)
-            } else {
+            if sentence.asksReading {
                 hint(String(localized: "Comment se lit la partie en couleur ?"))
                 phrase(34, hidesMark: true)
+            } else {
+                hint(String(localized: "Comment se lit ce mot ?"))
+                bareWord(width)
             }
         case .write:
             hint(String(localized: "Écris-le à la main."))
@@ -92,8 +98,8 @@ struct CardFace: View {
             Text(verbatim: fields["Lecture"] ?? "").font(.custom("HiraMinProN-W6", fixedSize: 26)).foregroundStyle(Atelier.textPrimary)
             sense(20)
             HStack(alignment: .top, spacing: 12) {
-                WritingSheet(page: page, boxes: word.count, fingerDraws: model.drawWithFinger)
-                WritingEraser()
+                WritingSheet(pad: pad, page: nil, boxes: word.count, fingerDraws: model.drawWithFinger)
+                WritingEraser(pad: pad)
             }
             .frame(maxHeight: min(210, height * 0.42))
         }
@@ -110,13 +116,12 @@ struct CardFace: View {
         } else {
             voiced(width)
             sense(28)
-            if step == .write { comparison(width) } else {
-                if !sentence.text.isEmpty {
-                    // Le mot vient d'être montré avec sa lecture ; un kanji seul en a plusieurs, la phrase dit laquelle.
-                    phrase(26, hidesMark: sentence.mark?.count != 1)
-                }
-                if let translation = text("Traduction") { Text(verbatim: translation).font(Atelier.font(16)).foregroundStyle(Atelier.textSecondary).multilineTextAlignment(.center) }
+            if step == .write { comparison(width) }
+            if !sentence.text.isEmpty {
+                // Le mot vient d'être montré avec sa lecture ; un kanji seul en a plusieurs, la phrase dit laquelle.
+                phrase(26, hidesMark: sentence.mark?.count != 1)
             }
+            if let translation = text("Traduction") { Text(verbatim: translation).font(Atelier.font(16)).foregroundStyle(Atelier.textSecondary).multilineTextAlignment(.center) }
         }
     }
 
@@ -130,7 +135,7 @@ struct CardFace: View {
 
     private func comparison(_ width: CGFloat) -> some View {
         // Côte à côte tant que les cases restent lisibles, sinon l'une sous l'autre : les deux tiennent sur la carte.
-        let count = word.count, ratio = WritingBoxes.ratio(count), half = (width - 28) / 2 / ratio, isWide = half >= 84, side = min(isWide ? half : width / ratio, isWide ? 130 : 84)
+        let count = word.count, ratio = WritingBoxes.ratio(count), half = (width - 28) / 2 / ratio, isWide = half >= 84, side = min(isWide ? half : width / ratio, isWide ? 130 : 68)
         let layout = isWide ? AnyLayout(HStackLayout(spacing: 28)) : AnyLayout(VStackLayout(spacing: 14))
         let mine = VStack(spacing: 6) {
             hint(String(localized: "Ton écriture"))
@@ -161,7 +166,7 @@ struct CardFace: View {
     }
 
     private func phrase(_ size: CGFloat, hidesMark: Bool) -> some View {
-        let shown = hidesMark ? rubies.filter { ruby in sentence.mark.map { !$0.overlaps(ruby.range) } ?? true } : rubies
+        let shown = hidesMark ? sentence.withoutAnswer(rubies) : rubies
         return RubyLines {
             ForEach(Array(sentence.units(shown).enumerated()), id: \.offset) { _, unit in
                 HStack(alignment: .lastTextBaseline, spacing: 0) {
@@ -239,8 +244,10 @@ struct CardFace: View {
         guard !isGrammar else { return "" }
         let word = word, reading = fields["Lecture"] ?? "", kept = FrenchWords.shared.words
         if let whole = kept[KeptWord.Sense(expression: word, reading: reading)] { return whole.text }
-        if let one = kept.values.filter({ $0.sense.expression == word && $0.sense.reading == reading }).min(by: { $0.sense.text < $1.sense.text }) { return one.text }
-        let own = fields["Sens"] ?? "", alone = CardMeaning.alone(own), found = await entry(word, reading), french = found?.summary(.french)
+        let own = fields["Sens"] ?? ""
+        let mine = kept.values.filter { $0.sense.expression == word && $0.sense.reading == reading }.sorted { $0.sense.text < $1.sense.text }
+        if let one = CardMeaning.kept(mine.map { (source: $0.sense.text, french: $0.text) }, for: own) { return one }
+        let alone = CardMeaning.alone(own), found = await entry(word, reading), french = found?.summary(.french)
         // Un sens recopié d'un dictionnaire anglais laisse la place au français ; écrit à la main, il reste.
         if let alone, french == nil || found?.senses.contains(where: { $0.language == .english && $0.full.contains(alone) }) != true { return alone }
         return french ?? found?.summary(.english) ?? CardMeaning.first(own) ?? ""

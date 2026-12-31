@@ -42,7 +42,7 @@ enum CardHTML {
         return """
         .card{background:\(hex(Atelier.canvas));color:\(hex(Atelier.textPrimary))}
         .sentence,.notes,.build,.translation,.source,.word rt,.sentence rt{color:inherit} .translation,.source,rt{opacity:.65}
-        .sentence b{color:\(hex(Atelier.Tint.japanese))} .meta span{background:\(hex(Atelier.surfaceHigh));color:inherit}
+        .sentence b{color:\(hex(Atelier.Tint.japanese))} .meta span,.build{background:\(hex(Atelier.surfaceHigh));color:inherit}
         hr#answer{border-top-color:\(hex(Atelier.surfaceHigh))}
         """
     }

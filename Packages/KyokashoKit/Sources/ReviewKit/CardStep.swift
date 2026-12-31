@@ -20,7 +20,7 @@ public enum CardStep: Int, CaseIterable, Sendable {
     public static func steps(of card: StudyCard, writes: Bool) -> [CardStep] {
         // Certains dictionnaires répètent le mot à la place de sa lecture.
         let word = card.fields["Mot"] ?? "", reading = card.fields["Lecture"] ?? ""
-        guard !GrammarCard.isGrammar(card), hasKanji(word), !reading.isEmpty, !hasKanji(reading) else { return [.recognize] }
+        guard !GrammarCard.isGrammar(card), hasKanji(word), reading.contains(where: isKana), !hasKanji(reading) else { return [.recognize] }
         // Une case par signe : au-delà de six, elles seraient trop petites pour y écrire.
         return writes && word.count <= 6 ? allCases : [.recognize, .read]
     }
@@ -32,6 +32,7 @@ public enum CardStep: Int, CaseIterable, Sendable {
 }
 
 private func hasKanji(_ text: some StringProtocol) -> Bool { text.unicodeScalars.contains { $0.properties.isIdeographic } }
+private func isKana(_ character: Character) -> Bool { character.unicodeScalars.allSatisfy { (0x3041...0x3096).contains($0.value) || (0x30A1...0x30FA).contains($0.value) } }
 
 /// Une phrase enregistrée dans une carte (HTML), pour l'écran : son texte, le mot en gras et ses lectures. Index en caractères.
 public struct CardSentence: Equatable, Sendable {
@@ -50,16 +51,21 @@ public struct CardSentence: Equatable, Sendable {
     /// `furigana` : phrase au format Anki (`食[た]べる`), celui des cartes de grammaire. Ailleurs, un crochet reste du texte.
     /// `word` : le mot de la carte, retrouvé par ses kanjis quand la phrase le conjugue et que rien n'y est en gras.
     public init(_ html: String, furigana: Bool = false, word: String = "") {
-        var out: [Character] = [], from: Int?, to: Int?, rest = Substring(html)
+        var out: [Character] = [], from: Int?, to: Int?, isReading = false, rest = Substring(html)
         while let next = rest.first {
             if next == "<", let end = rest.firstIndex(of: ">") {
                 switch rest[rest.index(after: rest.startIndex)..<end].lowercased() {
                 case "b": if from == nil { from = out.count }
                 case "/b": if to == nil { to = out.count }
                 case let tag where tag.hasPrefix("br"): out.append(" ")
+                // Une lecture collée depuis une page web donnerait la réponse.
+                case let tag where tag.hasPrefix("rt") || tag.hasPrefix("rp"): isReading = true
+                case "/rt", "/rp", "/ruby": isReading = false
                 default: break
                 }
                 rest = rest[rest.index(after: end)...]
+            } else if isReading {
+                rest = rest.dropFirst()
             } else if furigana, next == "[", let end = rest.firstIndex(of: "]") {
                 // La lecture porte sur ce qui suit la dernière espace, ou la lecture d'avant.
                 var start = rubies.last?.range.upperBound ?? 0
@@ -81,10 +87,35 @@ public struct CardSentence: Equatable, Sendable {
         }
         text = String(out)
         if let from, let to, from < to { mark = from..<to; return }
-        let word = Array(word)
-        guard let last = word.lastIndex(where: { hasKanji(String($0)) }),
-              let start = out.indices.first(where: { out[$0...].starts(with: word[...last]) }) else { return }
-        mark = start..<start + zip(out[start...], word).prefix { $0 == $1 }.count
+        mark = Self.place(of: Array(word), in: out)
+    }
+
+    /// Seule la fin d'un verbe ou d'un adjectif change (食べる, 食べた). Collé à un autre kanji (食堂), ou à deux endroits possibles, c'est peut-être un
+    /// autre mot : la carte montre alors le mot seul.
+    private static func place(of word: [Character], in text: [Character]) -> Range<Int>? {
+        guard hasKanji(String(word)) else { return nil }
+        let stem = word.dropLast(String(word).hasSuffix("する") ? 2 : hasKanji(String(word.suffix(1))) ? 0 : 1)
+        func isKanji(at index: Int) -> Bool { text.indices.contains(index) && hasKanji(String(text[index])) }
+        let found = text.indices.filter { text[$0...].starts(with: stem) && !isKanji(at: $0 - 1) && !isKanji(at: $0 + stem.count) }
+            .map { $0..<$0 + zip(text[$0...], word).prefix { $0 == $1 }.count }
+        let longest = found.map(\.count).max(), best = found.filter { $0.count == longest }
+        return best.count == 1 || longest == word.count ? best.first : nil
+    }
+
+    /// La phrase peut servir à demander la lecture : le mot y est, en kanjis, et rien ne donne la réponse. Certains manuels l'écrivent entre parenthèses.
+    public var asksReading: Bool {
+        guard let mark, hasKanji(String(Array(text)[mark])) else { return false }
+        return text.range(of: "\\p{Han}\\p{Hiragana}*[\\[（(［〔《][\\p{Hiragana}\\p{Katakana}ー・]+[\\]）)］〕》]", options: .regularExpression) == nil
+    }
+
+    /// Les lectures sans celle du mot, là où il est et partout où il revient.
+    public func withoutAnswer(_ rubies: [Ruby]) -> [Ruby] {
+        guard let mark else { return rubies }
+        let chars = Array(text), word = String(chars[mark])
+        return rubies.filter { ruby in
+            let base = String(chars[ruby.range])
+            return !ruby.range.overlaps(mark) && !base.contains(word) && !word.contains(base)
+        }
     }
 
     /// La phrase en morceaux que rien ne coupe, pour passer à la ligne entre eux : un mot et sa lecture, ou un signe et ce qui ne commence pas une ligne.
@@ -111,6 +142,11 @@ public enum CardMeaning {
     public static func alone(_ html: String) -> String? {
         let senses = CardTemplate.lines(html)
         return senses.count == 1 && senses[0].count <= 60 ? senses[0] : nil
+    }
+
+    /// Le français gardé pour une des définitions de la carte, dans leur ordre ; `nil` s'il a été gardé pour une autre.
+    public static func kept(_ kept: [(source: String, french: String)], for html: String) -> String? {
+        CardTemplate.lines(html).lazy.compactMap { line in kept.first { $0.french == line || $0.source.contains(line) }?.french }.first
     }
 
     /// Le premier sens de la carte, coupé s'il est long : le reste est sous « Plus ».

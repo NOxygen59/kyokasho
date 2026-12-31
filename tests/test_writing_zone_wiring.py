@@ -20,7 +20,7 @@ class WritingZoneTests(unittest.TestCase):
     def test_the_ink_lives_apart_from_the_canvas(self):
         zone = (APP / "Study/WritingZone.swift").read_text()
         # SwiftUI fabrique deux feuilles et en jette une : le trait partait avec, ou arrivait coupé dans une feuille plus petite.
-        self.assertIn("WritingPad.shared.ink.transformed(using: fit)", zone)
+        self.assertIn("pad.ink.transformed(using: fit)", zone)
         self.assertIn("drawing.transformed(using: fit.inverted())", zone)
         self.assertIn("pad.canvases.contains(self)", zone, "une feuille du mot d'avant remettait son vieux dessin")
         self.assertIn("ink + mine.dropFirst(known) : Array(ink.prefix(count) + ink.dropFirst(known))", zone, "le dernier trait du coin se perdait dans la fenêtre")
@@ -36,6 +36,17 @@ class WritingZoneTests(unittest.TestCase):
         self.assertNotIn("boxes:", corner)
         self.assertIn("boxes: 2", window)
         self.assertNotIn('"window.writing"', window, "la place gardée à droite l'emportait")
+
+    def test_a_card_never_touches_the_ink_of_the_study_window(self):
+        """Une seule réserve d'encre : une carte à écrire vidait la fenêtre d'Étudier, et le dessin manquait au retour du livre."""
+        face, screen = (APP / "Review/CardFace.swift").read_text(), (APP / "Review/ReviewScreen.swift").read_text()
+        self.assertNotIn("WritingPad.shared", face + screen)
+        self.assertIn("WritingSheet(pad: pad, page: nil", face)
+        self.assertIn("WritingEraser(pad: pad)", face)
+        self.assertIn(".onReceive(pad.changed) { if showAnswer { showWriting() } }", face, "PencilKit livre parfois le dernier trait après coup")
+        self.assertIn(".id(pad.id)", screen)
+        self.assertIn("(showAnswer, pad) = (session.showAnswer, session.pad)", screen)
+        self.assertEqual(screen.count("pad = WritingPad()"), 3, "une feuille neuve à la première question, à la suivante et après « Annuler »")
 
     def test_pencil_only_unless_asked_and_nothing_is_kept(self):
         zone = (APP / "Study/WritingZone.swift").read_text()

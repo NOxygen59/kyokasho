@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 NOxygen59
 
+import Combine
 import PencilKit
 import SwiftUI
 
@@ -16,17 +17,23 @@ enum WritingPlace: String {
 
 /// Ce qui est écrit, à part de la vue qui le montre : SwiftUI fabrique parfois deux feuilles et en jette une. Il suit la zone du coin à la fenêtre.
 @MainActor final class WritingPad {
+    /// Celui d'Étudier. Une carte de révision a le sien : la fenêtre d'Étudier garde ses traits pendant la séance.
     static let shared = WritingPad()
+    let id = UUID()
+    /// Un trait vient d'arriver, parfois après coup.
+    let changed = PassthroughSubject<Void, Never>()
     /// Dans des cases de `side` points de côté, séparées de `gap` : le coin et la fenêtre n'ont pas la même taille.
     fileprivate var ink = PKDrawing()
     fileprivate static let side: CGFloat = 320, gap: CGFloat = 16
     /// Toutes les feuilles vivantes du mot : rien ne dit laquelle SwiftUI jettera.
     fileprivate let canvases = NSHashTable<PadCanvas>.weakObjects()
-    /// Le mot ou le kanji du coin, ou la carte.
+    /// Le mot ou le kanji du coin.
     fileprivate var page: String?
 
     func erase() {
         ink = PKDrawing()
+        // Une feuille déjà retirée de l'écran rendrait son dernier trait après coup.
+        canvases.allObjects.filter { $0.window == nil }.forEach(canvases.remove)
         canvases.allObjects.forEach { $0.showInk() }
     }
 
@@ -42,9 +49,6 @@ enum WritingPlace: String {
         close()
         page = new
     }
-
-    /// La page `old` s'en va ; celle d'après a pu arriver avant.
-    func leave(_ old: String) { if page == old { close() } }
 
     /// Ce qui est écrit dans ces cases, à montrer à côté du modèle ; `nil` si rien ne l'est.
     func picture(boxes: Int) -> UIImage? {
@@ -98,15 +102,21 @@ struct WritingCorner: View {
 
 /// La même zone dans la fenêtre commune de l'app, avec une case de plus : on la déplace, on l'agrandit.
 struct WritingWindow: View {
-    private static let size = CGSize(width: 604, height: 334)
+    private static let size = CGSize(width: 604, height: 334), minimum = CGSize(width: 424, height: 248)
     @Binding var place: WritingPlace
     let fingerDraws: Bool
     let area: CGSize
 
+    /// Moins large si la fiche l'est moins : la liste reste visible. Les cases sont carrées, la hauteur suit.
+    private var initial: CGSize {
+        let width = min(Self.size.width, max(Self.minimum.width, area.width - StudyView.listWidth - 40))
+        return CGSize(width: width, height: max(Self.minimum.height, Self.size.height - (Self.size.width - width) / WritingBoxes.ratio(2)))
+    }
+
     var body: some View {
         // Réglage à part de l'ancienne fenêtre d'une case : sa place gardée, à droite, l'emportait. À gauche de la fiche, sans cacher la liste.
-        AppWindow(key: "window.writing.two", title: WritingPlace.label, area: area, initial: Self.size, minimum: CGSize(width: 424, height: 248), narrowBelow: 0,
-                  start: CGPoint(x: min(StudyView.listWidth + 16, area.width - Self.size.width - 24), y: area.height - Self.size.height - 24), onClose: { WritingPad.shared.close(); place = .folded }) {
+        AppWindow(key: "window.writing.two", title: WritingPlace.label, area: area, initial: initial, minimum: Self.minimum, narrowBelow: 0,
+                  start: CGPoint(x: min(StudyView.listWidth + 16, area.width - initial.width - 24), y: area.height - initial.height - 24), onClose: { WritingPad.shared.close(); place = .folded }) {
             // À côté de la feuille, pas dessus : un trait dessous serait caché, et écrire là effacerait tout.
             HStack(alignment: .top, spacing: 10) {
                 WritingEraser()
@@ -119,19 +129,22 @@ struct WritingWindow: View {
 }
 
 struct WritingEraser: View {
+    var pad = WritingPad.shared
+
     var body: some View {
-        NewLayoutIconButton(icon: "arrow.counterclockwise", label: String(localized: "Effacer"), filled: true, size: WritingPlace.buttonSize) { WritingPad.shared.erase() }
+        NewLayoutIconButton(icon: "arrow.counterclockwise", label: String(localized: "Effacer"), filled: true, size: WritingPlace.buttonSize) { pad.erase() }
     }
 }
 
 /// Des cases, avec leur milieu en pointillé comme sur un cahier d'écriture. Une seule feuille dessous : un trait qui déborde n'est pas coupé.
 struct WritingSheet: View {
+    var pad = WritingPad.shared
     let page: String?
     var boxes = 1
     let fingerDraws: Bool
 
     var body: some View {
-        WritingCanvas(page: page, fingerDraws: fingerDraws)
+        WritingCanvas(pad: pad, page: page, fingerDraws: fingerDraws)
             .background { WritingBoxes(count: boxes) }
             .clipShape(WritingBoxes.shape)
             // Des cases carrées partout : un trait fait au bord d'une grande fenêtre tient aussi dans le coin.
@@ -170,9 +183,17 @@ struct WritingBoxes: View {
 }
 
 private final class PadCanvas: PKCanvasView {
+    private let pad: WritingPad
     private var shown = CGSize.zero
     /// Ses traits déjà rangés dans l'encre commune.
     private var known = 0
+
+    init(pad: WritingPad) {
+        self.pad = pad
+        super.init(frame: .zero)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:)") }
 
     /// Des cases de référence à celles-ci : toutes sont carrées, la hauteur suffit.
     private var fit: CGAffineTransform { CGAffineTransform(scaleX: shown.height / WritingPad.side, y: shown.height / WritingPad.side) }
@@ -180,7 +201,7 @@ private final class PadCanvas: PKCanvasView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         // PencilKit livre parfois le dernier trait après coup : une feuille retirée reste une seconde pour le rendre.
-        if window == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.handOver(); WritingPad.shared.gather() } }
+        if window == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.handOver(); self.pad.gather() } }
         // Dépliée, la zone est dans une page qui défile : sans cela, le défilement prenait le trait (même parade que `InkPageView`).
         var view = window == nil ? nil : superview
         while let current = view {
@@ -201,42 +222,46 @@ private final class PadCanvas: PKCanvasView {
 
     func showInk() {
         guard shown != .zero else { return }
-        known = WritingPad.shared.ink.strokes.count
-        drawing = WritingPad.shared.ink.transformed(using: fit)
+        known = pad.ink.strokes.count
+        drawing = pad.ink.transformed(using: fit)
     }
 
     func handOver() {
-        let pad = WritingPad.shared, ink = pad.ink.strokes, count = drawing.strokes.count
+        let ink = pad.ink.strokes, count = drawing.strokes.count
         guard shown != .zero, count != known, pad.canvases.contains(self) else { return }
         let mine = drawing.transformed(using: fit.inverted()).strokes
         // Moins de traits qu'avant : le geste « annuler » d'iPadOS. Lui seul s'en va, pas ce qu'une autre feuille vient de rendre.
         pad.ink.strokes = count > known ? ink + mine.dropFirst(known) : Array(ink.prefix(count) + ink.dropFirst(known))
         known = count
+        pad.changed.send()
     }
 
     /// Pas pendant un trait, qui serait coupé : la feuille se met à jour quand il est fini.
     func catchUp() {
-        guard known != WritingPad.shared.ink.strokes.count, ![.began, .changed].contains(drawingGestureRecognizer.state) else { return }
+        guard known != pad.ink.strokes.count, ![.began, .changed].contains(drawingGestureRecognizer.state) else { return }
         showInk()
     }
 }
 
 private struct WritingCanvas: UIViewRepresentable {
+    let pad: WritingPad
     let page: String?
     let fingerDraws: Bool
 
     /// Un objet à part : une feuille qui est son propre délégué fait tourner PencilKit en rond jusqu'au plantage.
     final class Listener: NSObject, PKCanvasViewDelegate {
-        func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) { WritingPad.shared.gather() }
+        let pad: WritingPad
+        init(pad: WritingPad) { self.pad = pad }
+        func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) { pad.gather() }
     }
 
-    func makeCoordinator() -> Listener { Listener() }
+    func makeCoordinator() -> Listener { Listener(pad: pad) }
 
     func makeUIView(context: Context) -> PKCanvasView {
-        if let page { WritingPad.shared.turn(to: page) }
-        let canvas = PadCanvas()
+        if let page { pad.turn(to: page) }
+        let canvas = PadCanvas(pad: pad)
         canvas.delegate = context.coordinator
-        WritingPad.shared.canvases.add(canvas)
+        pad.canvases.add(canvas)
         canvas.backgroundColor = .clear
         canvas.isOpaque = false
         canvas.isScrollEnabled = false

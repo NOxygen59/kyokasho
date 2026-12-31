@@ -153,6 +153,8 @@ struct ReviewSession {
     let again: Int
     let grammarOnly: Bool
     let isFromStudy: Bool
+    /// Ce qu'il a écrit, à revoir à côté du modèle ; jamais enregistré.
+    let pad: WritingPad
 }
 
 /// Texte d'une carte modifié sans être enregistré. `base` : la carte au moment du brouillon ; différente de la carte

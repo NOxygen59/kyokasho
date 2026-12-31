@@ -34,6 +34,7 @@ final class CardStepTests: XCTestCase {
         XCTAssertEqual(CardStep.of(card("ゆっくり", "ゆっくり", stability: 300), writes: true), .recognize)
         XCTAssertEqual(CardStep.steps(of: card("約束", ""), writes: true), [.recognize], "sans lecture, rien à vérifier")
         XCTAssertEqual(CardStep.steps(of: card("約束", "約束"), writes: true), [.recognize], "le mot répété n'est pas une lecture")
+        XCTAssertEqual(CardStep.steps(of: card("約束", "　—"), writes: true), [.recognize], "un tiret n'est pas une lecture")
         XCTAssertEqual(CardStep.steps(of: card("人々", "ひとびと"), writes: true).count, 3)
         XCTAssertEqual(CardStep.steps(of: card("取り引き先", "とりひきさき"), writes: true).count, 3)
         XCTAssertEqual(CardStep.steps(of: card("東京都知事選挙", "とうきょうとちじせんきょ"), writes: true), [.recognize, .read], "sept cases ne tiennent pas sur une carte")
@@ -64,7 +65,35 @@ final class CardStepTests: XCTestCase {
         XCTAssertEqual(CardSentence("本を読んだ。", word: "読む").mark, 2..<3)
         XCTAssertEqual(CardSentence("<b>本</b>を読んだ。", word: "読む").mark, 0..<1, "le gras de la carte d'abord")
         XCTAssertNil(CardSentence("本を読んだ。", word: "書く").mark)
+        XCTAssertEqual(CardSentence("毎晩、勉強した。", word: "勉強する").mark, 3..<5)
         XCTAssertNil(CardSentence("ゆっくり話す。", word: "ゆったり").mark)
+    }
+
+    /// Mieux vaut montrer le mot seul que poser la question sur un autre mot.
+    func testAnotherWordIsNeverMarked() {
+        XCTAssertEqual(CardSentence("食堂で食べた。", word: "食べる").mark, 3..<5)
+        XCTAssertNil(CardSentence("食堂で働く。", word: "食べる").mark)
+        XCTAssertNil(CardSentence("人間は弱い。", word: "人").mark)
+        XCTAssertNil(CardSentence("値段が上がった。", word: "上げる").mark)
+        XCTAssertNil(CardSentence("車を出して、外に出た。", word: "出る").mark, "deux candidats : on ne choisit pas")
+        XCTAssertEqual(CardSentence("約束は約束だ。", word: "約束").mark, 0..<2)
+    }
+
+    /// À l'étape « lire », rien dans la phrase ne donne la lecture demandée.
+    func testTheSentenceNeverGivesTheReadingAway() {
+        let ruby = CardSentence("<b><ruby>約束<rp>(</rp><rt>やくそく</rt><rp>)</rp></ruby></b>した。")
+        XCTAssertEqual(ruby.text, "約束した。")
+        XCTAssertTrue(ruby.asksReading)
+        for given in ["<b>約束[やくそく]</b>した。", "<b>約束</b>（やくそく）した。", "父の<b>しごと</b>を手伝う。", "約束した。"] {
+            XCTAssertFalse(CardSentence(given).asksReading, given)
+        }
+        XCTAssertTrue(CardSentence("<b>約束</b>（大事）した。").asksReading, "une parenthèse ordinaire ne gêne pas")
+
+        let twice = CardSentence("<b>約束</b>は約束だ、友よ。")
+        let rubies = [(0..<2, "やくそく"), (3..<5, "やくそく"), (7..<8, "とも")].map { CardSentence.Ruby(range: $0.0, reading: $0.1) }
+        XCTAssertEqual(twice.withoutAnswer(rubies).map(\.reading), ["とも"])
+        let kanji = CardSentence("<b>約</b>束は約束だ。")
+        XCTAssertEqual(kanji.withoutAnswer(Array(rubies.prefix(2))), [], "la lecture du mot entier donne celle du kanji")
     }
 
     /// L'aller-retour avec ce que les cartes de grammaire enregistrent.
@@ -105,6 +134,15 @@ final class CardStepTests: XCTestCase {
         XCTAssertEqual(CardMeaning.first("<ol><li>manger</li><li>vivre de</li></ol>"), "manger")
         XCTAssertEqual(CardMeaning.first(String(repeating: "a", count: 200))?.count, 81)
         XCTAssertNil(CardMeaning.first("<ol></ol>"))
+    }
+
+    /// Un français gardé vaut pour sa définition, pas pour un autre sens du même mot.
+    func testAKeptMeaningFollowsItsDefinition() {
+        let card = "<ol><li>bridge</li><li>span &amp; deck</li></ol>", kept = [(source: "edge ; end", french: "bord"), (source: "span & deck", french: "tablier"), (source: "bridge", french: "pont")]
+        XCTAssertEqual(CardMeaning.kept(kept, for: card), "pont", "dans l'ordre de la carte")
+        XCTAssertNil(CardMeaning.kept([kept[0]], for: card))
+        XCTAssertEqual(CardMeaning.kept([kept[0]], for: "<ol><li>bord</li><li>edge</li></ol>"), "bord")
+        XCTAssertNil(CardMeaning.kept(kept, for: ""))
     }
 
     func testAnEditedTemplateIsLeftAlone() {
