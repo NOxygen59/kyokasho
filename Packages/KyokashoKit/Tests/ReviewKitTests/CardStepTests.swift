@@ -67,16 +67,34 @@ final class CardStepTests: XCTestCase {
         XCTAssertNil(CardSentence("本を読んだ。", locate: locate).mark)
     }
 
-    /// À l'étape « lire », rien dans la phrase ne donne la lecture demandée.
+    /// À l'étape « lire », rien dans la phrase ne donne la lecture demandée. Au doute, la carte montre le mot seul.
     func testTheSentenceNeverGivesTheReadingAway() {
         let ruby = CardSentence("<b><ruby>約束<rp>(</rp><rt>やくそく</rt><rp>)</rp></ruby></b>した。")
         XCTAssertEqual(ruby.text, "約束した。")
-        XCTAssertTrue(ruby.asksReading)
-        for given in ["<b>約束[やくそく]</b>した。", "<b>約束</b>（やくそく）した。", "<b>約束</b>&nbsp;（やくそく）した。", "<b>約束</b><br>（ やくそく ）した。", "<b>人々</b>　(ひとびと)が集まる。", "父の<b>しごと</b>を手伝う。", "約束した。"] {
-            XCTAssertFalse(CardSentence(given).asksReading, given)
+        XCTAssertTrue(ruby.asksReading("やくそく"))
+        for given in ["<b>約束[やくそく]</b>した。", "<b>約束</b>（やくそく）した。", "<b>約束</b>&nbsp;（やくそく）した。", "<b>約束</b><br>（ やくそく ）した。",
+                      "<b>約束</b>【やくそく】した。", "<b>約束</b>（やくそく、名詞）した。", "<b>約束</b>（名詞、やくそく）した。", "<b>約束</b> やくそく した。",
+                      "<b>約束</b>／ヤクソク／した。", "父の<b>しごと</b>を手伝う。", "約束した。"] {
+            XCTAssertFalse(CardSentence(given).asksReading("やくそく"), given)
         }
-        XCTAssertTrue(CardSentence("<b>約束</b>（大事）した。").asksReading, "une parenthèse ordinaire ne gêne pas")
+        XCTAssertFalse(CardSentence("<b>人々</b>　(ひとびと)が集まる。").asksReading("ひとびと"))
+        XCTAssertFalse(CardSentence("<b>食べ</b>（たべ）た。").asksReading("たべる"))
+        XCTAssertFalse(CardSentence("<b>木</b>〈き〉を切る。").asksReading("き"))
+        XCTAssertTrue(CardSentence("<b>木</b>を切るときは、危ない。").asksReading("き"), "une lecture courte est partout")
+        XCTAssertTrue(CardSentence("<b>約束</b>（大事）した。").asksReading("やくそく"), "une parenthèse ordinaire ne gêne pas")
+        XCTAssertTrue(CardSentence("父は「<b>約束</b>だ」と言った。").asksReading("やくそく"))
+    }
 
+    /// Collé à un autre kanji, le mot fait peut-être partie d'un autre, qui se lit autrement : 出来る, 目立つ, 三人, 人々.
+    func testAWordStuckToAnotherKanjiIsNotAsked() {
+        for (text, reading) in [("準備が出<b>来る</b>まで", "くる"), ("目<b>立つ</b>色", "たつ"), ("三<b>人</b>で行く", "ひと"), ("<b>人</b>々が集まる", "ひと"), ("<b>大人</b>気だ", "おとな")] {
+            XCTAssertFalse(CardSentence(text).asksReading(reading), text)
+        }
+        XCTAssertTrue(CardSentence("毎朝<b>お茶</b>を飲む").asksReading("おちゃ"))
+        XCTAssertTrue(CardSentence("<b>食べる</b>時間").asksReading("たべる"))
+    }
+
+    func testTheReadingIsHiddenWhereverTheWordComesBack() {
         let twice = CardSentence("<b>約束</b>は約束だ、友よ。")
         let rubies = [(0..<2, "やくそく"), (3..<5, "やくそく"), (7..<8, "とも")].map { CardSentence.Ruby(range: $0.0, reading: $0.1) }
         XCTAssertEqual(twice.withoutAnswer(rubies).map(\.reading), ["とも"])
@@ -133,6 +151,9 @@ final class CardStepTests: XCTestCase {
         XCTAssertNil(CardMeaning.kept(kept, for: ""))
         XCTAssertNil(CardMeaning.kept([(source: "to see to; to look after", french: "s'occuper de")], for: "<ol><li>to see</li></ol>"), "le début d'un autre sens")
         XCTAssertEqual(CardMeaning.kept([(source: "to see; to look at", french: "voir")], for: "<ol><li>to see</li></ol>"), "voir")
+        let shared = [(source: "to examine; to see", french: "examiner"), (source: "to see", french: "voir")]
+        XCTAssertEqual(CardMeaning.kept(shared, for: "<ol><li>to see</li></ol>"), "voir", "la définition exacte d'abord")
+        XCTAssertNil(CardMeaning.kept([shared[0], (source: "to see; to meet", french: "rencontrer")], for: "<ol><li>to see</li></ol>"), "deux français possibles")
         XCTAssertEqual(CardMeaning.kept([(source: "to see; to look at", french: "voir")], for: "<ol><li>to see; to look at</li></ol>"), "voir")
     }
 

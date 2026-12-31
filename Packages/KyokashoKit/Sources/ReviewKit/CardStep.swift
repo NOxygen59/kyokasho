@@ -31,7 +31,7 @@ public enum CardStep: Int, CaseIterable, Sendable {
     }
 }
 
-private func hasKanji(_ text: some StringProtocol) -> Bool { text.unicodeScalars.contains { $0.properties.isIdeographic } }
+private func hasKanji(_ text: some StringProtocol) -> Bool { text.unicodeScalars.contains { $0.properties.isIdeographic || $0 == "々" } }
 private func isKana(_ character: Character) -> Bool { character.unicodeScalars.allSatisfy { (0x3041...0x3096).contains($0.value) || (0x30A1...0x30FA).contains($0.value) } }
 
 /// Une phrase enregistrée dans une carte (HTML), pour l'écran : son texte, le mot en gras et ses lectures. Index en caractères.
@@ -93,10 +93,18 @@ public struct CardSentence: Equatable, Sendable {
         }
     }
 
-    /// La phrase peut servir à demander la lecture : le mot y est, en kanjis, et rien ne donne la réponse. Certains manuels l'écrivent entre parenthèses.
-    public var asksReading: Bool {
-        guard let mark, hasKanji(String(Array(text)[mark])) else { return false }
-        return text.range(of: "\\p{Han}\\p{Hiragana}*\\s*[\\[（(［〔《][\\p{Hiragana}\\p{Katakana}ー・\\s]+[\\]）)］〕》]", options: .regularExpression) == nil
+    /// La phrase peut servir à demander la lecture : le mot y est, en kanjis, entier, et rien ne donne la réponse. Au doute, la carte montre le mot seul.
+    public func asksReading(_ reading: String) -> Bool {
+        let chars = Array(text)
+        guard let mark, hasKanji(String(chars[mark])) else { return false }
+        func isKanji(_ index: Int) -> Bool { chars.indices.contains(index) && hasKanji(String(chars[index])) }
+        // 出来る, 目立つ, 人々 : le mot fait peut-être partie d'un autre, qui se lit autrement.
+        if isKanji(mark.lowerBound), isKanji(mark.lowerBound - 1) { return false }
+        if isKanji(mark.upperBound - 1), isKanji(mark.upperBound) { return false }
+        // Une lecture courte (き) est partout dans une phrase : elle ne compte qu'entre parenthèses.
+        func kana(_ text: String) -> String { text.applyingTransform(.hiraganaToKatakana, reverse: false) ?? text }
+        if reading.count > 2, kana(text).contains(kana(reading)) { return false }
+        return text.range(of: "\\p{Han}\\p{Hiragana}*\\s*[(（\\[［〔《〈【{｛][^)）\\]］〕》〉】}｝]*[\\p{Hiragana}\\p{Katakana}]", options: .regularExpression) == nil
     }
 
     /// Les lectures sans celle du mot, là où il est et partout où il revient.
@@ -138,7 +146,9 @@ public enum CardMeaning {
     /// Le français gardé pour une des définitions de la carte, dans leur ordre ; `nil` s'il a été gardé pour une autre.
     public static func kept(_ kept: [(source: String, french: String)], for html: String) -> String? {
         CardTemplate.lines(html).lazy.compactMap { line in
-            kept.first { $0.french == line || $0.source == line || $0.source.components(separatedBy: "; ").contains(line) }?.french
+            if let whole = kept.first(where: { $0.french == line || $0.source == line }) { return whole.french }
+            let shared = Set(kept.filter { $0.source.components(separatedBy: "; ").contains(line) }.map(\.french))
+            return shared.count == 1 ? shared.first : nil
         }.first
     }
 

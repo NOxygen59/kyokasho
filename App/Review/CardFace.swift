@@ -87,7 +87,7 @@ struct CardFace: View {
                 bareWord(width)
             }
         case .read:
-            if sentence.asksReading {
+            if sentence.asksReading(fields["Lecture"] ?? "") {
                 hint(String(localized: "Comment se lit la partie en couleur ?"))
                 phrase(34, hidesMark: true)
             } else {
