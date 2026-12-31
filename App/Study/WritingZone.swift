@@ -70,28 +70,36 @@ enum WritingPlace: String {
     }
 }
 
-/// En haut à gauche d'un mot ou d'un kanji : un bouton, ou la zone dépliée.
+/// En haut à gauche d'un mot ou d'un kanji, en bas à gauche d'une carte de révision : un bouton, ou la zone dépliée.
 struct WritingCorner: View {
     private static let side: CGFloat = 176
+    /// Dépliée, avec ses boutons.
+    static let width = side + 12 + WritingPlace.buttonSize
     @Binding var place: WritingPlace
-    let page: String
+    var pad = WritingPad.shared
+    let page: String?
+    /// En bas d'une carte : le bouton dit son nom, et la zone se replie vers le bas.
+    var isOnCard = false
     let fingerDraws: Bool
 
     var body: some View {
         if place == .corner {
             HStack(spacing: 12) {
-                WritingSheet(page: page, fingerDraws: fingerDraws).frame(width: Self.side, height: Self.side)
+                WritingSheet(pad: pad, page: page, fingerDraws: fingerDraws).frame(width: Self.side, height: Self.side)
                 VStack {
-                    button("chevron.up", String(localized: "Replier")) { WritingPad.shared.close(); place = .folded }
+                    button(isOnCard ? "chevron.down" : "chevron.up", String(localized: "Replier")) { pad.close(); place = .folded }
                     Spacer(minLength: 0)
                     button("macwindow", String(localized: "Ouvrir en fenêtre")) { place = .window }
                     Spacer(minLength: 0)
-                    WritingEraser()
+                    WritingEraser(pad: pad)
                 }
             }
             .frame(height: Self.side)
+        } else if isOnCard {
+            NewLayoutPillButton(icon: WritingPlace.icon, title: String(localized: "Écrire"), accessibility: WritingPlace.label, selectable: false) { place = .corner }
+                .background(Atelier.surfaceHigh, in: Capsule())
         } else {
-            button(WritingPlace.icon, WritingPlace.label) { WritingPad.shared.page = page; place = .corner }
+            button(WritingPlace.icon, WritingPlace.label) { pad.page = page; place = .corner }
         }
     }
 
@@ -104,23 +112,35 @@ struct WritingCorner: View {
 struct WritingWindow: View {
     private static let size = CGSize(width: 604, height: 334), minimum = CGSize(width: 424, height: 248)
     @Binding var place: WritingPlace
+    var pad = WritingPad.shared
+    /// Dans les révisions : plus petite, et au-dessus des boutons de réponse. Chaque écran garde la place de sa fenêtre.
+    var isOnCard = false
     let fingerDraws: Bool
     let area: CGSize
 
     /// Moins large si la fiche l'est moins : la liste reste visible. Les cases sont carrées, la hauteur suit.
     private var initial: CGSize {
+        if isOnCard { return Self.minimum }
         let width = min(Self.size.width, max(Self.minimum.width, area.width - StudyView.listWidth - 40))
         return CGSize(width: width, height: max(Self.minimum.height, Self.size.height - (Self.size.width - width) / WritingBoxes.ratio(2)))
     }
 
+    private var start: CGPoint {
+        if isOnCard { return CGPoint(x: 16, y: max(0, area.height - initial.height - 160)) }
+        let free = area.width - initial.width
+        // À gauche de la fiche, sans cacher la liste.
+        return CGPoint(x: max(min(StudyView.listWidth + 16, free - 24), min(StudyView.listWidth, free)), y: area.height - initial.height - 24)
+    }
+
     var body: some View {
-        // Réglage à part de l'ancienne fenêtre d'une case : sa place gardée, à droite, l'emportait. À gauche de la fiche, sans cacher la liste.
-        AppWindow(key: "window.writing.two", title: WritingPlace.label, area: area, initial: initial, minimum: Self.minimum, narrowBelow: 0,
-                  start: CGPoint(x: max(min(StudyView.listWidth + 16, area.width - initial.width - 24), min(StudyView.listWidth, area.width - initial.width)), y: area.height - initial.height - 24), onClose: { WritingPad.shared.close(); place = .folded }) {
+        // Réglage à part de l'ancienne fenêtre d'une case : sa place gardée, à droite, l'emportait.
+        AppWindow(key: isOnCard ? "window.writing.review" : "window.writing.two", title: WritingPlace.label, area: area, initial: initial, minimum: Self.minimum, narrowBelow: 0,
+                  start: start, onClose: { pad.close(); place = .folded }) {
             // À côté de la feuille, pas dessus : un trait dessous serait caché, et écrire là effacerait tout.
             HStack(alignment: .top, spacing: 10) {
-                WritingEraser()
-                WritingSheet(page: nil, boxes: 2, fingerDraws: fingerDraws)
+                WritingEraser(pad: pad)
+                // Carte suivante : une feuille neuve dans la même fenêtre.
+                WritingSheet(pad: pad, page: nil, boxes: 2, fingerDraws: fingerDraws).id(pad.id)
             }
             // La poignée d'agrandissement de la fenêtre mord sur son coin : un trait commencé là la redimensionnait.
             .padding([.top, .leading], 10).padding([.bottom, .trailing], 28)

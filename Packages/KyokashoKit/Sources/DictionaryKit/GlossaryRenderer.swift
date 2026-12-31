@@ -58,13 +58,13 @@ public struct GlossaryRenderer: Sendable {
     }
 
     /// Fiche d'un mot (maquette du 25/12/2026) : ce que dit **un** dictionnaire du premier résultat, choisi par sa pastille.
-    /// Le mot en grand, comme sur la fiche d'un kanji, puis la place de sa traduction (`FrenchRow.box`). Ses boutons sont dans
+    /// Le mot en grand, comme sur la fiche d'un kanji, puis ses définitions et, à part, la place de l'IA (`FrenchRow.box`). Ses boutons sont dans
     /// l'en-tête de l'app. Les autres mots trouvés tiennent en une ligne : la
     /// toucher ouvre leur fiche.
     public func page(word terms: [TermResult], source: String?, dictionaries: [DictionaryInfo], query: String? = nil) -> String {
         guard let first = terms.first else { return page(terms: terms, dictionaries: dictionaries, query: query) }
         var body = "<article class=\"term\"><div class=\"headword big\" lang=\"ja\" style=\"--n:\(first.expression.count)\(voice(first) == nil ? "" : ".34")\">\(headword(first))</div>"
-            + Self.frenchPlace + inflection(first) + definitions(first, index: 0, source: source)
+            + inflection(first) + definitions(first, index: 0, source: source) + Self.frenchPlace
         // Ses kanjis, puis ses phrases dans les livres, puis ses mots proches : posés par l'app (`rows`).
         body += (0...2).map { Self.linkPlace($0) }.joined()
         let marks = details(first)
@@ -130,7 +130,7 @@ public struct GlossaryRenderer: Sendable {
         if let first = senses.first { html += "<div class=\"meaning\">\(escape(first.text))</div>" }
         let facts = KanjiFacts.line(in: kanji.entries.map(\.stats))
         if !facts.isEmpty { html += "<div class=\"facts\">\(escape(facts))</div>" }
-        html += Self.frenchPlace + Self.linkPlace(0)
+        html += Self.linkPlace(0)
         // Montrées tout de suite ; la même liste, avec un mot pour chacune, les remplace.
         func list(_ label: String, _ name: String, _ readings: [String]) -> String {
             readings.isEmpty ? "" : "<div class=\"readings\"><span class=\"label\">\(label)</span>\(readings.map { "<span class=\"\(name)\">\(reading($0))</span>" }.joined())</div>"
@@ -142,13 +142,14 @@ public struct GlossaryRenderer: Sendable {
         for sense in senses.dropFirst() where said.insert(sense.text).inserted {
             html += "<section class=\"dict\"><div class=\"dict-title\">\(escape(DictionaryCatalog.shortName(sense.title)))</div>\(escape(sense.text))</section>"
         }
+        html += Self.frenchPlace
         if !kanji.frequencies.isEmpty {
             html += "<div class=\"freqs\">" + kanji.frequencies.map { "<span class=\"freq\"><b>\(escape($0.dictionaryTitle))</b> \(escape($0.display))</span>" }.joined() + "</div>"
         }
         return document(body: html + "</article>", dictionaries: [])
     }
 
-    /// Où l'app pose les traductions locales (`kyoFR`) : avant les explications.
+    /// Où l'app pose les traductions locales (`kyoFR`) : après le dictionnaire, jamais mêlées à lui (choix de NOxygen59, 31/12/2026).
     static let frenchPlace = "<div data-def=\"fr-0\"></div>"
 
     // MARK: Terme

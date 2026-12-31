@@ -85,27 +85,27 @@ final class GlossaryTouchTests: XCTestCase {
         XCTAssertGreaterThan(touched, 0)
     }
 
-    /// Traductions du mot : posées avant les explications, retirées quand il n'y en a plus. L'étiquette ouvre le menu ; un mot
+    /// Traductions du mot : dans leur cadre, un point chacune, retirées quand il n'y en a plus. « Refaire » ouvre le menu ; un mot
     /// français se cherche (recette 1.8.6 (141) : il n'était pas sélectionnable).
-    func testTranslationsComeFirstAndTheirWordsAreLookedUp() async throws {
+    func testTranslationsHaveTheirOwnBoxAndTheirWordsAreLookedUp() async throws {
         let receiver = Receiver(), configuration = WKWebViewConfiguration()
         configuration.userContentController.add(receiver, name: "kyokasho")
         configuration.userContentController.addUserScript(WKUserScript(source: FrenchRow.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 400), configuration: configuration)
-        view.loadHTMLString("<html><head><style>\(GlossaryRenderer.baseCSS)</style></head><body>\(GlossaryRenderer.frenchPlace)<section>天井</section>"
+        view.loadHTMLString("<html><head><style>\(GlossaryRenderer.baseCSS)</style></head><body><section>天井</section>\(GlossaryRenderer.frenchPlace)"
             + "<script>\(GlossaryRenderer.script)</script></body></html>", baseURL: nil)
         let end = Date().addingTimeInterval(20)
         while Date() < end, (try? await view.evaluateJavaScript("typeof kyoFR")) as? String != "function" { try await Task.sleep(nanoseconds: 20_000_000) }
         let box = try XCTUnwrap(FrenchRow.box(words: ["plafond"], texts: ["Partie haute d'une pièce."], byHand: false))
         let rows = String(decoding: try JSONEncoder().encode(["3.fr-0-0": box]), as: UTF8.self)
-        let place = "(e=>e?e.parentElement.nextElementSibling.tagName+[...e.querySelectorAll('p')].map(p=>p.textContent).join('|'):'rien')(document.querySelector('.w-fr'))"
+        let place = "(e=>e?e.parentElement.previousElementSibling.tagName+[...e.querySelectorAll('.ai li')].map(p=>p.textContent).join('|'):'rien')(document.querySelector('.w-fr'))"
         let shown = try await view.evaluateJavaScript("kyoFR(\(rows));\(place)") as? String
         XCTAssertEqual(shown, "SECTIONplafond|Partie haute d'une pièce.")
         _ = try await view.evaluateJavaScript("document.querySelector('.w-fr button').click()")
         while receiver.messages.isEmpty, Date() < end { try await Task.sleep(nanoseconds: 20_000_000) }
         XCTAssertEqual(receiver.messages.first?["type"] as? String, "translate")
         _ = try await view.evaluateJavaScript("""
-            (()=>{const n=document.querySelectorAll('.w-fr p')[1].firstChild,r=document.createRange();r.setStart(n,8);r.setEnd(n,9);
+            (()=>{const n=document.querySelectorAll('.w-fr li')[1].firstChild,r=document.createRange();r.setStart(n,8);r.setEnd(n,9);
             const b=r.getBoundingClientRect();n.parentElement.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:b.left+1,clientY:b.top+b.height/2}))})()
             """)
         while receiver.messages.count < 2, Date() < end { try await Task.sleep(nanoseconds: 20_000_000) }

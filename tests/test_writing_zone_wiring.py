@@ -32,7 +32,7 @@ class WritingZoneTests(unittest.TestCase):
         self.assertIn("{ corner; head }", word)
         self.assertIn(".overlay(alignment: .topLeading) { corner }", word)
         corner, window = zone.split("struct WritingCorner")[1].split("struct WritingWindow")[0], zone.split("struct WritingWindow")[1].split("struct WritingEraser")[0]
-        self.assertLess(corner.index("WritingSheet("), corner.index("WritingEraser()"))
+        self.assertLess(corner.index("WritingSheet("), corner.index("WritingEraser(pad: pad)"))
         self.assertNotIn("boxes:", corner)
         self.assertIn("boxes: 2", window)
         self.assertNotIn('"window.writing"', window, "la place gardée à droite l'emportait")
@@ -47,6 +47,19 @@ class WritingZoneTests(unittest.TestCase):
         self.assertIn(".id(pad.id)", screen)
         self.assertIn("(showAnswer, pad) = (session.showAnswer, session.pad)", screen)
         self.assertEqual(screen.count("pad = WritingPad()"), 3, "une feuille neuve à la première question, à la suivante et après « Annuler »")
+
+    def test_a_card_offers_it_at_every_step(self):
+        """Choix de NOxygen59 (31/12/2026, maquette 1A) : écrire aussi quand la carte ne le demande pas."""
+        zone, face, screen = (APP / "Study/WritingZone.swift").read_text(), (APP / "Review/CardFace.swift").read_text(), (APP / "Review/ReviewScreen.swift").read_text()
+        self.assertIn("step != .write && width >= 640", face, "à l'étape 書, la carte a déjà ses cases")
+        # Après la carte qui se retourne, donc par-dessus : l'écriture reste à côté de la réponse, et un trait ne retourne pas la carte.
+        self.assertLess(face.index(".onTapGesture { if !showAnswer, step != .write { reveal() } }"), face.index("WritingCorner(place: $writing, pad: pad"))
+        self.assertIn("side(fits: false, leading: leading(size.width)) { answer(inner) }", face, "le coin déplié cachait la réponse")
+        self.assertIn("WritingWindow(place: $writing, pad: pad, isOnCard: true", screen)
+        self.assertIn('isOnCard ? "window.writing.review" : "window.writing.two"', zone, "la place choisie dans Étudier cachait les réponses")
+        self.assertIn("boxes: 2, fingerDraws: fingerDraws).id(pad.id)", zone, "la fenêtre gardait la feuille de la carte d'avant")
+        self.assertNotIn("WritingPad.shared.", zone.split("struct WritingCorner")[1], "la fenêtre des révisions vidait la feuille d'Étudier")
+        self.assertIn('writingKey = "review.writing"', screen)
 
     def test_pencil_only_unless_asked_and_nothing_is_kept(self):
         zone = (APP / "Study/WritingZone.swift").read_text()

@@ -10693,26 +10693,39 @@
         }
       }
     },
-    "Traduction locale": {
+    "Traduction de l'IA de l'iPad": {
       "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traduction locale"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local translation"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本地翻译"
-          }
-        }
+        "en": { "stringUnit": { "state": "translated", "value": "iPad AI translation" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Traduction de l'IA de l'iPad" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "iPad AI 翻译" } }
+      }
+    },
+    "Fin du dictionnaire": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "End of the dictionary" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Fin du dictionnaire" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "词典内容结束" } }
+      }
+    },
+    "Le mot": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The word" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Le mot" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "词语" } }
+      }
+    },
+    "Les définitions japonaises": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The Japanese definitions" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Les définitions japonaises" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "日语释义" } }
+      }
+    },
+    "Écrire": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Write" } },
+        "fr": { "stringUnit": { "state": "translated", "value": "Écrire" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "书写" } }
       }
     },
     "Fréquence": {

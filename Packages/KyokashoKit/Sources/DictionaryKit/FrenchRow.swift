@@ -12,16 +12,24 @@ public enum FrenchRow: Equatable, Sendable {
     /// `note` : pourquoi il manque une réponse, ou pourquoi rien n'est enregistré.
     case choices([KeptWord.Choice], note: String?)
 
-    /// Traductions du mot affiché, avant ses explications : les mots gardés, puis ses explications japonaises en français.
-    /// Leurs mots se touchent comme ceux d'une définition ; l'étiquette ouvre le menu. `nil` : rien à montrer.
+    /// Traductions du mot affiché, dans leur cadre sous le dictionnaire : les mots gardés, puis ses explications japonaises en
+    /// français, un point par sens. Leurs mots se touchent comme ceux d'une définition ; le bouton du cadre ouvre le menu. `nil` : rien à montrer.
     /// `byHand` : rien ne vient de l'IA. Le texte (réponse de l'IA, saisie) est échappé.
     public static func box(words: [String], texts: [String], byHand: Bool) -> String? {
-        guard !words.isEmpty || !texts.isEmpty else { return nil }
         let renderer = GlossaryRenderer()
-        let label = byHand ? String(localized: "Ta traduction", bundle: .main) : String(localized: "Traduction locale", bundle: .main)
-        return "<button class=\"from\">\(label)</button>"
-            + (words.isEmpty ? "" : "<p class=\"words\">\(words.map(renderer.escape).joined(separator: " ; "))</p>")
-            + texts.map { "<p>\(renderer.escape($0).replacingOccurrences(of: "\n", with: "<br>"))</p>" }.joined()
+        func list(_ title: String, _ name: String, _ items: [String]) -> String {
+            items.isEmpty ? "" : "<h4>\(title)</h4><ul class=\"\(name)\">\(items.map { "<li>\(renderer.escape($0))</li>" }.joined())</ul>"
+        }
+        // Un sens par ligne ; l'IA met parfois déjà un tiret devant.
+        let senses = texts.flatMap { $0.components(separatedBy: .newlines) }
+            .map { $0.replacingOccurrences(of: "^\\s*[-•・*]\\s+", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard !words.isEmpty || !senses.isEmpty else { return nil }
+        let label = byHand ? String(localized: "Ta traduction", bundle: .main) : "✦ " + String(localized: "Traduction de l'IA de l'iPad", bundle: .main)
+        let action = byHand ? String(localized: "Modifier", bundle: .main) : String(localized: "Refaire", bundle: .main)
+        return "<div class=\"end\">\(String(localized: "Fin du dictionnaire", bundle: .main))</div>"
+            + "<div class=\"ai\"><div class=\"bar\"><span>\(label)</span><button class=\"from\">\(action)</button></div>"
+            + list(String(localized: "Le mot", bundle: .main), "words", words)
+            + list(String(localized: "Les définitions japonaises", bundle: .main), "senses", senses) + "</div>"
     }
 
     /// Traduction d'une phrase d'exemple, ou de quoi la demander. Le texte de l'IA est échappé.
@@ -55,8 +63,10 @@ public enum FrenchRow: Equatable, Sendable {
         const style=document.createElement('style');
         style.textContent=`
         .w-fr button{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-4px 0;padding:0;border:none;background:none;color:inherit;font:600 17px -apple-system,sans-serif;text-align:left}
-        [data-def="fr-0"] .w-fr{overflow:hidden;margin:0 0 10px;padding:6px 10px;border-left:3px solid var(--ai);border-radius:8px;background:color-mix(in srgb,var(--ai) 10%,transparent)}
-        .w-fr button.from{float:right;margin:-6px -10px 0 6px;padding:0 10px;font-size:10.5px;font-weight:600;color:var(--fg2)} .w-fr .words{font-weight:600}
+        .w-fr .end{display:flex;align-items:center;gap:12px;margin:14px 0 10px;font:12px -apple-system,sans-serif;color:var(--fg2)} .w-fr .end:before,.w-fr .end:after{content:'';flex:1;height:1px;background:var(--line)}
+        .w-fr .ai{overflow:hidden;margin:0 0 14px;border:1.5px solid var(--ai);border-radius:12px} .w-fr .bar{display:flex;align-items:center;justify-content:space-between;padding:0 0 0 12px;font:700 13px -apple-system,sans-serif;color:var(--ai);background:color-mix(in srgb,var(--ai) 14%,transparent)}
+        .w-fr button.from{margin:0;padding:0 12px;font-size:13px;color:var(--fg2)} .w-fr h4{margin:10px 12px 2px;font:600 12px -apple-system,sans-serif;color:var(--fg2)}
+        .w-fr ul{margin:0 0 10px;padding:0 12px 0 30px;list-style:disc} .w-fr li{margin:3px 0} .w-fr li::marker{color:var(--ai)} .w-fr .words{font-weight:600}
         .w-fr button.go{font-size:13px;color:var(--ai)} .w-fr i{font-style:normal;font-size:13px;color:var(--fg2);margin-right:12px} .w-fr p{margin:2px 0}
         .example:has(.w-fr p) .none{display:none}`;
         document.head.appendChild(style);

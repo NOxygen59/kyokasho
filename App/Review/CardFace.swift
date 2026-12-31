@@ -22,6 +22,8 @@ struct CardFace: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var review: ReviewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Repliée, dépliée ou en fenêtre : gardé d'une séance à l'autre.
+    @AppStorage(ReviewScreen.writingKey) private var writing = WritingPlace.folded
     @State private var meaning: String?
     @State private var written: UIImage?
     @State private var sound = CardSound()
@@ -47,14 +49,19 @@ struct CardFace: View {
 
     var body: some View {
         GeometryReader { geo in
-            let size = CGSize(width: Self.width(in: geo.size.width), height: min(max(0, geo.size.height - 24), 560)), inner = max(0, size.width - 112)
-            Flip(angle: showAnswer ? 180 : 0, front: side(fits: step == .write) { question(inner, size.height) }, back: side(fits: false) { answer(inner) })
+            let size = CGSize(width: Self.width(in: geo.size.width), height: min(max(0, geo.size.height - 24), 560)), inner = max(0, size.width - 56 - leading(size.width))
+            Flip(angle: showAnswer ? 180 : 0, front: side(fits: step == .write, leading: leading(size.width)) { question(inner, size.height) },
+                 back: side(fits: false, leading: leading(size.width)) { answer(inner) })
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: showAnswer)
                 .frame(width: size.width, height: size.height)
                 .background { pile }
                 .overlay(alignment: .leading) { ring }
                 .contentShape(Rectangle())
                 .onTapGesture { if !showAnswer, step != .write { reveal() } }
+                // Hors de la carte qui se retourne : ce qui est écrit reste à côté de la réponse. À l'étape 書, la carte a déjà ses cases.
+                .overlay(alignment: .bottomLeading) {
+                    if offersCorner(size.width) { WritingCorner(place: $writing, pad: pad, page: nil, isOnCard: true, fingerDraws: model.drawWithFinger).padding(18) }
+                }
                 .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
         .onAppear { if showAnswer { showWriting() } }
@@ -68,6 +75,11 @@ struct CardFace: View {
         .onReceive(pad.changed) { if showAnswer { showWriting() } }
         .onDisappear { sound.stop() }
     }
+
+    private func offersCorner(_ width: CGFloat) -> Bool { step != .write && width >= 640 }
+
+    /// Marge à gauche du texte : le coin déplié ne cache rien.
+    private func leading(_ width: CGFloat) -> CGFloat { offersCorner(width) && writing == .corner ? 18 + WritingCorner.width + 16 : 56 }
 
     private func showWriting() { if step == .write { written = pad.picture(boxes: word.count) } }
 
@@ -193,9 +205,9 @@ struct CardFace: View {
     // MARK: - La carte
 
     /// `fits` : la zone d'écriture prend la place qui reste ; ailleurs, un contenu trop long défile.
-    private func side<Content: View>(fits: Bool, @ViewBuilder _ content: () -> Content) -> some View {
+    private func side<Content: View>(fits: Bool, leading: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Atelier.radius, style: .continuous)
-        let inner = VStack(spacing: 18, content: content).padding(.horizontal, 56).padding(.top, steps.count > 1 ? 64 : 28).padding(.bottom, 28).frame(maxWidth: .infinity)
+        let inner = VStack(spacing: 18, content: content).padding(.leading, leading).padding(.trailing, 56).padding(.top, steps.count > 1 ? 64 : 28).padding(.bottom, 28).frame(maxWidth: .infinity)
         return Group {
             if fits { inner } else { ViewThatFits(in: .vertical) { inner; ScrollView { inner } } }
         }

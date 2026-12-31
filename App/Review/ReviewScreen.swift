@@ -29,6 +29,8 @@ struct ReviewScreen: View {
     @State private var showWhole = false
     /// Une feuille par question.
     @State private var pad = WritingPad()
+    static let writingKey = "review.writing"
+    @AppStorage(ReviewScreen.writingKey) private var writing = WritingPlace.folded
     /// Les cartes de grammaire seulement.
     var grammarOnly = false
     /// Séance ouverte depuis « Étudier » : elle y ramène.
@@ -52,6 +54,13 @@ struct ReviewScreen: View {
             .padding(Atelier.gap)
         }
         .background(Atelier.canvas.ignoresSafeArea())
+        .overlay {
+            GeometryReader { geo in
+                if writing == .window, offersWriting {
+                    WritingWindow(place: $writing, pad: pad, isOnCard: true, fingerDraws: model.drawWithFinger, area: geo.size)
+                }
+            }
+        }
         .onAppear { if !resumeSession() { advance(excluding: nil) } }
         .task(id: later) {
             // Une carte en apprentissage revient : on l'affiche dès qu'elle est due.
@@ -117,6 +126,7 @@ struct ReviewScreen: View {
                                 autoplay: showAnswer ? CardHTML.sounds(in: sides.back).filter { !frontSounds.contains($0) } : frontSounds,
                                 onTap: { if !showAnswer { reveal() } })
                         .atelierPanel()
+                        .overlay(alignment: .bottomLeading) { WritingCorner(place: $writing, pad: pad, page: nil, isOnCard: true, fingerDraws: model.drawWithFinger).padding(18) }
                 }
             }
             // Une question, une carte neuve : ni son dos ni son écriture ne passent à la suivante, et une correction se voit.
@@ -125,6 +135,12 @@ struct ReviewScreen: View {
         } else {
             finished.frame(maxWidth: .infinity, maxHeight: .infinity).atelierPanel()
         }
+    }
+
+    /// À l'étape 書, la carte a déjà ses cases.
+    private var offersWriting: Bool {
+        guard let card = current, let template = template(for: card) else { return false }
+        return !template.isOriginal || CardStep.of(card, writes: review.settings.asksWriting) != .write
     }
 
     private func sides(of card: StudyCard, _ template: NoteTemplate) -> (front: String, back: String) {

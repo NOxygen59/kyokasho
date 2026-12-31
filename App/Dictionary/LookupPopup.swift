@@ -686,7 +686,7 @@ struct LookupPopup: View {
 
     private var bookShelf: BookShelf? { shelf ?? library.map { library in BookShelf(app: library) { CardTrip.visit($0, page: $1, in: library) } } }
 
-    /// Posé dans la page sans la recharger : les liens de la fiche ; les traductions locales du mot, avant ses explications (demander et choisir se
+    /// Posé dans la page sans la recharger : les liens de la fiche ; les traductions locales du mot, à part sous le dictionnaire (demander et choisir se
     /// fait dans le menu) ; dans les exemples, la traduction de l'IA ou de quoi la demander.
     private var rows: [String: String] {
         #if os(iOS) && !targetEnvironment(macCatalyst)
