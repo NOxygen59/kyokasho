@@ -136,7 +136,7 @@ public struct StudyFolder: Sendable {
 
     /// Ce qui reste d'un livre à relire depuis ses pages : ses choix et son français. `isDamaged` : à écrire avec `isRepair`, qui garde l'ancien.
     public func remains(of id: String) throws -> (choices: StudyChoices, french: [String: String], isDamaged: Bool) {
-        if let book = try intact(id) { return (book.choices, book.book.french, false) }
+        if let book = try intact(id) { return (book.choices, book.book.french, Self.isCut(book)) }
         func readable<Value>(_ none: Value, _ body: () throws -> Value) throws -> Value { do { return try body() } catch where Self.isBroken(error) { return none } }
         return (try readable(StudyChoices()) { try choices(id) }, try readable([:]) { try french(id) }, FileManager.default.fileExists(atPath: folder(id).path))
     }
@@ -151,13 +151,15 @@ public struct StudyFolder: Sendable {
     }
 
     private typealias Version = (book: StudyBook, choices: StudyChoices)
+    private static func isCut(_ version: Version) -> Bool { !version.choices.missing(in: version.book).isEmpty }
     /// Remet sur un livre les corrections faites à la main ; donné par l'appelant, qui a l'analyseur japonais.
     public typealias Correcting = (StudyBook, StudyChoices) -> StudyBook
 
-    /// Deux lectures d'un même livre : la mieux contrôlée reste, avec les choix des deux, qui suivent le texte de leurs phrases.
+    /// Deux lectures d'un même livre : la mieux contrôlée reste, ou celle dont la liste de phrases est entière, avec les choix des deux, qui suivent le texte de leurs phrases.
     /// `moving` : `mine` est une simple lecture du nouveau document ; `other` sait aussi ce qu'il y avait sur les pages retirées.
     private func joined(_ mine: Version, _ other: Version, _ correcting: Correcting, moving: Bool = false) -> Version {
-        var book = other.book.control > mine.book.control ? other.book.following(pages: mine.book.present, count: mine.book.count)
+        let isMended = other.book.control == mine.book.control && Self.isCut(mine) && !Self.isCut(other)
+        var book = other.book.control > mine.book.control || isMended ? other.book.following(pages: mine.book.present, count: mine.book.count)
             : moving && mine.book.control == 0 ? other.book.renewed(by: mine.book) : mine.book
         (book.id, book.pageState) = (mine.book.id, mine.book.pageState)
         book.french = mine.book.french.merging(other.book.french) { _, new in new } // une base refaite sur le Mac apporte ses corrections
@@ -182,8 +184,8 @@ public struct StudyFolder: Sendable {
             return try FileManager.default.moveItem(at: folder(old), to: folder(new))
         }
         let both = joined(there, moved, correcting, moving: true)
-        try save(both.book, both.choices)
-        try remove(old)
+        try save(both.book, both.choices, isRepair: Self.isCut(there))
+        if Self.isCut(moved) { try setAside(old) } else { try remove(old) }
     }
 
     public struct Move: Codable, Equatable, Sendable {
@@ -266,9 +268,16 @@ public struct StudyFolder: Sendable {
         try FileManager.default.moveItem(at: url, to: exams.appendingPathComponent("illisible-\(UUID().uuidString).txt"))
     }
 
-    public func draft() throws -> ExamAttempt? {
-        do { return try attempt(Self.draftName) } catch CocoaError.fileReadNoSuchFile { return nil }
+    /// Déjà rendu, il ne l'est pas : le rendre encore écraserait sa copie.
+    public func draft() throws -> ExamAttempt? { try submittedDraft() == nil ? storedDraft() : nil }
+
+    /// La copie rendue d'un examen dont le commencement est resté : l'app s'est arrêtée entre les deux.
+    public func submittedDraft() throws -> ExamAttempt? {
+        guard let draft = try storedDraft(), let copy = try? attempt("\(draft.id.uuidString).json"), copy.finished != nil else { return nil }
+        return copy
     }
+
+    private func storedDraft() throws -> ExamAttempt? { try optional { try attempt(Self.draftName) } }
 
     // MARK: - Emporter, reprendre
 
@@ -297,7 +306,7 @@ public struct StudyFolder: Sendable {
         let books = try ids.map { id -> (version: Version, isRepair: Bool) in
             var theirs = (book: try other.book(id), choices: try other.choices(id))
             theirs.book.pageState = nil // celui du document sur l'autre appareil
-            if let mine = try intact(id) { return (joined(mine, theirs, correcting), false) }
+            if let mine = try intact(id) { return (joined(mine, theirs, correcting), Self.isCut(mine)) }
             // Abîmé ici : son français suit le texte, il reste ; ses choix, eux, ne savent plus à quelles phrases ils vont.
             let kept = try remains(of: id)
             theirs.book.french = kept.french.merging(theirs.book.french) { _, new in new }

@@ -198,6 +198,18 @@ public struct StudyChoices: Codable, Equatable, Sendable {
         corrected.merge(other.corrected) { mine, _ in mine }
     }
 
+    /// Les choix dont la phrase n'est pas dans le livre : sa liste a été coupée entre deux lignes, et le reste se lit comme si de rien n'était.
+    func missing(in book: StudyBook) -> Set<String> { reserved.union(approved).union(rejected).union(corrected.keys).subtracting(book.sentences.map(\.id)) }
+
+    /// Sans eux.
+    public func known(in book: StudyBook) -> StudyChoices {
+        let missing = missing(in: book)
+        var out = self
+        (out.reserved, out.approved, out.rejected) = (reserved.subtracting(missing), approved.subtracting(missing), rejected.subtracting(missing))
+        out.corrected = corrected.filter { !missing.contains($0.key) }
+        return out
+    }
+
     /// Les mêmes choix après une relecture du livre. Deux exemples de même numéro peuvent échanger leur identifiant : c'est le texte
     /// qui dit quelle phrase avait été choisie. Un texte qui a changé n'a plus été vérifié par personne.
     public func following(_ old: StudyBook, to new: StudyBook) -> StudyChoices {
@@ -211,8 +223,16 @@ public struct StudyChoices: Codable, Equatable, Sendable {
             let twins = known.lazy.compactMap { texts[$0] }.first ?? []
             if let twin = twins.first(where: { $0.lesson == sentence.lesson }) ?? (twins.count == 1 ? twins[0] : nil) { renamed[sentence.id] = twin.id } else { changed.insert(sentence.id) }
         }
+        // La liste de l'ancien livre a été coupée : le texte d'une correction dit encore laquelle c'était. Sinon le numéro ne vaut que pour la
+        // même lecture, ou tant qu'aucune autre phrase ne le porte.
+        let isSameReading = old.version == new.version && old.control == new.control && old.pages == new.pages, lost = missing(in: old)
+        for id in lost {
+            let known = [corrected[id]?.original, corrected[id]?.ja].compactMap { $0 }, text = now[id]?.ja
+            if let text, known.contains(text) { continue }
+            if let twins = known.lazy.compactMap({ texts[$0] }).first, twins.count == 1 { renamed[id] = twins[0].id } else if text != nil, !isSameReading { changed.insert(id) }
+        }
         // Un choix dont le texte n'est plus là s'en va : son numéro peut désigner une autre phrase, déjà montrée.
-        let kept = Set(old.sentences.map(\.id)).subtracting(changed)
+        let kept = Set(old.sentences.map(\.id)).union(lost).subtracting(changed)
         func moved(_ ids: Set<String>) -> Set<String> { Set(ids.intersection(kept).map { renamed[$0] ?? $0 }) }
         var out = StudyChoices()
         out.reserved = moved(reserved)

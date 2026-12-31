@@ -230,6 +230,8 @@ final class StudyLibrary: ObservableObject {
         }
         do { attempts = try Self.folder.attempts(failure: unread) } catch { unread(error) }
         if !isDraftUnsaved {
+            // Rendu juste avant un arrêt de l'app : sa remise se finit, et il n'est pas proposé une seconde fois.
+            if let copy = try? Self.folder.submittedDraft(), save(copy) { keep(nil) }
             do { draft = try Self.folder.draft() } catch {
                 damaged.insert(Self.draftFile)
                 Diagnostics.failure("etude_examens_lecture", zone: .revision, error: error, documentId: nil, once: true)
@@ -343,6 +345,8 @@ final class StudyLibrary: ObservableObject {
             read.pageState = moves.state
             var choices = remains.choices
             if let kept { choices = choices.following(kept, to: read) }
+            // Un choix qui ne retrouve pas sa phrase reste dans l'ancien dossier, gardé à côté.
+            if remains.isDamaged { choices = choices.known(in: read) }
             var book = ManualReader.applying(choices, to: read, tokens: analyzer.map { $0.tokens }, analysing: kept?.hasWords == false)
             book.french = remains.french
             choices = book.reserving(choices)
