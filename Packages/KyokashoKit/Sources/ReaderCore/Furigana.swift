@@ -19,6 +19,9 @@ public enum Furigana {
     /// lisent toujours « わたくし » ; 私立, 私有, 私物… sont pour eux d'autres mots et gardent « し ».
     static let corrections: [String: String] = ["日本": "にほん", "日本語": "にほんご", "日本人": "にほんじん", "私": "わたし", "言う": "いう"]
 
+    /// お母さん, 兄ちゃん : les deux analyseurs donnent la lecture du mot seul (はは, あに).
+    private static let beforeSan = ["母": "かあ", "父": "とう", "兄": "にい", "姉": "ねえ", "祖母": "ばあ", "祖父": "じい"]
+
     /// Analyseur morphologique installé (MeCab + UniDic) : mots (zone UTF-16) et lecture en hiragana selon le
     /// contexte. `nil` : analyseur du système (`CFStringTokenizer`), moins juste.
     /// Lu depuis les fils de dessin de PDFKit, écrit sur le fil principal : protégé par un verrou.
@@ -71,8 +74,9 @@ public enum Furigana {
             for (sub, kana) in align(surface, reading) {
                 let start = r.location + utf16Offset(surface, sub.lowerBound)
                 let end = r.location + utf16Offset(surface, sub.upperBound)
-                result.append(Ruby(range: graphemeAt[start]..<graphemeAt[end],
-                                   utf16: NSRange(location: start, length: end - start), reading: kana))
+                let zone = NSRange(location: start, length: end - start)
+                let family = beforeSan[ns.substring(with: zone)].flatMap { name in ["さん", "ちゃん", "さま", "様"].contains(where: ns.substring(from: end).hasPrefix) ? name : nil }
+                result.append(Ruby(range: graphemeAt[start]..<graphemeAt[end], utf16: zone, reading: family ?? kana))
             }
         }
         return result

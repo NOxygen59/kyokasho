@@ -49,20 +49,25 @@ public struct CardSentence: Equatable, Sendable {
     /// Faux quand le gras désigne un autre mot : celui d'avant une correction de la carte.
     private var marksWord = false
     public private(set) var rubies: [Ruby] = []
+    /// Les lectures écrites dans la page d'où vient la phrase.
+    private var printed: [Ruby] = []
 
     /// `furigana` : phrase au format Anki (`食[た]べる`), celui des cartes de grammaire. Ailleurs, un crochet reste du texte.
     /// `locate` : où est le mot de la carte, tel quel ou conjugué, dans la phrase ou dans son gras.
     public init(_ html: String, furigana: Bool = false, locate: (String) -> Range<String.Index>? = { _ in nil }) {
-        var out: [Character] = [], from: Int?, to: Int?, isReading = false, rest = Substring(html)
+        var out: [Character] = [], from: Int?, to: Int?, isReading = false, rubyStart = 0, rest = Substring(html)
         while let next = rest.first {
             if next == "<", let end = rest.firstIndex(of: ">") {
                 switch rest[rest.index(after: rest.startIndex)..<end].lowercased() {
                 case "b": if from == nil { from = out.count }
                 case "/b": if to == nil { to = out.count }
                 case let tag where tag.hasPrefix("br"): out.append(" ")
-                // Une lecture collée depuis une page web donnerait la réponse.
+                // Une lecture collée depuis une page web donnerait la réponse : elle ne s'affiche pas.
+                case "ruby": rubyStart = out.count
+                case "rt": (isReading, printed) = (true, printed + [Ruby(range: rubyStart..<out.count, reading: String(rest[rest.index(after: end)...].prefix { $0 != "<" }))])
                 case let tag where tag.hasPrefix("rt") || tag.hasPrefix("rp"): isReading = true
-                case "/rt", "/rp", "/ruby": isReading = false
+                case "/rt": (isReading, rubyStart) = (false, out.count)
+                case "/rp", "/ruby": isReading = false
                 default: break
                 }
                 rest = rest[rest.index(after: end)...]
@@ -90,7 +95,8 @@ public struct CardSentence: Equatable, Sendable {
         text = String(out)
         if let from, let to, from < to {
             mark = from..<to
-            marksWord = locate(String(out[from..<to])) != nil
+            let bold = String(out[from..<to])
+            marksWord = locate(bold) == bold.startIndex..<bold.endIndex
             return
         }
         mark = locate(text).map { place in
@@ -100,21 +106,42 @@ public struct CardSentence: Equatable, Sendable {
         marksWord = mark != nil
     }
 
-    /// La phrase peut servir à demander la lecture : le mot y est, en kanjis, entier, et rien ne donne la réponse. Au doute, la carte montre le mot seul.
-    public func asksReading(_ reading: String) -> Bool {
-        let chars = Array(text)
-        func isKanji(_ character: Character) -> Bool { hasKanji(String(character)) }
-        guard let mark, marksWord, chars[mark].contains(where: isKanji) else { return false }
-        // 出来る, 目立つ, 3人, 人々 : le mot fait peut-être partie d'un autre, qui se lit autrement.
-        if isKanji(chars[mark.lowerBound]), let before = chars[..<mark.lowerBound].last, isKanji(before) || before.isNumber { return false }
-        if isKanji(chars[mark.upperBound - 1]), let after = chars[mark.upperBound...].first, isKanji(after) { return false }
+    /// La phrase peut servir à demander la lecture : le mot s'y lit comme sur la carte, et rien ne donne la réponse. Au doute, la carte montre le mot seul.
+    /// `rubies` : les lectures de l'analyseur. Lui seul distingue 母 de お母さん, 人 de 3人, 来る de 出来る.
+    public func asksReading(of word: String, _ reading: String, rubies: [Ruby]) -> Bool {
         func kana(_ text: String) -> String { text.applyingTransform(.hiraganaToKatakana, reverse: false) ?? text }
         func has(_ pattern: String, _ text: String) -> Bool { text.range(of: pattern, options: .regularExpression) != nil }
-        let given = NSRegularExpression.escapedPattern(for: kana(reading))
-        // Une lecture courte (き) est partout dans une phrase : elle ne compte que seule entre deux signes, ou en katakana.
-        if has(reading.count > 2 ? given : "(?<!\\p{L})\(given)(?!\\p{L})", kana(text)) || has("(?<![\\p{Katakana}ー])\(given)(?![\\p{Katakana}ー])", text) { return false }
-        // « 猫（ねこ） », « 猫はねこと読みます ».
-        return !has("と読|とよ[みむ]|\\p{Han}\\p{Hiragana}*\\s*[(（\\[［〔《〈【{｛][^)）\\]］〕》〉】}｝]*[\\p{Hiragana}\\p{Katakana}]", text)
+        /// La lecture jusqu'au dernier kanji : た pour 食べる comme pour 食べた.
+        func stem(_ text: String, _ reading: String) -> String? {
+            let tail = kana(String(text.reversed().prefix { !hasKanji(String($0)) }.reversed()))
+            return tail.count < text.count && kana(reading).hasSuffix(tail) ? String(kana(reading).dropLast(tail.count)) : nil
+        }
+        guard let mark, marksWord, let asked = stem(word, reading), let said = spoken(mark, rubies), stem(String(Array(text)[mark]), said) == asked else { return false }
+        if printed.contains(where: { $0.range.overlaps(mark) }), spoken(mark, printed).map(kana) != kana(said) { return false }
+        for answer in [reading, said].map(kana) {
+            // Une lecture d'un signe (き) est partout dans une phrase : elle ne compte que seule entre deux signes, ou en katakana.
+            let given = NSRegularExpression.escapedPattern(for: answer)
+            if has(answer.count > 1 ? given : "(?<!\\p{L})\(given)(?!\\p{L})", kana(text)) || has("(?<![\\p{Katakana}ー])\(given)(?![\\p{Katakana}ー])", text) { return false }
+        }
+        // « 猫（ねこ） », « 木はきと読みます », « きを漢字で書くと木 ».
+        return !has("と読|とよ[みむ]|読み方|漢字で|\\p{Han}\\p{Hiragana}*\\s*[(（\\[［〔《〈【{｛][^)）\\]］〕》〉】}｝]*[\\p{Hiragana}\\p{Katakana}]", text)
+    }
+
+    /// Comment se lit `range`. Rien si une lecture dépasse (人 dans 人々) ou manque.
+    private func spoken(_ range: Range<Int>, _ rubies: [Ruby]) -> String? {
+        let chars = Array(text)
+        var out = "", at = range.lowerBound
+        while at < range.upperBound {
+            if let ruby = rubies.first(where: { $0.range.contains(at) }) {
+                guard ruby.range.lowerBound == at, ruby.range.upperBound <= range.upperBound else { return nil }
+                (out, at) = (out + ruby.reading, ruby.range.upperBound)
+            } else if hasKanji(String(chars[at])) {
+                return nil
+            } else {
+                (out, at) = (out + String(chars[at]), at + 1)
+            }
+        }
+        return out
     }
 
     /// Les lectures sans celle du mot, là où il est et partout où il revient.

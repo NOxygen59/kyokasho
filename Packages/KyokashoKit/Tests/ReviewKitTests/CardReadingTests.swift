@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 NOxygen59
+
+import DictionaryKit
+import MorphologyKit
+import ReaderCore
+import XCTest
+@testable import ReviewKit
+
+/// L'étape « lire » : la phrase ne sert que si le mot s'y lit comme sur la carte, et si rien n'y donne la réponse. Au doute, le mot seul.
+/// Avec l'analyseur du système ; avec UniDic aussi : `KYOKASHO_UNIDIC=<dossier dicdir> swift test --filter CardReadingTests`.
+final class CardReadingTests: XCTestCase {
+    override func setUpWithError() throws {
+        guard let path = ProcessInfo.processInfo.environment["KYOKASHO_UNIDIC"] else { return }
+        let mecab = try MeCab(dictionary: URL(fileURLWithPath: path))
+        ReaderCore.Furigana.analyzer = { mecab.tokens($0).map { ($0.range, $0.reading) } }
+    }
+
+    override func tearDown() { ReaderCore.Furigana.analyzer = nil }
+
+    /// Comme `CardFace`.
+    private func asks(_ html: String, _ word: String = "約束", _ reading: String = "やくそく") -> Bool {
+        let sentence = CardSentence(html) { WordExamples.place(of: word, in: $0) }
+        return sentence.asksReading(of: word, reading, rubies: ReaderCore.Furigana.rubies(for: sentence.text).map { .init(range: $0.range, reading: $0.reading) })
+    }
+
+    func testAnOrdinarySentenceIsAsked() {
+        for (html, word, reading) in [("友だちとの<b>約束</b>を忘れた。", "約束", "やくそく"), ("父は「<b>約束</b>だ」と言った。", "約束", "やくそく"), ("<b>約束</b>（大事）した。", "約束", "やくそく"),
+                                      ("<b><ruby>約束<rp>(</rp><rt>やくそく</rt><rp>)</rp></ruby></b>した。", "約束", "やくそく"),
+                                      ("パンを<b>食べた</b>。", "食べる", "たべる"), ("食堂で食べた。", "食べる", "たべる"), ("やっと書き上げた。", "書き上げる", "かきあげる"),
+                                      ("毎朝お茶を飲む。", "お茶", "おちゃ"), ("この山は高くて大変だ。", "高い", "たかい"), ("あの人だけが笑った。", "人", "ひと"),
+                                      ("<b>木</b>を切るときは、危ない。", "木", "き"), ("母は元気です。", "母", "はは"), ("お母さんは元気ですか。", "お母さん", "おかあさん")] {
+            XCTAssertTrue(asks(html, word, reading), html)
+        }
+    }
+
+    func testAnotherReadingIsNeverAsked() {
+        for (html, word, reading) in [("お母さん、母は英語で何と言いますか。", "母", "はは"), ("お母さんは元気ですか。", "母", "はは"), ("3人の中で、あの人だけが笑った。", "人", "ひと"),
+                                      ("３人で行く。", "人", "ひと"), ("三人で行く。", "人", "ひと"), ("<b>人</b>々が集まる。", "人", "ひと"),
+                                      ("準備が<b>出来る</b>まで待ってください。", "来る", "くる"), ("準備が出<b>来る</b>まで待つ。", "来る", "くる"), ("準備が出来るまで、ここに来てください。", "来る", "くる"),
+                                      ("この店は<b>大人気</b>です。", "大人", "おとな"), ("この店は<b>大人</b>気です。", "大人", "おとな"), ("目<b>立つ</b>色だ。", "立つ", "たつ"),
+                                      ("<b>猫</b>と犬がいる。", "犬", "いぬ"), ("<b>食堂</b>の食事。", "食事", "しょくじ"), ("部屋に<b>入る</b>前に、かばんをロッカーに入れる。", "入れる", "いれる"),
+                                      ("駅に着いた。", "着る", "きる"),
+                                      ("今日は四月の<b><ruby>一日<rt>ついたち</rt></ruby></b>です。", "一日", "いちにち"), ("<ruby>一日<rt>ついたち</rt></ruby>中寝ていた。", "一日", "いちにち")] {
+            XCTAssertFalse(asks(html, word, reading), html)
+        }
+    }
+
+    /// Aussi pour les furigana des pages : les deux analyseurs lisent はは dans お母さん.
+    func testFamilyNamesBeforeSan() {
+        func readings(_ text: String) -> [String] { ReaderCore.Furigana.rubies(for: text).map(\.reading) }
+        XCTAssertEqual(readings("お母さんと母"), ["かあ", "はは"])
+        XCTAssertEqual(readings("お父さん、お兄さん、お姉ちゃん"), ["とう", "にい", "ねえ"])
+        XCTAssertEqual(readings("お祖母さん、お祖父さま"), ["ばあ", "じい"])
+        XCTAssertEqual(readings("父と兄は、お客さん"), ["ちち", "あに", "きゃく"])
+    }
+
+    func testTheSentenceNeverGivesTheReadingAway() {
+        for given in ["<b>約束[やくそく]</b>した。", "<b>約束</b>（やくそく）した。", "<b>約束</b>&nbsp;（やくそく）した。", "<b>約束</b><br>（ やくそく ）した。", "<b>約束</b>【やくそく】した。",
+                      "<b>約束</b>（やくそく、名詞）した。", "<b>約束</b>（名詞、やくそく）した。", "<b>約束</b> やくそく した。", "<b>約束</b>／ヤクソク／した。", "父の<b>やくそく</b>を守る。", "はじめまして。"] {
+            XCTAssertFalse(asks(given), given)
+        }
+        for (html, word, reading) in [("<b>人々</b>　(ひとびと)が集まる。", "人々", "ひとびと"), ("<b>食べた</b>（たべた）。", "食べる", "たべる"), ("<b>食べた</b>はたべたとよみます。", "食べる", "たべる"),
+                                      ("<b>木</b>〈き〉を切る。", "木", "き"), ("<b>木</b>、き、を切る。", "木", "き"), ("<b>猫</b>／ネコ／が寝ている。", "猫", "ねこ"), ("<b>猫</b>はネコとも書く。", "猫", "ねこ"),
+                                      ("この漢字、<b>猫</b>はネコと読みます。", "猫", "ねこ"), ("ねこを漢字で書くと「<b>猫</b>」です。", "猫", "ねこ"), ("「<b>猫</b>」の読み方はねこです。", "猫", "ねこ"),
+                                      ("きを漢字で書くと「<b>木</b>」です。", "木", "き"), ("「<b>木</b>」の読み方はきです。", "木", "き")] {
+            XCTAssertFalse(asks(html, word, reading), html)
+        }
+    }
+}

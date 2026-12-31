@@ -82,7 +82,7 @@ let package = Package(
         .testTarget(name: "YomitanKitTests", dependencies: ["YomitanKit"]),
         .testTarget(name: "DictionaryKitTests", dependencies: ["DictionaryKit", "DiagnosticKit"]),
         .testTarget(name: "OCRKitTests", dependencies: ["OCRKit", "DiagnosticKit"]),
-        .testTarget(name: "ReviewKitTests", dependencies: ["ReviewKit", "DiagnosticKit"]),
+        .testTarget(name: "ReviewKitTests", dependencies: ["ReviewKit", "DiagnosticKit", "DictionaryKit", "MorphologyKit", "ReaderCore"]),
         .testTarget(name: "ONNXOCRKitTests", dependencies: ["ONNXOCRKit"]),
         .testTarget(name: "MorphologyKitTests", dependencies: ["MorphologyKit"]),
         .testTarget(name: "GrammarKitTests", dependencies: ["GrammarKit", "MorphologyKit", "OCRKit"]),

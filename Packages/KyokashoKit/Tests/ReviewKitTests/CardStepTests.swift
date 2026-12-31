@@ -67,42 +67,6 @@ final class CardStepTests: XCTestCase {
         XCTAssertNil(CardSentence("本を読んだ。", locate: locate).mark)
     }
 
-    /// À l'étape « lire », rien dans la phrase ne donne la lecture demandée. Au doute, la carte montre le mot seul.
-    func testTheSentenceNeverGivesTheReadingAway() {
-        func asks(_ html: String, _ word: String = "約束", _ reading: String = "やくそく") -> Bool { CardSentence(html) { $0.range(of: word) }.asksReading(reading) }
-        let ruby = "<b><ruby>約束<rp>(</rp><rt>やくそく</rt><rp>)</rp></ruby></b>した。"
-        XCTAssertEqual(CardSentence(ruby).text, "約束した。")
-        XCTAssertTrue(asks(ruby))
-        for given in ["<b>約束[やくそく]</b>した。", "<b>約束</b>（やくそく）した。", "<b>約束</b>&nbsp;（やくそく）した。", "<b>約束</b><br>（ やくそく ）した。",
-                      "<b>約束</b>【やくそく】した。", "<b>約束</b>（やくそく、名詞）した。", "<b>約束</b>（名詞、やくそく）した。", "<b>約束</b> やくそく した。",
-                      "<b>約束</b>／ヤクソク／した。", "父の<b>やくそく</b>を守る。", "はじめまして。"] {
-            XCTAssertFalse(asks(given), given)
-        }
-        XCTAssertFalse(asks("<b>人々</b>　(ひとびと)が集まる。", "人々", "ひとびと"))
-        XCTAssertFalse(asks("<b>食べ</b>（たべ）た。", "食べ", "たべる"))
-        XCTAssertFalse(asks("<b>木</b>〈き〉を切る。", "木", "き"))
-        XCTAssertFalse(asks("<b>猫</b>／ネコ／が寝ている。", "猫", "ねこ"))
-        XCTAssertFalse(asks("<b>木</b>、き、を切る。", "木", "き"))
-        XCTAssertFalse(asks("この漢字、<b>猫</b>はネコと読みます。", "猫", "ねこ"))
-        XCTAssertFalse(asks("この漢字、<b>猫</b>はねこと読みます。", "猫", "ねこ"))
-        XCTAssertFalse(asks("<b>食べた</b>はたべたとよみます。", "食べた", "たべる"))
-        XCTAssertFalse(asks("<b>猫</b>はネコとも書く。", "猫", "ねこ"))
-        XCTAssertTrue(asks("<b>木</b>を切るときは、危ない。", "木", "き"), "une lecture courte est partout")
-        XCTAssertTrue(asks("<b>約束</b>（大事）した。"), "une parenthèse ordinaire ne gêne pas")
-        XCTAssertTrue(asks("父は「<b>約束</b>だ」と言った。"))
-    }
-
-    /// Collé à un autre kanji ou à un chiffre, le mot fait peut-être partie d'un autre, qui se lit autrement : 出来る, 目立つ, 3人, 人々.
-    func testOnlyTheWordItselfIsAsked() {
-        for (text, word, reading) in [("準備が出<b>来る</b>まで", "来る", "くる"), ("目<b>立つ</b>色", "立つ", "たつ"), ("三<b>人</b>で行く", "人", "ひと"), ("3<b>人</b>で行く", "人", "ひと"),
-                                      ("３<b>人</b>で行く", "人", "ひと"), ("<b>人</b>々が集まる", "人", "ひと"), ("<b>大人</b>気だ", "大人", "おとな"),
-                                      ("<b>猫</b>と犬がいる", "犬", "いぬ"), ("<b>食堂</b>の食事", "食事", "しょくじ"), ("部屋に<b>入る</b>前に入れる", "入れる", "いれる")] {
-            XCTAssertFalse(CardSentence(text) { $0.range(of: word) }.asksReading(reading), text)
-        }
-        XCTAssertTrue(CardSentence("毎朝<b>お茶</b>を飲む") { $0.range(of: "お茶") }.asksReading("おちゃ"))
-        XCTAssertTrue(CardSentence("<b>食べる</b>時間") { $0.range(of: "食べる") }.asksReading("たべる"))
-    }
-
     func testTheReadingIsHiddenWhereverTheWordComesBack() {
         let twice = CardSentence("<b>約束</b>は約束だ、友よ。")
         let rubies = [(0..<2, "やくそく"), (3..<5, "やくそく"), (7..<8, "とも")].map { CardSentence.Ruby(range: $0.0, reading: $0.1) }

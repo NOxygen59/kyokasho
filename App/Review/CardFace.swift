@@ -13,7 +13,7 @@ struct CardFace: View {
     let card: StudyCard
     /// Les champs à montrer : une carte de grammaire change de phrase à chaque révision.
     private let fields: [String: String]
-    private let isGrammar: Bool, steps: [CardStep], step: CardStep, sentence: CardSentence
+    private let isGrammar: Bool, steps: [CardStep], step: CardStep, sentence: CardSentence, rubies: [CardSentence.Ruby]
     let remaining: Int
     let showAnswer: Bool
     /// Ce qu'il écrit pour cette question.
@@ -23,7 +23,6 @@ struct CardFace: View {
     @EnvironmentObject private var review: ReviewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var meaning: String?
-    @State private var rubies: [CardSentence.Ruby] = []
     @State private var written: UIImage?
     @State private var sound = CardSound()
 
@@ -36,6 +35,9 @@ struct CardFace: View {
         let word = fields["Mot"] ?? ""
         // Une carte du lexique n'a pas de gras quand sa phrase conjugue le mot.
         sentence = CardSentence(fields["Phrase"] ?? "", furigana: isGrammar) { WordExamples.canBeFound(word) ? WordExamples.place(of: word, in: $0) : nil }
+        let chars = Array(sentence.text)
+        rubies = isGrammar ? sentence.rubies : ReaderCore.Furigana.rubies(for: sentence.text).filter { chars[$0.range].contains(where: ReaderCore.Furigana.isKanji) }
+            .map { .init(range: $0.range, reading: $0.reading) }
     }
 
     /// La carte et ses boutons ont la même largeur.
@@ -55,12 +57,7 @@ struct CardFace: View {
                 .onTapGesture { if !showAnswer, step != .write { reveal() } }
                 .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
-        .onAppear {
-            if showAnswer { showWriting() }
-            guard !isGrammar else { rubies = sentence.rubies; return }
-            let chars = Array(sentence.text)
-            rubies = ReaderCore.Furigana.rubies(for: sentence.text).filter { chars[$0.range].contains(where: ReaderCore.Furigana.isKanji) }.map { .init(range: $0.range, reading: $0.reading) }
-        }
+        .onAppear { if showAnswer { showWriting() } }
         .task { meaning = await foundMeaning() }
         .onChange(of: showAnswer) { shown in
             guard shown else { return }
@@ -87,7 +84,7 @@ struct CardFace: View {
                 bareWord(width)
             }
         case .read:
-            if sentence.asksReading(fields["Lecture"] ?? "") {
+            if sentence.asksReading(of: word, fields["Lecture"] ?? "", rubies: rubies) {
                 hint(String(localized: "Comment se lit la partie en couleur ?"))
                 phrase(34, hidesMark: true)
             } else {
