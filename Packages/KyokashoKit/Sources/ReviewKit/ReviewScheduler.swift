@@ -63,12 +63,18 @@ public struct ReviewSettings: Codable, Equatable, Sendable {
 /// Planification FSRS (bibliothèque swift-fsrs, MIT).
 public struct ReviewScheduler: Sendable {
     let fsrs: FSRS
+    /// Sans la petite part de hasard : tirée à chaque appel, elle faisait changer le délai affiché sous les boutons.
+    private let shown: FSRS
 
     public init(settings: ReviewSettings = ReviewSettings()) {
-        fsrs = FSRS(parameters: FSRSParameters(requestRetention: settings.retention,
-                                               maximumInterval: settings.maximumIntervalDays,
-                                               enableFuzz: settings.fuzz,
-                                               enableShortTerm: true))
+        func make(fuzz: Bool) -> FSRS {
+            FSRS(parameters: FSRSParameters(requestRetention: settings.retention,
+                                            maximumInterval: settings.maximumIntervalDays,
+                                            enableFuzz: fuzz,
+                                            enableShortTerm: true))
+        }
+        fsrs = make(fuzz: settings.fuzz)
+        shown = make(fuzz: false)
     }
 
     /// Carte après la réponse + ligne d'historique.
@@ -85,7 +91,7 @@ public struct ReviewScheduler: Sendable {
 
     /// Prochaine échéance pour chaque réponse (affichée sous les boutons).
     public func preview(_ card: StudyCard, now: Date = Date()) -> [Grade: Date] {
-        guard let preview = try? fsrs.repeat(card: Self.fsrsCard(card), now: now) else { return [:] }
+        guard let preview = try? shown.repeat(card: Self.fsrsCard(card), now: now) else { return [:] }
         var out: [Grade: Date] = [:]
         for grade in Grade.allCases {
             if let item = preview[Self.rating(grade)] { out[grade] = item.card.due }

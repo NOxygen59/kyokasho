@@ -29,6 +29,16 @@ final class ReviewSchedulerTests: XCTestCase {
         XCTAssertEqual(log.duration, 3)
     }
 
+    /// « Facile » affichait 16 j, puis 19 j, puis 13 j pour la même carte (simulateur, 31/12/2026).
+    func testPreviewDoesNotChangeWhileTheCardIsShown() {
+        let scheduler = ReviewScheduler()
+        let days = Set((0..<20).map { second -> Int in
+            let at = now.addingTimeInterval(Double(second))
+            return Int((scheduler.preview(card(), now: at)[.easy]!.timeIntervalSince(at) / 86400).rounded())
+        })
+        XCTAssertEqual(days.count, 1)
+    }
+
     func testPreviewOrder() throws {
         let scheduler = ReviewScheduler(settings: settings)
         for c in [card(), try scheduler.review(card(), grade: .good, now: now).0] {

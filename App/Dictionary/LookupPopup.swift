@@ -313,11 +313,12 @@ final class LookupSession: ObservableObject {
         case "stop": stopFrench()
         // Le mot gardé, touché une seconde fois : il ne l'est plus, ses propositions restent.
         // Champ vidé puis validé : pareil. Sans mot gardé, rien à retirer.
-        case "write" where text.isEmpty && kept == nil: break
+        case "write" where text == kept?.text ?? "": break
         case "pick" where text == kept?.text, "write" where text.isEmpty: keep(nil, for: sense, choices: choices)
         case "pick", "write":
             if asked == sense { stopFrench() }
-            keep(KeptWord(sense: sense, text: text, choices: choices), for: sense, choices: choices)
+            let word = action == "write" ? KeptWord.written(text, for: sense, choices: choices) : KeptWord(sense: sense, text: text, choices: choices)
+            keep(word, for: sense, choices: word.choices)
         default: break
         }
     }
@@ -703,7 +704,7 @@ struct LookupPopup: View {
         }
         // Ce qu'il a écrit lui-même n'est pas une réponse de l'IA : chacun son cadre.
         func shown(byAI: Bool) -> [String] {
-            words.filter { word in word.choices.contains { $0.text == word.text } == byAI }.map(\.text).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+            words.filter { $0.isFromAI == byAI }.map(\.text).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
         }
         var rows = Dictionary(uniqueKeysWithValues: (session.linksKey.flatMap { session.links[$0]?.rows } ?? [:]).map { (session.rowID($0.key), $0.value) })
         rows[session.rowID("fr-0-0")] = FrenchRow.box(mine: shown(byAI: false), words: shown(byAI: true), texts: texts)

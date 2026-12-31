@@ -20,6 +20,15 @@ final class KeptWordTests: XCTestCase {
         }, frequencies: [], pitches: [], ipa: [])
     }
 
+    /// Même mot que l'IA : tapé, il est à lui ; choisi dans la liste, il vient d'elle. Vrai aussi une fois relu du disque.
+    func testAWordTypedByHandIsNotTheAIs() throws {
+        let sense = KeptWord.Sense(expression: "天井"), choices = KeptWord.choices(english: "plafond", japanese: "voûte")
+        let typed = KeptWord.written("plafond", for: sense, choices: choices)
+        XCTAssertFalse(try JSONDecoder().decode(KeptWord.self, from: JSONEncoder().encode(typed)).isFromAI)
+        XCTAssertEqual(typed.choices.map(\.text), ["voûte"])
+        XCTAssertTrue(KeptWord(sense: sense, text: "plafond", choices: choices).isFromAI)
+    }
+
     func testOneLinePerEnglishSense() {
         let places = EnglishSenses.places(in: [term([("Jitendex.org [2026-10-03]", jitendex)])])
         XCTAssertEqual(places.count, 2)

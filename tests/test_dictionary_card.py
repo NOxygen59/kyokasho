@@ -80,11 +80,12 @@ class DictionaryCardTests(unittest.TestCase):
     def test_emptied_field_removes_the_kept_word(self):
         popup = read("App/Dictionary/LookupPopup.swift")
         self.assertIn('"write" where text.isEmpty: keep(nil,', popup)
-        self.assertLess(popup.index('case "write" where text.isEmpty && kept == nil: break'), popup.index('"write" where text.isEmpty: keep(nil,'))
+        self.assertLess(popup.index('case "write" where text == kept?.text ?? "": break'), popup.index('"write" where text.isEmpty: keep(nil,'))
         self.assertIn('act("write", text)', read("App/Dictionary/FrenchWords.swift"))
         # Les propositions affichées sont relues avant le geste : retirer le mot ne les efface pas.
         self.assertLess(popup.index("if case .choices(let shown, _)? = french[sense] { choices = shown }"), popup.index('case "go": ask(sense)'))
         self.assertIn('keep(nil, for: sense, choices: choices)', popup)
+        self.assertIn('action == "write" ? KeptWord.written(text, for: sense, choices: choices)', popup)
 
     def test_missing_audio_is_said(self):
         popup = read("App/Dictionary/LookupPopup.swift")

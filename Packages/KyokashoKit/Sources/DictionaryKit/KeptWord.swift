@@ -45,6 +45,14 @@ public struct KeptWord: Codable, Equatable, Sendable {
         self.choices = choices
     }
 
+    /// Tapé au crayon : c'est sa traduction, même si l'IA avait proposé le même mot.
+    public static func written(_ text: String, for sense: Sense, choices: [Choice]) -> KeptWord {
+        KeptWord(sense: sense, text: text, choices: choices.filter { $0.text != text })
+    }
+
+    /// Choisi parmi les propositions de l'IA.
+    public var isFromAI: Bool { choices.contains { $0.text == text } }
+
     /// L'anglais d'abord : plus souvent juste à l'essai (21 mots sur 30, contre 17). Deux réponses égales n'en font qu'une.
     public static func choices(english: String?, japanese: String?) -> [Choice] {
         if let english, let japanese, english.compare(japanese, options: .caseInsensitive) == .orderedSame { return [Choice(text: english, english: true, japanese: true)] }
