@@ -35,6 +35,9 @@ enum PageTone: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Texte clair sur fond foncé.
+    var isDark: Bool { self == .dark || self == .sepiaNight }
+
     static let storageKey = "reader.pageTone"
 
     /// Au lancement, avant toute lecture du réglage : une valeur retirée devient la teinte qui la remplace
@@ -180,10 +183,18 @@ final class TonedPage: PDFPage {
 
     /// Lancé par PDFKit sur ses fils de dessin : c'est ici qu'on voit le coût réel de l'affichage des pages.
     override func draw(with box: PDFDisplayBox, to context: CGContext) {
-        ActivityCenter.shared.measure(.pageRender) { drawPage(with: box, to: context) }
+        ActivityCenter.shared.measure(.pageRender) { _ = drawPage(with: box, to: context) }
     }
 
-    private func drawPage(with box: PDFDisplayBox, to context: CGContext) {
+    /// Page et surlignages, pour une image faite hors de la `PDFView`. Elle les ajoute d'elle-même sur une page posée comme une image
+    /// (teintée ou nettoyée d'avance) ; sans cela, la feuille qui se tourne arrivait sans eux.
+    func drawComplete(with box: PDFDisplayBox, to context: CGContext) {
+        guard drawPage(with: box, to: context) else { return }
+        for annotation in annotations where annotation.shouldDisplay { annotation.draw(with: box, in: context) }
+    }
+
+    /// Vrai si la page a été posée comme une image, sans ses annotations.
+    private func drawPage(with box: PDFDisplayBox, to context: CGContext) -> Bool {
         let tone = PageTone.current
         // Page teintée déjà prête (et assez nette pour le zoom actuel) : posée telle quelle, pas de teinte après coup.
         if tone != .normal, let key = pageKey, ScanSharpening.image(for: key) == nil,
@@ -195,8 +206,9 @@ final class TonedPage: PDFPage {
             context.draw(toned, in: originalBox)
             context.restoreGState()
             drawFurigana(box, in: context)
-            return
+            return true
         }
+        var isImage = false
         if let key = pageKey, let image = ScanSharpening.image(for: key) {
             // Même repère que `super.draw` (origine du cadre + rotation, vérifié sur Mac) ;
             // la découpe garde seulement la partie visible (moitié de page coupée, rognage).
@@ -209,12 +221,14 @@ final class TonedPage: PDFPage {
             context.interpolationQuality = .high
             context.draw(image, in: originalBox)
             context.restoreGState()
+            isImage = true
         } else {
             super.draw(with: box, to: context)
         }
+        if tone != .normal { tone.apply(in: context, rect: context.boundingBoxOfClipPath) }
+        // Après la teinte, comme sur une page teintée d'avance : inversées avec la page, les couleurs choisies en devenaient d'autres.
         drawFurigana(box, in: context)
-        guard tone != .normal else { return }
-        tone.apply(in: context, rect: context.boundingBoxOfClipPath)
+        return isImage
     }
 
     private func drawFurigana(_ box: PDFDisplayBox, in context: CGContext) {
@@ -228,7 +242,7 @@ final class TonedPage: PDFPage {
             context.scaleBy(x: f, y: f)
             context.translateBy(x: -sourceBox.minX, y: -sourceBox.minY)
         }
-        FuriganaLayer.draw(page, in: context)
+        FuriganaLayer.draw(page, onDark: PageTone.current.isDark, in: context)
         context.restoreGState()
     }
 

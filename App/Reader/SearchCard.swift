@@ -112,7 +112,7 @@ private struct SearchCard: View {
                         .submitLabel(.search)
                         .onSubmit(submit)
                     if !query.isEmpty {
-                        Button { query = "" } label: {
+                        Button { clearSearchField { query = "" } } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .frame(width: 44, height: 44)
                                 .contentShape(Rectangle())

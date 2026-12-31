@@ -104,7 +104,9 @@ public struct GrammarPattern: Sendable, Equatable {
         var start = 0
         while start < tokens.count {
             if let marked = match(0, at: start, tokens, marked: nil), !marked.isEmpty {
-                out.append(marked)
+                // La virgule qui suit 間 aide à reconnaître la tournure, elle n'en fait pas partie.
+                let end = tokens[marked].lastIndex { $0.pos.first != "補助記号" }.map { $0 + 1 }
+                out.append(marked.lowerBound..<(end ?? marked.upperBound))
                 start = max(marked.upperBound, start + 1)
             } else {
                 start += 1

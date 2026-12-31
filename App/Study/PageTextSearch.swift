@@ -106,7 +106,7 @@ struct PageSearchField: View {
                 .autocorrectionDisabled()
                 .foregroundStyle(Atelier.textPrimary)
             if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                Button { clearSearchField { query = "" } } label: { Image(systemName: "xmark.circle.fill") }
                     .foregroundStyle(Atelier.textTertiary)
                     .accessibilityLabel("Effacer la recherche")
             }

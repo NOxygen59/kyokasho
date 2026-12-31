@@ -90,6 +90,20 @@ public enum Furigana {
         return result
     }
 
+    /// Lecture, dans son texte, du mot fait des `count` premiers signes ; `nil` si un kanji y reste sans lecture ou si un mot du texte en dépasse.
+    public static func reading(ofFirst count: Int, in text: String) -> String? {
+        let chars = Array(text)
+        guard count > 0, count <= chars.count else { return nil }
+        var out = "", next = 0
+        for ruby in rubies(for: text) where ruby.range.lowerBound < count {
+            guard ruby.range.upperBound <= count, ruby.range.lowerBound >= next else { return nil }
+            out += String(chars[next..<ruby.range.lowerBound]) + ruby.reading
+            next = ruby.range.upperBound
+        }
+        out += String(chars[next..<count])
+        return out.contains(where: isKanji) ? nil : out
+    }
+
     /// Ce qui entoure un mot. UniDic découpe court (アメリカ | 人, 一 | 杯) et donne la lecture du morceau seul : ses voisins la corrigent.
     /// Règles mesurées sur les phrases de quatre manuels qui impriment leur prononciation (31/12/2026).
     private struct Neighbours {

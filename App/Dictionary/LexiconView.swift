@@ -142,7 +142,7 @@ struct LexiconView: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
             if !query.isEmpty {
-                Button { query = ""; searching = false } label: { Image(systemName: "xmark.circle.fill") }
+                Button { clearSearchField { query = ""; searching = false } } label: { Image(systemName: "xmark.circle.fill") }
                     .foregroundStyle(Atelier.textTertiary)
                     .accessibilityLabel("Effacer la recherche")
             }

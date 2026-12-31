@@ -49,7 +49,7 @@ struct SettingsView: View {
                     Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textSecondary)
                     TextField("Chercher un réglage", text: $query).textFieldStyle(.plain).autocorrectionDisabled()
                     if !query.isEmpty {
-                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Atelier.textSecondary).frame(width: 32, height: 44).contentShape(Rectangle()) }
+                        Button { clearSearchField { query = "" } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Atelier.textSecondary).frame(width: 32, height: 44).contentShape(Rectangle()) }
                             .buttonStyle(.plain).accessibilityLabel("Effacer")
                     }
                 }

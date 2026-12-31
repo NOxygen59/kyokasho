@@ -543,6 +543,11 @@ final class LookupSession: ObservableObject {
                 $0.expression == query && $0.reading == preferredReading
             }), index != 0 {
                 results.insert(results.remove(at: index), at: 0)
+            } else if preferredReading == nil, let word = results.first, query.hasPrefix(word.expression),
+                      let reading = Furigana.reading(ofFirst: word.expression.count, in: query), reading != word.reading,
+                      let index = results.firstIndex(where: { $0.expression == word.expression && $0.reading == reading && $0.matchLength == word.matchLength }) {
+                // 昨日 dans une phrase : きのう d'abord, comme au-dessus du mot, pas さくじつ.
+                results.insert(results.remove(at: index), at: 0)
             }
             stack[depth - 1] = .terms(query: query, results: results)
             if depth == 1 { match = Match(request: request, length: results.first?.matchLength ?? 0) }

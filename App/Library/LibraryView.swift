@@ -514,11 +514,12 @@ struct LibraryView: View {
                 .environmentObject(model).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
             }
             .appSheet(item: $exporting) { document in
-                DocumentExportSheet(document: document)
+                // Les explications sont en « secondaire » de la teinte : avec le rouge du thème Suisse, du rose pâle sur blanc.
+                DocumentExportSheet(document: document).tint(Atelier.textPrimary)
                     .environmentObject(model).environmentObject(model.review).preferredColorScheme(Theme.current.colorScheme)
             }
             .appSheet(item: $exportingBatch) { batch in
-                BatchExportSheet(documents: batch.documents, skipped: batch.skipped)
+                BatchExportSheet(documents: batch.documents, skipped: batch.skipped).tint(Atelier.textPrimary)
                     .environmentObject(model).preferredColorScheme(Theme.current.colorScheme)
             }
             .appSheet(item: $exportingOvis) { document in
@@ -531,6 +532,7 @@ struct LibraryView: View {
                 Button("OK") {
                     if let settingPageOne, let n = Int(pageOneText) { model.setFirstPage(settingPageOne, pdfPage: n) }
                 }
+                .disabled((Int(pageOneText) ?? 0) < 1)
             } message: {
                 Text("Numéro de la page du fichier PDF où ton manuel imprime « 1 ». Plus simple : ouvre le livre sur cette page, puis menu « … » → Cette page → « Cette page est la page 1 ».")
             }

@@ -210,7 +210,9 @@ private struct ExamSetupView: StudyPage {
             .padding(.vertical, 14)
             if mode == .exam, isReady {
                 if total == 0 { note(String(localized: "Pas assez de phrases pour ce choix : il faut un manuel \(level) analysé.")) } else {
-                    note(String(localized: "Phrases gardées pour l'examen : \(pool.reserved.count), soit jusqu'à \(max(1, ExamBuilder.fresh(planned, capacity: capacity ?? [:], sentences: pool.reserved.count))) examen(s) sans revoir la même."))
+                    let fresh = ExamBuilder.fresh(planned, capacity: capacity ?? [:], sentences: pool.reserved.count)
+                    note(fresh > 1 ? String(localized: "Phrases gardées pour l'examen : \(pool.reserved.count), soit jusqu'à \(fresh) examens sans revoir la même.")
+                         : String(localized: "Phrases gardées pour l'examen : \(pool.reserved.count), soit un seul examen sans revoir la même."))
                 }
                 if capacity?[.reading] == 0, parts.contains(.reading) || parts.contains(.writing) { note(String(localized: "Les questions de kanjis demandent un dictionnaire de kanji et l'analyseur japonais (Réglages).")) }
                 note(String(localized: "Absents pour l'instant : l'écoute, la lecture de textes et l'emploi des mots. Ta base ne les contient pas."))

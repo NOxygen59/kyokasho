@@ -55,6 +55,9 @@ final class PaperTurn: NSObject {
     private var jobs: [Int: (id: Int, work: DispatchWorkItem)] = [:]
     private var lastJob = 0
     private var isTurning = false
+    /// Feuilles prises au doigt et pas encore posées. iOS laisse prendre la suivante pendant que la première retombe : la fin de l'une
+    /// ne termine pas l'autre, dont les feuilles resteraient collées sous les tours suivants.
+    private var falling = 0
     /// Change à chaque tour et à chaque abandon : la fin d'un ancien tour ne touche plus à rien.
     private var turn = 0
     private var observers: [AnyCancellable] = []
@@ -164,6 +167,7 @@ final class PaperTurn: NSObject {
     func remove() {
         turn += 1
         isTurning = false
+        falling = 0
         forgetImages()
         showPage()
         guard let book else { return }
@@ -475,6 +479,7 @@ extension PaperTurn: UIPageViewControllerDataSource, UIPageViewControllerDelegat
     }
 
     func pageViewController(_ controller: UIPageViewController, willTransitionTo pending: [UIViewController]) {
+        falling += 1
         begin()
         watch(turn)
     }
@@ -482,12 +487,14 @@ extension PaperTurn: UIPageViewControllerDataSource, UIPageViewControllerDelegat
     func pageViewController(_ controller: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController],
                             transitionCompleted completed: Bool) {
         guard controller === book, isTurning else { return }
+        falling = max(0, falling - 1)
         let id = turn
         if completed, let reader, let pdf = reader.pdf, let sheets = controller.viewControllers?.compactMap({ $0 as? Sheet }),
            let index = sheets.first(where: { !$0.isBack && exists($0.index) })?.index, let page = pdf.page(at: index) {
             first = start(of: index)
             reader.pdfView.go(to: page)
         }
+        guard falling == 0 else { return }
         DispatchQueue.main.async { [weak self] in self?.land(id) }
     }
 }
@@ -524,7 +531,7 @@ private struct PagePicture: @unchecked Sendable {
             cg.translateBy(x: place.minX, y: place.maxY)
             cg.scaleBy(x: fit, y: -fit)
             cg.interpolationQuality = .high
-            page.draw(with: .cropBox, to: cg)
+            if let page = page as? TonedPage { page.drawComplete(with: .cropBox, to: cg) } else { page.draw(with: .cropBox, to: cg) }
             cg.restoreGState()
             guard let ink, !ink.strokes.isEmpty else { return }
             let placed = ink.transformed(using: PageGeometry.pageToView(box: box, rotation: page.rotation)

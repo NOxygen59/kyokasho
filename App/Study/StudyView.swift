@@ -24,6 +24,8 @@ struct StudyView: View {
     @AppStorage("study.level") private var level = "N5"
     @AppStorage("study.status") private var status = StudyFilter.Status.all
     @AppStorage("study.order") private var order = StudyFilter.Order.book
+    /// À part : « Ordre du manuel » n'existe que pour les leçons, et trier les mots ne trie pas les leçons.
+    @AppStorage("study.wordOrder") private var wordOrder = StudyFilter.Order.frequent
     @AppStorage("study.inBooks") private var isInBooks = false
     @AppStorage("study.writing") private var writing = WritingPlace.folded
     static let listWidth: CGFloat = 330
@@ -118,7 +120,7 @@ struct StudyView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textSecondary)
                 TextField(String(localized: "Tournure, mot, sens"), text: $query).focused($isTyping).autocorrectionDisabled().textInputAutocapitalization(.never)
                 if !query.isEmpty {
-                    Button { query = "" } label: {
+                    Button { clearSearchField { query = "" } } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(Atelier.textTertiary).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).accessibilityLabel("Effacer")
@@ -143,7 +145,7 @@ struct StudyView: View {
         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
-    private func endSearch() { query = ""; isTyping = false }
+    private func endSearch() { clearSearchField { query = ""; isTyping = false } }
 
     // MARK: - Fiche
 
@@ -223,15 +225,21 @@ struct StudyView: View {
                         notes
                         switch kind {
                         case .lessons: lessons
-                        case .words: ForEach(sorted(index.words.filter { isShown(words.key($0.base, in: review.keys)) })) { row($0) }
-                        case .kanji: ForEach(index.kanji.filter { isShown(words.key($0.character)) }) { row($0) }
+                        case .words:
+                            let shown = sorted(index.words.filter { isShown(words.key($0.base, in: review.keys)) })
+                            if shown.isEmpty, !index.words.isEmpty { hint(String(localized: "Aucune fiche ne correspond.")) }
+                            ForEach(shown) { row($0) }
+                        case .kanji:
+                            let shown = index.kanji.filter { isShown(words.key($0.character)) }
+                            if shown.isEmpty, !index.kanji.isEmpty { hint(String(localized: "Aucune fiche ne correspond.")) }
+                            ForEach(shown) { row($0) }
                         }
                     }
                 }
                 .padding(.horizontal, 10).padding(.vertical, 8)
             }
             // Un autre choix repart du haut de la liste.
-            .id([level, kind.rawValue, status.rawValue, order.rawValue, "\(isInBooks)", "\(isSearching)"])
+            .id([level, kind.rawValue, status.rawValue, order.rawValue, wordOrder.rawValue, "\(isInBooks)", "\(isSearching)"])
             Rectangle().fill(Atelier.hairline).frame(height: 1)
             today
         }
@@ -239,7 +247,7 @@ struct StudyView: View {
     }
 
     private func sorted(_ list: [StudyIndex.Word]) -> [StudyIndex.Word] {
-        order == .kana ? list.sorted { (words.ranks[$0.base] ?? .max) < (words.ranks[$1.base] ?? .max) } : list
+        wordOrder == .kana ? list.sorted { (words.ranks[$0.base] ?? .max) < (words.ranks[$1.base] ?? .max) } : list
     }
 
     private var choices: some View {
@@ -292,7 +300,7 @@ struct StudyView: View {
                 if kind == .lessons { Text("Je connais").tag(StudyFilter.Status.known) }
             }
             if kind != .kanji {
-                Picker("Ordre", selection: $order) {
+                Picker("Ordre", selection: kind == .lessons ? $order : $wordOrder) {
                     if kind == .lessons { Text("Ordre du manuel").tag(StudyFilter.Order.book) }
                     Text("Par fréquence").tag(StudyFilter.Order.frequent)
                     Text(verbatim: "あいうえお").tag(StudyFilter.Order.kana)

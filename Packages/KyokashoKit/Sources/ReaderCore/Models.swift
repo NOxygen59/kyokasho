@@ -60,13 +60,15 @@ public struct LibraryDocument: Codable, Identifiable, Hashable, Sendable {
     /// Numéro affiché pour une page source : la page `firstPageIndex` porte « 1 » ;
     /// les pages d'avant (couverture, sommaire…) sont en chiffres romains, comme dans les livres.
     public func pageLabel(_ index: Int) -> String {
-        // Pages modifiées (#49, R5) : chaque page garde son numéro imprimé ; sans numéro (page ajoutée, garde) :
-        // chiffres romains, comme les pages avant la page 1.
+        // Pages modifiées (#49, R5) : chaque page garde son numéro imprimé ; sans numéro (page ajoutée au milieu, garde) :
+        // chiffres romains, comme les pages avant la page 1. Ajoutée à la fin, elle continue les numéros.
         if let numbers = PrintedPageNumbers.numbers(for: id, pageCount: pageCount) {
             // BUG-002 : une note, un repère ou une carte peut désigner une page qui n'existe plus (cours remplacé
             // par une version plus courte). Hors bornes : même repli que sans identités, jamais un plantage.
             guard numbers.indices.contains(index) else { return Self.roman(index + 1) }
-            return numbers[index].map(String.init) ?? Self.roman(index + 1)
+            if let number = numbers[index] { return String(number) }
+            guard let last = Self.lastNumbered(numbers), index > last.index else { return Self.roman(index + 1) }
+            return String(last.number + index - last.index)
         }
         let n = index - firstPageIndex + 1
         return n >= 1 ? String(n) : Self.roman(index + 1)
@@ -75,10 +77,15 @@ public struct LibraryDocument: Codable, Identifiable, Hashable, Sendable {
     /// Page source pour un numéro imprimé (borné au document).
     public func sourceIndex(forPrintedPage n: Int) -> Int {
         if let numbers = PrintedPageNumbers.numbers(for: id, pageCount: pageCount) {
-            // Numéro exact, sinon la première page qui vient après (numéro retiré avec sa page), sinon la dernière.
-            return numbers.firstIndex(of: n) ?? numbers.firstIndex { ($0 ?? .min) > n } ?? pageCount - 1
+            // Numéro exact, sinon la première page qui vient après (numéro retiré avec sa page), sinon une page ajoutée à la fin.
+            return numbers.firstIndex(of: n) ?? numbers.firstIndex { ($0 ?? .min) > n }
+                ?? min(pageCount - 1, Self.lastNumbered(numbers).map { $0.index + n - $0.number } ?? pageCount - 1)
         }
         return max(0, min(pageCount - 1, n - 1 + firstPageIndex))
+    }
+
+    private static func lastNumbered(_ numbers: [Int?]) -> (index: Int, number: Int)? {
+        numbers.lastIndex { $0 != nil }.flatMap { index in numbers[index].map { (index, $0) } }
     }
 
     static func roman(_ value: Int) -> String {

@@ -45,6 +45,8 @@ struct DictionarySearchView: View {
             if !compact {
                 Text("Les mots et les kanji que tu gardes avec l'étoile, et tes dernières recherches.")
                     .font(.subheadline).foregroundStyle(Atelier.textSecondary)
+                    // Aligné sur le texte des panneaux, à côté de la bande du thème Suisse et non dessus.
+                    .padding(.leading, 14)
             }
             searchField
             HStack(spacing: 7) {
@@ -137,7 +139,7 @@ struct DictionarySearchView: View {
                 .textInputAutocapitalization(.never)
             if searching { ProgressView().controlSize(.small).tint(Atelier.Tint.japanese) }
             if !query.isEmpty {
-                Button { query = ""; focused = false } label: { Image(systemName: "xmark.circle.fill") }
+                Button { clearSearchField { query = ""; focused = false } } label: { Image(systemName: "xmark.circle.fill") }
                     .foregroundStyle(Atelier.textTertiary)
             }
             Button { focused = false; showManager = true } label: {

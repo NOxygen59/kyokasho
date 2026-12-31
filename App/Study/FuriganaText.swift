@@ -316,7 +316,8 @@ struct RubyWebView: UIViewRepresentable {
     /// et le même mot ne rouvrait plus la bulle (revue de Codex sur #57).
     static let lookupEventsScript = """
     function post(m){window.webkit.messageHandlers.kyokasho.postMessage(m)}
-    function hit(s){document.querySelectorAll('span.hit').forEach(function(x){x.classList.remove('hit')}); if(s){s.classList.add('hit')}}
+    function hit(s){document.querySelectorAll('span.hit').forEach(function(x){x.classList.remove('hit')});
+      if(s){(s.dataset.s?Array.from((block(s)||document).querySelectorAll('span[data-s]')).filter(function(x){return sameWord(x,s)}):[s]).forEach(function(x){x.classList.add('hit')})}}
     function open(s,hover){var r=s.getBoundingClientRect(); hit(s);
       post({type:'lookup',text:s.dataset.q,hover:hover,rect:{x:r.left,y:r.top,w:r.width,h:r.height}})}
     document.addEventListener('click',function(e){

@@ -16,6 +16,16 @@ function word(q, x) {
   return el;
 }
 const blank = {closest: () => null};
+// Deux signes du même mot (même début, même bloc) : tout le mot se colore, pas le même mot plus loin.
+const lit = new Set(), paragraph = {querySelectorAll: () => signs};
+const signs = [0, 0, 5].map(start => {
+  const el = word('昨日、犬', 0);
+  el.dataset.s = String(start);
+  el.classList = {add: () => lit.add(el), remove: () => lit.delete(el)};
+  const own = el.closest;
+  el.closest = sel => own(sel) ?? paragraph;
+  return el;
+});
 const context = vm.createContext({
   window: {webkit: {messageHandlers: {kyokasho: {postMessage: m => messages.push(m)}}}},
   document: {
@@ -55,4 +65,6 @@ assert.equal(messages.at(-1).type, 'lookup');
 assert.equal(messages.at(-1).hover, false);
 listeners.get('click')({target: blank});
 assert.equal(messages.at(-1).type, 'tapOutside');
+listeners.get('click')({target: signs[1]});
+assert.deepEqual([...lit], signs.slice(0, 2));
 console.log('PASS: survol Maj, réinitialisation et réouverture du même mot, hoverEnd, glisser ignoré, clic et tapOutside');

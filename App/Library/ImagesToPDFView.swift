@@ -62,7 +62,6 @@ struct ImagesToPDFView: View {
                         }
                     }
                     .onMove { items.move(fromOffsets: $0, toOffset: $1); result = nil }
-                    .onDelete { offsets in offsets.map { items[$0] }.forEach(remove) }
                     PhotosPicker(selection: $photos, matching: .images) {
                         Label("Depuis Photos", systemImage: "photo.on.rectangle")
                     }

@@ -83,3 +83,9 @@ struct AppStyle: Equatable {
         }
     }
 }
+
+/// Vide un champ de recherche. Des kana pas encore validés y restaient : le clavier japonais les remettait. Il les valide d'abord, puis le champ se vide.
+@MainActor func clearSearchField(_ clear: @escaping @MainActor () -> Void) {
+    UIApplication.shared.sendAction(#selector(UITextInput.unmarkText), to: nil, from: nil, for: nil)
+    DispatchQueue.main.async(execute: clear)
+}

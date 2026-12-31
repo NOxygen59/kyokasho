@@ -41,24 +41,21 @@ enum FuriganaLayer {
             case .black: return (0.10, 0.10, 0.10)
             }
         }
+        /// Version claire, pour une page ou un panneau sombres.
+        var night: (r: CGFloat, g: CGFloat, b: CGFloat) {
+            switch self {
+            case .red: return (1, 0.48, 0.42)
+            case .blue: return (0.50, 0.70, 1)
+            case .green: return (0.44, 0.82, 0.54)
+            case .purple: return (0.78, 0.61, 1)
+            case .orange: return (1, 0.69, 0.36)
+            case .black: return (0.85, 0.85, 0.85)
+            }
+        }
         /// Dans le panneau d'étude : couleur de la page sur un thème clair, version claire sur un thème nuit.
         var panelHex: String {
-            guard !Theme.current.isLight else {
-                let c = page
-                return String(format: "#%02x%02x%02x", Int(c.r * 255), Int(c.g * 255), Int(c.b * 255))
-            }
-            return darkPanelHex
-        }
-        /// Version claire, pour un panneau sombre.
-        private var darkPanelHex: String {
-            switch self {
-            case .red: return "#ff7a6b"
-            case .blue: return "#7fb2ff"
-            case .green: return "#6fd28a"
-            case .purple: return "#c79bff"
-            case .orange: return "#ffb05c"
-            case .black: return "#d9d9d9"
-            }
+            let c = Theme.current.isLight ? page : night
+            return String(format: "#%02x%02x%02x", Int(c.r * 255), Int(c.g * 255), Int(c.b * 255))
         }
     }
 
@@ -351,11 +348,11 @@ enum FuriganaLayer {
     /// Dans le repère de la page (y vers le haut), déjà transformé par l'appelant.
     /// Fond couleur papier sous les kana, pour rester lisible sur un dessin ou une trame.
     // FDR-3 : texte vertical jamais vérifié (kana à droite de la colonne, de haut en bas ; `room` mesure la colonne de droite). Voir § 6 étape 3.
-    static func draw(_ page: PreparedPage, in context: CGContext) {
+    static func draw(_ page: PreparedPage, onDark isDark: Bool, in context: CGContext) {
         // PDFKit dessine une page en plusieurs morceaux : seules les lectures de ce morceau sont posées. Marge d'une
         // taille de police : un kana peut dépasser un peu de sa bande.
         let visible = context.boundingBoxOfClipPath
-        let color = Tint.current.page
+        let color = isDark ? Tint.current.night : Tint.current.page
         context.saveGState()
         context.textMatrix = .identity
         // Pas de fond derrière les lectures (demande de l'utilisateur) : texte seul, dans la couleur choisie.

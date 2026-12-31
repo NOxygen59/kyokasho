@@ -180,7 +180,7 @@ struct NotesView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Atelier.textTertiary)
                 TextField("Chercher dans les notes", text: $filter.text)
                 if !filter.text.isEmpty {
-                    Button { filter.text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Atelier.textTertiary) }
+                    Button { clearSearchField { filter.text = "" } } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Atelier.textTertiary) }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Effacer")
                 }

@@ -376,6 +376,15 @@ final class FuriganaTests: XCTestCase {
         return Furigana.rubies(for: text).map { String(chars[$0.range]) + "=" + $0.reading }
     }
 
+    /// Le mot touché se lit comme dans sa phrase : la fiche commence par cette lecture.
+    func testReadingOfTheTouchedWord() {
+        XCTAssertEqual(Furigana.reading(ofFirst: 2, in: "昨日、犬を見た。"), "きのう")
+        XCTAssertEqual(Furigana.reading(ofFirst: 3, in: "食べ物を買う。"), "たべもの")
+        XCTAssertEqual(Furigana.reading(ofFirst: 2, in: "これは"), "これ")
+        XCTAssertNil(Furigana.reading(ofFirst: 1, in: "昨日、犬を見た。"), "un bout de mot")
+        XCTAssertNil(Furigana.reading(ofFirst: 9, in: "犬"))
+    }
+
     func testReadingsAlignedOnKanji() {
         XCTAssertEqual(pairs("日本語の教科書を読む。"), ["日本=にほん", "語=ご", "教科=きょうか", "書=しょ", "読=よ"])
         XCTAssertEqual(pairs("食べ物を買いました"), ["食=た", "物=もの", "買=か"])

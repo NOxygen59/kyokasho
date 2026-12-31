@@ -108,6 +108,9 @@ final class GrammarBookTests: XCTestCase {
         guard let unidic = ProcessInfo.processInfo.environment["KYOKASHO_UNIDIC"] else { throw XCTSkip("UniDic absent") }
         let mecab = try MeCab(dictionary: URL(fileURLWithPath: unidic))
         func found(_ text: String) -> Set<String> { Set(GrammarBook.shared.matches(in: text, mecab.tokens).map(\.point)) }
+        let pause = "夏休みの間、田舎にいた。"
+        let match = try XCTUnwrap(GrammarBook.shared.matches(in: pause, mecab.tokens).first { $0.point == "aida" })
+        XCTAssertEqual((match.sentence as NSString).substring(with: match.range), "夏休みの間", "sans la virgule")
         for point in points where point.isSearched {
             for example in point.examples { XCTAssertTrue(found(example.ja).contains(point.id), "\(point.id) : \(example.ja)") }
             for sentence in point.avoided { XCTAssertFalse(found(sentence).contains(point.id), "\(point.id) : \(sentence)") }
